@@ -20,6 +20,7 @@
 - `STATE.md` — текущий этап пайплайна, статус задач и бэклог.
 - `styles/tokens.css` — CSS-переменные, `@property --coat-*`, 3 палитры `data-coating` (`sakura`, `opal`, `mint`), радиусы, шрифты и safe-area.
 - `styles/glass.css` — примитивы Clear Glass, Lens Coating Liquid Glass (`.opal::before`), `.btn-pearl` и фоновое свечение `.ambient-bg`.
+- `styles/controls.css` — общие контролы (жидкие тумблеры `.switch`, скользящие сегменты `.seg-track`, ползунок порога `.set-range-*` и нижний системный тост `.app-toast`).
 - `styles/tabBar.css` — стили плавающего концентрического таб-бара, скользящей капсулы и слота Пози (`.is-armed`).
 - `styles/squircle.css` — стили сквиркла Pozy (`lg/sm/tab/mini`), оптических искр, дыхания во сне, волны и `prefers-reduced-motion`.
 - `styles/layout.css` — Mobile-First разметка (`max-width: 480px`), компоненты и стили 4 экранов.
@@ -28,6 +29,9 @@
 - `styles/calibration.css` — утилитарные стили Экрана 2: баннер уведомлений, чипсы скрытых точек и поле имени.
 - `styles/camera.css` — утилитарные стили Экрана 3: кликабельная миниатюра «Эталон», кольцо автозатвора 800 ms, кнопка переключения камер Liquid Glass и дымчатый кроссфейд, Fallback State и отсчет 3-2-1.
 - `styles/gallery.css` — стили Экрана 4: шапка, inline-баннер, метаданные снимка, лента дублей и Empty State.
+- `styles/settings.css` — стили Экрана 5 («Настройки»): шапка с Clear Glass бейджем `100% локально`, секции, подгруппы и экспорт/импорт.
+- `styles/settingsCards.css` — стили карточки оттенков («Оттенок интерфейса») и карточки `Pozy v1.2` на Экране 5.
+- `styles/sheet.css` — стили единого контроллера нижних шторок (`BottomSheet`: приватность, язык интерфейса, импорт поз и будущие шторки).
 - `src/main.js` — инициализация состояния, сервисов, роутера с паузой/запуском камеры и контроллера.
 - `src/core/types.js` — централизованные JSDoc `@typedef` контракты из `SPEC.md`.
 - `src/core/constants.js` — константы MediaPipe, суставов, костей, порогов и таймингов.
@@ -39,8 +43,11 @@
 - `src/core/poseMath.js` — чистая математика углов, координат, отзеркаливания, обратного маппинга padded-холста и базовых скелетов.
 - `src/core/poseEvaluator.js` — оценка совпадения позы по углам сегментов и генерация подсказок.
 - `src/core/poseAlignment.js` — расчет целевого скелета на экране (режим «К телу» и сглаживание).
+- `src/core/poseTransferLogic.js` — чистая логика Экспорта/Импорта коллекции поз (`"Pozy"`/`"PoseMatch"`, сохранение `photoUrl`/`photoPosition`, склонение тоста).
+- `src/core/settingsLogic.js` — чистая валидация, нормализация и синхронизация полного контракта `AppSettings`.
 - `src/core/presetData.js` — данные и позы встроенных пресетов с категориями фильтрации.
 - `src/core/pwaLogic.js` — чистая логика PWA: классификация запросов SW, фильтрация устаревших кэшей и проверка условий регистрации.
+- `src/services/clipboardService.js` — безопасное копирование текста в буфер обмена (`navigator.clipboard` + fallback на `textarea`).
 - `src/services/pwaService.js` — безопасная неблокирующая регистрация `./sw.js` после загрузки страницы.
 - `src/services/shotMediaService.js` — захват чистого кадра видео в JPEG `Blob` + `ObjectURL` (`canvas.toBlob`), изолированный URL скачивания и безопасное освобождение `URL.revokeObjectURL`.
 - `src/services/mediapipeService.js` — загрузка и вызов MediaPipe PoseLandmarker (VIDEO Lite 0.5 и 3-шаговый каскад Lite 0.2 -> Heavy 0.2 -> Heavy + padded canvas для фото).
@@ -59,6 +66,10 @@
 - `src/ui/squircleSvg.js` — генерация SVG-сцены сквиркла Pozy (опаловая рамка, глаза и оптические искры).
 - `src/ui/squircleMascot.js` — нативный компонент сквиркла Pozy (5 выражений, моргание, микро-эмоции, сон и пробуждение).
 - `src/ui/floatingTabBar.js` — плавающий таб-бар со скользящей капсулой и кнопкой-сквирклом Pozy (Позы, Камера, Галерея, Настройки).
+- `src/ui/uiIcons.js` — компактные SVG-иконки для Настроек и нижних шторок (без `innerHTML`).
+- `src/ui/toastController.js` — контроллер системных тостов с гигиеной отображения (не рисует поверх открытых шторок).
+- `src/ui/bottomSheet.js` — единый расширяемый контроллер нижних шторок (`privacy`, `uiLang`, `importPoses` и регистрация будущих шторок).
+- `src/ui/bottomSheetViews.js` — шаблоны содержимого нижних шторок приватности, языка интерфейса и импорта поз.
 - `src/ui/screenNotice.js` — идемпотентный контроллер и DOM-рендерер баннера уведомлений `.app-notice` для всех 4 экранов.
 - `src/ui/cameraController.js` — жизненный цикл видеопотока, пауза/возобновление камеры, защита от гонок и координация записи позы.
 - `src/ui/cameraFrameProcessor.js` — покадровая детекция позы, отрисовка оверлея, автозатвор 800 ms, аудио-обратная связь и захват снимка.
@@ -75,6 +86,9 @@
 - `src/ui/screens/cameraViewHelpers.js` — Экран 3: идемпотентный маунтинг SVG-кольца автозатвора/оверлеев, рендер синхронной миниатюры «Эталон», списка камер и HUD.
 - `src/ui/screens/galleryScreen.js` — Экран 4: сравнение Side-by-Side, тумблер скелета, метаданные, лента дублей, Empty State и скачивание JPG.
 - `src/ui/screens/galleryViewHelpers.js` — Экран 4: рендер панелей Side-by-Side с кэшированием и маунтинг Empty State.
+- `src/ui/screens/settingsScreen.js` — Экран 5: Настройки (6 секций, Clear Glass бейдж приватности, оттенки интерфейса, синхронизация с Store/AudioFX).
+- `src/ui/screens/settingsViewHelpers.js` — Экран 5: строители тумблеров, скользящих сегментов, ползунка порога, бейджа приватности и карточки оттенков.
+- `src/ui/screens/settingsExtraSections.js` — Экран 5: подгруппа звука затвора/профилей с `▶ Пример`, секция «Приложение и данные» и карточка `Pozy v1.2`.
 - `tests/poseMath.test.js` — юнит-тесты на математику углов, отзеркаливание, выравнивание и Edge Cases.
 - `tests/hubFeature.test.js` — юнит-тесты валидации имени калибровок, квоты `localStorage` и экшенов Store.
 - `tests/calibrationFeature.test.js` — юнит-тесты логики калибровки, жестов, валидации скелета и сохранения/отмены в Store.
@@ -89,3 +103,5 @@
 - `tests/audioVoiceHotfix.test.js` — юнит-тесты BUG-M3: удержание `activeUtterance` от GC, синхронный прайминг `"Голос включён"`, выбор `ru-RU`, watchdog 1500 мс и Web Audio fallback.
 - `tests/audioFxHaptics.test.js` — юнит-тесты `audioEngine`, `audioFx` (unlock без `pointerdown`, 4 затвора, профили, rate-limit 28 мс, анти-дребезг 210 мс, `xraySuedeStart`) и `hapticsService`.
 - `tests/tabBarSquircle.test.js` — юнит-тесты `opalGlint`, `squircleMascot` и `floatingTabBar` (`prefers-reduced-motion`, эмоции, сон, `.is-armed` и состав вкладок).
+- `tests/poseTransferFeature.test.js` — юнит-тесты контракта `AppSettings`, обратной совместимости, Экспорта/Импорта (`"Pozy"`/`"PoseMatch"`, сохранение `photoUrl`/`photoPosition`) и `copyTextSafe`.
+- `tests/settingsSheetFeature.test.js` — юнит-тесты Экрана 5 («Настройки»), disabled-подсекций, `BottomSheet` и гигиены `ToastController`.

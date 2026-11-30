@@ -4,6 +4,8 @@ import {
   removeShotAndResolveSelection,
   resolveSelectedShot
 } from "../core/galleryLogic.js";
+import { parseImportedPosesJson } from "../core/poseTransferLogic.js";
+import { mergeSettingsPatch } from "../core/settingsLogic.js";
 import { revokeShotObjectUrl, revokeShotsObjectUrls } from "../services/shotMediaService.js";
 import {
   saveCalibrationsList,
@@ -11,7 +13,12 @@ import {
   saveSettings,
   validateCalibrationName
 } from "../services/storageService.js";
-import { buildCommittedCalibration, cloneReference, createInitialState } from "./storeHelpers.js";
+import {
+  buildCommittedCalibration,
+  cloneReference,
+  createInitialState,
+  mergeImportedPoses
+} from "./storeHelpers.js";
 
 /** @type {Set<(state: import("../core/types.js").AppState) => void>} */
 const listeners = new Set();
@@ -213,9 +220,35 @@ export function renameSavedCalibration(id, rawName) {
  * @returns {void}
  */
 export function updateSettings(patch) {
-  state.settings = { ...state.settings, ...patch };
+  state.settings = mergeSettingsPatch(state.settings, patch);
   saveSettings(state.settings);
   notify();
+}
+
+/**
+ * Импорт коллекции поз из JSON ("Pozy" / "PoseMatch") с сохранением пользовательских поз.
+ * @param {string} rawJson
+ * @returns {{ ok: true, importedCount: number } | { ok: false, error: string }}
+ */
+export function importPosesCollection(rawJson) {
+  const catalog = [...state.presets, ...state.savedCalibrations];
+  const parsed = parseImportedPosesJson(rawJson, catalog);
+  if (!parsed) {
+    return { ok: false, error: "Не удалось прочитать коллекцию." };
+  }
+  const { nextPresets, nextSaved } = mergeImportedPoses(
+    state.presets,
+    state.savedCalibrations,
+    parsed.poses
+  );
+  if (nextSaved.length > 0) {
+    const res = saveCalibrationsList(nextSaved);
+    if (!res.ok) return { ok: false, error: res.error };
+  }
+  state.presets = nextPresets;
+  state.savedCalibrations = nextSaved;
+  notify();
+  return { ok: true, importedCount: parsed.importedCount };
 }
 
 /**

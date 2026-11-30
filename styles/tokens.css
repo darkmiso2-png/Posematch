@@ -137,12 +137,18 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 -1px 0 var(--coat-glow-sec),
     0 14px 32px rgba(0, 0, 0, 0.48);
 
+  --r-seg-out: 20px;
+  --p-seg: 4px;
   --r-seg-in: 16px;
+  --r-ctl: 14px;
+  --p-card: 16px;
   --r-tab-out: 28px;
   --p-tab: 5px;
   --r-tab-in: 23px;
   --r-card: 24px;
   --r-full: 999px;
+  --danger: #f87171;
+  --danger-bg: rgba(248, 113, 113, 0.14);
 
   --pearl: #f4f6fa;
   --pearl-ink: #0e1014;

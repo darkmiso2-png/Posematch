@@ -30,6 +30,7 @@ export const PRECACHE_URLS = [
   "./icons/apple-touch-icon.png",
   "./styles/tokens.css",
   "./styles/glass.css",
+  "./styles/controls.css",
   "./styles/tabBar.css",
   "./styles/squircle.css",
   "./styles/layout.css",
@@ -37,7 +38,10 @@ export const PRECACHE_URLS = [
   "./styles/hubCards.css",
   "./styles/calibration.css",
   "./styles/camera.css",
-  "./styles/gallery.css"
+  "./styles/gallery.css",
+  "./styles/settings.css",
+  "./styles/settingsCards.css",
+  "./styles/sheet.css"
 ];
 
 /**

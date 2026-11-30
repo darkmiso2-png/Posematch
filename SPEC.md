@@ -6,6 +6,7 @@
 - **Экран 2: Калибровка позы (`calibration`)** — ручная доводка 13 редактируемых суставов эталона на `<canvas>`, перетаскивание точек (Pointer Events), единый двойной тап/клик по суставу (или ПКМ) для выключения/включения точки с бейджем «Выкл.» и блоком чипсов «Скрытые точки» («Вернуть все»), синхронное отзеркаливание фото и скелета (со свопом L/R индексов MediaPipe), сброс к исходным точкам, ввод и валидация имени позы, защита от сохранения пустого скелета (`< 2` активных сегментов). Решение **2A**: кнопка «Сохранить» всегда сохраняет эталон в `localStorage` (с обработкой `QuotaExceededError`), делает его `activeReference` и сразу переводит на экран `camera`; кнопка «Назад» сбрасывает `draftCalibration` без сохранения и возвращает на предыдущий экран (`hub` или `camera`).
 - **Экран 3: Съемка по позе (`camera`)** — полноэкранный видоискатель, миниатюра эталона (синхронная с живым оверлеем), крупный % совпадения (0–100%), текстовая подсказка, 2x2 переключатели («К телу», «Зеркало позы», «Парктроник», «Голос»), выбор камеры и переключатель «Честная передняя камера» («как в зеркале» vs «честный кадр», автоматически `disabled` на задней камере), слайдер порога (60–95%), кнопка-кольцо «АВТО» с прогрессом удержания (`AUTO_SHUTTER_HOLD_MS = 800` ms) и ручным спуском, кнопка 3-секундной записи позы.
 - **Экран 4: Галерея и сравнение Side-by-Side (`gallery`)** — сравнение «Эталон» vs «Ваше фото», метаданные выбранного снимка (название позы, `%` совпадения, номер дубля и время), переключатель отображения скелета поверх фото, лента дублей текущей сессии с inline-удалением и `Empty State` («← К камере»), скачивание чистого JPG-кадра с санитизированным именем файла.
+- **Экран 5: Настройки (`settings`)** — управление помощником позы (парктроник, порог автозатвора 70–95% шаг 5%, голосовые подсказки и язык подсказок), параметрами съёмки (формат кадра с вариантом «Полный», таймер, камера по умолчанию), видоискателем и качеством (сетка 3×3, уровень горизонта, зеркалирование передней камеры, HD-качество, звук затвора и отклика с профилями `Калимба`/`Студия` и 4 затворами), языком интерфейса, экспортом/импортом коллекции поз (JSON `"Pozy"`/`"PoseMatch"`), оттенком интерфейса (`Сакура`/`Опал`/`Лунная мята`), приватностью («100% локально») и карточкой `Pozy v1.2`.
 
 ## 2. Жесткие контракты данных (Data Schema First)
 
@@ -33,6 +34,8 @@
  * @property {ReferenceSource} source - Источник создания эталона
  * @property {PresetCategory} category - Категория для фильтра на Главном хабе
  * @property {string} imageDataUrl - Data URL изображения эталона (или сгенерированного пресета)
+ * @property {string} [photoUrl] - URL/путь фото-референса (сохраняется при экспорте/импорте каталога)
+ * @property {string} [photoPosition] - CSS object-position фото-референса (сохраняется при импорте)
  * @property {number} aspect - Соотношение сторон width / height исходного кадра
  * @property {JointPoint[]} landmarks - Массив из 33 точек скелета (текущая калибровка)
  * @property {JointPoint[]} autoLandmarks - Исходные точки от MediaPipe (для кнопки «Сброс»)
@@ -64,18 +67,33 @@
 ### `AppState`
 ```js
 /**
- * @typedef {"hub" | "calibration" | "camera" | "gallery"} ScreenId
+ * @typedef {"hub" | "calibration" | "camera" | "gallery" | "settings"} ScreenId
  * @typedef {"sakura" | "opal" | "mint"} CoatingTheme
  * @typedef {"kalimba" | "studio"} SoundProfile
  * @typedef {"crystal" | "leica" | "silk" | "drop"} ShutterSoundId
+ * @typedef {"auto" | "RU" | "EN"} HintLang
+ * @typedef {"RU" | "EN"} UiLang
+ * @typedef {"4:3" | "16:9" | "1:1" | "full"} AspectRatio
+ * @typedef {0 | 3 | 5 | 10} TimerSeconds
+ * @typedef {"rear" | "front"} DefaultCameraFacing
  *
  * @typedef {Object} AppSettings
  * @property {boolean} attachToBody - Режим «К телу» (привязка масштаба и позиции к торсу)
  * @property {boolean} mirrorRef - Отзеркаливание эталонного скелета
  * @property {boolean} mirrorFrontCamera - Зеркалирование передней камеры (true — «как в зеркале», false — «честный кадр»)
  * @property {boolean} parktronic - Звуковой «Парктроник» (Web Audio API)
- * @property {boolean} voice - Голосовые подсказки (Web Speech API)
- * @property {number} threshold - Порог автоспуска в процентах (60..95)
+ * @property {boolean} voice - Голосовые подсказки (совместимость с существующим кодом, синхронизируется с voiceHints)
+ * @property {boolean} voiceHints - Голосовые подсказки (контракт Настроек v1.2)
+ * @property {HintLang} hintLang - Язык голосовых подсказок ("auto" | "RU" | "EN")
+ * @property {number} threshold - Порог автоспуска в процентах (60..95, синхронизируется с autoThreshold)
+ * @property {number} autoThreshold - Порог автозатвора в Настройках (70..95, шаг 5)
+ * @property {UiLang} lang - Язык интерфейса ("RU" | "EN")
+ * @property {AspectRatio} aspectRatio - Формат кадра ("4:3" | "16:9" | "1:1" | "full")
+ * @property {TimerSeconds} timer - Таймер съёмки в секундах (0 | 3 | 5 | 10)
+ * @property {DefaultCameraFacing} defaultCamera - Камера по умолчанию ("rear" | "front")
+ * @property {boolean} grid - Сетка 3×3 в видоискателе
+ * @property {boolean} horizonLevel - Уровень горизонта в видоискателе
+ * @property {boolean} hdQuality - HD-качество при сохранении
  * @property {string} activeDeviceId - ID выбранной камеры
  * @property {CoatingTheme} coating - Оттенок просветления интерфейса ("sakura" | "opal" | "mint")
  * @property {SoundProfile} soundProfile - Профиль звуковых эффектов ("kalimba" | "studio")

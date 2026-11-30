@@ -177,3 +177,42 @@ export function playTogglePulse(engine, ctx, profile, isOn) {
     engine.playTone(ctx, now, 659.25, 0.072, 0.13, "sine", 523.25, 0.002);
   }
 }
+
+const PREVIEW_PENTA = [523.25, 587.33, 659.25, 783.99];
+
+/**
+ * Прослушивание профиля звука ('kalimba' | 'studio') при переключении в Настройках.
+ * @param {typeof import("./audioFx.js").AudioFX} audioFx
+ * @param {SoundProfile} profile
+ * @returns {void}
+ */
+export function previewSoundProfile(audioFx, profile) {
+  if (!audioFx.audioFxEnabled) return;
+  audioFx.engine.withContext(true, (ctx) => {
+    const now = audioFx.engine.now(ctx);
+    const secondVol = profile === "studio" ? 0.16 : 0.14;
+    scheduleNoteAt(audioFx.engine, ctx, profile, 659.25, 0.15, now);
+    scheduleNoteAt(audioFx.engine, ctx, profile, 880.0, secondVol, now + 0.085);
+  });
+}
+
+/**
+ * Прослушивание связки «Профиль -> Совпадение -> Выбранный затвор» (~1.8с).
+ * @param {typeof import("./audioFx.js").AudioFX} audioFx
+ * @param {ShutterSoundId} [overrideShutter]
+ * @param {SoundProfile} [overrideProfile]
+ * @returns {void}
+ */
+export function previewShutterCombo(audioFx, overrideShutter, overrideProfile) {
+  if (!audioFx.audioFxEnabled) return;
+  audioFx.engine.withContext(true, (ctx) => {
+    const now = audioFx.engine.now(ctx);
+    const shutterId = overrideShutter ?? audioFx.shutterSoundId;
+    const profile = overrideProfile ?? audioFx.soundProfile;
+    for (let i = 0; i < PREVIEW_PENTA.length; i += 1) {
+      scheduleNoteAt(audioFx.engine, ctx, profile, PREVIEW_PENTA[i], 0.15, now + i * 0.19);
+    }
+    scheduleMatchChimeAt(audioFx.engine, ctx, profile, now + 0.82);
+    scheduleShutterAt(audioFx.engine, ctx, shutterId, now + 1.34);
+  });
+}

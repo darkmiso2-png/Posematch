@@ -17,6 +17,8 @@
  * @property {ReferenceSource} source - Источник создания эталона
  * @property {PresetCategory} category - Категория для фильтра на Главном хабе
  * @property {string} imageDataUrl - Data URL изображения эталона
+ * @property {string} [photoUrl] - URL/путь фото-референса
+ * @property {string} [photoPosition] - Позиция кадрирования фото-референса
  * @property {number} aspect - Соотношение сторон width / height исходного кадра
  * @property {JointPoint[]} landmarks - Массив из 33 точек скелета (текущая калибровка)
  * @property {JointPoint[]} autoLandmarks - Исходные точки от MediaPipe (для сброса)
@@ -42,18 +44,33 @@
  */
 
 /**
- * @typedef {"hub" | "calibration" | "camera" | "gallery"} ScreenId
+ * @typedef {"hub" | "calibration" | "camera" | "gallery" | "settings"} ScreenId
  * @typedef {"sakura" | "opal" | "mint"} CoatingTheme
  * @typedef {"kalimba" | "studio"} SoundProfile
  * @typedef {"crystal" | "leica" | "silk" | "drop"} ShutterSoundId
+ * @typedef {"auto" | "RU" | "EN"} HintLang
+ * @typedef {"RU" | "EN"} UiLang
+ * @typedef {"4:3" | "16:9" | "1:1" | "full"} AspectRatio
+ * @typedef {0 | 3 | 5 | 10} TimerSeconds
+ * @typedef {"rear" | "front"} DefaultCameraFacing
  *
  * @typedef {Object} AppSettings
  * @property {boolean} attachToBody - Режим «К телу»
  * @property {boolean} mirrorRef - Отзеркаливание эталонного скелета
  * @property {boolean} mirrorFrontCamera - Зеркалирование передней камеры (true — «как в зеркале», false — «честный кадр»)
  * @property {boolean} parktronic - Звуковой «Парктроник»
- * @property {boolean} voice - Голосовые подсказки
+ * @property {boolean} voice - Голосовые подсказки (синхронизируется с voiceHints)
+ * @property {boolean} voiceHints - Голосовые подсказки (Настройки v1.2)
+ * @property {HintLang} hintLang - Язык голосовых подсказок
  * @property {number} threshold - Порог автоспуска (60..95)
+ * @property {number} autoThreshold - Порог автозатвора (70..95, шаг 5)
+ * @property {UiLang} lang - Язык интерфейса
+ * @property {AspectRatio} aspectRatio - Формат кадра
+ * @property {TimerSeconds} timer - Таймер съёмки (0 | 3 | 5 | 10)
+ * @property {DefaultCameraFacing} defaultCamera - Камера по умолчанию ("rear" | "front")
+ * @property {boolean} grid - Сетка 3×3
+ * @property {boolean} horizonLevel - Уровень горизонта
+ * @property {boolean} hdQuality - HD-качество
  * @property {string} activeDeviceId - ID выбранной камеры
  * @property {CoatingTheme} coating - Оттенок просветления интерфейса
  * @property {SoundProfile} soundProfile - Профиль звуковых эффектов

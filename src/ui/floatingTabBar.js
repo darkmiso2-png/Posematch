@@ -175,7 +175,9 @@ export function createFloatingTabBar(options) {
 
   function updatePill() {
     const activeBtn = tabBtns[currentScreen];
-    if (!activeBtn || (currentScreen !== "hub" && currentScreen !== "gallery")) {
+    const isTabScreen =
+      currentScreen === "hub" || currentScreen === "gallery" || currentScreen === "settings";
+    if (!activeBtn || !isTabScreen) {
       pill.classList.remove("is-visible");
       return;
     }
@@ -202,11 +204,15 @@ export function createFloatingTabBar(options) {
   const posesBtn = makeTabBtn("hub", "pose", "Позы", () => handleTabClick("hub"));
   const galleryBtn = makeTabBtn("gallery", "gallery", "Галерея", () => handleTabClick("gallery"));
   const settingsBtn = makeTabBtn("settings", "settings", "Настройки", () => {
-    const wasSleeping = registerActivity();
-    AudioFX.tabClick();
-    Haptics.tick();
-    if (!wasSleeping) triggerGlance("settings");
-    onOpenSettings?.();
+    if (onOpenSettings) {
+      const wasSleeping = registerActivity();
+      AudioFX.tabClick();
+      Haptics.tick();
+      if (!wasSleeping) triggerGlance("settings");
+      onOpenSettings();
+    } else {
+      handleTabClick("settings");
+    }
   });
 
   camBtn.addEventListener("click", () => {
@@ -246,7 +252,8 @@ export function createFloatingTabBar(options) {
   /** @param {import("../core/types.js").AppState} state */
   function render(state) {
     currentScreen = state.currentScreen;
-    const visible = currentScreen === "hub" || currentScreen === "gallery";
+    const visible =
+      currentScreen === "hub" || currentScreen === "gallery" || currentScreen === "settings";
     container.classList.toggle("is-hidden", !visible);
     scrimEl?.classList.toggle("is-visible", visible);
 

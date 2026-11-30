@@ -1,0 +1,300 @@
+/* Screen 5: Настройки (Lens Coating Liquid Glass + Clear Glass) */
+#screen-settings {
+  padding-bottom: calc(106px + var(--safe-bottom));
+}
+.settings-scroll {
+  display: flex;
+  flex-direction: column;
+}
+.sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.sec-head h1 {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: var(--ink);
+  line-height: 1.15;
+}
+.privacy-badge {
+  height: 32px;
+  padding: 0 11px 0 9px;
+  border-radius: var(--r-full);
+  background: var(--clear-bg);
+  -webkit-backdrop-filter: var(--clear-blur);
+  backdrop-filter: var(--clear-blur);
+  border: var(--clear-border);
+  box-shadow: var(--clear-shadow);
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease,
+    transform 0.18s var(--spring);
+}
+.privacy-badge:hover {
+  background: var(--clear-bg-hover);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+.privacy-badge:active {
+  transform: scale(0.96);
+}
+.privacy-badge-ic {
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.set-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+  margin: 0 0 8px 6px;
+}
+.set-card {
+  border-radius: var(--r-card);
+  overflow: hidden;
+  margin-bottom: 16px;
+}
+.set-row {
+  width: 100%;
+  padding: 13px var(--p-card);
+  border: none;
+  background: transparent;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+.set-row:last-child {
+  border-bottom: none;
+}
+.set-row:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+.set-row--static,
+.set-row--stack {
+  cursor: default;
+}
+.set-row--static:hover,
+.set-row--stack:hover {
+  background: transparent;
+}
+.set-row--stack {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+.set-row--stack .seg-track {
+  width: 100%;
+}
+.set-row--slider {
+  gap: 12px;
+}
+.set-title {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.set-sub {
+  font-size: 11.5px;
+  line-height: 1.36;
+  color: var(--ink-2);
+  margin-top: 2px;
+}
+.set-val {
+  font-size: 13px;
+  font-weight: 500;
+  color: #dce5f8;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.set-voice-group {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  padding: 13px var(--p-card);
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+.set-voice-group:last-child {
+  border-bottom: none;
+}
+.set-voice-head {
+  width: 100%;
+  border: none;
+  background: transparent;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+}
+.set-voice-subrow {
+  padding: 9px 10px 9px 12px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  transition:
+    opacity 0.24s ease,
+    filter 0.24s ease;
+}
+.set-voice-subrow.is-disabled {
+  opacity: 0.34;
+  filter: saturate(0.45);
+}
+.set-voice-subrow.is-disabled .seg-track,
+.set-voice-subrow.is-disabled .set-combo-btn {
+  pointer-events: none;
+}
+.set-voice-subcopy {
+  min-width: 0;
+}
+.set-subrow-title {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink);
+  line-height: 1.25;
+}
+.set-subrow-meta {
+  font-size: 11px;
+  color: var(--ink-2);
+  margin-top: 2px;
+  line-height: 1.25;
+}
+.set-voice-subrow--stack {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 9px;
+  padding: 10px 10px 10px 12px;
+}
+.set-voice-subrow--stack .seg-track {
+  width: 100%;
+}
+.set-voice-subrow--stack .seg-item {
+  height: 29px;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.seg-track--hint {
+  flex: 0 0 auto;
+  width: 138px;
+}
+.seg-track--timbre {
+  flex: 0 0 auto;
+  width: 136px;
+}
+.seg-track--hint .seg-item,
+.seg-track--timbre .seg-item {
+  height: 27px;
+  padding: 0 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.seg-track--shutter .seg-item {
+  padding: 0 3px;
+  letter-spacing: -0.01em;
+}
+.set-subrow-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 2px;
+}
+.set-combo-btn {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--pearl);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    transform 0.18s var(--spring),
+    background 0.18s ease;
+}
+.set-combo-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.14);
+}
+.set-combo-btn:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.data-io-section {
+  padding: 13px var(--p-card);
+}
+.data-io-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.data-io-btn {
+  height: 44px;
+  padding: 0 12px;
+  border-radius: var(--r-seg-in);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease,
+    transform 0.18s var(--spring);
+}
+.data-io-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+.data-io-btn:active {
+  transform: scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .privacy-badge,
+  .set-row,
+  .set-voice-subrow,
+  .set-combo-btn,
+  .data-io-btn {
+    transition: none;
+  }
+}

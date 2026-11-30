@@ -1,5 +1,6 @@
 import { DEFAULT_SETTINGS, TOTAL_LANDMARKS } from "../core/constants.js";
 import { clamp, cloneLandmarks } from "../core/poseMath.js";
+import { normalizeSettings } from "../core/settingsLogic.js";
 
 const CALIBRATIONS_KEY = "posematch_calibrations_v1";
 const SETTINGS_KEY = "posematch_settings_v1";
@@ -8,9 +9,6 @@ export const CALIBRATION_NAME_MAX_LENGTH = 40;
 
 const VALID_SOURCES = new Set(["preset", "upload", "recorded", "custom"]);
 const VALID_CATEGORIES = new Set(["all", "portrait", "fullbody", "dynamic", "saved"]);
-const VALID_COATINGS = new Set(["sakura", "opal", "mint"]);
-const VALID_SOUND_PROFILES = new Set(["kalimba", "studio"]);
-const VALID_SHUTTER_SOUNDS = new Set(["crystal", "leica", "silk", "drop"]);
 
 /**
  * Безопасная валидация массива из 33 точек скелета.
@@ -77,12 +75,21 @@ function sanitizeCalibrationItem(raw) {
       ? obj.createdAt
       : Date.now();
 
+  const photoUrl =
+    typeof obj.photoUrl === "string" && obj.photoUrl.trim() ? obj.photoUrl.trim() : undefined;
+  const photoPosition =
+    typeof obj.photoPosition === "string" && obj.photoPosition.trim()
+      ? obj.photoPosition.trim()
+      : undefined;
+
   return {
     id,
     name: nameRes.name,
     source,
     category,
     imageDataUrl,
+    ...(photoUrl ? { photoUrl } : {}),
+    ...(photoPosition ? { photoPosition } : {}),
     aspect,
     landmarks,
     autoLandmarks,
@@ -193,53 +200,7 @@ export function loadSettings() {
   try {
     const raw = storage.getItem(SETTINGS_KEY);
     if (!raw) return { ...DEFAULT_SETTINGS };
-    const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-      return { ...DEFAULT_SETTINGS };
-    }
-    const obj = /** @type {Record<string, unknown>} */ (parsed);
-    const threshold =
-      typeof obj.threshold === "number" && Number.isFinite(obj.threshold)
-        ? clamp(Math.round(obj.threshold), 60, 95)
-        : DEFAULT_SETTINGS.threshold;
-
-    const coating =
-      typeof obj.coating === "string" && VALID_COATINGS.has(obj.coating)
-        ? /** @type {import("../core/types.js").CoatingTheme} */ (obj.coating)
-        : DEFAULT_SETTINGS.coating;
-    const soundProfile =
-      typeof obj.soundProfile === "string" && VALID_SOUND_PROFILES.has(obj.soundProfile)
-        ? /** @type {import("../core/types.js").SoundProfile} */ (obj.soundProfile)
-        : DEFAULT_SETTINGS.soundProfile;
-    const shutterSoundId =
-      typeof obj.shutterSoundId === "string" && VALID_SHUTTER_SOUNDS.has(obj.shutterSoundId)
-        ? /** @type {import("../core/types.js").ShutterSoundId} */ (obj.shutterSoundId)
-        : DEFAULT_SETTINGS.shutterSoundId;
-
-    return {
-      attachToBody:
-        typeof obj.attachToBody === "boolean" ? obj.attachToBody : DEFAULT_SETTINGS.attachToBody,
-      mirrorRef: typeof obj.mirrorRef === "boolean" ? obj.mirrorRef : DEFAULT_SETTINGS.mirrorRef,
-      mirrorFrontCamera:
-        typeof obj.mirrorFrontCamera === "boolean"
-          ? obj.mirrorFrontCamera
-          : DEFAULT_SETTINGS.mirrorFrontCamera,
-      parktronic:
-        typeof obj.parktronic === "boolean" ? obj.parktronic : DEFAULT_SETTINGS.parktronic,
-      voice: typeof obj.voice === "boolean" ? obj.voice : DEFAULT_SETTINGS.voice,
-      threshold,
-      activeDeviceId:
-        typeof obj.activeDeviceId === "string"
-          ? obj.activeDeviceId
-          : DEFAULT_SETTINGS.activeDeviceId,
-      coating,
-      soundProfile,
-      shutterSoundId,
-      audioFxEnabled:
-        typeof obj.audioFxEnabled === "boolean"
-          ? obj.audioFxEnabled
-          : DEFAULT_SETTINGS.audioFxEnabled
-    };
+    return normalizeSettings(JSON.parse(raw));
   } catch {
     return { ...DEFAULT_SETTINGS };
   }

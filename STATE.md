@@ -1,10 +1,11 @@
 # STATE.md — Текущее состояние проекта PoseMatch
 
 ## Текущий этап
-**Релиз v1.2 — Эпик 0, Задача 0.1 выполнена** — внедрена базовая система стилей Lens Coating Liquid Glass + Clear Glass (`styles/tokens.css`, `styles/glass.css`, `styles/tabBar.css`, `styles/squircle.css`), 3 оттенка `data-coating` (`sakura`, `opal`, `mint`) с плавным переходом 300ms и живым углом `--opal-angle` (`src/ui/opalGlint.js`), плавающий таб-бар (`src/ui/floatingTabBar.js`: Позы, Камера/Pozy, Галерея, Настройки) со сквирклом Pozy (`src/ui/squircleMascot.js`, `src/ui/squircleSvg.js`), Web Audio синтезатор (`src/services/audioEngine.js`, `src/services/audioProfiles.js`, `src/services/audioFx.js`), тактильный отклик (`src/services/hapticsService.js`) и офлайн-прекэш новых стилей в `src/core/pwaLogic.js`.
+**Релиз v1.2 — Эпик 0, Задачи 0.1 и 0.4 + 4.6 выполнены** — внедрены экран «Настройки» (`src/ui/screens/settingsScreen.js`, `settingsViewHelpers.js`, `settingsExtraSections.js`, `styles/controls.css`, `styles/settings.css`), единый расширяемый контроллер нижних шторок (`src/ui/bottomSheet.js`, `bottomSheetViews.js`, `styles/sheet.css`), системные тосты с гигиеной поверх шторок (`src/ui/toastController.js`), полный контракт `AppSettings` (`SPEC.md`, `types.js`, `constants.js`, `settingsLogic.js`, `storageService.js`), Экспорт/Импорт коллекции с сохранением `photoUrl`/`photoPosition` и поддержкой `"Pozy"`/`"PoseMatch"` (`poseTransferLogic.js`, `clipboardService.js`), обновление `PRECACHE_URLS` и юнит-тесты.
 
 ## Задачи v1.2
 - [x] **Задача 0.1:** Базовая система стилей Lens Coating Liquid Glass + Clear Glass, 3 оттенка (`sakura`/`opal`/`mint`), живой блик `--opal-angle`, плавающий таб-бар (Позы, Камера/Pozy, Галерея, Настройки), сквиркл Pozy, `audioEngine`/`audioFx` и `hapticsService`.
+- [x] **Задача 0.4 + 4.6:** Экран «Настройки» (6 секций, Clear Glass бейдж `100% локально`, оттенки интерфейса, карточка `Pozy v1.2`), единый расширяемый контроллер `BottomSheet`, `ToastController`, полный контракт `AppSettings` и Экспорт/Импорт коллекции с сохранением `photoUrl`/`photoPosition`.
 
 ## Выполненные этапы
 - [x] **Этап 0: Валидация ядра (0 -> 1)** — создан однофайловый прототип `index.html` с MediaPipe GPU/CPU fallback, математикой углов скелета, режимом «К телу», отзеркаливанием, Web Audio «Парктроник», голосовыми подсказками, ручной калибровкой и захватом кадра.

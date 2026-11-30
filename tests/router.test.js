@@ -14,7 +14,8 @@ function createMockScreens() {
     hub: makeEl(),
     calibration: makeEl(),
     camera: makeEl(),
-    gallery: makeEl()
+    gallery: makeEl(),
+    settings: makeEl()
   };
 }
 

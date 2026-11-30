@@ -79,3 +79,44 @@ export function buildCommittedCalibration(confirmedRef, cleanName, saveToLibrary
     autoLandmarks: cloneLandmarks(confirmedRef.autoLandmarks)
   };
 }
+
+/**
+ * Объединяет импортированные позы с существующими пресетами и пользовательскими калибровками.
+ * @param {readonly import("../core/types.js").PoseReference[]} presets
+ * @param {readonly import("../core/types.js").PoseReference[]} savedCalibrations
+ * @param {readonly import("../core/types.js").PoseReference[]} importedPoses
+ * @returns {{ nextPresets: import("../core/types.js").PoseReference[], nextSaved: import("../core/types.js").PoseReference[] }}
+ */
+export function mergeImportedPoses(presets, savedCalibrations, importedPoses) {
+  const presetMap = new Map(presets.map((p) => [p.id, p]));
+  const savedMap = new Map(savedCalibrations.map((c) => [c.id, c]));
+
+  for (const item of importedPoses) {
+    if (presetMap.has(item.id)) {
+      const base = presetMap.get(item.id);
+      if (base) {
+        presetMap.set(item.id, {
+          ...base,
+          ...item,
+          source: "preset",
+          photoUrl: item.photoUrl ?? base.photoUrl,
+          photoPosition: item.photoPosition ?? base.photoPosition
+        });
+      }
+    } else {
+      const prev = savedMap.get(item.id);
+      savedMap.set(item.id, {
+        ...item,
+        source: "custom",
+        category: "saved",
+        photoUrl: item.photoUrl ?? prev?.photoUrl,
+        photoPosition: item.photoPosition ?? prev?.photoPosition
+      });
+    }
+  }
+
+  return {
+    nextPresets: Array.from(presetMap.values()),
+    nextSaved: Array.from(savedMap.values())
+  };
+}

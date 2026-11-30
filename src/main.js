@@ -1,34 +1,79 @@
+import { formatExportToastText, serializePosesCollection } from "./core/poseTransferLogic.js";
 import { AudioFX } from "./services/audioFx.js";
 import { installAudioUnlockListener } from "./services/audioVoiceService.js";
+import { copyTextSafe } from "./services/clipboardService.js";
+import { Haptics } from "./services/hapticsService.js";
 import { initPoseLandmarker } from "./services/mediapipeService.js";
 import { registerPwaServiceWorker } from "./services/pwaService.js";
-import { clearShots, getState, navigateTo, subscribe, updateRuntime } from "./state/store.js";
+import {
+  clearShots,
+  getState,
+  importPosesCollection,
+  navigateTo,
+  subscribe,
+  updateRuntime,
+  updateSettings
+} from "./state/store.js";
+import { createBottomSheetController } from "./ui/bottomSheet.js";
 import { createCameraController } from "./ui/cameraController.js";
 import { createFloatingTabBar } from "./ui/floatingTabBar.js";
 import { installOpalGlint } from "./ui/opalGlint.js";
 import { createScreenRouter } from "./ui/router.js";
-import { createScreenNotice } from "./ui/screenNotice.js";
 import { createCalibrationScreen } from "./ui/screens/calibrationScreen.js";
 import { createCameraScreen } from "./ui/screens/cameraScreen.js";
 import { createGalleryScreen } from "./ui/screens/galleryScreen.js";
 import { createHubScreen } from "./ui/screens/hubScreen.js";
+import { createSettingsScreen } from "./ui/screens/settingsScreen.js";
+import { createToastController } from "./ui/toastController.js";
 
 const appShell = /** @type {HTMLElement | null} */ (document.querySelector(".app-shell"));
 const mpDot = /** @type {HTMLElement} */ (document.querySelector("#mp-status-dot"));
 const mpText = /** @type {HTMLElement} */ (document.querySelector("#mp-status-text"));
 const tabBarWrap = /** @type {HTMLElement | null} */ (document.querySelector("#floating-tab-bar"));
 const tabScrim = /** @type {HTMLElement | null} */ (document.querySelector("#tab-bottom-scrim"));
+const toastEl = /** @type {HTMLElement | null} */ (document.querySelector("#app-toast"));
+const sheetEl = /** @type {HTMLElement | null} */ (document.querySelector("#bottom-sheet-root"));
 
 /** @type {Record<import("./core/types.js").ScreenId, HTMLElement>} */
 const screens = {
   hub: /** @type {HTMLElement} */ (document.querySelector("#screen-hub")),
   calibration: /** @type {HTMLElement} */ (document.querySelector("#screen-calibration")),
   camera: /** @type {HTMLElement} */ (document.querySelector("#screen-camera")),
-  gallery: /** @type {HTMLElement} */ (document.querySelector("#screen-gallery"))
+  gallery: /** @type {HTMLElement} */ (document.querySelector("#screen-gallery")),
+  settings: /** @type {HTMLElement} */ (document.querySelector("#screen-settings"))
 };
 
 /** @type {ReturnType<typeof createCameraController> | null} */
 let camController = null;
+/** @type {ReturnType<typeof createBottomSheetController> | null} */
+let bottomSheet = null;
+
+const toast = toastEl
+  ? createToastController(toastEl, { isBlocked: () => Boolean(bottomSheet?.isOpen()) })
+  : null;
+
+bottomSheet = sheetEl
+  ? createBottomSheetController({
+      container: sheetEl,
+      getUiLang: () => getState().settings.lang,
+      onBeforeOpen: () => toast?.dismiss(),
+      onSelectUiLang: (lang) => {
+        AudioFX.playTick();
+        Haptics.tick();
+        updateSettings({ lang });
+        bottomSheet?.close(false);
+      },
+      onImportPosesJson: (rawJson) => {
+        const res = importPosesCollection(rawJson);
+        if (!res.ok) return false;
+        AudioFX.opticalDroplet(true);
+        Haptics.tap();
+        bottomSheet?.close(false);
+        toast?.show(`Импортировано поз: ${res.importedCount}`, { star: true });
+        return true;
+      }
+    })
+  : null;
 
 const cameraView = createCameraScreen(screens.camera, {
   onSelectCamera: (id) => camController?.selectCamera(id),
@@ -46,18 +91,34 @@ const hubView = createHubScreen(screens.hub, {
 });
 const calibView = createCalibrationScreen(screens.calibration);
 const galleryView = createGalleryScreen(screens.gallery);
-const hubTabNotice = createScreenNotice(screens.hub, "hub");
+const settingsView = createSettingsScreen(screens.settings, {
+  onOpenPrivacySheet: () => bottomSheet?.open("privacy"),
+  onOpenLangSheet: () => bottomSheet?.open("uiLang"),
+  onImportPoses: () => bottomSheet?.open("importPoses"),
+  onApplyCoating: (coating) => {
+    if (appShell) appShell.dataset.coating = coating;
+  },
+  onExportPoses: () => {
+    const s = getState();
+    const collection = [...s.presets, ...s.savedCalibrations];
+    const json = serializePosesCollection(collection);
+    void copyTextSafe(json).then((ok) => {
+      if (ok) {
+        AudioFX.opticalDroplet(true);
+        Haptics.tick();
+        toast?.show(formatExportToastText(collection.length), { star: true });
+      } else {
+        toast?.show("Не удалось скопировать коллекцию в буфер обмена", { tone: "error" });
+      }
+    });
+  }
+});
+
 const tabBar = tabBarWrap
   ? createFloatingTabBar({
       container: tabBarWrap,
       scrimEl: tabScrim,
-      onNavigate: (target) => navigateTo(target),
-      onOpenSettings: () => {
-        if (getState().currentScreen !== "hub") {
-          navigateTo("hub");
-        }
-        hubTabNotice.show("Настройки появятся в следующем обновлении", "info");
-      }
+      onNavigate: (target) => navigateTo(target)
     })
   : null;
 
@@ -95,6 +156,7 @@ function syncUI(state) {
   if (state.currentScreen === "calibration") calibView.render(state);
   if (state.currentScreen === "camera") cameraView.render(state);
   if (state.currentScreen === "gallery") galleryView.render(state);
+  if (state.currentScreen === "settings") settingsView.render(state);
 }
 
 subscribe(syncUI);
