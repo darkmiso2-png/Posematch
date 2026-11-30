@@ -25,17 +25,24 @@
 ### `PoseReference`
 ```js
 /**
- * @typedef {"preset" | "upload" | "recorded" | "custom"} ReferenceSource
+ * @typedef {"preset" | "photo" | "upload" | "recorded" | "custom"} ReferenceSource
  * @typedef {"all" | "portrait" | "fullbody" | "dynamic" | "saved"} PresetCategory
+ * @typedef {"full" | "waist" | "closeup"} PoseFraming
+ * @typedef {"all" | "mine" | "full" | "waist" | "closeup"} HubFilter
  *
  * @typedef {Object} PoseReference
  * @property {string} id - Уникальный идентификатор (UUID или slug пресета)
  * @property {string} name - Отображаемое название позы
  * @property {ReferenceSource} source - Источник создания эталона
- * @property {PresetCategory} category - Категория для фильтра на Главном хабе
- * @property {string} imageDataUrl - Data URL изображения эталона (или сгенерированного пресета)
- * @property {string} [photoUrl] - URL/путь фото-референса (сохраняется при экспорте/импорте каталога)
+ * @property {PresetCategory} category - Категория для фильтра (обратная совместимость)
+ * @property {PoseFraming} [framing] - Крупность плана ("full" | "waist" | "closeup")
+ * @property {string} [framingLabel] - Локализованная подпись крупности плана
+ * @property {boolean} [favorite] - Флаг «Избранное» в каталоге поз
+ * @property {boolean} [isCustom] - Пользовательская поза (переименование/удаление)
+ * @property {string} imageDataUrl - Data URL изображения эталона (или пустая строка при photoUrl)
+ * @property {string} [photoUrl] - URL/путь фото-референса (например `./assets/images/pose-stand-straight.jpg`)
  * @property {string} [photoPosition] - CSS object-position фото-референса (сохраняется при импорте)
+ * @property {string} [bg] - CSS-фон карточки позы
  * @property {number} aspect - Соотношение сторон width / height исходного кадра
  * @property {JointPoint[]} landmarks - Массив из 33 точек скелета (текущая калибровка)
  * @property {JointPoint[]} autoLandmarks - Исходные точки от MediaPipe (для кнопки «Сброс»)
@@ -112,7 +119,13 @@
  *
  * @typedef {Object} AppState
  * @property {ScreenId} currentScreen - Активный экран из 4-экранного потока
- * @property {PresetCategory} activeFilter - Выбранный фильтр шаблонов на Экране 1
+ * @property {PresetCategory} activeFilter - Выбранный фильтр шаблонов (legacy)
+ * @property {HubFilter} hubFilter - Активный фильтр каталога «Позы» ("all" | "mine" | "full" | "waist" | "closeup")
+ * @property {boolean} hubFavOnly - Показывать только избранные позы в каталоге
+ * @property {boolean} seriesMode - Включён ли режим выбора серии поз
+ * @property {string[]} seriesIds - Упорядоченный список ID поз выбранной серии
+ * @property {string[]} poseQueue - Активная очередь съёмки по серии
+ * @property {number} poseQueueIndex - Текущий индекс позы в очереди `poseQueue`
  * @property {PoseReference[]} presets - Встроенные пресеты
  * @property {PoseReference[]} savedCalibrations - Пользовательские калибровки (localStorage)
  * @property {PoseReference | null} activeReference - Текущий выбранный эталон для съемки

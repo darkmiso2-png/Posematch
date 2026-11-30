@@ -1,8 +1,11 @@
 import { resolveInitialReference } from "../core/cameraHudLogic.js";
+import { FRAMING_LABELS } from "../core/constants.js";
+import { applyFavoriteOverrides, resolvePoseFraming } from "../core/poseCatalogLogic.js";
 import { cloneLandmarks } from "../core/poseMath.js";
 import { buildInitialPresets } from "../ui/presetRenderer.js";
 import {
   loadLastActiveReferenceId,
+  loadPresetFavoriteOverrides,
   loadSavedCalibrations,
   loadSettings
 } from "../services/storageService.js";
@@ -26,7 +29,7 @@ export function cloneReference(ref) {
  * @returns {import("../core/types.js").AppState}
  */
 export function createInitialState() {
-  const presets = buildInitialPresets();
+  const presets = applyFavoriteOverrides(buildInitialPresets(), loadPresetFavoriteOverrides());
   const savedCalibrations = loadSavedCalibrations();
   const initialActiveRef = cloneReference(
     resolveInitialReference(presets, savedCalibrations, loadLastActiveReferenceId())
@@ -35,6 +38,12 @@ export function createInitialState() {
   return {
     currentScreen: "camera",
     activeFilter: "all",
+    hubFilter: "all",
+    hubFavOnly: false,
+    seriesMode: false,
+    seriesIds: [],
+    poseQueue: [],
+    poseQueueIndex: 0,
     presets,
     savedCalibrations,
     activeReference: initialActiveRef,
@@ -68,6 +77,7 @@ export function buildCommittedCalibration(confirmedRef, cleanName, saveToLibrary
   const nextId = isPreset
     ? `custom-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
     : confirmedRef.id;
+  const framing = resolvePoseFraming(confirmedRef);
 
   return {
     ...confirmedRef,
@@ -75,6 +85,10 @@ export function buildCommittedCalibration(confirmedRef, cleanName, saveToLibrary
     name: cleanName,
     source: saveToLibrary ? "custom" : confirmedRef.source,
     category: saveToLibrary ? "saved" : confirmedRef.category,
+    framing,
+    framingLabel: confirmedRef.framingLabel || FRAMING_LABELS[framing],
+    favorite: Boolean(confirmedRef.favorite),
+    isCustom: saveToLibrary ? true : Boolean(confirmedRef.isCustom),
     landmarks: cloneLandmarks(confirmedRef.landmarks),
     autoLandmarks: cloneLandmarks(confirmedRef.autoLandmarks)
   };

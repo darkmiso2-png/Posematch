@@ -18,6 +18,15 @@ export const VOICE_COOLDOWN_MS = 3200;
 export const JOINT_VISIBILITY_THRESHOLD = 0.35;
 export const TOTAL_LANDMARKS = 33;
 export const GALLERY_MAX_SHOTS = 30;
+export const CUSTOM_POSE_TITLE_MAX_LENGTH = 32;
+export const CUSTOM_POSE_DEFAULT_PREFIX = "Моя поза";
+
+/** @type {Readonly<Record<import("./types.js").PoseFraming, string>>} */
+export const FRAMING_LABELS = {
+  full: "Полный рост",
+  waist: "По пояс",
+  closeup: "Крупный план"
+};
 
 /** @type {readonly number[]} */
 export const EDITABLE_JOINTS = [0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28];

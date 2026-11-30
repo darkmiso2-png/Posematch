@@ -43,7 +43,8 @@
 - `src/core/poseMath.js` — чистая математика углов, координат, отзеркаливания, обратного маппинга padded-холста и базовых скелетов.
 - `src/core/poseEvaluator.js` — оценка совпадения позы по углам сегментов и генерация подсказок.
 - `src/core/poseAlignment.js` — расчет целевого скелета на экране (режим «К телу» и сглаживание).
-- `src/core/poseTransferLogic.js` — чистая логика Экспорта/Импорта коллекции поз (`"Pozy"`/`"PoseMatch"`, сохранение `photoUrl`/`photoPosition`, склонение тоста).
+- `src/core/poseCatalogLogic.js` — чистая логика каталога «Позы»: фильтрация, серии, очередь (`poseQueue`/`poseQueueIndex`), автоименование `Моя поза N`, валидация и удаление.
+- `src/core/poseTransferLogic.js` — чистая логика Экспорта/Импорта коллекции поз (`"Pozy"`/`"PoseMatch"`, сохранение `photoUrl`/`photoPosition`, `framing`, `favorite`, `bg`).
 - `src/core/settingsLogic.js` — чистая валидация, нормализация и синхронизация полного контракта `AppSettings`.
 - `src/core/presetData.js` — данные и позы встроенных пресетов с категориями фильтрации.
 - `src/core/pwaLogic.js` — чистая логика PWA: классификация запросов SW, фильтрация устаревших кэшей и проверка условий регистрации.
@@ -60,6 +61,7 @@
 - `src/services/webAudioService.js` — Web Audio синтез: «Парктроник», щелчок затвора, тик отсчета и мягкий двухтоновый fallback-сигнал.
 - `src/services/storageService.js` — чтение/запись пользовательских калибровок и настроек в `localStorage`.
 - `src/state/store.js` — реактивный Store состояния `AppState` и экшены переходов.
+- `src/state/poseCatalogActions.js` — фабрика экшенов каталога «Позы», избранного, серий, очереди и переименования/удаления пользовательских поз.
 - `src/state/storeHelpers.js` — вспомогательные функции инициализации, клонирования и сборки калибровки для `store.js`.
 - `src/ui/router.js` — переключение видимости 4 экранов и жизненный цикл `onEnter` / `onLeave`.
 - `src/ui/opalGlint.js` — живой угол блика `--opal-angle` (`pointermove` + `DeviceOrientationEvent` + плавный дрейф с учётом `prefers-reduced-motion`).
@@ -104,4 +106,5 @@
 - `tests/audioFxHaptics.test.js` — юнит-тесты `audioEngine`, `audioFx` (unlock без `pointerdown`, 4 затвора, профили, rate-limit 28 мс, анти-дребезг 210 мс, `xraySuedeStart`) и `hapticsService`.
 - `tests/tabBarSquircle.test.js` — юнит-тесты `opalGlint`, `squircleMascot` и `floatingTabBar` (`prefers-reduced-motion`, эмоции, сон, `.is-armed` и состав вкладок).
 - `tests/poseTransferFeature.test.js` — юнит-тесты контракта `AppSettings`, обратной совместимости, Экспорта/Импорта (`"Pozy"`/`"PoseMatch"`, сохранение `photoUrl`/`photoPosition`) и `copyTextSafe`.
+- `tests/poseCatalogFeature.test.js` — юнит-тесты задачи 0.3a: 6 фото-пресетов, `PRECACHE_URLS`, фильтрация, серии/очередь, персистентные override избранного и защита переименования/удаления.
 - `tests/settingsSheetFeature.test.js` — юнит-тесты Экрана 5 («Настройки»), disabled-подсекций, `BottomSheet` и гигиены `ToastController`.

@@ -19,6 +19,7 @@ import {
   createInitialState,
   mergeImportedPoses
 } from "./storeHelpers.js";
+import { createPoseCatalogActions } from "./poseCatalogActions.js";
 
 /** @type {Set<(state: import("../core/types.js").AppState) => void>} */
 const listeners = new Set();
@@ -289,10 +290,7 @@ export function addCapturedShot(shot) {
   revokeShotsObjectUrls(evicted);
 }
 
-/**
- * @param {string | null} shotId
- * @returns {void}
- */
+/** @param {string | null} shotId */
 export function selectShot(shotId) {
   const resolved = resolveSelectedShot(state.shots, shotId);
   state.selectedShotId = resolved ? resolved.id : null;
@@ -331,11 +329,22 @@ export function clearShots() {
   return removed.length;
 }
 
-/**
- * @param {boolean} show
- * @returns {void}
- */
+/** @param {boolean} show */
 export function setShowSkeletonOverlay(show) {
   state.showSkeletonOverlay = show;
   notify();
 }
+
+export const {
+  setHubFilter,
+  setHubFavOnly,
+  togglePoseFavorite,
+  setSeriesMode,
+  toggleSeriesPose,
+  clearSeriesSelection,
+  startPoseQueue,
+  setPoseQueueIndex,
+  clearPoseQueue,
+  renameCustomPose,
+  deleteCustomPose
+} = createPoseCatalogActions(state, notify);

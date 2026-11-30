@@ -41,7 +41,13 @@ export const PRECACHE_URLS = [
   "./styles/gallery.css",
   "./styles/settings.css",
   "./styles/settingsCards.css",
-  "./styles/sheet.css"
+  "./styles/sheet.css",
+  "./assets/images/pose-stand-straight.jpg",
+  "./assets/images/pose-half-turn.jpg",
+  "./assets/images/pose-wall-lean.jpg",
+  "./assets/images/pose-chair-sit.jpg",
+  "./assets/images/pose-in-motion.jpg",
+  "./assets/images/pose-closeup-portrait.jpg"
 ];
 
 /**

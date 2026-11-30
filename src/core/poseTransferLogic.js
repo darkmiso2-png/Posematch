@@ -1,8 +1,9 @@
-import { TOTAL_LANDMARKS } from "./constants.js";
+import { FRAMING_LABELS, TOTAL_LANDMARKS } from "./constants.js";
 import { clamp, cloneLandmarks, createDefaultSkeleton } from "./poseMath.js";
 
 const VALID_APPS = new Set(["Pozy", "PoseMatch"]);
 const VALID_CATS = new Set(["all", "portrait", "fullbody", "dynamic", "saved"]);
+const VALID_FRAMINGS = new Set(["full", "waist", "closeup"]);
 const FRAMING_CAT = /** @type {const} */ ({
   full: "fullbody",
   waist: "portrait",
@@ -28,17 +29,29 @@ export function formatExportToastText(count) {
 export function serializePosesCollection(poses) {
   return JSON.stringify({
     app: "Pozy",
-    poses: poses.map((pose) => ({
-      id: pose.id,
-      title: pose.name,
-      name: pose.name,
-      category: pose.category,
-      framing: pose.category === "portrait" ? "waist" : "full",
-      aspect: pose.aspect,
-      ...(pose.photoUrl ? { photoUrl: pose.photoUrl } : {}),
-      ...(pose.photoPosition ? { photoPosition: pose.photoPosition } : {}),
-      landmarks: pose.landmarks
-    }))
+    poses: poses.map((pose) => {
+      const framing =
+        pose.framing && VALID_FRAMINGS.has(pose.framing)
+          ? pose.framing
+          : pose.category === "portrait"
+            ? "waist"
+            : "full";
+      return {
+        id: pose.id,
+        title: pose.name,
+        name: pose.name,
+        category: pose.category,
+        framing,
+        framingLabel: pose.framingLabel || FRAMING_LABELS[framing],
+        favorite: Boolean(pose.favorite),
+        ...(pose.isCustom ? { isCustom: true } : {}),
+        ...(pose.bg ? { bg: pose.bg } : {}),
+        aspect: pose.aspect,
+        ...(pose.photoUrl ? { photoUrl: pose.photoUrl } : {}),
+        ...(pose.photoPosition ? { photoPosition: pose.photoPosition } : {}),
+        landmarks: pose.landmarks
+      };
+    })
   });
 }
 
@@ -147,14 +160,33 @@ export function parseImportedPosesJson(raw, catalog) {
           ? clamp(item.aspect, 0.2, 5)
           : existing?.aspect || tpl?.aspect || 0.75;
 
+      const framing =
+        typeof item.framing === "string" && VALID_FRAMINGS.has(item.framing)
+          ? /** @type {import("./types.js").PoseFraming} */ (item.framing)
+          : existing?.framing ||
+            (resolveCategory(item, existing) === "portrait" ? "waist" : "full");
+      const framingLabel =
+        typeof item.framingLabel === "string" && item.framingLabel.trim()
+          ? item.framingLabel.trim()
+          : existing?.framingLabel || FRAMING_LABELS[framing];
+      const favorite =
+        typeof item.favorite === "boolean" ? item.favorite : Boolean(existing?.favorite);
+      const isCustom = existing ? Boolean(existing.isCustom) : item.isCustom !== false;
+      const bg = typeof item.bg === "string" && item.bg.trim() ? item.bg.trim() : existing?.bg;
+
       hydrated.push({
         id,
         name: title.slice(0, 40),
         source: existing?.source === "preset" ? "preset" : "custom",
         category: resolveCategory(item, existing),
+        framing,
+        framingLabel,
+        favorite,
+        isCustom,
         imageDataUrl,
         ...(photoUrl ? { photoUrl } : {}),
         ...(photoPosition ? { photoPosition } : {}),
+        ...(bg ? { bg } : {}),
         aspect,
         landmarks,
         autoLandmarks: cloneLandmarks(landmarks),

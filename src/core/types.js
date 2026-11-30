@@ -7,8 +7,10 @@
  */
 
 /**
- * @typedef {"preset" | "upload" | "recorded" | "custom"} ReferenceSource
+ * @typedef {"preset" | "photo" | "upload" | "recorded" | "custom"} ReferenceSource
  * @typedef {"all" | "portrait" | "fullbody" | "dynamic" | "saved"} PresetCategory
+ * @typedef {"full" | "waist" | "closeup"} PoseFraming
+ * @typedef {"all" | "mine" | "full" | "waist" | "closeup"} HubFilter
  * @typedef {"shoulders" | "elbows" | "torso" | "head" | "hips"} SegmentGroup
  *
  * @typedef {Object} PoseReference
@@ -16,9 +18,14 @@
  * @property {string} name - Отображаемое название позы
  * @property {ReferenceSource} source - Источник создания эталона
  * @property {PresetCategory} category - Категория для фильтра на Главном хабе
+ * @property {PoseFraming} [framing] - Крупность плана ("full" | "waist" | "closeup")
+ * @property {string} [framingLabel] - Подпись крупности плана
+ * @property {boolean} [favorite] - Флаг «Избранное»
+ * @property {boolean} [isCustom] - Пользовательская поза
  * @property {string} imageDataUrl - Data URL изображения эталона
  * @property {string} [photoUrl] - URL/путь фото-референса
  * @property {string} [photoPosition] - Позиция кадрирования фото-референса
+ * @property {string} [bg] - CSS-фон карточки позы
  * @property {number} aspect - Соотношение сторон width / height исходного кадра
  * @property {JointPoint[]} landmarks - Массив из 33 точек скелета (текущая калибровка)
  * @property {JointPoint[]} autoLandmarks - Исходные точки от MediaPipe (для сброса)
@@ -89,7 +96,13 @@
  *
  * @typedef {Object} AppState
  * @property {ScreenId} currentScreen - Активный экран
- * @property {PresetCategory} activeFilter - Активный фильтр шаблонов
+ * @property {PresetCategory} activeFilter - Активный фильтр шаблонов (legacy)
+ * @property {HubFilter} hubFilter - Активный фильтр каталога «Позы»
+ * @property {boolean} hubFavOnly - Фильтр «Только избранное»
+ * @property {boolean} seriesMode - Режим выбора серии поз
+ * @property {string[]} seriesIds - Упорядоченные ID поз в выбранной серии
+ * @property {string[]} poseQueue - Активная очередь поз для съёмки
+ * @property {number} poseQueueIndex - Текущий индекс в очереди `poseQueue`
  * @property {PoseReference[]} presets - Встроенные пресеты
  * @property {PoseReference[]} savedCalibrations - Пользовательские калибровки
  * @property {PoseReference | null} activeReference - Активный эталон для съемки
@@ -139,6 +152,11 @@
  * @property {string} name - Название пресета
  * @property {string} badge - Короткий бейдж
  * @property {import("./types.js").PresetCategory} category - Категория фильтра
+ * @property {import("./types.js").PoseFraming} framing - Крупность плана
+ * @property {string} framingLabel - Подпись крупности плана
+ * @property {boolean} favorite - Избранное по умолчанию
+ * @property {string} bg - Градиентный фон карточки
+ * @property {string} photoUrl - Локальный путь к фото-референсу
  * @property {string} accent - Акцентный цвет превью
  * @property {JointPoint[]} landmarks - Массив из 33 точек скелета
  */

@@ -1,10 +1,12 @@
 # STATE.md — Текущее состояние проекта PoseMatch
 
 ## Текущий этап
-**Релиз v1.2 — Эпик 0, Задачи 0.1 и 0.4 + 4.6 выполнены** — внедрены экран «Настройки» (`src/ui/screens/settingsScreen.js`, `settingsViewHelpers.js`, `settingsExtraSections.js`, `styles/controls.css`, `styles/settings.css`), единый расширяемый контроллер нижних шторок (`src/ui/bottomSheet.js`, `bottomSheetViews.js`, `styles/sheet.css`), системные тосты с гигиеной поверх шторок (`src/ui/toastController.js`), полный контракт `AppSettings` (`SPEC.md`, `types.js`, `constants.js`, `settingsLogic.js`, `storageService.js`), Экспорт/Импорт коллекции с сохранением `photoUrl`/`photoPosition` и поддержкой `"Pozy"`/`"PoseMatch"` (`poseTransferLogic.js`, `clipboardService.js`), обновление `PRECACHE_URLS` и юнит-тесты.
+**Релиз v1.2 — Эпик 0, Задача 0.3a выполнена (готовим 0.3b)** — добавлены 6 локальных фото-референсов (`assets/images/pose-*.jpg`) и их предкэш в `PRECACHE_URLS`, расширены контракты `PoseReference` и `AppState` (`hubFilter`, `hubFavOnly`, `seriesMode`, `seriesIds`, `poseQueue`, `poseQueueIndex`), выделены `src/core/poseCatalogLogic.js` и `src/state/poseCatalogActions.js`, настроены персистентные overrides избранного пресетов (`storageService.js`), обновлены `presetData.js`/`presetRenderer.js`/`poseTransferLogic.js` и добавлены тесты `tests/poseCatalogFeature.test.js`.
 
 ## Задачи v1.2
 - [x] **Задача 0.1:** Базовая система стилей Lens Coating Liquid Glass + Clear Glass, 3 оттенка (`sakura`/`opal`/`mint`), живой блик `--opal-angle`, плавающий таб-бар (Позы, Камера/Pozy, Галерея, Настройки), сквиркл Pozy, `audioEngine`/`audioFx` и `hapticsService`.
+- [x] **Задача 0.3a:** Данные каталога «Позы», 6 локальных фото-референсов (`assets/images/pose-*.jpg`), логика фильтрации/избранного/серий/очереди/автоименования и Store (`poseCatalogLogic.js`, `poseCatalogActions.js`).
+- [ ] **Задача 0.3b:** UI и шторки экрана «Позы» (карточки с фото, фильтры, режим серии и шторки управления).
 - [x] **Задача 0.4 + 4.6:** Экран «Настройки» (6 секций, Clear Glass бейдж `100% локально`, оттенки интерфейса, карточка `Pozy v1.2`), единый расширяемый контроллер `BottomSheet`, `ToastController`, полный контракт `AppSettings` и Экспорт/Импорт коллекции с сохранением `photoUrl`/`photoPosition`.
 
 ## Выполненные этапы

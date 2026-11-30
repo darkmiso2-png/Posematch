@@ -1,14 +1,16 @@
-import { DEFAULT_SETTINGS, TOTAL_LANDMARKS } from "../core/constants.js";
+import { DEFAULT_SETTINGS, FRAMING_LABELS, TOTAL_LANDMARKS } from "../core/constants.js";
 import { clamp, cloneLandmarks } from "../core/poseMath.js";
 import { normalizeSettings } from "../core/settingsLogic.js";
 
 const CALIBRATIONS_KEY = "posematch_calibrations_v1";
 const SETTINGS_KEY = "posematch_settings_v1";
 const ACTIVE_REF_KEY = "posematch_active_ref_v1";
+const PRESET_FAVORITES_KEY = "posematch_preset_favorites_v1";
 export const CALIBRATION_NAME_MAX_LENGTH = 40;
 
-const VALID_SOURCES = new Set(["preset", "upload", "recorded", "custom"]);
+const VALID_SOURCES = new Set(["preset", "photo", "upload", "recorded", "custom"]);
 const VALID_CATEGORIES = new Set(["all", "portrait", "fullbody", "dynamic", "saved"]);
+const VALID_FRAMINGS = new Set(["full", "waist", "closeup"]);
 
 /**
  * Безопасная валидация массива из 33 точек скелета.
@@ -81,15 +83,33 @@ function sanitizeCalibrationItem(raw) {
     typeof obj.photoPosition === "string" && obj.photoPosition.trim()
       ? obj.photoPosition.trim()
       : undefined;
+  const bg = typeof obj.bg === "string" && obj.bg.trim() ? obj.bg.trim() : undefined;
+  const framing =
+    typeof obj.framing === "string" && VALID_FRAMINGS.has(obj.framing)
+      ? /** @type {import("../core/types.js").PoseFraming} */ (obj.framing)
+      : category === "portrait"
+        ? "waist"
+        : "full";
+  const framingLabel =
+    typeof obj.framingLabel === "string" && obj.framingLabel.trim()
+      ? obj.framingLabel.trim()
+      : FRAMING_LABELS[framing];
+  const favorite = Boolean(obj.favorite);
+  const isCustom = obj.isCustom !== false;
 
   return {
     id,
     name: nameRes.name,
     source,
     category,
+    framing,
+    framingLabel,
+    favorite,
+    isCustom,
     imageDataUrl,
     ...(photoUrl ? { photoUrl } : {}),
     ...(photoPosition ? { photoPosition } : {}),
+    ...(bg ? { bg } : {}),
     aspect,
     landmarks,
     autoLandmarks,
@@ -251,5 +271,45 @@ export function saveLastActiveReferenceId(id) {
     }
   } catch (err) {
     console.warn("Failed to save active reference ID:", err);
+  }
+}
+
+/**
+ * Загрузка переопределений избранного для встроенных пресетов (`Record<string, boolean>`).
+ * @returns {Record<string, boolean>}
+ */
+export function loadPresetFavoriteOverrides() {
+  const storage = getStorage();
+  if (!storage) return {};
+  try {
+    const raw = storage.getItem(PRESET_FAVORITES_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+    /** @type {Record<string, boolean>} */
+    const clean = {};
+    for (const [k, v] of Object.entries(parsed)) {
+      if (typeof k === "string" && k.trim() && typeof v === "boolean") {
+        clean[k.trim()] = v;
+      }
+    }
+    return clean;
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Сохранение переопределений избранного для встроенных пресетов.
+ * @param {Readonly<Record<string, boolean>>} overrides
+ * @returns {void}
+ */
+export function savePresetFavoriteOverrides(overrides) {
+  const storage = getStorage();
+  if (!storage) return;
+  try {
+    storage.setItem(PRESET_FAVORITES_KEY, JSON.stringify(overrides));
+  } catch (err) {
+    console.warn("Failed to save preset favorites:", err);
   }
 }

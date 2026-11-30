@@ -1,0 +1,223 @@
+import {
+  normalizeCustomPoseTitle,
+  resolvePoseDeletionState,
+  sanitizePoseQueue,
+  toggleSeriesSelection
+} from "../core/poseCatalogLogic.js";
+import {
+  loadPresetFavoriteOverrides,
+  saveCalibrationsList,
+  saveLastActiveReferenceId,
+  savePresetFavoriteOverrides
+} from "../services/storageService.js";
+import { cloneReference } from "./storeHelpers.js";
+
+/**
+ * Фабрика экшенов каталога «Позы», избранного, серий и очереди съёмки.
+ * @param {import("../core/types.js").AppState} state
+ * @param {() => void} notify
+ */
+export function createPoseCatalogActions(state, notify) {
+  /** @param {import("../core/types.js").HubFilter} filter */
+  function setHubFilter(filter) {
+    state.hubFilter = filter;
+    notify();
+  }
+
+  /** @param {boolean} favOnly */
+  function setHubFavOnly(favOnly) {
+    state.hubFavOnly = Boolean(favOnly);
+    notify();
+  }
+
+  /**
+   * Переключает флаг favorite для встроенной (с сохранением override) или пользовательской позы.
+   * @param {string} poseId
+   * @returns {{ ok: true, favorite: boolean } | { ok: false, error: string }}
+   */
+  function togglePoseFavorite(poseId) {
+    const customIdx = state.savedCalibrations.findIndex((p) => p.id === poseId);
+    if (customIdx >= 0) {
+      const nextFav = !state.savedCalibrations[customIdx].favorite;
+      const nextSaved = state.savedCalibrations.map((p, i) =>
+        i === customIdx ? { ...p, favorite: nextFav } : p
+      );
+      const res = saveCalibrationsList(nextSaved);
+      if (!res.ok) return { ok: false, error: res.error };
+      state.savedCalibrations = nextSaved;
+      if (state.activeReference?.id === poseId) {
+        state.activeReference = { ...state.activeReference, favorite: nextFav };
+      }
+      notify();
+      return { ok: true, favorite: nextFav };
+    }
+
+    const presetIdx = state.presets.findIndex((p) => p.id === poseId);
+    if (presetIdx >= 0) {
+      const nextFav = !state.presets[presetIdx].favorite;
+      state.presets = state.presets.map((p, i) =>
+        i === presetIdx ? { ...p, favorite: nextFav } : p
+      );
+      const overrides = loadPresetFavoriteOverrides();
+      overrides[poseId] = nextFav;
+      savePresetFavoriteOverrides(overrides);
+      if (state.activeReference?.id === poseId) {
+        state.activeReference = { ...state.activeReference, favorite: nextFav };
+      }
+      notify();
+      return { ok: true, favorite: nextFav };
+    }
+
+    return { ok: false, error: "Поза не найдена." };
+  }
+
+  /** @param {boolean} enabled */
+  function setSeriesMode(enabled) {
+    state.seriesMode = Boolean(enabled);
+    if (!state.seriesMode) state.seriesIds = [];
+    notify();
+  }
+
+  /** @param {string} poseId */
+  function toggleSeriesPose(poseId) {
+    state.seriesIds = toggleSeriesSelection(state.seriesIds, poseId);
+    notify();
+  }
+
+  function clearSeriesSelection() {
+    state.seriesIds = [];
+    state.seriesMode = false;
+    notify();
+  }
+
+  /**
+   * Запускает очередь съёмки из выбранных ID поз.
+   * @param {readonly string[]} poseIds
+   */
+  function startPoseQueue(poseIds) {
+    const allPoses = [...state.presets, ...state.savedCalibrations];
+    const { poseQueue, poseQueueIndex } = sanitizePoseQueue(poseIds, allPoses, 0);
+    state.poseQueue = poseQueue;
+    state.poseQueueIndex = poseQueueIndex;
+    state.seriesMode = false;
+    state.seriesIds = [];
+    if (poseQueue.length > 0) {
+      const first = allPoses.find((p) => p.id === poseQueue[0]) || null;
+      if (first) {
+        state.activeReference = cloneReference(first);
+        state.runtime.holdMs = 0;
+        saveLastActiveReferenceId(first.id);
+      }
+    }
+    notify();
+  }
+
+  /** @param {number} index */
+  function setPoseQueueIndex(index) {
+    const allPoses = [...state.presets, ...state.savedCalibrations];
+    const { poseQueue, poseQueueIndex } = sanitizePoseQueue(state.poseQueue, allPoses, index);
+    state.poseQueue = poseQueue;
+    state.poseQueueIndex = poseQueueIndex;
+    if (poseQueue.length > 0) {
+      const target = allPoses.find((p) => p.id === poseQueue[poseQueueIndex]) || null;
+      if (target) {
+        state.activeReference = cloneReference(target);
+        state.runtime.holdMs = 0;
+        saveLastActiveReferenceId(target.id);
+      }
+    }
+    notify();
+  }
+
+  function clearPoseQueue() {
+    state.poseQueue = [];
+    state.poseQueueIndex = 0;
+    notify();
+  }
+
+  /**
+   * Переименовывает пользовательскую позу (встроенные пресеты защищены).
+   * @param {string} poseId
+   * @param {string} newTitle
+   * @returns {{ ok: true, name: string } | { ok: false, error: string }}
+   */
+  function renameCustomPose(poseId, newTitle) {
+    if (state.presets.some((p) => p.id === poseId && !p.isCustom)) {
+      return { ok: false, error: "Встроенные позы нельзя переименовать." };
+    }
+    const existing = state.savedCalibrations.find((p) => p.id === poseId);
+    if (!existing || existing.isCustom === false) {
+      return { ok: false, error: "Пользовательская поза не найдена." };
+    }
+    const check = normalizeCustomPoseTitle(newTitle);
+    if (!check.ok) return { ok: false, error: check.error };
+    if (existing.name === check.title) return { ok: true, name: check.title };
+
+    const nextSaved = state.savedCalibrations.map((p) =>
+      p.id === poseId ? { ...p, name: check.title } : p
+    );
+    const res = saveCalibrationsList(nextSaved);
+    if (!res.ok) return { ok: false, error: res.error };
+    state.savedCalibrations = nextSaved;
+    if (state.activeReference?.id === poseId) {
+      state.activeReference = { ...state.activeReference, name: check.title };
+    }
+    notify();
+    return { ok: true, name: check.title };
+  }
+
+  /**
+   * Удаляет пользовательскую позу (встроенные пресеты защищены) и очищает серию/очередь.
+   * @param {string} poseId
+   * @returns {{ ok: true } | { ok: false, error: string }}
+   */
+  function deleteCustomPose(poseId) {
+    if (state.presets.some((p) => p.id === poseId && !p.isCustom)) {
+      return { ok: false, error: "Встроенные позы нельзя удалить." };
+    }
+    const existing = state.savedCalibrations.find((p) => p.id === poseId);
+    if (!existing || existing.isCustom === false) {
+      return { ok: false, error: "Пользовательская поза не найдена." };
+    }
+    const nextSaved = state.savedCalibrations.filter((p) => p.id !== poseId);
+    const res = saveCalibrationsList(nextSaved);
+    if (!res.ok) return { ok: false, error: res.error };
+
+    state.savedCalibrations = nextSaved;
+    const allRemaining = [...state.presets, ...nextSaved];
+    const nextDel = resolvePoseDeletionState({
+      poses: allRemaining,
+      deletedId: poseId,
+      activeReferenceId: state.activeReference?.id || null,
+      seriesIds: state.seriesIds,
+      poseQueue: state.poseQueue,
+      poseQueueIndex: state.poseQueueIndex
+    });
+    state.seriesIds = nextDel.seriesIds;
+    state.poseQueue = nextDel.poseQueue;
+    state.poseQueueIndex = nextDel.poseQueueIndex;
+
+    if (state.activeReference?.id === poseId) {
+      const fallback = allRemaining.find((p) => p.id === nextDel.nextActiveId) || null;
+      state.activeReference = cloneReference(fallback);
+      state.runtime.holdMs = 0;
+      saveLastActiveReferenceId(state.activeReference?.id || null);
+    }
+    notify();
+    return { ok: true };
+  }
+
+  return {
+    setHubFilter,
+    setHubFavOnly,
+    togglePoseFavorite,
+    setSeriesMode,
+    toggleSeriesPose,
+    clearSeriesSelection,
+    startPoseQueue,
+    setPoseQueueIndex,
+    clearPoseQueue,
+    renameCustomPose,
+    deleteCustomPose
+  };
+}
