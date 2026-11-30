@@ -7,9 +7,12 @@ import { initPoseLandmarker } from "./services/mediapipeService.js";
 import { registerPwaServiceWorker } from "./services/pwaService.js";
 import {
   clearShots,
+  deleteCustomPose,
   getState,
   importPosesCollection,
   navigateTo,
+  openCalibrationDraft,
+  renameCustomPose,
   subscribe,
   updateRuntime,
   updateSettings
@@ -18,11 +21,12 @@ import { createBottomSheetController } from "./ui/bottomSheet.js";
 import { createCameraController } from "./ui/cameraController.js";
 import { createFloatingTabBar } from "./ui/floatingTabBar.js";
 import { installOpalGlint } from "./ui/opalGlint.js";
+import { registerPosesSheetViews } from "./ui/posesSheetViews.js";
 import { createScreenRouter } from "./ui/router.js";
 import { createCalibrationScreen } from "./ui/screens/calibrationScreen.js";
 import { createCameraScreen } from "./ui/screens/cameraScreen.js";
 import { createGalleryScreen } from "./ui/screens/galleryScreen.js";
-import { createHubScreen } from "./ui/screens/hubScreen.js";
+import { createPosesScreen } from "./ui/screens/posesScreen.js";
 import { createSettingsScreen } from "./ui/screens/settingsScreen.js";
 import { createToastController } from "./ui/toastController.js";
 
@@ -85,9 +89,20 @@ const cameraView = createCameraScreen(screens.camera, {
   onResetSmoothing: () => camController?.resetSmoothing()
 });
 
+if (bottomSheet) {
+  registerPosesSheetViews(bottomSheet, {
+    getState,
+    openCalibrationDraft,
+    renameCustomPose,
+    deleteCustomPose,
+    onToast: (text) => toast?.show(text)
+  });
+}
+
 camController = createCameraController(cameraView);
-const hubView = createHubScreen(screens.hub, {
-  onStartRecordPose: () => camController?.recordPose3Sec()
+const posesView = createPosesScreen(screens.hub, {
+  onOpenUploadPhoto: () => bottomSheet?.open("uploadPhoto"),
+  onOpenPoseOptions: (poseId) => bottomSheet?.open("poseOptions", { poseId })
 });
 const calibView = createCalibrationScreen(screens.calibration);
 const galleryView = createGalleryScreen(screens.gallery);
@@ -127,6 +142,7 @@ const routeToScreen = createScreenRouter(screens, {
     camera: () => camController?.activate()
   },
   onLeave: {
+    hub: () => posesView.cleanup(),
     camera: () => camController?.deactivate(),
     gallery: () => galleryView.clearNotice()
   }
@@ -152,7 +168,7 @@ function syncUI(state) {
   routeToScreen(state.currentScreen);
   tabBar?.render(state);
 
-  if (state.currentScreen === "hub") hubView.render(state);
+  if (state.currentScreen === "hub") posesView.render(state);
   if (state.currentScreen === "calibration") calibView.render(state);
   if (state.currentScreen === "camera") cameraView.render(state);
   if (state.currentScreen === "gallery") galleryView.render(state);

@@ -257,7 +257,10 @@ export function createFloatingTabBar(options) {
     container.classList.toggle("is-hidden", !visible);
     scrimEl?.classList.toggle("is-visible", visible);
 
-    isArmed = currentScreen === "hub" && Boolean(state.activeReference);
+    isArmed =
+      (currentScreen === "hub" && Boolean(state.activeReference)) ||
+      state.seriesIds.length > 0 ||
+      state.poseQueue.length > 0;
     camSlot.classList.toggle("is-armed", isArmed);
     camBtn.classList.toggle("is-armed", isArmed);
     camLabel.classList.toggle("is-visible", isArmed);

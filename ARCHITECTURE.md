@@ -24,8 +24,9 @@
 - `styles/tabBar.css` — стили плавающего концентрического таб-бара, скользящей капсулы и слота Пози (`.is-armed`).
 - `styles/squircle.css` — стили сквиркла Pozy (`lg/sm/tab/mini`), оптических искр, дыхания во сне, волны и `prefers-reduced-motion`.
 - `styles/layout.css` — Mobile-First разметка (`max-width: 480px`), компоненты и стили 4 экранов.
-- `styles/hub.css` — стили Экрана 1: dropzone загрузки, баннер уведомлений, фильтры и панель активного эталона.
-- `styles/hubCards.css` — стили сетки карточек Экрана 1, inline-переименования и Empty State.
+- `styles/poses.css` — стили экрана «Позы»: шапка, фильтры, служебная строка и пустые состояния со сквирклом.
+- `styles/posesCards.css` — стили 2-колоночной сетки карточек, `PoseRefMedia` с `object-position` и вуалью, жемчужно-опалового выделения.
+- `styles/posesSheets.css` — стили шторок «Новая поза из фото», опций `⋮` (`.is-coating` без `#34D399`) и нижней плашки сборщика серии над таб-баром.
 - `styles/calibration.css` — утилитарные стили Экрана 2: баннер уведомлений, чипсы скрытых точек и поле имени.
 - `styles/camera.css` — утилитарные стили Экрана 3: кликабельная миниатюра «Эталон», кольцо автозатвора 800 ms, кнопка переключения камер Liquid Glass и дымчатый кроссфейд, Fallback State и отсчет 3-2-1.
 - `styles/gallery.css` — стили Экрана 4: шапка, inline-баннер, метаданные снимка, лента дублей и Empty State.
@@ -68,7 +69,9 @@
 - `src/ui/squircleSvg.js` — генерация SVG-сцены сквиркла Pozy (опаловая рамка, глаза и оптические искры).
 - `src/ui/squircleMascot.js` — нативный компонент сквиркла Pozy (5 выражений, моргание, микро-эмоции, сон и пробуждение).
 - `src/ui/floatingTabBar.js` — плавающий таб-бар со скользящей капсулой и кнопкой-сквирклом Pozy (Позы, Камера, Галерея, Настройки).
-- `src/ui/uiIcons.js` — компактные SVG-иконки для Настроек и нижних шторок (без `innerHTML`).
+- `src/ui/poseRefMedia.js` — живая фото-карточка `PoseRefMedia` с `object-position`, вуалью `.pose-photo-scrim` и бесшовным fallback на SVG-силуэт.
+- `src/ui/posesSheetViews.js` — шторки экрана «Позы» (`uploadPhoto` и `poseOptions` `⋮`), регистрируемые через `BottomSheet.registerView`.
+- `src/ui/uiIcons.js` — компактные SVG-иконки для Настроек, экрана «Позы» и нижних шторок (без `innerHTML`).
 - `src/ui/toastController.js` — контроллер системных тостов с гигиеной отображения (не рисует поверх открытых шторок).
 - `src/ui/bottomSheet.js` — единый расширяемый контроллер нижних шторок (`privacy`, `uiLang`, `importPoses` и регистрация будущих шторок).
 - `src/ui/bottomSheetViews.js` — шаблоны содержимого нижних шторок приватности, языка интерфейса и импорта поз.
@@ -78,9 +81,8 @@
 - `src/ui/cameraPoseRecorder.js` — контроллер 3-секундного отсчета и записи эталонной позы с камеры.
 - `src/ui/overlayRenderer.js` — отрисовка скелета эталона, пользователя и холста калибровки на `<canvas>`.
 - `src/ui/presetRenderer.js` — генерация PNG Data URL превью для встроенных пресетов.
-- `src/ui/screens/hubScreen.js` — Экран 1: хаб пресетов, активный эталон, фильтры, быстрые действия и уведомления.
-- `src/ui/screens/hubCards.js` — Экран 1: безопасный DOM-рендер карточек, inline-переименования и Empty State.
-- `src/ui/screens/hubUpload.js` — Экран 1: загрузка фото (кнопка, Drag & Drop, Ctrl+V) с блокировкой и валидацией.
+- `src/ui/screens/posesScreen.js` — Экран 1 («Позы»): шапка, фильтры, `♡`, сборщик серий и жизненный цикл сквиркла.
+- `src/ui/screens/posesViewHelpers.js` — Экран 1: рендер карточек с `PoseRefMedia`, пустых состояний со сквирклом и плашки серии.
 - `src/ui/screens/calibrationScreen.js` — Экран 2: интерактивная калибровка суставов, синхронное зеркалирование и сохранение.
 - `src/ui/screens/calibrationViewHelpers.js` — Экран 2: запекание отзеркаленного фото, координаты Canvas и чипсы скрытых точек.
 - `src/ui/screens/cameraScreen.js` — Экран 3: координация Камеры HUD, переключения камер, синхронного зеркалирования передней камеры, записи позы и рендера состояния.
@@ -107,4 +109,6 @@
 - `tests/tabBarSquircle.test.js` — юнит-тесты `opalGlint`, `squircleMascot` и `floatingTabBar` (`prefers-reduced-motion`, эмоции, сон, `.is-armed` и состав вкладок).
 - `tests/poseTransferFeature.test.js` — юнит-тесты контракта `AppSettings`, обратной совместимости, Экспорта/Импорта (`"Pozy"`/`"PoseMatch"`, сохранение `photoUrl`/`photoPosition`) и `copyTextSafe`.
 - `tests/poseCatalogFeature.test.js` — юнит-тесты задачи 0.3a: 6 фото-пресетов, `PRECACHE_URLS`, фильтрация, серии/очередь, персистентные override избранного и защита переименования/удаления.
+- `tests/posesDomMock.js` — лёгкий DOM-мок для jsdom-независимого тестирования экрана «Позы» и шторок.
+- `tests/posesScreenFeature.test.js` — юнит-тесты задачи 0.3b: `PoseRefMedia` fallback, экран «Позы», сборщик серий, шторки `uploadPhoto` / `poseOptions` и `.is-armed` таб-бара.
 - `tests/settingsSheetFeature.test.js` — юнит-тесты Экрана 5 («Настройки»), disabled-подсекций, `BottomSheet` и гигиены `ToastController`.

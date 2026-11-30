@@ -1,12 +1,12 @@
 # STATE.md — Текущее состояние проекта PoseMatch
 
 ## Текущий этап
-**Релиз v1.2 — Эпик 0, Задача 0.3a выполнена (готовим 0.3b)** — добавлены 6 локальных фото-референсов (`assets/images/pose-*.jpg`) и их предкэш в `PRECACHE_URLS`, расширены контракты `PoseReference` и `AppState` (`hubFilter`, `hubFavOnly`, `seriesMode`, `seriesIds`, `poseQueue`, `poseQueueIndex`), выделены `src/core/poseCatalogLogic.js` и `src/state/poseCatalogActions.js`, настроены персистентные overrides избранного пресетов (`storageService.js`), обновлены `presetData.js`/`presetRenderer.js`/`poseTransferLogic.js` и добавлены тесты `tests/poseCatalogFeature.test.js`.
+**Релиз v1.2 — Эпик 0, Задача 0.3b выполнена** — реализован UI экрана «Позы» (`posesScreen.js`, `posesViewHelpers.js`, `styles/poses.css`), компонент `PoseRefMedia` (`poseRefMedia.js`) с `object-position`, защитной вуалью и бесшовным fallback на силуэт, сборщик серий с нижней плашкой над таб-баром, шторки `uploadPhoto` и `poseOptions` `⋮` (`posesSheetViews.js`, `styles/posesSheets.css`), синхронизация `.is-armed` у Pozy в `floatingTabBar.js`, удалены легаси-модули `hub*`, добавлены тесты `tests/posesScreenFeature.test.js`.
 
 ## Задачи v1.2
 - [x] **Задача 0.1:** Базовая система стилей Lens Coating Liquid Glass + Clear Glass, 3 оттенка (`sakura`/`opal`/`mint`), живой блик `--opal-angle`, плавающий таб-бар (Позы, Камера/Pozy, Галерея, Настройки), сквиркл Pozy, `audioEngine`/`audioFx` и `hapticsService`.
 - [x] **Задача 0.3a:** Данные каталога «Позы», 6 локальных фото-референсов (`assets/images/pose-*.jpg`), логика фильтрации/избранного/серий/очереди/автоименования и Store (`poseCatalogLogic.js`, `poseCatalogActions.js`).
-- [ ] **Задача 0.3b:** UI и шторки экрана «Позы» (карточки с фото, фильтры, режим серии и шторки управления).
+- [x] **Задача 0.3b:** UI и шторки экрана «Позы» (карточки с фото, фильтры, режим серии и шторки управления).
 - [x] **Задача 0.4 + 4.6:** Экран «Настройки» (6 секций, Clear Glass бейдж `100% локально`, оттенки интерфейса, карточка `Pozy v1.2`), единый расширяемый контроллер `BottomSheet`, `ToastController`, полный контракт `AppSettings` и Экспорт/Импорт коллекции с сохранением `photoUrl`/`photoPosition`.
 
 ## Выполненные этапы

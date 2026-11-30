@@ -60,15 +60,6 @@ export function navigateTo(screen) {
 }
 
 /**
- * @param {import("../core/types.js").PresetCategory} filter
- * @returns {void}
- */
-export function setActiveFilter(filter) {
-  state.activeFilter = filter;
-  notify();
-}
-
-/**
  * @param {import("../core/types.js").PoseReference} ref
  * @returns {void}
  */
