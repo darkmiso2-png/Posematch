@@ -1,12 +1,13 @@
 # STATE.md — Текущее состояние проекта PoseMatch
 
 ## Текущий этап
-**Релиз v1.2 — Эпик 0, Задача 0.3b выполнена** — реализован UI экрана «Позы» (`posesScreen.js`, `posesViewHelpers.js`, `styles/poses.css`), компонент `PoseRefMedia` (`poseRefMedia.js`) с `object-position`, защитной вуалью и бесшовным fallback на силуэт, сборщик серий с нижней плашкой над таб-баром, шторки `uploadPhoto` и `poseOptions` `⋮` (`posesSheetViews.js`, `styles/posesSheets.css`), синхронизация `.is-armed` у Pozy в `floatingTabBar.js`, удалены легаси-модули `hub*`, добавлены тесты `tests/posesScreenFeature.test.js`.
+**Релиз v1.2 — Чекпоинт рефакторинга перед Задачей 0.2 выполнен** — разгружены `src/state/store.js` (вынесены `src/state/calibrationActions.js` и `src/state/shotActions.js`) и `src/ui/cameraController.js` (вынесен `src/ui/cameraStreamActions.js`) без изменения публичных контрактов, UI и поведения.
 
 ## Задачи v1.2
 - [x] **Задача 0.1:** Базовая система стилей Lens Coating Liquid Glass + Clear Glass, 3 оттенка (`sakura`/`opal`/`mint`), живой блик `--opal-angle`, плавающий таб-бар (Позы, Камера/Pozy, Галерея, Настройки), сквиркл Pozy, `audioEngine`/`audioFx` и `hapticsService`.
 - [x] **Задача 0.3a:** Данные каталога «Позы», 6 локальных фото-референсов (`assets/images/pose-*.jpg`), логика фильтрации/избранного/серий/очереди/автоименования и Store (`poseCatalogLogic.js`, `poseCatalogActions.js`).
 - [x] **Задача 0.3b:** UI и шторки экрана «Позы» (карточки с фото, фильтры, режим серии и шторки управления).
+- [x] **Чекпоинт `refactor:` (перед 0.2):** Декомпозиция `store.js` → `calibrationActions.js` + `shotActions.js` и `cameraController.js` → `cameraStreamActions.js`.
 - [x] **Задача 0.4 + 4.6:** Экран «Настройки» (6 секций, Clear Glass бейдж `100% локально`, оттенки интерфейса, карточка `Pozy v1.2`), единый расширяемый контроллер `BottomSheet`, `ToastController`, полный контракт `AppSettings` и Экспорт/Импорт коллекции с сохранением `photoUrl`/`photoPosition`.
 
 ## Выполненные этапы

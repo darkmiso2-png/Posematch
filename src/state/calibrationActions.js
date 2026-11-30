@@ -1,0 +1,162 @@
+import { validateCalibrationSkeleton } from "../core/calibrationLogic.js";
+import {
+  saveCalibrationsList,
+  saveLastActiveReferenceId,
+  validateCalibrationName
+} from "../services/storageService.js";
+import { buildCommittedCalibration, cloneReference } from "./storeHelpers.js";
+
+/**
+ * Фабрика экшенов черновика и сохранённых калибровок.
+ * @param {import("../core/types.js").AppState} state
+ * @param {() => void} notify
+ */
+export function createCalibrationActions(state, notify) {
+  /** @type {import("../core/types.js").ScreenId} */
+  let calibrationReturnScreen = "camera";
+
+  /**
+   * @param {import("../core/types.js").PoseReference} ref
+   * @returns {void}
+   */
+  function openCalibrationDraft(ref) {
+    if (state.currentScreen !== "calibration") {
+      calibrationReturnScreen = state.currentScreen === "camera" ? "camera" : "hub";
+    }
+    state.draftCalibration = cloneReference(ref);
+    state.currentScreen = "calibration";
+    notify();
+  }
+
+  /**
+   * Отменяет черновик калибровки без сохранения и возвращает на предыдущий экран.
+   * @returns {import("../core/types.js").ScreenId}
+   */
+  function cancelCalibrationDraft() {
+    state.draftCalibration = null;
+    const target = calibrationReturnScreen === "camera" ? "camera" : "hub";
+    state.currentScreen = target;
+    notify();
+    return target;
+  }
+
+  /**
+   * Подтверждение и сохранение калибровки (решение 2A: всегда сохраняет в localStorage,
+   * делает activeReference и переводит на экран camera).
+   * @param {import("../core/types.js").PoseReference} confirmedRef
+   * @param {boolean} [saveToLibrary]
+   * @returns {{ ok: true, ref: import("../core/types.js").PoseReference } | { ok: false, error: string, quotaExceeded?: boolean }}
+   */
+  function commitCalibrationDraft(confirmedRef, saveToLibrary = true) {
+    const nameCheck = validateCalibrationName(confirmedRef.name);
+    if (!nameCheck.ok) {
+      return { ok: false, error: nameCheck.error };
+    }
+
+    const skelCheck = validateCalibrationSkeleton(confirmedRef.landmarks);
+    if (!skelCheck.ok) {
+      return { ok: false, error: skelCheck.error };
+    }
+
+    const clean = buildCommittedCalibration(confirmedRef, nameCheck.name, saveToLibrary);
+
+    if (saveToLibrary) {
+      const idx = state.savedCalibrations.findIndex((c) => c.id === clean.id);
+      const nextSaved =
+        idx >= 0
+          ? state.savedCalibrations.map((c, i) => (i === idx ? clean : c))
+          : [clean, ...state.savedCalibrations];
+      const res = saveCalibrationsList(nextSaved);
+      if (!res.ok) {
+        return { ok: false, error: res.error, quotaExceeded: res.quotaExceeded };
+      }
+      state.savedCalibrations = nextSaved;
+    }
+
+    state.activeReference = clean;
+    state.draftCalibration = null;
+    state.runtime.holdMs = 0;
+    state.currentScreen = "camera";
+    saveLastActiveReferenceId(clean.id);
+    notify();
+    return { ok: true, ref: clean };
+  }
+
+  /**
+   * Удаление сохраненной калибровки с синхронизацией в localStorage.
+   * Если удаляется текущий activeReference, переключает его на первый доступный пресет.
+   * @param {string} id
+   * @returns {{ ok: true } | { ok: false, error: string }}
+   */
+  function deleteSavedCalibration(id) {
+    const nextSaved = state.savedCalibrations.filter((c) => c.id !== id);
+    if (nextSaved.length === state.savedCalibrations.length) {
+      return { ok: true };
+    }
+
+    const res = saveCalibrationsList(nextSaved);
+    if (!res.ok) {
+      return { ok: false, error: res.error };
+    }
+
+    state.savedCalibrations = nextSaved;
+
+    if (state.activeReference?.id === id) {
+      state.activeReference = cloneReference(state.presets[0] || null);
+      state.runtime.holdMs = 0;
+      saveLastActiveReferenceId(state.activeReference?.id || null);
+    }
+
+    notify();
+    return { ok: true };
+  }
+
+  /**
+   * Переименование сохраненной калибровки с валидацией и синхронизацией в localStorage.
+   * @param {string} id
+   * @param {string} rawName
+   * @returns {{ ok: true, name: string } | { ok: false, error: string }}
+   */
+  function renameSavedCalibration(id, rawName) {
+    const validation = validateCalibrationName(rawName);
+    if (!validation.ok) {
+      return { ok: false, error: validation.error };
+    }
+
+    const existing = state.savedCalibrations.find((c) => c.id === id);
+    if (!existing) {
+      return { ok: false, error: "Калибровка не найдена." };
+    }
+
+    if (existing.name === validation.name) {
+      return { ok: true, name: validation.name };
+    }
+
+    const nextSaved = state.savedCalibrations.map((c) =>
+      c.id === id ? { ...c, name: validation.name } : c
+    );
+    const res = saveCalibrationsList(nextSaved);
+    if (!res.ok) {
+      return { ok: false, error: res.error };
+    }
+
+    state.savedCalibrations = nextSaved;
+    if (state.activeReference?.id === id) {
+      state.activeReference = {
+        ...state.activeReference,
+        name: validation.name
+      };
+    }
+
+    notify();
+    return { ok: true, name: validation.name };
+  }
+
+  return {
+    openCalibrationDraft,
+    cancelCalibrationDraft,
+    commitCalibrationDraft,
+    deleteSavedCalibration,
+    renameSavedCalibration
+  };
+}
