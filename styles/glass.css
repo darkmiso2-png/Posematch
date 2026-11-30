@@ -1,0 +1,178 @@
+/* Clear Glass, Lens Coating Liquid Glass, Pearl CTA & Ambient Background */
+.app-shell {
+  transition:
+    --coat-c1 300ms ease,
+    --coat-c2 300ms ease,
+    --coat-c3 300ms ease,
+    --coat-c4 300ms ease,
+    --coat-rim-1 300ms ease,
+    --coat-rim-2 300ms ease,
+    --coat-rim-3 300ms ease,
+    --coat-rim-4 300ms ease,
+    --coat-ambient-1 300ms ease,
+    --coat-ambient-2 300ms ease,
+    --coat-ambient-3 300ms ease,
+    --coat-glow-soft 300ms ease,
+    --coat-glow-sec 300ms ease,
+    --coat-squircle-sheen-1 300ms ease,
+    --coat-squircle-sheen-2 300ms ease;
+}
+
+.ambient-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.ambient-bg span {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(56px);
+  transition: background 300ms ease;
+}
+.ambient-bg .a1 {
+  width: 260px;
+  height: 260px;
+  top: -70px;
+  right: -70px;
+  background: var(--coat-ambient-1);
+}
+.ambient-bg .a2 {
+  width: 280px;
+  height: 280px;
+  bottom: 70px;
+  left: -90px;
+  background: var(--coat-ambient-2);
+}
+.ambient-bg .a3 {
+  width: 210px;
+  height: 210px;
+  top: 44%;
+  right: -55px;
+  background: var(--coat-ambient-3);
+}
+
+.clear-glass {
+  position: relative;
+  background: var(--clear-bg);
+  -webkit-backdrop-filter: var(--clear-blur);
+  backdrop-filter: var(--clear-blur);
+  border: var(--clear-border);
+  box-shadow: var(--clear-shadow);
+}
+
+.glass {
+  position: relative;
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border: var(--glass-border);
+  box-shadow: var(--glass-shadow);
+}
+
+.glass--strong {
+  background: var(--glass-strong);
+  -webkit-backdrop-filter: blur(22px) saturate(190%);
+  backdrop-filter: blur(22px) saturate(190%);
+}
+
+.opal::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: var(--opal-rim);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+.btn-pearl {
+  width: 100%;
+  padding: 13px 18px;
+  border-radius: var(--r-seg-in);
+  border: none;
+  background: linear-gradient(135deg, #ffffff 0%, var(--pearl) 65%, #e7edf6 100%);
+  color: var(--pearl-ink);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  box-shadow: var(--pearl-shadow);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    transform 0.22s var(--spring),
+    box-shadow 0.22s ease;
+}
+.btn-pearl--pill {
+  border-radius: var(--r-full);
+}
+.btn-pearl:hover {
+  transform: translateY(-1px);
+}
+
+.pozy-squircle-wave {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  pointer-events: none;
+  will-change: transform, opacity;
+  animation: pozyOpalWave 520ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.pozy-squircle-wave::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: conic-gradient(
+    from 315deg,
+    var(--coat-c4) 0deg,
+    var(--coat-c1) 90deg,
+    var(--coat-c2) 180deg,
+    var(--coat-c3) 270deg,
+    var(--coat-c4) 360deg
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+@keyframes pozyOpalWave {
+  0% {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.36);
+  }
+}
+.btn-pearl:active {
+  transform: scale(0.975);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-shell,
+  .ambient-bg span,
+  .btn-pearl {
+    transition: none;
+  }
+}

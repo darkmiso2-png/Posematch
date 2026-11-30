@@ -43,6 +43,9 @@
 
 /**
  * @typedef {"hub" | "calibration" | "camera" | "gallery"} ScreenId
+ * @typedef {"sakura" | "opal" | "mint"} CoatingTheme
+ * @typedef {"kalimba" | "studio"} SoundProfile
+ * @typedef {"crystal" | "leica" | "silk" | "drop"} ShutterSoundId
  *
  * @typedef {Object} AppSettings
  * @property {boolean} attachToBody - Режим «К телу»
@@ -52,6 +55,10 @@
  * @property {boolean} voice - Голосовые подсказки
  * @property {number} threshold - Порог автоспуска (60..95)
  * @property {string} activeDeviceId - ID выбранной камеры
+ * @property {CoatingTheme} coating - Оттенок просветления интерфейса
+ * @property {SoundProfile} soundProfile - Профиль звуковых эффектов
+ * @property {ShutterSoundId} shutterSoundId - Звук затвора
+ * @property {boolean} audioFxEnabled - Включены ли звуковые эффекты интерфейса и затвора
  *
  * @typedef {Object} RuntimeStatus
  * @property {"loading" | "gpu" | "cpu" | "error"} mpStatus - Статус MediaPipe

@@ -18,7 +18,10 @@
 - `GEMINI.md` — конституция проекта, стек и инженерные ограничения.
 - `SPEC.md` — требования 4 экранов, жесткие контракты данных и Edge Cases.
 - `STATE.md` — текущий этап пайплайна, статус задач и бэклог.
-- `styles/tokens.css` — CSS-переменные цветов, радиусов, шрифтов и размеров.
+- `styles/tokens.css` — CSS-переменные, `@property --coat-*`, 3 палитры `data-coating` (`sakura`, `opal`, `mint`), радиусы, шрифты и safe-area.
+- `styles/glass.css` — примитивы Clear Glass, Lens Coating Liquid Glass (`.opal::before`), `.btn-pearl` и фоновое свечение `.ambient-bg`.
+- `styles/tabBar.css` — стили плавающего концентрического таб-бара, скользящей капсулы и слота Пози (`.is-armed`).
+- `styles/squircle.css` — стили сквиркла Pozy (`lg/sm/tab/mini`), оптических искр, дыхания во сне, волны и `prefers-reduced-motion`.
 - `styles/layout.css` — Mobile-First разметка (`max-width: 480px`), компоненты и стили 4 экранов.
 - `styles/hub.css` — стили Экрана 1: dropzone загрузки, баннер уведомлений, фильтры и панель активного эталона.
 - `styles/hubCards.css` — стили сетки карточек Экрана 1, inline-переименования и Empty State.
@@ -42,12 +45,20 @@
 - `src/services/shotMediaService.js` — захват чистого кадра видео в JPEG `Blob` + `ObjectURL` (`canvas.toBlob`), изолированный URL скачивания и безопасное освобождение `URL.revokeObjectURL`.
 - `src/services/mediapipeService.js` — загрузка и вызов MediaPipe PoseLandmarker (VIDEO Lite 0.5 и 3-шаговый каскад Lite 0.2 -> Heavy 0.2 -> Heavy + padded canvas для фото).
 - `src/services/cameraService.js` — доступ к камерам, пауза освобождения сенсора, `facingMode`-fallback, переключение устройств и захват чистого JPEG кадра.
+- `src/services/audioEngine.js` — синглтон `AudioContext`, unlock на `mousedown`/`mouseup`/`click`/`touchend`/`keydown`, 1-сэмпловый прайминг, лимитер и детектор зависших часов.
+- `src/services/audioProfiles.js` — рецепты 4 затворов (`crystal`, `leica`, `silk`, `drop`), нот профилей (`kalimba`, `studio`) и `playXraySuedePulse`.
+- `src/services/audioFx.js` — публичный фасад `AudioFX` (`playDetent`, `proximityPing`, `photoLandDroplet`, `softDismiss`, `xraySuedeStart`, `themeChord`, `shutter`).
+- `src/services/hapticsService.js` — тактильный отклик `Haptics` (`tick`, `tap`, `focusLock`, `shutter`) с поддержкой Capacitor-провайдера.
 - `src/services/audioVoiceService.js` — защита `activeUtterance` от GC, синхронный жест-прайминг фразой `"Голос включён"`, приоритет `ru-RU`, очередь `busy`/4с-сброс, watchdog 1500 мс и Web Audio fallback.
 - `src/services/webAudioService.js` — Web Audio синтез: «Парктроник», щелчок затвора, тик отсчета и мягкий двухтоновый fallback-сигнал.
 - `src/services/storageService.js` — чтение/запись пользовательских калибровок и настроек в `localStorage`.
 - `src/state/store.js` — реактивный Store состояния `AppState` и экшены переходов.
 - `src/state/storeHelpers.js` — вспомогательные функции инициализации, клонирования и сборки калибровки для `store.js`.
 - `src/ui/router.js` — переключение видимости 4 экранов и жизненный цикл `onEnter` / `onLeave`.
+- `src/ui/opalGlint.js` — живой угол блика `--opal-angle` (`pointermove` + `DeviceOrientationEvent` + плавный дрейф с учётом `prefers-reduced-motion`).
+- `src/ui/squircleSvg.js` — генерация SVG-сцены сквиркла Pozy (опаловая рамка, глаза и оптические искры).
+- `src/ui/squircleMascot.js` — нативный компонент сквиркла Pozy (5 выражений, моргание, микро-эмоции, сон и пробуждение).
+- `src/ui/floatingTabBar.js` — плавающий таб-бар со скользящей капсулой и кнопкой-сквирклом Pozy (Позы, Камера, Галерея, Настройки).
 - `src/ui/screenNotice.js` — идемпотентный контроллер и DOM-рендерер баннера уведомлений `.app-notice` для всех 4 экранов.
 - `src/ui/cameraController.js` — жизненный цикл видеопотока, пауза/возобновление камеры, защита от гонок и координация записи позы.
 - `src/ui/cameraFrameProcessor.js` — покадровая детекция позы, отрисовка оверлея, автозатвор 800 ms, аудио-обратная связь и захват снимка.
@@ -76,3 +87,5 @@
 - `tests/pwaFeature.test.js` — юнит-тесты стратегий SW, фильтрации кэшей, валидности `manifest.webmanifest` и PNG-сигнатур/размеров иконок.
 - `tests/mobileHotfix.test.js` — юнит-тесты мобильного хотфикса BUG-M2: освобождение сенсора, пауза 150 мс и `facingMode`-fallback в `cameraService`.
 - `tests/audioVoiceHotfix.test.js` — юнит-тесты BUG-M3: удержание `activeUtterance` от GC, синхронный прайминг `"Голос включён"`, выбор `ru-RU`, watchdog 1500 мс и Web Audio fallback.
+- `tests/audioFxHaptics.test.js` — юнит-тесты `audioEngine`, `audioFx` (unlock без `pointerdown`, 4 затвора, профили, rate-limit 28 мс, анти-дребезг 210 мс, `xraySuedeStart`) и `hapticsService`.
+- `tests/tabBarSquircle.test.js` — юнит-тесты `opalGlint`, `squircleMascot` и `floatingTabBar` (`prefers-reduced-motion`, эмоции, сон, `.is-armed` и состав вкладок).

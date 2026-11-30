@@ -1,16 +1,23 @@
+import { AudioFX } from "./services/audioFx.js";
 import { installAudioUnlockListener } from "./services/audioVoiceService.js";
 import { initPoseLandmarker } from "./services/mediapipeService.js";
 import { registerPwaServiceWorker } from "./services/pwaService.js";
-import { clearShots, getState, subscribe, updateRuntime } from "./state/store.js";
+import { clearShots, getState, navigateTo, subscribe, updateRuntime } from "./state/store.js";
 import { createCameraController } from "./ui/cameraController.js";
+import { createFloatingTabBar } from "./ui/floatingTabBar.js";
+import { installOpalGlint } from "./ui/opalGlint.js";
 import { createScreenRouter } from "./ui/router.js";
+import { createScreenNotice } from "./ui/screenNotice.js";
 import { createCalibrationScreen } from "./ui/screens/calibrationScreen.js";
 import { createCameraScreen } from "./ui/screens/cameraScreen.js";
 import { createGalleryScreen } from "./ui/screens/galleryScreen.js";
 import { createHubScreen } from "./ui/screens/hubScreen.js";
 
+const appShell = /** @type {HTMLElement | null} */ (document.querySelector(".app-shell"));
 const mpDot = /** @type {HTMLElement} */ (document.querySelector("#mp-status-dot"));
 const mpText = /** @type {HTMLElement} */ (document.querySelector("#mp-status-text"));
+const tabBarWrap = /** @type {HTMLElement | null} */ (document.querySelector("#floating-tab-bar"));
+const tabScrim = /** @type {HTMLElement | null} */ (document.querySelector("#tab-bottom-scrim"));
 
 /** @type {Record<import("./core/types.js").ScreenId, HTMLElement>} */
 const screens = {
@@ -39,6 +46,20 @@ const hubView = createHubScreen(screens.hub, {
 });
 const calibView = createCalibrationScreen(screens.calibration);
 const galleryView = createGalleryScreen(screens.gallery);
+const hubTabNotice = createScreenNotice(screens.hub, "hub");
+const tabBar = tabBarWrap
+  ? createFloatingTabBar({
+      container: tabBarWrap,
+      scrimEl: tabScrim,
+      onNavigate: (target) => navigateTo(target),
+      onOpenSettings: () => {
+        if (getState().currentScreen !== "hub") {
+          navigateTo("hub");
+        }
+        hubTabNotice.show("Настройки появятся в следующем обновлении", "info");
+      }
+    })
+  : null;
 
 const routeToScreen = createScreenRouter(screens, {
   onEnter: {
@@ -60,7 +81,15 @@ function syncUI(state) {
   }
   mpText.textContent = state.runtime.mpMessage;
 
+  if (appShell && appShell.dataset.coating !== state.settings.coating) {
+    appShell.dataset.coating = state.settings.coating;
+  }
+  AudioFX.setEnabled(state.settings.audioFxEnabled);
+  AudioFX.setSoundProfile(state.settings.soundProfile);
+  AudioFX.setShutterSoundId(state.settings.shutterSoundId);
+
   routeToScreen(state.currentScreen);
+  tabBar?.render(state);
 
   if (state.currentScreen === "hub") hubView.render(state);
   if (state.currentScreen === "calibration") calibView.render(state);
@@ -70,6 +99,7 @@ function syncUI(state) {
 
 subscribe(syncUI);
 syncUI(getState());
+installOpalGlint(appShell);
 installAudioUnlockListener();
 
 document.addEventListener("visibilitychange", () => {

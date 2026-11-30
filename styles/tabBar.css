@@ -1,0 +1,278 @@
+/* Floating Concentric Tab Bar with Sliding Liquid Pill & Central Pozy Slot */
+.tab-bottom-scrim {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(96px + var(--safe-bottom));
+  z-index: 32;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(
+    to bottom,
+    rgba(14, 16, 20, 0) 0%,
+    rgba(14, 16, 20, 0.46) 52%,
+    rgba(14, 16, 20, 0.82) 100%
+  );
+  transition: opacity 0.24s ease;
+}
+.tab-bottom-scrim.is-visible {
+  opacity: 1;
+}
+
+.tab-wrap {
+  position: absolute;
+  left: max(14px, var(--safe-left));
+  right: max(14px, var(--safe-right));
+  bottom: calc(16px + var(--safe-bottom));
+  z-index: 40;
+  overflow: visible;
+  transition:
+    transform 0.32s var(--spring),
+    opacity 0.2s ease;
+}
+.tab-wrap.is-hidden {
+  transform: translateY(130px);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.tab-bar {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 64px minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 4px;
+  padding: var(--p-tab);
+  border-radius: var(--r-tab-out);
+  overflow: visible;
+}
+.tab-bar.opal::before {
+  z-index: 1;
+}
+
+.tab-sliding-pill {
+  position: absolute;
+  top: var(--p-tab);
+  bottom: var(--p-tab);
+  left: 0;
+  z-index: 1;
+  border-radius: var(--r-tab-in);
+  background: linear-gradient(
+    var(--opal-angle),
+    color-mix(in srgb, var(--coat-c1) 24%, transparent),
+    rgba(255, 255, 255, 0.12) 48%,
+    color-mix(in srgb, var(--coat-c2) 20%, transparent)
+  );
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 4px 14px rgba(0, 0, 0, 0.24);
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, width;
+  transition:
+    transform 340ms var(--spring-snappy),
+    width 320ms var(--spring-snappy),
+    opacity 200ms ease,
+    background 300ms ease;
+}
+.tab-sliding-pill.is-visible {
+  opacity: 1;
+}
+
+.tab-btn {
+  position: relative;
+  z-index: 2;
+  min-width: 0;
+  width: 100%;
+  padding: 7px 2px 6px;
+  border-radius: var(--r-tab-in);
+  border: 1px solid transparent;
+  background: none;
+  color: var(--ink-2);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    color 0.22s ease,
+    transform 0.2s var(--spring);
+}
+.tab-btn:active {
+  transform: scale(0.95);
+}
+.tab-btn span {
+  font-size: 9.5px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  letter-spacing: -0.015em;
+}
+.tab-btn.is-active {
+  color: var(--ink);
+}
+
+.tab-cam-slot {
+  position: relative;
+  z-index: 8;
+  width: 64px;
+  height: 100%;
+  justify-self: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: visible;
+}
+
+.tab-cam-btn {
+  position: relative;
+  z-index: 8;
+  isolation: isolate;
+  margin-top: -20px;
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  border: none;
+  background: #0e1014;
+  display: grid;
+  place-items: center;
+  overflow: visible;
+  cursor: pointer;
+  transition: transform 0.22s var(--spring);
+}
+.tab-cam-btn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 16px;
+  background: #0e1014;
+  z-index: 0;
+  pointer-events: none;
+}
+.tab-cam-btn > .pozy-squircle {
+  position: relative;
+  z-index: 2;
+}
+.tab-cam-btn:hover {
+  transform: translateY(-1px) scale(1.03);
+}
+.tab-cam-btn:active {
+  transform: scale(0.92);
+}
+.tab-cam-btn:hover .pozy-squircle-body::before,
+.tab-cam-btn:active .pozy-squircle-body::before,
+.tab-cam-btn.is-flashing .pozy-squircle-body::before {
+  opacity: 1;
+  filter: brightness(1.2) saturate(1.2);
+}
+.tab-cam-btn:hover .pozy-squircle-body,
+.tab-cam-btn.is-flashing .pozy-squircle-body {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    0 12px 28px rgba(0, 0, 0, 0.58),
+    0 0 22px var(--coat-glow-soft),
+    0 0 14px var(--coat-glow-sec);
+}
+
+.tab-cam-btn.is-armed {
+  transform: translateY(-7px);
+}
+.tab-cam-btn.is-armed:hover {
+  transform: translateY(-8px) scale(1.03);
+}
+.tab-cam-btn.is-armed:active {
+  transform: translateY(-5px) scale(0.92);
+}
+.tab-cam-btn.is-armed::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 20px;
+  z-index: 1;
+  pointer-events: none;
+  background: radial-gradient(
+    circle at 50% 45%,
+    var(--coat-glow-soft) 0%,
+    var(--coat-glow-sec) 45%,
+    transparent 74%
+  );
+  animation: pozyArmedBreath 2.8s ease-in-out infinite;
+}
+.tab-cam-btn.is-armed .pozy-squircle-body::before {
+  opacity: 1;
+  filter: brightness(1.18) saturate(1.18);
+}
+.tab-cam-btn.is-armed .pozy-squircle-body {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    inset 0 0 14px var(--coat-glow-soft),
+    0 12px 26px rgba(0, 0, 0, 0.56),
+    0 0 22px var(--coat-glow-soft),
+    0 0 12px var(--coat-glow-sec);
+}
+.tab-cam-btn.is-reacting {
+  animation: pozyArmedPerk 520ms var(--spring);
+}
+@keyframes pozyArmedPerk {
+  0% {
+    transform: translateY(-7px) scale(1);
+  }
+  36% {
+    transform: translateY(-11px) scale(1.07);
+  }
+  72% {
+    transform: translateY(-6px) scale(0.98);
+  }
+  100% {
+    transform: translateY(-7px) scale(1);
+  }
+}
+@keyframes pozyArmedBreath {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 0.92;
+    transform: scale(1.08);
+  }
+}
+
+.tab-cam-label {
+  position: absolute;
+  bottom: 5px;
+  left: 50%;
+  transform: translate(-50%, 3px);
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 9;
+  transition:
+    opacity 220ms ease,
+    transform 260ms var(--spring);
+}
+.tab-cam-label.is-visible {
+  opacity: 0.94;
+  transform: translate(-50%, 0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tab-cam-btn.is-armed::after,
+  .tab-cam-btn.is-reacting {
+    animation: none;
+  }
+  .tab-sliding-pill,
+  .tab-wrap {
+    transition: opacity 150ms ease;
+  }
+}

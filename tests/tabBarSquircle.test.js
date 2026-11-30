@@ -1,0 +1,159 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createInitialState } from "../src/state/storeHelpers.js";
+import { createFloatingTabBar } from "../src/ui/floatingTabBar.js";
+import { installOpalGlint } from "../src/ui/opalGlint.js";
+import { createSquircleMascot } from "../src/ui/squircleMascot.js";
+
+function installMinimalDom() {
+  /** @param {string} tag */
+  const makeEl = (tag) => {
+    const classes = new Set();
+    /** @type {Record<string, string>} */
+    const attrs = {};
+    /** @type {Record<string, Array<() => void>>} */
+    const listeners = {};
+    const el = {
+      tagName: tag.toUpperCase(),
+      children: /** @type {any[]} */ ([]),
+      dataset: /** @type {Record<string, string>} */ ({}),
+      style: {
+        setProperty: vi.fn((k, v) => {
+          el.style[k] = v;
+        })
+      },
+      offsetLeft: 10,
+      offsetWidth: 72,
+      offsetHeight: 40,
+      className: "",
+      textContent: "",
+      classList: {
+        add: (...names) => names.forEach((n) => classes.add(n)),
+        remove: (...names) => names.forEach((n) => classes.delete(n)),
+        toggle: (n, force) => {
+          const next = force !== undefined ? force : !classes.has(n);
+          if (next) classes.add(n);
+          else classes.delete(n);
+          return next;
+        },
+        contains: (n) => classes.has(n)
+      },
+      setAttribute: (k, v) => {
+        attrs[k] = String(v);
+      },
+      getAttribute: (k) => attrs[k] ?? null,
+      removeAttribute: (k) => {
+        delete attrs[k];
+      },
+      appendChild: (child) => {
+        el.children.push(child);
+        return child;
+      },
+      append: (...nodes) => el.children.push(...nodes),
+      insertBefore: (node) => {
+        el.children.unshift(node);
+        return node;
+      },
+      replaceChildren: (...nodes) => {
+        el.children = [...nodes];
+      },
+      remove: () => {},
+      addEventListener: (ev, fn) => {
+        listeners[ev] = listeners[ev] || [];
+        listeners[ev].push(fn);
+      },
+      getContext: () => null,
+      click: () => {
+        for (const fn of listeners.click || []) fn();
+      }
+    };
+    return el;
+  };
+
+  vi.stubGlobal("document", {
+    createElement: makeEl,
+    createElementNS: (_ns, tag) => makeEl(tag),
+    visibilityState: "visible",
+    addEventListener: vi.fn()
+  });
+  vi.stubGlobal("window", {
+    setTimeout: globalThis.setTimeout.bind(globalThis),
+    clearTimeout: globalThis.clearTimeout.bind(globalThis),
+    requestAnimationFrame: (fn) => {
+      fn(0);
+      return 1;
+    },
+    cancelAnimationFrame: vi.fn(),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    matchMedia: () => ({ matches: true })
+  });
+  return { makeEl };
+}
+
+describe("opalGlint & squircleMascot & floatingTabBar", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("фиксирует --opal-angle на 135deg при prefers-reduced-motion: reduce", () => {
+    const { makeEl } = installMinimalDom();
+    const shell = makeEl("main");
+    const stop = installOpalGlint(/** @type {any} */ (shell));
+    expect(shell.style.setProperty).toHaveBeenCalledWith("--opal-angle", "135deg");
+    stop();
+  });
+
+  it("сквиркл Pozy поддерживает эмоции, сон, пробуждение и очищает таймеры", () => {
+    vi.useFakeTimers();
+    installMinimalDom();
+    const mascot = createSquircleMascot({ size: "tab", enableMicroEmotions: true });
+    expect(mascot.el.dataset.emotion).toBe("idle");
+
+    mascot.update({ sleeping: true });
+    expect(mascot.el.dataset.sleeping).toBe("true");
+    expect(mascot.el.dataset.emotion).toBe("squint");
+
+    mascot.update({ sleeping: false });
+    mascot.triggerWakeBlink();
+    vi.advanceTimersByTime(120);
+    expect(mascot.el.dataset.blinking).toBe("true");
+    vi.advanceTimersByTime(160);
+    expect(mascot.el.dataset.blinking).toBe("false");
+    mascot.destroy();
+  });
+
+  it("таб-бар содержит Позы/Камеру/Галерею/Настройки без Идей, поддерживает is-armed и сон", () => {
+    vi.useFakeTimers();
+    const { makeEl } = installMinimalDom();
+    const container = makeEl("div");
+    const scrim = makeEl("div");
+    const onNavigate = vi.fn();
+
+    const tabBar = createFloatingTabBar({
+      container: /** @type {any} */ (container),
+      scrimEl: /** @type {any} */ (scrim),
+      onNavigate
+    });
+
+    const nav = container.children[0];
+    const labels = nav.children
+      .filter((c) => c.dataset?.tab)
+      .map((c) => c.children.find((x) => x.tagName === "SPAN")?.textContent);
+    expect(labels).toEqual(["Позы", "Галерея", "Настройки"]);
+
+    const state = createInitialState();
+    state.currentScreen = "hub";
+    tabBar.render(state);
+    expect(container.classList.contains("is-hidden")).toBe(false);
+    const camSlot = nav.children[2];
+    expect(camSlot.classList.contains("is-armed")).toBe(true);
+
+    state.currentScreen = "camera";
+    tabBar.render(state);
+    expect(container.classList.contains("is-hidden")).toBe(true);
+
+    tabBar.triggerSleepForTest();
+    tabBar.destroy();
+  });
+});

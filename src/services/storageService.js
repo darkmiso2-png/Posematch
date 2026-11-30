@@ -8,6 +8,9 @@ export const CALIBRATION_NAME_MAX_LENGTH = 40;
 
 const VALID_SOURCES = new Set(["preset", "upload", "recorded", "custom"]);
 const VALID_CATEGORIES = new Set(["all", "portrait", "fullbody", "dynamic", "saved"]);
+const VALID_COATINGS = new Set(["sakura", "opal", "mint"]);
+const VALID_SOUND_PROFILES = new Set(["kalimba", "studio"]);
+const VALID_SHUTTER_SOUNDS = new Set(["crystal", "leica", "silk", "drop"]);
 
 /**
  * Безопасная валидация массива из 33 точек скелета.
@@ -200,6 +203,19 @@ export function loadSettings() {
         ? clamp(Math.round(obj.threshold), 60, 95)
         : DEFAULT_SETTINGS.threshold;
 
+    const coating =
+      typeof obj.coating === "string" && VALID_COATINGS.has(obj.coating)
+        ? /** @type {import("../core/types.js").CoatingTheme} */ (obj.coating)
+        : DEFAULT_SETTINGS.coating;
+    const soundProfile =
+      typeof obj.soundProfile === "string" && VALID_SOUND_PROFILES.has(obj.soundProfile)
+        ? /** @type {import("../core/types.js").SoundProfile} */ (obj.soundProfile)
+        : DEFAULT_SETTINGS.soundProfile;
+    const shutterSoundId =
+      typeof obj.shutterSoundId === "string" && VALID_SHUTTER_SOUNDS.has(obj.shutterSoundId)
+        ? /** @type {import("../core/types.js").ShutterSoundId} */ (obj.shutterSoundId)
+        : DEFAULT_SETTINGS.shutterSoundId;
+
     return {
       attachToBody:
         typeof obj.attachToBody === "boolean" ? obj.attachToBody : DEFAULT_SETTINGS.attachToBody,
@@ -215,7 +231,14 @@ export function loadSettings() {
       activeDeviceId:
         typeof obj.activeDeviceId === "string"
           ? obj.activeDeviceId
-          : DEFAULT_SETTINGS.activeDeviceId
+          : DEFAULT_SETTINGS.activeDeviceId,
+      coating,
+      soundProfile,
+      shutterSoundId,
+      audioFxEnabled:
+        typeof obj.audioFxEnabled === "boolean"
+          ? obj.audioFxEnabled
+          : DEFAULT_SETTINGS.audioFxEnabled
     };
   } catch {
     return { ...DEFAULT_SETTINGS };

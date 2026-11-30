@@ -1,7 +1,10 @@
 # STATE.md — Текущее состояние проекта PoseMatch
 
 ## Текущий этап
-**Итерация v1.1 — Задача 1.5 (feat: оптимизация памяти Галереи: `Blob` + `ObjectURL` + LRU-лимит) выполнена** — сессионные кадры в `state.shots` переведены на хранение `Blob` + `ObjectURL` (`captureVideoFrameBlob` через `canvas.toBlob`), добавлен LRU-лимит `GALLERY_MAX_SHOTS = 30` (`appendShotWithLruLimit`), гарантирован отзыв `URL.revokeObjectURL` при LRU-вытеснении, `deleteShot`, `clearShots`, `beforeunload`/`pagehide (!persisted)` и изолированном скачивании JPG (`src/services/shotMediaService.js`). Линейка **`v1.1` завершена**; следующий шаг — **Этап 4 (Деплой, полевое QA на смартфоне и релиз `v1.0.0`)** и далее задача `1.6` в скоупе `v1.2`.
+**Релиз v1.2 — Эпик 0, Задача 0.1 выполнена** — внедрена базовая система стилей Lens Coating Liquid Glass + Clear Glass (`styles/tokens.css`, `styles/glass.css`, `styles/tabBar.css`, `styles/squircle.css`), 3 оттенка `data-coating` (`sakura`, `opal`, `mint`) с плавным переходом 300ms и живым углом `--opal-angle` (`src/ui/opalGlint.js`), плавающий таб-бар (`src/ui/floatingTabBar.js`: Позы, Камера/Pozy, Галерея, Настройки) со сквирклом Pozy (`src/ui/squircleMascot.js`, `src/ui/squircleSvg.js`), Web Audio синтезатор (`src/services/audioEngine.js`, `src/services/audioProfiles.js`, `src/services/audioFx.js`), тактильный отклик (`src/services/hapticsService.js`) и офлайн-прекэш новых стилей в `src/core/pwaLogic.js`.
+
+## Задачи v1.2
+- [x] **Задача 0.1:** Базовая система стилей Lens Coating Liquid Glass + Clear Glass, 3 оттенка (`sakura`/`opal`/`mint`), живой блик `--opal-angle`, плавающий таб-бар (Позы, Камера/Pozy, Галерея, Настройки), сквиркл Pozy, `audioEngine`/`audioFx` и `hapticsService`.
 
 ## Выполненные этапы
 - [x] **Этап 0: Валидация ядра (0 -> 1)** — создан однофайловый прототип `index.html` с MediaPipe GPU/CPU fallback, математикой углов скелета, режимом «К телу», отзеркаливанием, Web Audio «Парктроник», голосовыми подсказками, ручной калибровкой и захватом кадра.

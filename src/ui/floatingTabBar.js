@@ -1,0 +1,292 @@
+import { AudioFX, playKalimbaNote } from "../services/audioFx.js";
+import { Haptics } from "../services/hapticsService.js";
+import { createSquircleMascot } from "./squircleMascot.js";
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+/** @param {string} kind */
+function createTabIcon(kind) {
+  const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("width", "20");
+  svg.setAttribute("height", "20");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "1.75");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  svg.setAttribute("aria-hidden", "true");
+
+  const paths =
+    kind === "pose"
+      ? [
+          { tag: "circle", cx: "12", cy: "5.2", r: "2.2" },
+          { tag: "path", d: "M7 10.5 L12 8.8 L17 10.5 M12 8.8 V15.2 M9 20.5 L12 15.2 L15 20.5" }
+        ]
+      : kind === "gallery"
+        ? [
+            { tag: "rect", x: "3.5", y: "4.5", width: "17", height: "15", rx: "3.5" },
+            { tag: "circle", cx: "9", cy: "10", r: "1.6" },
+            { tag: "path", d: "M5 17.5 L10 13 L13.5 16 L16.2 13.8 L19.5 17.5" }
+          ]
+        : [
+            { tag: "circle", cx: "12", cy: "12", r: "3" },
+            {
+              tag: "path",
+              d: "M12 3.5V5.5M12 18.5V20.5M4.6 7.8L6.3 8.8M17.7 15.2L19.4 16.2M4.6 16.2L6.3 15.2M17.7 8.8L19.4 7.8"
+            }
+          ];
+
+  for (const spec of paths) {
+    const node = document.createElementNS(SVG_NS, spec.tag);
+    for (const [k, v] of Object.entries(spec)) {
+      if (k !== "tag") node.setAttribute(k, v);
+    }
+    svg.appendChild(node);
+  }
+  return svg;
+}
+
+/**
+ * @typedef {Object} FloatingTabBarOptions
+ * @property {HTMLElement} container
+ * @property {HTMLElement | null} [scrimEl]
+ * @property {(screen: import("../core/types.js").ScreenId) => void} onNavigate
+ * @property {() => void} [onOpenSettings]
+ */
+
+/**
+ * Плавающий концентрический таб-бар со скользящей капсулой и сквирклом Pozy.
+ * В v1.2 содержит только реальные разделы: Позы, Камера (Pozy), Галерея, Настройки.
+ * @param {FloatingTabBarOptions} options
+ */
+export function createFloatingTabBar(options) {
+  const { container, scrimEl = null, onNavigate, onOpenSettings } = options;
+
+  let currentScreen = /** @type {import("../core/types.js").ScreenId} */ ("camera");
+  let isArmed = false;
+  let isSleeping = false;
+  let isLaunching = false;
+  let lastGlanceAt = 0;
+
+  /** @type {number | null} */
+  let sleepTimerId = null;
+  /** @type {number | null} */
+  let glanceTimerId = null;
+  /** @type {number | null} */
+  let launchTimerId = null;
+
+  const nav = document.createElement("nav");
+  nav.className = "tab-bar glass glass--strong opal";
+  nav.setAttribute("aria-label", "Навигация");
+
+  const pill = document.createElement("span");
+  pill.className = "tab-sliding-pill";
+  pill.setAttribute("aria-hidden", "true");
+  nav.appendChild(pill);
+
+  /** @type {Record<string, HTMLButtonElement>} */
+  const tabBtns = {};
+
+  /**
+   * @param {string} id
+   * @param {string} iconKind
+   * @param {string} label
+   * @param {() => void} onClick
+   */
+  function makeTabBtn(id, iconKind, label, onClick) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "tab-btn";
+    btn.dataset.tab = id;
+    btn.appendChild(createTabIcon(iconKind));
+    const span = document.createElement("span");
+    span.textContent = label;
+    btn.appendChild(span);
+    btn.addEventListener("click", onClick);
+    tabBtns[id] = btn;
+    return btn;
+  }
+
+  const pozy = createSquircleMascot({
+    size: "tab",
+    interactive: false,
+    active: false,
+    enableMicroEmotions: true,
+    fixedExpression: "idle"
+  });
+
+  const camSlot = document.createElement("div");
+  camSlot.className = "tab-cam-slot";
+  const camBtn = document.createElement("button");
+  camBtn.type = "button";
+  camBtn.className = "tab-cam-btn";
+  camBtn.setAttribute("aria-label", "Открыть камеру");
+  camBtn.appendChild(pozy.el);
+  const camLabel = document.createElement("span");
+  camLabel.className = "tab-cam-label";
+  camLabel.setAttribute("aria-hidden", "true");
+  camLabel.textContent = "Снять";
+  camSlot.append(camBtn, camLabel);
+
+  function clearSleepTimer() {
+    if (sleepTimerId !== null) {
+      window.clearTimeout(sleepTimerId);
+      sleepTimerId = null;
+    }
+  }
+
+  function scheduleSleepTimer() {
+    clearSleepTimer();
+    const delayMs = 35000 + Math.floor(Math.random() * 5000);
+    sleepTimerId = window.setTimeout(() => {
+      sleepTimerId = null;
+      isSleeping = true;
+      pozy.update({ sleeping: isArmed ? false : true, eyeShiftX: 0 });
+    }, delayMs);
+  }
+
+  function registerActivity() {
+    const wasSleeping = isSleeping;
+    if (wasSleeping) {
+      isSleeping = false;
+      pozy.update({ sleeping: false });
+      pozy.triggerWakeBlink();
+    }
+    scheduleSleepTimer();
+    return wasSleeping;
+  }
+
+  /** @param {string} tabId */
+  function triggerGlance(tabId) {
+    const shift =
+      tabId === "hub" ? -1.85 : tabId === "gallery" ? 1.35 : tabId === "settings" ? 1.85 : 0;
+    if (!shift) return;
+    const now = Date.now();
+    if (now - lastGlanceAt < 1500) return;
+    lastGlanceAt = now;
+    if (glanceTimerId !== null) window.clearTimeout(glanceTimerId);
+    pozy.update({ eyeShiftX: shift });
+    glanceTimerId = window.setTimeout(() => {
+      glanceTimerId = null;
+      pozy.update({ eyeShiftX: 0 });
+    }, 700);
+  }
+
+  function updatePill() {
+    const activeBtn = tabBtns[currentScreen];
+    if (!activeBtn || (currentScreen !== "hub" && currentScreen !== "gallery")) {
+      pill.classList.remove("is-visible");
+      return;
+    }
+    const left = activeBtn.offsetLeft + 2;
+    const width = Math.max(0, activeBtn.offsetWidth - 4);
+    if (width > 0) {
+      pill.style.width = `${width}px`;
+      pill.style.transform = `translate3d(${left}px, 0, 0)`;
+      pill.classList.add("is-visible");
+    }
+  }
+
+  /** @param {import("../core/types.js").ScreenId} target */
+  function handleTabClick(target) {
+    const wasSleeping = registerActivity();
+    if (currentScreen !== target) {
+      AudioFX.tabClick();
+      Haptics.tick();
+      if (!wasSleeping) triggerGlance(target);
+      onNavigate(target);
+    }
+  }
+
+  const posesBtn = makeTabBtn("hub", "pose", "Позы", () => handleTabClick("hub"));
+  const galleryBtn = makeTabBtn("gallery", "gallery", "Галерея", () => handleTabClick("gallery"));
+  const settingsBtn = makeTabBtn("settings", "settings", "Настройки", () => {
+    const wasSleeping = registerActivity();
+    AudioFX.tabClick();
+    Haptics.tick();
+    if (!wasSleeping) triggerGlance("settings");
+    onOpenSettings?.();
+  });
+
+  camBtn.addEventListener("click", () => {
+    if (isLaunching) return;
+    isLaunching = true;
+    playKalimbaNote();
+    Haptics.tap();
+    clearSleepTimer();
+    isSleeping = false;
+    if (glanceTimerId !== null) {
+      window.clearTimeout(glanceTimerId);
+      glanceTimerId = null;
+    }
+    camBtn.classList.add("is-flashing");
+    pozy.update({ sleeping: false, fixedExpression: "happy", eyeShiftX: 0 });
+    pozy.pulse();
+    if (launchTimerId !== null) window.clearTimeout(launchTimerId);
+    launchTimerId = window.setTimeout(() => {
+      launchTimerId = null;
+      isLaunching = false;
+      camBtn.classList.remove("is-flashing");
+      pozy.update({ fixedExpression: "idle" });
+      onNavigate("camera");
+    }, 185);
+  });
+
+  nav.append(posesBtn, camSlot, galleryBtn, settingsBtn);
+  container.replaceChildren(nav);
+
+  /** @type {ResizeObserver | null} */
+  let ro = null;
+  if (typeof ResizeObserver !== "undefined") {
+    ro = new ResizeObserver(updatePill);
+    ro.observe(nav);
+  }
+
+  /** @param {import("../core/types.js").AppState} state */
+  function render(state) {
+    currentScreen = state.currentScreen;
+    const visible = currentScreen === "hub" || currentScreen === "gallery";
+    container.classList.toggle("is-hidden", !visible);
+    scrimEl?.classList.toggle("is-visible", visible);
+
+    isArmed = currentScreen === "hub" && Boolean(state.activeReference);
+    camSlot.classList.toggle("is-armed", isArmed);
+    camBtn.classList.toggle("is-armed", isArmed);
+    camLabel.classList.toggle("is-visible", isArmed);
+    camBtn.setAttribute("aria-label", isArmed ? "Снимать выбранную позу" : "Открыть камеру");
+
+    for (const [id, btn] of Object.entries(tabBtns)) {
+      const isActive = id === currentScreen;
+      btn.classList.toggle("is-active", isActive);
+      if (isActive) btn.setAttribute("aria-current", "page");
+      else btn.removeAttribute("aria-current");
+    }
+
+    pozy.update({
+      active: visible,
+      sleeping: isArmed ? false : isSleeping
+    });
+    if (visible) {
+      scheduleSleepTimer();
+      window.requestAnimationFrame(updatePill);
+    } else {
+      clearSleepTimer();
+    }
+  }
+
+  return {
+    render,
+    triggerSleepForTest() {
+      isSleeping = true;
+      pozy.update({ sleeping: isArmed ? false : true });
+    },
+    destroy() {
+      clearSleepTimer();
+      if (glanceTimerId !== null) window.clearTimeout(glanceTimerId);
+      if (launchTimerId !== null) window.clearTimeout(launchTimerId);
+      ro?.disconnect();
+      pozy.destroy();
+    }
+  };
+}

@@ -1,4 +1,5 @@
 import { SPEECH_STUCK_MS, SPEECH_WATCHDOG_MS, VOICE_COOLDOWN_MS } from "../core/constants.js";
+import { AudioFX } from "./audioFx.js";
 import {
   ensureAudioContext,
   playCountdownTick,
@@ -8,6 +9,8 @@ import {
 } from "./webAudioService.js";
 
 export { ensureAudioContext, playCountdownTick, playParktronicBeep, playShutterSound };
+
+const GESTURE_UNLOCK_EVENTS = ["mousedown", "mouseup", "click", "touchend", "keydown"];
 
 let unlockInstalled = false;
 let lastVoiceTime = 0;
@@ -219,20 +222,20 @@ export function primeSpeechSynthesis(options = {}) {
 }
 
 /**
- * Одноразовая разблокировка AudioContext и SpeechSynthesis по первому жесту pointerdown.
+ * Разблокировка AudioContext и SpeechSynthesis по пользовательскому жесту (без pointerdown).
  * @returns {void}
  */
 export function installAudioUnlockListener() {
   if (unlockInstalled || typeof window === "undefined") return;
   unlockInstalled = true;
-  window.addEventListener(
-    "pointerdown",
-    () => {
-      ensureAudioContext();
-      primeSpeechSynthesis();
-    },
-    { once: true, passive: true }
-  );
+  const onGesture = () => {
+    ensureAudioContext();
+    AudioFX.unlock(true);
+    primeSpeechSynthesis();
+  };
+  for (const ev of GESTURE_UNLOCK_EVENTS) {
+    window.addEventListener(ev, onGesture, { once: true, capture: true, passive: true });
+  }
 }
 
 /**

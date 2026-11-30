@@ -92,5 +92,9 @@ export const DEFAULT_SETTINGS = {
   parktronic: true,
   voice: false,
   threshold: 80,
-  activeDeviceId: ""
+  activeDeviceId: "",
+  coating: "sakura",
+  soundProfile: "kalimba",
+  shutterSoundId: "crystal",
+  audioFxEnabled: true
 };

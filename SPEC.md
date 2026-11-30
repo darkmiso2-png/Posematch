@@ -65,6 +65,9 @@
 ```js
 /**
  * @typedef {"hub" | "calibration" | "camera" | "gallery"} ScreenId
+ * @typedef {"sakura" | "opal" | "mint"} CoatingTheme
+ * @typedef {"kalimba" | "studio"} SoundProfile
+ * @typedef {"crystal" | "leica" | "silk" | "drop"} ShutterSoundId
  *
  * @typedef {Object} AppSettings
  * @property {boolean} attachToBody - Режим «К телу» (привязка масштаба и позиции к торсу)
@@ -74,6 +77,10 @@
  * @property {boolean} voice - Голосовые подсказки (Web Speech API)
  * @property {number} threshold - Порог автоспуска в процентах (60..95)
  * @property {string} activeDeviceId - ID выбранной камеры
+ * @property {CoatingTheme} coating - Оттенок просветления интерфейса ("sakura" | "opal" | "mint")
+ * @property {SoundProfile} soundProfile - Профиль звуковых эффектов ("kalimba" | "studio")
+ * @property {ShutterSoundId} shutterSoundId - Звук затвора ("crystal" | "leica" | "silk" | "drop")
+ * @property {boolean} audioFxEnabled - Включены ли звуковые эффекты интерфейса и затвора
  *
  * @typedef {Object} RuntimeStatus
  * @property {"loading" | "gpu" | "cpu" | "error"} mpStatus - Состояние движка MediaPipe

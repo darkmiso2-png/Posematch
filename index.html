@@ -14,6 +14,9 @@
     <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
     <link rel="stylesheet" href="./styles/tokens.css" />
+    <link rel="stylesheet" href="./styles/glass.css" />
+    <link rel="stylesheet" href="./styles/tabBar.css" />
+    <link rel="stylesheet" href="./styles/squircle.css" />
     <link rel="stylesheet" href="./styles/layout.css" />
     <link rel="stylesheet" href="./styles/hub.css" />
     <link rel="stylesheet" href="./styles/hubCards.css" />
@@ -29,7 +32,12 @@
     </script>
   </head>
   <body>
-    <main class="app-shell">
+    <main class="app-shell" data-coating="sakura">
+      <div class="ambient-bg" aria-hidden="true">
+        <span class="a1"></span>
+        <span class="a2"></span>
+        <span class="a3"></span>
+      </div>
       <header class="topbar">
         <div class="brand-pill">PoseMatch</div>
         <div class="status-pill">
@@ -290,6 +298,9 @@
 
         <div id="gal-empty" class="gal-empty-state" hidden></div>
       </section>
+
+      <div id="tab-bottom-scrim" class="tab-bottom-scrim" aria-hidden="true"></div>
+      <div id="floating-tab-bar" class="tab-wrap"></div>
     </main>
     <script type="module" src="./src/main.js"></script>
   </body>
