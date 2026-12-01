@@ -88,7 +88,7 @@ export function buildCommittedCalibration(confirmedRef, cleanName, saveToLibrary
     source: saveToLibrary ? "custom" : confirmedRef.source,
     category: saveToLibrary ? "saved" : confirmedRef.category,
     framing,
-    framingLabel: confirmedRef.framingLabel || FRAMING_LABELS[framing],
+    framingLabel: FRAMING_LABELS[framing] || confirmedRef.framingLabel || FRAMING_LABELS.full,
     favorite: Boolean(confirmedRef.favorite),
     isCustom: saveToLibrary ? true : Boolean(confirmedRef.isCustom),
     landmarks: cloneLandmarks(confirmedRef.landmarks),

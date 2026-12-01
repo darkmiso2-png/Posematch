@@ -11,6 +11,7 @@ import {
  * @property {() => import("../../core/types.js").JointPoint[] | null} getLandmarks
  * @property {(jointIdx: number) => void} onDragStart
  * @property {(jointIdx: number, normX: number, normY: number) => void} onDragMove
+ * @property {() => void} onDragEnd
  * @property {(jointIdx: number) => void} onSingleTap
  * @property {(jointIdx: number) => void} onToggleJoint
  * @property {() => void} onRedraw
@@ -60,21 +61,13 @@ function getCanvasPointerPos(canvas, e) {
  * @param {HTMLElement} countEl
  * @param {HTMLButtonElement} restoreAllBtn
  * @param {import("../../core/types.js").JointPoint[]} landmarks
- * @returns {void}
+ * @returns {number} Количество скрытых точек
  */
 export function renderHiddenJointChips(chipsContainer, countEl, restoreAllBtn, landmarks) {
   const hidden = getHiddenJoints(landmarks);
   countEl.textContent = String(hidden.length);
   restoreAllBtn.hidden = hidden.length === 0;
   chipsContainer.replaceChildren();
-
-  if (hidden.length === 0) {
-    const empty = document.createElement("span");
-    empty.className = "calib-hidden-empty";
-    empty.textContent = "Нет скрытых точек. 2×тап или ПКМ по суставу скрывает его.";
-    chipsContainer.appendChild(empty);
-    return;
-  }
 
   for (const item of hidden) {
     const chip = document.createElement("button");
@@ -85,6 +78,7 @@ export function renderHiddenJointChips(chipsContainer, countEl, restoreAllBtn, l
     chip.title = `Вернуть точку: ${item.name}`;
     chipsContainer.appendChild(chip);
   }
+  return hidden.length;
 }
 
 /**
@@ -111,7 +105,11 @@ export function bindCalibrationCanvasGestures(canvas, callbacks) {
 
   /** @param {number} pointerId */
   function releasePointer(pointerId) {
-    if (canvas.hasPointerCapture(pointerId)) {
+    if (
+      typeof canvas.hasPointerCapture === "function" &&
+      canvas.hasPointerCapture(pointerId) &&
+      typeof canvas.releasePointerCapture === "function"
+    ) {
       canvas.releasePointerCapture(pointerId);
     }
     activePointerId = null;
@@ -176,13 +174,13 @@ export function bindCalibrationCanvasGestures(canvas, callbacks) {
       }
       return;
     }
-    callbacks.onRedraw();
+    callbacks.onDragEnd();
   });
 
   canvas.addEventListener("pointercancel", (e) => {
     if (e.pointerId !== activePointerId) return;
     releasePointer(e.pointerId);
-    callbacks.onRedraw();
+    callbacks.onDragEnd();
   });
 
   canvas.addEventListener("contextmenu", (e) => {

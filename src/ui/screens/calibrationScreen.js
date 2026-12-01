@@ -8,36 +8,41 @@ import {
   toggleJointVisibility,
   validateCalibrationSkeleton
 } from "../../core/calibrationLogic.js";
-import { JOINT_NAMES } from "../../core/constants.js";
+import {
+  CALIBRATION_FRAMING_OPTIONS,
+  createCalibrationSnapshot,
+  getCalibrationFramingOption,
+  popCalibrationHistory,
+  pushCalibrationHistory
+} from "../../core/calibrationLoupeLogic.js";
+import { FRAMING_LABELS } from "../../core/constants.js";
+import { resolvePoseFraming } from "../../core/poseCatalogLogic.js";
+import { AudioFX } from "../../services/audioFx.js";
+import { Haptics } from "../../services/hapticsService.js";
 import { cancelCalibrationDraft, commitCalibrationDraft, getState } from "../../state/store.js";
-import { drawCalibrationCanvas } from "../overlayRenderer.js";
+import { resolvePosePhotoSrc } from "../poseRefMedia.js";
+import { createScreenNotice } from "../screenNotice.js";
+import {
+  readCalibrationCoatingPalette,
+  renderCalibrationStageCanvas,
+  updateCalibrationLoupeOverlay
+} from "./calibrationCanvasRenderer.js";
+import { mountCalibrationScreenDom } from "./calibrationDomBuilder.js";
 import {
   bakeMirroredImageDataUrl,
   bindCalibrationCanvasGestures,
   renderHiddenJointChips
 } from "./calibrationViewHelpers.js";
-import { createScreenNotice } from "../screenNotice.js";
 
 /**
- * Экран 2: ручная калибровка суставов эталона на Canvas.
+ * Экран 2: Калибровка позы v1.2 (Lens Coating Liquid Glass).
  * @param {HTMLElement} root
  * @returns {{ render: (state: import("../../core/types.js").AppState) => void }}
  */
 export function createCalibrationScreen(root) {
-  const banner = /** @type {HTMLElement} */ (root.querySelector("#calib-banner"));
-  const canvas = /** @type {HTMLCanvasElement} */ (root.querySelector("#calib-canvas"));
-  const ctx = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d"));
-  const infoLabel = /** @type {HTMLElement} */ (root.querySelector("#calib-info-label"));
-  const hiddenCountEl = /** @type {HTMLElement} */ (root.querySelector("#calib-hidden-count"));
-  const restoreAllBtn = /** @type {HTMLButtonElement} */ (
-    root.querySelector("#calib-btn-restore-all")
-  );
-  const hiddenChipsEl = /** @type {HTMLElement} */ (root.querySelector("#calib-hidden-chips"));
-  const mirrorBtn = /** @type {HTMLButtonElement} */ (root.querySelector("#calib-btn-mirror"));
-  const resetBtn = /** @type {HTMLButtonElement} */ (root.querySelector("#calib-btn-reset"));
-  const nameInput = /** @type {HTMLInputElement} */ (root.querySelector("#calib-name-input"));
-  const cancelBtn = /** @type {HTMLButtonElement} */ (root.querySelector("#calib-btn-cancel"));
-  const confirmBtn = /** @type {HTMLButtonElement} */ (root.querySelector("#calib-btn-confirm"));
+  const dom = mountCalibrationScreenDom(root);
+  const ctx = dom.canvas.getContext("2d");
+  const loupeCtx = dom.loupeCanvas.getContext("2d");
 
   /** @type {HTMLImageElement | null} */
   let loadedImg = null;
@@ -46,44 +51,115 @@ export function createCalibrationScreen(root) {
   /** @type {import("../../core/types.js").PoseReference | null} */
   let activeDraftObj = null;
   let isMirrored = false;
+  /** @type {import("../../core/types.js").PoseFraming} */
+  let currentFraming = "full";
+  /** @type {import("../../core/calibrationLoupeLogic.js").CalibrationHistoryEntry[]} */
+  let historyStack = [];
 
   const { show: showNotice, clear: clearNotice } = createScreenNotice(root, "calib", {
     defaultTone: "error"
   });
 
+  function syncUndoButton() {
+    dom.undoBtn.disabled = historyStack.length === 0;
+  }
+
+  /** @param {import("../../core/types.js").PoseReference} draft */
+  function pushHistory(draft) {
+    historyStack = pushCalibrationHistory(
+      historyStack,
+      createCalibrationSnapshot(draft.landmarks, isMirrored)
+    );
+    syncUndoButton();
+  }
+
+  function updateFramingUi() {
+    const opt = getCalibrationFramingOption(currentFraming);
+    for (const item of CALIBRATION_FRAMING_OPTIONS) {
+      const btn = dom.framingButtons[item.key];
+      const selected = item.key === currentFraming;
+      btn.classList.toggle("is-active", selected);
+      btn.setAttribute("aria-selected", String(selected));
+    }
+    dom.subtitleEl.textContent = `Калибровка · ${opt.label}`;
+    dom.framingHintEl.textContent = opt.hint;
+    const activeBtn = dom.framingButtons[currentFraming];
+    if (activeBtn && activeBtn.offsetWidth > 0) {
+      dom.framingThumbEl.style.width = `${activeBtn.offsetWidth}px`;
+      dom.framingThumbEl.style.transform = `translate3d(${activeBtn.offsetLeft}px, 0, 0)`;
+      dom.framingThumbEl.classList.add("is-ready");
+    }
+  }
+
+  function hideLoupe() {
+    dom.loupeEl.hidden = true;
+    dom.stageEl.classList.remove("is-dragging");
+  }
+
+  /** @param {number} [tickPitch] */
+  function finishToolEdit(tickPitch = 1) {
+    clearNotice();
+    AudioFX.playTick(tickPitch);
+    Haptics.tick();
+    draw();
+  }
+
   function draw() {
     const draft = getState().draftCalibration;
     if (!draft) return;
-    mirrorBtn.classList.toggle("active-cyan", isMirrored);
-    renderHiddenJointChips(hiddenChipsEl, hiddenCountEl, restoreAllBtn, draft.landmarks);
-    if (!loadedImg) return;
-    drawCalibrationCanvas(
-      ctx,
-      loadedImg,
-      canvas.width,
-      canvas.height,
-      draft.landmarks,
-      gestures.getDraggedJointIndex(),
-      isMirrored
-    );
+    dom.mirrorBtn.classList.toggle("is-active", isMirrored);
+    dom.mirrorBtn.setAttribute("aria-pressed", String(isMirrored));
+    syncUndoButton();
+    dom.hiddenBoxEl.hidden =
+      renderHiddenJointChips(
+        dom.hiddenChipsEl,
+        dom.hiddenCountEl,
+        dom.restoreAllBtn,
+        draft.landmarks
+      ) === 0;
+    const activeJointIdx = gestures.getDraggedJointIndex();
+    const palette = readCalibrationCoatingPalette(root);
+    const shared = {
+      img: loadedImg,
+      landmarks: draft.landmarks,
+      activeJointIdx,
+      isMirrored,
+      palette
+    };
+    if (ctx) {
+      renderCalibrationStageCanvas(ctx, {
+        ...shared,
+        width: dom.canvas.width,
+        height: dom.canvas.height
+      });
+    }
+    updateCalibrationLoupeOverlay({
+      ...shared,
+      loupeEl: dom.loupeEl,
+      stageEl: dom.stageEl,
+      canvas: dom.canvas,
+      loupeCtx
+    });
   }
 
   /** @param {number} idx */
   function toggleJoint(idx) {
     const draft = getState().draftCalibration;
     if (!draft || idx < 0) return;
-    const nextState = toggleJointVisibility(draft.landmarks, idx);
-    if (nextState === null) return;
+    pushHistory(draft);
+    if (toggleJointVisibility(draft.landmarks, idx) === null) return;
     clearNotice();
-    infoLabel.textContent = `${JOINT_NAMES[idx] || "Точка"}: ${nextState ? "вкл." : "выкл."}`;
     draw();
   }
 
-  const gestures = bindCalibrationCanvasGestures(canvas, {
+  const gestures = bindCalibrationCanvasGestures(dom.canvas, {
     getLandmarks: () => getState().draftCalibration?.landmarks || null,
-    onDragStart: (jointIdx) => {
+    onDragStart: () => {
+      const draft = getState().draftCalibration;
+      if (draft) pushHistory(draft);
       clearNotice();
-      infoLabel.textContent = `Перемещение: ${JOINT_NAMES[jointIdx] || "Сустав"}`;
+      AudioFX.playTick(1.1);
+      Haptics.tick();
     },
     onDragMove: (jointIdx, normX, normY) => {
       const draft = getState().draftCalibration;
@@ -91,103 +167,138 @@ export function createCalibrationScreen(root) {
       draft.landmarks = moveJoint(draft.landmarks, jointIdx, normX, normY);
       draw();
     },
-    onSingleTap: (jointIdx) => {
-      infoLabel.textContent = `${JOINT_NAMES[jointIdx] || "Сустав"} (2×тап или ПКМ — выкл.)`;
+    onDragEnd: () => {
+      hideLoupe();
       draw();
     },
+    onSingleTap: draw,
     onToggleJoint: toggleJoint,
     onRedraw: draw
   });
 
-  hiddenChipsEl.addEventListener("click", (e) => {
-    const target = /** @type {HTMLElement | null} */ (e.target);
-    const chip = target?.closest("[data-joint-index]");
-    if (!chip) return;
+  for (const opt of CALIBRATION_FRAMING_OPTIONS) {
+    dom.framingButtons[opt.key].addEventListener("click", () => {
+      if (currentFraming === opt.key) return;
+      currentFraming = opt.key;
+      const draft = getState().draftCalibration;
+      if (draft) {
+        draft.framing = opt.key;
+        draft.framingLabel = FRAMING_LABELS[opt.key];
+      }
+      AudioFX.tabClick();
+      Haptics.tick();
+      updateFramingUi();
+    });
+  }
+
+  dom.hiddenChipsEl.addEventListener("click", (e) => {
+    const chip = /** @type {HTMLElement | null} */ (e.target)?.closest("[data-joint-index]");
     const draft = getState().draftCalibration;
-    if (!draft) return;
-    const idx = Number(/** @type {HTMLElement} */ (chip).dataset.jointIndex);
-    if (setJointVisibility(draft.landmarks, idx, true)) {
+    if (!chip || !draft) return;
+    pushHistory(draft);
+    if (
+      setJointVisibility(
+        draft.landmarks,
+        Number(/** @type {HTMLElement} */ (chip).dataset.jointIndex),
+        true
+      )
+    ) {
       clearNotice();
-      infoLabel.textContent = `${JOINT_NAMES[idx] || "Точка"}: вкл.`;
       draw();
     }
   });
 
-  restoreAllBtn.addEventListener("click", () => {
+  dom.restoreAllBtn.addEventListener("click", () => {
     const draft = getState().draftCalibration;
     if (!draft) return;
-    const count = restoreAllJoints(draft.landmarks);
+    pushHistory(draft);
+    restoreAllJoints(draft.landmarks);
     clearNotice();
-    if (count > 0) {
-      infoLabel.textContent = `Восстановлено точек: ${count}`;
-    }
     draw();
   });
 
-  mirrorBtn.addEventListener("click", () => {
+  dom.undoBtn.addEventListener("click", () => {
+    const draft = getState().draftCalibration;
+    if (!draft || historyStack.length === 0) return;
+    const popped = popCalibrationHistory(historyStack);
+    historyStack = popped.stack;
+    if (popped.entry) {
+      draft.landmarks = popped.entry.landmarks;
+      isMirrored = popped.entry.isMirrored;
+    }
+    finishToolEdit(0.95);
+  });
+
+  dom.mirrorBtn.addEventListener("click", () => {
     const draft = getState().draftCalibration;
     if (!draft) return;
+    pushHistory(draft);
     isMirrored = !isMirrored;
     draft.landmarks = mirrorCalibrationLandmarks(draft.landmarks);
-    clearNotice();
-    infoLabel.textContent = isMirrored ? "Поза отзеркалена" : "Исходная ориентация";
-    draw();
+    finishToolEdit(1);
   });
 
-  resetBtn.addEventListener("click", () => {
+  dom.resetBtn.addEventListener("click", () => {
     const draft = getState().draftCalibration;
     if (!draft) return;
+    pushHistory(draft);
     draft.landmarks = resetCalibrationLandmarks(draft.autoLandmarks);
     isMirrored = false;
-    clearNotice();
-    infoLabel.textContent = "Точки и ориентация сброшены к исходному снимку";
-    draw();
+    finishToolEdit(0.9);
   });
 
-  cancelBtn.addEventListener("click", () => {
+  dom.backBtn.addEventListener("click", () => {
     gestures.reset();
+    hideLoupe();
     clearNotice();
     cancelCalibrationDraft();
   });
 
-  confirmBtn.addEventListener("click", () => {
+  dom.confirmBtn.addEventListener("click", () => {
     const draft = getState().draftCalibration;
     if (!draft) return;
-
     const skelCheck = validateCalibrationSkeleton(draft.landmarks);
     if (!skelCheck.ok) {
       showNotice(skelCheck.error, "error");
       return;
     }
-
-    const bakedImage =
-      isMirrored && loadedImg
-        ? bakeMirroredImageDataUrl(loadedImg, canvas.width, canvas.height)
-        : draft.imageDataUrl;
-    const bakedAutoLandmarks = isMirrored
-      ? mirrorCalibrationLandmarks(draft.autoLandmarks)
-      : draft.autoLandmarks;
-
     const payload = {
       ...draft,
-      name: nameInput.value,
-      imageDataUrl: bakedImage,
-      autoLandmarks: bakedAutoLandmarks
+      name: dom.nameInput.value,
+      framing: currentFraming,
+      framingLabel: FRAMING_LABELS[currentFraming],
+      imageDataUrl:
+        isMirrored && loadedImg
+          ? bakeMirroredImageDataUrl(loadedImg, dom.canvas.width, dom.canvas.height)
+          : draft.imageDataUrl,
+      autoLandmarks: isMirrored
+        ? mirrorCalibrationLandmarks(draft.autoLandmarks)
+        : draft.autoLandmarks
     };
-
     const res = commitCalibrationDraft(payload, true);
     if (!res.ok) {
       showNotice(res.error, "error");
-      if (res.error.toLowerCase().includes("название")) {
-        nameInput.focus();
-      }
+      if (res.error.toLowerCase().includes("название")) dom.nameInput.focus();
       return;
     }
-
     gestures.reset();
+    hideLoupe();
     isMirrored = false;
+    historyStack = [];
+    syncUndoButton();
     clearNotice();
   });
+
+  /**
+   * @param {number} w
+   * @param {number} h
+   */
+  function resizeCanvasAndDraw(w, h) {
+    const size = computeCalibrationCanvasSize(w, h);
+    dom.canvas.width = size.width;
+    dom.canvas.height = size.height;
+    draw();
+  }
 
   /** @param {import("../../core/types.js").AppState} state */
   function render(state) {
@@ -197,39 +308,43 @@ export function createCalibrationScreen(root) {
     if (draft !== activeDraftObj) {
       activeDraftObj = draft;
       isMirrored = false;
-      nameInput.value = draft.name || "";
+      historyStack = [];
+      currentFraming = resolvePoseFraming(draft);
+      dom.nameInput.value = draft.name || "";
+      dom.titleEl.textContent = draft.name || "Калибровка";
+      dom.stageEl.style.background = draft.bg || "";
       clearNotice();
       gestures.reset();
-      infoLabel.textContent = "Перетащите сустав или 2×тап (ПКМ) для вкл/выкл";
+      hideLoupe();
+      updateFramingUi();
     }
 
-    banner.textContent = draft.autoDetected
-      ? "Поза распознана автоматически"
-      : "Человек не найден — выставлен стартовый скелет";
-
-    if (loadedSrc !== draft.imageDataUrl) {
-      loadedSrc = draft.imageDataUrl;
-      loadedImg = null;
-      const seq = ++imageLoadSeq;
-      const img = new Image();
-      img.onload = () => {
-        if (seq !== imageLoadSeq) return;
-        loadedImg = img;
-        const size = computeCalibrationCanvasSize(img.naturalWidth, img.naturalHeight);
-        canvas.width = size.width;
-        canvas.height = size.height;
-        draw();
-      };
-      img.onerror = () => {
-        if (seq !== imageLoadSeq) return;
-        loadedSrc = "";
-        loadedImg = null;
-        showNotice("Не удалось загрузить изображение эталона для калибровки.", "error");
-      };
-      img.src = draft.imageDataUrl;
-    } else {
+    const photoSrc = resolvePosePhotoSrc(draft);
+    if (loadedSrc === photoSrc) {
       draw();
+      return;
     }
+
+    loadedSrc = photoSrc;
+    loadedImg = null;
+    const seq = ++imageLoadSeq;
+    if (!photoSrc) {
+      resizeCanvasAndDraw(360, 480);
+      return;
+    }
+    const img = new Image();
+    img.onload = () => {
+      if (seq !== imageLoadSeq) return;
+      loadedImg = img;
+      resizeCanvasAndDraw(img.naturalWidth, img.naturalHeight);
+    };
+    img.onerror = () => {
+      if (seq !== imageLoadSeq) return;
+      loadedImg = null;
+      resizeCanvasAndDraw(360, 480);
+    };
+    img.src = photoSrc;
+    draw();
   }
 
   return { render };

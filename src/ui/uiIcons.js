@@ -136,11 +136,25 @@ const ICON_SPECS = {
       tag: "path",
       attrs: { d: "M12 3.5a8.5 8.5 0 0 1 0 17z", fill: "currentColor", stroke: "none" }
     }
+  ],
+  back: [{ tag: "path", attrs: { d: "M15 6l-6 6 6 6" } }],
+  undo: [
+    { tag: "path", attrs: { d: "M9 7H4v5" } },
+    { tag: "path", attrs: { d: "M4 12a8 8 0 1 0 2.3-5.6L4 8.7" } }
+  ],
+  reset: [
+    { tag: "path", attrs: { d: "M3 12a9 9 0 1 0 3-6.7L3 8" } },
+    { tag: "path", attrs: { d: "M3 3v5h5" } }
+  ],
+  flip: [
+    { tag: "path", attrs: { d: "M12 4v16" } },
+    { tag: "path", attrs: { d: "M8 8l-4 4 4 4" } },
+    { tag: "path", attrs: { d: "M16 8l4 4-4 4" } }
   ]
 };
 
 /**
- * @typedef {"shield" | "check" | "x" | "next" | "download" | "upload" | "plus" | "heart" | "layers" | "moreVertical" | "pencil" | "trash" | "skeletonNodes" | "gridCatalog" | "timer" | "flash" | "flashOff" | "settings" | "switchCam" | "gallery" | "manual" | "sparkle" | "burst" | "opacity"} UiIconName
+ * @typedef {"shield" | "check" | "x" | "next" | "download" | "upload" | "plus" | "heart" | "layers" | "moreVertical" | "pencil" | "trash" | "skeletonNodes" | "gridCatalog" | "timer" | "flash" | "flashOff" | "settings" | "switchCam" | "gallery" | "manual" | "sparkle" | "burst" | "opacity" | "back" | "undo" | "reset" | "flip"} UiIconName
  */
 
 /**

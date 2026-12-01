@@ -27,7 +27,7 @@
 - `styles/poses.css` — стили экрана «Позы»: шапка, фильтры, служебная строка и пустые состояния со сквирклом.
 - `styles/posesCards.css` — стили 2-колоночной сетки карточек, `PoseRefMedia` с `object-position` и вуалью, жемчужно-опалового выделения.
 - `styles/posesSheets.css` — стили шторок «Новая поза из фото», опций `⋮` (`.is-coating` без `#34D399`) и нижней плашки сборщика серии над таб-баром.
-- `styles/calibration.css` — утилитарные стили Экрана 2: баннер уведомлений, чипсы скрытых точек и поле имени.
+- `styles/calibration.css` — стили Экрана 2 v1.2 (Lens Coating Liquid Glass): шапка, холст, Clear Glass капсула кадрирования, круглая оптическая лупа `112px`, док инструментов и жемчужная кнопка `.btn-pearl`.
 - `styles/camera.css` — стили полноэкранной Камеры v1.2: виньетки, строка затвора, экран «Нет доступа к камере», скрытие `.topbar` и безопасная зона тостов (`168px`/`292px`).
 - `styles/cameraHeader.css` — стили однострочной шапки Камеры (`⊞ · ◯ % · [⏱|⚡|⚙]`), `#hud-pill` и парящей подсказки `.cam-hint`.
 - `styles/cameraDock.css` — стили морфинг-дока Камеры (`Clear Glass` -> `Lens Coating`) и контекстного ползунка порога `70–95%`.
@@ -43,6 +43,7 @@
 - `src/core/constants.js` — константы MediaPipe, суставов, костей, порогов и таймингов.
 - `src/core/aspectCropLogic.js` — чистый DOM-free расчёт центрального кропа видеокадра (`4:3`, `16:9`, `1:1`, `full`, `3:4`, `9:16`) с сохранением HD-разрешения.
 - `src/core/calibrationLogic.js` — чистая DOM-free логика калибровки (296 строк): координаты с защитой от `NaN`/`Infinity`, расчёт размеров холста, hit-test, иммутабельный `moveJoint`, видимость, L/R зеркало, валидация скелета и жесты.
+- `src/core/calibrationLoupeLogic.js` — чистая DOM-free логика Калибровки v1.2: опции капсулы кадрирования (`Полный`/`По пояс`/`Портрет`), умное позиционирование лупы `112px` у краёв и Undo-стек.
 - `src/core/cameraHudLogic.js` — чистая логика Экрана 3: автозатвор 800 ms, SVG-кольцо, отсчет 3-2-1, классификатор ошибок камеры, определение направления по deviceId/label и стартовый эталон.
 - `src/core/cameraMirrorLogic.js` — чистая логика «Честной передней камеры»: разрешение эффективного зеркалирования (Передняя / Задняя / вебкамера без label), тексты тумблера, XOR-синхронизация миниатюры и трансформация скелета для захвата кадра.
 - `src/core/cameraSwitchLogic.js` — чистая логика переключения камер «Передняя / Задняя»: выбор целевого устройства, фолбэк при пустых label и тексты доступности/ошибок.
@@ -104,8 +105,10 @@
 - `src/ui/presetRenderer.js` — генерация PNG Data URL превью для встроенных пресетов.
 - `src/ui/screens/posesScreen.js` — Экран 1 («Позы»): шапка, фильтры, `♡`, сборщик серий и жизненный цикл сквиркла.
 - `src/ui/screens/posesViewHelpers.js` — Экран 1: рендер карточек с `PoseRefMedia`, пустых состояний со сквирклом и плашки серии.
-- `src/ui/screens/calibrationScreen.js` — Экран 2 (236 строк): интерактивная калибровка суставов, синхронное зеркалирование и сохранение.
-- `src/ui/screens/calibrationViewHelpers.js` — Экран 2 (204 строки): запекание отзеркаленного фото, чипсы скрытых точек и контроллер Pointer Events/ПКМ (`bindCalibrationCanvasGestures`).
+- `src/ui/screens/calibrationScreen.js` — Экран 2 v1.2: интерактивная калибровка суставов, капсула кадрирования, лупа `112px`, Undo/Отразить/Сброс и сохранение.
+- `src/ui/screens/calibrationDomBuilder.js` — программная сборка DOM Экрана 2 в чистый контейнер `#screen-calibration`.
+- `src/ui/screens/calibrationCanvasRenderer.js` — рендер холста калибровки и лупы `112px` (чтение `--coat-c1`/`--coat-c2`, активный сустав `#FFFFFF`, фото/силуэт fallback, без `#34D399` и без подписей).
+- `src/ui/screens/calibrationViewHelpers.js` — Экран 2: запекание отзеркаленного фото, чипсы скрытых точек и контроллер Pointer Events/ПКМ (`bindCalibrationCanvasGestures`).
 - `src/ui/screens/cameraScreen.js` — Экран 3: полноэкранная Камера v1.2, компактная шапка `⊞ · ◯ % · [⏱|⚡|⚙]`, 4 состояния HUD, строка затвора и экран «Нет доступа к камере».
 - `src/ui/screens/cameraCaptureFx.js` — Экран 3: дуга удержания `0.8s`, анимация полёта снимка в миниатюру, прыжок миниатюры и Focus Mode.
 - `src/ui/screens/cameraGuidesOverlay.js` — Экран 3: изолированный слой оверлеев (сетка `3×3` в кропе, маска формата кадра, уровень горизонта `0°`, крупный отсчёт таймера и экранная вспышка).
@@ -150,3 +153,4 @@
 - `tests/cameraOverlayStyle.test.js` — юнит- и интеграционные тесты задачи `0.5a` (нормализация `overlayStyle`/`overlayOpacity`, док `Вид` ↔ `Режим`, `Убрать позу`, `onerror`/зеркало фото-слоя и рендер `Скелет / Фото / Контур / Призрак`).
 - `tests/cutoutSegmentation.test.js` — юнит- и интеграционные тесты задачи `0.5b` (`cutoutMaskLogic`, изоляция `VIDEO` / `mask.close()` в `mediapipeService`, `inFlight`/LRU/инвалидация в `cutoutCacheService` и гонки/анти-мерцание в `cameraPhotoOverlay`).
 - `tests/cameraAdjustFeature.test.js` — юнит- и интеграционные тесты задачи `0.6a` (`computeDragOffsetBounds`, анатомический L/R swap на `flipX`, компенсация `offsetX` при зеркале камеры, drag/pinch, UI `Вид → Подгонка` и синхронная трансформация фото-слоя).
+- `tests/calibrationV2Feature.test.js` — юнит- и jsdom-тесты задачи `0.6b` (рендер `#screen-calibration`, отсутствие «Подписей»/`#34D399`, чтение `--coat-c1`/`--coat-c2`, капсула кадрирования и сохранение `framing`, Undo, оптическая лупа `112px` с переключением у краёв и `PRECACHE_URLS`).

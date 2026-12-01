@@ -180,6 +180,7 @@ function syncUI(state) {
     }
     const isCamera = state.currentScreen === "camera";
     appShell.classList.toggle("is-camera-screen", isCamera);
+    appShell.classList.toggle("is-calibration-screen", state.currentScreen === "calibration");
     if (!isCamera) appShell.classList.remove("has-morph-open");
   }
   AudioFX.setEnabled(state.settings.audioFxEnabled);

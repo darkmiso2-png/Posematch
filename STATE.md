@@ -1,7 +1,7 @@
 # STATE.md — Текущее состояние проекта PoseMatch
 
 ## Текущий этап
-**Релиз v1.2 — Чекпоинт `refactor:` перед 0.6b завершён** — разгружен `src/ui/screens/calibrationScreen.js` (326 → 236 строк) с 0 изменений поведения, DOM и CSS: контроллер Pointer Events/ПКМ вынесен в `bindCalibrationCanvasGestures` (`src/ui/screens/calibrationViewHelpers.js`, 204 строки), в DOM-free `src/core/calibrationLogic.js` (296 строк) добавлена защита от `NaN`/`Infinity` в `canvasToNormalized`/`findNearestJoint`, чистый расчёт размеров холста `computeCalibrationCanvasSize` и иммутабельный `moveJoint`, добавлены юнит-тесты edge cases `tests/calibrationLogic.test.js` (94 строки). Следующий шаг — **Задача 0.6b: Экран «Калибровка» v1.2**.
+**Релиз v1.2 — Задача `0.6b` (Экран «Калибровка» v1.2) завершена** — реализован новый экран Калибровки в эстетике Lens Coating Liquid Glass с программным рендером в `#screen-calibration` (скрыты `.topbar` и `floatingTabBar`), реальным фото позы (с fallback на силуэт), скелетом в цветах покрытия `--coat-c1`/`--coat-c2` и `#FFFFFF` для активного сустава (без `#34D399` и без «Подписей»), оптической лупой `112px` с умным позиционированием у краёв, капсулой кадрирования (`Полный`/`По пояс`/`Портрет`) с сохранением `framing`, Undo-стеком и 0 тостов на капсуле/drag/Undo.
 
 ## Задачи v1.2
 - [x] **Задача 0.1:** Базовая система стилей Lens Coating Liquid Glass + Clear Glass, 3 оттенка (`sakura`/`opal`/`mint`), живой блик `--opal-angle`, плавающий таб-бар (Позы, Камера/Pozy, Галерея, Настройки), сквиркл Pozy, `audioEngine`/`audioFx` и `hapticsService`.
@@ -15,7 +15,7 @@
 - [x] **Задача 0.5b:** Cut-out сегментация (`outputSegmentationMasks`) и двухуровневый кэш Blob/ObjectURL для стиля «Призрак» (`cutoutMaskLogic.js`, `cutoutCacheService.js`, `mediapipeService.js`, `cameraPhotoOverlay.js` и `tests/cutoutSegmentation.test.js`).
 - [x] **Задача 0.6a:** Док Камеры `Вид → Подгонка` (Move / Scale / Flip / Reset, `computeDragOffsetBounds`, анатомический L/R swap при `flipX`, жесты drag/pinch без конфликтов, `overlayTransformLogic.js`, `cameraAdjustDock.js`, `cameraOverlayGestures.js` и `tests/cameraAdjustFeature.test.js`).
 - [x] **Чекпоинт `refactor:` (перед 0.6b):** Разгрузка `calibrationScreen.js` (326 → 236 строк), вынос pointer-жестов в `calibrationViewHelpers.js`, усиление `calibrationLogic.js` (`NaN`/`Infinity`-защита, `computeCalibrationCanvasSize`, иммутабельный `moveJoint`) и тесты `tests/calibrationLogic.test.js` (0 изменений поведения).
-- [ ] **Задача 0.6b:** Экран «Калибровка» v1.2.
+- [x] **Задача 0.6b:** Экран «Калибровка» v1.2 — Lens Coating Liquid Glass (`calibrationLoupeLogic.js`, `calibrationDomBuilder.js`, `calibrationCanvasRenderer.js`, `styles/calibration.css`, оптическая лупа `112px`, капсула кадрирования `Полный`/`По пояс`/`Портрет`, Undo-стек, 0 `#34D399`, 0 тостов и тесты `tests/calibrationV2Feature.test.js`).
 - [x] **Задача 0.3a:** Данные каталога «Позы», 6 локальных фото-референсов (`assets/images/pose-*.jpg`), логика фильтрации/избранного/серий/очереди/автоименования и Store (`poseCatalogLogic.js`, `poseCatalogActions.js`).
 - [x] **Задача 0.3b:** UI и шторки экрана «Позы» (карточки с фото, фильтры, режим серии и шторки управления).
 - [x] **Чекпоинт `refactor:` (перед 0.2):** Декомпозиция `store.js` → `calibrationActions.js` + `shotActions.js` и `cameraController.js` → `cameraStreamActions.js`.
