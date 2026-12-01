@@ -3,12 +3,11 @@ import { AudioFX } from "./audioFx.js";
 import {
   ensureAudioContext,
   playCountdownTick,
-  playParktronicBeep,
   playShutterSound,
   playVoiceFallbackTone
 } from "./webAudioService.js";
 
-export { ensureAudioContext, playCountdownTick, playParktronicBeep, playShutterSound };
+export { ensureAudioContext, playCountdownTick, playShutterSound };
 
 const GESTURE_UNLOCK_EVENTS = ["mousedown", "mouseup", "click", "touchend", "keydown"];
 
@@ -267,11 +266,13 @@ function runFallbackToneWithCooldown(now, intervalMs) {
  * @param {boolean} enabled
  * @param {number} now
  * @param {number} [intervalMs]
+ * @param {import("../core/types.js").PoseHintId | ""} [hintId]
  * @returns {SpeakHintResult}
  */
-export function speakRussianHint(text, enabled, now, intervalMs = VOICE_COOLDOWN_MS) {
+export function speakRussianHint(text, enabled, now, intervalMs = VOICE_COOLDOWN_MS, hintId = "") {
   if (!enabled || !text) return { ok: false, reason: "disabled" };
   if (typeof window === "undefined") return { ok: false, reason: "unsupported" };
+  void hintId;
 
   if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") {
     return runFallbackToneWithCooldown(now, intervalMs);

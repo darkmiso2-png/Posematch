@@ -1,10 +1,12 @@
 # STATE.md — Текущее состояние проекта PoseMatch
 
 ## Текущий этап
-**Релиз v1.2 — Чекпоинт рефакторинга перед Задачей 0.2 выполнен** — разгружены `src/state/store.js` (вынесены `src/state/calibrationActions.js` и `src/state/shotActions.js`) и `src/ui/cameraController.js` (вынесен `src/ui/cameraStreamActions.js`) без изменения публичных контрактов, UI и поведения.
+**Релиз v1.2 — Задача 0.2a-1 завершена** — реализовано ядро v1.2 Камеры: 24 подсказки на «ты» (`poseHints.js`, `poseEvaluator.js`), `captureMode` с миграцией `autoCapture`, янтарные зоны и строгий `#34D399` в `overlayRenderer.js`, свободная съёмка (`free`), музыкальный парктроник через `AudioFX.proximityPing`, передача `hintId` в `audioVoiceService.js` и защита/отмена серии `burst` (3 кадра, 125 мс) в `cameraController.js`/`cameraStreamActions.js`. Следующий шаг — **Задача 0.2a-2** (полноэкранная разметка Камеры, шапка `⊞ · ◯ % · [⏱|⚡|⚙]` и док «Режим съёмки»).
 
 ## Задачи v1.2
 - [x] **Задача 0.1:** Базовая система стилей Lens Coating Liquid Glass + Clear Glass, 3 оттенка (`sakura`/`opal`/`mint`), живой блик `--opal-angle`, плавающий таб-бар (Позы, Камера/Pozy, Галерея, Настройки), сквиркл Pozy, `audioEngine`/`audioFx` и `hapticsService`.
+- [x] **Задача 0.2a-1:** Ядро Камеры v1.2 (24 подсказки на «ты», `captureMode` + миграция `autoCapture`, 4 состояния `free`/`waiting`/`in_frame`/`locked`, янтарные зоны и строгий `#34D399`, `AudioFX.proximityPing`/`shutter`, `hintId` в `speakRussianHint`, серия `burst` с полной отменой и cooldown).
+- [ ] **Задача 0.2a-2:** Полноэкранный UI Камеры (`#screen-camera`), компактная шапка `⊞ · ◯ % · [⏱|⚡|⚙]`, состояние `Нет доступа к камере` и док «Режим съёмки».
 - [x] **Задача 0.3a:** Данные каталога «Позы», 6 локальных фото-референсов (`assets/images/pose-*.jpg`), логика фильтрации/избранного/серий/очереди/автоименования и Store (`poseCatalogLogic.js`, `poseCatalogActions.js`).
 - [x] **Задача 0.3b:** UI и шторки экрана «Позы» (карточки с фото, фильтры, режим серии и шторки управления).
 - [x] **Чекпоинт `refactor:` (перед 0.2):** Декомпозиция `store.js` → `calibrationActions.js` + `shotActions.js` и `cameraController.js` → `cameraStreamActions.js`.

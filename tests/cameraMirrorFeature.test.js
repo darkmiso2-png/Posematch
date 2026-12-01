@@ -204,12 +204,12 @@ describe("3-layer coordinate synchronization, thumbnail XOR, hints and shot land
     const evalHonestMode = evaluatePose(userStraight, refHeadRight, 4 / 3, 4 / 3);
 
     expect(evalMirroredMode.totalScore).toBe(evalHonestMode.totalScore);
-    expect(evalMirroredMode.segResults.get("head_neck")?.hint).toBe("Наклоните голову вправо");
+    expect(evalMirroredMode.segResults.get("head_neck")?.hint).toBe("Наклони голову вправо");
 
     const refHeadLeft = createDefaultSkeleton();
     refHeadLeft[0] = { x: 0.6, y: 0.18, z: 0, visibility: 1 };
     const evalLeft = evaluatePose(userStraight, refHeadLeft, 4 / 3, 4 / 3);
-    expect(evalLeft.segResults.get("head_neck")?.hint).toBe("Наклоните голову влево");
+    expect(evalLeft.segResults.get("head_neck")?.hint).toBe("Наклони голову влево");
   });
 
   it("transforms captured userLandmarks strictly according to effectiveMirror without double-flip", () => {

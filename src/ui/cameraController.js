@@ -1,4 +1,5 @@
-import { SHUTTER_COOLDOWN_MS } from "../core/constants.js";
+import { BURST_INTERVAL_MS, BURST_SHOT_COUNT, SHUTTER_COOLDOWN_MS } from "../core/constants.js";
+import { POSE_HINT_DICTIONARY } from "../core/poseHints.js";
 import { cancelSpeech } from "../services/audioVoiceService.js";
 import {
   listVideoDevices,
@@ -11,7 +12,7 @@ import { createPoseRecorder } from "./cameraPoseRecorder.js";
 import { createCameraStreamActions } from "./cameraStreamActions.js";
 
 /**
- * Контроллер видеопотока, жизненного цикла камеры и координации записи позы 3 сек.
+ * Контроллер видеопотока, жизненного цикла камеры, серии burst (3 кадра) и записи позы 3 сек.
  * @param {ReturnType<import("./screens/cameraScreen.js").createCameraScreen>} cameraView
  * @param {{
  *   listDevices?: typeof listVideoDevices,
@@ -24,11 +25,29 @@ export function createCameraController(cameraView, deps = {}) {
   const startStream = deps.startStream || startCameraStream;
   const stopStream = deps.stopStream || stopCameraStream;
 
-  const frameProcessor = createCameraFrameProcessor(cameraView);
   let lastFrameTime = performance.now();
   let isActive = false;
   let rafId = 0;
   let sessionToken = 0;
+  let isBursting = false;
+  let burstToken = 0;
+  /** @type {ReturnType<typeof setTimeout>[]} */
+  let burstTimers = [];
+
+  function cancelBurst() {
+    burstToken += 1;
+    isBursting = false;
+    while (burstTimers.length > 0) {
+      const id = burstTimers.pop();
+      if (id !== undefined) clearTimeout(id);
+    }
+  }
+
+  const frameProcessor = createCameraFrameProcessor(cameraView, {
+    onAutoShutterTriggered: (score, mirrorCamera) => {
+      void triggerCapture(score, mirrorCamera, false);
+    }
+  });
 
   const streamActions = createCameraStreamActions({
     cameraView,
@@ -39,7 +58,8 @@ export function createCameraController(cameraView, deps = {}) {
     getSessionToken: () => sessionToken,
     deactivate,
     clearDetectionState: frameProcessor.clearDetectionState,
-    clearRecorderPending: () => recorder.clearPending()
+    clearRecorderPending: () => recorder.clearPending(),
+    onCancelBurst: cancelBurst
   });
 
   function isVideoStreamReady() {
@@ -54,6 +74,65 @@ export function createCameraController(cameraView, deps = {}) {
       v.videoWidth > 0 &&
       v.videoHeight > 0
     );
+  }
+
+  /**
+   * Захватывает 1 кадр (`manual`/`auto`) или серию из 3 кадров (`burst`, шаг 125 мс)
+   * с защитой от повторного клика, отменой при потере потока и cooldown после серии.
+   * @param {number} score
+   * @param {boolean} mirrorCamera
+   * @param {boolean} fromGesture
+   * @returns {Promise<boolean>}
+   */
+  async function triggerCapture(score, mirrorCamera, fromGesture) {
+    if (!isVideoStreamReady() || isBursting) return false;
+    const st = getState();
+    st.runtime.holdMs = 0;
+    st.runtime.shutterCooldownMs = SHUTTER_COOLDOWN_MS;
+
+    if (st.settings.captureMode !== "burst") {
+      const saved = await frameProcessor.takeShot(score, mirrorCamera, fromGesture);
+      if (saved && st.activeReference) {
+        cameraView.updateHud(score, "Снимок сохранён!", 0);
+      }
+      return saved;
+    }
+
+    isBursting = true;
+    const myBurst = ++burstToken;
+    const firstSaved = await frameProcessor.takeShot(score, mirrorCamera, fromGesture);
+    if (!firstSaved || myBurst !== burstToken || !isVideoStreamReady()) {
+      if (myBurst === burstToken) isBursting = false;
+      return firstSaved;
+    }
+
+    for (let i = 1; i < BURST_SHOT_COUNT; i += 1) {
+      const isLast = i === BURST_SHOT_COUNT - 1;
+      const timerId = setTimeout(() => {
+        burstTimers = burstTimers.filter((id) => id !== timerId);
+        if (myBurst !== burstToken || !isVideoStreamReady()) {
+          if (myBurst === burstToken) isBursting = false;
+          return;
+        }
+        const currentScore = frameProcessor.getLastScore();
+        const currentMirror = streamActions.getEffectiveMirrorCamera();
+        void frameProcessor.takeShot(currentScore, currentMirror, false).finally(() => {
+          if (myBurst !== burstToken) return;
+          if (isLast) {
+            isBursting = false;
+            const cur = getState();
+            cur.runtime.holdMs = 0;
+            cur.runtime.shutterCooldownMs = SHUTTER_COOLDOWN_MS;
+            if (cur.activeReference) {
+              cameraView.updateHud(currentScore, "Снимок сохранён!", 0);
+            }
+          }
+        });
+      }, BURST_INTERVAL_MS * i);
+      burstTimers.push(timerId);
+    }
+
+    return true;
   }
 
   const recorder = createPoseRecorder({
@@ -100,10 +179,12 @@ export function createCameraController(cameraView, deps = {}) {
     if (isActive) return;
     isActive = true;
     sessionToken += 1;
+    cancelBurst();
     streamActions.resetSession();
     frameProcessor.resetForSession();
     lastFrameTime = performance.now();
-    cameraView.updateHud(0, "Встаньте в кадр", 0);
+    const initialHint = getState().activeReference ? POSE_HINT_DICTIONARY.enter_frame.text : "";
+    cameraView.updateHud(0, initialHint, 0);
     streamActions.connectCamera();
     rafId = requestAnimationFrame(tick);
   }
@@ -112,6 +193,7 @@ export function createCameraController(cameraView, deps = {}) {
     if (!isActive) return;
     isActive = false;
     sessionToken += 1;
+    cancelBurst();
     streamActions.resetSession();
     if (rafId) {
       cancelAnimationFrame(rafId);
@@ -127,15 +209,9 @@ export function createCameraController(cameraView, deps = {}) {
   }
 
   async function takeManualShot() {
-    if (!isVideoStreamReady()) return;
-    const st = getState();
-    st.runtime.holdMs = 0;
-    st.runtime.shutterCooldownMs = SHUTTER_COOLDOWN_MS;
+    if (!isVideoStreamReady() || isBursting) return;
     const score = frameProcessor.getLastScore();
-    const saved = await frameProcessor.takeShot(score, streamActions.getEffectiveMirrorCamera());
-    if (saved) {
-      cameraView.updateHud(score, "Снимок сохранён!", 0);
-    }
+    await triggerCapture(score, streamActions.getEffectiveMirrorCamera(), true);
   }
 
   return {

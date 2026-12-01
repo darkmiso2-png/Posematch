@@ -1,13 +1,12 @@
 import { stepAutoShutter } from "../core/cameraHudLogic.js";
 import { transformShotLandmarksForCapture } from "../core/cameraMirrorLogic.js";
+import { VOICE_COOLDOWN_MS } from "../core/constants.js";
 import { createSmoothingState } from "../core/poseAlignment.js";
 import { evaluatePose } from "../core/poseEvaluator.js";
+import { POSE_HINT_DICTIONARY, resolveCameraTrackingState } from "../core/poseHints.js";
 import { cloneLandmarks, getMirroredCopy } from "../core/poseMath.js";
-import {
-  playParktronicBeep,
-  playShutterSound,
-  speakRussianHint
-} from "../services/audioVoiceService.js";
+import { AudioFX } from "../services/audioFx.js";
+import { speakRussianHint } from "../services/audioVoiceService.js";
 import { detectPoseOnVideo } from "../services/mediapipeService.js";
 import { captureVideoFrameBlob } from "../services/shotMediaService.js";
 import { addCapturedShot, getState } from "../state/store.js";
@@ -16,8 +15,11 @@ import { drawStageOverlay } from "./overlayRenderer.js";
 /**
  * Процессор покадрового анализа позы, автозатвора (800 ms) и захвата снимка.
  * @param {ReturnType<import("./screens/cameraScreen.js").createCameraScreen>} cameraView
+ * @param {{
+ *   onAutoShutterTriggered?: (score: number, mirrorCamera: boolean) => void
+ * }} [options]
  */
-export function createCameraFrameProcessor(cameraView) {
+export function createCameraFrameProcessor(cameraView, options = {}) {
   const smoothing = createSmoothingState();
   /** @type {import("../core/types.js").JointPoint[] | null} */
   let userLandmarks = null;
@@ -37,6 +39,7 @@ export function createCameraFrameProcessor(cameraView) {
   function clearDetectionState() {
     userLandmarks = null;
     lastVideoTime = -1;
+    AudioFX.resetProximityGate();
     clearOverlay();
   }
 
@@ -45,44 +48,49 @@ export function createCameraFrameProcessor(cameraView) {
     lastVideoTime = -1;
     lastScore = 0;
     smoothing.initialized = false;
+    AudioFX.resetProximityGate();
   }
 
   /**
    * Асинхронно захватывает текущий кадр видео в Blob + ObjectURL и сохраняет снимок в Store.
+   * Поддерживает свободную съёмку без активного эталона (`referenceId: ""`, `score: 0`).
    * @param {number} score
    * @param {boolean} mirrorCamera
+   * @param {boolean} [fromGesture]
    * @returns {Promise<boolean>}
    */
-  async function takeShot(score, mirrorCamera) {
+  async function takeShot(score, mirrorCamera, fromGesture = true) {
     const st = getState();
     const activeRef = st.activeReference;
-    if (!activeRef || isCapturing) return false;
+    if (isCapturing) return false;
 
     isCapturing = true;
     try {
-      const mirrorRef = st.settings.mirrorRef;
-      const refLms = mirrorRef
-        ? getMirroredCopy(activeRef.landmarks)
-        : cloneLandmarks(activeRef.landmarks);
+      const mirrorRef = Boolean(activeRef && st.settings.mirrorRef);
+      const refLms = activeRef
+        ? mirrorRef
+          ? getMirroredCopy(activeRef.landmarks)
+          : cloneLandmarks(activeRef.landmarks)
+        : null;
       const capturedUserLms = transformShotLandmarksForCapture(userLandmarks, mirrorCamera);
 
       const frame = await captureVideoFrameBlob(cameraView.video, mirrorCamera, "image/jpeg", 0.92);
       if (!frame) return false;
 
-      playShutterSound();
+      AudioFX.shutter(fromGesture);
       cameraView.triggerFlash();
 
       addCapturedShot({
         id: `shot-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        referenceId: activeRef.id,
-        referenceName: activeRef.name,
-        referenceImageDataUrl: activeRef.imageDataUrl,
+        referenceId: activeRef ? activeRef.id : "",
+        referenceName: activeRef ? activeRef.name : "Свободный кадр",
+        referenceImageDataUrl: activeRef ? activeRef.imageDataUrl : "",
         refMirrored: mirrorRef,
         cameraMirrored: mirrorCamera,
         imageBlob: frame.imageBlob,
         imageUrl: frame.imageUrl,
         ...(frame.imageDataUrl ? { imageDataUrl: frame.imageDataUrl } : {}),
-        score,
+        score: activeRef ? score : 0,
         userLandmarks: capturedUserLms,
         refLandmarks: refLms,
         createdAt: Date.now()
@@ -120,18 +128,33 @@ export function createCameraFrameProcessor(cameraView) {
     }
 
     const ref = st.activeReference;
-    const refLms = ref
-      ? st.settings.mirrorRef
-        ? getMirroredCopy(ref.landmarks)
-        : ref.landmarks
-      : null;
     const ctx = c.getContext("2d");
+    if (!ctx || !streamReady) return;
 
-    if (!ctx || !refLms || !ref || !streamReady) return;
+    // Свободная съёмка (поза не выбрана): без контура, без «Встань в кадр», без парктроника и голоса
+    if (!ref) {
+      lastScore = 0;
+      st.runtime.holdMs = 0;
+      st.runtime.shutterCooldownMs = Math.max(0, st.runtime.shutterCooldownMs - dtMs);
+      AudioFX.resetProximityGate();
+      clearOverlay();
+      cameraView.updateHud(0, "", 0);
+      return;
+    }
+
+    const refLms = st.settings.mirrorRef ? getMirroredCopy(ref.landmarks) : ref.landmarks;
+    const autoEnabled = st.settings.captureMode !== "manual";
 
     if (userLandmarks) {
       const va = v.videoWidth / v.videoHeight;
-      const ev = evaluatePose(userLandmarks, refLms, va, ref.aspect);
+      const ev = evaluatePose(
+        userLandmarks,
+        refLms,
+        va,
+        ref.aspect,
+        ref.framing || "full",
+        st.settings.threshold
+      );
       lastScore = ev.totalScore;
       drawStageOverlay(
         ctx,
@@ -142,37 +165,54 @@ export function createCameraFrameProcessor(cameraView) {
         ref.aspect,
         st.settings.attachToBody,
         smoothing,
-        ev
+        ev,
+        st.settings.threshold
       );
 
       const shutterStep = stepAutoShutter(
         { holdMs: st.runtime.holdMs, cooldownMs: st.runtime.shutterCooldownMs },
         {
           dtMs,
-          hasPose: true,
+          hasPose: autoEnabled,
           score: ev.totalScore,
           threshold: st.settings.threshold,
           isRecording: st.runtime.isRecordingPose,
           cameraReady: streamReady
         }
       );
-      st.runtime.holdMs = shutterStep.holdMs;
+      st.runtime.holdMs = autoEnabled ? shutterStep.holdMs : 0;
       st.runtime.shutterCooldownMs = shutterStep.cooldownMs;
 
-      if (shutterStep.shouldShoot) {
-        void takeShot(ev.totalScore, mirrorCamera);
+      if (autoEnabled && shutterStep.shouldShoot) {
+        if (options.onAutoShutterTriggered) {
+          options.onAutoShutterTriggered(ev.totalScore, mirrorCamera);
+        } else {
+          void takeShot(ev.totalScore, mirrorCamera, false);
+        }
       }
 
-      const above = ev.totalScore >= st.settings.threshold;
-      const hint = above
+      const trackingState = resolveCameraTrackingState({
+        hasPose: true,
+        hasPerson: true,
+        score: ev.totalScore,
+        threshold: st.settings.threshold
+      });
+      const locked = trackingState === "locked";
+      const hint = locked
         ? st.runtime.shutterCooldownMs > 0
           ? "Снимок сохранён!"
-          : "Удерживайте позу..."
+          : POSE_HINT_DICTIONARY.hold.text
         : ev.worstHint;
       cameraView.updateHud(ev.totalScore, hint, st.runtime.holdMs);
-      playParktronicBeep(ev.totalScore, st.settings.threshold, st.settings.parktronic, now);
-      if (!above && !st.runtime.isRecordingPose && st.runtime.shutterCooldownMs <= 0) {
-        const voiceRes = speakRussianHint(ev.worstHint, st.settings.voice, now);
+      AudioFX.proximityPing(ev.totalScore, st.settings.threshold, st.settings.parktronic, false);
+      if (!locked && !st.runtime.isRecordingPose && st.runtime.shutterCooldownMs <= 0) {
+        const voiceRes = speakRussianHint(
+          ev.worstHint,
+          st.settings.voice,
+          now,
+          VOICE_COOLDOWN_MS,
+          ev.hintId
+        );
         if (voiceRes.reason === "no_russian_voice") {
           cameraView.notifyMissingRuVoice();
         }
@@ -180,6 +220,7 @@ export function createCameraFrameProcessor(cameraView) {
       return;
     }
 
+    // Состояние waiting: поза выбрана, человека нет в кадре
     lastScore = 0;
     const resetStep = stepAutoShutter(
       { holdMs: st.runtime.holdMs, cooldownMs: st.runtime.shutterCooldownMs },
@@ -194,6 +235,7 @@ export function createCameraFrameProcessor(cameraView) {
     );
     st.runtime.holdMs = resetStep.holdMs;
     st.runtime.shutterCooldownMs = resetStep.cooldownMs;
+    AudioFX.resetProximityGate();
 
     drawStageOverlay(
       ctx,
@@ -204,9 +246,10 @@ export function createCameraFrameProcessor(cameraView) {
       ref.aspect,
       st.settings.attachToBody,
       smoothing,
-      null
+      null,
+      st.settings.threshold
     );
-    cameraView.updateHud(0, "Встаньте в кадр", 0);
+    cameraView.updateHud(0, POSE_HINT_DICTIONARY.enter_frame.text, 0);
   }
 
   return {

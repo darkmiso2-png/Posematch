@@ -1,10 +1,7 @@
-import { clamp } from "../core/poseMath.js";
-
 /** @type {AudioContext | null} */
 let audioCtx = null;
 /** @type {typeof AudioContext | null} */
 let lastAudioCtor = null;
-let lastBeepTime = 0;
 
 /**
  * Ленивая инициализация и разблокировка AudioContext после жеста пользователя.
@@ -26,40 +23,6 @@ export function ensureAudioContext() {
     audioCtx.resume().catch(() => {});
   }
   return audioCtx;
-}
-
-/**
- * Звуковой «Парктроник»: частота и частота пиков растут с ростом процента совпадения.
- * Не создает и не разблокирует AudioContext без жеста пользователя.
- * @param {number} score
- * @param {number} threshold
- * @param {boolean} enabled
- * @param {number} now
- * @returns {void}
- */
-export function playParktronicBeep(score, threshold, enabled, now) {
-  if (!enabled || score < 35) return;
-  if (!audioCtx || audioCtx.state !== "running") return;
-  const t = clamp((score - 35) / 65, 0, 1);
-  const interval = 950 - t * 830;
-  if (now - lastBeepTime < interval) return;
-  lastBeepTime = now;
-
-  const ctx = audioCtx;
-  const freq = 380 + t * 770;
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  osc.type = score >= threshold ? "triangle" : "sine";
-  osc.frequency.setValueAtTime(freq, ctx.currentTime);
-
-  gain.gain.setValueAtTime(0.0001, ctx.currentTime);
-  gain.gain.exponentialRampToValueAtTime(0.11, ctx.currentTime + 0.01);
-  gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.075);
-
-  osc.connect(gain);
-  gain.connect(ctx.destination);
-  osc.start(ctx.currentTime);
-  osc.stop(ctx.currentTime + 0.08);
 }
 
 /**

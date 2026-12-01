@@ -9,6 +9,7 @@ const VALID_UI_LANGS = new Set(["RU", "EN"]);
 const VALID_ASPECT_RATIOS = new Set(["4:3", "16:9", "1:1", "full"]);
 const VALID_TIMERS = new Set([0, 3, 5, 10]);
 const VALID_DEFAULT_CAMERAS = new Set(["rear", "front"]);
+const VALID_CAPTURE_MODES = new Set(["manual", "auto", "burst"]);
 
 /**
  * @template {string} T
@@ -84,6 +85,14 @@ export function normalizeSettings(raw) {
       ? /** @type {import("./types.js").TimerSeconds} */ (obj.timer)
       : DEFAULT_SETTINGS.timer;
 
+  const migratedCaptureMode =
+    typeof obj.autoCapture === "boolean"
+      ? obj.autoCapture
+        ? "auto"
+        : "manual"
+      : DEFAULT_SETTINGS.captureMode;
+  const captureMode = pickEnum(obj.captureMode, VALID_CAPTURE_MODES, migratedCaptureMode);
+
   return {
     attachToBody:
       typeof obj.attachToBody === "boolean" ? obj.attachToBody : DEFAULT_SETTINGS.attachToBody,
@@ -93,6 +102,7 @@ export function normalizeSettings(raw) {
     voice,
     voiceHints,
     hintLang: pickEnum(obj.hintLang, VALID_HINT_LANGS, DEFAULT_SETTINGS.hintLang),
+    captureMode,
     threshold,
     autoThreshold,
     lang: pickEnum(obj.lang, VALID_UI_LANGS, DEFAULT_SETTINGS.lang),

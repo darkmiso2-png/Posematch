@@ -1,83 +1,120 @@
 import { BONE_CONNECTIONS } from "./constants.js";
+import { isAlmostMatch, POSE_HINT_DICTIONARY, selectTopPriorityHint } from "./poseHints.js";
 import { clamp, isJointActive, midpoint, wrapAngle } from "./poseMath.js";
 
 /**
+ * Подбор ID подсказки для рук (на «ты» из словаря 24 подсказок).
  * @param {"left" | "right"} sideLabel
  * @param {"upper" | "forearm"} segType
  * @param {number} uy
  * @param {number} ry
- * @returns {string}
+ * @returns {import("./types.js").PoseHintId}
  */
-function buildArmHint(sideLabel, segType, uy, ry) {
-  const side = sideLabel === "left" ? "Левую" : "Правую";
-  const sideGen = sideLabel === "left" ? "левый" : "правый";
-  if (ry < uy - 0.18) return `${side} руку выше`;
-  if (ry > uy + 0.18) return `${side} руку ниже`;
-  if (segType === "forearm") return `Поправьте ${sideGen} локоть`;
-  return `Поправьте ${side.toLowerCase()} руку`;
+function resolveArmHintId(sideLabel, segType, uy, ry) {
+  if (ry < uy - 0.18) return sideLabel === "left" ? "left_arm_up" : "right_arm_up";
+  if (ry > uy + 0.18) return sideLabel === "left" ? "left_arm_down" : "right_arm_down";
+  if (segType === "forearm") {
+    return sideLabel === "left" ? "bend_left_arm" : "bend_right_arm";
+  }
+  return sideLabel === "left" ? "straight_left_arm" : "straight_right_arm";
 }
 
 /**
+ * Подбор ID подсказки для сегмента скелета.
  * @param {string} id
  * @param {number} ux
  * @param {number} uy
  * @param {number} rx
  * @param {number} ry
  * @param {import("./types.js").SegmentGroup} group
- * @returns {string}
+ * @returns {import("./types.js").PoseHintId}
  */
-function boneHint(id, ux, uy, rx, ry, group) {
-  if (id === "shoulder_line") return "Выровняйте линию плеч";
-  if (id === "left_upper_arm") return buildArmHint("left", "upper", uy, ry);
-  if (id === "right_upper_arm") return buildArmHint("right", "upper", uy, ry);
-  if (id === "left_forearm") return buildArmHint("left", "forearm", uy, ry);
-  if (id === "right_forearm") return buildArmHint("right", "forearm", uy, ry);
-  if (group === "torso") return "Поправьте наклон корпуса";
-  return "Поправьте положение ног";
+function resolveBoneHintId(id, ux, uy, rx, ry, group) {
+  if (id === "shoulder_line") return "level_shoulders";
+  if (id === "left_upper_arm") return resolveArmHintId("left", "upper", uy, ry);
+  if (id === "right_upper_arm") return resolveArmHintId("right", "upper", uy, ry);
+  if (id === "left_forearm") return resolveArmHintId("left", "forearm", uy, ry);
+  if (id === "right_forearm") return resolveArmHintId("right", "forearm", uy, ry);
+  if (group === "torso") {
+    if (rx < ux - 0.08) return "turn_left";
+    if (rx > ux + 0.08) return "turn_right";
+    return "level_shoulders";
+  }
+  if (id === "left_thigh" || id === "left_shin") return "bend_left_leg";
+  if (id === "right_thigh" || id === "right_shin") return "bend_right_leg";
+  return Math.abs(ux) < Math.abs(rx) ? "legs_wider" : "legs_narrower";
+}
+
+/**
+ * Проверка кадрирования (Priority 1) при низком совпадении (< 45%).
+ * @param {import("./types.js").JointPoint[]} userLms
+ * @returns {import("./types.js").PoseHintId | null}
+ */
+function resolveFramingHintId(userLms) {
+  const shL = userLms[11];
+  const shR = userLms[12];
+  if (!isJointActive(shL) || !isJointActive(shR)) return "step_back";
+  const centerX = (shL.x + shR.x) * 0.5;
+  if (centerX < 0.25) return "move_right";
+  if (centerX > 0.75) return "move_left";
+  const span = Math.hypot(shR.x - shL.x, shR.y - shL.y);
+  if (span > 0.55) return "step_back";
+  if (span < 0.1) return "step_closer";
+  return null;
 }
 
 /**
  * Сравнение позы пользователя и эталона по углам сегментов.
+ * Возвращает процент совпадения, подсказку из словаря 24 подсказок на «ты» и янтарную зону.
  * @param {import("./types.js").JointPoint[]} userLms
  * @param {import("./types.js").JointPoint[]} refLms
  * @param {number} videoAspect
  * @param {number} refAspect
+ * @param {import("./types.js").PoseFraming} [framing]
+ * @param {number} [threshold]
  * @returns {import("./types.js").PoseEvaluation}
  */
-export function evaluatePose(userLms, refLms, videoAspect, refAspect) {
+export function evaluatePose(
+  userLms,
+  refLms,
+  videoAspect,
+  refAspect,
+  framing = "full",
+  threshold = 80
+) {
   /** @type {Map<string, import("./types.js").SegmentResult>} */
   const segResults = new Map();
   /** @type {Record<import("./types.js").SegmentGroup, number[]>} */
   const buckets = { shoulders: [], elbows: [], torso: [], head: [], hips: [] };
-  /** @type {{ worst: import("./types.js").SegmentResult | null }} */
-  const tracker = { worst: null };
+  /** @type {import("./types.js").PoseHintId[]} */
+  const hintCandidates = [];
   let activeSegments = 0;
 
   /**
    * @param {string} id
    * @param {import("./types.js").SegmentGroup} group
-   * @param {string} label
    * @param {import("./types.js").JointPoint | null | undefined} rA
    * @param {import("./types.js").JointPoint | null | undefined} rB
    * @param {import("./types.js").JointPoint | null | undefined} uA
    * @param {import("./types.js").JointPoint | null | undefined} uB
-   * @param {(ux: number, uy: number, rx: number, ry: number) => string} hintFn
+   * @param {(ux: number, uy: number, rx: number, ry: number) => import("./types.js").PoseHintId} hintIdFn
    */
-  function check(id, group, label, rA, rB, uA, uB, hintFn) {
+  function check(id, group, rA, rB, uA, uB, hintIdFn) {
     if (!isJointActive(rA) || !isJointActive(rB) || !rA || !rB) return;
     activeSegments += 1;
 
     if (!isJointActive(uA) || !isJointActive(uB) || !uA || !uB) {
+      const missingId = "step_back";
       const e = {
         id,
         group,
         score: 0,
         match: false,
-        hint: `Покажите ${label.toLowerCase()} в кадр`
+        hint: POSE_HINT_DICTIONARY[missingId].text
       };
       segResults.set(id, e);
       buckets[group].push(0);
-      if (!tracker.worst || e.score < tracker.worst.score) tracker.worst = e;
+      hintCandidates.push(missingId);
       return;
     }
 
@@ -93,23 +130,17 @@ export function evaluatePose(userLms, refLms, videoAspect, refAspect) {
       (Math.abs(wrapAngle(Math.atan2(udy, udx) - Math.atan2(rdy, rdx))) * 180) / Math.PI;
     const score = clamp(100 * (1 - Math.max(0, diffDeg - 8) / 57), 0, 100);
     const match = score >= 75;
-    const hint = match ? "" : hintFn(udx / uLen, udy / uLen, rdx / rLen, rdy / rLen);
+    const candidateId = match ? null : hintIdFn(udx / uLen, udy / uLen, rdx / rLen, rdy / rLen);
+    const hint = candidateId ? POSE_HINT_DICTIONARY[candidateId].text : "";
     const e = { id, group, score, match, hint };
     segResults.set(id, e);
     buckets[group].push(score);
-    if (!tracker.worst || score < tracker.worst.score) tracker.worst = e;
+    if (candidateId) hintCandidates.push(candidateId);
   }
 
   for (const b of BONE_CONNECTIONS) {
-    check(
-      b.id,
-      b.group,
-      b.label,
-      refLms[b.a],
-      refLms[b.b],
-      userLms[b.a],
-      userLms[b.b],
-      (ux, uy, rx, ry) => boneHint(b.id, ux, uy, rx, ry, b.group)
+    check(b.id, b.group, refLms[b.a], refLms[b.b], userLms[b.a], userLms[b.b], (ux, uy, rx, ry) =>
+      resolveBoneHintId(b.id, ux, uy, rx, ry, b.group)
     );
   }
 
@@ -119,12 +150,8 @@ export function evaluatePose(userLms, refLms, videoAspect, refAspect) {
       isJointActive(userLms[11]) && isJointActive(userLms[12])
         ? midpoint(userLms[11], userLms[12])
         : null;
-    check("head_neck", "head", "Голову", rSh, refLms[0], uSh, userLms[0], (ux, _uy, rx) =>
-      rx < ux - 0.12
-        ? "Наклоните голову вправо"
-        : rx > ux + 0.12
-          ? "Наклоните голову влево"
-          : "Поправьте наклон головы"
+    check("head_neck", "head", rSh, refLms[0], uSh, userLms[0], (ux, _uy, rx) =>
+      rx < ux - 0.12 ? "tilt_head_right" : "tilt_head_left"
     );
   }
 
@@ -144,15 +171,8 @@ export function evaluatePose(userLms, refLms, videoAspect, refAspect) {
       isJointActive(userLms[23]) && isJointActive(userLms[24])
         ? midpoint(userLms[23], userLms[24])
         : null;
-    check(
-      "torso_spine",
-      "torso",
-      "Корпус",
-      rSh,
-      rHip,
-      uSh,
-      uHip,
-      () => "Выпрямите или наклоните корпус"
+    check("torso_spine", "torso", rSh, rHip, uSh, uHip, (ux, _uy, rx) =>
+      rx < ux - 0.08 ? "turn_left" : rx > ux + 0.08 ? "turn_right" : "level_shoulders"
     );
   }
 
@@ -173,16 +193,50 @@ export function evaluatePose(userLms, refLms, videoAspect, refAspect) {
       totalScore: 0,
       groupScores,
       segResults,
-      worstHint: "Включите минимум 2 сегмента в калибровке"
+      worstHint: "Включи минимум 2 сегмента в калибровке",
+      hintId: "enter_frame",
+      amberZone: null
     };
   }
 
   const totalScore = Math.round(allScores.reduce((s, v) => s + v, 0) / allScores.length);
+  if (totalScore >= threshold) {
+    const hold = POSE_HINT_DICTIONARY.hold;
+    return {
+      totalScore,
+      groupScores,
+      segResults,
+      worstHint: hold.text,
+      hintId: hold.id,
+      amberZone: hold.amberZone
+    };
+  }
+
+  if (isAlmostMatch(totalScore, threshold)) {
+    const almost = POSE_HINT_DICTIONARY.almost;
+    return {
+      totalScore,
+      groupScores,
+      segResults,
+      worstHint: almost.text,
+      hintId: almost.id,
+      amberZone: almost.amberZone
+    };
+  }
+
+  if (totalScore < 45) {
+    const framingId = resolveFramingHintId(userLms);
+    if (framingId) hintCandidates.unshift(framingId);
+  }
+
+  const selected =
+    selectTopPriorityHint(hintCandidates, framing) || POSE_HINT_DICTIONARY.level_shoulders;
   return {
     totalScore,
     groupScores,
     segResults,
-    worstHint:
-      tracker.worst && !tracker.worst.match ? tracker.worst.hint : "Отлично! Удерживайте позу"
+    worstHint: selected.text,
+    hintId: selected.id,
+    amberZone: selected.amberZone
   };
 }

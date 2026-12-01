@@ -17,7 +17,8 @@ import { getState, updateRuntime, updateSettings } from "../state/store.js";
  *   getSessionToken: () => number,
  *   deactivate: () => void,
  *   clearDetectionState: () => void,
- *   clearRecorderPending: () => void
+ *   clearRecorderPending: () => void,
+ *   onCancelBurst?: () => void
  * }} deps
  */
 export function createCameraStreamActions(deps) {
@@ -45,6 +46,7 @@ export function createCameraStreamActions(deps) {
 
   function handleTrackEnded() {
     if (!deps.isActive() || isSwitchingCamera || getState().currentScreen !== "camera") return;
+    deps.onCancelBurst?.();
     deps.clearDetectionState();
     if (typeof document !== "undefined" && document.hidden) {
       deps.deactivate();
@@ -117,6 +119,7 @@ export function createCameraStreamActions(deps) {
           isSwitching: isSwitchingCamera
         });
       } else {
+        deps.onCancelBurst?.();
         deps.clearRecorderPending();
         deps.clearDetectionState();
         cameraView.updateHud(0, "Камера не активна", 0);
@@ -158,6 +161,7 @@ export function createCameraStreamActions(deps) {
       preferredFacing || (activeFacingMode === "environment" ? "user" : "environment");
 
     isSwitchingCamera = true;
+    deps.onCancelBurst?.();
     cameraView.setCameraSwitchState({ isSwitching: true });
     cameraView.clearNotice();
     deps.clearDetectionState();
@@ -181,6 +185,7 @@ export function createCameraStreamActions(deps) {
     if (!deps.isActive() || isSwitchingCamera || getState().currentScreen !== "camera") return;
     const mySession = deps.getSessionToken();
     isSwitchingCamera = true;
+    deps.onCancelBurst?.();
     cameraView.setCameraSwitchState({ isSwitching: true });
 
     try {

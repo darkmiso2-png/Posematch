@@ -83,6 +83,7 @@
  * @typedef {"4:3" | "16:9" | "1:1" | "full"} AspectRatio
  * @typedef {0 | 3 | 5 | 10} TimerSeconds
  * @typedef {"rear" | "front"} DefaultCameraFacing
+ * @typedef {"manual" | "auto" | "burst"} CaptureMode
  *
  * @typedef {Object} AppSettings
  * @property {boolean} attachToBody - Режим «К телу» (привязка масштаба и позиции к торсу)
@@ -92,6 +93,7 @@
  * @property {boolean} voice - Голосовые подсказки (совместимость с существующим кодом, синхронизируется с voiceHints)
  * @property {boolean} voiceHints - Голосовые подсказки (контракт Настроек v1.2)
  * @property {HintLang} hintLang - Язык голосовых подсказок ("auto" | "RU" | "EN")
+ * @property {CaptureMode} captureMode - Режим съёмки ("manual" | "auto" | "burst")
  * @property {number} threshold - Порог автоспуска в процентах (60..95, синхронизируется с autoThreshold)
  * @property {number} autoThreshold - Порог автозатвора в Настройках (70..95, шаг 5)
  * @property {UiLang} lang - Язык интерфейса ("RU" | "EN")
@@ -141,6 +143,8 @@
 ## 3. Константы таймингов и порогов
 - `AUTO_SHUTTER_HOLD_MS = 800` (удержание позы `>= threshold` 0.8 сек до автоспуска).
 - `SHUTTER_COOLDOWN_MS = 2200` (пауза после автоспуска).
+- `BURST_SHOT_COUNT = 3` (количество кадров в серии режима `burst`).
+- `BURST_INTERVAL_MS = 125` (интервал между кадрами серии `burst` в мс).
 - `POSE_RECORD_SECONDS = 3` (отсчет для записи эталонной позы с камеры).
 - `VOICE_COOLDOWN_MS = 3200` (минимальный интервал между голосовыми подсказками).
 - `JOINT_VISIBILITY_THRESHOLD = 0.35`.

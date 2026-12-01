@@ -13,6 +13,8 @@ export const SPEECH_STUCK_MS = 4000;
 
 export const AUTO_SHUTTER_HOLD_MS = 800;
 export const SHUTTER_COOLDOWN_MS = 2200;
+export const BURST_SHOT_COUNT = 3;
+export const BURST_INTERVAL_MS = 125;
 export const POSE_RECORD_SECONDS = 3;
 export const VOICE_COOLDOWN_MS = 3200;
 export const JOINT_VISIBILITY_THRESHOLD = 0.35;
@@ -102,6 +104,7 @@ export const DEFAULT_SETTINGS = {
   voice: false,
   voiceHints: false,
   hintLang: "auto",
+  captureMode: "auto",
   threshold: 80,
   autoThreshold: 80,
   lang: "RU",

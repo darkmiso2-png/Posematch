@@ -60,6 +60,44 @@
  * @typedef {"4:3" | "16:9" | "1:1" | "full"} AspectRatio
  * @typedef {0 | 3 | 5 | 10} TimerSeconds
  * @typedef {"rear" | "front"} DefaultCameraFacing
+ * @typedef {"manual" | "auto" | "burst"} CaptureMode
+ * @typedef {"free" | "waiting" | "in_frame" | "locked"} CameraTrackingState
+ * @typedef {"framing" | "torso" | "arms" | "legs" | "lock"} PoseHintGroup
+ * @typedef {1 | 2 | 3 | 4 | 5} PoseHintPriority
+ * @typedef {"head" | "shoulders" | "leftArm" | "rightArm" | "leftLeg" | "rightLeg" | "legs"} PoseHintZone
+ * @typedef {
+ *   | "enter_frame"
+ *   | "step_back"
+ *   | "step_closer"
+ *   | "move_left"
+ *   | "move_right"
+ *   | "level_shoulders"
+ *   | "turn_left"
+ *   | "turn_right"
+ *   | "tilt_head_left"
+ *   | "tilt_head_right"
+ *   | "left_arm_up"
+ *   | "left_arm_down"
+ *   | "right_arm_up"
+ *   | "right_arm_down"
+ *   | "bend_left_arm"
+ *   | "bend_right_arm"
+ *   | "straight_left_arm"
+ *   | "straight_right_arm"
+ *   | "legs_wider"
+ *   | "legs_narrower"
+ *   | "bend_left_leg"
+ *   | "bend_right_leg"
+ *   | "almost"
+ *   | "hold"
+ * } PoseHintId
+ *
+ * @typedef {Object} PoseHintEntry
+ * @property {PoseHintId} id
+ * @property {string} text
+ * @property {PoseHintGroup} group
+ * @property {PoseHintPriority} priority
+ * @property {PoseHintZone | null} amberZone
  *
  * @typedef {Object} AppSettings
  * @property {boolean} attachToBody - Режим «К телу»
@@ -69,6 +107,7 @@
  * @property {boolean} voice - Голосовые подсказки (синхронизируется с voiceHints)
  * @property {boolean} voiceHints - Голосовые подсказки (Настройки v1.2)
  * @property {HintLang} hintLang - Язык голосовых подсказок
+ * @property {CaptureMode} captureMode - Режим съёмки ("manual" | "auto" | "burst")
  * @property {number} threshold - Порог автоспуска (60..95)
  * @property {number} autoThreshold - Порог автозатвора (70..95, шаг 5)
  * @property {UiLang} lang - Язык интерфейса
@@ -129,6 +168,8 @@
  * @property {Record<SegmentGroup, number | null>} groupScores
  * @property {Map<string, SegmentResult>} segResults
  * @property {string} worstHint
+ * @property {PoseHintId} hintId
+ * @property {PoseHintZone | null} amberZone
  */
 
 /**
