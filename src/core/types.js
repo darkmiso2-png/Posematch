@@ -58,7 +58,10 @@
  * @typedef {"auto" | "RU" | "EN"} HintLang
  * @typedef {"RU" | "EN"} UiLang
  * @typedef {"4:3" | "16:9" | "1:1" | "full"} AspectRatio
+ * @typedef {AspectRatio | "3:4" | "9:16"} CropAspectRatio
  * @typedef {0 | 3 | 5 | 10} TimerSeconds
+ * @typedef {"off" | "auto" | "on"} FlashMode
+ * @typedef {"t3" | "t2" | "t1"} TimerHintId
  * @typedef {"rear" | "front"} DefaultCameraFacing
  * @typedef {"manual" | "auto" | "burst"} CaptureMode
  * @typedef {"free" | "waiting" | "in_frame" | "locked"} CameraTrackingState
@@ -221,6 +224,16 @@
  * @typedef {Object} SubjectLockOptions
  * @property {number} [graceMs] - Окно временной потери/перекрытия цели в мс (по умолчанию 1000)
  * @property {number} [emaAlpha] - Коэффициент плавного обновления опорного состояния (0.05..1)
+ */
+
+/**
+ * @typedef {Object} AspectCropRect
+ * @property {number} sx - Смещение X исходного прямоугольника кропа
+ * @property {number} sy - Смещение Y исходного прямоугольника кропа
+ * @property {number} sw - Ширина исходного прямоугольника кропа
+ * @property {number} sh - Высота исходного прямоугольника кропа
+ * @property {number} targetWidth - Итоговая ширина холста (целое >= 1)
+ * @property {number} targetHeight - Итоговая высота холста (целое >= 1)
  */
 
 export {};

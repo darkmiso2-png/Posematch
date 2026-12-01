@@ -1,5 +1,6 @@
 import { classifyCameraError, inferFacingModeFromDevice } from "../core/cameraHudLogic.js";
 import { CAMERA_RELEASE_DELAY_MS } from "../core/constants.js";
+import { requestVideoStreamWithHdFallback, turnOffTorchSafe } from "./cameraHardwareService.js";
 
 /** @type {MediaStream | null} */
 let activeStream = null;
@@ -55,6 +56,14 @@ async function resolveDeviceLabel(deviceId) {
 }
 
 /**
+ * Возвращает активный видеотрек текущего потока (для аппаратного torch).
+ * @returns {MediaStreamTrack | null}
+ */
+export function getActiveVideoTrack() {
+  return activeStream?.getVideoTracks?.()[0] || null;
+}
+
+/**
  * Остановка текущего видеопотока с инвалидацией незавершенных асинхронных запусков.
  * @param {HTMLVideoElement | null} [videoEl]
  * @returns {void}
@@ -66,6 +75,7 @@ export function stopCameraStream(videoEl = null) {
     activeTrackCleanup = null;
   }
   const prevStream = activeStream;
+  void turnOffTorchSafe(prevStream?.getVideoTracks?.()[0]);
   stopStreamTracks(prevStream);
   activeStream = null;
   if (videoEl) {
@@ -108,18 +118,20 @@ function createAbortedResult() {
 }
 
 /**
- * Запуск камеры с освобождением предыдущего потока, паузой сенсора и fallback по facingMode.
+ * Запуск камеры с освобождением предыдущего потока, паузой сенсора, HD-constraints и fallback.
  * @param {HTMLVideoElement} videoEl
  * @param {string} [deviceId]
  * @param {() => void} [onTrackEnded]
  * @param {"user" | "environment" | ""} [preferredFacingMode]
+ * @param {{ hdQuality?: boolean }} [options]
  * @returns {Promise<StartCameraResult>}
  */
 export async function startCameraStream(
   videoEl,
   deviceId = "",
   onTrackEnded,
-  preferredFacingMode = ""
+  preferredFacingMode = "",
+  options = {}
 ) {
   stopCameraStream(videoEl);
   const reqId = ++streamRequestId;
@@ -150,14 +162,11 @@ export async function startCameraStream(
     /** @type {MediaStream} */
     let stream;
     try {
-      const primary = deviceId
-        ? { deviceId: { exact: deviceId }, width: { ideal: 1280 }, height: { ideal: 720 } }
-        : {
-            width: { ideal: 1280 },
-            height: { ideal: 720 },
-            facingMode: preferredFacingMode ? { ideal: preferredFacingMode } : "user"
-          };
-      stream = await requestStream(primary);
+      stream = await requestVideoStreamWithHdFallback(requestStream, {
+        deviceId,
+        preferredFacingMode,
+        hdQuality: Boolean(options?.hdQuality)
+      });
     } catch (firstErr) {
       if (reqId !== streamRequestId) return createAbortedResult();
       const firstName = /** @type {{ name?: string }} */ (firstErr)?.name || "";

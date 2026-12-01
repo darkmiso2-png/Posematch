@@ -93,7 +93,8 @@ const cameraView = createCameraScreen(screens.camera, {
   onDockOpenChange: (open) => {
     appShell?.classList.toggle("has-morph-open", open);
   },
-  onSeriesPoseStep: () => camController?.onSeriesPoseStep()
+  onSeriesPoseStep: () => camController?.onSeriesPoseStep(),
+  onFlashModeChange: (mode) => camController?.setFlashMode(mode)
 });
 
 if (bottomSheet) {
@@ -183,6 +184,7 @@ function syncUI(state) {
   AudioFX.setEnabled(state.settings.audioFxEnabled);
   AudioFX.setSoundProfile(state.settings.soundProfile);
   AudioFX.setShutterSoundId(state.settings.shutterSoundId);
+  camController?.syncSettings(state.settings);
 
   routeToScreen(state.currentScreen);
   tabBar?.render(state);

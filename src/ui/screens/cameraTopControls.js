@@ -15,14 +15,15 @@ const FLASH_CYCLE = ["off", "auto", "on"];
  * @param {{
  *   header: ReturnType<import("./cameraViewHelpers.js").mountCameraHeader>,
  *   bottom: ReturnType<import("./cameraViewHelpers.js").mountShutterRow>,
- *   viewport: ReturnType<import("./cameraViewHelpers.js").mountCameraViewport>
+ *   viewport: ReturnType<import("./cameraViewHelpers.js").mountCameraViewport>,
+ *   onFlashModeChange?: (mode: import("../../core/types.js").FlashMode) => void
  * }} els
  */
 export function createCameraTopControls(els) {
   const { header, bottom, viewport } = els;
-  /** @type {"off" | "auto" | "on"} */
+  /** @type {import("../../core/types.js").FlashMode} */
   let flashMode = "off";
-  /** @type {"off" | "auto" | "on" | null} */
+  /** @type {import("../../core/types.js").FlashMode | null} */
   let renderedFlashMode = null;
   let canSwitchCamera = false;
   let isSwitchingCamera = false;
@@ -97,6 +98,7 @@ export function createCameraTopControls(els) {
     const idx = FLASH_CYCLE.indexOf(flashMode);
     flashMode = FLASH_CYCLE[(idx + 1) % FLASH_CYCLE.length];
     syncFlashCapsule();
+    els.onFlashModeChange?.(flashMode);
   }
 
   /**

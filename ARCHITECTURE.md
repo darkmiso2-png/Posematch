@@ -39,6 +39,7 @@
 - `src/main.js` — инициализация состояния, сервисов, роутера с паузой/запуском камеры и контроллера.
 - `src/core/types.js` — централизованные JSDoc `@typedef` контракты из `SPEC.md`.
 - `src/core/constants.js` — константы MediaPipe, суставов, костей, порогов и таймингов.
+- `src/core/aspectCropLogic.js` — чистый DOM-free расчёт центрального кропа видеокадра (`4:3`, `16:9`, `1:1`, `full`, `3:4`, `9:16`) с сохранением HD-разрешения.
 - `src/core/calibrationLogic.js` — чистая логика калибровки: координаты, hit-test, видимость, L/R зеркало, валидация скелета и жесты.
 - `src/core/cameraHudLogic.js` — чистая логика Экрана 3: автозатвор 800 ms, SVG-кольцо, отсчет 3-2-1, классификатор ошибок камеры, определение направления по deviceId/label и стартовый эталон.
 - `src/core/cameraMirrorLogic.js` — чистая логика «Честной передней камеры»: разрешение эффективного зеркалирования (Передняя / Задняя / вебкамера без label), тексты тумблера, XOR-синхронизация миниатюры и трансформация скелета для захвата кадра.
@@ -58,7 +59,8 @@
 - `src/services/pwaService.js` — безопасная неблокирующая регистрация `./sw.js` после загрузки страницы.
 - `src/services/shotMediaService.js` — захват чистого кадра видео в JPEG `Blob` + `ObjectURL` (`canvas.toBlob`), изолированный URL скачивания и безопасное освобождение `URL.revokeObjectURL`.
 - `src/services/mediapipeService.js` — загрузка и вызов MediaPipe PoseLandmarker (VIDEO Lite 0.5 до 3 субъектов `detectPosesOnVideo` и 3-шаговый каскад Lite 0.2 -> Heavy 0.2 -> Heavy + padded canvas для фото).
-- `src/services/cameraService.js` — доступ к камерам, пауза освобождения сенсора, `facingMode`-fallback, переключение устройств и захват чистого JPEG кадра.
+- `src/services/cameraService.js` — доступ к камерам, пауза освобождения сенсора, `facingMode`-fallback, переключение устройств, `getActiveVideoTrack` и захват чистого JPEG кадра.
+- `src/services/cameraHardwareService.js` — сборка HD/базовых video-constraints с fallback при `OverconstrainedError` и безопасное управление аппаратным `torch` (`off`/`auto`/`on`).
 - `src/services/audioEngine.js` — синглтон `AudioContext`, unlock на `mousedown`/`mouseup`/`click`/`touchend`/`keydown`, 1-сэмпловый прайминг, лимитер и детектор зависших часов.
 - `src/services/audioProfiles.js` — рецепты 4 затворов (`crystal`, `leica`, `silk`, `drop`), нот профилей (`kalimba`, `studio`) и `playXraySuedePulse`.
 - `src/services/audioFx.js` — публичный фасад `AudioFX` (`playDetent`, `proximityPing`, `photoLandDroplet`, `softDismiss`, `xraySuedeStart`, `themeChord`, `shutter`).
@@ -87,6 +89,7 @@
 - `src/ui/cameraStreamActions.js` — фабрика управления видеопотоком, подключения и переключения камер (`connectCamera`, `selectCamera`, `switchCamera`, `resetSession`).
 - `src/ui/cameraFrameProcessor.js` — покадровая детекция позы, отрисовка оверлея, автозатвор 800 ms, аудио-обратная связь и захват снимка.
 - `src/ui/cameraPoseRecorder.js` — контроллер 3-секундного отсчета и записи эталонной позы с камеры.
+- `src/ui/cameraTimerRunner.js` — таймер обратного отсчёта `1000ms` с озвучкой `t3`/`t2`/`t1`, тиком `AudioFX`/`Haptics` и гарантированной отменой.
 - `src/ui/overlayRenderer.js` — отрисовка скелета эталона, пользователя и холста калибровки на `<canvas>`.
 - `src/ui/presetRenderer.js` — генерация PNG Data URL превью для встроенных пресетов.
 - `src/ui/screens/posesScreen.js` — Экран 1 («Позы»): шапка, фильтры, `♡`, сборщик серий и жизненный цикл сквиркла.
@@ -128,3 +131,4 @@
 - `tests/posesScreenFeature.test.js` — юнит-тесты задачи 0.3b: `PoseRefMedia` fallback, экран «Позы», сборщик серий, шторки `uploadPhoto` / `poseOptions` и `.is-armed` таб-бара.
 - `tests/settingsSheetFeature.test.js` — юнит-тесты Экрана 5 («Настройки»), disabled-подсекций, `BottomSheet` и гигиены `ToastController`.
 - `tests/subjectLock.test.js` — юнит- и интеграционные тесты Subject Lock (первичный выбор, удержание при прохожих, перекрытие `< graceMs`, таймаут `> graceMs`, `closeup`/NaN и точки сброса в `cameraFrameProcessor`).
+- `tests/cameraHardwareCrop.test.js` — юнит- и интеграционные тесты задачи `0.9a` (`aspectCropLogic`, кроп в `shotMediaService`, HD-fallback и `torch` в `cameraHardwareService`, таймер `1000ms` `cameraTimerRunner` и отмена в `cameraController`).

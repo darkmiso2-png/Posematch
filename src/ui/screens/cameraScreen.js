@@ -32,7 +32,8 @@ const SHUTTER_RING_RADIUS = 33;
  *   onCancelRecordPose: () => void,
  *   onResetSmoothing?: () => void,
  *   onDockOpenChange?: (open: boolean) => void,
- *   onSeriesPoseStep?: (index: number, dir: 1 | -1) => void
+ *   onSeriesPoseStep?: (index: number, dir: 1 | -1) => void,
+ *   onFlashModeChange?: (mode: import("../../core/types.js").FlashMode) => void
  * }} actions
  */
 export function createCameraScreen(root, actions) {
@@ -78,7 +79,12 @@ export function createCameraScreen(root, actions) {
   /** @type {import("../../core/types.js").CameraTrackingState} */
   let lastTrackingState = getState().activeReference ? "waiting" : "free";
 
-  const topControls = createCameraTopControls({ header, bottom, viewport });
+  const topControls = createCameraTopControls({
+    header,
+    bottom,
+    viewport,
+    onFlashModeChange: (mode) => actions.onFlashModeChange?.(mode)
+  });
 
   function notifyMissingRuVoice() {
     if (missingRuVoiceNotified) return;
@@ -258,6 +264,12 @@ export function createCameraScreen(root, actions) {
     /** @param {boolean} hidden */
     setSeriesToastHidden(hidden) {
       seriesBar.setToastHidden(hidden);
+    },
+    /** @param {number | null} secondsLeft */
+    setTimerCountdown(secondsLeft) {
+      const active = typeof secondsLeft === "number" && secondsLeft > 0;
+      viewport.viewportBox.dataset.timerSec = active ? String(secondsLeft) : "";
+      bottom.btnShutter.setAttribute("aria-busy", String(active));
     },
     isFocusMode: () => captureFx.isFocusMode(),
     /** @param {boolean} next */

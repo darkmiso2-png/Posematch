@@ -1,7 +1,7 @@
 # STATE.md — Текущее состояние проекта PoseMatch
 
 ## Текущий этап
-**Релиз v1.2 — Задача 0.14 (Subject Lock) завершена** — реализован чистый DOM-free модуль `src/core/subjectLock.js`, многосубъектная VIDEO-детекция (`VIDEO_MAX_POSES = 3`, `detectPosesOnVideo`) в `src/services/mediapipeService.js` и прозрачная интеграция в `cameraFrameProcessor.js` / `cameraController.js` с сохранением лока при смене поз в серии и сбросом на жизненном цикле/смене камеры. Следующий шаг — **Задача 0.9 (аппаратные контролы и геометрия кадра)**.
+**Релиз v1.2 — Задача 0.9a (аппаратные контролы и геометрия кадра, этап 1) завершена** — реализованы чистый модуль кропа `src/core/aspectCropLogic.js`, реальный кроп в `src/services/shotMediaService.js`, аппаратный `torch` и HD-constraints с fallback при `OverconstrainedError` в `src/services/cameraHardwareService.js`, таймер `1000ms` с озвучкой `t3`/`t2`/`t1` в `src/ui/cameraTimerRunner.js` и полная интеграция отмены/жизненного цикла в `cameraController.js`. Следующий шаг — **Задача 0.9b (оверлеи сетки 3×3, уровня горизонта 0° и экранной вспышки/таймера)**.
 
 ## Задачи v1.2
 - [x] **Задача 0.1:** Базовая система стилей Lens Coating Liquid Glass + Clear Glass, 3 оттенка (`sakura`/`opal`/`mint`), живой блик `--opal-angle`, плавающий таб-бар (Позы, Камера/Pozy, Галерея, Настройки), сквиркл Pozy, `audioEngine`/`audioFx` и `hapticsService`.
@@ -9,7 +9,8 @@
 - [x] **Задача 0.2a-2:** Полноэкранный UI Камеры (`#screen-camera`), компактная шапка `⊞ · ◯ % · [⏱|⚡|⚙]`, состояние `Нет доступа к камере` и док «Режим съёмки».
 - [x] **Задача 0.2b:** Завершающий этап Камеры v1.2 — плашка серий `1 / N` со свайпом, дуга удержания `0.8s`, полёт снимка + прыжок миниатюры, Focus Mode и ротация тостов.
 - [x] **Задача 0.14:** Subject Lock — чистый DOM-free модуль фиксации и удержания основного субъекта (`src/core/subjectLock.js`), многосубъектный VIDEO-детектор (`numPoses: 3`, `detectPosesOnVideo`) и интеграция в `cameraFrameProcessor.js` / `cameraController.js`.
-- [ ] **Задача 0.9:** Аппаратные контролы и геометрия кадра.
+- [x] **Задача 0.9a:** Аппаратные контролы и геометрия кадра (этап 1) — `aspectCropLogic.js` + кроп в `shotMediaService.js`, `cameraHardwareService.js` (HD-constraints + `OverconstrainedError` fallback + `torch`), `cameraTimerRunner.js` (`1000ms`, `t3`/`t2`/`t1`) и тесты `cameraHardwareCrop.test.js`.
+- [ ] **Задача 0.9b:** Визуальные оверлеи камеры (сетка 3×3, уровень горизонта 0°, визуальный оверлей таймера и экранная вспышка передней камеры).
 - [x] **Задача 0.3a:** Данные каталога «Позы», 6 локальных фото-референсов (`assets/images/pose-*.jpg`), логика фильтрации/избранного/серий/очереди/автоименования и Store (`poseCatalogLogic.js`, `poseCatalogActions.js`).
 - [x] **Задача 0.3b:** UI и шторки экрана «Позы» (карточки с фото, фильтры, режим серии и шторки управления).
 - [x] **Чекпоинт `refactor:` (перед 0.2):** Декомпозиция `store.js` → `calibrationActions.js` + `shotActions.js` и `cameraController.js` → `cameraStreamActions.js`.

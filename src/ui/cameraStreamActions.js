@@ -18,7 +18,9 @@ import { getState, updateRuntime, updateSettings } from "../state/store.js";
  *   deactivate: () => void,
  *   clearDetectionState: () => void,
  *   clearRecorderPending: () => void,
- *   onCancelBurst?: () => void
+ *   onCancelBurst?: () => void,
+ *   onCancelTimer?: () => void,
+ *   onStreamReady?: (info: { facingMode: "user" | "environment" | "" }) => void
  * }} deps
  */
 export function createCameraStreamActions(deps) {
@@ -46,6 +48,7 @@ export function createCameraStreamActions(deps) {
 
   function handleTrackEnded() {
     if (!deps.isActive() || isSwitchingCamera || getState().currentScreen !== "camera") return;
+    deps.onCancelTimer?.();
     deps.onCancelBurst?.();
     deps.clearDetectionState();
     if (typeof document !== "undefined" && document.hidden) {
@@ -74,7 +77,8 @@ export function createCameraStreamActions(deps) {
         cameraView.video,
         deviceId,
         handleTrackEnded,
-        preferredFacingMode
+        preferredFacingMode,
+        { hdQuality: getState().settings.hdQuality }
       );
       if (res.aborted) return;
       if (
@@ -102,6 +106,7 @@ export function createCameraStreamActions(deps) {
           updateSettings({ activeDeviceId: res.deviceId });
         }
         cameraView.setCameraMirrored(getEffectiveMirrorCamera());
+        deps.onStreamReady?.({ facingMode: activeFacingMode });
 
         const cams = await listDevices().catch(() => cachedDevices);
         if (
@@ -119,6 +124,7 @@ export function createCameraStreamActions(deps) {
           isSwitching: isSwitchingCamera
         });
       } else {
+        deps.onCancelTimer?.();
         deps.onCancelBurst?.();
         deps.clearRecorderPending();
         deps.clearDetectionState();
@@ -161,6 +167,7 @@ export function createCameraStreamActions(deps) {
       preferredFacing || (activeFacingMode === "environment" ? "user" : "environment");
 
     isSwitchingCamera = true;
+    deps.onCancelTimer?.();
     deps.onCancelBurst?.();
     cameraView.setCameraSwitchState({ isSwitching: true });
     cameraView.clearNotice();
@@ -185,6 +192,7 @@ export function createCameraStreamActions(deps) {
     if (!deps.isActive() || isSwitchingCamera || getState().currentScreen !== "camera") return;
     const mySession = deps.getSessionToken();
     isSwitchingCamera = true;
+    deps.onCancelTimer?.();
     deps.onCancelBurst?.();
     cameraView.setCameraSwitchState({ isSwitching: true });
 
@@ -237,6 +245,7 @@ export function createCameraStreamActions(deps) {
     switchCamera,
     resetSession,
     getEffectiveMirrorCamera,
+    getActiveFacingMode: () => activeFacingMode,
     isSwitching: () => isSwitchingCamera,
     hasPendingConnect: () => Boolean(connectPromise)
   };

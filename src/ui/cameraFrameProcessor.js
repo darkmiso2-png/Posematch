@@ -17,7 +17,8 @@ import { drawStageOverlay } from "./overlayRenderer.js";
  * Процессор покадрового анализа позы, автозатвора (800 ms) и захвата снимка.
  * @param {ReturnType<import("./screens/cameraScreen.js").createCameraScreen>} cameraView
  * @param {{
- *   onAutoShutterTriggered?: (score: number, mirrorCamera: boolean) => void
+ *   onAutoShutterTriggered?: (score: number, mirrorCamera: boolean) => void,
+ *   isTimerRunning?: () => boolean
  * }} [options]
  */
 export function createCameraFrameProcessor(cameraView, options = {}) {
@@ -83,7 +84,13 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
         : null;
       const capturedUserLms = transformShotLandmarksForCapture(userLandmarks, mirrorCamera);
 
-      const frame = await captureVideoFrameBlob(cameraView.video, mirrorCamera, "image/jpeg", 0.92);
+      const frame = await captureVideoFrameBlob(
+        cameraView.video,
+        mirrorCamera,
+        "image/jpeg",
+        0.92,
+        st.settings.aspectRatio
+      );
       if (!frame) return false;
 
       AudioFX.shutter(fromGesture);
@@ -189,7 +196,7 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
           hasPose: autoEnabled,
           score: ev.totalScore,
           threshold: st.settings.threshold,
-          isRecording: st.runtime.isRecordingPose,
+          isRecording: st.runtime.isRecordingPose || Boolean(options.isTimerRunning?.()),
           cameraReady: streamReady
         }
       );
@@ -218,7 +225,12 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
         : ev.worstHint;
       cameraView.updateHud(ev.totalScore, hint, st.runtime.holdMs, trackingState);
       AudioFX.proximityPing(ev.totalScore, st.settings.threshold, st.settings.parktronic, false);
-      if (!locked && !st.runtime.isRecordingPose && st.runtime.shutterCooldownMs <= 0) {
+      if (
+        !locked &&
+        !st.runtime.isRecordingPose &&
+        !options.isTimerRunning?.() &&
+        st.runtime.shutterCooldownMs <= 0
+      ) {
         const voiceRes = speakRussianHint(
           ev.worstHint,
           st.settings.voice,

@@ -266,16 +266,25 @@ function runFallbackToneWithCooldown(now, intervalMs) {
  * @param {boolean} enabled
  * @param {number} now
  * @param {number} [intervalMs]
- * @param {import("../core/types.js").PoseHintId | ""} [hintId]
+ * @param {import("../core/types.js").PoseHintId | import("../core/types.js").TimerHintId | ""} [hintId]
+ * @param {boolean} [immediate]
  * @returns {SpeakHintResult}
  */
-export function speakRussianHint(text, enabled, now, intervalMs = VOICE_COOLDOWN_MS, hintId = "") {
+export function speakRussianHint(
+  text,
+  enabled,
+  now,
+  intervalMs = VOICE_COOLDOWN_MS,
+  hintId = "",
+  immediate = false
+) {
   if (!enabled || !text) return { ok: false, reason: "disabled" };
   if (typeof window === "undefined") return { ok: false, reason: "unsupported" };
   void hintId;
 
+  const effInterval = immediate ? 0 : intervalMs;
   if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") {
-    return runFallbackToneWithCooldown(now, intervalMs);
+    return runFallbackToneWithCooldown(now, effInterval);
   }
 
   const synth = window.speechSynthesis;
@@ -284,18 +293,16 @@ export function speakRussianHint(text, enabled, now, intervalMs = VOICE_COOLDOWN
     ensureVoicesChangedListener(synth);
     const { voices, ruVoice } = findRussianVoice(synth);
     if (ttsRuntimeUnsupported || (voices.length > 0 && !ruVoice)) {
-      return runFallbackToneWithCooldown(now, intervalMs);
+      return runFallbackToneWithCooldown(now, effInterval);
     }
 
-    if (now - lastVoiceTime < intervalMs) {
+    if (!immediate && now - lastVoiceTime < intervalMs) {
       return { ok: false, reason: "cooldown" };
     }
 
     if (synth.speaking || synth.pending) {
-      if (activeSpeechStartAt === 0) {
-        activeSpeechStartAt = now;
-      }
-      if (now - activeSpeechStartAt < SPEECH_STUCK_MS) {
+      if (activeSpeechStartAt === 0) activeSpeechStartAt = now;
+      if (!immediate && now - activeSpeechStartAt < SPEECH_STUCK_MS) {
         return { ok: false, reason: "busy" };
       }
       clearWatchdog();

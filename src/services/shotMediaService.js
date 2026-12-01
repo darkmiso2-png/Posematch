@@ -1,3 +1,5 @@
+import { computeAspectCrop } from "../core/aspectCropLogic.js";
+
 /**
  * Конвертация Data URL в Blob для надежного скачивания и обратной совместимости.
  * @param {string} dataUrl
@@ -74,34 +76,48 @@ function canvasToBlob(canvas, mimeType, quality) {
 }
 
 /**
- * Асинхронный захват чистого кадра видео в Blob + ObjectURL (с безопасным fallback на Data URL).
+ * Асинхронный захват чистого кадра видео в Blob + ObjectURL (с безопасным fallback на Data URL)
+ * и опциональным центральным кропом под выбранный формат кадра.
  * @param {HTMLVideoElement} videoEl
  * @param {boolean} [mirrored]
  * @param {string} [mimeType]
  * @param {number} [quality]
+ * @param {import("../core/types.js").CropAspectRatio | string} [aspectRatio]
  * @returns {Promise<{ imageBlob: Blob | null, imageUrl: string, imageDataUrl?: string } | null>}
  */
 export async function captureVideoFrameBlob(
   videoEl,
   mirrored = true,
   mimeType = "image/jpeg",
-  quality = 0.92
+  quality = 0.92,
+  aspectRatio = "full"
 ) {
   const vw = videoEl.videoWidth;
   const vh = videoEl.videoHeight;
-  if (!vw || !vh) return null;
+  const crop = computeAspectCrop(vw, vh, aspectRatio);
+  if (!crop) return null;
 
   const off = document.createElement("canvas");
-  off.width = vw;
-  off.height = vh;
+  off.width = crop.targetWidth;
+  off.height = crop.targetHeight;
   const ctx = off.getContext("2d");
   if (!ctx) return null;
 
   if (mirrored) {
-    ctx.translate(vw, 0);
+    ctx.translate(crop.targetWidth, 0);
     ctx.scale(-1, 1);
   }
-  ctx.drawImage(videoEl, 0, 0, vw, vh);
+  ctx.drawImage(
+    videoEl,
+    crop.sx,
+    crop.sy,
+    crop.sw,
+    crop.sh,
+    0,
+    0,
+    crop.targetWidth,
+    crop.targetHeight
+  );
 
   const blob = await canvasToBlob(off, mimeType, quality);
   if (blob && typeof URL !== "undefined" && typeof URL.createObjectURL === "function") {
