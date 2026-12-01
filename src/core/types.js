@@ -202,4 +202,25 @@
  * @property {JointPoint[]} landmarks - Массив из 33 точек скелета
  */
 
+/**
+ * @typedef {Object} SubjectBox
+ * @property {number} minX
+ * @property {number} minY
+ * @property {number} maxX
+ * @property {number} maxY
+ * @property {number} width
+ * @property {number} height
+ * @property {number} area
+ * @property {number} cx
+ * @property {number} cy
+ * @property {number} torsoScale
+ * @property {number} torsoVisibility
+ */
+
+/**
+ * @typedef {Object} SubjectLockOptions
+ * @property {number} [graceMs] - Окно временной потери/перекрытия цели в мс (по умолчанию 1000)
+ * @property {number} [emaAlpha] - Коэффициент плавного обновления опорного состояния (0.05..1)
+ */
+
 export {};

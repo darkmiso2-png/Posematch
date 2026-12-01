@@ -5,9 +5,10 @@ import { createSmoothingState } from "../core/poseAlignment.js";
 import { evaluatePose } from "../core/poseEvaluator.js";
 import { POSE_HINT_DICTIONARY, resolveCameraTrackingState } from "../core/poseHints.js";
 import { cloneLandmarks, getMirroredCopy } from "../core/poseMath.js";
+import { createSubjectLock } from "../core/subjectLock.js";
 import { AudioFX } from "../services/audioFx.js";
 import { speakRussianHint } from "../services/audioVoiceService.js";
-import { detectPoseOnVideo } from "../services/mediapipeService.js";
+import { detectPosesOnVideo } from "../services/mediapipeService.js";
 import { captureVideoFrameBlob } from "../services/shotMediaService.js";
 import { addCapturedShot, getState } from "../state/store.js";
 import { drawStageOverlay } from "./overlayRenderer.js";
@@ -21,6 +22,7 @@ import { drawStageOverlay } from "./overlayRenderer.js";
  */
 export function createCameraFrameProcessor(cameraView, options = {}) {
   const smoothing = createSmoothingState();
+  const subjectLock = createSubjectLock();
   /** @type {import("../core/types.js").JointPoint[] | null} */
   let userLandmarks = null;
   let lastVideoTime = -1;
@@ -36,9 +38,15 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
     }
   }
 
-  function clearDetectionState() {
+  /**
+   * Сбрасывает текущий кадр детекции; по умолчанию также освобождает Subject Lock.
+   * При смене позы в серии (`resetLock = false`) удержание субъекта сохраняется.
+   * @param {boolean} [resetLock]
+   */
+  function clearDetectionState(resetLock = true) {
     userLandmarks = null;
     lastVideoTime = -1;
+    if (resetLock) subjectLock.reset();
     AudioFX.resetProximityGate();
     clearOverlay();
   }
@@ -48,6 +56,7 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
     lastVideoTime = -1;
     lastScore = 0;
     smoothing.initialized = false;
+    subjectLock.reset();
     AudioFX.resetProximityGate();
   }
 
@@ -127,7 +136,8 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
     if (v.videoWidth > 0 && v.readyState >= 2 && v.currentTime !== lastVideoTime) {
       lastVideoTime = v.currentTime;
       lastTimestamp = Math.max(lastTimestamp + 1, Math.round(now));
-      userLandmarks = detectPoseOnVideo(v, lastTimestamp);
+      const candidates = detectPosesOnVideo(v, lastTimestamp);
+      userLandmarks = subjectLock.select(candidates, lastTimestamp);
     }
 
     const ref = st.activeReference;

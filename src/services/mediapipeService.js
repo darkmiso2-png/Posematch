@@ -4,6 +4,7 @@ import {
   IMAGE_POSE_CONFIDENCE,
   IMAGE_PREPROCESS_PAD_RATIO,
   MODEL_URL,
+  VIDEO_MAX_POSES,
   WASM_URL
 } from "../core/constants.js";
 import { cloneLandmarks, remapPaddedLandmarks } from "../core/poseMath.js";
@@ -29,7 +30,7 @@ export async function initPoseLandmarker(onStatus) {
       landmarker = await PoseLandmarker.createFromOptions(vision, {
         baseOptions: { modelAssetPath: MODEL_URL, delegate: "GPU" },
         runningMode: "VIDEO",
-        numPoses: 1,
+        numPoses: VIDEO_MAX_POSES,
         minPoseDetectionConfidence: 0.5,
         minPosePresenceConfidence: 0.5,
         minTrackingConfidence: 0.5
@@ -41,7 +42,7 @@ export async function initPoseLandmarker(onStatus) {
       landmarker = await PoseLandmarker.createFromOptions(cpuVision, {
         baseOptions: { modelAssetPath: MODEL_URL, delegate: "CPU" },
         runningMode: "VIDEO",
-        numPoses: 1
+        numPoses: VIDEO_MAX_POSES
       });
       onStatus("cpu", "CPU режим • Lite f16");
     }
@@ -144,6 +145,7 @@ async function detectWithLiteImage(img) {
   try {
     await landmarker.setOptions({
       runningMode: "IMAGE",
+      numPoses: 1,
       minPoseDetectionConfidence: IMAGE_POSE_CONFIDENCE,
       minPosePresenceConfidence: IMAGE_POSE_CONFIDENCE
     });
@@ -159,6 +161,7 @@ async function detectWithLiteImage(img) {
     try {
       await landmarker.setOptions({
         runningMode: "VIDEO",
+        numPoses: VIDEO_MAX_POSES,
         minPoseDetectionConfidence: 0.5,
         minPosePresenceConfidence: 0.5
       });
@@ -207,20 +210,20 @@ export async function detectPoseOnImage(img) {
 }
 
 /**
- * Детекция позы на текущем кадре видеопотока.
+ * Детекция всех поз на текущем кадре видеопотока (до VIDEO_MAX_POSES субъектов).
  * @param {HTMLVideoElement} video
  * @param {number} timestampMs
- * @returns {import("../core/types.js").JointPoint[] | null}
+ * @returns {import("../core/types.js").JointPoint[][]}
  */
-export function detectPoseOnVideo(video, timestampMs) {
-  if (!landmarker || isAnalyzingImage || video.readyState < 2 || !video.videoWidth) return null;
+export function detectPosesOnVideo(video, timestampMs) {
+  if (!landmarker || isAnalyzingImage || video.readyState < 2 || !video.videoWidth) return [];
   try {
     const res = landmarker.detectForVideo(video, timestampMs);
-    if (res && res.landmarks && res.landmarks.length > 0) {
-      return cloneLandmarks(res.landmarks[0]);
+    if (res && Array.isArray(res.landmarks) && res.landmarks.length > 0) {
+      return res.landmarks.map((pose) => cloneLandmarks(pose));
     }
   } catch (err) {
     console.warn("Video pose detection error:", err);
   }
-  return null;
+  return [];
 }

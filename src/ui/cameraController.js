@@ -227,7 +227,7 @@ export function createCameraController(cameraView, deps = {}) {
     st.runtime.holdMs = 0;
     st.runtime.shutterCooldownMs = 0;
     frameProcessor.resetSmoothing();
-    frameProcessor.clearDetectionState();
+    frameProcessor.clearDetectionState(false);
     const nextHint = st.activeReference ? POSE_HINT_DICTIONARY.enter_frame.text : "";
     cameraView.updateHud(0, nextHint, 0, st.activeReference ? "waiting" : "free");
   }

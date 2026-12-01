@@ -7,6 +7,7 @@ export const WASM_URL = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.
 
 export const IMAGE_POSE_CONFIDENCE = 0.2;
 export const IMAGE_PREPROCESS_PAD_RATIO = 0.15;
+export const VIDEO_MAX_POSES = 3;
 export const CAMERA_RELEASE_DELAY_MS = 150;
 export const SPEECH_WATCHDOG_MS = 1500;
 export const SPEECH_STUCK_MS = 4000;

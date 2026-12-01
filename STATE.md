@@ -1,14 +1,15 @@
 # STATE.md — Текущее состояние проекта PoseMatch
 
 ## Текущий этап
-**Релиз v1.2 — Задача 0.2 полностью завершена (`0.2a-1`, `0.2a-2`, `0.2b`)** — реализован полный полноэкранный UI Камеры v1.2: серии `1 / N` со свайпом (`cameraSeriesBar.js`), дуга удержания `0.8s` (`#34D399` в `locked`), полёт снимка в миниатюру + прыжок миниатюры (`cameraCaptureFx.js`), Focus Mode, ротация тостов без наслоения и отдельные стили `styles/cameraFx.css`. Следующий шаг — **Задача 0.14 (Subject Lock)**.
+**Релиз v1.2 — Задача 0.14 (Subject Lock) завершена** — реализован чистый DOM-free модуль `src/core/subjectLock.js`, многосубъектная VIDEO-детекция (`VIDEO_MAX_POSES = 3`, `detectPosesOnVideo`) в `src/services/mediapipeService.js` и прозрачная интеграция в `cameraFrameProcessor.js` / `cameraController.js` с сохранением лока при смене поз в серии и сбросом на жизненном цикле/смене камеры. Следующий шаг — **Задача 0.9 (аппаратные контролы и геометрия кадра)**.
 
 ## Задачи v1.2
 - [x] **Задача 0.1:** Базовая система стилей Lens Coating Liquid Glass + Clear Glass, 3 оттенка (`sakura`/`opal`/`mint`), живой блик `--opal-angle`, плавающий таб-бар (Позы, Камера/Pozy, Галерея, Настройки), сквиркл Pozy, `audioEngine`/`audioFx` и `hapticsService`.
 - [x] **Задача 0.2a-1:** Ядро Камеры v1.2 (24 подсказки на «ты», `captureMode` + миграция `autoCapture`, 4 состояния `free`/`waiting`/`in_frame`/`locked`, янтарные зоны и строгий `#34D399`, `AudioFX.proximityPing`/`shutter`, `hintId` в `speakRussianHint`, серия `burst` с полной отменой и cooldown).
 - [x] **Задача 0.2a-2:** Полноэкранный UI Камеры (`#screen-camera`), компактная шапка `⊞ · ◯ % · [⏱|⚡|⚙]`, состояние `Нет доступа к камере` и док «Режим съёмки».
 - [x] **Задача 0.2b:** Завершающий этап Камеры v1.2 — плашка серий `1 / N` со свайпом, дуга удержания `0.8s`, полёт снимка + прыжок миниатюры, Focus Mode и ротация тостов.
-- [ ] **Задача 0.14:** Subject Lock (стабилизация и удержание выбранного субъекта в кадре).
+- [x] **Задача 0.14:** Subject Lock — чистый DOM-free модуль фиксации и удержания основного субъекта (`src/core/subjectLock.js`), многосубъектный VIDEO-детектор (`numPoses: 3`, `detectPosesOnVideo`) и интеграция в `cameraFrameProcessor.js` / `cameraController.js`.
+- [ ] **Задача 0.9:** Аппаратные контролы и геометрия кадра.
 - [x] **Задача 0.3a:** Данные каталога «Позы», 6 локальных фото-референсов (`assets/images/pose-*.jpg`), логика фильтрации/избранного/серий/очереди/автоименования и Store (`poseCatalogLogic.js`, `poseCatalogActions.js`).
 - [x] **Задача 0.3b:** UI и шторки экрана «Позы» (карточки с фото, фильтры, режим серии и шторки управления).
 - [x] **Чекпоинт `refactor:` (перед 0.2):** Декомпозиция `store.js` → `calibrationActions.js` + `shotActions.js` и `cameraController.js` → `cameraStreamActions.js`.
