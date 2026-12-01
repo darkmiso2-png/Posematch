@@ -27,6 +27,7 @@
 - `styles/poses.css` — стили экрана «Позы»: шапка, фильтры, служебная строка и пустые состояния со сквирклом.
 - `styles/posesCards.css` — стили 2-колоночной сетки карточек, `PoseRefMedia` с `object-position` и вуалью, жемчужно-опалового выделения.
 - `styles/posesSheets.css` — стили шторок «Новая поза из фото», опций `⋮` (`.is-coating` без `#34D399`) и нижней плашки сборщика серии над таб-баром.
+- `styles/poseQrSheet.css` — стили шторки «QR-поза» (белая скруглённая подложка QR, SVG-матрица и кнопка копирования ссылки).
 - `styles/calibration.css` — стили Экрана 2 v1.2 (Lens Coating Liquid Glass): шапка, холст, Clear Glass капсула кадрирования, круглая оптическая лупа `112px`, док инструментов и жемчужная кнопка `.btn-pearl`.
 - `styles/camera.css` — стили полноэкранной Камеры v1.2: виньетки, строка затвора, экран «Нет доступа к камере», скрытие `.topbar` и безопасная зона тостов (`168px`/`292px`).
 - `styles/cameraHeader.css` — стили однострочной шапки Камеры (`⊞ · ◯ % · [⏱|⚡|⚙]`), `#hud-pill` и парящей подсказки `.cam-hint`.
@@ -56,6 +57,9 @@
 - `src/core/poseAlignment.js` — расчет целевого скелета на экране (режим «К телу» и сглаживание).
 - `src/core/poseCatalogLogic.js` — чистая логика каталога «Позы»: фильтрация, серии, очередь (`poseQueue`/`poseQueueIndex`), автоименование `Моя поза N`, валидация и удаление.
 - `src/core/poseTransferLogic.js` — чистая логика Экспорта/Импорта коллекции поз (`"Pozy"`/`"PoseMatch"`, сохранение `photoUrl`/`photoPosition`, `framing`, `favorite`, `bg`).
+- `src/core/poseQrCodec.js` — чистый DOM-free бинарный кодек `QR-поза` (`v1.<base64url>` поверх `Uint8Array`, 33 точки без фото, валидация и URL-хелперы).
+- `src/core/qrReedSolomon.js` — таблицы ISO/IEC 18004 (версии 1..18, EC `L`/`M`), математика GF(256) Reed-Solomon, многогрупповое чередование блоков и BCH Format/Version Info.
+- `src/core/qrMatrixGenerator.js` — офлайн-генератор QR-матрицы (0 CDN, byte-mode, 8 масок, 18-битная Version Info, `quietZone = 4`).
 - `src/core/settingsLogic.js` — чистая валидация, нормализация и синхронизация полного контракта `AppSettings`.
 - `src/core/subjectLock.js` — чистый DOM-free модуль фиксации и удержания основного субъекта в кадре (IoU, центроид/масштаб торса, EMA-сглаживание, grace period 1000 мс и защита `closeup`).
 - `src/core/presetData.js` — данные и позы встроенных пресетов с категориями фильтрации.
@@ -87,7 +91,8 @@
 - `src/ui/squircleMascot.js` — нативный компонент сквиркла Pozy (5 выражений, моргание, микро-эмоции, сон и пробуждение).
 - `src/ui/floatingTabBar.js` — плавающий таб-бар со скользящей капсулой и кнопкой-сквирклом Pozy (Позы, Камера, Галерея, Настройки).
 - `src/ui/poseRefMedia.js` — живая фото-карточка `PoseRefMedia` с `object-position`, вуалью `.pose-photo-scrim` и бесшовным fallback на SVG-силуэт.
-- `src/ui/posesSheetViews.js` — шторки экрана «Позы» (`uploadPhoto` и `poseOptions` `⋮`), регистрируемые через `BottomSheet.registerView`.
+- `src/ui/posesSheetViews.js` — шторки экрана «Позы» (`uploadPhoto` и `poseOptions` `⋮` для пресетов и своих поз), регистрируемые через `BottomSheet.registerView`.
+- `src/ui/poseQrSheetView.js` — шторка «QR-поза» (`poseQr` с SVG-QR и копированием ссылки), общий `buildPoseSheetHead` и хелпер стартового импорта `handleStartupQrPoseImport`.
 - `src/ui/uiIcons.js` — компактные SVG-иконки для Настроек, экрана «Позы» и нижних шторок (без `innerHTML`).
 - `src/ui/toastController.js` — контроллер системных тостов с гигиеной отображения (не рисует поверх открытых шторок).
 - `src/ui/bottomSheet.js` — единый расширяемый контроллер нижних шторок (`privacy`, `uiLang`, `importPoses` и регистрация будущих шторок).
@@ -154,3 +159,5 @@
 - `tests/cutoutSegmentation.test.js` — юнит- и интеграционные тесты задачи `0.5b` (`cutoutMaskLogic`, изоляция `VIDEO` / `mask.close()` в `mediapipeService`, `inFlight`/LRU/инвалидация в `cutoutCacheService` и гонки/анти-мерцание в `cameraPhotoOverlay`).
 - `tests/cameraAdjustFeature.test.js` — юнит- и интеграционные тесты задачи `0.6a` (`computeDragOffsetBounds`, анатомический L/R swap на `flipX`, компенсация `offsetX` при зеркале камеры, drag/pinch, UI `Вид → Подгонка` и синхронная трансформация фото-слоя).
 - `tests/calibrationV2Feature.test.js` — юнит- и jsdom-тесты задачи `0.6b` (рендер `#screen-calibration`, отсутствие «Подписей»/`#34D399`, чтение `--coat-c1`/`--coat-c2`, капсула кадрирования и сохранение `framing`, Undo, оптическая лупа `112px` с переключением у краёв и `PRECACHE_URLS`).
+- `tests/poseQrCodec.test.js` — юнит- и jsdom-тесты задачи `4.1` (round-trip 33 точек `< 0.002`, отсутствие фото, edge cases декодера, URL-хелперы, стартовый импорт + `replaceState`, шторка `poseQr` для пресетов).
+- `tests/qrMatrixGenerator.test.js` — юнит-тесты офлайн QR-генератора (`21 + 4*(v-1)`, 3 finder patterns, 18-битная Version Info на v12–13, многогрупповое чередование Reed-Solomon и реальный `buildPoseShareUrl`).

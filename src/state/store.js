@@ -177,5 +177,6 @@ export const {
   setPoseQueueIndex,
   clearPoseQueue,
   renameCustomPose,
-  deleteCustomPose
+  deleteCustomPose,
+  importSharedPose
 } = createPoseCatalogActions(state, notify);

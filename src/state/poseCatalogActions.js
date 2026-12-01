@@ -212,6 +212,30 @@ export function createPoseCatalogActions(state, notify) {
     return { ok: true };
   }
 
+  /**
+   * Импортирует позу из QR/ссылки в пользовательский каталог и открывает экран «Позы».
+   * @param {import("../core/types.js").PoseReference} pose
+   * @returns {{ ok: true, pose: import("../core/types.js").PoseReference } | { ok: false, error: string }}
+   */
+  function importSharedPose(pose) {
+    const cloned = cloneReference(pose);
+    if (!cloned) return { ok: false, error: "Некорректные данные позы." };
+    const nextSaved = [cloned, ...state.savedCalibrations.filter((p) => p.id !== cloned.id)];
+    const res = saveCalibrationsList(nextSaved);
+    if (!res.ok) return { ok: false, error: res.error };
+
+    state.savedCalibrations = nextSaved;
+    state.activeReference = cloneReference(cloned);
+    state.poseQueue = [];
+    state.poseQueueIndex = 0;
+    state.overlayTransform = createDefaultOverlayTransform();
+    state.runtime.holdMs = 0;
+    state.currentScreen = "hub";
+    saveLastActiveReferenceId(cloned.id);
+    notify();
+    return { ok: true, pose: cloned };
+  }
+
   return {
     setHubFilter,
     setHubFavOnly,
@@ -223,6 +247,7 @@ export function createPoseCatalogActions(state, notify) {
     setPoseQueueIndex,
     clearPoseQueue,
     renameCustomPose,
-    deleteCustomPose
+    deleteCustomPose,
+    importSharedPose
   };
 }

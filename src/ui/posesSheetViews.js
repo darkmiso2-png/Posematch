@@ -6,33 +6,8 @@ import { loadImageFile } from "../services/cameraService.js";
 import { Haptics } from "../services/hapticsService.js";
 import { detectPoseOnImage } from "../services/mediapipeService.js";
 import { createPoseRefMedia, resolvePosePhotoSrc } from "./poseRefMedia.js";
+import { buildPoseSheetHead } from "./poseQrSheetView.js";
 import { createUiIcon } from "./uiIcons.js";
-
-/**
- * @param {string} title
- * @param {string} sub
- * @param {() => void} onClose
- * @param {string} closeAriaLabel
- * @returns {HTMLElement}
- */
-function buildSheetHead(title, sub, onClose, closeAriaLabel) {
-  const head = document.createElement("div");
-  head.className = "pose-opt-head";
-  const info = document.createElement("div");
-  info.className = "pose-opt-info";
-  info.append(
-    Object.assign(document.createElement("b"), { textContent: title }),
-    Object.assign(document.createElement("span"), { textContent: sub })
-  );
-  const closeBtn = document.createElement("button");
-  closeBtn.type = "button";
-  closeBtn.className = "pose-opt-close";
-  closeBtn.setAttribute("aria-label", closeAriaLabel);
-  closeBtn.appendChild(createUiIcon("x", 15));
-  closeBtn.addEventListener("click", onClose);
-  head.append(info, closeBtn);
-  return head;
-}
 
 /**
  * @typedef {Object} PosesSheetDeps
@@ -40,13 +15,14 @@ function buildSheetHead(title, sub, onClose, closeAriaLabel) {
  * @property {(ref: import("../core/types.js").PoseReference) => void} openCalibrationDraft
  * @property {(id: string, title: string) => { ok: boolean, error?: string }} renameCustomPose
  * @property {(id: string) => { ok: boolean, error?: string }} deleteCustomPose
+ * @property {(poseId: string) => void} [onOpenShareQr]
  * @property {(text: string) => void} [onToast]
  */
 
 /** @param {HTMLElement} panel @param {import("./bottomSheetViews.js").SheetRenderContext} ctx @param {PosesSheetDeps} deps */
 function renderUploadPhotoSheet(panel, ctx, deps) {
   let processing = false;
-  const head = buildSheetHead(
+  const head = buildPoseSheetHead(
     "Новая поза из фото",
     "Распознавание линий · 100% на устройстве",
     () => ctx.close(true),
@@ -161,16 +137,19 @@ function renderUploadPhotoSheet(panel, ctx, deps) {
 }
 /** @param {HTMLElement} panel @param {string} poseId @param {import("./bottomSheetViews.js").SheetRenderContext} ctx @param {PosesSheetDeps} deps */
 function renderPoseOptionsSheet(panel, poseId, ctx, deps) {
-  const found = deps.getState().savedCalibrations.find((p) => p.id === poseId);
+  const s = deps.getState();
+  const found =
+    s.savedCalibrations.find((p) => p.id === poseId) || s.presets.find((p) => p.id === poseId);
   if (!found) {
     ctx.close(false);
     return;
   }
   const pose = found;
+  const isCustom = pose.isCustom === true;
   const framing = resolvePoseFraming(pose);
-  const head = buildSheetHead(
+  const head = buildPoseSheetHead(
     pose.name,
-    `${pose.framingLabel || FRAMING_LABELS[framing]} · Локально`,
+    `${pose.framingLabel || FRAMING_LABELS[framing]} · ${isCustom ? "Локально" : "Встроенная"}`,
     () => ctx.close(true),
     "Закрыть опции"
   );
@@ -231,25 +210,34 @@ function renderPoseOptionsSheet(panel, poseId, ctx, deps) {
       list.appendChild(btn);
     };
 
-    addRow("skeletonNodes", "Калибровка", "Кадрирование и линии позы", "is-coating", () => {
+    if (isCustom) {
+      addRow("skeletonNodes", "Калибровка", "Кадрирование и линии позы", "is-coating", () => {
+        AudioFX.playTick();
+        Haptics.tick();
+        ctx.close(false);
+        deps.openCalibrationDraft(pose);
+      });
+      addRow("pencil", "Переименовать", "", "", () => {
+        AudioFX.playTick();
+        Haptics.tick();
+        showRenameForm();
+      });
+    }
+    addRow("qr", "Поделиться QR", "Только скелет — без фото", isCustom ? "" : "is-coating", () => {
       AudioFX.playTick();
       Haptics.tick();
-      ctx.close(false);
-      deps.openCalibrationDraft(pose);
+      deps.onOpenShareQr?.(pose.id);
     });
-    addRow("pencil", "Переименовать", "", "", () => {
-      AudioFX.playTick();
-      Haptics.tick();
-      showRenameForm();
-    });
-    addRow("trash", "Удалить", "", "is-danger", () => {
-      const res = deps.deleteCustomPose(pose.id);
-      if (!res.ok) return;
-      ctx.close(false);
-      AudioFX.softDismiss();
-      Haptics.tick();
-      deps.onToast?.("Поза удалена");
-    });
+    if (isCustom) {
+      addRow("trash", "Удалить", "", "is-danger", () => {
+        const res = deps.deleteCustomPose(pose.id);
+        if (!res.ok) return;
+        ctx.close(false);
+        AudioFX.softDismiss();
+        Haptics.tick();
+        deps.onToast?.("Поза удалена");
+      });
+    }
 
     bodyHost.replaceChildren(list);
   }

@@ -11,6 +11,7 @@ import {
   deleteCustomPose,
   getState,
   importPosesCollection,
+  importSharedPose,
   navigateTo,
   openCalibrationDraft,
   renameCustomPose,
@@ -22,6 +23,7 @@ import { createBottomSheetController } from "./ui/bottomSheet.js";
 import { createCameraController } from "./ui/cameraController.js";
 import { createFloatingTabBar } from "./ui/floatingTabBar.js";
 import { installOpalGlint } from "./ui/opalGlint.js";
+import { handleStartupQrPoseImport, registerPoseQrSheetView } from "./ui/poseQrSheetView.js";
 import { registerPosesSheetViews } from "./ui/posesSheetViews.js";
 import { createScreenRouter } from "./ui/router.js";
 import { createCalibrationScreen } from "./ui/screens/calibrationScreen.js";
@@ -104,7 +106,12 @@ if (bottomSheet) {
     openCalibrationDraft,
     renameCustomPose,
     deleteCustomPose,
+    onOpenShareQr: (poseId) => bottomSheet?.open("poseQr", { poseId }),
     onToast: (text) => toast?.show(text)
+  });
+  registerPoseQrSheetView(bottomSheet, {
+    getState,
+    onToast: (text, opts) => toast?.show(text, opts)
   });
 }
 
@@ -200,6 +207,13 @@ function syncUI(state) {
 
 subscribe(syncUI);
 syncUI(getState());
+handleStartupQrPoseImport({
+  locationHref: window.location.href,
+  replaceUrl: (nextUrl) => window.history.replaceState(null, "", nextUrl),
+  importSharedPose,
+  setMirrorRef: (mirrored) => updateSettings({ mirrorRef: mirrored }),
+  onToast: (text, opts) => toast?.show(text, opts)
+});
 installOpalGlint(appShell);
 installAudioUnlockListener();
 

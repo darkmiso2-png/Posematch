@@ -150,11 +150,21 @@ const ICON_SPECS = {
     { tag: "path", attrs: { d: "M12 4v16" } },
     { tag: "path", attrs: { d: "M8 8l-4 4 4 4" } },
     { tag: "path", attrs: { d: "M16 8l4 4-4 4" } }
+  ],
+  qr: [
+    { tag: "rect", attrs: { x: "3.5", y: "3.5", width: "6.5", height: "6.5", rx: "1" } },
+    { tag: "rect", attrs: { x: "14", y: "3.5", width: "6.5", height: "6.5", rx: "1" } },
+    { tag: "rect", attrs: { x: "3.5", y: "14", width: "6.5", height: "6.5", rx: "1" } },
+    { tag: "path", attrs: { d: "M14 14h2.5v2.5H14zM18.5 14h2v2M14 18.5h2v2M18 18h2.5v2.5" } }
+  ],
+  link: [
+    { tag: "path", attrs: { d: "M10 13a5 5 0 0 0 7.1 0l2.1-2.1a5 5 0 0 0-7.1-7.1L10.8 5" } },
+    { tag: "path", attrs: { d: "M14 11a5 5 0 0 0-7.1 0l-2.1 2.1a5 5 0 0 0 7.1 7.1L13.2 19" } }
   ]
 };
 
 /**
- * @typedef {"shield" | "check" | "x" | "next" | "download" | "upload" | "plus" | "heart" | "layers" | "moreVertical" | "pencil" | "trash" | "skeletonNodes" | "gridCatalog" | "timer" | "flash" | "flashOff" | "settings" | "switchCam" | "gallery" | "manual" | "sparkle" | "burst" | "opacity" | "back" | "undo" | "reset" | "flip"} UiIconName
+ * @typedef {"shield" | "check" | "x" | "next" | "download" | "upload" | "plus" | "heart" | "layers" | "moreVertical" | "pencil" | "trash" | "skeletonNodes" | "gridCatalog" | "timer" | "flash" | "flashOff" | "settings" | "switchCam" | "gallery" | "manual" | "sparkle" | "burst" | "opacity" | "back" | "undo" | "reset" | "flip" | "qr" | "link"} UiIconName
  */
 
 /**

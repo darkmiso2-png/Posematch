@@ -121,7 +121,7 @@ export function buildPoseCard(pose, handlers) {
   metaBtn.append(titleEl, subEl);
   meta.appendChild(metaBtn);
 
-  if (!seriesMode && pose.isCustom === true) {
+  if (!seriesMode) {
     const moreBtn = document.createElement("button");
     moreBtn.type = "button";
     moreBtn.className = "pose-more-btn";

@@ -1,9 +1,10 @@
 # STATE.md — Текущее состояние проекта PoseMatch
 
 ## Текущий этап
-**Релиз v1.2 — Задача `0.6b` (Экран «Калибровка» v1.2) завершена** — реализован новый экран Калибровки в эстетике Lens Coating Liquid Glass с программным рендером в `#screen-calibration` (скрыты `.topbar` и `floatingTabBar`), реальным фото позы (с fallback на силуэт), скелетом в цветах покрытия `--coat-c1`/`--coat-c2` и `#FFFFFF` для активного сустава (без `#34D399` и без «Подписей»), оптической лупой `112px` с умным позиционированием у краёв, капсулой кадрирования (`Полный`/`По пояс`/`Портрет`) с сохранением `framing`, Undo-стеком и 0 тостов на капсуле/drag/Undo.
+**Релиз v1.2 — Задача `4.1` (`QR-поза`: обмен позой через компактную ссылку и офлайн QR-код без фото) завершена** — реализован DOM-free бинарный кодек `src/core/poseQrCodec.js` (`v1.<base64url>` поверх `Uint8Array`, 33 точки без фото), офлайн ISO/IEC 18004 QR-генератор `src/core/qrReedSolomon.js` + `src/core/qrMatrixGenerator.js` (0 CDN, EC `L`/`M`, версии 1..18, 18-битная Version Info, многогрупповое чередование RS, `quietZone = 4`), шторка `src/ui/poseQrSheetView.js` + `styles/poseQrSheet.css` (доступна из `⋮` для пресетов и своих поз) и стартовый импорт по URL с `history.replaceState` в `src/main.js`.
 
 ## Задачи v1.2
+- [x] **Задача 4.1 (`QR-поза`):** Обмен позой через компактную ссылку `#pose=v1.<base64url>` и офлайн SVG QR-код строго без передачи фото (`poseQrCodec.js`, `qrReedSolomon.js`, `qrMatrixGenerator.js`, `poseQrSheetView.js`, `styles/poseQrSheet.css`, стартовый импорт в `main.js` и тесты `poseQrCodec.test.js`, `qrMatrixGenerator.test.js`).
 - [x] **Задача 0.1:** Базовая система стилей Lens Coating Liquid Glass + Clear Glass, 3 оттенка (`sakura`/`opal`/`mint`), живой блик `--opal-angle`, плавающий таб-бар (Позы, Камера/Pozy, Галерея, Настройки), сквиркл Pozy, `audioEngine`/`audioFx` и `hapticsService`.
 - [x] **Задача 0.2a-1:** Ядро Камеры v1.2 (24 подсказки на «ты», `captureMode` + миграция `autoCapture`, 4 состояния `free`/`waiting`/`in_frame`/`locked`, янтарные зоны и строгий `#34D399`, `AudioFX.proximityPing`/`shutter`, `hintId` в `speakRussianHint`, серия `burst` с полной отменой и cooldown).
 - [x] **Задача 0.2a-2:** Полноэкранный UI Камеры (`#screen-camera`), компактная шапка `⊞ · ◯ % · [⏱|⚡|⚙]`, состояние `Нет доступа к камере` и док «Режим съёмки».

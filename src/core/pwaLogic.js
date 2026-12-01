@@ -37,6 +37,7 @@ export const PRECACHE_URLS = [
   "./styles/poses.css",
   "./styles/posesCards.css",
   "./styles/posesSheets.css",
+  "./styles/poseQrSheet.css",
   "./styles/calibration.css",
   "./styles/camera.css",
   "./styles/cameraHeader.css",

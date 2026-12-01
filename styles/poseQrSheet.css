@@ -1,0 +1,48 @@
+/* QR-поза: шторка обмена скелетом без фото */
+.pose-qr-body {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.pose-qr-card {
+  width: min(244px, 72vw);
+  aspect-ratio: 1 / 1;
+  padding: 12px;
+  border-radius: 22px;
+  background: #ffffff;
+  box-shadow:
+    0 12px 28px rgba(0, 0, 0, 0.36),
+    inset 0 0 0 1px rgba(15, 23, 42, 0.08);
+  display: grid;
+  place-items: center;
+}
+
+.pose-qr-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.pose-qr-note {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--ink-2);
+  text-align: center;
+  max-width: 280px;
+}
+
+.pose-qr-copy-btn {
+  width: 100%;
+  height: 46px;
+  border-radius: var(--r-ctl);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 700;
+}
