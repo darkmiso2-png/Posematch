@@ -138,7 +138,7 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
       st.runtime.shutterCooldownMs = Math.max(0, st.runtime.shutterCooldownMs - dtMs);
       AudioFX.resetProximityGate();
       clearOverlay();
-      cameraView.updateHud(0, "", 0);
+      cameraView.updateHud(0, "", 0, "free");
       return;
     }
 
@@ -203,7 +203,7 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
           ? "Снимок сохранён!"
           : POSE_HINT_DICTIONARY.hold.text
         : ev.worstHint;
-      cameraView.updateHud(ev.totalScore, hint, st.runtime.holdMs);
+      cameraView.updateHud(ev.totalScore, hint, st.runtime.holdMs, trackingState);
       AudioFX.proximityPing(ev.totalScore, st.settings.threshold, st.settings.parktronic, false);
       if (!locked && !st.runtime.isRecordingPose && st.runtime.shutterCooldownMs <= 0) {
         const voiceRes = speakRussianHint(
@@ -249,7 +249,7 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
       null,
       st.settings.threshold
     );
-    cameraView.updateHud(0, POSE_HINT_DICTIONARY.enter_frame.text, 0);
+    cameraView.updateHud(0, POSE_HINT_DICTIONARY.enter_frame.text, 0, "waiting");
   }
 
   return {

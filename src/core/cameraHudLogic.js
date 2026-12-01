@@ -182,6 +182,32 @@ export function computeShutterRingProgress(holdMs, targetMs = AUTO_SHUTTER_HOLD_
 }
 
 /**
+ * Смещение strokeDashoffset для компактного SVG-кольца в шапке #hud-pill.
+ * @param {number} score
+ * @param {number} [radius]
+ * @returns {number}
+ */
+export function computeHudRingOffset(score, radius = 9.5) {
+  const circumference = 2 * Math.PI * radius;
+  return circumference - (circumference * clamp(score, 0, 100)) / 100;
+}
+
+/**
+ * Координаты радиального тика порога автозатвора на SVG-кольце 24×24.
+ * @param {number} threshold
+ * @returns {{ x1: string, y1: string, x2: string, y2: string }}
+ */
+export function computeThresholdTickCoords(threshold) {
+  const rad = (((clamp(threshold, 0, 100) / 100) * 360 - 90) * Math.PI) / 180;
+  return {
+    x1: (12 + 7.4 * Math.cos(rad)).toFixed(2),
+    y1: (12 + 7.4 * Math.sin(rad)).toFixed(2),
+    x2: (12 + 11.6 * Math.cos(rad)).toFixed(2),
+    y2: (12 + 11.6 * Math.sin(rad)).toFixed(2)
+  };
+}
+
+/**
  * Начальное состояние стейт-машины обратного отсчета 3-2-1.
  * @returns {CountdownState}
  */

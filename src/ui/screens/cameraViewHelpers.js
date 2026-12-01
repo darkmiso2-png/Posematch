@@ -1,253 +1,345 @@
-import { computeShutterRingProgress } from "../../core/cameraHudLogic.js";
-import { shouldMirrorReferencePreview } from "../../core/cameraMirrorLogic.js";
-import { formatCameraOptionLabel } from "../../core/cameraSwitchLogic.js";
+import {
+  computeHudRingOffset,
+  computeShutterRingProgress,
+  computeThresholdTickCoords
+} from "../../core/cameraHudLogic.js";
 import { AUTO_SHUTTER_HOLD_MS } from "../../core/constants.js";
-import { getMirroredCopy } from "../../core/poseMath.js";
-import { drawStaticSkeleton } from "../overlayRenderer.js";
+import { isAlmostMatch } from "../../core/poseHints.js";
+import { createUiIcon } from "../uiIcons.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 /**
- * Идемпотентно монтирует SVG-кольцо автозатвора и ядро кнопки спуска.
- * @param {HTMLButtonElement} btnShutter
- * @returns {SVGCircleElement}
+ * @template {keyof SVGElementTagNameMap} K
+ * @param {K} tag
+ * @param {Record<string, string>} [attrs]
+ * @returns {SVGElementTagNameMap[K]}
  */
-export function mountShutterRing(btnShutter) {
-  const existing = /** @type {SVGCircleElement | null} */ (
-    btnShutter.querySelector("#shutter-ring-progress")
-  );
-  if (existing && btnShutter.querySelector(".shutter-ring-core")) {
-    return existing;
-  }
-
-  const svg = document.createElementNS(SVG_NS, "svg");
-  svg.setAttribute("class", "shutter-ring-svg");
-  svg.setAttribute("viewBox", "0 0 68 68");
-  svg.setAttribute("aria-hidden", "true");
-
-  const track = document.createElementNS(SVG_NS, "circle");
-  track.setAttribute("class", "shutter-ring-track");
-  track.setAttribute("cx", "34");
-  track.setAttribute("cy", "34");
-  track.setAttribute("r", "28");
-
-  const progress = document.createElementNS(SVG_NS, "circle");
-  progress.setAttribute("id", "shutter-ring-progress");
-  progress.setAttribute("class", "shutter-ring-progress");
-  progress.setAttribute("cx", "34");
-  progress.setAttribute("cy", "34");
-  progress.setAttribute("r", "28");
-
-  svg.append(track, progress);
-
-  const core = document.createElement("span");
-  core.className = "shutter-ring-core";
-  core.textContent = "АВТО";
-
-  btnShutter.replaceChildren(svg, core);
-  return progress;
+function svgEl(tag, attrs = {}) {
+  const node = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+  return node;
 }
 
 /**
- * Идемпотентно монтирует содержимое оверлея обратного отсчета 3-2-1.
- * @param {HTMLElement} countdownEl
- * @returns {{ countdownNum: HTMLElement, btnCancelRecord: HTMLButtonElement }}
+ * @template {keyof HTMLElementTagNameMap} K
+ * @param {K} tag
+ * @param {string} className
+ * @param {string} [id]
+ * @param {string} [text]
+ * @returns {HTMLElementTagNameMap[K]}
  */
-export function mountCountdownOverlay(countdownEl) {
-  let countdownNum = /** @type {HTMLElement | null} */ (
-    countdownEl.querySelector("#countdown-num")
-  );
-  let btnCancelRecord = /** @type {HTMLButtonElement | null} */ (
-    countdownEl.querySelector("#btn-cancel-record")
-  );
-  if (countdownNum && btnCancelRecord) {
-    return { countdownNum, btnCancelRecord };
-  }
+function makeEl(tag, className, id = "", text = "") {
+  const node = document.createElement(tag);
+  if (id) node.id = id;
+  if (className) node.className = className;
+  if (text) node.textContent = text;
+  return node;
+}
 
-  countdownNum = document.createElement("span");
-  countdownNum.id = "countdown-num";
-  countdownNum.className = "countdown-num";
-  countdownNum.textContent = "3";
+/**
+ * Монтирует полноэкранный видоискатель, виньетки, оверлей отсчёта и вспышку.
+ * @param {HTMLElement} root
+ */
+export function mountCameraViewport(root) {
+  const noticeEl = makeEl("div", "app-notice cam-floating-notice", "cam-notice");
+  noticeEl.setAttribute("role", "status");
+  noticeEl.setAttribute("aria-live", "polite");
+  noticeEl.hidden = true;
 
-  const sub = document.createElement("span");
-  sub.className = "countdown-sub";
-  sub.textContent = "Приготовьте позу...";
+  const viewportBox = makeEl("div", "viewport-box");
+  const video = makeEl("video", "is-mirrored", "webcam");
+  video.autoplay = true;
+  video.playsInline = true;
+  video.muted = true;
+  const overlayCanvas = makeEl("canvas", "is-mirrored", "overlay-canvas");
+  const vigTop = makeEl("div", "cam-vignette-top");
+  vigTop.setAttribute("aria-hidden", "true");
+  const vigBottom = makeEl("div", "cam-vignette-bottom");
+  vigBottom.setAttribute("aria-hidden", "true");
 
-  btnCancelRecord = document.createElement("button");
-  btnCancelRecord.id = "btn-cancel-record";
-  btnCancelRecord.className = "btn";
+  const countdownEl = makeEl("div", "countdown-overlay", "countdown-overlay");
+  const countdownNum = makeEl("span", "countdown-num", "countdown-num", "3");
+  const countdownSub = makeEl("span", "countdown-sub", "", "Приготовь позу...");
+  const btnCancelRecord = makeEl("button", "btn", "btn-cancel-record", "Отмена");
   btnCancelRecord.type = "button";
-  btnCancelRecord.textContent = "Отмена";
+  countdownEl.append(countdownNum, countdownSub, btnCancelRecord);
 
-  countdownEl.replaceChildren(countdownNum, sub, btnCancelRecord);
-  return { countdownNum, btnCancelRecord };
-}
+  const flashEl = makeEl("div", "shutter-flash", "shutter-flash");
+  viewportBox.append(video, overlayCanvas, vigTop, vigBottom, countdownEl, flashEl);
+  root.replaceChildren(noticeEl, viewportBox);
 
-/**
- * Идемпотентно монтирует карточку ошибки/повтора доступа к камере.
- * @param {HTMLElement} camFallback
- * @returns {{
- *   camErrTitle: HTMLElement,
- *   camErrText: HTMLElement,
- *   btnRetryCam: HTMLButtonElement,
- *   btnFallbackHub: HTMLButtonElement
- * }}
- */
-export function mountCameraFallback(camFallback) {
-  let camErrTitle = /** @type {HTMLElement | null} */ (
-    camFallback.querySelector("#camera-error-title")
-  );
-  let camErrText = /** @type {HTMLElement | null} */ (
-    camFallback.querySelector("#camera-error-msg")
-  );
-  let btnRetryCam = /** @type {HTMLButtonElement | null} */ (
-    camFallback.querySelector("#btn-retry-cam")
-  );
-  let btnFallbackHub = /** @type {HTMLButtonElement | null} */ (
-    camFallback.querySelector("#btn-fallback-hub")
-  );
-
-  if (camErrTitle && camErrText && btnRetryCam && btnFallbackHub) {
-    return { camErrTitle, camErrText, btnRetryCam, btnFallbackHub };
-  }
-
-  camErrTitle = document.createElement("strong");
-  camErrTitle.id = "camera-error-title";
-  camErrTitle.className = "cam-fallback-title";
-  camErrTitle.textContent = "Камера недоступна";
-
-  camErrText = document.createElement("span");
-  camErrText.id = "camera-error-msg";
-  camErrText.className = "cam-fallback-msg";
-  camErrText.textContent = "Камера не активна";
-
-  const actionsWrap = document.createElement("div");
-  actionsWrap.className = "cam-fallback-actions";
-
-  btnRetryCam = document.createElement("button");
-  btnRetryCam.id = "btn-retry-cam";
-  btnRetryCam.className = "btn btn-primary";
-  btnRetryCam.type = "button";
-  btnRetryCam.textContent = "Повторить доступ к камере";
-
-  btnFallbackHub = document.createElement("button");
-  btnFallbackHub.id = "btn-fallback-hub";
-  btnFallbackHub.className = "btn";
-  btnFallbackHub.type = "button";
-  btnFallbackHub.textContent = "Библиотека поз";
-
-  actionsWrap.append(btnRetryCam, btnFallbackHub);
-  camFallback.replaceChildren(camErrTitle, camErrText, actionsWrap);
-  return { camErrTitle, camErrText, btnRetryCam, btnFallbackHub };
-}
-
-/**
- * Создает рендерер плавающей миниатюры «Эталон» с защитой от гонок декодирования.
- * Ориентация миниатюры синхронизируется с живым оверлеем через mirrorRef и effectiveCameraMirror.
- * @param {HTMLCanvasElement} miniCanvas
- * @param {HTMLElement} miniNameEl
- * @returns {(state: import("../../core/types.js").AppState, effectiveCameraMirror?: boolean) => void}
- */
-export function createThumbnailRenderer(miniCanvas, miniNameEl) {
-  const miniCtx = /** @type {CanvasRenderingContext2D} */ (miniCanvas.getContext("2d"));
-  /** @type {import("../../core/types.js").PoseReference | null} */
-  let lastThumbRef = null;
-  /** @type {boolean | null} */
-  let lastThumbMirrored = null;
-  let thumbLoadSeq = 0;
-
-  return function renderThumbnail(state, effectiveCameraMirror = true) {
-    const ref = state.activeReference;
-    if (!ref) {
-      lastThumbRef = null;
-      lastThumbMirrored = null;
-      thumbLoadSeq += 1;
-      miniNameEl.textContent = "Нет эталона";
-      miniCtx.clearRect(0, 0, miniCanvas.width, miniCanvas.height);
-      return;
-    }
-
-    miniNameEl.textContent = ref.name;
-    const mirrorMini = shouldMirrorReferencePreview(
-      state.settings.mirrorRef,
-      effectiveCameraMirror
-    );
-    if (ref === lastThumbRef && mirrorMini === lastThumbMirrored) return;
-
-    lastThumbRef = ref;
-    lastThumbMirrored = mirrorMini;
-    const seq = ++thumbLoadSeq;
-
-    const img = new Image();
-    img.onload = () => {
-      if (seq !== thumbLoadSeq) return;
-      const { width: W, height: H } = miniCanvas;
-      miniCtx.clearRect(0, 0, W, H);
-      miniCtx.save();
-      if (mirrorMini) {
-        miniCtx.translate(W, 0);
-        miniCtx.scale(-1, 1);
-      }
-      miniCtx.drawImage(img, 0, 0, W, H);
-      miniCtx.restore();
-      const lms = mirrorMini ? getMirroredCopy(ref.landmarks) : ref.landmarks;
-      drawStaticSkeleton(miniCtx, W, H, lms);
-    };
-    img.onerror = () => {
-      if (seq !== thumbLoadSeq) return;
-      lastThumbRef = null;
-      miniCtx.clearRect(0, 0, miniCanvas.width, miniCanvas.height);
-    };
-    img.src = ref.imageDataUrl;
+  return {
+    noticeEl,
+    viewportBox,
+    video,
+    overlayCanvas,
+    countdownEl,
+    countdownNum,
+    btnCancelRecord,
+    flashEl
   };
 }
 
 /**
- * Заполняет `<select>` доступных камер с терминологией «Передняя / Задняя».
- * @param {HTMLSelectElement} camSelect
- * @param {MediaDeviceInfo[]} cams
- * @param {string} activeId
- * @param {string} activeFacingMode
+ * Монтирует компактную однострочную шапку `⊞ · ◯ % · [⏱|⚡|⚙]` и парящую подсказку.
  */
-export function renderCameraSelectOptions(camSelect, cams, activeId, activeFacingMode) {
-  if (cams.length === 0) {
-    const opt = document.createElement("option");
-    opt.value = "";
-    opt.textContent = "Камеры не найдены";
-    camSelect.replaceChildren(opt);
-    return;
-  }
+export function mountCameraHeader() {
+  const header = document.createElement("div");
+  header.className = "cam-top";
 
-  const opts = cams.map((cam, i) => {
-    const opt = document.createElement("option");
-    opt.value = cam.deviceId;
-    opt.textContent = formatCameraOptionLabel(cam, i, activeId, activeFacingMode);
-    opt.selected = cam.deviceId === activeId;
-    return opt;
+  const barRow = document.createElement("div");
+  barRow.className = "cam-bar-row";
+
+  const leftSlot = document.createElement("div");
+  leftSlot.className = "cam-left-slot cam-dimmable";
+  const btnHub = document.createElement("button");
+  btnHub.type = "button";
+  btnHub.id = "cam-btn-hub";
+  btnHub.className = "cam-catalog-btn clear-glass";
+  btnHub.setAttribute("aria-label", "Позы");
+  btnHub.title = "Позы";
+  btnHub.appendChild(createUiIcon("gridCatalog", 18, 1.9));
+  leftSlot.appendChild(btnHub);
+
+  const hudPill = document.createElement("div");
+  hudPill.id = "hud-pill";
+  hudPill.className = "hud-pill clear-glass is-hidden";
+  hudPill.setAttribute("aria-live", "polite");
+
+  const ringWrap = document.createElement("div");
+  ringWrap.className = "hud-ring";
+  const ringSvg = svgEl("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" });
+  const bgCircle = svgEl("circle", { class: "bg", cx: "12", cy: "12", r: "9.5" });
+  const fgCircle = svgEl("circle", {
+    id: "hud-ring-fg",
+    class: "fg",
+    cx: "12",
+    cy: "12",
+    r: "9.5",
+    transform: "rotate(-90 12 12)"
   });
-  camSelect.replaceChildren(...opts);
-  if (activeId) camSelect.value = activeId;
+  const tickGroup = svgEl("g", { id: "hud-tick", class: "hud-tick" });
+  const tickBg = svgEl("line", {
+    stroke: "#0E1014",
+    "stroke-width": "3.2",
+    "stroke-linecap": "round"
+  });
+  const tickFg = svgEl("line", {
+    stroke: "#FFFFFF",
+    "stroke-width": "1.6",
+    "stroke-linecap": "round"
+  });
+  tickGroup.append(tickBg, tickFg);
+  ringSvg.append(bgCircle, fgCircle, tickGroup);
+  ringWrap.appendChild(ringSvg);
+
+  const hudScore = document.createElement("span");
+  hudScore.id = "hud-score";
+  hudScore.className = "hud-pct tabnum";
+  hudPill.append(ringWrap, hudScore);
+
+  const rightCapsule = document.createElement("div");
+  rightCapsule.className = "cam-right-capsule clear-glass cam-dimmable";
+  rightCapsule.setAttribute("role", "toolbar");
+  rightCapsule.setAttribute("aria-label", "Параметры камеры");
+
+  const btnTimer = document.createElement("button");
+  btnTimer.type = "button";
+  btnTimer.id = "btn-cam-timer";
+  btnTimer.className = "cap-btn tabnum";
+  btnTimer.title = "Таймер";
+  const timerIc = document.createElement("span");
+  timerIc.className = "cap-ic";
+  timerIc.appendChild(createUiIcon("timer", 15, 1.9));
+  const timerLbl = document.createElement("span");
+  timerLbl.className = "cap-lbl";
+  btnTimer.append(timerIc, timerLbl);
+
+  const btnFlash = document.createElement("button");
+  btnFlash.type = "button";
+  btnFlash.id = "btn-cam-flash";
+  btnFlash.className = "cap-btn";
+  btnFlash.title = "Вспышка";
+  const flashIc = document.createElement("span");
+  flashIc.className = "cap-ic";
+  flashIc.appendChild(createUiIcon("flashOff", 15, 1.9));
+  const flashLbl = document.createElement("span");
+  flashLbl.className = "cap-lbl";
+  btnFlash.append(flashIc, flashLbl);
+
+  const btnSettings = document.createElement("button");
+  btnSettings.type = "button";
+  btnSettings.id = "btn-cam-settings";
+  btnSettings.className = "cap-btn is-steady";
+  btnSettings.setAttribute("aria-label", "Настройки");
+  btnSettings.title = "Настройки";
+  const setIc = document.createElement("span");
+  setIc.className = "cap-ic";
+  setIc.appendChild(createUiIcon("settings", 15, 1.9));
+  btnSettings.appendChild(setIc);
+
+  rightCapsule.append(btnTimer, btnFlash, btnSettings);
+  barRow.append(leftSlot, hudPill, rightCapsule);
+
+  const hintStack = document.createElement("div");
+  hintStack.className = "cam-hint-stack";
+  const hudHint = document.createElement("div");
+  hudHint.id = "hud-hint";
+  hudHint.className = "cam-hint is-hidden";
+  hudHint.setAttribute("aria-live", "polite");
+  const parkMuted = document.createElement("div");
+  parkMuted.id = "cam-park-muted";
+  parkMuted.className = "cam-park-muted";
+  parkMuted.textContent = "Парктроник выключен";
+  hintStack.append(hudHint, parkMuted);
+
+  header.append(barRow, hintStack);
+  return {
+    header,
+    btnHub,
+    hudPill,
+    fgCircle,
+    tickGroup,
+    tickBg,
+    tickFg,
+    hudScore,
+    btnTimer,
+    timerLbl,
+    btnFlash,
+    flashIc,
+    flashLbl,
+    btnSettings,
+    hudHint,
+    parkMuted
+  };
 }
 
 /**
- * Обновляет HUD совпадения позы и прогресс SVG-кольца автозатвора 800 ms.
+ * Монтирует нижнюю панель Камеры: морфинг-док + строка затвора [Передняя/Задняя · Затвор · Галерея].
+ * @param {HTMLElement} dockEl
+ */
+export function mountShutterRow(dockEl) {
+  const bottom = document.createElement("div");
+  bottom.className = "cam-bottom";
+
+  const shutterRow = document.createElement("div");
+  shutterRow.className = "shutter-row";
+
+  const btnSwitchCam = document.createElement("button");
+  btnSwitchCam.type = "button";
+  btnSwitchCam.id = "btn-switch-camera";
+  btnSwitchCam.className = "cam-switch clear-glass cam-dimmable";
+  btnSwitchCam.hidden = true;
+  btnSwitchCam.appendChild(createUiIcon("switchCam", 21, 1.9));
+
+  const btnShutter = document.createElement("button");
+  btnShutter.type = "button";
+  btnShutter.id = "btn-manual-shutter";
+  btnShutter.className = "shutter";
+  btnShutter.setAttribute("aria-label", "Сделать снимок");
+
+  const svg = svgEl("svg", { viewBox: "0 0 72 72", "aria-hidden": "true" });
+  const defs = svgEl("defs");
+  const grad = svgEl("linearGradient", {
+    id: "opalGrad",
+    x1: "0%",
+    y1: "0%",
+    x2: "100%",
+    y2: "100%"
+  });
+  for (const [offset, stopColor] of [
+    ["0%", "#C7D2FE"],
+    ["50%", "#FDE68A"],
+    ["100%", "#99F6E4"]
+  ]) {
+    grad.appendChild(svgEl("stop", { offset, "stop-color": stopColor }));
+  }
+  defs.appendChild(grad);
+  const track = svgEl("circle", { class: "track", cx: "36", cy: "36", r: "33" });
+  const ringProgress = svgEl("circle", {
+    id: "shutter-ring-progress",
+    class: "prog",
+    cx: "36",
+    cy: "36",
+    r: "33"
+  });
+  svg.append(defs, track, ringProgress);
+  const core = document.createElement("span");
+  core.className = "shutter-core";
+  btnShutter.append(svg, core);
+
+  const btnGallery = document.createElement("button");
+  btnGallery.type = "button";
+  btnGallery.id = "cam-btn-gallery";
+  btnGallery.className = "thumb-btn cam-dimmable";
+  btnGallery.setAttribute("aria-label", "Открыть галерею");
+  btnGallery.appendChild(createUiIcon("gallery", 18, 1.9));
+
+  shutterRow.append(btnSwitchCam, btnShutter, btnGallery);
+  bottom.append(dockEl, shutterRow);
+  return { bottom, btnSwitchCam, btnShutter, ringProgress, btnGallery };
+}
+
+/**
+ * Обновляет #hud-pill, парящую подсказку и кольцо автозатвора по 4 состояниям трекинга.
  * @param {{
+ *   hudPill: HTMLElement,
+ *   fgCircle: SVGCircleElement,
+ *   tickGroup: SVGGElement,
+ *   tickBg: SVGLineElement,
+ *   tickFg: SVGLineElement,
  *   hudScore: HTMLElement,
  *   hudHint: HTMLElement,
- *   holdBar: HTMLElement,
  *   ringProgress: SVGCircleElement,
  *   btnShutter: HTMLButtonElement
  * }} els
- * @param {number} score
- * @param {string} hint
- * @param {number} holdMs
- * @param {number} ringRadius
+ * @param {{
+ *   trackingState: import("../../core/types.js").CameraTrackingState,
+ *   score: number,
+ *   hint: string,
+ *   holdMs: number,
+ *   threshold: number,
+ *   captureMode: import("../../core/types.js").CaptureMode,
+ *   hasCameraError: boolean,
+ *   ringRadius: number
+ * }} p
  */
-export function updateShutterHud(els, score, hint, holdMs, ringRadius) {
-  els.hudScore.textContent = `${score}%`;
-  els.hudHint.textContent = hint;
-  const ring = computeShutterRingProgress(holdMs, AUTO_SHUTTER_HOLD_MS, ringRadius);
-  els.holdBar.style.width = `${ring.percent}%`;
+export function updateShutterAndHeaderHud(els, p) {
+  const showPill =
+    !p.hasCameraError && (p.trackingState === "in_frame" || p.trackingState === "locked");
+  const isLocked = p.trackingState === "locked";
+  const isAmberHint =
+    p.trackingState === "in_frame" && (isAlmostMatch(p.score, p.threshold) || Boolean(p.hint));
+
+  els.hudPill.hidden = p.trackingState === "free" || p.hasCameraError;
+  els.hudPill.classList.toggle("is-hidden", !showPill);
+  els.hudPill.classList.toggle("is-lock", showPill && isLocked);
+  els.hudPill.classList.toggle("is-hint", showPill && !isLocked && isAmberHint);
+
+  const ringColor = isLocked ? "#34D399" : isAmberHint ? "#F59E0B" : "#CBD5E1";
+  els.fgCircle.style.stroke = ringColor;
+  els.fgCircle.style.strokeDashoffset = computeHudRingOffset(p.score).toFixed(2);
+  els.tickGroup.classList.toggle("is-hidden", p.captureMode === "manual");
+  const coords = computeThresholdTickCoords(p.threshold);
+  for (const line of [els.tickBg, els.tickFg]) {
+    line.setAttribute("x1", coords.x1);
+    line.setAttribute("y1", coords.y1);
+    line.setAttribute("x2", coords.x2);
+    line.setAttribute("y2", coords.y2);
+  }
+
+  els.hudScore.textContent = showPill ? `${p.score}%` : "";
+  els.hudScore.style.color = isLocked ? "#34D399" : isAmberHint ? "#FCD34D" : "#F8FAFC";
+
+  const showHint = !p.hasCameraError && p.trackingState !== "free" && Boolean(p.hint);
+  els.hudHint.textContent = showHint ? p.hint : "";
+  els.hudHint.classList.toggle("is-hidden", !showHint);
+  els.hudHint.classList.toggle("is-lock", showHint && isLocked);
+  els.hudHint.classList.toggle("is-hint", showHint && !isLocked && isAmberHint);
+
+  const ring = computeShutterRingProgress(p.holdMs, AUTO_SHUTTER_HOLD_MS, p.ringRadius);
   els.ringProgress.style.strokeDashoffset = `${ring.dashOffset.toFixed(2)}`;
   els.btnShutter.classList.toggle("is-holding", ring.progress > 0.02);
+  els.btnShutter.classList.toggle("is-locking", isLocked && ring.progress > 0.02);
 }

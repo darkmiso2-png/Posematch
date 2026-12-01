@@ -86,7 +86,10 @@ const cameraView = createCameraScreen(screens.camera, {
   onManualShutter: () => camController?.takeManualShot(),
   onRecordPose: () => camController?.recordPose3Sec(),
   onCancelRecordPose: () => camController?.cancelRecordPose(),
-  onResetSmoothing: () => camController?.resetSmoothing()
+  onResetSmoothing: () => camController?.resetSmoothing(),
+  onDockOpenChange: (open) => {
+    appShell?.classList.toggle("has-morph-open", open);
+  }
 });
 
 if (bottomSheet) {
@@ -143,7 +146,11 @@ const routeToScreen = createScreenRouter(screens, {
   },
   onLeave: {
     hub: () => posesView.cleanup(),
-    camera: () => camController?.deactivate(),
+    camera: () => {
+      cameraView.cleanup();
+      appShell?.classList.remove("has-morph-open");
+      camController?.deactivate();
+    },
     gallery: () => galleryView.clearNotice()
   }
 });
@@ -158,8 +165,13 @@ function syncUI(state) {
   }
   mpText.textContent = state.runtime.mpMessage;
 
-  if (appShell && appShell.dataset.coating !== state.settings.coating) {
-    appShell.dataset.coating = state.settings.coating;
+  if (appShell) {
+    if (appShell.dataset.coating !== state.settings.coating) {
+      appShell.dataset.coating = state.settings.coating;
+    }
+    const isCamera = state.currentScreen === "camera";
+    appShell.classList.toggle("is-camera-screen", isCamera);
+    if (!isCamera) appShell.classList.remove("has-morph-open");
   }
   AudioFX.setEnabled(state.settings.audioFxEnabled);
   AudioFX.setSoundProfile(state.settings.soundProfile);

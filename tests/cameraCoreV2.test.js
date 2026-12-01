@@ -236,7 +236,7 @@ describe("cameraFrameProcessor free shooting & cameraController burst protection
 
     const processor = createCameraFrameProcessor(view);
     processor.processFrame(16, 1000, true, true);
-    expect(view.updateHud).toHaveBeenCalledWith(0, "", 0);
+    expect(view.updateHud).toHaveBeenCalledWith(0, "", 0, "free");
     expect(pingSpy).not.toHaveBeenCalled();
 
     const ok = await processor.takeShot(0, true, true);
