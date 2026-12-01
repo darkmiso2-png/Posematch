@@ -78,11 +78,12 @@ describe("calibrationLogic coordinates and drag/tap detection", () => {
     expect(findNearestJoint(skel, headX + 8, headY - 8, 360, 480, 26)).toBe(0);
     expect(findNearestJoint(skel, 5, 5, 360, 480, 10)).toBe(-1);
 
-    expect(moveJoint(skel, 0, 1.5, -0.2)).toBe(true);
-    expect(skel[0].x).toBe(0.99);
-    expect(skel[0].y).toBe(0.01);
-    expect(skel[0].visibility).toBe(1);
-    expect(moveJoint(skel, 999, 0.5, 0.5)).toBe(false);
+    const moved = moveJoint(skel, 0, 1.5, -0.2);
+    expect(moved).not.toBe(skel);
+    expect(moved[0].x).toBe(0.99);
+    expect(moved[0].y).toBe(0.01);
+    expect(moved[0].visibility).toBe(1);
+    expect(moveJoint(skel, 999, 0.5, 0.5)).toBe(skel);
   });
 
   it("separates drag threshold from double-tap detection", () => {
@@ -137,8 +138,7 @@ describe("calibrationLogic visibility, mirror, reset and validation", () => {
 
   it("resets landmarks to autoLandmarks including hidden joints", () => {
     const auto = createDefaultSkeleton();
-    const edited = createDefaultSkeleton();
-    moveJoint(edited, 0, 0.2, 0.8);
+    const edited = moveJoint(createDefaultSkeleton(), 0, 0.2, 0.8);
     toggleJointVisibility(edited, 11);
     toggleJointVisibility(edited, 24);
 

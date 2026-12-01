@@ -1,13 +1,10 @@
 import {
-  canvasToNormalized,
-  findNearestJoint,
-  isDragExceeded,
+  computeCalibrationCanvasSize,
   mirrorCalibrationLandmarks,
   moveJoint,
   resetCalibrationLandmarks,
   restoreAllJoints,
   setJointVisibility,
-  shouldTriggerDoubleTap,
   toggleJointVisibility,
   validateCalibrationSkeleton
 } from "../../core/calibrationLogic.js";
@@ -16,7 +13,7 @@ import { cancelCalibrationDraft, commitCalibrationDraft, getState } from "../../
 import { drawCalibrationCanvas } from "../overlayRenderer.js";
 import {
   bakeMirroredImageDataUrl,
-  getCanvasPointerPos,
+  bindCalibrationCanvasGestures,
   renderHiddenJointChips
 } from "./calibrationViewHelpers.js";
 import { createScreenNotice } from "../screenNotice.js";
@@ -50,33 +47,9 @@ export function createCalibrationScreen(root) {
   let activeDraftObj = null;
   let isMirrored = false;
 
-  /** @type {number | null} */
-  let activePointerId = null;
-  let pressedJointIdx = -1;
-  let pressStartPos = { x: 0, y: 0 };
-  let isDragging = false;
-  /** @type {import("../../core/calibrationLogic.js").TapRecord | null} */
-  let lastTap = null;
   const { show: showNotice, clear: clearNotice } = createScreenNotice(root, "calib", {
     defaultTone: "error"
   });
-
-  function resetPointerState() {
-    activePointerId = null;
-    pressedJointIdx = -1;
-    isDragging = false;
-    lastTap = null;
-  }
-
-  /** @param {number} pointerId */
-  function releasePointer(pointerId) {
-    if (canvas.hasPointerCapture(pointerId)) {
-      canvas.releasePointerCapture(pointerId);
-    }
-    activePointerId = null;
-    pressedJointIdx = -1;
-    isDragging = false;
-  }
 
   function draw() {
     const draft = getState().draftCalibration;
@@ -90,7 +63,7 @@ export function createCalibrationScreen(root) {
       canvas.width,
       canvas.height,
       draft.landmarks,
-      isDragging ? pressedJointIdx : -1,
+      gestures.getDraggedJointIndex(),
       isMirrored
     );
   }
@@ -106,85 +79,24 @@ export function createCalibrationScreen(root) {
     draw();
   }
 
-  canvas.addEventListener("pointerdown", (e) => {
-    if (activePointerId !== null) return;
-    if (e.pointerType === "mouse" && e.button !== 0) return;
-    const draft = getState().draftCalibration;
-    if (!draft) return;
-    const pos = getCanvasPointerPos(canvas, e);
-    const idx = findNearestJoint(draft.landmarks, pos.x, pos.y, canvas.width, canvas.height);
-    if (idx < 0) {
-      lastTap = null;
-      return;
-    }
-    activePointerId = e.pointerId;
-    pressedJointIdx = idx;
-    pressStartPos = pos;
-    isDragging = false;
-    try {
-      canvas.setPointerCapture(e.pointerId);
-    } catch {
-      // Игнорируем отказ capture на некоторых мобильных браузерах
-    }
-    draw();
-  });
-
-  canvas.addEventListener("pointermove", (e) => {
-    if (e.pointerId !== activePointerId || pressedJointIdx < 0) return;
-    const draft = getState().draftCalibration;
-    if (!draft) return;
-    const pos = getCanvasPointerPos(canvas, e);
-    if (!isDragging && isDragExceeded(pressStartPos, pos)) {
-      isDragging = true;
-      lastTap = null;
+  const gestures = bindCalibrationCanvasGestures(canvas, {
+    getLandmarks: () => getState().draftCalibration?.landmarks || null,
+    onDragStart: (jointIdx) => {
       clearNotice();
-      infoLabel.textContent = `Перемещение: ${JOINT_NAMES[pressedJointIdx] || "Сустав"}`;
-    }
-    if (isDragging) {
-      const norm = canvasToNormalized(pos.x, pos.y, canvas.width, canvas.height);
-      moveJoint(draft.landmarks, pressedJointIdx, norm.x, norm.y);
+      infoLabel.textContent = `Перемещение: ${JOINT_NAMES[jointIdx] || "Сустав"}`;
+    },
+    onDragMove: (jointIdx, normX, normY) => {
+      const draft = getState().draftCalibration;
+      if (!draft) return;
+      draft.landmarks = moveJoint(draft.landmarks, jointIdx, normX, normY);
       draw();
-    }
-  });
-
-  canvas.addEventListener("pointerup", (e) => {
-    if (e.pointerId !== activePointerId) return;
-    const pos = getCanvasPointerPos(canvas, e);
-    const releasedIdx = pressedJointIdx;
-    const wasDragging = isDragging;
-    releasePointer(e.pointerId);
-
-    if (!wasDragging && releasedIdx >= 0) {
-      const nextTap = { idx: releasedIdx, x: pos.x, y: pos.y, time: performance.now() };
-      if (shouldTriggerDoubleTap(lastTap, nextTap)) {
-        lastTap = null;
-        toggleJoint(releasedIdx);
-      } else {
-        lastTap = nextTap;
-        infoLabel.textContent = `${JOINT_NAMES[releasedIdx] || "Сустав"} (2×тап или ПКМ — выкл.)`;
-        draw();
-      }
-      return;
-    }
-    draw();
-  });
-
-  canvas.addEventListener("pointercancel", (e) => {
-    if (e.pointerId !== activePointerId) return;
-    releasePointer(e.pointerId);
-    draw();
-  });
-
-  canvas.addEventListener("contextmenu", (e) => {
-    e.preventDefault();
-    const draft = getState().draftCalibration;
-    if (!draft) return;
-    const pos = getCanvasPointerPos(canvas, e);
-    const idx = findNearestJoint(draft.landmarks, pos.x, pos.y, canvas.width, canvas.height);
-    if (idx >= 0) {
-      lastTap = null;
-      toggleJoint(idx);
-    }
+    },
+    onSingleTap: (jointIdx) => {
+      infoLabel.textContent = `${JOINT_NAMES[jointIdx] || "Сустав"} (2×тап или ПКМ — выкл.)`;
+      draw();
+    },
+    onToggleJoint: toggleJoint,
+    onRedraw: draw
   });
 
   hiddenChipsEl.addEventListener("click", (e) => {
@@ -233,7 +145,7 @@ export function createCalibrationScreen(root) {
   });
 
   cancelBtn.addEventListener("click", () => {
-    resetPointerState();
+    gestures.reset();
     clearNotice();
     cancelCalibrationDraft();
   });
@@ -272,7 +184,7 @@ export function createCalibrationScreen(root) {
       return;
     }
 
-    resetPointerState();
+    gestures.reset();
     isMirrored = false;
     clearNotice();
   });
@@ -287,7 +199,7 @@ export function createCalibrationScreen(root) {
       isMirrored = false;
       nameInput.value = draft.name || "";
       clearNotice();
-      resetPointerState();
+      gestures.reset();
       infoLabel.textContent = "Перетащите сустав или 2×тап (ПКМ) для вкл/выкл";
     }
 
@@ -303,11 +215,9 @@ export function createCalibrationScreen(root) {
       img.onload = () => {
         if (seq !== imageLoadSeq) return;
         loadedImg = img;
-        const nw = img.naturalWidth || 360;
-        const nh = img.naturalHeight || 480;
-        const scale = Math.min(1, 360 / nw, 460 / nh);
-        canvas.width = Math.round(nw * scale);
-        canvas.height = Math.round(nh * scale);
+        const size = computeCalibrationCanvasSize(img.naturalWidth, img.naturalHeight);
+        canvas.width = size.width;
+        canvas.height = size.height;
         draw();
       };
       img.onerror = () => {

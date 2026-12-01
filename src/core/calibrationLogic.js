@@ -32,12 +32,39 @@ const EDITABLE_SET = new Set(EDITABLE_JOINTS);
  * @returns {{ x: number, y: number }}
  */
 export function canvasToNormalized(px, py, width, height) {
-  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
+  if (
+    !Number.isFinite(px) ||
+    !Number.isFinite(py) ||
+    !Number.isFinite(width) ||
+    !Number.isFinite(height) ||
+    width <= 0 ||
+    height <= 0
+  ) {
     return { x: 0.5, y: 0.5 };
   }
   return {
     x: clamp(px / width, 0.01, 0.99),
     y: clamp(py / height, 0.01, 0.99)
+  };
+}
+
+/**
+ * Рассчитывает размеры буфера холста калибровки с сохранением пропорций (без апскейла > 1).
+ * @param {number} naturalWidth
+ * @param {number} naturalHeight
+ * @param {number} [maxW]
+ * @param {number} [maxH]
+ * @returns {{ width: number, height: number }}
+ */
+export function computeCalibrationCanvasSize(naturalWidth, naturalHeight, maxW = 360, maxH = 460) {
+  const nw = Number.isFinite(naturalWidth) && naturalWidth > 0 ? naturalWidth : 360;
+  const nh = Number.isFinite(naturalHeight) && naturalHeight > 0 ? naturalHeight : 480;
+  const mw = Number.isFinite(maxW) && maxW > 0 ? maxW : 360;
+  const mh = Number.isFinite(maxH) && maxH > 0 ? maxH : 460;
+  const scale = Math.min(1, mw / nw, mh / nh);
+  return {
+    width: Math.max(1, Math.round(nw * scale)),
+    height: Math.max(1, Math.round(nh * scale))
   };
 }
 
@@ -59,12 +86,24 @@ export function findNearestJoint(
   height,
   hitRadius = CALIBRATION_HIT_RADIUS_PX
 ) {
-  if (!Array.isArray(landmarks) || width <= 0 || height <= 0) return -1;
+  if (
+    !Array.isArray(landmarks) ||
+    !Number.isFinite(px) ||
+    !Number.isFinite(py) ||
+    !Number.isFinite(width) ||
+    !Number.isFinite(height) ||
+    !Number.isFinite(hitRadius) ||
+    width <= 0 ||
+    height <= 0 ||
+    hitRadius < 0
+  ) {
+    return -1;
+  }
   let bestIdx = -1;
   let bestDist = hitRadius;
   for (const idx of EDITABLE_JOINTS) {
     const p = landmarks[idx];
-    if (!p) continue;
+    if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)) continue;
     const dist = Math.hypot(p.x * width - px, p.y * height - py);
     if (dist <= bestDist) {
       bestDist = dist;
@@ -75,19 +114,25 @@ export function findNearestJoint(
 }
 
 /**
- * Перемещение редактируемого сустава с ограничением координат и активацией.
+ * Иммутабельно перемещает редактируемый сустав с ограничением координат и активацией.
  * @param {import("./types.js").JointPoint[]} landmarks
  * @param {number} idx
  * @param {number} normX
  * @param {number} normY
- * @returns {boolean}
+ * @returns {import("./types.js").JointPoint[]}
  */
 export function moveJoint(landmarks, idx, normX, normY) {
-  if (!EDITABLE_SET.has(idx) || !landmarks[idx]) return false;
-  landmarks[idx].x = clamp(normX, 0.01, 0.99);
-  landmarks[idx].y = clamp(normY, 0.01, 0.99);
-  landmarks[idx].visibility = 1;
-  return true;
+  if (!Array.isArray(landmarks) || !EDITABLE_SET.has(idx) || !landmarks[idx]) {
+    return landmarks;
+  }
+  if (!Number.isFinite(normX) || !Number.isFinite(normY)) {
+    return landmarks;
+  }
+  const next = cloneLandmarks(landmarks);
+  next[idx].x = clamp(normX, 0.01, 0.99);
+  next[idx].y = clamp(normY, 0.01, 0.99);
+  next[idx].visibility = 1;
+  return next;
 }
 
 /**

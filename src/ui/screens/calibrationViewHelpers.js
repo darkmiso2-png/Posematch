@@ -1,4 +1,20 @@
-import { getHiddenJoints } from "../../core/calibrationLogic.js";
+import {
+  canvasToNormalized,
+  findNearestJoint,
+  getHiddenJoints,
+  isDragExceeded,
+  shouldTriggerDoubleTap
+} from "../../core/calibrationLogic.js";
+
+/**
+ * @typedef {Object} CalibrationGestureCallbacks
+ * @property {() => import("../../core/types.js").JointPoint[] | null} getLandmarks
+ * @property {(jointIdx: number) => void} onDragStart
+ * @property {(jointIdx: number, normX: number, normY: number) => void} onDragMove
+ * @property {(jointIdx: number) => void} onSingleTap
+ * @property {(jointIdx: number) => void} onToggleJoint
+ * @property {() => void} onRedraw
+ */
 
 /**
  * Однократно запекает отзеркаленное изображение эталона в JPEG Data URL.
@@ -27,7 +43,7 @@ export function bakeMirroredImageDataUrl(img, fallbackW, fallbackH) {
  * @param {{ clientX: number, clientY: number }} e
  * @returns {{ x: number, y: number }}
  */
-export function getCanvasPointerPos(canvas, e) {
+function getCanvasPointerPos(canvas, e) {
   const r = canvas.getBoundingClientRect();
   if (!r.width || !r.height || !canvas.width || !canvas.height) {
     return { x: 0, y: 0 };
@@ -69,4 +85,120 @@ export function renderHiddenJointChips(chipsContainer, countEl, restoreAllBtn, l
     chip.title = `Вернуть точку: ${item.name}`;
     chipsContainer.appendChild(chip);
   }
+}
+
+/**
+ * Подключает Pointer Events и ПКМ для перетаскивания и вкл/выкл суставов на холсте калибровки.
+ * @param {HTMLCanvasElement} canvas
+ * @param {CalibrationGestureCallbacks} callbacks
+ * @returns {{ reset: () => void, getDraggedJointIndex: () => number }}
+ */
+export function bindCalibrationCanvasGestures(canvas, callbacks) {
+  /** @type {number | null} */
+  let activePointerId = null;
+  let pressedJointIdx = -1;
+  let pressStartPos = { x: 0, y: 0 };
+  let isDragging = false;
+  /** @type {import("../../core/calibrationLogic.js").TapRecord | null} */
+  let lastTap = null;
+
+  function reset() {
+    activePointerId = null;
+    pressedJointIdx = -1;
+    isDragging = false;
+    lastTap = null;
+  }
+
+  /** @param {number} pointerId */
+  function releasePointer(pointerId) {
+    if (canvas.hasPointerCapture(pointerId)) {
+      canvas.releasePointerCapture(pointerId);
+    }
+    activePointerId = null;
+    pressedJointIdx = -1;
+    isDragging = false;
+  }
+
+  canvas.addEventListener("pointerdown", (e) => {
+    if (activePointerId !== null) return;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    const landmarks = callbacks.getLandmarks();
+    if (!landmarks) return;
+    const pos = getCanvasPointerPos(canvas, e);
+    const idx = findNearestJoint(landmarks, pos.x, pos.y, canvas.width, canvas.height);
+    if (idx < 0) {
+      lastTap = null;
+      return;
+    }
+    activePointerId = e.pointerId;
+    pressedJointIdx = idx;
+    pressStartPos = pos;
+    isDragging = false;
+    try {
+      canvas.setPointerCapture(e.pointerId);
+    } catch {
+      // Игнорируем отказ capture на некоторых мобильных браузерах
+    }
+    callbacks.onRedraw();
+  });
+
+  canvas.addEventListener("pointermove", (e) => {
+    if (e.pointerId !== activePointerId || pressedJointIdx < 0) return;
+    const landmarks = callbacks.getLandmarks();
+    if (!landmarks) return;
+    const pos = getCanvasPointerPos(canvas, e);
+    if (!isDragging && isDragExceeded(pressStartPos, pos)) {
+      isDragging = true;
+      lastTap = null;
+      callbacks.onDragStart(pressedJointIdx);
+    }
+    if (isDragging) {
+      const norm = canvasToNormalized(pos.x, pos.y, canvas.width, canvas.height);
+      callbacks.onDragMove(pressedJointIdx, norm.x, norm.y);
+    }
+  });
+
+  canvas.addEventListener("pointerup", (e) => {
+    if (e.pointerId !== activePointerId) return;
+    const pos = getCanvasPointerPos(canvas, e);
+    const releasedIdx = pressedJointIdx;
+    const wasDragging = isDragging;
+    releasePointer(e.pointerId);
+
+    if (!wasDragging && releasedIdx >= 0) {
+      const nextTap = { idx: releasedIdx, x: pos.x, y: pos.y, time: performance.now() };
+      if (shouldTriggerDoubleTap(lastTap, nextTap)) {
+        lastTap = null;
+        callbacks.onToggleJoint(releasedIdx);
+      } else {
+        lastTap = nextTap;
+        callbacks.onSingleTap(releasedIdx);
+      }
+      return;
+    }
+    callbacks.onRedraw();
+  });
+
+  canvas.addEventListener("pointercancel", (e) => {
+    if (e.pointerId !== activePointerId) return;
+    releasePointer(e.pointerId);
+    callbacks.onRedraw();
+  });
+
+  canvas.addEventListener("contextmenu", (e) => {
+    e.preventDefault();
+    const landmarks = callbacks.getLandmarks();
+    if (!landmarks) return;
+    const pos = getCanvasPointerPos(canvas, e);
+    const idx = findNearestJoint(landmarks, pos.x, pos.y, canvas.width, canvas.height);
+    if (idx >= 0) {
+      lastTap = null;
+      callbacks.onToggleJoint(idx);
+    }
+  });
+
+  return {
+    reset,
+    getDraggedJointIndex: () => (isDragging ? pressedJointIdx : -1)
+  };
 }
