@@ -80,7 +80,8 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
       AudioFX.shutter(fromGesture);
       cameraView.triggerFlash();
 
-      addCapturedShot({
+      /** @type {import("../core/types.js").CapturedShot} */
+      const shot = {
         id: `shot-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         referenceId: activeRef ? activeRef.id : "",
         referenceName: activeRef ? activeRef.name : "Свободный кадр",
@@ -94,7 +95,9 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
         userLandmarks: capturedUserLms,
         refLandmarks: refLms,
         createdAt: Date.now()
-      });
+      };
+      addCapturedShot(shot);
+      cameraView.onShotCaptured?.(shot, getState().shots);
       return true;
     } catch (err) {
       console.warn("Failed to capture video frame:", err);

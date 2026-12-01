@@ -53,7 +53,10 @@ let camController = null;
 let bottomSheet = null;
 
 const toast = toastEl
-  ? createToastController(toastEl, { isBlocked: () => Boolean(bottomSheet?.isOpen()) })
+  ? createToastController(toastEl, {
+      isBlocked: () => Boolean(bottomSheet?.isOpen()),
+      onVisibilityChange: (visible) => cameraView?.setSeriesToastHidden?.(visible)
+    })
   : null;
 
 bottomSheet = sheetEl
@@ -89,7 +92,8 @@ const cameraView = createCameraScreen(screens.camera, {
   onResetSmoothing: () => camController?.resetSmoothing(),
   onDockOpenChange: (open) => {
     appShell?.classList.toggle("has-morph-open", open);
-  }
+  },
+  onSeriesPoseStep: () => camController?.onSeriesPoseStep()
 });
 
 if (bottomSheet) {
@@ -102,7 +106,10 @@ if (bottomSheet) {
   });
 }
 
-camController = createCameraController(cameraView);
+camController = createCameraController(cameraView, {
+  onShotSaved: (info) => toast?.showCaptureToast(info),
+  onCancelToasts: () => toast?.dismiss()
+});
 const posesView = createPosesScreen(screens.hub, {
   onOpenUploadPhoto: () => bottomSheet?.open("uploadPhoto"),
   onOpenPoseOptions: (poseId) => bottomSheet?.open("poseOptions", { poseId })

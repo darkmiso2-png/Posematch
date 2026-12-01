@@ -17,7 +17,9 @@ import { createCameraStreamActions } from "./cameraStreamActions.js";
  * @param {{
  *   listDevices?: typeof listVideoDevices,
  *   startStream?: typeof startCameraStream,
- *   stopStream?: typeof stopCameraStream
+ *   stopStream?: typeof stopCameraStream,
+ *   onShotSaved?: (info: { mode: import("../core/types.js").CaptureMode, score: number, burstCount?: number }) => void,
+ *   onCancelToasts?: () => void
  * }} [deps]
  */
 export function createCameraController(cameraView, deps = {}) {
@@ -35,12 +37,14 @@ export function createCameraController(cameraView, deps = {}) {
   let burstTimers = [];
 
   function cancelBurst() {
+    const hadBurst = isBursting || burstTimers.length > 0;
     burstToken += 1;
     isBursting = false;
     while (burstTimers.length > 0) {
       const id = burstTimers.pop();
       if (id !== undefined) clearTimeout(id);
     }
+    if (hadBurst) deps.onCancelToasts?.();
   }
 
   const frameProcessor = createCameraFrameProcessor(cameraView, {
@@ -92,8 +96,11 @@ export function createCameraController(cameraView, deps = {}) {
 
     if (st.settings.captureMode !== "burst") {
       const saved = await frameProcessor.takeShot(score, mirrorCamera, fromGesture);
-      if (saved && st.activeReference) {
-        cameraView.updateHud(score, "Снимок сохранён!", 0);
+      if (saved) {
+        if (st.activeReference) {
+          cameraView.updateHud(score, "Снимок сохранён!", 0);
+        }
+        deps.onShotSaved?.({ mode: st.settings.captureMode, score });
       }
       return saved;
     }
@@ -126,6 +133,11 @@ export function createCameraController(cameraView, deps = {}) {
             if (cur.activeReference) {
               cameraView.updateHud(currentScore, "Снимок сохранён!", 0);
             }
+            deps.onShotSaved?.({
+              mode: "burst",
+              score: currentScore,
+              burstCount: BURST_SHOT_COUNT
+            });
           }
         });
       }, BURST_INTERVAL_MS * i);
@@ -204,8 +216,20 @@ export function createCameraController(cameraView, deps = {}) {
     stopStream(cameraView.video);
     frameProcessor.resetForSession();
     frameProcessor.clearOverlay();
+    deps.onCancelToasts?.();
     cameraView.updateHud(0, "Камера на паузе", 0);
     resetCameraRuntime();
+  }
+
+  function onSeriesPoseStep() {
+    cancelBurst();
+    const st = getState();
+    st.runtime.holdMs = 0;
+    st.runtime.shutterCooldownMs = 0;
+    frameProcessor.resetSmoothing();
+    frameProcessor.clearDetectionState();
+    const nextHint = st.activeReference ? POSE_HINT_DICTIONARY.enter_frame.text : "";
+    cameraView.updateHud(0, nextHint, 0, st.activeReference ? "waiting" : "free");
   }
 
   async function takeManualShot() {
@@ -221,6 +245,7 @@ export function createCameraController(cameraView, deps = {}) {
     selectCamera: streamActions.selectCamera,
     switchCamera: streamActions.switchCamera,
     takeManualShot,
+    onSeriesPoseStep,
     recordPose3Sec: () => recorder.request(),
     cancelRecordPose: () => recorder.cancel(),
     resetSmoothing: frameProcessor.resetSmoothing

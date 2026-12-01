@@ -1,0 +1,144 @@
+import { resolveCameraMirrorState } from "../../core/cameraMirrorLogic.js";
+import { getSwitchCameraCopy } from "../../core/cameraSwitchLogic.js";
+import { AudioFX } from "../../services/audioFx.js";
+import { Haptics } from "../../services/hapticsService.js";
+import { getState, updateSettings } from "../../state/store.js";
+import { createUiIcon } from "../uiIcons.js";
+
+/** @type {readonly import("../../core/types.js").TimerSeconds[]} */
+const TIMER_CYCLE = [0, 3, 5, 10];
+/** @type {readonly ("off" | "auto" | "on")[]} */
+const FLASH_CYCLE = ["off", "auto", "on"];
+
+/**
+ * Хелпер синхронизации капсул шапки (таймер, вспышка), зеркала и переключения камеры.
+ * @param {{
+ *   header: ReturnType<import("./cameraViewHelpers.js").mountCameraHeader>,
+ *   bottom: ReturnType<import("./cameraViewHelpers.js").mountShutterRow>,
+ *   viewport: ReturnType<import("./cameraViewHelpers.js").mountCameraViewport>
+ * }} els
+ */
+export function createCameraTopControls(els) {
+  const { header, bottom, viewport } = els;
+  /** @type {"off" | "auto" | "on"} */
+  let flashMode = "off";
+  /** @type {"off" | "auto" | "on" | null} */
+  let renderedFlashMode = null;
+  let canSwitchCamera = false;
+  let isSwitchingCamera = false;
+  /** @type {"user" | "environment" | ""} */
+  let activeFacingMode = "";
+  let activeDeviceLabel = "";
+
+  /** @param {boolean} mirrored */
+  function setCameraMirrored(mirrored) {
+    viewport.video.classList.toggle("is-mirrored", mirrored);
+    viewport.overlayCanvas.classList.toggle("is-mirrored", mirrored);
+  }
+
+  /** @param {import("../../core/types.js").AppState} [state] */
+  function syncMirrorControl(state = getState()) {
+    const mirrorState = resolveCameraMirrorState({
+      facingMode: activeFacingMode,
+      deviceId: state.settings.activeDeviceId,
+      deviceLabel: activeDeviceLabel,
+      mirrorFrontCamera: state.settings.mirrorFrontCamera
+    });
+    setCameraMirrored(mirrorState.effectiveMirror);
+  }
+
+  function syncSwitchControl() {
+    const r = getState().runtime;
+    const copy = getSwitchCameraCopy(activeFacingMode, canSwitchCamera, isSwitchingCamera);
+    bottom.btnSwitchCam.hidden = !canSwitchCamera;
+    bottom.btnSwitchCam.disabled = !canSwitchCamera || isSwitchingCamera || r.isRecordingPose;
+    bottom.btnSwitchCam.classList.toggle("is-spin", isSwitchingCamera);
+    bottom.btnSwitchCam.setAttribute("aria-label", copy.ariaLabel);
+    bottom.btnSwitchCam.title = copy.title;
+  }
+
+  /** @param {import("../../core/types.js").TimerSeconds} timerSec */
+  function syncTimerCapsule(timerSec) {
+    header.btnTimer.classList.toggle("is-on", timerSec > 0);
+    header.btnTimer.classList.toggle("has-lbl", timerSec > 0);
+    header.timerLbl.textContent = timerSec > 0 ? `${timerSec}с` : "";
+    header.btnTimer.setAttribute(
+      "aria-label",
+      timerSec > 0 ? `Таймер ${timerSec}с` : "Таймер выкл"
+    );
+  }
+
+  function syncFlashCapsule() {
+    header.btnFlash.classList.toggle("is-on", flashMode === "auto");
+    header.btnFlash.classList.toggle("has-lbl", flashMode === "auto");
+    header.btnFlash.classList.toggle("is-flash-on", flashMode === "on");
+    header.flashLbl.textContent = flashMode === "auto" ? "А" : "";
+    if (renderedFlashMode !== flashMode) {
+      renderedFlashMode = flashMode;
+      header.flashIc.replaceChildren(
+        createUiIcon(flashMode === "off" ? "flashOff" : "flash", 15, 1.9)
+      );
+    }
+    const label = flashMode === "off" ? "выкл" : flashMode === "auto" ? "авто" : "вкл";
+    header.btnFlash.setAttribute("aria-label", `Вспышка: ${label}`);
+  }
+
+  function cycleTimer() {
+    AudioFX.playTick();
+    Haptics.tick();
+    const cur = getState().settings.timer;
+    const idx = TIMER_CYCLE.indexOf(cur);
+    updateSettings({ timer: TIMER_CYCLE[(idx + 1) % TIMER_CYCLE.length] });
+  }
+
+  function cycleFlash() {
+    AudioFX.playTick();
+    Haptics.tick();
+    const idx = FLASH_CYCLE.indexOf(flashMode);
+    flashMode = FLASH_CYCLE[(idx + 1) % FLASH_CYCLE.length];
+    syncFlashCapsule();
+  }
+
+  /**
+   * @param {MediaDeviceInfo[]} cams
+   * @param {string} activeId
+   * @param {string} [facingMode]
+   */
+  function setCameraList(cams, activeId, facingMode = "") {
+    canSwitchCamera = cams.length >= 2;
+    if (facingMode === "user" || facingMode === "environment" || facingMode === "") {
+      activeFacingMode = facingMode;
+    }
+    activeDeviceLabel = cams.find((c) => c.deviceId === activeId)?.label || "";
+    syncSwitchControl();
+    syncMirrorControl();
+  }
+
+  /** @param {{ canSwitch?: boolean, currentFacing?: string, isSwitching: boolean }} next */
+  function setCameraSwitchState(next) {
+    if (typeof next.canSwitch === "boolean") canSwitchCamera = next.canSwitch;
+    if (
+      next.currentFacing === "user" ||
+      next.currentFacing === "environment" ||
+      next.currentFacing === ""
+    ) {
+      activeFacingMode = next.currentFacing;
+    }
+    isSwitchingCamera = next.isSwitching;
+    viewport.viewportBox.classList.toggle("is-switching-camera", isSwitchingCamera);
+    syncSwitchControl();
+    syncMirrorControl();
+  }
+
+  return {
+    setCameraMirrored,
+    syncMirrorControl,
+    syncSwitchControl,
+    syncTimerCapsule,
+    syncFlashCapsule,
+    cycleTimer,
+    cycleFlash,
+    setCameraList,
+    setCameraSwitchState
+  };
+}

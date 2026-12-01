@@ -1,17 +1,15 @@
-import { resolveCameraMirrorState } from "../../core/cameraMirrorLogic.js";
-import { getSwitchCameraCopy } from "../../core/cameraSwitchLogic.js";
 import { resolveCameraTrackingState } from "../../core/poseHints.js";
-import { AudioFX } from "../../services/audioFx.js";
 import {
   ensureAudioContext,
   setSpeechUnavailableHandler
 } from "../../services/audioVoiceService.js";
-import { Haptics } from "../../services/hapticsService.js";
-import { getState, navigateTo, updateSettings } from "../../state/store.js";
+import { getState, navigateTo } from "../../state/store.js";
 import { createScreenNotice } from "../screenNotice.js";
-import { createUiIcon } from "../uiIcons.js";
+import { createCameraCaptureFx } from "./cameraCaptureFx.js";
 import { mountCameraDeniedOverlay } from "./cameraDeniedOverlay.js";
 import { createCameraDock } from "./cameraDock.js";
+import { createCameraSeriesBar } from "./cameraSeriesBar.js";
+import { createCameraTopControls } from "./cameraTopControls.js";
 import {
   mountCameraHeader,
   mountCameraViewport,
@@ -20,10 +18,6 @@ import {
 } from "./cameraViewHelpers.js";
 
 const SHUTTER_RING_RADIUS = 33;
-/** @type {readonly import("../../core/types.js").TimerSeconds[]} */
-const TIMER_CYCLE = [0, 3, 5, 10];
-/** @type {readonly ("off" | "auto" | "on")[]} */
-const FLASH_CYCLE = ["off", "auto", "on"];
 
 /**
  * Экран 3: Полноэкранная Камера v1.2, компактная шапка `⊞ · ◯ % · [⏱|⚡|⚙]`,
@@ -37,7 +31,8 @@ const FLASH_CYCLE = ["off", "auto", "on"];
  *   onRecordPose?: () => void,
  *   onCancelRecordPose: () => void,
  *   onResetSmoothing?: () => void,
- *   onDockOpenChange?: (open: boolean) => void
+ *   onDockOpenChange?: (open: boolean) => void,
+ *   onSeriesPoseStep?: (index: number, dir: 1 | -1) => void
  * }} actions
  */
 export function createCameraScreen(root, actions) {
@@ -46,30 +41,44 @@ export function createCameraScreen(root, actions) {
     defaultTone: "info"
   });
   const header = mountCameraHeader();
+  let resetFocusMode = () => {};
   const dock = createCameraDock({
-    onOpenChange: (open) => actions.onDockOpenChange?.(open)
+    onOpenChange: (open) => {
+      if (open) resetFocusMode();
+      actions.onDockOpenChange?.(open);
+    }
   });
   const bottom = mountShutterRow(dock.el);
   const denied = mountCameraDeniedOverlay();
   viewport.viewportBox.append(header.header, denied.overlay, bottom.bottom);
+  const seriesBar = createCameraSeriesBar({
+    viewportBox: viewport.viewportBox,
+    bottomEl: bottom.bottom,
+    dockEl: dock.el,
+    isDockOpen: () => dock.isOpen(),
+    onInteraction: () => resetFocusMode(),
+    onStepPose: (idx, dir) => actions.onSeriesPoseStep?.(idx, dir)
+  });
+  const captureFx = createCameraCaptureFx({
+    screenRoot: root,
+    viewportBox: viewport.viewportBox,
+    btnShutter: bottom.btnShutter,
+    ringProgress: bottom.ringProgress,
+    btnGallery: bottom.btnGallery,
+    isDockOpen: () => dock.isOpen()
+  });
+  resetFocusMode = () => captureFx.setFocusMode(false);
 
   /** @type {import("../../core/cameraHudLogic.js").CameraErrorInfo | null} */
   let cameraErrorInfo = null;
-  let canSwitchCamera = false;
-  let isSwitchingCamera = false;
-  /** @type {"user" | "environment" | ""} */
-  let activeFacingMode = "";
-  let activeDeviceLabel = "";
-  /** @type {"off" | "auto" | "on"} */
-  let flashMode = "off";
-  /** @type {"off" | "auto" | "on" | null} */
-  let renderedFlashMode = null;
   let missingRuVoiceNotified = false;
   let lastHudScore = 0;
   let lastHudHint = "";
   let lastHoldMs = 0;
   /** @type {import("../../core/types.js").CameraTrackingState} */
   let lastTrackingState = getState().activeReference ? "waiting" : "free";
+
+  const topControls = createCameraTopControls({ header, bottom, viewport });
 
   function notifyMissingRuVoice() {
     if (missingRuVoiceNotified) return;
@@ -84,62 +93,10 @@ export function createCameraScreen(root, actions) {
     if (getState().settings.voice) notifyMissingRuVoice();
   });
 
-  function syncSwitchControl() {
-    const r = getState().runtime;
-    const copy = getSwitchCameraCopy(activeFacingMode, canSwitchCamera, isSwitchingCamera);
-    bottom.btnSwitchCam.hidden = !canSwitchCamera;
-    bottom.btnSwitchCam.disabled = !canSwitchCamera || isSwitchingCamera || r.isRecordingPose;
-    bottom.btnSwitchCam.classList.toggle("is-spin", isSwitchingCamera);
-    bottom.btnSwitchCam.setAttribute("aria-label", copy.ariaLabel);
-    bottom.btnSwitchCam.title = copy.title;
-  }
-
-  /** @param {boolean} mirrored */
-  function setCameraMirrored(mirrored) {
-    viewport.video.classList.toggle("is-mirrored", mirrored);
-    viewport.overlayCanvas.classList.toggle("is-mirrored", mirrored);
-  }
-
-  /** @param {import("../../core/types.js").AppState} [state] */
-  function syncMirrorControl(state = getState()) {
-    const mirrorState = resolveCameraMirrorState({
-      facingMode: activeFacingMode,
-      deviceId: state.settings.activeDeviceId,
-      deviceLabel: activeDeviceLabel,
-      mirrorFrontCamera: state.settings.mirrorFrontCamera
-    });
-    setCameraMirrored(mirrorState.effectiveMirror);
-  }
-
-  /** @param {import("../../core/types.js").TimerSeconds} timerSec */
-  function syncTimerCapsule(timerSec) {
-    header.btnTimer.classList.toggle("is-on", timerSec > 0);
-    header.btnTimer.classList.toggle("has-lbl", timerSec > 0);
-    header.timerLbl.textContent = timerSec > 0 ? `${timerSec}с` : "";
-    header.btnTimer.setAttribute(
-      "aria-label",
-      timerSec > 0 ? `Таймер ${timerSec}с` : "Таймер выкл"
-    );
-  }
-
-  function syncFlashCapsule() {
-    header.btnFlash.classList.toggle("is-on", flashMode === "auto");
-    header.btnFlash.classList.toggle("has-lbl", flashMode === "auto");
-    header.btnFlash.classList.toggle("is-flash-on", flashMode === "on");
-    header.flashLbl.textContent = flashMode === "auto" ? "А" : "";
-    if (renderedFlashMode !== flashMode) {
-      renderedFlashMode = flashMode;
-      header.flashIc.replaceChildren(
-        createUiIcon(flashMode === "off" ? "flashOff" : "flash", 15, 1.9)
-      );
-    }
-    const label = flashMode === "off" ? "выкл" : flashMode === "auto" ? "авто" : "вкл";
-    header.btnFlash.setAttribute("aria-label", `Вспышка: ${label}`);
-  }
-
   function applyHudState() {
     const st = getState();
     const hasCameraError = Boolean(st.runtime.cameraError);
+    const trackingState = st.activeReference ? lastTrackingState : "free";
     updateShutterAndHeaderHud(
       {
         hudPill: header.hudPill,
@@ -153,16 +110,22 @@ export function createCameraScreen(root, actions) {
         btnShutter: bottom.btnShutter
       },
       {
-        trackingState: st.activeReference ? lastTrackingState : "free",
+        trackingState,
         score: lastHudScore,
         hint: lastHudHint,
-        holdMs: lastHoldMs,
+        holdMs: 0,
         threshold: st.settings.threshold,
         captureMode: st.settings.captureMode,
         hasCameraError,
         ringRadius: SHUTTER_RING_RADIUS
       }
     );
+    captureFx?.updateHoldArc({
+      holdMs: lastHoldMs,
+      trackingState,
+      captureMode: st.settings.captureMode,
+      hasCameraError
+    });
   }
 
   function openHub() {
@@ -179,20 +142,8 @@ export function createCameraScreen(root, actions) {
     dock.close();
     navigateTo("settings");
   });
-  header.btnTimer.addEventListener("click", () => {
-    AudioFX.playTick();
-    Haptics.tick();
-    const cur = getState().settings.timer;
-    const idx = TIMER_CYCLE.indexOf(cur);
-    updateSettings({ timer: TIMER_CYCLE[(idx + 1) % TIMER_CYCLE.length] });
-  });
-  header.btnFlash.addEventListener("click", () => {
-    AudioFX.playTick();
-    Haptics.tick();
-    const idx = FLASH_CYCLE.indexOf(flashMode);
-    flashMode = FLASH_CYCLE[(idx + 1) % FLASH_CYCLE.length];
-    syncFlashCapsule();
-  });
+  header.btnTimer.addEventListener("click", topControls.cycleTimer);
+  header.btnFlash.addEventListener("click", topControls.cycleFlash);
   bottom.btnSwitchCam.addEventListener("click", () => {
     if (!bottom.btnSwitchCam.disabled) actions.onSwitchCamera();
   });
@@ -207,40 +158,9 @@ export function createCameraScreen(root, actions) {
   });
   viewport.btnCancelRecord.addEventListener("click", () => actions.onCancelRecordPose());
 
-  syncSwitchControl();
-  syncMirrorControl();
-  syncFlashCapsule();
-
-  /**
-   * @param {MediaDeviceInfo[]} cams
-   * @param {string} activeId
-   * @param {string} [facingMode]
-   */
-  function setCameraList(cams, activeId, facingMode = "") {
-    canSwitchCamera = cams.length >= 2;
-    if (facingMode === "user" || facingMode === "environment" || facingMode === "") {
-      activeFacingMode = facingMode;
-    }
-    activeDeviceLabel = cams.find((c) => c.deviceId === activeId)?.label || "";
-    syncSwitchControl();
-    syncMirrorControl();
-  }
-
-  /** @param {{ canSwitch?: boolean, currentFacing?: string, isSwitching: boolean }} next */
-  function setCameraSwitchState(next) {
-    if (typeof next.canSwitch === "boolean") canSwitchCamera = next.canSwitch;
-    if (
-      next.currentFacing === "user" ||
-      next.currentFacing === "environment" ||
-      next.currentFacing === ""
-    ) {
-      activeFacingMode = next.currentFacing;
-    }
-    isSwitchingCamera = next.isSwitching;
-    viewport.viewportBox.classList.toggle("is-switching-camera", isSwitchingCamera);
-    syncSwitchControl();
-    syncMirrorControl();
-  }
+  topControls.syncSwitchControl();
+  topControls.syncMirrorControl();
+  topControls.syncFlashCapsule();
 
   /**
    * @param {number} score
@@ -277,15 +197,18 @@ export function createCameraScreen(root, actions) {
     const hasCameraError = Boolean(r.cameraError);
     const streamReady = r.cameraReady && !hasCameraError;
 
-    syncMirrorControl(state);
-    syncTimerCapsule(state.settings.timer);
-    syncFlashCapsule();
+    topControls.syncMirrorControl(state);
+    topControls.syncTimerCapsule(state.settings.timer);
+    topControls.syncFlashCapsule();
     dock.render(state);
     dock.setHidden(hasCameraError);
+    seriesBar.render(state);
+    captureFx.syncGalleryThumb(state.shots);
     if (state.currentScreen !== "camera") dock.close();
+    if (hasCameraError || state.currentScreen !== "camera") captureFx.setFocusMode(false);
 
     bottom.btnShutter.disabled = !streamReady || r.isRecordingPose;
-    syncSwitchControl();
+    topControls.syncSwitchControl();
 
     denied.overlay.hidden = !hasCameraError;
     denied.mascot.update({ active: hasCameraError && state.currentScreen === "camera" });
@@ -313,9 +236,9 @@ export function createCameraScreen(root, actions) {
     video: viewport.video,
     overlayCanvas: viewport.overlayCanvas,
     render,
-    setCameraList,
-    setCameraSwitchState,
-    setCameraMirrored,
+    setCameraList: topControls.setCameraList,
+    setCameraSwitchState: topControls.setCameraSwitchState,
+    setCameraMirrored: topControls.setCameraMirrored,
     /** @param {import("../../core/cameraHudLogic.js").CameraErrorInfo | null} info */
     setCameraErrorInfo(info) {
       cameraErrorInfo = info;
@@ -325,8 +248,26 @@ export function createCameraScreen(root, actions) {
     notifyMissingRuVoice,
     updateHud,
     triggerFlash,
+    /**
+     * @param {import("../../core/types.js").CapturedShot | null} shot
+     * @param {import("../../core/types.js").CapturedShot[]} shots
+     */
+    onShotCaptured(shot, shots) {
+      captureFx.triggerShotFlight(shot, shots);
+    },
+    /** @param {boolean} hidden */
+    setSeriesToastHidden(hidden) {
+      seriesBar.setToastHidden(hidden);
+    },
+    isFocusMode: () => captureFx.isFocusMode(),
+    /** @param {boolean} next */
+    setFocusMode(next) {
+      captureFx.setFocusMode(next);
+    },
     cleanup() {
       dock.close();
+      seriesBar.cleanup();
+      captureFx.cleanup();
       denied.mascot.update({ active: false });
     }
   };
