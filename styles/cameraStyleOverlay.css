@@ -1,0 +1,152 @@
+/* Слой фото-референса (Фото / мягкий фоллбек Призрак) и контролы панели «Вид → Стиль» (0.5a) */
+
+.cam-photo-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+
+.cam-photo-overlay.is-on {
+  display: block;
+}
+
+.cam-photo-overlay-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 18%;
+  pointer-events: none;
+  user-select: none;
+}
+
+.cam-photo-overlay-img.is-mirrored {
+  transform: scaleX(-1);
+}
+
+/* Мягкий fallback для слота «Призрак» на этапе 0.5a (до сегментации 0.5b) */
+.cam-photo-overlay.is-ghost-fallback .cam-photo-overlay-img {
+  -webkit-mask-image: radial-gradient(
+    ellipse 64% 76% at 50% 48%,
+    #000 46%,
+    rgba(0, 0, 0, 0.58) 72%,
+    transparent 100%
+  );
+  mask-image: radial-gradient(
+    ellipse 64% 76% at 50% 48%,
+    #000 46%,
+    rgba(0, 0, 0, 0.58) 72%,
+    transparent 100%
+  );
+  filter: saturate(0.68) contrast(1.06);
+}
+
+/* Двухкнопочный свёрнутый триггер дока при активной позе («Вид» + «Режим») */
+.morph-dock.has-view-trigger {
+  width: 248px;
+}
+
+.morph-dock.has-view-trigger.is-expanded {
+  width: 100%;
+}
+
+.morph-triggers {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 4px;
+}
+
+.morph-dock.has-view-trigger .morph-triggers {
+  grid-template-columns: 1fr 1fr;
+}
+
+.morph-pane {
+  display: none;
+}
+
+.morph-pane.is-active {
+  display: flex;
+}
+
+.seg-track--4 {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.ov-subpane {
+  display: none;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ov-subpane.is-active {
+  display: flex;
+}
+
+.ctl-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 9px 12px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: var(--ink-2);
+}
+
+.dock-slider-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+.ov-clear-pose-btn {
+  width: 100%;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 20px;
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: rgba(244, 246, 250, 0.8);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease,
+    transform 0.16s var(--spring);
+}
+
+.ov-clear-pose-btn:hover {
+  background: rgba(255, 255, 255, 0.11);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: var(--ink);
+}
+
+.ov-clear-pose-btn:active {
+  transform: scale(0.98);
+  background: rgba(255, 255, 255, 0.14);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cam-photo-overlay,
+  .ov-clear-pose-btn {
+    transition: none;
+  }
+}

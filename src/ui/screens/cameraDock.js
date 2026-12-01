@@ -2,6 +2,7 @@ import { AudioFX } from "../../services/audioFx.js";
 import { Haptics } from "../../services/hapticsService.js";
 import { getState, updateSettings } from "../../state/store.js";
 import { createUiIcon } from "../uiIcons.js";
+import { createCameraViewDock } from "./cameraViewDock.js";
 
 /** @type {readonly { key: import("../../core/types.js").CaptureMode, label: string, icon: import("../uiIcons.js").UiIconName }[]} */
 const MODE_OPTIONS = [
@@ -24,12 +25,14 @@ function getModeDescription(mode, autoThreshold) {
 }
 
 /**
- * Морфинг-док «Режим съёмки» (Clear Glass пилюля -> Lens Coating панель).
- * Переключение режимов и порога не показывает системных тостов.
- * @param {{ onOpenChange?: (open: boolean) => void }} [options]
+ * Морфинг-док Камеры («Вид» + «Режим съёмки», Clear Glass пилюля -> Lens Coating панель).
+ * Переключение режимов, стилей, прозрачности и порога не показывает системных тостов.
+ * @param {{ onOpenChange?: (open: boolean) => void, onClearPose?: () => void }} [options]
  */
 export function createCameraDock(options = {}) {
-  let open = false;
+  /** @type {null | "view" | "mode"} */
+  let activePane = null;
+  let hasActivePose = Boolean(getState().activeReference);
   let lastThresholdStep = Math.round(getState().settings.autoThreshold / 5);
 
   const wrap = document.createElement("div");
@@ -43,6 +46,17 @@ export function createCameraDock(options = {}) {
   triggersShell.className = "morph-triggers-shell";
   const triggersInner = document.createElement("div");
   triggersInner.className = "morph-triggers-inner";
+  const triggersRow = document.createElement("div");
+  triggersRow.className = "morph-triggers";
+
+  const viewDock = createCameraViewDock({
+    onOpenView: () => setActivePane(activePane === "view" ? null : "view"),
+    onClose: () => setActivePane(null),
+    onClearPose: () => {
+      setActivePane(null);
+      options.onClearPose?.();
+    }
+  });
 
   const triggerBtn = document.createElement("button");
   triggerBtn.type = "button";
@@ -57,7 +71,8 @@ export function createCameraDock(options = {}) {
   triggerLabel.className = "morph-trigger-lbl";
   triggerBtn.append(triggerIconWrap, triggerLabel);
 
-  triggersInner.appendChild(triggerBtn);
+  triggersRow.append(viewDock.triggerBtn, triggerBtn);
+  triggersInner.appendChild(triggersRow);
   triggersShell.appendChild(triggersInner);
 
   const bodyShell = document.createElement("div");
@@ -66,7 +81,8 @@ export function createCameraDock(options = {}) {
   bodyInner.className = "morph-body-inner";
 
   const pane = document.createElement("div");
-  pane.className = "morph-pane is-active";
+  pane.id = "morph-pane-mode";
+  pane.className = "morph-pane";
 
   const head = document.createElement("div");
   head.className = "morph-head";
@@ -175,31 +191,36 @@ export function createCameraDock(options = {}) {
   threshShell.appendChild(threshInner);
 
   pane.append(head, segTrack, modeDesc, threshShell);
-  bodyInner.appendChild(pane);
+  bodyInner.append(viewDock.pane, pane);
   bodyShell.appendChild(bodyInner);
   dock.append(triggersShell, bodyShell);
   wrap.appendChild(dock);
 
-  /** @param {boolean} next */
-  function setOpen(next) {
-    if (open === next) return;
-    open = next;
-    wrap.classList.toggle("is-dock-open", open);
-    dock.classList.toggle("is-expanded", open);
-    triggerBtn.setAttribute("aria-expanded", String(open));
-    options.onOpenChange?.(open);
+  /** @param {null | "view" | "mode"} next */
+  function setActivePane(next) {
+    const resolved = next === "view" && !hasActivePose ? null : next;
+    if (activePane === resolved) return;
+    const wasOpen = activePane !== null;
+    activePane = resolved;
+    const isOpen = activePane !== null;
+    wrap.classList.toggle("is-dock-open", isOpen);
+    dock.classList.toggle("is-expanded", isOpen);
+    pane.classList.toggle("is-active", activePane === "mode");
+    triggerBtn.setAttribute("aria-expanded", String(activePane === "mode"));
+    viewDock.setActive(activePane === "view");
+    if (wasOpen !== isOpen) options.onOpenChange?.(isOpen);
   }
 
   triggerBtn.addEventListener("click", () => {
     AudioFX.playTick();
     Haptics.tick();
-    setOpen(true);
+    setActivePane(activePane === "mode" ? null : "mode");
   });
 
   closeBtn.addEventListener("click", () => {
     AudioFX.playTick();
     Haptics.tick();
-    setOpen(false);
+    setActivePane(null);
   });
 
   slider.addEventListener("input", () => {
@@ -247,6 +268,14 @@ export function createCameraDock(options = {}) {
     rangeFill.style.width = `${pct}%`;
     lastThresholdStep = Math.round(autoThreshold / 5);
 
+    hasActivePose = Boolean(state.activeReference);
+    viewDock.triggerBtn.hidden = !hasActivePose;
+    dock.classList.toggle("has-view-trigger", hasActivePose);
+    if (!hasActivePose && activePane === "view") {
+      setActivePane(null);
+    }
+    viewDock.render(state);
+
     for (const [val, tickEl] of tickEls) {
       tickEl.classList.toggle("is-cur", val === autoThreshold);
     }
@@ -255,12 +284,12 @@ export function createCameraDock(options = {}) {
   return {
     el: wrap,
     render,
-    isOpen: () => open,
-    close: () => setOpen(false),
+    isOpen: () => activePane !== null,
+    close: () => setActivePane(null),
     /** @param {boolean} hidden */
     setHidden(hidden) {
       wrap.hidden = hidden;
-      if (hidden) setOpen(false);
+      if (hidden) setActivePane(null);
     }
   };
 }

@@ -64,6 +64,7 @@
  * @typedef {"t3" | "t2" | "t1"} TimerHintId
  * @typedef {"rear" | "front"} DefaultCameraFacing
  * @typedef {"manual" | "auto" | "burst"} CaptureMode
+ * @typedef {"skeleton" | "ghost" | "photo" | "outline"} OverlayStyle
  * @typedef {"free" | "waiting" | "in_frame" | "locked"} CameraTrackingState
  * @typedef {"framing" | "torso" | "arms" | "legs" | "lock"} PoseHintGroup
  * @typedef {1 | 2 | 3 | 4 | 5} PoseHintPriority
@@ -111,6 +112,8 @@
  * @property {boolean} voiceHints - Голосовые подсказки (Настройки v1.2)
  * @property {HintLang} hintLang - Язык голосовых подсказок
  * @property {CaptureMode} captureMode - Режим съёмки ("manual" | "auto" | "burst")
+ * @property {OverlayStyle} overlayStyle - Стиль наложения позы ("skeleton" | "ghost" | "photo" | "outline")
+ * @property {number} overlayOpacity - Прозрачность наложения позы (0..100)
  * @property {number} threshold - Порог автоспуска (60..95)
  * @property {number} autoThreshold - Порог автозатвора (70..95, шаг 5)
  * @property {UiLang} lang - Язык интерфейса

@@ -10,6 +10,7 @@ const VALID_ASPECT_RATIOS = new Set(["4:3", "16:9", "1:1", "full"]);
 const VALID_TIMERS = new Set([0, 3, 5, 10]);
 const VALID_DEFAULT_CAMERAS = new Set(["rear", "front"]);
 const VALID_CAPTURE_MODES = new Set(["manual", "auto", "burst"]);
+const VALID_OVERLAY_STYLES = new Set(["skeleton", "ghost", "photo", "outline"]);
 
 /**
  * @template {string} T
@@ -92,6 +93,15 @@ export function normalizeSettings(raw) {
         : "manual"
       : DEFAULT_SETTINGS.captureMode;
   const captureMode = pickEnum(obj.captureMode, VALID_CAPTURE_MODES, migratedCaptureMode);
+  const overlayStyle = pickEnum(
+    obj.overlayStyle,
+    VALID_OVERLAY_STYLES,
+    DEFAULT_SETTINGS.overlayStyle
+  );
+  const overlayOpacity =
+    typeof obj.overlayOpacity === "number" && Number.isFinite(obj.overlayOpacity)
+      ? clamp(Math.round(obj.overlayOpacity), 0, 100)
+      : DEFAULT_SETTINGS.overlayOpacity;
 
   return {
     attachToBody:
@@ -103,6 +113,8 @@ export function normalizeSettings(raw) {
     voiceHints,
     hintLang: pickEnum(obj.hintLang, VALID_HINT_LANGS, DEFAULT_SETTINGS.hintLang),
     captureMode,
+    overlayStyle,
+    overlayOpacity,
     threshold,
     autoThreshold,
     lang: pickEnum(obj.lang, VALID_UI_LANGS, DEFAULT_SETTINGS.lang),

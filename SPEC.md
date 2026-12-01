@@ -84,6 +84,7 @@
  * @typedef {0 | 3 | 5 | 10} TimerSeconds
  * @typedef {"rear" | "front"} DefaultCameraFacing
  * @typedef {"manual" | "auto" | "burst"} CaptureMode
+ * @typedef {"skeleton" | "ghost" | "photo" | "outline"} OverlayStyle
  *
  * @typedef {Object} AppSettings
  * @property {boolean} attachToBody - Режим «К телу» (привязка масштаба и позиции к торсу)
@@ -94,6 +95,8 @@
  * @property {boolean} voiceHints - Голосовые подсказки (контракт Настроек v1.2)
  * @property {HintLang} hintLang - Язык голосовых подсказок ("auto" | "RU" | "EN")
  * @property {CaptureMode} captureMode - Режим съёмки ("manual" | "auto" | "burst")
+ * @property {OverlayStyle} overlayStyle - Стиль наложения позы ("skeleton" | "ghost" | "photo" | "outline")
+ * @property {number} overlayOpacity - Прозрачность оверлея позы (0..100, по умолчанию 62)
  * @property {number} threshold - Порог автоспуска в процентах (60..95, синхронизируется с autoThreshold)
  * @property {number} autoThreshold - Порог автозатвора в Настройках (70..95, шаг 5)
  * @property {UiLang} lang - Язык интерфейса ("RU" | "EN")

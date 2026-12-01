@@ -164,6 +164,11 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
 
     const refLms = st.settings.mirrorRef ? getMirroredCopy(ref.landmarks) : ref.landmarks;
     const autoEnabled = st.settings.captureMode !== "manual";
+    const styleOpts = {
+      overlayStyle: st.settings.overlayStyle,
+      overlayOpacity: st.settings.overlayOpacity,
+      hasPhotoLayer: Boolean(cameraView.hasActivePhotoOverlay?.())
+    };
 
     if (userLandmarks) {
       const va = v.videoWidth / v.videoHeight;
@@ -186,7 +191,8 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
         st.settings.attachToBody,
         smoothing,
         ev,
-        st.settings.threshold
+        st.settings.threshold,
+        styleOpts
       );
 
       const shutterStep = stepAutoShutter(
@@ -272,7 +278,8 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
       st.settings.attachToBody,
       smoothing,
       null,
-      st.settings.threshold
+      st.settings.threshold,
+      styleOpts
     );
     cameraView.updateHud(0, POSE_HINT_DICTIONARY.enter_frame.text, 0, "waiting");
   }

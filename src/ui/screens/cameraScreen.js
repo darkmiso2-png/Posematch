@@ -1,9 +1,11 @@
 import { resolveCameraTrackingState } from "../../core/poseHints.js";
+import { AudioFX } from "../../services/audioFx.js";
 import {
   ensureAudioContext,
   setSpeechUnavailableHandler
 } from "../../services/audioVoiceService.js";
-import { getState, navigateTo } from "../../state/store.js";
+import { clearActivePose, getState, navigateTo } from "../../state/store.js";
+import { createCameraPhotoOverlay } from "../cameraPhotoOverlay.js";
 import { createScreenNotice } from "../screenNotice.js";
 import { createCameraCaptureFx } from "./cameraCaptureFx.js";
 import { mountCameraDeniedOverlay } from "./cameraDeniedOverlay.js";
@@ -43,11 +45,24 @@ export function createCameraScreen(root, actions) {
     defaultTone: "info"
   });
   const header = mountCameraHeader();
+  const photoOverlay = createCameraPhotoOverlay(viewport.viewportBox, viewport.overlayCanvas);
   let resetFocusMode = () => {};
+  const clearCanvasNow = () => {
+    const c = viewport.overlayCanvas;
+    const ctx = c.getContext?.("2d");
+    if (ctx && c.width && c.height) ctx.clearRect(0, 0, c.width, c.height);
+  };
   const dock = createCameraDock({
     onOpenChange: (open) => {
       if (open) resetFocusMode();
       actions.onDockOpenChange?.(open);
+    },
+    onClearPose: () => {
+      AudioFX.resetProximityGate();
+      photoOverlay.hide();
+      clearCanvasNow();
+      clearActivePose();
+      updateHud(0, "", 0, "free");
     }
   });
   const bottom = mountShutterRow(dock.el);
@@ -209,6 +224,15 @@ export function createCameraScreen(root, actions) {
     const streamReady = r.cameraReady && !hasCameraError;
 
     topControls.syncMirrorControl(state);
+    photoOverlay.sync({
+      ref: state.activeReference,
+      overlayStyle: state.settings.overlayStyle,
+      overlayOpacity: state.settings.overlayOpacity,
+      mirrorRef: state.settings.mirrorRef,
+      effectiveCameraMirror: viewport.overlayCanvas.classList.contains("is-mirrored"),
+      hasCameraError
+    });
+    if (hasCameraError || !state.activeReference) clearCanvasNow();
     topControls.syncTimerCapsule(state.settings.timer);
     topControls.syncFlashCapsule();
     dock.render(state);
@@ -289,12 +313,14 @@ export function createCameraScreen(root, actions) {
       guides.setScreenFlash(active);
     },
     isFocusMode: () => captureFx.isFocusMode(),
+    hasActivePhotoOverlay: () => photoOverlay.hasActivePhoto(),
     /** @param {boolean} next */
     setFocusMode(next) {
       captureFx.setFocusMode(next);
     },
     cleanup() {
       dock.close();
+      photoOverlay.hide();
       guides.cleanup();
       seriesBar.cleanup();
       captureFx.cleanup();

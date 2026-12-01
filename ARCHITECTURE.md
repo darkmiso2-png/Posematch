@@ -30,7 +30,8 @@
 - `styles/calibration.css` — утилитарные стили Экрана 2: баннер уведомлений, чипсы скрытых точек и поле имени.
 - `styles/camera.css` — стили полноэкранной Камеры v1.2: виньетки, строка затвора, экран «Нет доступа к камере», скрытие `.topbar` и безопасная зона тостов (`168px`/`292px`).
 - `styles/cameraHeader.css` — стили однострочной шапки Камеры (`⊞ · ◯ % · [⏱|⚡|⚙]`), `#hud-pill` и парящей подсказки `.cam-hint`.
-- `styles/cameraDock.css` — стили морфинг-дока «Режим съёмки» (`Clear Glass` -> `Lens Coating`) и контекстного ползунка порога `70–95%`.
+- `styles/cameraDock.css` — стили морфинг-дока Камеры (`Clear Glass` -> `Lens Coating`) и контекстного ползунка порога `70–95%`.
+- `styles/cameraStyleOverlay.css` — стили фото-слоя (`Фото` / мягкий фоллбек `Призрак`) и контролов панели дока `Вид → Стиль` (`0.5a`).
 - `styles/cameraFx.css` — стили Камеры v1.2 (0.2b): плашка серий `1 / N`, дуга удержания `0.8s`, полёт снимка, прыжок миниатюры и Focus Mode.
 - `styles/cameraGuides.css` — стили оверлеев Камеры (0.9b): сетка `3×3`, маска формата кадра, уровень горизонта `0°` (`#34D399` на `.is-level`), крупный отсчёт таймера и экранная вспышка.
 - `styles/gallery.css` — стили Экрана 4: шапка, inline-баннер, метаданные снимка, лента дублей и Empty State.
@@ -92,7 +93,9 @@
 - `src/ui/cameraFrameProcessor.js` — покадровая детекция позы, отрисовка оверлея, автозатвор 800 ms, аудио-обратная связь и захват снимка.
 - `src/ui/cameraPoseRecorder.js` — контроллер 3-секундного отсчета и записи эталонной позы с камеры.
 - `src/ui/cameraTimerRunner.js` — таймер обратного отсчёта `1000ms` с озвучкой `t3`/`t2`/`t1`, тиком `AudioFX`/`Haptics` и гарантированной отменой.
-- `src/ui/overlayRenderer.js` — отрисовка скелета эталона, пользователя и холста калибровки на `<canvas>`.
+- `src/ui/overlayRenderer.js` — фасад отрисовки оверлея камеры, статичного скелета и холста калибровки на `<canvas>`.
+- `src/ui/overlayStyleRenderer.js` — рендер стилей наложения на `<canvas>` (`Скелет`, органический `Контур`, фоллбеки `Фото` и `Призрак` с изоляцией `ctx.globalAlpha`).
+- `src/ui/cameraPhotoOverlay.js` — изолированный DOM-слой фото-референса под `#overlay-canvas` с `onerror`-фоллбеком и зеркалированием по `shouldMirrorReferencePreview`.
 - `src/ui/presetRenderer.js` — генерация PNG Data URL превью для встроенных пресетов.
 - `src/ui/screens/posesScreen.js` — Экран 1 («Позы»): шапка, фильтры, `♡`, сборщик серий и жизненный цикл сквиркла.
 - `src/ui/screens/posesViewHelpers.js` — Экран 1: рендер карточек с `PoseRefMedia`, пустых состояний со сквирклом и плашки серии.
@@ -103,7 +106,8 @@
 - `src/ui/screens/cameraGuidesOverlay.js` — Экран 3: изолированный слой оверлеев (сетка `3×3` в кропе, маска формата кадра, уровень горизонта `0°`, крупный отсчёт таймера и экранная вспышка).
 - `src/ui/screens/cameraSeriesBar.js` — Экран 3: плашка серий `1 / N` и горизонтальный свайп по видоискателю.
 - `src/ui/screens/cameraTopControls.js` — Экран 3: синхронизация капсул таймера/вспышки, зеркала и переключения камеры.
-- `src/ui/screens/cameraDock.js` — Экран 3: морфинг-док «Режим съёмки» (`Ручной`/`Авто`/`3 кадра`) и контекстный ползунок порога `70–95%` (0 тостов).
+- `src/ui/screens/cameraDock.js` — Экран 3: двухпанельный морфинг-док Камеры (`Вид` ↔ `Режим съёмки`) и контекстный ползунок порога `70–95%` (0 тостов).
+- `src/ui/screens/cameraViewDock.js` — Экран 3: панель дока `Вид → Стиль` (`Скелет / Призрак / Фото / Контур`, ползунок прозрачности `0–100%` и действие `Убрать позу`).
 - `src/ui/screens/cameraDeniedOverlay.js` — Экран 3: мягкий экран «Нет доступа к камере» со сквирклом Pozy (`puzzled`).
 - `src/ui/screens/cameraViewHelpers.js` — Экран 3: монтирование видоискателя, шапки `#hud-pill`, строки затвора и обновление HUD по 4 состояниям трекинга.
 - `src/ui/screens/galleryScreen.js` — Экран 4: сравнение Side-by-Side, тумблер скелета, метаданные, лента дублей, Empty State и скачивание JPG.
@@ -136,3 +140,4 @@
 - `tests/subjectLock.test.js` — юнит- и интеграционные тесты Subject Lock (первичный выбор, удержание при прохожих, перекрытие `< graceMs`, таймаут `> graceMs`, `closeup`/NaN и точки сброса в `cameraFrameProcessor`).
 - `tests/cameraHardwareCrop.test.js` — юнит- и интеграционные тесты задачи `0.9a` (`aspectCropLogic`, кроп в `shotMediaService`, HD-fallback и `torch` в `cameraHardwareService`, таймер `1000ms` `cameraTimerRunner` и отмена в `cameraController`).
 - `tests/cameraGuidesFeature.test.js` — юнит- и интеграционные тесты задачи `0.9b` (`orientationService`, `cameraGuidesOverlay`: сетка `3×3`, маска формата, уровень горизонта `0°`, обратный отсчёт, экранная вспышка и скрытие при отказе камеры).
+- `tests/cameraOverlayStyle.test.js` — юнит- и интеграционные тесты задачи `0.5a` (нормализация `overlayStyle`/`overlayOpacity`, док `Вид` ↔ `Режим`, `Убрать позу`, `onerror`/зеркало фото-слоя и рендер `Скелет / Фото / Контур / Призрак`).

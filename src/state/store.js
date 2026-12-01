@@ -56,6 +56,19 @@ export function setActiveReference(ref) {
   notify();
 }
 
+/**
+ * Сбрасывает активную позу и очередь серий, переводя Камеру в свободную съёмку.
+ * @returns {void}
+ */
+export function clearActivePose() {
+  state.activeReference = null;
+  state.poseQueue = [];
+  state.poseQueueIndex = 0;
+  state.runtime.holdMs = 0;
+  saveLastActiveReferenceId(null);
+  notify();
+}
+
 export const {
   openCalibrationDraft,
   cancelCalibrationDraft,

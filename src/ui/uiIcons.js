@@ -129,11 +129,18 @@ const ICON_SPECS = {
         d: "M7.5 7.5V6A2.5 2.5 0 0 1 10 3.5h8A2.5 2.5 0 0 1 20.5 6v8a2.5 2.5 0 0 1-2.5 2.5h-1.5"
       }
     }
+  ],
+  opacity: [
+    { tag: "circle", attrs: { cx: "12", cy: "12", r: "8.5" } },
+    {
+      tag: "path",
+      attrs: { d: "M12 3.5a8.5 8.5 0 0 1 0 17z", fill: "currentColor", stroke: "none" }
+    }
   ]
 };
 
 /**
- * @typedef {"shield" | "check" | "x" | "next" | "download" | "upload" | "plus" | "heart" | "layers" | "moreVertical" | "pencil" | "trash" | "skeletonNodes" | "gridCatalog" | "timer" | "flash" | "flashOff" | "settings" | "switchCam" | "gallery" | "manual" | "sparkle" | "burst"} UiIconName
+ * @typedef {"shield" | "check" | "x" | "next" | "download" | "upload" | "plus" | "heart" | "layers" | "moreVertical" | "pencil" | "trash" | "skeletonNodes" | "gridCatalog" | "timer" | "flash" | "flashOff" | "settings" | "switchCam" | "gallery" | "manual" | "sparkle" | "burst" | "opacity"} UiIconName
  */
 
 /**

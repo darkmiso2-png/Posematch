@@ -1,37 +1,11 @@
 import { BONE_CONNECTIONS, EDITABLE_JOINTS } from "../core/constants.js";
 import { computeTargetPointsPx } from "../core/poseAlignment.js";
-import { isSegmentInAmberZone, resolveCameraTrackingState } from "../core/poseHints.js";
+import { resolveCameraTrackingState } from "../core/poseHints.js";
 import { isJointActive, midpoint } from "../core/poseMath.js";
-
-const COLOR_WAITING = "rgba(203, 213, 225, 0.55)";
-const COLOR_NEUTRAL = "rgba(226, 232, 240, 0.52)";
-const COLOR_AMBER = "#F59E0B";
-const COLOR_AMBER_GLOW = "rgba(253, 230, 138, 0.75)";
-const COLOR_LOCKED = "#34D399";
+import { renderStageOverlayStyle } from "./overlayStyleRenderer.js";
 
 /**
- * Определяет цвет и свечение сегмента:
- * - waiting: нейтрально-серебристый
- * - locked (score >= threshold): изумрудный #34D399 строго при попадании в позу
- * - in_frame: янтарный #F59E0B на проблемной зоне, остальные нейтрально-серебристые
- * @param {string} segId
- * @param {import("../core/types.js").CameraTrackingState} trackingState
- * @param {import("../core/types.js").PoseHintZone | null | undefined} amberZone
- * @returns {{ stroke: string, shadow: string }}
- */
-function resolveSegmentStyle(segId, trackingState, amberZone) {
-  if (trackingState === "locked") {
-    return { stroke: COLOR_LOCKED, shadow: COLOR_LOCKED };
-  }
-  if (trackingState === "in_frame" && isSegmentInAmberZone(segId, amberZone)) {
-    return { stroke: COLOR_AMBER, shadow: COLOR_AMBER_GLOW };
-  }
-  const base = trackingState === "waiting" ? COLOR_WAITING : COLOR_NEUTRAL;
-  return { stroke: base, shadow: base };
-}
-
-/**
- * Отрисовка целевого скелета на оверлее камеры.
+ * Отрисовка целевого оверлея позы на камере (`skeleton` / `outline` / `photo` / `ghost` fallback).
  * @param {CanvasRenderingContext2D} ctx
  * @param {number} width
  * @param {number} height
@@ -42,6 +16,11 @@ function resolveSegmentStyle(segId, trackingState, amberZone) {
  * @param {import("../core/types.js").SmoothingState} smoothing
  * @param {import("../core/types.js").PoseEvaluation | null} evalResult
  * @param {number} [threshold]
+ * @param {{
+ *   overlayStyle?: import("../core/types.js").OverlayStyle,
+ *   overlayOpacity?: number,
+ *   hasPhotoLayer?: boolean
+ * }} [styleOptions]
  * @returns {void}
  */
 export function drawStageOverlay(
@@ -54,7 +33,8 @@ export function drawStageOverlay(
   attachToBody,
   smoothing,
   evalResult,
-  threshold = 80
+  threshold = 80,
+  styleOptions = {}
 ) {
   ctx.clearRect(0, 0, width, height);
   if (!width || !height || !refLms) return;
@@ -74,53 +54,17 @@ export function drawStageOverlay(
     score: evalResult?.totalScore || 0,
     threshold
   });
-  const amberZone = evalResult?.amberZone || null;
 
-  ctx.save();
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-  ctx.lineWidth = Math.max(5, Math.round(width * 0.008));
-
-  for (const b of BONE_CONNECTIONS) {
-    const pa = targetPts[b.a];
-    const pb = targetPts[b.b];
-    if (!pa.active || !pb.active) continue;
-    const style = resolveSegmentStyle(b.id, trackingState, amberZone);
-    ctx.strokeStyle = style.stroke;
-    ctx.shadowColor = style.shadow;
-    ctx.shadowBlur = style.stroke === COLOR_AMBER ? 14 : 10;
-    ctx.beginPath();
-    ctx.moveTo(pa.x, pa.y);
-    ctx.lineTo(pb.x, pb.y);
-    ctx.stroke();
-  }
-
-  if (targetPts[11].active && targetPts[12].active && targetPts[0].active) {
-    const shMid = midpoint(targetPts[11], targetPts[12]);
-    const hStyle = resolveSegmentStyle("head_neck", trackingState, amberZone);
-    ctx.strokeStyle = hStyle.stroke;
-    ctx.shadowColor = hStyle.shadow;
-    ctx.shadowBlur = hStyle.stroke === COLOR_AMBER ? 14 : 10;
-    ctx.beginPath();
-    ctx.moveTo(shMid.x, shMid.y);
-    ctx.lineTo(targetPts[0].x, targetPts[0].y);
-    ctx.stroke();
-  }
-
-  ctx.shadowBlur = 0;
-  for (const idx of EDITABLE_JOINTS) {
-    const pt = targetPts[idx];
-    if (!pt.active) continue;
-    ctx.fillStyle = "rgba(11, 13, 18, 0.7)";
-    ctx.strokeStyle =
-      trackingState === "locked" ? "rgba(52, 211, 153, 0.9)" : "rgba(255, 255, 255, 0.65)";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(pt.x, pt.y, idx === 0 ? 10 : 6, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-  }
-  ctx.restore();
+  renderStageOverlayStyle(ctx, {
+    width,
+    height,
+    targetPts,
+    trackingState,
+    amberZone: evalResult?.amberZone || null,
+    overlayStyle: styleOptions.overlayStyle || "skeleton",
+    overlayOpacity: styleOptions.overlayOpacity ?? 100,
+    hasPhotoLayer: Boolean(styleOptions.hasPhotoLayer)
+  });
 }
 
 /**

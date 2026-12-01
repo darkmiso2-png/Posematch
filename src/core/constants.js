@@ -106,6 +106,8 @@ export const DEFAULT_SETTINGS = {
   voiceHints: false,
   hintLang: "auto",
   captureMode: "auto",
+  overlayStyle: "skeleton",
+  overlayOpacity: 62,
   threshold: 80,
   autoThreshold: 80,
   lang: "RU",
