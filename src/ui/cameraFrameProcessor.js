@@ -1,10 +1,14 @@
 import { stepAutoShutter } from "../core/cameraHudLogic.js";
 import { transformShotLandmarksForCapture } from "../core/cameraMirrorLogic.js";
 import { VOICE_COOLDOWN_MS } from "../core/constants.js";
+import {
+  resolveEffectiveMirrorRef,
+  transformReferenceLandmarks
+} from "../core/overlayTransformLogic.js";
 import { createSmoothingState } from "../core/poseAlignment.js";
 import { evaluatePose } from "../core/poseEvaluator.js";
 import { POSE_HINT_DICTIONARY, resolveCameraTrackingState } from "../core/poseHints.js";
-import { cloneLandmarks, getMirroredCopy } from "../core/poseMath.js";
+import { cloneLandmarks } from "../core/poseMath.js";
 import { createSubjectLock } from "../core/subjectLock.js";
 import { AudioFX } from "../services/audioFx.js";
 import { speakRussianHint } from "../services/audioVoiceService.js";
@@ -76,11 +80,11 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
 
     isCapturing = true;
     try {
-      const mirrorRef = Boolean(activeRef && st.settings.mirrorRef);
+      const mirrorRef = Boolean(
+        activeRef && resolveEffectiveMirrorRef(st.settings.mirrorRef, st.overlayTransform?.flipX)
+      );
       const refLms = activeRef
-        ? mirrorRef
-          ? getMirroredCopy(activeRef.landmarks)
-          : cloneLandmarks(activeRef.landmarks)
+        ? cloneLandmarks(transformReferenceLandmarks(activeRef.landmarks, mirrorRef))
         : null;
       const capturedUserLms = transformShotLandmarksForCapture(userLandmarks, mirrorCamera);
 
@@ -162,12 +166,20 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
       return;
     }
 
-    const refLms = st.settings.mirrorRef ? getMirroredCopy(ref.landmarks) : ref.landmarks;
+    const effectiveMirrorRef = resolveEffectiveMirrorRef(
+      st.settings.mirrorRef,
+      st.overlayTransform?.flipX
+    );
+    const refLms = transformReferenceLandmarks(ref.landmarks, effectiveMirrorRef);
     const autoEnabled = st.settings.captureMode !== "manual";
     const styleOpts = {
       overlayStyle: st.settings.overlayStyle,
       overlayOpacity: st.settings.overlayOpacity,
-      hasPhotoLayer: Boolean(cameraView.hasActivePhotoOverlay?.())
+      hasPhotoLayer: Boolean(cameraView.hasActivePhotoOverlay?.()),
+      overlayTransform: st.overlayTransform,
+      effectiveCameraMirror: mirrorCamera,
+      stageWidth: c.clientWidth || c.width,
+      stageHeight: c.clientHeight || c.height
     };
 
     if (userLandmarks) {

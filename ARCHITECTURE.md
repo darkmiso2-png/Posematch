@@ -48,6 +48,7 @@
 - `src/core/cameraSwitchLogic.js` — чистая логика переключения камер «Передняя / Задняя»: выбор целевого устройства, фолбэк при пустых label и тексты доступности/ошибок.
 - `src/core/cutoutMaskLogic.js` — чистая DOM-free математика альфа-маски для режима «Призрак»: `smoothstep`, билинейный ресайз, порог покрытия `>= 2%` и ключ кэша.
 - `src/core/galleryLogic.js` — чистая логика Экрана 4: выбор/удаление дублей, LRU-лимит (`appendShotWithLruLimit`), разрешение `getShotImageSrc`/эталона, санитизация имени JPG и форматирование метаданных.
+- `src/core/overlayTransformLogic.js` — чистая DOM-free математика подгонки оверлея (`0.6a`): `computeDragOffsetBounds`, `clampScalePct`, XOR-зеркало `flipX`, анатомический L/R swap, компенсация знака `offsetX` для `#overlay-canvas` и единая CSS-строка фото-слоя.
 - `src/core/poseMath.js` — чистая математика углов, координат, отзеркаливания, обратного маппинга padded-холста и базовых скелетов.
 - `src/core/poseHints.js` — словарь 24 подсказок позирования на «ты» (5 приоритетов), фильтрация по `framing`, 4 состояния трекинга и янтарные зоны.
 - `src/core/poseEvaluator.js` — оценка совпадения позы по углам сегментов и генерация подсказок из словаря 24 подсказок с `hintId` и `amberZone`.
@@ -99,6 +100,7 @@
 - `src/ui/overlayRenderer.js` — фасад отрисовки оверлея камеры, статичного скелета и холста калибровки на `<canvas>`.
 - `src/ui/overlayStyleRenderer.js` — рендер стилей наложения на `<canvas>` (`Скелет`, органический `Контур`, фоллбеки `Фото` и `Призрак` с изоляцией `ctx.globalAlpha`).
 - `src/ui/cameraPhotoOverlay.js` — изолированный DOM-слой фото-референса под `#overlay-canvas` с `onerror`-фоллбеком и зеркалированием по `shouldMirrorReferencePreview`.
+- `src/ui/cameraOverlayGestures.js` — контроллер pointer-жестов вкладки `Вид → Подгонка` (1-finger drag с `computeDragOffsetBounds`, 2-finger pinch-to-zoom, re-clamp и подсказка `Тяни кадр`).
 - `src/ui/presetRenderer.js` — генерация PNG Data URL превью для встроенных пресетов.
 - `src/ui/screens/posesScreen.js` — Экран 1 («Позы»): шапка, фильтры, `♡`, сборщик серий и жизненный цикл сквиркла.
 - `src/ui/screens/posesViewHelpers.js` — Экран 1: рендер карточек с `PoseRefMedia`, пустых состояний со сквирклом и плашки серии.
@@ -110,7 +112,8 @@
 - `src/ui/screens/cameraSeriesBar.js` — Экран 3: плашка серий `1 / N` и горизонтальный свайп по видоискателю.
 - `src/ui/screens/cameraTopControls.js` — Экран 3: синхронизация капсул таймера/вспышки, зеркала и переключения камеры.
 - `src/ui/screens/cameraDock.js` — Экран 3: двухпанельный морфинг-док Камеры (`Вид` ↔ `Режим съёмки`) и контекстный ползунок порога `70–95%` (0 тостов).
-- `src/ui/screens/cameraViewDock.js` — Экран 3: панель дока `Вид → Стиль` (`Скелет / Призрак / Фото / Контур`, ползунок прозрачности `0–100%` и действие `Убрать позу`).
+- `src/ui/screens/cameraViewDock.js` — Экран 3: панель дока `Вид` с вкладками `Стиль` (`Скелет / Призрак / Фото / Контур`, прозрачность, `Убрать позу`) и `Подгонка`.
+- `src/ui/screens/cameraAdjustDock.js` — Экран 3: подвкладка `Вид → Подгонка` (`Масштаб` `0.6×–1.5×` с `−`/`+`, `Отразить`, `Сброс`, 0 тостов).
 - `src/ui/screens/cameraDeniedOverlay.js` — Экран 3: мягкий экран «Нет доступа к камере» со сквирклом Pozy (`puzzled`).
 - `src/ui/screens/cameraViewHelpers.js` — Экран 3: монтирование видоискателя, шапки `#hud-pill`, строки затвора и обновление HUD по 4 состояниям трекинга.
 - `src/ui/screens/galleryScreen.js` — Экран 4: сравнение Side-by-Side, тумблер скелета, метаданные, лента дублей, Empty State и скачивание JPG.
@@ -145,3 +148,4 @@
 - `tests/cameraGuidesFeature.test.js` — юнит- и интеграционные тесты задачи `0.9b` (`orientationService`, `cameraGuidesOverlay`: сетка `3×3`, маска формата, уровень горизонта `0°`, обратный отсчёт, экранная вспышка и скрытие при отказе камеры).
 - `tests/cameraOverlayStyle.test.js` — юнит- и интеграционные тесты задачи `0.5a` (нормализация `overlayStyle`/`overlayOpacity`, док `Вид` ↔ `Режим`, `Убрать позу`, `onerror`/зеркало фото-слоя и рендер `Скелет / Фото / Контур / Призрак`).
 - `tests/cutoutSegmentation.test.js` — юнит- и интеграционные тесты задачи `0.5b` (`cutoutMaskLogic`, изоляция `VIDEO` / `mask.close()` в `mediapipeService`, `inFlight`/LRU/инвалидация в `cutoutCacheService` и гонки/анти-мерцание в `cameraPhotoOverlay`).
+- `tests/cameraAdjustFeature.test.js` — юнит- и интеграционные тесты задачи `0.6a` (`computeDragOffsetBounds`, анатомический L/R swap на `flipX`, компенсация `offsetX` при зеркале камеры, drag/pinch, UI `Вид → Подгонка` и синхронная трансформация фото-слоя).

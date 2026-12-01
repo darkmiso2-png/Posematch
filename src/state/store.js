@@ -1,3 +1,7 @@
+import {
+  createDefaultOverlayTransform,
+  normalizeOverlayTransform
+} from "../core/overlayTransformLogic.js";
 import { parseImportedPosesJson } from "../core/poseTransferLogic.js";
 import { mergeSettingsPatch } from "../core/settingsLogic.js";
 import {
@@ -51,6 +55,7 @@ export function navigateTo(screen) {
  */
 export function setActiveReference(ref) {
   state.activeReference = cloneReference(ref);
+  state.overlayTransform = createDefaultOverlayTransform();
   state.runtime.holdMs = 0;
   saveLastActiveReferenceId(state.activeReference?.id || null);
   notify();
@@ -64,8 +69,28 @@ export function clearActivePose() {
   state.activeReference = null;
   state.poseQueue = [];
   state.poseQueueIndex = 0;
+  state.overlayTransform = createDefaultOverlayTransform();
   state.runtime.holdMs = 0;
   saveLastActiveReferenceId(null);
+  notify();
+}
+
+/**
+ * Обновляет эфемерную подгонку оверлея (Move / Scale / Flip).
+ * @param {Partial<import("../core/types.js").OverlayTransform>} patch
+ * @returns {void}
+ */
+export function setOverlayTransform(patch) {
+  state.overlayTransform = normalizeOverlayTransform(patch, state.overlayTransform);
+  notify();
+}
+
+/**
+ * Сбрасывает эфемерную подгонку оверлея к значениям по умолчанию.
+ * @returns {void}
+ */
+export function resetOverlayTransform() {
+  state.overlayTransform = createDefaultOverlayTransform();
   notify();
 }
 

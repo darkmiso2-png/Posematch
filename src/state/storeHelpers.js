@@ -1,5 +1,6 @@
 import { resolveInitialReference } from "../core/cameraHudLogic.js";
 import { FRAMING_LABELS } from "../core/constants.js";
+import { createDefaultOverlayTransform } from "../core/overlayTransformLogic.js";
 import { applyFavoriteOverrides, resolvePoseFraming } from "../core/poseCatalogLogic.js";
 import { cloneLandmarks } from "../core/poseMath.js";
 import { buildInitialPresets } from "../ui/presetRenderer.js";
@@ -52,6 +53,7 @@ export function createInitialState() {
     selectedShotId: null,
     showSkeletonOverlay: true,
     settings: loadSettings(),
+    overlayTransform: createDefaultOverlayTransform(),
     runtime: {
       mpStatus: "loading",
       mpMessage: "Загрузка ИИ...",

@@ -27,7 +27,13 @@ function getModeDescription(mode, autoThreshold) {
 /**
  * Морфинг-док Камеры («Вид» + «Режим съёмки», Clear Glass пилюля -> Lens Coating панель).
  * Переключение режимов, стилей, прозрачности и порога не показывает системных тостов.
- * @param {{ onOpenChange?: (open: boolean) => void, onClearPose?: () => void }} [options]
+ * @param {{
+ *   onOpenChange?: (open: boolean) => void,
+ *   onClearPose?: () => void,
+ *   onAdjustTabChange?: (isAdjust: boolean) => void,
+ *   onApplyScale?: (nextScale: number) => void,
+ *   onResetTransform?: () => void
+ * }} [options]
  */
 export function createCameraDock(options = {}) {
   /** @type {null | "view" | "mode"} */
@@ -55,7 +61,10 @@ export function createCameraDock(options = {}) {
     onClearPose: () => {
       setActivePane(null);
       options.onClearPose?.();
-    }
+    },
+    onAdjustTabChange: options.onAdjustTabChange,
+    onApplyScale: options.onApplyScale,
+    onResetTransform: options.onResetTransform
   });
 
   const triggerBtn = document.createElement("button");
@@ -285,6 +294,7 @@ export function createCameraDock(options = {}) {
     el: wrap,
     render,
     isOpen: () => activePane !== null,
+    isAdjustActive: () => activePane === "view" && viewDock.isAdjustActive(),
     close: () => setActivePane(null),
     /** @param {boolean} hidden */
     setHidden(hidden) {

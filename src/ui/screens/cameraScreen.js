@@ -5,6 +5,7 @@ import {
   setSpeechUnavailableHandler
 } from "../../services/audioVoiceService.js";
 import { clearActivePose, getState, navigateTo } from "../../state/store.js";
+import { createCameraOverlayGestures } from "../cameraOverlayGestures.js";
 import { createCameraPhotoOverlay } from "../cameraPhotoOverlay.js";
 import { createScreenNotice } from "../screenNotice.js";
 import { createCameraCaptureFx } from "./cameraCaptureFx.js";
@@ -47,6 +48,8 @@ export function createCameraScreen(root, actions) {
   const header = mountCameraHeader();
   const photoOverlay = createCameraPhotoOverlay(viewport.viewportBox, viewport.overlayCanvas);
   let resetFocusMode = () => {};
+  /** @type {ReturnType<typeof createCameraOverlayGestures> | null} */
+  let gestures = null;
   const clearCanvasNow = () => {
     const c = viewport.overlayCanvas;
     const ctx = c.getContext?.("2d");
@@ -55,8 +58,12 @@ export function createCameraScreen(root, actions) {
   const dock = createCameraDock({
     onOpenChange: (open) => {
       if (open) resetFocusMode();
+      gestures?.syncHint();
       actions.onDockOpenChange?.(open);
     },
+    onAdjustTabChange: () => gestures?.syncHint(),
+    onApplyScale: (s) => gestures?.applyScaleWithReclamp(s),
+    onResetTransform: () => gestures?.resetDragHint(),
     onClearPose: () => {
       AudioFX.resetProximityGate();
       photoOverlay.hide();
@@ -89,6 +96,10 @@ export function createCameraScreen(root, actions) {
     isDockOpen: () => dock.isOpen()
   });
   resetFocusMode = () => captureFx.setFocusMode(false);
+  gestures = createCameraOverlayGestures({
+    viewportBox: viewport.viewportBox,
+    isAdjustActive: () => dock.isAdjustActive()
+  });
 
   /** @type {import("../../core/cameraHudLogic.js").CameraErrorInfo | null} */
   let cameraErrorInfo = null;
@@ -230,13 +241,15 @@ export function createCameraScreen(root, actions) {
       overlayOpacity: state.settings.overlayOpacity,
       mirrorRef: state.settings.mirrorRef,
       effectiveCameraMirror: viewport.overlayCanvas.classList.contains("is-mirrored"),
-      hasCameraError
+      hasCameraError,
+      overlayTransform: state.overlayTransform
     });
     if (hasCameraError || !state.activeReference) clearCanvasNow();
     topControls.syncTimerCapsule(state.settings.timer);
     topControls.syncFlashCapsule();
     dock.render(state);
     dock.setHidden(hasCameraError);
+    gestures?.syncHint();
     seriesBar.render(state);
     captureFx.syncGalleryThumb(state.shots);
     if (state.currentScreen !== "camera") dock.close();
@@ -321,6 +334,7 @@ export function createCameraScreen(root, actions) {
     cleanup() {
       dock.close();
       photoOverlay.hide();
+      gestures?.cleanup();
       guides.cleanup();
       seriesBar.cleanup();
       captureFx.cleanup();

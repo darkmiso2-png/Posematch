@@ -20,12 +20,10 @@
   height: 100%;
   object-fit: cover;
   object-position: center 18%;
+  transform-origin: center center;
+  will-change: transform;
   pointer-events: none;
   user-select: none;
-}
-
-.cam-photo-overlay-img.is-mirrored {
-  transform: scaleX(-1);
 }
 
 /* Мягкий fallback для слота «Призрак» до готовности вырезки 0.5b */
@@ -80,8 +78,94 @@
   display: flex;
 }
 
+.seg-track--2 {
+  grid-template-columns: repeat(2, 1fr);
+  flex: 1;
+}
+
 .seg-track--4 {
   grid-template-columns: repeat(4, 1fr);
+}
+
+.ctl-slider-track {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ctl-slider-track .set-range-wrap {
+  flex: 1;
+}
+
+.step-btn {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.adj-btn-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.adj-chip {
+  height: 34px;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.adj-chip.is-active {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.28);
+  color: var(--ink);
+}
+
+.adj-chip:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+
+.viewport-box.is-adjust-active {
+  touch-action: none;
+  cursor: grab;
+}
+
+.drag-center-hint {
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  transform: translate(-50%, -50%);
+  z-index: 6;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(15, 20, 30, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: rgba(248, 250, 252, 0.92);
+  font-size: 12.5px;
+  font-weight: 500;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.drag-center-hint.is-show {
+  opacity: 1;
 }
 
 .ov-subpane {

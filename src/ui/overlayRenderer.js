@@ -1,4 +1,5 @@
 import { BONE_CONNECTIONS, EDITABLE_JOINTS } from "../core/constants.js";
+import { transformTargetPointsPx } from "../core/overlayTransformLogic.js";
 import { computeTargetPointsPx } from "../core/poseAlignment.js";
 import { resolveCameraTrackingState } from "../core/poseHints.js";
 import { isJointActive, midpoint } from "../core/poseMath.js";
@@ -19,7 +20,11 @@ import { renderStageOverlayStyle } from "./overlayStyleRenderer.js";
  * @param {{
  *   overlayStyle?: import("../core/types.js").OverlayStyle,
  *   overlayOpacity?: number,
- *   hasPhotoLayer?: boolean
+ *   hasPhotoLayer?: boolean,
+ *   overlayTransform?: import("../core/types.js").OverlayTransform,
+ *   effectiveCameraMirror?: boolean,
+ *   stageWidth?: number,
+ *   stageHeight?: number
  * }} [styleOptions]
  * @returns {void}
  */
@@ -39,7 +44,7 @@ export function drawStageOverlay(
   ctx.clearRect(0, 0, width, height);
   if (!width || !height || !refLms) return;
 
-  const targetPts = computeTargetPointsPx(
+  const basePts = computeTargetPointsPx(
     refLms,
     userLms,
     width,
@@ -47,6 +52,15 @@ export function drawStageOverlay(
     refAspect,
     attachToBody,
     smoothing
+  );
+  const targetPts = transformTargetPointsPx(
+    basePts,
+    width,
+    height,
+    styleOptions.overlayTransform,
+    Boolean(styleOptions.effectiveCameraMirror),
+    styleOptions.stageWidth || width,
+    styleOptions.stageHeight || height
   );
   const trackingState = resolveCameraTrackingState({
     hasPose: true,

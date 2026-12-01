@@ -1,4 +1,5 @@
 import { validateCalibrationSkeleton } from "../core/calibrationLogic.js";
+import { createDefaultOverlayTransform } from "../core/overlayTransformLogic.js";
 import { invalidateCutout } from "../services/cutoutCacheService.js";
 import {
   saveCalibrationsList,
@@ -76,6 +77,7 @@ export function createCalibrationActions(state, notify) {
     }
 
     state.activeReference = clean;
+    state.overlayTransform = createDefaultOverlayTransform();
     state.draftCalibration = null;
     state.runtime.holdMs = 0;
     state.currentScreen = "camera";

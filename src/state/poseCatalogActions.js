@@ -1,3 +1,4 @@
+import { createDefaultOverlayTransform } from "../core/overlayTransformLogic.js";
 import {
   normalizeCustomPoseTitle,
   resolvePoseDeletionState,
@@ -106,6 +107,7 @@ export function createPoseCatalogActions(state, notify) {
       const first = allPoses.find((p) => p.id === poseQueue[0]) || null;
       if (first) {
         state.activeReference = cloneReference(first);
+        state.overlayTransform = createDefaultOverlayTransform();
         state.runtime.holdMs = 0;
         saveLastActiveReferenceId(first.id);
       }
@@ -123,6 +125,7 @@ export function createPoseCatalogActions(state, notify) {
       const target = allPoses.find((p) => p.id === poseQueue[poseQueueIndex]) || null;
       if (target) {
         state.activeReference = cloneReference(target);
+        state.overlayTransform = createDefaultOverlayTransform();
         state.runtime.holdMs = 0;
         saveLastActiveReferenceId(target.id);
       }

@@ -1,4 +1,8 @@
 import { shouldMirrorReferencePreview } from "../core/cameraMirrorLogic.js";
+import {
+  buildPhotoOverlayTransformCss,
+  resolveEffectiveMirrorRef
+} from "../core/overlayTransformLogic.js";
 import { getOrCreateCutoutUrl } from "../services/cutoutCacheService.js";
 import { clampOverlayOpacity } from "./overlayStyleRenderer.js";
 import { resolvePosePhotoSrc } from "./poseRefMedia.js";
@@ -104,13 +108,21 @@ export function createCameraPhotoOverlay(viewportBox, overlayCanvas, options = {
    *   overlayOpacity: number,
    *   mirrorRef: boolean,
    *   effectiveCameraMirror: boolean,
-   *   hasCameraError: boolean
+   *   hasCameraError: boolean,
+   *   overlayTransform?: import("../core/types.js").OverlayTransform
    * }} params
    * @returns {boolean}
    */
   function sync(params) {
-    const { ref, overlayStyle, overlayOpacity, mirrorRef, effectiveCameraMirror, hasCameraError } =
-      params;
+    const {
+      ref,
+      overlayStyle,
+      overlayOpacity,
+      mirrorRef,
+      effectiveCameraMirror,
+      hasCameraError,
+      overlayTransform
+    } = params;
     const nextPoseId = ref?.id || "";
     const nextPhotoSrc = ref ? resolvePosePhotoSrc(ref) : "";
 
@@ -137,8 +149,13 @@ export function createCameraPhotoOverlay(viewportBox, overlayCanvas, options = {
 
     const op = clampOverlayOpacity(overlayOpacity);
     lastOpacity = op;
-    const mirrored = shouldMirrorReferencePreview(mirrorRef, effectiveCameraMirror);
+    const effectiveMirrorRef = resolveEffectiveMirrorRef(
+      mirrorRef,
+      Boolean(overlayTransform?.flipX)
+    );
+    const mirrored = shouldMirrorReferencePreview(effectiveMirrorRef, effectiveCameraMirror);
     img.classList.toggle("is-mirrored", mirrored);
+    img.style.transform = buildPhotoOverlayTransformCss(overlayTransform, mirrored);
     img.style.objectPosition = ref?.photoPosition || "center 18%";
     wrap.hidden = false;
     wrap.classList.add("is-on");

@@ -129,6 +129,12 @@
  * @property {ShutterSoundId} shutterSoundId - Звук затвора
  * @property {boolean} audioFxEnabled - Включены ли звуковые эффекты интерфейса и затвора
  *
+ * @typedef {Object} OverlayTransform
+ * @property {number} offsetX - Смещение оверлея по горизонтали в px видоискателя
+ * @property {number} offsetY - Смещение оверлея по вертикали в px видоискателя
+ * @property {number} scale - Масштаб оверлея (0.6..1.5, по умолчанию 1)
+ * @property {boolean} flipX - Отражение позы по горизонтали (анатомический L/R swap)
+ *
  * @typedef {Object} RuntimeStatus
  * @property {"loading" | "gpu" | "cpu" | "error"} mpStatus - Статус MediaPipe
  * @property {string} mpMessage - Текст статуса нейросети
@@ -156,6 +162,7 @@
  * @property {string | null} selectedShotId - ID снимка для сравнения
  * @property {boolean} showSkeletonOverlay - Отображение скелета поверх фото в галерее
  * @property {AppSettings} settings - Пользовательские настройки
+ * @property {OverlayTransform} overlayTransform - Эфемерная подгонка оверлея (Move / Scale / Flip)
  * @property {RuntimeStatus} runtime - Эфемерное состояние камеры и таймеров
  */
 

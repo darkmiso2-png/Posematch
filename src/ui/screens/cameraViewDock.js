@@ -2,6 +2,7 @@ import { AudioFX } from "../../services/audioFx.js";
 import { Haptics } from "../../services/hapticsService.js";
 import { getState, updateSettings } from "../../state/store.js";
 import { createUiIcon } from "../uiIcons.js";
+import { createCameraAdjustDock } from "./cameraAdjustDock.js";
 
 /** @type {readonly { key: import("../../core/types.js").OverlayStyle, label: string }[]} */
 const STYLE_OPTIONS = [
@@ -12,11 +13,21 @@ const STYLE_OPTIONS = [
 ];
 
 /**
- * Панель дока Камеры «Вид → Стиль» (4 стиля, ползунок прозрачности и «Убрать позу»).
- * @param {{ onOpenView: () => void, onClose: () => void, onClearPose: () => void }} callbacks
+ * Панель дока Камеры «Вид» с вкладками «Стиль» и «Подгонка».
+ * @param {{
+ *   onOpenView: () => void,
+ *   onClose: () => void,
+ *   onClearPose: () => void,
+ *   onAdjustTabChange?: (isAdjust: boolean) => void,
+ *   onApplyScale?: (nextScale: number) => void,
+ *   onResetTransform?: () => void
+ * }} callbacks
  */
 export function createCameraViewDock(callbacks) {
   let lastOpacityStep = Math.round(getState().settings.overlayOpacity / 5);
+  /** @type {"style" | "adjust"} */
+  let activeTab = "style";
+  let isPaneActive = false;
 
   const triggerBtn = document.createElement("button");
   triggerBtn.type = "button";
@@ -39,19 +50,51 @@ export function createCameraViewDock(callbacks) {
 
   const head = document.createElement("div");
   head.className = "morph-head";
-  const title = document.createElement("span");
-  title.className = "morph-title";
-  title.textContent = "Стиль";
+
+  const tabTrack = document.createElement("div");
+  tabTrack.className = "seg-track seg-track--2";
+  tabTrack.setAttribute("role", "tablist");
+  tabTrack.setAttribute("aria-label", "Вкладки вида");
+  tabTrack.style.setProperty("--seg-count", "2");
+  tabTrack.style.setProperty("--seg-index", "0");
+  const tabThumb = document.createElement("span");
+  tabThumb.className = "seg-sliding-thumb";
+  tabThumb.setAttribute("aria-hidden", "true");
+
+  const styleTabBtn = document.createElement("button");
+  styleTabBtn.type = "button";
+  styleTabBtn.id = "btn-view-tab-style";
+  styleTabBtn.className = "seg-item seg-item--sub is-active";
+  styleTabBtn.setAttribute("role", "tab");
+  styleTabBtn.setAttribute("aria-selected", "true");
+  styleTabBtn.textContent = "Стиль";
+
+  const adjustTabBtn = document.createElement("button");
+  adjustTabBtn.type = "button";
+  adjustTabBtn.id = "btn-view-tab-adjust";
+  adjustTabBtn.className = "seg-item seg-item--sub";
+  adjustTabBtn.setAttribute("role", "tab");
+  adjustTabBtn.setAttribute("aria-selected", "false");
+  adjustTabBtn.textContent = "Подгонка";
+
+  tabTrack.append(tabThumb, styleTabBtn, adjustTabBtn);
+
   const closeBtn = document.createElement("button");
   closeBtn.type = "button";
   closeBtn.id = "btn-morph-view-close";
   closeBtn.className = "morph-close";
   closeBtn.setAttribute("aria-label", "Свернуть");
   closeBtn.appendChild(createUiIcon("x", 15, 2));
-  head.append(title, closeBtn);
+  head.append(tabTrack, closeBtn);
 
   const subpane = document.createElement("div");
+  subpane.id = "ov-subpane-style";
   subpane.className = "ov-subpane is-active";
+
+  const adjustDock = createCameraAdjustDock({
+    onApplyScale: callbacks.onApplyScale,
+    onResetTransform: callbacks.onResetTransform
+  });
 
   const segTrack = document.createElement("div");
   segTrack.className = "seg-track seg-track--4";
@@ -126,7 +169,32 @@ export function createCameraViewDock(callbacks) {
   clearBtn.textContent = "Убрать позу";
 
   subpane.append(segTrack, ctlRow, clearBtn);
-  pane.append(head, subpane);
+  pane.append(head, subpane, adjustDock.el);
+
+  /** @param {"style" | "adjust"} nextTab */
+  function setActiveTab(nextTab) {
+    activeTab = nextTab;
+    const isAdjust = activeTab === "adjust";
+    tabTrack.style.setProperty("--seg-index", isAdjust ? "1" : "0");
+    styleTabBtn.classList.toggle("is-active", !isAdjust);
+    styleTabBtn.setAttribute("aria-selected", String(!isAdjust));
+    adjustTabBtn.classList.toggle("is-active", isAdjust);
+    adjustTabBtn.setAttribute("aria-selected", String(isAdjust));
+    subpane.classList.toggle("is-active", !isAdjust);
+    adjustDock.el.classList.toggle("is-active", isAdjust);
+    callbacks.onAdjustTabChange?.(isPaneActive && isAdjust);
+  }
+
+  styleTabBtn.addEventListener("click", () => {
+    AudioFX.playTick();
+    Haptics.tick();
+    setActiveTab("style");
+  });
+  adjustTabBtn.addEventListener("click", () => {
+    AudioFX.playTick();
+    Haptics.tick();
+    setActiveTab("adjust");
+  });
 
   triggerBtn.addEventListener("click", () => {
     AudioFX.playTick();
@@ -172,13 +240,22 @@ export function createCameraViewDock(callbacks) {
     opacityVal.textContent = `${overlayOpacity}%`;
     rangeFill.style.width = `${overlayOpacity}%`;
     lastOpacityStep = Math.round(overlayOpacity / 5);
+    adjustDock.render(state);
   }
 
   /** @param {boolean} active */
   function setActive(active) {
-    pane.classList.toggle("is-active", active);
-    triggerBtn.setAttribute("aria-expanded", String(active));
+    isPaneActive = Boolean(active);
+    pane.classList.toggle("is-active", isPaneActive);
+    triggerBtn.setAttribute("aria-expanded", String(isPaneActive));
+    callbacks.onAdjustTabChange?.(isPaneActive && activeTab === "adjust");
   }
 
-  return { triggerBtn, pane, render, setActive };
+  return {
+    triggerBtn,
+    pane,
+    render,
+    setActive,
+    isAdjustActive: () => isPaneActive && activeTab === "adjust"
+  };
 }
