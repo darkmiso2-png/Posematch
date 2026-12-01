@@ -42,6 +42,7 @@ export const PRECACHE_URLS = [
   "./styles/cameraHeader.css",
   "./styles/cameraDock.css",
   "./styles/cameraFx.css",
+  "./styles/cameraGuides.css",
   "./styles/gallery.css",
   "./styles/settings.css",
   "./styles/settingsCards.css",

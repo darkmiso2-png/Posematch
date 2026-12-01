@@ -1,11 +1,7 @@
 import { BURST_INTERVAL_MS, BURST_SHOT_COUNT, SHUTTER_COOLDOWN_MS } from "../core/constants.js";
 import { POSE_HINT_DICTIONARY } from "../core/poseHints.js";
 import { cancelSpeech } from "../services/audioVoiceService.js";
-import {
-  applyTorchState,
-  resolveFlashAction,
-  turnOffTorchSafe
-} from "../services/cameraHardwareService.js";
+import { createCameraFlashCoordinator } from "../services/cameraHardwareService.js";
 import {
   getActiveVideoTrack,
   listVideoDevices,
@@ -42,26 +38,9 @@ export function createCameraController(cameraView, deps = {}) {
   let burstToken = 0;
   /** @type {ReturnType<typeof setTimeout>[]} */
   let burstTimers = [];
-  /** @type {import("../core/types.js").FlashMode} */
-  let flashMode = "off";
-  let pulsedTorchActive = false;
 
-  function releasePulsedTorch() {
-    if (!pulsedTorchActive) return;
-    pulsedTorchActive = false;
-    void turnOffTorchSafe(getActiveVideoTrack());
-  }
-
-  function syncContinuousTorch() {
-    const track = getActiveVideoTrack();
-    const facing = streamActions.getActiveFacingMode();
-    const plan = resolveFlashAction(flashMode, facing, track);
-    if (plan.torchContinuous) {
-      void applyTorchState(track, true, facing);
-    } else if (!pulsedTorchActive) {
-      void turnOffTorchSafe(track);
-    }
-  }
+  /** @type {ReturnType<typeof createCameraFlashCoordinator> | null} */
+  let flash = null;
 
   function cancelBurst() {
     const hadBurst = isBursting || burstTimers.length > 0;
@@ -71,7 +50,7 @@ export function createCameraController(cameraView, deps = {}) {
       const id = burstTimers.pop();
       if (id !== undefined) clearTimeout(id);
     }
-    releasePulsedTorch();
+    flash?.releaseCaptureFlash();
     if (hadBurst) deps.onCancelToasts?.();
   }
 
@@ -98,12 +77,17 @@ export function createCameraController(cameraView, deps = {}) {
     onCancelBurst: cancelBurst,
     onCancelTimer: () => {
       timerRunner?.cancel();
-      pulsedTorchActive = false;
-      void turnOffTorchSafe(getActiveVideoTrack());
+      flash?.resetAll();
     },
     onStreamReady: () => {
-      syncContinuousTorch();
+      flash?.syncContinuousTorch();
     }
+  });
+
+  flash = createCameraFlashCoordinator({
+    getTrack: getActiveVideoTrack,
+    getFacingMode: streamActions.getActiveFacingMode,
+    setScreenFlash: (active) => cameraView.setScreenFlash?.(active)
   });
 
   function isVideoStreamReady() {
@@ -134,11 +118,10 @@ export function createCameraController(cameraView, deps = {}) {
     st.runtime.holdMs = 0;
     st.runtime.shutterCooldownMs = SHUTTER_COOLDOWN_MS;
 
-    const track = getActiveVideoTrack();
-    const facing = streamActions.getActiveFacingMode();
-    const flashPlan = resolveFlashAction(flashMode, facing, track);
-    if (flashPlan.torchPulse) {
-      pulsedTorchActive = await applyTorchState(track, true, facing);
+    await flash?.prepareForCapture();
+    if (!isVideoStreamReady()) {
+      flash?.releaseCaptureFlash();
+      return false;
     }
 
     if (st.settings.captureMode !== "burst") {
@@ -152,7 +135,7 @@ export function createCameraController(cameraView, deps = {}) {
         }
         return saved;
       } finally {
-        releasePulsedTorch();
+        flash?.releaseCaptureFlash();
       }
     }
 
@@ -162,7 +145,7 @@ export function createCameraController(cameraView, deps = {}) {
     if (!firstSaved || myBurst !== burstToken || !isVideoStreamReady()) {
       if (myBurst === burstToken) {
         isBursting = false;
-        releasePulsedTorch();
+        flash?.releaseCaptureFlash();
       }
       return firstSaved;
     }
@@ -174,7 +157,7 @@ export function createCameraController(cameraView, deps = {}) {
         if (myBurst !== burstToken || !isVideoStreamReady()) {
           if (myBurst === burstToken) {
             isBursting = false;
-            releasePulsedTorch();
+            flash?.releaseCaptureFlash();
           }
           return;
         }
@@ -184,7 +167,7 @@ export function createCameraController(cameraView, deps = {}) {
           if (myBurst !== burstToken) return;
           if (isLast) {
             isBursting = false;
-            releasePulsedTorch();
+            flash?.releaseCaptureFlash();
             const cur = getState();
             cur.runtime.holdMs = 0;
             cur.runtime.shutterCooldownMs = SHUTTER_COOLDOWN_MS;
@@ -276,7 +259,7 @@ export function createCameraController(cameraView, deps = {}) {
     sessionToken += 1;
     timerRunner?.cancel();
     cancelBurst();
-    void turnOffTorchSafe(getActiveVideoTrack());
+    flash?.resetAll();
     streamActions.resetSession();
     if (rafId) {
       cancelAnimationFrame(rafId);
@@ -306,8 +289,7 @@ export function createCameraController(cameraView, deps = {}) {
 
   /** @param {import("../core/types.js").FlashMode} nextMode */
   function setFlashMode(nextMode) {
-    flashMode = nextMode;
-    syncContinuousTorch();
+    flash?.setMode(nextMode);
   }
 
   /** @param {import("../core/types.js").AppSettings} settings */

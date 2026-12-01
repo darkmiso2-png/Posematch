@@ -8,6 +8,7 @@ import { createScreenNotice } from "../screenNotice.js";
 import { createCameraCaptureFx } from "./cameraCaptureFx.js";
 import { mountCameraDeniedOverlay } from "./cameraDeniedOverlay.js";
 import { createCameraDock } from "./cameraDock.js";
+import { createCameraGuidesOverlay } from "./cameraGuidesOverlay.js";
 import { createCameraSeriesBar } from "./cameraSeriesBar.js";
 import { createCameraTopControls } from "./cameraTopControls.js";
 import {
@@ -51,6 +52,10 @@ export function createCameraScreen(root, actions) {
   });
   const bottom = mountShutterRow(dock.el);
   const denied = mountCameraDeniedOverlay();
+  const guides = createCameraGuidesOverlay({
+    viewportBox: viewport.viewportBox,
+    video: viewport.video
+  });
   viewport.viewportBox.append(header.header, denied.overlay, bottom.bottom);
   const seriesBar = createCameraSeriesBar({
     viewportBox: viewport.viewportBox,
@@ -215,6 +220,13 @@ export function createCameraScreen(root, actions) {
 
     bottom.btnShutter.disabled = !streamReady || r.isRecordingPose;
     topControls.syncSwitchControl();
+    guides.sync({
+      grid: state.settings.grid,
+      horizonLevel: state.settings.horizonLevel,
+      aspectRatio: state.settings.aspectRatio,
+      hasCameraError,
+      isCameraScreen: state.currentScreen === "camera"
+    });
 
     denied.overlay.hidden = !hasCameraError;
     denied.mascot.update({ active: hasCameraError && state.currentScreen === "camera" });
@@ -270,6 +282,11 @@ export function createCameraScreen(root, actions) {
       const active = typeof secondsLeft === "number" && secondsLeft > 0;
       viewport.viewportBox.dataset.timerSec = active ? String(secondsLeft) : "";
       bottom.btnShutter.setAttribute("aria-busy", String(active));
+      guides.setTimerCountdown(secondsLeft);
+    },
+    /** @param {boolean} active */
+    setScreenFlash(active) {
+      guides.setScreenFlash(active);
     },
     isFocusMode: () => captureFx.isFocusMode(),
     /** @param {boolean} next */
@@ -278,6 +295,7 @@ export function createCameraScreen(root, actions) {
     },
     cleanup() {
       dock.close();
+      guides.cleanup();
       seriesBar.cleanup();
       captureFx.cleanup();
       denied.mascot.update({ active: false });

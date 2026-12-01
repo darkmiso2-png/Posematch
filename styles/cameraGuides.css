@@ -1,0 +1,201 @@
+/* Направляющие видоискателя Камеры v1.2 (0.9b): сетка 3×3, маска формата, горизонт 0°, таймер и экранная вспышка */
+
+/* 1. Сетка 3×3 (позиционируется строго в границах активного кропа) */
+.cam-grid {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 5;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.22s ease;
+}
+.cam-grid.is-on {
+  opacity: 1;
+}
+.cam-grid::before,
+.cam-grid::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.cam-grid::before {
+  background: linear-gradient(
+    to right,
+    transparent 33.15%,
+    rgba(248, 250, 252, 0.3) 33.33%,
+    transparent 33.6%,
+    transparent 66.5%,
+    rgba(248, 250, 252, 0.3) 66.66%,
+    transparent 66.95%
+  );
+}
+.cam-grid::after {
+  background: linear-gradient(
+    to bottom,
+    transparent 33.15%,
+    rgba(248, 250, 252, 0.3) 33.33%,
+    transparent 33.6%,
+    transparent 66.5%,
+    rgba(248, 250, 252, 0.3) 66.66%,
+    transparent 66.95%
+  );
+}
+
+/* 2. Маска формата кадра (4 шторки за пределами кропа, под шапкой и доком) */
+.cam-aspect-mask {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.24s ease;
+}
+.cam-aspect-mask.is-on {
+  opacity: 1;
+}
+.cam-aspect-bar {
+  position: absolute;
+  background: rgba(7, 9, 12, 0.58);
+  pointer-events: none;
+  transition:
+    height 0.28s var(--spring),
+    width 0.28s var(--spring);
+}
+.cam-aspect-bar--top {
+  top: 0;
+  left: 0;
+  right: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.22);
+}
+.cam-aspect-bar--bottom {
+  bottom: 0;
+  left: 0;
+  right: 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.22);
+}
+.cam-aspect-bar--left {
+  left: 0;
+  border-right: 1px solid rgba(255, 255, 255, 0.22);
+}
+.cam-aspect-bar--right {
+  right: 0;
+  border-left: 1px solid rgba(255, 255, 255, 0.22);
+}
+
+/* 3. Уровень горизонта 0° (нейтрально-белый при наклоне, строго #34D399 на .is-level) */
+.cam-horizon {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 7;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  opacity: 0;
+  transition: opacity 0.24s ease;
+}
+.cam-horizon.is-on {
+  opacity: 1;
+}
+.cam-horizon-tick {
+  width: 24px;
+  height: 1.5px;
+  border-radius: 999px;
+  background: rgba(248, 250, 252, 0.45);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
+  transition:
+    background-color 0.16s ease,
+    box-shadow 0.16s ease;
+}
+.cam-horizon-center {
+  width: 84px;
+  height: 2px;
+  border-radius: 999px;
+  background: rgba(248, 250, 252, 0.9);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
+  will-change: transform;
+  transition:
+    background-color 0.16s ease,
+    box-shadow 0.16s ease;
+}
+.cam-horizon.is-level .cam-horizon-center {
+  background: #34d399;
+  box-shadow:
+    0 0 10px rgba(52, 211, 153, 0.85),
+    0 1px 3px rgba(0, 0, 0, 0.65);
+}
+.cam-horizon.is-level .cam-horizon-tick {
+  background: rgba(52, 211, 153, 0.72);
+  box-shadow: 0 0 6px rgba(52, 211, 153, 0.55);
+}
+
+/* 4. Крупный оверлей обратного отсчёта (3 · 2 · 1) */
+.cam-countdown {
+  position: absolute;
+  inset: 0;
+  z-index: 31;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  opacity: 0;
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 88px;
+  font-weight: 700;
+  line-height: 1;
+  text-shadow: 0 8px 32px rgba(0, 0, 0, 0.68);
+  transition: opacity 0.18s ease;
+}
+.cam-countdown.is-on {
+  opacity: 1;
+}
+.cam-countdown.is-tick {
+  animation: camCountdownPop 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes camCountdownPop {
+  0% {
+    transform: scale(1.24);
+    opacity: 0.4;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+/* 5. Экранная вспышка передней камеры (Screen Flash) */
+.cam-screen-flash {
+  position: absolute;
+  inset: 0;
+  z-index: 45;
+  background: #ffffff;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.08s ease-out;
+}
+.cam-screen-flash.is-on {
+  opacity: 0.96;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cam-grid,
+  .cam-aspect-mask,
+  .cam-aspect-bar,
+  .cam-horizon,
+  .cam-horizon-tick,
+  .cam-horizon-center,
+  .cam-countdown,
+  .cam-screen-flash {
+    transition: none;
+  }
+  .cam-countdown.is-tick {
+    animation: none;
+  }
+}

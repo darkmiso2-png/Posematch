@@ -173,3 +173,85 @@ export async function applyTorchState(track, enabled, facingMode = "") {
 export async function turnOffTorchSafe(track) {
   return applyTorchState(track, false, "");
 }
+
+const SCREEN_FLASH_PRE_CAPTURE_MS = 90;
+
+/**
+ * Координатор аппаратной (torch) и экранной (Screen Flash) вспышки для контроллера камеры.
+ * Инкапсулирует непрерывный torch, импульсный torch и подсветку экрана передней камеры.
+ * @param {{
+ *   getTrack: () => MediaStreamTrack | null | undefined,
+ *   getFacingMode: () => "user" | "environment" | "",
+ *   setScreenFlash?: (active: boolean) => void,
+ *   screenFlashDelayMs?: number
+ * }} deps
+ */
+export function createCameraFlashCoordinator(deps) {
+  const delayMs =
+    typeof deps.screenFlashDelayMs === "number" && deps.screenFlashDelayMs >= 0
+      ? deps.screenFlashDelayMs
+      : SCREEN_FLASH_PRE_CAPTURE_MS;
+
+  /** @type {import("../core/types.js").FlashMode} */
+  let flashMode = "off";
+  let pulsedTorchActive = false;
+  let screenFlashActive = false;
+
+  function syncContinuousTorch() {
+    const track = deps.getTrack();
+    const facing = deps.getFacingMode();
+    const plan = resolveFlashAction(flashMode, facing, track);
+    if (plan.torchContinuous) {
+      void applyTorchState(track, true, facing);
+    } else if (!pulsedTorchActive) {
+      void turnOffTorchSafe(track);
+    }
+  }
+
+  /** @param {import("../core/types.js").FlashMode} nextMode */
+  function setMode(nextMode) {
+    flashMode = nextMode;
+    syncContinuousTorch();
+  }
+
+  async function prepareForCapture() {
+    const track = deps.getTrack();
+    const facing = deps.getFacingMode();
+    const plan = resolveFlashAction(flashMode, facing, track);
+    if (plan.torchPulse) {
+      pulsedTorchActive = await applyTorchState(track, true, facing);
+    }
+    if (plan.needsScreenFlash) {
+      screenFlashActive = true;
+      deps.setScreenFlash?.(true);
+      if (delayMs > 0) {
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+      }
+    }
+    return plan;
+  }
+
+  function releaseCaptureFlash() {
+    if (screenFlashActive) {
+      screenFlashActive = false;
+      deps.setScreenFlash?.(false);
+    }
+    if (pulsedTorchActive) {
+      pulsedTorchActive = false;
+      void turnOffTorchSafe(deps.getTrack());
+    }
+  }
+
+  function resetAll() {
+    releaseCaptureFlash();
+    void turnOffTorchSafe(deps.getTrack());
+  }
+
+  return {
+    setMode,
+    syncContinuousTorch,
+    prepareForCapture,
+    releaseCaptureFlash,
+    resetAll
+  };
+}

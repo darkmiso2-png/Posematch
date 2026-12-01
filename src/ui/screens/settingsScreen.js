@@ -1,5 +1,6 @@
 import { AudioFX } from "../../services/audioFx.js";
 import { Haptics } from "../../services/hapticsService.js";
+import { requestOrientationPermission } from "../../services/orientationService.js";
 import { getState, updateSettings } from "../../state/store.js";
 import {
   createAboutPozyCard,
@@ -201,6 +202,7 @@ export function createSettingsScreen(root, actions) {
     "Подсвечивает ровный горизонт при 0°",
     () => {
       const next = !getState().settings.horizonLevel;
+      if (next) void requestOrientationPermission();
       AudioFX.toggleSwitch(next);
       Haptics.tick();
       updateSettings({ horizonLevel: next });

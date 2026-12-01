@@ -1,7 +1,7 @@
 # STATE.md — Текущее состояние проекта PoseMatch
 
 ## Текущий этап
-**Релиз v1.2 — Задача 0.9a (аппаратные контролы и геометрия кадра, этап 1) завершена** — реализованы чистый модуль кропа `src/core/aspectCropLogic.js`, реальный кроп в `src/services/shotMediaService.js`, аппаратный `torch` и HD-constraints с fallback при `OverconstrainedError` в `src/services/cameraHardwareService.js`, таймер `1000ms` с озвучкой `t3`/`t2`/`t1` в `src/ui/cameraTimerRunner.js` и полная интеграция отмены/жизненного цикла в `cameraController.js`. Следующий шаг — **Задача 0.9b (оверлеи сетки 3×3, уровня горизонта 0° и экранной вспышки/таймера)**.
+**Релиз v1.2 — Задача 0.9 (аппаратные контролы, геометрия кадра, направляющие и сенсоры) полностью завершена (`0.9a` + `0.9b`)** — добавлены сервис датчика горизонта `src/services/orientationService.js` (учёт `screen.orientation?.angle`, циклическое EMA, гистерезис `0°`, iOS `requestPermission` fallback), изолированный слой оверлеев `src/ui/screens/cameraGuidesOverlay.js` (маска формата кадра, сетка `3×3` строго внутри кропа, уровень горизонта `#34D399` + одиночный `Haptics.tick()`, крупный обратный отсчёт и экранная вспышка передней камеры), координатор вспышки `createCameraFlashCoordinator` в `cameraHardwareService.js`, стили `styles/cameraGuides.css` (подключены в `index.html` и `PRECACHE_URLS`) и тесты `tests/cameraGuidesFeature.test.js`. Следующий шаг — **Задача 0.5a (док `Вид → Стиль`: Скелет / Фото / Контур)**.
 
 ## Задачи v1.2
 - [x] **Задача 0.1:** Базовая система стилей Lens Coating Liquid Glass + Clear Glass, 3 оттенка (`sakura`/`opal`/`mint`), живой блик `--opal-angle`, плавающий таб-бар (Позы, Камера/Pozy, Галерея, Настройки), сквиркл Pozy, `audioEngine`/`audioFx` и `hapticsService`.
@@ -10,7 +10,8 @@
 - [x] **Задача 0.2b:** Завершающий этап Камеры v1.2 — плашка серий `1 / N` со свайпом, дуга удержания `0.8s`, полёт снимка + прыжок миниатюры, Focus Mode и ротация тостов.
 - [x] **Задача 0.14:** Subject Lock — чистый DOM-free модуль фиксации и удержания основного субъекта (`src/core/subjectLock.js`), многосубъектный VIDEO-детектор (`numPoses: 3`, `detectPosesOnVideo`) и интеграция в `cameraFrameProcessor.js` / `cameraController.js`.
 - [x] **Задача 0.9a:** Аппаратные контролы и геометрия кадра (этап 1) — `aspectCropLogic.js` + кроп в `shotMediaService.js`, `cameraHardwareService.js` (HD-constraints + `OverconstrainedError` fallback + `torch`), `cameraTimerRunner.js` (`1000ms`, `t3`/`t2`/`t1`) и тесты `cameraHardwareCrop.test.js`.
-- [ ] **Задача 0.9b:** Визуальные оверлеи камеры (сетка 3×3, уровень горизонта 0°, визуальный оверлей таймера и экранная вспышка передней камеры).
+- [x] **Задача 0.9b:** Визуальные оверлеи камеры и сенсоры — `orientationService.js`, `cameraGuidesOverlay.js` (сетка `3×3` в кропе, маска формата, уровень горизонта `0°` `#34D399`, оверлей таймера `3·2·1`, экранная вспышка передней камеры), `styles/cameraGuides.css` и тесты `cameraGuidesFeature.test.js`.
+- [ ] **Задача 0.5a:** Док `Вид → Стиль` (Скелет / Фото / Контур).
 - [x] **Задача 0.3a:** Данные каталога «Позы», 6 локальных фото-референсов (`assets/images/pose-*.jpg`), логика фильтрации/избранного/серий/очереди/автоименования и Store (`poseCatalogLogic.js`, `poseCatalogActions.js`).
 - [x] **Задача 0.3b:** UI и шторки экрана «Позы» (карточки с фото, фильтры, режим серии и шторки управления).
 - [x] **Чекпоинт `refactor:` (перед 0.2):** Декомпозиция `store.js` → `calibrationActions.js` + `shotActions.js` и `cameraController.js` → `cameraStreamActions.js`.

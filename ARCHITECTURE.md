@@ -32,6 +32,7 @@
 - `styles/cameraHeader.css` — стили однострочной шапки Камеры (`⊞ · ◯ % · [⏱|⚡|⚙]`), `#hud-pill` и парящей подсказки `.cam-hint`.
 - `styles/cameraDock.css` — стили морфинг-дока «Режим съёмки» (`Clear Glass` -> `Lens Coating`) и контекстного ползунка порога `70–95%`.
 - `styles/cameraFx.css` — стили Камеры v1.2 (0.2b): плашка серий `1 / N`, дуга удержания `0.8s`, полёт снимка, прыжок миниатюры и Focus Mode.
+- `styles/cameraGuides.css` — стили оверлеев Камеры (0.9b): сетка `3×3`, маска формата кадра, уровень горизонта `0°` (`#34D399` на `.is-level`), крупный отсчёт таймера и экранная вспышка.
 - `styles/gallery.css` — стили Экрана 4: шапка, inline-баннер, метаданные снимка, лента дублей и Empty State.
 - `styles/settings.css` — стили Экрана 5 («Настройки»): шапка с Clear Glass бейджем `100% локально`, секции, подгруппы и экспорт/импорт.
 - `styles/settingsCards.css` — стили карточки оттенков («Оттенок интерфейса») и карточки `Pozy v1.2` на Экране 5.
@@ -60,7 +61,8 @@
 - `src/services/shotMediaService.js` — захват чистого кадра видео в JPEG `Blob` + `ObjectURL` (`canvas.toBlob`), изолированный URL скачивания и безопасное освобождение `URL.revokeObjectURL`.
 - `src/services/mediapipeService.js` — загрузка и вызов MediaPipe PoseLandmarker (VIDEO Lite 0.5 до 3 субъектов `detectPosesOnVideo` и 3-шаговый каскад Lite 0.2 -> Heavy 0.2 -> Heavy + padded canvas для фото).
 - `src/services/cameraService.js` — доступ к камерам, пауза освобождения сенсора, `facingMode`-fallback, переключение устройств, `getActiveVideoTrack` и захват чистого JPEG кадра.
-- `src/services/cameraHardwareService.js` — сборка HD/базовых video-constraints с fallback при `OverconstrainedError` и безопасное управление аппаратным `torch` (`off`/`auto`/`on`).
+- `src/services/cameraHardwareService.js` — сборка HD/базовых video-constraints с fallback при `OverconstrainedError`, безопасное управление `torch` и координатор вспышки (`createCameraFlashCoordinator`).
+- `src/services/orientationService.js` — сервис датчика горизонта (`DeviceOrientationEvent`) с учётом `screen.orientation?.angle`, циклическим EMA, гистерезисом `0°` и безопасным iOS `requestPermission`.
 - `src/services/audioEngine.js` — синглтон `AudioContext`, unlock на `mousedown`/`mouseup`/`click`/`touchend`/`keydown`, 1-сэмпловый прайминг, лимитер и детектор зависших часов.
 - `src/services/audioProfiles.js` — рецепты 4 затворов (`crystal`, `leica`, `silk`, `drop`), нот профилей (`kalimba`, `studio`) и `playXraySuedePulse`.
 - `src/services/audioFx.js` — публичный фасад `AudioFX` (`playDetent`, `proximityPing`, `photoLandDroplet`, `softDismiss`, `xraySuedeStart`, `themeChord`, `shutter`).
@@ -98,6 +100,7 @@
 - `src/ui/screens/calibrationViewHelpers.js` — Экран 2: запекание отзеркаленного фото, координаты Canvas и чипсы скрытых точек.
 - `src/ui/screens/cameraScreen.js` — Экран 3: полноэкранная Камера v1.2, компактная шапка `⊞ · ◯ % · [⏱|⚡|⚙]`, 4 состояния HUD, строка затвора и экран «Нет доступа к камере».
 - `src/ui/screens/cameraCaptureFx.js` — Экран 3: дуга удержания `0.8s`, анимация полёта снимка в миниатюру, прыжок миниатюры и Focus Mode.
+- `src/ui/screens/cameraGuidesOverlay.js` — Экран 3: изолированный слой оверлеев (сетка `3×3` в кропе, маска формата кадра, уровень горизонта `0°`, крупный отсчёт таймера и экранная вспышка).
 - `src/ui/screens/cameraSeriesBar.js` — Экран 3: плашка серий `1 / N` и горизонтальный свайп по видоискателю.
 - `src/ui/screens/cameraTopControls.js` — Экран 3: синхронизация капсул таймера/вспышки, зеркала и переключения камеры.
 - `src/ui/screens/cameraDock.js` — Экран 3: морфинг-док «Режим съёмки» (`Ручной`/`Авто`/`3 кадра`) и контекстный ползунок порога `70–95%` (0 тостов).
@@ -132,3 +135,4 @@
 - `tests/settingsSheetFeature.test.js` — юнит-тесты Экрана 5 («Настройки»), disabled-подсекций, `BottomSheet` и гигиены `ToastController`.
 - `tests/subjectLock.test.js` — юнит- и интеграционные тесты Subject Lock (первичный выбор, удержание при прохожих, перекрытие `< graceMs`, таймаут `> graceMs`, `closeup`/NaN и точки сброса в `cameraFrameProcessor`).
 - `tests/cameraHardwareCrop.test.js` — юнит- и интеграционные тесты задачи `0.9a` (`aspectCropLogic`, кроп в `shotMediaService`, HD-fallback и `torch` в `cameraHardwareService`, таймер `1000ms` `cameraTimerRunner` и отмена в `cameraController`).
+- `tests/cameraGuidesFeature.test.js` — юнит- и интеграционные тесты задачи `0.9b` (`orientationService`, `cameraGuidesOverlay`: сетка `3×3`, маска формата, уровень горизонта `0°`, обратный отсчёт, экранная вспышка и скрытие при отказе камеры).
