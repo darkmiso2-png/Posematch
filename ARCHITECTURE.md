@@ -46,6 +46,7 @@
 - `src/core/cameraHudLogic.js` — чистая логика Экрана 3: автозатвор 800 ms, SVG-кольцо, отсчет 3-2-1, классификатор ошибок камеры, определение направления по deviceId/label и стартовый эталон.
 - `src/core/cameraMirrorLogic.js` — чистая логика «Честной передней камеры»: разрешение эффективного зеркалирования (Передняя / Задняя / вебкамера без label), тексты тумблера, XOR-синхронизация миниатюры и трансформация скелета для захвата кадра.
 - `src/core/cameraSwitchLogic.js` — чистая логика переключения камер «Передняя / Задняя»: выбор целевого устройства, фолбэк при пустых label и тексты доступности/ошибок.
+- `src/core/cutoutMaskLogic.js` — чистая DOM-free математика альфа-маски для режима «Призрак»: `smoothstep`, билинейный ресайз, порог покрытия `>= 2%` и ключ кэша.
 - `src/core/galleryLogic.js` — чистая логика Экрана 4: выбор/удаление дублей, LRU-лимит (`appendShotWithLruLimit`), разрешение `getShotImageSrc`/эталона, санитизация имени JPG и форматирование метаданных.
 - `src/core/poseMath.js` — чистая математика углов, координат, отзеркаливания, обратного маппинга padded-холста и базовых скелетов.
 - `src/core/poseHints.js` — словарь 24 подсказок позирования на «ты» (5 приоритетов), фильтрация по `framing`, 4 состояния трекинга и янтарные зоны.
@@ -58,6 +59,8 @@
 - `src/core/presetData.js` — данные и позы встроенных пресетов с категориями фильтрации.
 - `src/core/pwaLogic.js` — чистая логика PWA: классификация запросов SW, фильтрация устаревших кэшей и проверка условий регистрации.
 - `src/services/clipboardService.js` — безопасное копирование текста в буфер обмена (`navigator.clipboard` + fallback на `textarea`).
+- `src/services/cutoutCacheService.js` — генерация PNG/WebP `Blob` вырезок (`<= 960px`), дедупликация `inFlight`, двухуровневый кэш (Memory LRU `ObjectURL` + IndexedDB) и инвалидация.
+- `src/services/cutoutIdbStore.js` — изолированное IndexedDB-хранилище `Blob` вырезок (`pozy-cutout-cache-v1`) с LRU-лимитом и тихим fallback при отказе IDB.
 - `src/services/pwaService.js` — безопасная неблокирующая регистрация `./sw.js` после загрузки страницы.
 - `src/services/shotMediaService.js` — захват чистого кадра видео в JPEG `Blob` + `ObjectURL` (`canvas.toBlob`), изолированный URL скачивания и безопасное освобождение `URL.revokeObjectURL`.
 - `src/services/mediapipeService.js` — загрузка и вызов MediaPipe PoseLandmarker (VIDEO Lite 0.5 до 3 субъектов `detectPosesOnVideo` и 3-шаговый каскад Lite 0.2 -> Heavy 0.2 -> Heavy + padded canvas для фото).
@@ -141,3 +144,4 @@
 - `tests/cameraHardwareCrop.test.js` — юнит- и интеграционные тесты задачи `0.9a` (`aspectCropLogic`, кроп в `shotMediaService`, HD-fallback и `torch` в `cameraHardwareService`, таймер `1000ms` `cameraTimerRunner` и отмена в `cameraController`).
 - `tests/cameraGuidesFeature.test.js` — юнит- и интеграционные тесты задачи `0.9b` (`orientationService`, `cameraGuidesOverlay`: сетка `3×3`, маска формата, уровень горизонта `0°`, обратный отсчёт, экранная вспышка и скрытие при отказе камеры).
 - `tests/cameraOverlayStyle.test.js` — юнит- и интеграционные тесты задачи `0.5a` (нормализация `overlayStyle`/`overlayOpacity`, док `Вид` ↔ `Режим`, `Убрать позу`, `onerror`/зеркало фото-слоя и рендер `Скелет / Фото / Контур / Призрак`).
+- `tests/cutoutSegmentation.test.js` — юнит- и интеграционные тесты задачи `0.5b` (`cutoutMaskLogic`, изоляция `VIDEO` / `mask.close()` в `mediapipeService`, `inFlight`/LRU/инвалидация в `cutoutCacheService` и гонки/анти-мерцание в `cameraPhotoOverlay`).

@@ -4,6 +4,7 @@ import {
   sanitizePoseQueue,
   toggleSeriesSelection
 } from "../core/poseCatalogLogic.js";
+import { invalidateCutout } from "../services/cutoutCacheService.js";
 import {
   loadPresetFavoriteOverrides,
   saveCalibrationsList,
@@ -184,6 +185,7 @@ export function createPoseCatalogActions(state, notify) {
     if (!res.ok) return { ok: false, error: res.error };
 
     state.savedCalibrations = nextSaved;
+    invalidateCutout(poseId);
     const allRemaining = [...state.presets, ...nextSaved];
     const nextDel = resolvePoseDeletionState({
       poses: allRemaining,

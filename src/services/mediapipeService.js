@@ -7,6 +7,7 @@ import {
   VIDEO_MAX_POSES,
   WASM_URL
 } from "../core/constants.js";
+import { CUTOUT_MIN_COVERAGE, computeMaskCoverage } from "../core/cutoutMaskLogic.js";
 import { cloneLandmarks, remapPaddedLandmarks } from "../core/poseMath.js";
 
 /** @type {PoseLandmarker | null} */
@@ -15,22 +16,44 @@ let landmarker = null;
 let heavyImageLandmarker = null;
 /** @type {Promise<PoseLandmarker | null> | null} */
 let heavyLandmarkerPromise = null;
+/** @type {PoseLandmarker | null} */
+let cutoutImageLandmarker = null;
+/** @type {Promise<PoseLandmarker | null> | null} */
+let cutoutLandmarkerPromise = null;
+/** @type {Promise<Awaited<ReturnType<typeof FilesetResolver.forVisionTasks>>> | null} */
+let visionFilesetPromise = null;
 let isAnalyzingImage = false;
 
 /**
- * Инициализация MediaPipe PoseLandmarker с GPU -> CPU fallback.
+ * Переиспользует единый инициализированный FilesetResolver для всех детекторов.
+ * @returns {Promise<Awaited<ReturnType<typeof FilesetResolver.forVisionTasks>>>}
+ */
+function getVisionFileset() {
+  if (!visionFilesetPromise) {
+    visionFilesetPromise = FilesetResolver.forVisionTasks(WASM_URL).catch((err) => {
+      visionFilesetPromise = null;
+      throw err;
+    });
+  }
+  return visionFilesetPromise;
+}
+
+/**
+ * Инициализация MediaPipe PoseLandmarker (VIDEO) с GPU -> CPU fallback.
+ * Живой VIDEO-детектор всегда работает с outputSegmentationMasks: false.
  * @param {(status: "loading" | "gpu" | "cpu" | "error", msg: string) => void} onStatus
  * @returns {Promise<PoseLandmarker | null>}
  */
 export async function initPoseLandmarker(onStatus) {
   onStatus("loading", "Загрузка ИИ...");
   try {
-    const vision = await FilesetResolver.forVisionTasks(WASM_URL);
+    const vision = await getVisionFileset();
     try {
       landmarker = await PoseLandmarker.createFromOptions(vision, {
         baseOptions: { modelAssetPath: MODEL_URL, delegate: "GPU" },
         runningMode: "VIDEO",
         numPoses: VIDEO_MAX_POSES,
+        outputSegmentationMasks: false,
         minPoseDetectionConfidence: 0.5,
         minPosePresenceConfidence: 0.5,
         minTrackingConfidence: 0.5
@@ -38,11 +61,11 @@ export async function initPoseLandmarker(onStatus) {
       onStatus("gpu", "GPU активен • Lite f16");
     } catch (gpuErr) {
       console.warn("GPU delegate fallback to CPU:", gpuErr);
-      const cpuVision = await FilesetResolver.forVisionTasks(WASM_URL);
-      landmarker = await PoseLandmarker.createFromOptions(cpuVision, {
+      landmarker = await PoseLandmarker.createFromOptions(vision, {
         baseOptions: { modelAssetPath: MODEL_URL, delegate: "CPU" },
         runningMode: "VIDEO",
-        numPoses: VIDEO_MAX_POSES
+        numPoses: VIDEO_MAX_POSES,
+        outputSegmentationMasks: false
       });
       onStatus("cpu", "CPU режим • Lite f16");
     }
@@ -56,49 +79,109 @@ export async function initPoseLandmarker(onStatus) {
 }
 
 /**
- * Ленивая загрузка и кэширование Heavy-модели для статичных фото.
- * При ошибке сбрасывает кэш промиса для возможности повтора при восстановлении сети.
+ * Создаёт IMAGE-инстанс PoseLandmarker (GPU -> CPU fallback) с переиспользованием FilesetResolver.
+ * @param {string} modelAssetPath
+ * @param {boolean} outputSegmentationMasks
  * @returns {Promise<PoseLandmarker | null>}
  */
+async function createImageLandmarker(modelAssetPath, outputSegmentationMasks) {
+  const vision = await getVisionFileset();
+  const base = {
+    runningMode: /** @type {const} */ ("IMAGE"),
+    numPoses: 1,
+    outputSegmentationMasks,
+    minPoseDetectionConfidence: IMAGE_POSE_CONFIDENCE,
+    minPosePresenceConfidence: IMAGE_POSE_CONFIDENCE
+  };
+  try {
+    return await PoseLandmarker.createFromOptions(vision, {
+      ...base,
+      baseOptions: { modelAssetPath, delegate: "GPU" }
+    });
+  } catch (gpuErr) {
+    console.warn("Image GPU delegate fallback to CPU:", gpuErr);
+    return await PoseLandmarker.createFromOptions(vision, {
+      ...base,
+      baseOptions: { modelAssetPath, delegate: "CPU" }
+    });
+  }
+}
+
+/** @returns {Promise<PoseLandmarker | null>} */
 async function getHeavyImageLandmarker() {
   if (heavyImageLandmarker) return heavyImageLandmarker;
   if (!heavyLandmarkerPromise) {
-    heavyLandmarkerPromise = (async () => {
-      try {
-        const vision = await FilesetResolver.forVisionTasks(WASM_URL);
-        try {
-          heavyImageLandmarker = await PoseLandmarker.createFromOptions(vision, {
-            baseOptions: { modelAssetPath: HEAVY_MODEL_URL, delegate: "GPU" },
-            runningMode: "IMAGE",
-            numPoses: 1,
-            minPoseDetectionConfidence: IMAGE_POSE_CONFIDENCE,
-            minPosePresenceConfidence: IMAGE_POSE_CONFIDENCE
-          });
-        } catch (gpuErr) {
-          console.warn("Heavy GPU delegate fallback to CPU:", gpuErr);
-          const cpuVision = await FilesetResolver.forVisionTasks(WASM_URL);
-          heavyImageLandmarker = await PoseLandmarker.createFromOptions(cpuVision, {
-            baseOptions: { modelAssetPath: HEAVY_MODEL_URL, delegate: "CPU" },
-            runningMode: "IMAGE",
-            numPoses: 1,
-            minPoseDetectionConfidence: IMAGE_POSE_CONFIDENCE,
-            minPosePresenceConfidence: IMAGE_POSE_CONFIDENCE
-          });
-        }
-        return heavyImageLandmarker;
-      } catch (err) {
+    heavyLandmarkerPromise = createImageLandmarker(HEAVY_MODEL_URL, false)
+      .then((inst) => (heavyImageLandmarker = inst))
+      .catch((err) => {
         console.warn("Heavy PoseLandmarker load error:", err);
         heavyImageLandmarker = null;
         heavyLandmarkerPromise = null;
         return null;
-      }
-    })();
+      });
   }
   return heavyLandmarkerPromise;
 }
 
+/** @returns {Promise<PoseLandmarker | null>} */
+async function getCutoutImageLandmarker() {
+  if (cutoutImageLandmarker) return cutoutImageLandmarker;
+  if (!cutoutLandmarkerPromise) {
+    cutoutLandmarkerPromise = createImageLandmarker(MODEL_URL, true)
+      .then((inst) => (cutoutImageLandmarker = inst))
+      .catch((err) => {
+        console.warn("Cutout PoseLandmarker load error:", err);
+        cutoutImageLandmarker = null;
+        cutoutLandmarkerPromise = null;
+        return null;
+      });
+  }
+  return cutoutLandmarkerPromise;
+}
+
 /**
- * Рисует копию изображения на нейтральном сером фоне с отступами 15% и мягким фильтром.
+ * Сегментирует силуэт человека на статичном изображении через отдельный IMAGE-инстанс.
+ * Не затрагивает живой VIDEO-детектор и гарантированно освобождает все WASM-маски в finally.
+ * @param {HTMLImageElement | HTMLCanvasElement} imageSource
+ * @returns {Promise<{ width: number, height: number, data: Float32Array, coverage: number } | null>}
+ */
+export async function segmentPersonMaskOnImage(imageSource) {
+  if (!imageSource) return null;
+  try {
+    const segLandmarker = await getCutoutImageLandmarker();
+    if (!segLandmarker) return null;
+    const res = segLandmarker.detect(imageSource);
+    const masks = res?.segmentationMasks;
+    try {
+      const primary = Array.isArray(masks) ? masks[0] : null;
+      if (!primary || typeof primary.getAsFloat32Array !== "function") return null;
+      const { width, height } = primary;
+      if (!width || !height) return null;
+      const raw = primary.getAsFloat32Array();
+      if (!raw || raw.length < width * height) return null;
+      const data = new Float32Array(raw);
+      const coverage = computeMaskCoverage(data);
+      return coverage >= CUTOUT_MIN_COVERAGE ? { width, height, data, coverage } : null;
+    } finally {
+      if (Array.isArray(masks)) {
+        for (const mask of masks) {
+          try {
+            mask?.close?.();
+          } catch {}
+        }
+      }
+      try {
+        res?.close?.();
+      } catch {}
+    }
+  } catch (err) {
+    console.warn("Cutout segmentation error:", err);
+    return null;
+  }
+}
+
+/**
+ * Рисует копию изображения на сером фоне с отступами 15% и мягким фильтром.
  * @param {HTMLImageElement} img
  * @returns {{ canvas: HTMLCanvasElement, layout: import("../core/poseMath.js").PaddedCanvasLayout } | null}
  */
@@ -106,8 +189,7 @@ function buildPreprocessedPaddedCanvas(img) {
   if (typeof document === "undefined") return null;
   const srcW = img.naturalWidth || img.width || 480;
   const srcH = img.naturalHeight || img.height || 640;
-  const maxDim = 1024;
-  const scale = Math.min(1, maxDim / Math.max(srcW, srcH));
+  const scale = Math.min(1, 1024 / Math.max(srcW, srcH));
   const imgW = Math.max(1, Math.round(srcW * scale));
   const imgH = Math.max(1, Math.round(srcH * scale));
   const padX = Math.round(imgW * IMAGE_PREPROCESS_PAD_RATIO);
@@ -127,18 +209,10 @@ function buildPreprocessedPaddedCanvas(img) {
   ctx.filter = "contrast(1.18) brightness(1.15) blur(1px)";
   ctx.drawImage(img, padX, padY, imgW, imgH);
   ctx.restore();
-
-  return {
-    canvas,
-    layout: { imgX: padX, imgY: padY, imgW, imgH, canvasW, canvasH }
-  };
+  return { canvas, layout: { imgX: padX, imgY: padY, imgW, imgH, canvasW, canvasH } };
 }
 
-/**
- * Попытка 1: быстрый Lite IMAGE-детектор с порогом 0.2 и возвратом в VIDEO 0.5.
- * @param {HTMLImageElement} img
- * @returns {Promise<import("../core/types.js").JointPoint[] | null>}
- */
+/** @param {HTMLImageElement} img @returns {Promise<import("../core/types.js").JointPoint[] | null>} */
 async function detectWithLiteImage(img) {
   if (!landmarker) return null;
   isAnalyzingImage = true;
@@ -150,10 +224,7 @@ async function detectWithLiteImage(img) {
       minPosePresenceConfidence: IMAGE_POSE_CONFIDENCE
     });
     const res = landmarker.detect(img);
-    if (res && res.landmarks && res.landmarks.length > 0) {
-      return cloneLandmarks(res.landmarks[0]);
-    }
-    return null;
+    return res?.landmarks?.length ? cloneLandmarks(res.landmarks[0]) : null;
   } catch (err) {
     console.warn("Lite image pose detection error:", err);
     return null;
@@ -173,8 +244,7 @@ async function detectWithLiteImage(img) {
 }
 
 /**
- * Каскадная детекция позы на статичном фото:
- * 1) Lite (0.2) -> 2) Heavy (0.2) -> 3) Heavy на padded-холсте с предобработкой.
+ * Каскад детекции на фото: Lite (0.2) -> Heavy (0.2) -> Heavy на padded-холсте.
  * @param {HTMLImageElement} img
  * @returns {Promise<import("../core/types.js").JointPoint[] | null>}
  */
@@ -182,20 +252,14 @@ export async function detectPoseOnImage(img) {
   try {
     const liteDetected = await detectWithLiteImage(img);
     if (liteDetected) return liteDetected;
-
     const heavy = await getHeavyImageLandmarker();
     if (!heavy) return null;
-
     const heavyOrig = heavy.detect(img);
-    if (heavyOrig && heavyOrig.landmarks && heavyOrig.landmarks.length > 0) {
-      return cloneLandmarks(heavyOrig.landmarks[0]);
-    }
-
+    if (heavyOrig?.landmarks?.length) return cloneLandmarks(heavyOrig.landmarks[0]);
     const prep = buildPreprocessedPaddedCanvas(img);
     if (!prep) return null;
-
     const heavyPadded = heavy.detect(prep.canvas);
-    if (heavyPadded && heavyPadded.landmarks && heavyPadded.landmarks.length > 0) {
+    if (heavyPadded?.landmarks?.length) {
       return remapPaddedLandmarks(
         cloneLandmarks(heavyPadded.landmarks[0]),
         IMAGE_PREPROCESS_PAD_RATIO,

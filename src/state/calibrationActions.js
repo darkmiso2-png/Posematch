@@ -1,4 +1,5 @@
 import { validateCalibrationSkeleton } from "../core/calibrationLogic.js";
+import { invalidateCutout } from "../services/cutoutCacheService.js";
 import {
   saveCalibrationsList,
   saveLastActiveReferenceId,
@@ -71,6 +72,7 @@ export function createCalibrationActions(state, notify) {
         return { ok: false, error: res.error, quotaExceeded: res.quotaExceeded };
       }
       state.savedCalibrations = nextSaved;
+      if (idx >= 0) invalidateCutout(clean.id);
     }
 
     state.activeReference = clean;
@@ -100,6 +102,7 @@ export function createCalibrationActions(state, notify) {
     }
 
     state.savedCalibrations = nextSaved;
+    invalidateCutout(id);
 
     if (state.activeReference?.id === id) {
       state.activeReference = cloneReference(state.presets[0] || null);

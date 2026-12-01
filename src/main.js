@@ -2,6 +2,7 @@ import { formatExportToastText, serializePosesCollection } from "./core/poseTran
 import { AudioFX } from "./services/audioFx.js";
 import { installAudioUnlockListener } from "./services/audioVoiceService.js";
 import { copyTextSafe } from "./services/clipboardService.js";
+import { clearCutoutMemoryCache } from "./services/cutoutCacheService.js";
 import { Haptics } from "./services/hapticsService.js";
 import { initPoseLandmarker } from "./services/mediapipeService.js";
 import { registerPwaServiceWorker } from "./services/pwaService.js";
@@ -213,12 +214,14 @@ window.addEventListener("pagehide", (event) => {
   camController?.deactivate();
   if (!event.persisted) {
     clearShots();
+    clearCutoutMemoryCache();
   }
 });
 
 window.addEventListener("beforeunload", () => {
   camController?.deactivate();
   clearShots();
+  clearCutoutMemoryCache();
 });
 
 initPoseLandmarker((mpStatus, mpMessage) => updateRuntime({ mpStatus, mpMessage }));

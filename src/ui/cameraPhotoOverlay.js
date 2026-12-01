@@ -1,15 +1,22 @@
 import { shouldMirrorReferencePreview } from "../core/cameraMirrorLogic.js";
+import { getOrCreateCutoutUrl } from "../services/cutoutCacheService.js";
 import { clampOverlayOpacity } from "./overlayStyleRenderer.js";
 import { resolvePosePhotoSrc } from "./poseRefMedia.js";
 
 /**
  * Изолированный DOM-слой фото-референса под #overlay-canvas, сеткой 3×3, маской, шапкой и доком.
- * Обрабатывает `onerror` с мягким откатом к `skeleton`/`outline` и синхронизирует зеркало с оверлеем.
+ * Поддерживает «Фото» и «Призрак» (мгновенный 0.5a fallback -> плавный cut-out 0.5b)
+ * с защитой от гонок, анти-мерцанием и раздельным onerror для вырезки и исходного фото.
  * @param {HTMLElement} viewportBox
  * @param {HTMLCanvasElement} overlayCanvas
- * @param {{ onPhotoError?: () => void }} [options]
+ * @param {{
+ *   onPhotoError?: () => void,
+ *   getCutoutUrl?: (poseId: string, photoSrc: string) => Promise<string | null>
+ * }} [options]
  */
 export function createCameraPhotoOverlay(viewportBox, overlayCanvas, options = {}) {
+  const fetchCutoutUrl = options.getCutoutUrl ?? getOrCreateCutoutUrl;
+
   const wrap = document.createElement("div");
   wrap.id = "cam-photo-overlay";
   wrap.className = "cam-photo-overlay";
@@ -29,29 +36,65 @@ export function createCameraPhotoOverlay(viewportBox, overlayCanvas, options = {
     viewportBox.appendChild(wrap);
   }
 
-  let currentSrc = "";
-  let failedSrc = "";
+  let activePoseId = "";
+  let activePhotoSrc = "";
+  /** @type {import("../core/types.js").OverlayStyle | ""} */
+  let activeStyle = "";
+  let activeCutoutUrl = "";
+  let requestedCutoutKey = "";
+  let failedPhotoSrc = "";
+  let failedCutoutKey = "";
+  let showingCutout = false;
+  let lastOpacity = 62;
   let active = false;
+  let requestToken = 0;
+
+  /** @param {string} photoSrc */
+  function applyFallbackVisual(photoSrc) {
+    showingCutout = false;
+    activeCutoutUrl = "";
+    wrap.classList.remove("is-ghost-cutout");
+    wrap.classList.add("is-ghost-fallback");
+    wrap.style.opacity = String((lastOpacity / 100) * 0.78);
+    if (photoSrc && img.getAttribute("src") !== photoSrc) {
+      img.src = photoSrc;
+    }
+  }
 
   img.addEventListener("error", () => {
-    if (!currentSrc) return;
-    failedSrc = currentSrc;
+    if (showingCutout) {
+      failedCutoutKey = `${activePoseId}::${activePhotoSrc}`;
+      if (activePhotoSrc && activePhotoSrc !== failedPhotoSrc && activeStyle === "ghost") {
+        applyFallbackVisual(activePhotoSrc);
+        return;
+      }
+    }
+    if (!activePhotoSrc) return;
+    failedPhotoSrc = activePhotoSrc;
+    requestToken++;
+    requestedCutoutKey = "";
     active = false;
+    showingCutout = false;
+    activeCutoutUrl = "";
     wrap.hidden = true;
-    wrap.classList.remove("is-on", "is-ghost-fallback");
+    wrap.classList.remove("is-on", "is-ghost-fallback", "is-ghost-cutout");
     options.onPhotoError?.();
   });
 
   img.addEventListener("load", () => {
-    if (currentSrc && failedSrc === currentSrc) {
-      failedSrc = "";
+    if (!showingCutout && activePhotoSrc && failedPhotoSrc === activePhotoSrc) {
+      failedPhotoSrc = "";
     }
   });
 
   function hide() {
+    requestToken++;
     active = false;
+    activeStyle = "";
+    requestedCutoutKey = "";
+    showingCutout = false;
     wrap.hidden = true;
-    wrap.classList.remove("is-on", "is-ghost-fallback");
+    wrap.classList.remove("is-on", "is-ghost-fallback", "is-ghost-cutout");
   }
 
   /**
@@ -68,20 +111,24 @@ export function createCameraPhotoOverlay(viewportBox, overlayCanvas, options = {
   function sync(params) {
     const { ref, overlayStyle, overlayOpacity, mirrorRef, effectiveCameraMirror, hasCameraError } =
       params;
-    const nextSrc = ref ? resolvePosePhotoSrc(ref) : "";
-    if (nextSrc !== currentSrc) {
-      currentSrc = nextSrc;
-      failedSrc = "";
-      if (nextSrc) {
-        img.src = nextSrc;
-      } else {
-        img.removeAttribute("src");
-      }
+    const nextPoseId = ref?.id || "";
+    const nextPhotoSrc = ref ? resolvePosePhotoSrc(ref) : "";
+
+    if (nextPoseId !== activePoseId || nextPhotoSrc !== activePhotoSrc) {
+      requestToken++;
+      activePoseId = nextPoseId;
+      activePhotoSrc = nextPhotoSrc;
+      activeCutoutUrl = "";
+      requestedCutoutKey = "";
+      showingCutout = false;
+      failedCutoutKey = "";
+      if (nextPhotoSrc !== failedPhotoSrc) failedPhotoSrc = "";
+      if (!nextPhotoSrc) img.removeAttribute("src");
     }
 
     const wantsPhoto = overlayStyle === "photo" || overlayStyle === "ghost";
     const usable = Boolean(
-      ref && !hasCameraError && wantsPhoto && currentSrc && currentSrc !== failedSrc
+      ref && !hasCameraError && wantsPhoto && activePhotoSrc && activePhotoSrc !== failedPhotoSrc
     );
     if (!usable) {
       hide();
@@ -89,14 +136,71 @@ export function createCameraPhotoOverlay(viewportBox, overlayCanvas, options = {
     }
 
     const op = clampOverlayOpacity(overlayOpacity);
+    lastOpacity = op;
     const mirrored = shouldMirrorReferencePreview(mirrorRef, effectiveCameraMirror);
     img.classList.toggle("is-mirrored", mirrored);
     img.style.objectPosition = ref?.photoPosition || "center 18%";
     wrap.hidden = false;
     wrap.classList.add("is-on");
-    wrap.classList.toggle("is-ghost-fallback", overlayStyle === "ghost");
-    wrap.style.opacity = String(overlayStyle === "ghost" ? (op / 100) * 0.78 : op / 100);
     active = true;
+
+    if (overlayStyle === "photo") {
+      if (activeStyle !== "photo") {
+        requestToken++;
+        requestedCutoutKey = "";
+      }
+      activeStyle = "photo";
+      showingCutout = false;
+      wrap.classList.remove("is-ghost-fallback", "is-ghost-cutout");
+      wrap.style.opacity = String(op / 100);
+      if (img.getAttribute("src") !== activePhotoSrc) img.src = activePhotoSrc;
+      return true;
+    }
+
+    const cutoutKey = `${activePoseId}::${activePhotoSrc}`;
+    activeStyle = "ghost";
+
+    if (showingCutout && activeCutoutUrl) {
+      wrap.classList.remove("is-ghost-fallback");
+      wrap.classList.add("is-ghost-cutout");
+      wrap.style.opacity = String(op / 100);
+      return true;
+    }
+
+    applyFallbackVisual(activePhotoSrc);
+
+    if (failedCutoutKey !== cutoutKey && requestedCutoutKey !== cutoutKey) {
+      requestedCutoutKey = cutoutKey;
+      const token = ++requestToken;
+      const reqPoseId = activePoseId;
+      const reqPhotoSrc = activePhotoSrc;
+      void Promise.resolve(fetchCutoutUrl(reqPoseId, reqPhotoSrc))
+        .then((cutoutUrl) => {
+          if (
+            token !== requestToken ||
+            !active ||
+            activeStyle !== "ghost" ||
+            activePoseId !== reqPoseId ||
+            activePhotoSrc !== reqPhotoSrc
+          ) {
+            return;
+          }
+          if (!cutoutUrl) {
+            failedCutoutKey = cutoutKey;
+            return;
+          }
+          activeCutoutUrl = cutoutUrl;
+          showingCutout = true;
+          img.src = cutoutUrl;
+          wrap.classList.remove("is-ghost-fallback");
+          wrap.classList.add("is-ghost-cutout");
+          wrap.style.opacity = String(lastOpacity / 100);
+        })
+        .catch(() => {
+          if (token === requestToken) failedCutoutKey = cutoutKey;
+        });
+    }
+
     return true;
   }
 

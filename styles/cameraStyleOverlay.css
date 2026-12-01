@@ -28,7 +28,7 @@
   transform: scaleX(-1);
 }
 
-/* Мягкий fallback для слота «Призрак» на этапе 0.5a (до сегментации 0.5b) */
+/* Мягкий fallback для слота «Призрак» до готовности вырезки 0.5b */
 .cam-photo-overlay.is-ghost-fallback .cam-photo-overlay-img {
   -webkit-mask-image: radial-gradient(
     ellipse 64% 76% at 50% 48%,
@@ -43,6 +43,14 @@
     transparent 100%
   );
   filter: saturate(0.68) contrast(1.06);
+}
+
+/* Прозрачная cut-out вырезка человека для режима «Призрак» (0.5b) */
+.cam-photo-overlay.is-ghost-cutout .cam-photo-overlay-img {
+  -webkit-mask-image: none;
+  mask-image: none;
+  filter: saturate(0.84) contrast(1.04) drop-shadow(0 0 12px rgba(248, 250, 252, 0.28));
+  transition: filter 0.22s ease;
 }
 
 /* Двухкнопочный свёрнутый триггер дока при активной позе («Вид» + «Режим») */
@@ -146,6 +154,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .cam-photo-overlay,
+  .cam-photo-overlay.is-ghost-cutout .cam-photo-overlay-img,
   .ov-clear-pose-btn {
     transition: none;
   }
