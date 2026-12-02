@@ -2,7 +2,7 @@
 
 - `index.html` — точка входа, PWA-мета-теги, `<script type="importmap">` для `@mediapipe/tasks-vision`, 4-экранный Mobile-First каркас.
 - `manifest.webmanifest` — Web App Manifest с относительными `./` путями, режимом `standalone` и иконками.
-- `sw.js` — Service Worker с версионируемым кэшем (`posematch-shell-v1`, `posematch-cdn-v1`), `Network-First` для приложения и `Cache-First` для MediaPipe CDN.
+- `sw.js` — Service Worker с версионируемым кэшем (`posematch-shell-v2`, `posematch-cdn-v1`), `Network-First` для приложения и `Cache-First` для MediaPipe CDN.
 - `icons/icon.svg` — векторная иконка и favicon PoseMatch.
 - `icons/icon-192.png` — бинарная PNG-иконка 192×192 (`purpose: "any"`).
 - `icons/icon-512.png` — бинарная PNG-иконка 512×512 (`purpose: "any"`).
@@ -18,12 +18,13 @@
 - `GEMINI.md` — конституция проекта, стек и инженерные ограничения.
 - `SPEC.md` — требования 4 экранов, жесткие контракты данных и Edge Cases.
 - `STATE.md` — текущий этап пайплайна, статус задач и бэклог.
+- `RUNBOOK.md` — инструкция Day-2 Ops (86 строк): локальный запуск, `npm run verify`, деплой/откат GitHub Pages, сброс кэша SW и чек-лист полевого QA.
 - `styles/tokens.css` — CSS-переменные, `@property --coat-*`, 3 палитры `data-coating` (`sakura`, `opal`, `mint`), радиусы, шрифты и safe-area.
 - `styles/glass.css` — примитивы Clear Glass, Lens Coating Liquid Glass (`.opal::before`), `.btn-pearl` и фоновое свечение `.ambient-bg`.
 - `styles/controls.css` — общие контролы (жидкие тумблеры `.switch`, скользящие сегменты `.seg-track`, ползунок порога `.set-range-*` и нижний системный тост `.app-toast`).
 - `styles/tabBar.css` — стили плавающего концентрического таб-бара, скользящей капсулы и слота Пози (`.is-armed`).
 - `styles/squircle.css` — стили сквиркла Pozy (`lg/sm/tab/mini`), оптических искр, дыхания во сне, волны и `prefers-reduced-motion`.
-- `styles/layout.css` — Mobile-First разметка (`max-width: 480px`), компоненты и стили 4 экранов.
+- `styles/layout.css` — Mobile-First каркас (`.app-shell`, `.screen`, `.topbar`, `.app-notice*`, `#calib-canvas`, `.shutter-flash`, `[hidden]`, 190 строк).
 - `styles/poses.css` — стили экрана «Позы»: шапка, фильтры, служебная строка и пустые состояния со сквирклом.
 - `styles/posesCards.css` — стили 2-колоночной сетки карточек, `PoseRefMedia` с `object-position` и вуалью, жемчужно-опалового выделения.
 - `styles/posesSheets.css` — стили шторок «Новая поза из фото», опций `⋮` (`.is-coating` без `#34D399`) и нижней плашки сборщика серии над таб-баром.
@@ -65,7 +66,7 @@
 - `src/core/settingsLogic.js` — чистая валидация, нормализация и синхронизация полного контракта `AppSettings`.
 - `src/core/subjectLock.js` — чистый DOM-free модуль фиксации и удержания основного субъекта в кадре (IoU, центроид/масштаб торса, EMA-сглаживание, grace period 1000 мс и защита `closeup`).
 - `src/core/presetData.js` — данные и позы встроенных пресетов с категориями фильтрации.
-- `src/core/pwaLogic.js` — чистая логика PWA: классификация запросов SW, фильтрация устаревших кэшей и проверка условий регистрации.
+- `src/core/pwaLogic.js` — чистая логика PWA (`posematch-shell-v2`, `PRECACHE_URLS`, классификация запросов SW, фильтрация устаревших кэшей и проверка условий регистрации, 149 строк).
 - `src/services/clipboardService.js` — безопасное копирование текста в буфер обмена (`navigator.clipboard` + fallback на `textarea`).
 - `src/services/cutoutCacheService.js` — генерация PNG/WebP `Blob` вырезок (`<= 960px`), дедупликация `inFlight`, двухуровневый кэш (Memory LRU `ObjectURL` + IndexedDB) и инвалидация.
 - `src/services/cutoutIdbStore.js` — изолированное IndexedDB-хранилище `Blob` вырезок (`pozy-cutout-cache-v1`) с LRU-лимитом и тихим fallback при отказе IDB.
@@ -165,3 +166,15 @@
 - `tests/galleryV2Feature.test.js` — юнит- и DOM-тесты задачи `0.7` (пороги точности, статусы `Свободный кадр`/`Поза удалена`/`Поза не распознана`, «Лучший дубль», цикл `off → pip → split → off`, Hold/Pin X-Ray, автосброс, Pozy empty state, 0 тостов, `270px` и `PRECACHE_URLS`).
 - `tests/poseQrCodec.test.js` — юнит- и jsdom-тесты задачи `4.1` (round-trip 33 точек `< 0.002`, отсутствие фото, edge cases декодера, URL-хелперы, стартовый импорт + `replaceState`, шторка `poseQr` для пресетов).
 - `tests/qrMatrixGenerator.test.js` — юнит-тесты офлайн QR-генератора (`21 + 4*(v-1)`, 3 finder patterns, 18-битная Version Info на v12–13, многогрупповое чередование Reed-Solomon и реальный `buildPoseShareUrl`).
+
+## Ключевые архитектурные решения (ADR)
+
+1. **Vanilla JS (ES2022+) без сборщика (No-Bundler):** код запускается напрямую через `<script type="module">` и `<script type="importmap">` (`@mediapipe/tasks-vision@0.10.14`). Это убирает шаг сборки, ускоряет локальную отладку и делает статический деплой на GitHub Pages тривиальным.
+2. **DOM-free ядро `src/core/`:** вся математика углов, кадрирования, калибровки, оверлеев, галереи, Subject Lock, QR-кодека и PWA-правил изолирована от `document`/`window`/`navigator`/`localStorage`. Это обеспечивает быстрые и детерминированные юнит-тесты в Node/Vitest.
+3. **MediaPipe VIDEO Lite + 3-шаговый каскад IMAGE + ленивый Cut-out:**
+   - В реальном времени используется модель `Lite` в режиме `VIDEO` (`numPoses: 3` + `Subject Lock` с удержанием и grace period `1000 мс`).
+   - Для статичных фото применяется 3-шаговый каскад (`Lite 0.2 → Heavy 0.2 → Heavy + padded canvas 15%`).
+   - Сегментация для стиля «Призрак» выполняется лениво в режиме `IMAGE` (не в `VIDEO`), с обязательным вызовом `mask.close()` для освобождения WebGL/WASM-памяти и двухуровневым кэшем (Memory LRU `ObjectURL` + IndexedDB `Blob`).
+4. **Память Галереи (`Blob` + `ObjectURL` + LRU 30):** снимки захватываются через `canvas.toBlob` в JPEG `Blob`, отображаются по `ObjectURL` и ограничиваются LRU-лимитом `30` кадров с гарантированным `URL.revokeObjectURL` при удалении, вытеснении и выгрузке страницы.
+5. **Офлайн-обмен `QR-поза` без фото:** поза сериализуется в компактный бинарный URL `#pose=v1.<base64url>` (только 33 нормализованные точки без изображений), а QR-матрица генерируется полностью офлайн (`qrReedSolomon.js` + `qrMatrixGenerator.js`, 0 CDN).
+6. **Лимит `<= 350` строк и Network-First SW:** каждый файл кода ограничен `350` строками и проверяется конвейером `npm run verify` (Prettier + ESLint + `tsc --noEmit` + Vitest + Knip); Service Worker использует `Network-First` для оболочки (`SHELL_CACHE_NAME`) и `Cache-First` для тяжёлых ресурсов MediaPipe CDN (`CDN_CACHE_NAME`).

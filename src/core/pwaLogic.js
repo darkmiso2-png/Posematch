@@ -1,5 +1,5 @@
 const CACHE_PREFIX = "posematch-";
-export const SHELL_CACHE_NAME = "posematch-shell-v1";
+export const SHELL_CACHE_NAME = "posematch-shell-v2";
 export const CDN_CACHE_NAME = "posematch-cdn-v1";
 
 /** @type {readonly string[]} */
