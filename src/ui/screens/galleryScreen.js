@@ -1,57 +1,64 @@
+import { buildShotDownloadFilename, resolveSelectedShot } from "../../core/galleryLogic.js";
 import {
-  buildShotDownloadFilename,
-  formatShotMetadata,
-  getShotImageSrc,
-  resolveSelectedShot,
-  resolveShotReference
-} from "../../core/galleryLogic.js";
+  computeBestTakeShotIds,
+  formatGalleryMetaTime,
+  getGallerySubhint,
+  nextCompareMode,
+  resolveGalleryShotView,
+  shouldResetGalleryOverlays
+} from "../../core/galleryV2Logic.js";
+import { AudioFX } from "../../services/audioFx.js";
+import { Haptics } from "../../services/hapticsService.js";
 import { createShotDownloadUrl } from "../../services/shotMediaService.js";
-import { deleteShot, navigateTo, selectShot, setShowSkeletonOverlay } from "../../state/store.js";
-import { createScreenNotice } from "../screenNotice.js";
-import { createGalleryPaneRenderer, mountGalleryEmptyState } from "./galleryViewHelpers.js";
-
-const PANE_WIDTH = 360;
-const PANE_HEIGHT = 480;
+import {
+  clearActivePose,
+  deleteShot,
+  navigateTo,
+  selectShot,
+  setActiveReference
+} from "../../state/store.js";
+import { bindGalleryStageGestures, mountGalleryShell } from "./galleryDomBuilder.js";
+import {
+  mountGalleryEmptyState,
+  renderGalleryFilmstrip,
+  renderGalleryStageMedia,
+  syncGalleryMetaRow
+} from "./galleryViewHelpers.js";
 
 /**
- * Экран 4: галерея сессии, Side-by-Side сравнение «Эталон» vs «Ваше фото»,
- * тумблер скелета, лента дублей и скачивание чистого JPG.
+ * Экран 4 v1.2: полноэкранная Галерея Lens Coating Liquid Glass,
+ * Hold/Pin X-Ray, сравнение «Эталон ↔ Твой кадр» (PiP / 50-50),
+ * плёнка миниатюр с «Лучшим дублем» и пустое состояние с Pozy.
  * @param {HTMLElement} root
- * @returns {{ render: (state: import("../../core/types.js").AppState) => void, clearNotice: () => void }}
+ * @param {{ onToast?: (text: string, opts?: import("../toastController.js").ToastShowOptions) => void }} [options]
+ * @returns {{ render: (state: import("../../core/types.js").AppState) => void, cleanup: () => void }}
  */
-export function createGalleryScreen(root) {
-  const contentBox = /** @type {HTMLElement} */ (root.querySelector("#gal-content"));
-  const emptyBox = /** @type {HTMLElement} */ (root.querySelector("#gal-empty"));
-  const btnEmptyCamera = mountGalleryEmptyState(emptyBox);
-  const metaPoseEl = /** @type {HTMLElement} */ (root.querySelector("#gal-meta-pose"));
-  const metaSubEl = /** @type {HTMLElement} */ (root.querySelector("#gal-meta-sub"));
-  const shotScoreEl = /** @type {HTMLElement} */ (root.querySelector("#gal-shot-score"));
-  const refNoteEl = /** @type {HTMLElement} */ (root.querySelector("#gal-ref-note"));
-  const shotNoteEl = /** @type {HTMLElement} */ (root.querySelector("#gal-shot-note"));
-  const refCanvas = /** @type {HTMLCanvasElement} */ (root.querySelector("#gal-ref-canvas"));
-  const refCtx = /** @type {CanvasRenderingContext2D} */ (refCanvas.getContext("2d"));
-  const shotCanvas = /** @type {HTMLCanvasElement} */ (root.querySelector("#gal-shot-canvas"));
-  const shotCtx = /** @type {CanvasRenderingContext2D} */ (shotCanvas.getContext("2d"));
-  const toggleSkel = /** @type {HTMLButtonElement} */ (root.querySelector("#gal-toggle-skel"));
-  const btnDownload = /** @type {HTMLButtonElement} */ (root.querySelector("#gal-btn-download"));
-  const btnDelete = /** @type {HTMLButtonElement} */ (root.querySelector("#gal-btn-delete"));
-  const stripCountEl = /** @type {HTMLElement} */ (root.querySelector("#gal-strip-count"));
-  const strip = /** @type {HTMLElement} */ (root.querySelector("#gal-strip"));
+export function createGalleryScreen(root, options = {}) {
+  const dom = mountGalleryShell(root);
 
-  refCanvas.width = PANE_WIDTH;
-  refCanvas.height = PANE_HEIGHT;
-  shotCanvas.width = PANE_WIDTH;
-  shotCanvas.height = PANE_HEIGHT;
-
+  /** @type {import("../../core/types.js").AppState | null} */
+  let lastState = null;
   /** @type {import("../../core/types.js").CapturedShot | null} */
   let currentShot = null;
-  let currentRefName = "Эталон";
+  /** @type {import("../../core/galleryV2Logic.js").GalleryShotView | null} */
+  let currentView = null;
   /** @type {string | null} */
-  let lastRenderedShotId = null;
-  let preserveDeleteNotice = false;
+  let lastShotId = null;
+
+  /** @type {import("../../core/galleryV2Logic.js").GalleryCompareMode} */
+  let compareMode = "off";
+  let xrayHold = false;
+  let xrayPinned = false;
+  let xrayScanSeq = 0;
+  /** @type {string | null} */
+  let deletingId = null;
+  /** @type {number | null} */
+  let deleteTimerId = null;
   let activeDownloadUrl = "";
   let downloadRevokeTimer = 0;
-  const drawPane = createGalleryPaneRenderer();
+
+  /** @type {{ destroy: () => void } | null} */
+  let emptyMascot = null;
 
   function revokeActiveDownloadUrl() {
     if (downloadRevokeTimer) {
@@ -66,40 +73,131 @@ export function createGalleryScreen(root) {
   window.addEventListener("pagehide", revokeActiveDownloadUrl);
   window.addEventListener("beforeunload", revokeActiveDownloadUrl);
 
-  const { show: showNotice, clear: clearNotice } = createScreenNotice(root, "gal", {
-    defaultTone: "info",
-    onClear: () => {
-      preserveDeleteNotice = false;
+  function destroyEmptyMascot() {
+    if (emptyMascot) {
+      emptyMascot.destroy();
+      emptyMascot = null;
+    }
+  }
+
+  function syncStageView() {
+    if (!currentShot || !currentView) return;
+    const xrayActive = currentView.canXray && (xrayHold || xrayPinned);
+    const hasPip = compareMode === "pip" && Boolean(currentView.pose);
+
+    dom.stage.dataset.xrayTier = currentView.tier;
+    dom.stage.classList.toggle("is-xray", xrayActive);
+    dom.stage.classList.toggle("is-split-compare", compareMode === "split");
+    dom.stage.classList.toggle("has-ref-pip", hasPip);
+    dom.stage.classList.toggle("is-deleting", deletingId === currentShot.id);
+
+    dom.xrayPill.hidden = !currentView.canXray;
+    dom.xrayPill.setAttribute("aria-hidden", String(!xrayActive));
+    dom.xrayPct.textContent = `${currentView.score}%`;
+
+    dom.unrecognizedPill.hidden = !currentView.isUnrecognized;
+
+    dom.stageTools.hidden = !currentView.canCompareRef;
+    dom.btnCompare.hidden = !currentView.canCompareRef;
+    dom.btnCompare.classList.toggle("is-active", compareMode !== "off");
+    dom.btnCompare.setAttribute("aria-pressed", String(compareMode !== "off"));
+
+    dom.btnSkeleton.hidden = !currentView.canXray;
+    dom.btnSkeleton.classList.toggle("is-active", xrayPinned && currentView.canXray);
+    dom.btnSkeleton.setAttribute("aria-pressed", String(xrayPinned && currentView.canXray));
+
+    const subhint = getGallerySubhint(currentView, compareMode);
+    dom.subhintEl.textContent = subhint;
+    dom.subhintEl.hidden = !subhint;
+
+    renderGalleryStageMedia(dom.stageMedia, {
+      shot: currentShot,
+      view: currentView,
+      compareMode,
+      xrayActive,
+      xrayScanSeq,
+      onCycleCompareLayout: () => {
+        if (!currentView?.canCompareRef) return;
+        AudioFX.tabClick();
+        Haptics.tick();
+        compareMode = nextCompareMode(compareMode, "pip");
+        syncStageView();
+      }
+    });
+  }
+
+  const stageGestures = bindGalleryStageGestures(dom.stage, dom.stageInner, {
+    isBlocked: () => !currentShot || Boolean(deletingId),
+    canXrayHold: () => Boolean(currentView?.canXray && !xrayPinned),
+    getSwipeBounds: () => {
+      const shots = lastState?.shots || [];
+      const index = currentShot ? shots.findIndex((s) => s.id === currentShot?.id) : -1;
+      return { index, total: shots.length };
+    },
+    onHoldStart: () => {
+      AudioFX.xraySuedeStart();
+      Haptics.focusLock();
+      xrayScanSeq += 1;
+      xrayHold = true;
+      syncStageView();
+    },
+    onHoldEnd: () => {
+      AudioFX.xraySuedeStop();
+      if (!xrayHold) return;
+      xrayHold = false;
+      syncStageView();
+    },
+    onStepShot: (delta) => {
+      if (!lastState || !currentShot) return;
+      const idx = lastState.shots.findIndex((s) => s.id === currentShot?.id);
+      const target = lastState.shots[idx + delta];
+      if (!target) return;
+      AudioFX.tabClick();
+      Haptics.tick();
+      selectShot(target.id);
     }
   });
-  root.querySelector("#gal-btn-camera")?.addEventListener("click", () => navigateTo("camera"));
-  btnEmptyCamera.addEventListener("click", () => navigateTo("camera"));
-  root.querySelector("#gal-btn-hub")?.addEventListener("click", () => navigateTo("hub"));
+  dom.stageTools.addEventListener("pointerdown", (e) => e.stopPropagation());
 
-  toggleSkel.addEventListener("click", () => {
-    setShowSkeletonOverlay(toggleSkel.dataset.active !== "true");
+  dom.btnCompare.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (!currentView?.canCompareRef) return;
+    AudioFX.tabClick();
+    Haptics.tick();
+    compareMode = nextCompareMode(compareMode, "button");
+    syncStageView();
   });
 
-  btnDelete.addEventListener("click", () => {
+  dom.btnSkeleton.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (!currentView?.canXray) return;
+    AudioFX.tabClick();
+    Haptics.tick();
+    xrayPinned = !xrayPinned;
+    if (xrayPinned) xrayScanSeq += 1;
+    syncStageView();
+  });
+
+  dom.btnRetake.addEventListener("click", () => {
     if (!currentShot) return;
-    const deletedId = currentShot.id;
-    preserveDeleteNotice = true;
-    if (deleteShot(deletedId)) {
-      showNotice("Дубль удалён", "info");
+    AudioFX.tabClick();
+    Haptics.tick();
+    if (currentView?.pose) {
+      setActiveReference(currentView.pose);
     } else {
-      preserveDeleteNotice = false;
-      showNotice("Не удалось удалить выбранный дубль.", "error");
+      clearActivePose();
     }
+    navigateTo("camera");
   });
 
-  btnDownload.addEventListener("click", () => {
+  dom.btnDownload.addEventListener("click", () => {
     const downloadTarget = createShotDownloadUrl(currentShot);
     if (!currentShot || !downloadTarget) {
-      showNotice("Нет корректного изображения для скачивания.", "error");
+      options.onToast?.("Нет корректного изображения для скачивания", { tone: "error" });
       return;
     }
 
-    const filename = buildShotDownloadFilename(currentShot, currentRefName);
+    const filename = buildShotDownloadFilename(currentShot, currentView?.title || "pose");
     revokeActiveDownloadUrl();
 
     const link = document.createElement("a");
@@ -114,119 +212,129 @@ export function createGalleryScreen(root) {
       activeDownloadUrl = downloadTarget.href;
       downloadRevokeTimer = window.setTimeout(revokeActiveDownloadUrl, 60_000);
     }
-    showNotice(`Файл ${filename} скачан`, "info");
+    AudioFX.opticalDroplet(true);
+    Haptics.tick();
+    options.onToast?.("Снимок сохранён", { star: true });
   });
 
-  /**
-   * @param {import("../../core/types.js").CapturedShot[]} shots
-   * @param {string | null} activeId
-   */
-  function renderFilmstrip(shots, activeId) {
-    stripCountEl.textContent = `${shots.length}`;
-    const fragment = document.createDocumentFragment();
-
-    for (const shot of shots) {
-      const isActive = activeId === shot.id;
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = `shot-thumb${isActive ? " active" : ""}`;
-      btn.setAttribute("aria-label", `Дубль, совпадение ${shot.score}%`);
-      if (isActive) {
-        btn.setAttribute("aria-current", "true");
+  dom.btnDelete.addEventListener("click", () => {
+    if (!currentShot || deletingId) return;
+    const targetId = currentShot.id;
+    AudioFX.xraySuedeStop();
+    AudioFX.toggleSwitch(false);
+    Haptics.tick();
+    xrayHold = false;
+    xrayPinned = false;
+    deletingId = targetId;
+    dom.btnDelete.disabled = true;
+    dom.stage.classList.add("is-deleting");
+    if (deleteTimerId !== null) window.clearTimeout(deleteTimerId);
+    deleteTimerId = window.setTimeout(() => {
+      deleteTimerId = null;
+      deletingId = null;
+      dom.btnDelete.disabled = false;
+      if (deleteShot(targetId)) {
+        options.onToast?.("Кадр удалён");
       }
-
-      const img = document.createElement("img");
-      img.src = getShotImageSrc(shot);
-      img.alt = `Снимок ${shot.score}%`;
-      img.loading = "lazy";
-
-      const badge = document.createElement("span");
-      badge.className = "shot-thumb-badge";
-      badge.textContent = `${Math.round(shot.score)}%`;
-
-      btn.append(img, badge);
-      btn.addEventListener("click", () => selectShot(shot.id));
-      fragment.appendChild(btn);
-    }
-
-    strip.replaceChildren(fragment);
-  }
+    }, 170);
+  });
 
   /** @param {import("../../core/types.js").AppState} state */
   function render(state) {
-    toggleSkel.dataset.active = String(state.showSkeletonOverlay);
-    toggleSkel.setAttribute("aria-pressed", String(state.showSkeletonOverlay));
-    toggleSkel.classList.toggle("active-cyan", state.showSkeletonOverlay);
-
+    lastState = state;
     currentShot = resolveSelectedShot(state.shots, state.selectedShotId);
-    const nextShotId = currentShot ? currentShot.id : null;
-    if (lastRenderedShotId !== null && lastRenderedShotId !== nextShotId) {
-      if (preserveDeleteNotice) {
-        preserveDeleteNotice = false;
-      } else {
-        clearNotice();
-      }
-    }
-    lastRenderedShotId = nextShotId;
 
     if (!currentShot) {
-      currentRefName = "Эталон";
-      contentBox.hidden = true;
-      emptyBox.hidden = false;
-      btnDownload.disabled = true;
-      btnDelete.disabled = true;
-      drawPane("ref", refCanvas, refCtx, null, null, false, false, "#00e5ff");
-      drawPane("shot", shotCanvas, shotCtx, null, null, false, false, "#00e676");
-      stripCountEl.textContent = "0";
-      strip.replaceChildren();
+      lastShotId = null;
+      currentView = null;
+      compareMode = "off";
+      xrayHold = false;
+      xrayPinned = false;
+      dom.counterEl.textContent = "";
+      dom.counterEl.hidden = true;
+      dom.subhintEl.textContent = "";
+      dom.subhintEl.hidden = true;
+      dom.contentBox.hidden = true;
+      dom.emptyBox.hidden = false;
+      dom.strip.replaceChildren();
+      if (!emptyMascot) {
+        emptyMascot = mountGalleryEmptyState(dom.emptyBox, () => navigateTo("camera"));
+      }
       return;
     }
 
-    contentBox.hidden = false;
-    emptyBox.hidden = true;
-    btnDownload.disabled = false;
-    btnDelete.disabled = false;
+    destroyEmptyMascot();
+    dom.contentBox.hidden = false;
+    dom.emptyBox.hidden = true;
+    dom.btnDelete.disabled = deletingId !== null;
 
-    const resolvedRef = resolveShotReference(
-      currentShot,
-      state.presets,
-      state.savedCalibrations,
-      state.activeReference,
-      state.settings.mirrorRef
+    const nextView = resolveGalleryShotView(currentShot, state.presets, state.savedCalibrations);
+    const shotChanged = lastShotId !== null && lastShotId !== currentShot.id;
+    lastShotId = currentShot.id;
+    currentView = nextView;
+
+    if (shotChanged) {
+      const reset = shouldResetGalleryOverlays(nextView);
+      if (reset.resetCompare) compareMode = "off";
+      if (reset.resetXray) {
+        xrayPinned = false;
+        xrayHold = false;
+        AudioFX.xraySuedeStop();
+      }
+    } else {
+      if (!nextView.canCompareRef) compareMode = "off";
+      if (!nextView.canXray) {
+        xrayPinned = false;
+        xrayHold = false;
+      }
+    }
+
+    const activeIdx = Math.max(
+      0,
+      state.shots.findIndex((s) => s.id === currentShot?.id)
     );
-    currentRefName = resolvedRef.name;
+    dom.counterEl.textContent = `${activeIdx + 1} / ${state.shots.length}`;
+    dom.counterEl.hidden = false;
 
-    const meta = formatShotMetadata(currentShot, state.shots, resolvedRef.name);
-    metaPoseEl.textContent = meta.referenceName;
-    metaSubEl.textContent = `${meta.takeLabel} • ${meta.timeLabel}`;
-    shotScoreEl.textContent = `${meta.score}%`;
-    refNoteEl.textContent = resolvedRef.mirrorImage ? "Зеркало" : "";
-    shotNoteEl.textContent = meta.hasUserSkeleton ? "" : "Скелет не найден";
+    syncGalleryMetaRow(dom, nextView, formatGalleryMetaTime(currentShot.createdAt));
 
-    drawPane(
-      "ref",
-      refCanvas,
-      refCtx,
-      resolvedRef.imageDataUrl,
-      resolvedRef.landmarks,
-      resolvedRef.mirrorImage,
-      state.showSkeletonOverlay,
-      "#00e5ff"
-    );
+    syncStageView();
 
-    drawPane(
-      "shot",
-      shotCanvas,
-      shotCtx,
-      getShotImageSrc(currentShot),
-      currentShot.userLandmarks,
-      false,
-      state.showSkeletonOverlay,
-      "#00e676"
-    );
-
-    renderFilmstrip(state.shots, currentShot.id);
+    const bestShotIds = computeBestTakeShotIds(state.shots);
+    renderGalleryFilmstrip(dom.strip, {
+      shots: state.shots,
+      activeId: currentShot.id,
+      presets: state.presets,
+      savedCalibrations: state.savedCalibrations,
+      bestShotIds,
+      onSelect: (shotId) => {
+        if (shotId !== currentShot?.id) {
+          AudioFX.tabClick();
+          Haptics.tick();
+        }
+        AudioFX.xraySuedeStop();
+        xrayHold = false;
+        selectShot(shotId);
+      }
+    });
   }
 
-  return { render, clearNotice };
+  function cleanup() {
+    AudioFX.xraySuedeStop();
+    xrayHold = false;
+    xrayPinned = false;
+    compareMode = "off";
+    deletingId = null;
+    if (deleteTimerId !== null) {
+      window.clearTimeout(deleteTimerId);
+      deleteTimerId = null;
+    }
+    stageGestures.reset();
+    destroyEmptyMascot();
+    if (currentShot && currentView) {
+      syncStageView();
+    }
+  }
+
+  return { render, cleanup };
 }

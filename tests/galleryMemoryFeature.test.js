@@ -1,3 +1,4 @@
+/* global document, window */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GALLERY_MAX_SHOTS } from "../src/core/constants.js";
 import { createDefaultSkeleton } from "../src/core/poseMath.js";
@@ -14,6 +15,7 @@ import {
   navigateTo
 } from "../src/state/store.js";
 import { createGalleryScreen } from "../src/ui/screens/galleryScreen.js";
+import { installPosesMinimalDom } from "./posesDomMock.js";
 
 /**
  * @param {string} id
@@ -34,142 +36,6 @@ function makeBlobShot(id, patch = {}) {
     refLandmarks: createDefaultSkeleton(),
     createdAt: 1700000000000,
     ...patch
-  };
-}
-
-function createGalleryDomMock() {
-  /** @type {Record<string, any>} */
-  const elements = {};
-  /** @type {Array<Record<string, any>>} */
-  const createdLinks = [];
-  /** @type {Array<{ src: string, alt: string }>} */
-  const filmstripImgs = [];
-  /** @type {Array<() => void>} */
-  const loadedImgHandlers = [];
-
-  /** @param {string} id */
-  const makeEl = (id) => {
-    const listeners = /** @type {Record<string, Array<() => void>>} */ ({});
-    const el = {
-      id,
-      className: "",
-      hidden: false,
-      disabled: false,
-      textContent: "",
-      dataset: /** @type {Record<string, string>} */ ({}),
-      children: /** @type {any[]} */ ([]),
-      width: 0,
-      height: 0,
-      classList: { toggle: vi.fn(), add: vi.fn(), remove: vi.fn() },
-      setAttribute: vi.fn(),
-      querySelector: (/** @type {string} */ sel) => elements[sel] || null,
-      append: (/** @type {any[]} */ ...items) => el.children.push(...items),
-      replaceChildren: (/** @type {any[]} */ ...items) => {
-        el.children = items;
-      },
-      addEventListener: (/** @type {string} */ ev, /** @type {() => void} */ fn) => {
-        listeners[ev] = listeners[ev] || [];
-        listeners[ev].push(fn);
-      },
-      click: () => (listeners.click || []).forEach((fn) => fn()),
-      getContext: () => ({
-        clearRect: vi.fn(),
-        save: vi.fn(),
-        restore: vi.fn(),
-        translate: vi.fn(),
-        scale: vi.fn(),
-        drawImage: vi.fn(),
-        beginPath: vi.fn(),
-        moveTo: vi.fn(),
-        lineTo: vi.fn(),
-        stroke: vi.fn(),
-        arc: vi.fn(),
-        fill: vi.fn()
-      })
-    };
-    return el;
-  };
-
-  [
-    "#gal-content",
-    "#gal-empty",
-    "#gal-meta-pose",
-    "#gal-meta-sub",
-    "#gal-shot-score",
-    "#gal-ref-note",
-    "#gal-shot-note",
-    "#gal-ref-canvas",
-    "#gal-shot-canvas",
-    "#gal-toggle-skel",
-    "#gal-btn-download",
-    "#gal-btn-delete",
-    "#gal-strip-count",
-    "#gal-strip",
-    "#gal-notice",
-    "#gal-btn-camera",
-    "#gal-btn-hub"
-  ].forEach((sel) => {
-    elements[sel] = makeEl(sel);
-  });
-
-  const root = makeEl("root");
-  const documentMock = {
-    body: { appendChild: vi.fn() },
-    createDocumentFragment: () => {
-      /** @type {any[]} */
-      const items = [];
-      return { appendChild: (/** @type {any} */ node) => items.push(node), items };
-    },
-    createElement: (/** @type {string} */ tag) => {
-      const node = makeEl(tag);
-      if (tag === "a") {
-        node.href = "";
-        node.download = "";
-        node.rel = "";
-        node.remove = vi.fn();
-        node.click = vi.fn();
-        createdLinks.push(node);
-      }
-      if (tag === "img") {
-        const imgNode = { src: "", alt: "", loading: "" };
-        filmstripImgs.push(imgNode);
-        return imgNode;
-      }
-      return node;
-    }
-  };
-
-  class MockImage {
-    constructor() {
-      this._src = "";
-      this.naturalWidth = 480;
-      this.naturalHeight = 640;
-      this.width = 480;
-      this.height = 640;
-      this.complete = true;
-      /** @type {(() => void) | null} */
-      this.onload = null;
-      /** @type {(() => void) | null} */
-      this.onerror = null;
-    }
-    get src() {
-      return this._src;
-    }
-    /** @param {string} val */
-    set src(val) {
-      this._src = val;
-      loadedImgHandlers.push(() => this.onload?.());
-    }
-  }
-
-  return {
-    root,
-    elements,
-    createdLinks,
-    filmstripImgs,
-    loadedImgHandlers,
-    documentMock,
-    MockImage
   };
 }
 
@@ -283,21 +149,27 @@ describe("galleryScreen rendering and downloading from Blob / ObjectURL", () => 
   });
 
   it("renders preview/filmstrip from ObjectURL and downloads isolated Blob URL", () => {
-    const dom = createGalleryDomMock();
+    installPosesMinimalDom();
+    /** @type {any} */ (window).addEventListener = vi.fn();
+    /** @type {any[]} */
+    const createdLinks = [];
+    const baseCreateEl = document.createElement.bind(document);
+    /** @type {any} */ (document).body = baseCreateEl("body");
+    /** @type {any} */ (document).createElement = (/** @type {string} */ tag) => {
+      const node = baseCreateEl(tag);
+      if (tag === "a") {
+        /** @type {any} */ (node).remove = vi.fn();
+        /** @type {any} */ (node).click = vi.fn();
+        createdLinks.push(node);
+      }
+      return node;
+    };
+
     const createSpy = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:isolated-download");
     const revokeSpy = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
 
-    vi.stubGlobal("document", dom.documentMock);
-    vi.stubGlobal("window", {
-      addEventListener: vi.fn(),
-      setTimeout: vi.fn().mockReturnValue(77),
-      clearTimeout: vi.fn()
-    });
-    vi.stubGlobal("Image", dom.MockImage);
-
-    const screen = createGalleryScreen(
-      /** @type {HTMLElement} */ (/** @type {unknown} */ (dom.root))
-    );
+    const root = document.createElement("section");
+    const screen = createGalleryScreen(root);
     const shot = makeBlobShot("ui-1");
     const state = {
       ...getState(),
@@ -306,16 +178,19 @@ describe("galleryScreen rendering and downloading from Blob / ObjectURL", () => 
     };
 
     screen.render(state);
-    dom.loadedImgHandlers.forEach((fn) => fn());
 
-    expect(dom.filmstripImgs[0].src).toBe("blob:https://posematch.local/ui-1");
-    expect(dom.elements["#gal-strip-count"].textContent).toBe("1");
+    const thumbImg = /** @type {HTMLImageElement | null} */ (root.querySelector(".gal-thumb img"));
+    expect(thumbImg?.src).toBe("blob:https://posematch.local/ui-1");
+    expect(root.querySelector("#gal-counter")?.textContent).toBe("1 / 1");
 
-    dom.elements["#gal-btn-download"].click();
+    const dlBtn = /** @type {HTMLButtonElement | null} */ (root.querySelector("#gal-btn-download"));
+    dlBtn?.click();
+
     expect(createSpy).toHaveBeenCalledWith(shot.imageBlob);
-    expect(dom.createdLinks[0].href).toBe("blob:isolated-download");
-    expect(dom.createdLinks[0].download).toMatch(/^posematch-.*-90pct-\d+\.jpg$/);
-    expect(dom.createdLinks[0].click).toHaveBeenCalledTimes(1);
+    expect(createdLinks[0].href).toBe("blob:isolated-download");
+    expect(createdLinks[0].download).toMatch(/^posematch-.*-90pct-\d+\.jpg$/);
+    expect(createdLinks[0].click).toHaveBeenCalledTimes(1);
     expect(revokeSpy).not.toHaveBeenCalledWith(shot.imageUrl);
+    screen.cleanup();
   });
 });

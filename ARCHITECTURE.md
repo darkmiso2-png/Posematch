@@ -35,7 +35,8 @@
 - `styles/cameraStyleOverlay.css` — стили фото-слоя (`Фото` / мягкий фоллбек `Призрак`) и контролов панели дока `Вид → Стиль` (`0.5a`).
 - `styles/cameraFx.css` — стили Камеры v1.2 (0.2b): плашка серий `1 / N`, дуга удержания `0.8s`, полёт снимка, прыжок миниатюры и Focus Mode.
 - `styles/cameraGuides.css` — стили оверлеев Камеры (0.9b): сетка `3×3`, маска формата кадра, уровень горизонта `0°` (`#34D399` на `.is-level`), крупный отсчёт таймера и экранная вспышка.
-- `styles/gallery.css` — стили Экрана 4: шапка, inline-баннер, метаданные снимка, лента дублей и Empty State.
+- `styles/gallery.css` — стили Экрана 4 v1.2 (Lens Coating Liquid Glass): шапка, сцена, чипсы `--coat-*`, метаданные, панель действий, плёнка `56×68px`, безопасная зона тостов `270px` и Empty State с Pozy.
+- `styles/galleryXray.css` — стили оптического X-Ray (скан-линия, виньетка, пилюля точности со сдвигом при PiP) и сравнения PiP / 50/50 Экрана 4 v1.2.
 - `styles/settings.css` — стили Экрана 5 («Настройки»): шапка с Clear Glass бейджем `100% локально`, секции, подгруппы и экспорт/импорт.
 - `styles/settingsCards.css` — стили карточки оттенков («Оттенок интерфейса») и карточки `Pozy v1.2` на Экране 5.
 - `styles/sheet.css` — стили единого контроллера нижних шторок (`BottomSheet`: приватность, язык интерфейса, импорт поз и будущие шторки).
@@ -50,6 +51,7 @@
 - `src/core/cameraSwitchLogic.js` — чистая логика переключения камер «Передняя / Задняя»: выбор целевого устройства, фолбэк при пустых label и тексты доступности/ошибок.
 - `src/core/cutoutMaskLogic.js` — чистая DOM-free математика альфа-маски для режима «Призрак»: `smoothstep`, билинейный ресайз, порог покрытия `>= 2%` и ключ кэша.
 - `src/core/galleryLogic.js` — чистая логика Экрана 4: выбор/удаление дублей, LRU-лимит (`appendShotWithLruLimit`), разрешение `getShotImageSrc`/эталона, санитизация имени JPG и форматирование метаданных.
+- `src/core/galleryV2Logic.js` — чистая DOM-free логика Галереи v1.2: пороги точности (`lock`/`hint`/`neutral`), статусы кадров (`free`/`deleted`/`unrecognized`/`detected`), «Лучший дубль», цикл сравнения `off → pip → split → off` и автосброс оверлеев.
 - `src/core/overlayTransformLogic.js` — чистая DOM-free математика подгонки оверлея (`0.6a`): `computeDragOffsetBounds`, `clampScalePct`, XOR-зеркало `flipX`, анатомический L/R swap, компенсация знака `offsetX` для `#overlay-canvas` и единая CSS-строка фото-слоя.
 - `src/core/poseMath.js` — чистая математика углов, координат, отзеркаливания, обратного маппинга padded-холста и базовых скелетов.
 - `src/core/poseHints.js` — словарь 24 подсказок позирования на «ты» (5 приоритетов), фильтрация по `framing`, 4 состояния трекинга и янтарные зоны.
@@ -124,8 +126,9 @@
 - `src/ui/screens/cameraAdjustDock.js` — Экран 3: подвкладка `Вид → Подгонка` (`Масштаб` `0.6×–1.5×` с `−`/`+`, `Отразить`, `Сброс`, 0 тостов).
 - `src/ui/screens/cameraDeniedOverlay.js` — Экран 3: мягкий экран «Нет доступа к камере» со сквирклом Pozy (`puzzled`).
 - `src/ui/screens/cameraViewHelpers.js` — Экран 3: монтирование видоискателя, шапки `#hud-pill`, строки затвора и обновление HUD по 4 состояниям трекинга.
-- `src/ui/screens/galleryScreen.js` — Экран 4: сравнение Side-by-Side, тумблер скелета, метаданные, лента дублей, Empty State и скачивание JPG.
-- `src/ui/screens/galleryViewHelpers.js` — Экран 4: рендер панелей Side-by-Side с кэшированием и маунтинг Empty State.
+- `src/ui/screens/galleryDomBuilder.js` — программная сборка DOM Экрана 4 v1.2 в `#screen-gallery` и контроллер жестов сцены (`bindGalleryStageGestures`).
+- `src/ui/screens/galleryScreen.js` — Экран 4 v1.2: полноэкранный просмотр со свайпами, Hold/Pin X-Ray, цикл «Эталон ↔ Твой кадр» (PiP / 50/50), «Переснять»/«Скачать»/«Удалить» и `cleanup()`.
+- `src/ui/screens/galleryViewHelpers.js` — Экран 4 v1.2: рендер SVG-скелета X-Ray, сцены (полный кадр / PiP / сплит 50/50), плёнки миниатюр с «Лучшим дублем», метаданных и Empty State с Pozy.
 - `src/ui/screens/settingsScreen.js` — Экран 5: Настройки (6 секций, Clear Glass бейдж приватности, оттенки интерфейса, синхронизация с Store/AudioFX).
 - `src/ui/screens/settingsViewHelpers.js` — Экран 5: строители тумблеров, скользящих сегментов, ползунка порога, бейджа приватности и карточки оттенков.
 - `src/ui/screens/settingsExtraSections.js` — Экран 5: подгруппа звука затвора/профилей с `▶ Пример`, секция «Приложение и данные» и карточка `Pozy v1.2`.
@@ -159,5 +162,6 @@
 - `tests/cutoutSegmentation.test.js` — юнит- и интеграционные тесты задачи `0.5b` (`cutoutMaskLogic`, изоляция `VIDEO` / `mask.close()` в `mediapipeService`, `inFlight`/LRU/инвалидация в `cutoutCacheService` и гонки/анти-мерцание в `cameraPhotoOverlay`).
 - `tests/cameraAdjustFeature.test.js` — юнит- и интеграционные тесты задачи `0.6a` (`computeDragOffsetBounds`, анатомический L/R swap на `flipX`, компенсация `offsetX` при зеркале камеры, drag/pinch, UI `Вид → Подгонка` и синхронная трансформация фото-слоя).
 - `tests/calibrationV2Feature.test.js` — юнит- и jsdom-тесты задачи `0.6b` (рендер `#screen-calibration`, отсутствие «Подписей»/`#34D399`, чтение `--coat-c1`/`--coat-c2`, капсула кадрирования и сохранение `framing`, Undo, оптическая лупа `112px` с переключением у краёв и `PRECACHE_URLS`).
+- `tests/galleryV2Feature.test.js` — юнит- и DOM-тесты задачи `0.7` (пороги точности, статусы `Свободный кадр`/`Поза удалена`/`Поза не распознана`, «Лучший дубль», цикл `off → pip → split → off`, Hold/Pin X-Ray, автосброс, Pozy empty state, 0 тостов, `270px` и `PRECACHE_URLS`).
 - `tests/poseQrCodec.test.js` — юнит- и jsdom-тесты задачи `4.1` (round-trip 33 точек `< 0.002`, отсутствие фото, edge cases декодера, URL-хелперы, стартовый импорт + `replaceState`, шторка `poseQr` для пресетов).
 - `tests/qrMatrixGenerator.test.js` — юнит-тесты офлайн QR-генератора (`21 + 4*(v-1)`, 3 finder patterns, 18-битная Version Info на v12–13, многогрупповое чередование Reed-Solomon и реальный `buildPoseShareUrl`).

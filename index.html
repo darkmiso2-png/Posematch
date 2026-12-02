@@ -31,6 +31,7 @@
     <link rel="stylesheet" href="./styles/cameraFx.css" />
     <link rel="stylesheet" href="./styles/cameraGuides.css" />
     <link rel="stylesheet" href="./styles/gallery.css" />
+    <link rel="stylesheet" href="./styles/galleryXray.css" />
     <link rel="stylesheet" href="./styles/settings.css" />
     <link rel="stylesheet" href="./styles/settingsCards.css" />
     <link rel="stylesheet" href="./styles/sheet.css" />
@@ -63,62 +64,7 @@
 
       <section id="screen-camera" class="screen active" aria-label="Камера"></section>
 
-      <section id="screen-gallery" class="screen" hidden>
-        <div class="gal-nav-head">
-          <button id="gal-btn-camera" class="btn" type="button">← К камере</button>
-          <span class="gal-nav-title">Галерея дублей</span>
-          <button id="gal-btn-hub" class="btn" type="button">Позы</button>
-        </div>
-
-        <div id="gal-notice" class="app-notice" role="status" aria-live="polite" hidden></div>
-
-        <div id="gal-content">
-          <div class="gal-meta-card">
-            <div class="gal-meta-main">
-              <strong id="gal-meta-pose" class="gal-meta-pose">Эталон</strong>
-              <span id="gal-meta-sub" class="gal-meta-sub">Дубль 1 из 1 • --:--</span>
-            </div>
-            <span id="gal-shot-score" class="gal-score-badge">0%</span>
-          </div>
-
-          <div class="side-by-side" style="margin-top: 10px">
-            <div class="compare-pane">
-              <div class="gal-pane-head">
-                <span class="muted-note">Эталон</span>
-                <span id="gal-ref-note" class="gal-pane-note"></span>
-              </div>
-              <canvas id="gal-ref-canvas"></canvas>
-            </div>
-            <div class="compare-pane">
-              <div class="gal-pane-head">
-                <span class="muted-note">Ваше фото</span>
-                <span id="gal-shot-note" class="gal-pane-note"></span>
-              </div>
-              <canvas id="gal-shot-canvas"></canvas>
-            </div>
-          </div>
-
-          <div class="gal-actions-grid" style="margin-top: 10px">
-            <button id="gal-toggle-skel" class="btn" type="button" aria-pressed="true">
-              Скелет поверх фото
-            </button>
-            <button id="gal-btn-download" class="btn btn-primary" type="button">Скачать JPG</button>
-            <button id="gal-btn-delete" class="btn gal-btn-delete" type="button">
-              Удалить дубль
-            </button>
-          </div>
-
-          <div class="gal-strip-section" style="margin-top: 10px">
-            <div class="gal-strip-head">
-              <span>Лента дублей сессии</span>
-              <span id="gal-strip-count">0</span>
-            </div>
-            <div id="gal-strip" class="shots-strip"></div>
-          </div>
-        </div>
-
-        <div id="gal-empty" class="gal-empty-state" hidden></div>
-      </section>
+      <section id="screen-gallery" class="screen" aria-label="Галерея" hidden></section>
 
       <section id="screen-settings" class="screen" aria-label="Настройки" hidden></section>
 

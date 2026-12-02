@@ -124,7 +124,9 @@ const posesView = createPosesScreen(screens.hub, {
   onOpenPoseOptions: (poseId) => bottomSheet?.open("poseOptions", { poseId })
 });
 const calibView = createCalibrationScreen(screens.calibration);
-const galleryView = createGalleryScreen(screens.gallery);
+const galleryView = createGalleryScreen(screens.gallery, {
+  onToast: (text, opts) => toast?.show(text, opts)
+});
 const settingsView = createSettingsScreen(screens.settings, {
   onOpenPrivacySheet: () => bottomSheet?.open("privacy"),
   onOpenLangSheet: () => bottomSheet?.open("uiLang"),
@@ -167,7 +169,7 @@ const routeToScreen = createScreenRouter(screens, {
       appShell?.classList.remove("has-morph-open");
       camController?.deactivate();
     },
-    gallery: () => galleryView.clearNotice()
+    gallery: () => galleryView.cleanup()
   }
 });
 
@@ -186,8 +188,11 @@ function syncUI(state) {
       appShell.dataset.coating = state.settings.coating;
     }
     const isCamera = state.currentScreen === "camera";
+    const isGallery = state.currentScreen === "gallery";
     appShell.classList.toggle("is-camera-screen", isCamera);
     appShell.classList.toggle("is-calibration-screen", state.currentScreen === "calibration");
+    appShell.classList.toggle("is-gallery-screen", isGallery);
+    appShell.classList.toggle("has-gallery-shots", isGallery && state.shots.length > 0);
     if (!isCamera) appShell.classList.remove("has-morph-open");
   }
   AudioFX.setEnabled(state.settings.audioFxEnabled);

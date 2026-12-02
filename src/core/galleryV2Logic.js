@@ -1,0 +1,242 @@
+import { clamp } from "./poseMath.js";
+
+/**
+ * @typedef {"lock" | "hint" | "neutral"} AccuracyTier
+ * @typedef {"free" | "deleted" | "unrecognized" | "detected"} GalleryShotStatus
+ * @typedef {"off" | "pip" | "split"} GalleryCompareMode
+ *
+ * @typedef {Object} GalleryShotView
+ * @property {GalleryShotStatus} status
+ * @property {string} title
+ * @property {import("./types.js").PoseReference | null} pose
+ * @property {number} score
+ * @property {AccuracyTier} tier
+ * @property {boolean} canCompareRef
+ * @property {boolean} canXray
+ * @property {boolean} showScore
+ * @property {boolean} isUnrecognized
+ * @property {import("./types.js").JointPoint[] | null} xrayLandmarks
+ */
+
+/**
+ * Определяет цветовой порог точности кадра:
+ * >= 85% — lock (#34D399), 45–84% — hint (#FCD34D), < 45% — neutral (жемчуг).
+ * @param {number} score
+ * @returns {AccuracyTier}
+ */
+export function resolveAccuracyTier(score) {
+  const safe = Number.isFinite(score) ? clamp(Math.round(score), 0, 100) : 0;
+  if (safe >= 85) return "lock";
+  if (safe >= 45) return "hint";
+  return "neutral";
+}
+
+/**
+ * Ищет актуальную позу из каталога (пользовательские + пресеты) по referenceId снимка.
+ * @param {import("./types.js").CapturedShot | null | undefined} shot
+ * @param {readonly import("./types.js").PoseReference[]} presets
+ * @param {readonly import("./types.js").PoseReference[]} savedCalibrations
+ * @returns {import("./types.js").PoseReference | null}
+ */
+function findShotPose(shot, presets, savedCalibrations) {
+  if (!shot || typeof shot.referenceId !== "string" || !shot.referenceId.trim()) {
+    return null;
+  }
+  const targetId = shot.referenceId.trim();
+  return (
+    savedCalibrations.find((ref) => ref.id === targetId) ||
+    presets.find((ref) => ref.id === targetId) ||
+    null
+  );
+}
+
+/**
+ * Вычисляет модель отображения кадра в Галерее v1.2 с учётом системных статусов.
+ * @param {import("./types.js").CapturedShot} shot
+ * @param {readonly import("./types.js").PoseReference[]} presets
+ * @param {readonly import("./types.js").PoseReference[]} savedCalibrations
+ * @returns {GalleryShotView}
+ */
+export function resolveGalleryShotView(shot, presets, savedCalibrations) {
+  const score = Number.isFinite(shot.score) ? clamp(Math.round(shot.score), 0, 100) : 0;
+  const tier = resolveAccuracyTier(score);
+  const hasRefId = typeof shot.referenceId === "string" && shot.referenceId.trim().length > 0;
+  const pose = hasRefId ? findShotPose(shot, presets, savedCalibrations) : null;
+
+  const xrayLandmarks =
+    Array.isArray(shot.userLandmarks) && shot.userLandmarks.length > 0
+      ? shot.userLandmarks
+      : Array.isArray(shot.refLandmarks) && shot.refLandmarks.length > 0
+        ? shot.refLandmarks
+        : pose?.landmarks || null;
+
+  if (!hasRefId) {
+    return {
+      status: "free",
+      title: "Свободный кадр",
+      pose: null,
+      score,
+      tier,
+      canCompareRef: false,
+      canXray: false,
+      showScore: false,
+      isUnrecognized: false,
+      xrayLandmarks: null
+    };
+  }
+
+  if (!pose) {
+    return {
+      status: "deleted",
+      title: "Поза удалена",
+      pose: null,
+      score,
+      tier,
+      canCompareRef: false,
+      canXray: false,
+      showScore: score > 0,
+      isUnrecognized: false,
+      xrayLandmarks: null
+    };
+  }
+
+  if (score <= 0) {
+    return {
+      status: "unrecognized",
+      title: pose.name,
+      pose,
+      score: 0,
+      tier: "neutral",
+      canCompareRef: true,
+      canXray: false,
+      showScore: false,
+      isUnrecognized: true,
+      xrayLandmarks: null
+    };
+  }
+
+  return {
+    status: "detected",
+    title: pose.name,
+    pose,
+    score,
+    tier,
+    canCompareRef: true,
+    canXray: true,
+    showScore: true,
+    isUnrecognized: false,
+    xrayLandmarks
+  };
+}
+
+/**
+ * Контекстный подзаголовок в шапке Галереи v1.2.
+ * @param {GalleryShotView | null} view
+ * @param {GalleryCompareMode} compareMode
+ * @returns {string}
+ */
+export function getGallerySubhint(view, compareMode) {
+  if (!view || !view.canCompareRef) return "";
+  if (view.isUnrecognized) {
+    return "Поза в кадре не распознана · сравни с эталоном";
+  }
+  if (compareMode === "split") {
+    return "Сравнение с эталоном · нажми «Эталон», чтобы свернуть";
+  }
+  return "Зажми кадр или закрепи скелет кнопкой ниже";
+}
+
+/**
+ * Переход состояния сравнения «Эталон ↔ Твой кадр»:
+ * - кнопка «Эталон»: off -> pip, pip -> off, split -> off;
+ * - тап по PiP-карточке: pip -> split, split -> pip.
+ * @param {GalleryCompareMode} current
+ * @param {"button" | "pip"} trigger
+ * @returns {GalleryCompareMode}
+ */
+export function nextCompareMode(current, trigger) {
+  if (trigger === "button") {
+    return current === "off" ? "pip" : "off";
+  }
+  return current === "pip" ? "split" : "pip";
+}
+
+/**
+ * Определяет необходимость автосброса оверлеев при переключении на другой кадр.
+ * @param {GalleryShotView | null} view
+ * @returns {{ resetCompare: boolean, resetXray: boolean }}
+ */
+export function shouldResetGalleryOverlays(view) {
+  if (!view) {
+    return { resetCompare: true, resetXray: true };
+  }
+  return {
+    resetCompare: !view.canCompareRef || view.isUnrecognized,
+    resetXray: !view.canXray
+  };
+}
+
+/**
+ * Вычисляет ID «Лучших дублей» для групп из 2+ кадров с одинаковым referenceId и score > 0.
+ * При равной точности побеждает самый свежий кадр (больший createdAt, затем меньший индекс).
+ * @param {readonly import("./types.js").CapturedShot[]} shots
+ * @returns {Set<string>}
+ */
+export function computeBestTakeShotIds(shots) {
+  /** @type {Map<string, Array<{ shot: import("./types.js").CapturedShot, score: number, ts: number, index: number }>>} */
+  const grouped = new Map();
+
+  for (let i = 0; i < shots.length; i += 1) {
+    const sh = shots[i];
+    const refId = typeof sh.referenceId === "string" ? sh.referenceId.trim() : "";
+    const score = Number.isFinite(sh.score) ? clamp(Math.round(sh.score), 0, 100) : 0;
+    if (!refId || score <= 0) continue;
+
+    const ts = Number.isFinite(sh.createdAt) ? sh.createdAt : 0;
+    const entry = { shot: sh, score, ts, index: i };
+    const list = grouped.get(refId);
+    if (list) list.push(entry);
+    else grouped.set(refId, [entry]);
+  }
+
+  /** @type {Set<string>} */
+  const winners = new Set();
+  for (const list of grouped.values()) {
+    if (list.length < 2) continue;
+    let best = list[0];
+    for (let i = 1; i < list.length; i += 1) {
+      const candidate = list[i];
+      if (
+        candidate.score > best.score ||
+        (candidate.score === best.score && candidate.ts > best.ts) ||
+        (candidate.score === best.score && candidate.ts === best.ts && candidate.index < best.index)
+      ) {
+        best = candidate;
+      }
+    }
+    winners.add(best.shot.id);
+  }
+  return winners;
+}
+
+/**
+ * Форматирует компактную подпись времени съёмки для строки метаданных.
+ * @param {number} timestampMs
+ * @returns {string}
+ */
+export function formatGalleryMetaTime(timestampMs) {
+  if (!Number.isFinite(timestampMs) || timestampMs <= 0) return "--:--";
+  const d = new Date(timestampMs);
+  if (Number.isNaN(d.getTime())) return "--:--";
+  const hh = String(d.getHours()).padStart(2, "0");
+  const mm = String(d.getMinutes()).padStart(2, "0");
+  const now = new Date();
+  const isToday =
+    d.getFullYear() === now.getFullYear() &&
+    d.getMonth() === now.getMonth() &&
+    d.getDate() === now.getDate();
+  if (isToday) return `Сегодня, ${hh}:${mm}`;
+  const dd = String(d.getDate()).padStart(2, "0");
+  const mo = String(d.getMonth() + 1).padStart(2, "0");
+  return `${dd}.${mo}, ${hh}:${mm}`;
+}
