@@ -1,11 +1,11 @@
 # STATE.md — Текущее состояние проекта PoseMatch
 
 ## Текущий этап
-**Релиз v1.2 — Первая часть gate-задачи `0.17a` (`refactor:` + `docs:`) завершена** — из `styles/layout.css` (309 → 190 строк) удалены осиротевшие v1.1-селекторы при сохранении всех активных классов и `--safe-*`, проведён аудит `PRECACHE_URLS` (`SHELL_CACHE_NAME` поднят до `posematch-shell-v2` в `src/core/pwaLogic.js`), создан `RUNBOOK.md` (86 строк) для Day-2 Ops, добавлена секция ADR в `ARCHITECTURE.md`. Вторая часть (`0.17b` — блок «Диагностика» в Настройках) пойдёт отдельным чатом.
+**Релиз v1.2 — Gate-задача `0.17` (`0.17a` + `0.17b`) завершена** — в `0.17b` добавлен блок «Диагностика» в Настройках (`diagnosticsLogic.js`, `diagnosticsService.js`, `settingsDiagnosticsSection.js`): кольцевой буфер последних 5 ошибок, копирование диагностического отчёта, принудительный сброс кэша Service Worker и безопасная ссылка «Сообщить о проблеме».
 
 ## Задачи v1.2
 - [x] **Задача 0.17a (`refactor:` + `docs:`):** Зачистка осиротевших v1.1-классов в `styles/layout.css` (309 → 190 строк; `styles/camera.css` — 0 мёртвых классов), аудит `PRECACHE_URLS` и обновление `SHELL_CACHE_NAME` (`posematch-shell-v2`), создание `RUNBOOK.md` и добавление секции ADR в `ARCHITECTURE.md`.
-- [ ] **Задача 0.17b:** Блок «Диагностика» в Настройках (принудительный сброс кэша SW и диагностическая информация).
+- [x] **Задача 0.17b (`feat:`):** Блок «Диагностика» в Настройках (кольцевой буфер последних 5 ошибок, копирование отчёта, принудительный сброс кэша SW, ссылка «Сообщить о проблеме» и тесты `diagnosticsFeature.test.js`).
 - [x] **Задача 0.7 (`GalleryScreen` v1.2):** Новый экран «Галерея» в эстетике Lens Coating Liquid Glass (`galleryV2Logic.js`, `galleryDomBuilder.js`, `galleryViewHelpers.js`, `galleryScreen.js`, `styles/gallery.css`, `bottom: 270px` для тостов, цикл «Эталон ↔ Твой кадр» `off → pip → split → off`, Hold/Pin X-Ray, «Лучший дубль», пустое состояние с Pozy и тесты `galleryV2Feature.test.js`).
 - [x] **Задача 4.1 (`QR-поза`):** Обмен позой через компактную ссылку `#pose=v1.<base64url>` и офлайн SVG QR-код строго без передачи фото (`poseQrCodec.js`, `qrReedSolomon.js`, `qrMatrixGenerator.js`, `poseQrSheetView.js`, `styles/poseQrSheet.css`, стартовый импорт в `main.js` и тесты `poseQrCodec.test.js`, `qrMatrixGenerator.test.js`).
 - [x] **Задача 0.1:** Базовая система стилей Lens Coating Liquid Glass + Clear Glass, 3 оттенка (`sakura`/`opal`/`mint`), живой блик `--opal-angle`, плавающий таб-бар (Позы, Камера/Pozy, Галерея, Настройки), сквиркл Pozy, `audioEngine`/`audioFx` и `hapticsService`.

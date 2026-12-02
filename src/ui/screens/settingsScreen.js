@@ -2,6 +2,7 @@ import { AudioFX } from "../../services/audioFx.js";
 import { Haptics } from "../../services/hapticsService.js";
 import { requestOrientationPermission } from "../../services/orientationService.js";
 import { getState, updateSettings } from "../../state/store.js";
+import { createDiagnosticsSection } from "./settingsDiagnosticsSection.js";
 import {
   createAboutPozyCard,
   createAppDataSection,
@@ -60,6 +61,8 @@ function createStackRow(title, control) {
  * @property {() => void} onExportPoses
  * @property {() => void} onImportPoses
  * @property {(coating: import("../../core/types.js").CoatingTheme) => void} [onApplyCoating]
+ * @property {(text: string, opts?: { star?: boolean, tone?: "default" | "error" }) => void} [onToast]
+ * @property {() => void} [onReload]
  */
 
 /**
@@ -262,7 +265,15 @@ export function createSettingsScreen(root, actions) {
   });
   scroll.appendChild(coatingCard.el);
 
-  // 6. О приложении
+  // 6. Диагностика
+  scroll.appendChild(createSectionLabel("Диагностика"));
+  const diagnosticsSection = createDiagnosticsSection({
+    onToast: actions.onToast,
+    onReload: actions.onReload
+  });
+  scroll.appendChild(diagnosticsSection.el);
+
+  // 7. О приложении
   scroll.appendChild(createSectionLabel("О приложении"));
   const aboutCard = createAboutPozyCard();
   scroll.appendChild(aboutCard.el);

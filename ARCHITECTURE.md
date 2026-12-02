@@ -61,6 +61,7 @@
 - `src/core/poseCatalogLogic.js` — чистая логика каталога «Позы»: фильтрация, серии, очередь (`poseQueue`/`poseQueueIndex`), автоименование `Моя поза N`, валидация и удаление.
 - `src/core/poseTransferLogic.js` — чистая логика Экспорта/Импорта коллекции поз (`"Pozy"`/`"PoseMatch"`, сохранение `photoUrl`/`photoPosition`, `framing`, `favorite`, `bg`).
 - `src/core/poseQrCodec.js` — чистый DOM-free бинарный кодек `QR-поза` (`v1.<base64url>` поверх `Uint8Array`, 33 точки без фото, валидация и URL-хелперы).
+- `src/core/diagnosticsLogic.js` — чистая DOM-free логика кольцевого буфера последних 5 ошибок и форматирования диагностического отчёта.
 - `src/core/qrReedSolomon.js` — таблицы ISO/IEC 18004 (версии 1..18, EC `L`/`M`), математика GF(256) Reed-Solomon, многогрупповое чередование блоков и BCH Format/Version Info.
 - `src/core/qrMatrixGenerator.js` — офлайн-генератор QR-матрицы (0 CDN, byte-mode, 8 масок, 18-битная Version Info, `quietZone = 4`).
 - `src/core/settingsLogic.js` — чистая валидация, нормализация и синхронизация полного контракта `AppSettings`.
@@ -68,6 +69,7 @@
 - `src/core/presetData.js` — данные и позы встроенных пресетов с категориями фильтрации.
 - `src/core/pwaLogic.js` — чистая логика PWA (`posematch-shell-v2`, `PRECACHE_URLS`, классификация запросов SW, фильтрация устаревших кэшей и проверка условий регистрации, 149 строк).
 - `src/services/clipboardService.js` — безопасное копирование текста в буфер обмена (`navigator.clipboard` + fallback на `textarea`).
+- `src/services/diagnosticsService.js` — подписка на глобальные ошибки `window`, сбор снимка диагностики (WebGL, камера, SW, ошибки) и сброс кэша Service Worker.
 - `src/services/cutoutCacheService.js` — генерация PNG/WebP `Blob` вырезок (`<= 960px`), дедупликация `inFlight`, двухуровневый кэш (Memory LRU `ObjectURL` + IndexedDB) и инвалидация.
 - `src/services/cutoutIdbStore.js` — изолированное IndexedDB-хранилище `Blob` вырезок (`pozy-cutout-cache-v1`) с LRU-лимитом и тихим fallback при отказе IDB.
 - `src/services/pwaService.js` — безопасная неблокирующая регистрация `./sw.js` после загрузки страницы.
@@ -133,6 +135,7 @@
 - `src/ui/screens/settingsScreen.js` — Экран 5: Настройки (6 секций, Clear Glass бейдж приватности, оттенки интерфейса, синхронизация с Store/AudioFX).
 - `src/ui/screens/settingsViewHelpers.js` — Экран 5: строители тумблеров, скользящих сегментов, ползунка порога, бейджа приватности и карточки оттенков.
 - `src/ui/screens/settingsExtraSections.js` — Экран 5: подгруппа звука затвора/профилей с `▶ Пример`, секция «Приложение и данные» и карточка `Pozy v1.2`.
+- `src/ui/screens/settingsDiagnosticsSection.js` — Экран 5: секция «Диагностика» (копирование отчёта, сброс кэша Service Worker и ссылка на канал поддержки).
 - `tests/poseMath.test.js` — юнит-тесты на математику углов, отзеркаливание, выравнивание и Edge Cases.
 - `tests/hubFeature.test.js` — юнит-тесты валидации имени калибровок, квоты `localStorage` и экшенов Store.
 - `tests/calibrationFeature.test.js` — юнит-тесты логики калибровки, жестов, валидации скелета и сохранения/отмены в Store (249 строк).
@@ -166,6 +169,7 @@
 - `tests/galleryV2Feature.test.js` — юнит- и DOM-тесты задачи `0.7` (пороги точности, статусы `Свободный кадр`/`Поза удалена`/`Поза не распознана`, «Лучший дубль», цикл `off → pip → split → off`, Hold/Pin X-Ray, автосброс, Pozy empty state, 0 тостов, `270px` и `PRECACHE_URLS`).
 - `tests/poseQrCodec.test.js` — юнит- и jsdom-тесты задачи `4.1` (round-trip 33 точек `< 0.002`, отсутствие фото, edge cases декодера, URL-хелперы, стартовый импорт + `replaceState`, шторка `poseQr` для пресетов).
 - `tests/qrMatrixGenerator.test.js` — юнит-тесты офлайн QR-генератора (`21 + 4*(v-1)`, 3 finder patterns, 18-битная Version Info на v12–13, многогрупповое чередование Reed-Solomon и реальный `buildPoseShareUrl`).
+- `tests/diagnosticsFeature.test.js` — юнит- и UI-тесты задачи `0.17b` (кольцевой буфер 5 ошибок, `formatDiagnosticsReport`, `installGlobalErrorCapture`, `resetServiceWorkerCache` и секция «Диагностика» в Настройках).
 
 ## Ключевые архитектурные решения (ADR)
 

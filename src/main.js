@@ -3,6 +3,7 @@ import { AudioFX } from "./services/audioFx.js";
 import { installAudioUnlockListener } from "./services/audioVoiceService.js";
 import { copyTextSafe } from "./services/clipboardService.js";
 import { clearCutoutMemoryCache } from "./services/cutoutCacheService.js";
+import { installGlobalErrorCapture, recordDiagnosticError } from "./services/diagnosticsService.js";
 import { Haptics } from "./services/hapticsService.js";
 import { initPoseLandmarker } from "./services/mediapipeService.js";
 import { registerPwaServiceWorker } from "./services/pwaService.js";
@@ -131,6 +132,7 @@ const settingsView = createSettingsScreen(screens.settings, {
   onOpenPrivacySheet: () => bottomSheet?.open("privacy"),
   onOpenLangSheet: () => bottomSheet?.open("uiLang"),
   onImportPoses: () => bottomSheet?.open("importPoses"),
+  onToast: (text, opts) => toast?.show(text, opts),
   onApplyCoating: (coating) => {
     if (appShell) appShell.dataset.coating = coating;
   },
@@ -221,6 +223,7 @@ handleStartupQrPoseImport({
 });
 installOpalGlint(appShell);
 installAudioUnlockListener();
+installGlobalErrorCapture();
 
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
@@ -244,5 +247,8 @@ window.addEventListener("beforeunload", () => {
   clearCutoutMemoryCache();
 });
 
-initPoseLandmarker((mpStatus, mpMessage) => updateRuntime({ mpStatus, mpMessage }));
+initPoseLandmarker((mpStatus, mpMessage) => {
+  if (mpStatus === "error") recordDiagnosticError("mediapipe", mpMessage);
+  updateRuntime({ mpStatus, mpMessage });
+});
 void registerPwaServiceWorker();
