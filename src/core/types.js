@@ -246,4 +246,25 @@
  * @property {number} targetHeight - Итоговая высота холста (целое >= 1)
  */
 
+/**
+ * @typedef {"invalid_input" | "non_finite_coords" | "degenerate_scale" | "implausible_proportion" | "anomalous_angle" | "bone_length_jump" | "lr_swap" | "joint_teleport"} AnatomyRejectionReason
+ */
+
+/**
+ * @typedef {Object} AnatomyValidationResult
+ * @property {boolean} valid - Прошёл ли скелет анатомическую и временную валидацию
+ * @property {JointPoint[] | null} landmarks - Отфильтрованный скелет (или null при отклонении)
+ * @property {AnatomyRejectionReason[]} reasons - Причины отклонения (пустой массив при valid: true)
+ * @property {number[]} ghostJointsMasked - Индексы «призрачных» суставов, скрытых в этом кадре
+ * @property {boolean} recovered - true, если валидатор переключился после серии устойчивых кадров
+ */
+
+/**
+ * @typedef {Object} AnatomyValidatorOptions
+ * @property {number} [maxTemporalGapMs] - Окно актуальности предыдущего кадра для межкадровых проверок (мс)
+ * @property {number} [recoveryStreak] - Число последовательных устойчивых кадров для выхода из блокировки
+ * @property {number} [minJointAngleDeg] - Минимально допустимый угол сгибания локтя/колена в градусах
+ * @property {number} [maxBoneJumpRatio] - Максимально допустимый скачок длины кости между кадрами
+ */
+
 export {};

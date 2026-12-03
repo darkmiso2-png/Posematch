@@ -55,7 +55,8 @@ export const PRECACHE_URLS = [
   "./assets/images/pose-wall-lean.jpg",
   "./assets/images/pose-chair-sit.jpg",
   "./assets/images/pose-in-motion.jpg",
-  "./assets/images/pose-closeup-portrait.jpg"
+  "./assets/images/pose-closeup-portrait.jpg",
+  "./src/core/anatomyValidator.js"
 ];
 
 /**

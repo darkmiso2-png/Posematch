@@ -45,6 +45,7 @@
 - `src/core/types.js` — централизованные JSDoc `@typedef` контракты из `SPEC.md`.
 - `src/core/constants.js` — константы MediaPipe, суставов, костей, порогов и таймингов.
 - `src/core/aspectCropLogic.js` — чистый DOM-free расчёт центрального кропа видеокадра (`4:3`, `16:9`, `1:1`, `full`, `3:4`, `9:16`) с сохранением HD-разрешения.
+- `src/core/anatomyValidator.js` — чистый DOM-free анатомический валидатор скелета MediaPipe (пропорции костей, углы, подавление «призрачных» конечностей, L/R перебросы, телепортация и защита от залипания).
 - `src/core/calibrationLogic.js` — чистая DOM-free логика калибровки (296 строк): координаты с защитой от `NaN`/`Infinity`, расчёт размеров холста, hit-test, иммутабельный `moveJoint`, видимость, L/R зеркало, валидация скелета и жесты.
 - `src/core/calibrationLoupeLogic.js` — чистая DOM-free логика Калибровки v1.2: опции капсулы кадрирования (`Полный`/`По пояс`/`Портрет`), умное позиционирование лупы `112px` у краёв и Undo-стек.
 - `src/core/cameraHudLogic.js` — чистая логика Экрана 3: автозатвор 800 ms, SVG-кольцо, отсчет 3-2-1, классификатор ошибок камеры, определение направления по deviceId/label и стартовый эталон.
@@ -160,6 +161,7 @@
 - `tests/posesScreenFeature.test.js` — юнит-тесты задачи 0.3b: `PoseRefMedia` fallback, экран «Позы», сборщик серий, шторки `uploadPhoto` / `poseOptions` и `.is-armed` таб-бара.
 - `tests/settingsSheetFeature.test.js` — юнит-тесты Экрана 5 («Настройки»), disabled-подсекций, `BottomSheet` и гигиены `ToastController`.
 - `tests/subjectLock.test.js` — юнит- и интеграционные тесты Subject Lock (первичный выбор, удержание при прохожих, перекрытие `< graceMs`, таймаут `> graceMs`, `closeup`/NaN и точки сброса в `cameraFrameProcessor`).
+- `tests/anatomyValidator.test.js` — юнит- и интеграционные тесты анатомического валидатора (`anatomyValidator.js`: частичный кадр, призрачные конечности, вырожденные входы, пропорции/углы, L/R swap, телепортация, выход из блокировки, интеграция в `cameraFrameProcessor` и `PRECACHE_URLS`).
 - `tests/cameraHardwareCrop.test.js` — юнит- и интеграционные тесты задачи `0.9a` (`aspectCropLogic`, кроп в `shotMediaService`, HD-fallback и `torch` в `cameraHardwareService`, таймер `1000ms` `cameraTimerRunner` и отмена в `cameraController`).
 - `tests/cameraGuidesFeature.test.js` — юнит- и интеграционные тесты задачи `0.9b` (`orientationService`, `cameraGuidesOverlay`: сетка `3×3`, маска формата, уровень горизонта `0°`, обратный отсчёт, экранная вспышка и скрытие при отказе камеры).
 - `tests/cameraOverlayStyle.test.js` — юнит- и интеграционные тесты задачи `0.5a` (нормализация `overlayStyle`/`overlayOpacity`, док `Вид` ↔ `Режим`, `Убрать позу`, `onerror`/зеркало фото-слоя и рендер `Скелет / Фото / Контур / Призрак`).
@@ -174,7 +176,7 @@
 ## Ключевые архитектурные решения (ADR)
 
 1. **Vanilla JS (ES2022+) без сборщика (No-Bundler):** код запускается напрямую через `<script type="module">` и `<script type="importmap">` (`@mediapipe/tasks-vision@0.10.14`). Это убирает шаг сборки, ускоряет локальную отладку и делает статический деплой на GitHub Pages тривиальным.
-2. **DOM-free ядро `src/core/`:** вся математика углов, кадрирования, калибровки, оверлеев, галереи, Subject Lock, QR-кодека и PWA-правил изолирована от `document`/`window`/`navigator`/`localStorage`. Это обеспечивает быстрые и детерминированные юнит-тесты в Node/Vitest.
+2. **DOM-free ядро `src/core/`:** вся математика углов, кадрирования, калибровки, оверлеев, галереи, Subject Lock, анатомической валидации, QR-кодека и PWA-правил изолирована от `document`/`window`/`navigator`/`localStorage`. Это обеспечивает быстрые и детерминированные юнит-тесты в Node/Vitest.
 3. **MediaPipe VIDEO Lite + 3-шаговый каскад IMAGE + ленивый Cut-out:**
    - В реальном времени используется модель `Lite` в режиме `VIDEO` (`numPoses: 3` + `Subject Lock` с удержанием и grace period `1000 мс`).
    - Для статичных фото применяется 3-шаговый каскад (`Lite 0.2 → Heavy 0.2 → Heavy + padded canvas 15%`).

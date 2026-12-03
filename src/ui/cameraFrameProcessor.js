@@ -1,3 +1,4 @@
+import { createAnatomyValidator } from "../core/anatomyValidator.js";
 import { stepAutoShutter } from "../core/cameraHudLogic.js";
 import { transformShotLandmarksForCapture } from "../core/cameraMirrorLogic.js";
 import { VOICE_COOLDOWN_MS } from "../core/constants.js";
@@ -28,6 +29,7 @@ import { drawStageOverlay } from "./overlayRenderer.js";
 export function createCameraFrameProcessor(cameraView, options = {}) {
   const smoothing = createSmoothingState();
   const subjectLock = createSubjectLock();
+  const anatomyValidator = createAnatomyValidator();
   /** @type {import("../core/types.js").JointPoint[] | null} */
   let userLandmarks = null;
   let lastVideoTime = -1;
@@ -51,7 +53,10 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
   function clearDetectionState(resetLock = true) {
     userLandmarks = null;
     lastVideoTime = -1;
-    if (resetLock) subjectLock.reset();
+    if (resetLock) {
+      subjectLock.reset();
+      anatomyValidator.reset();
+    }
     AudioFX.resetProximityGate();
     clearOverlay();
   }
@@ -62,6 +67,7 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
     lastScore = 0;
     smoothing.initialized = false;
     subjectLock.reset();
+    anatomyValidator.reset();
     AudioFX.resetProximityGate();
   }
 
@@ -148,7 +154,9 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
       lastVideoTime = v.currentTime;
       lastTimestamp = Math.max(lastTimestamp + 1, Math.round(now));
       const candidates = detectPosesOnVideo(v, lastTimestamp);
-      userLandmarks = subjectLock.select(candidates, lastTimestamp);
+      const locked = subjectLock.select(candidates, lastTimestamp);
+      const videoAspect = v.videoHeight > 0 ? v.videoWidth / v.videoHeight : 1;
+      userLandmarks = anatomyValidator.filter(locked, lastTimestamp, videoAspect);
     }
 
     const ref = st.activeReference;
