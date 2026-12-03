@@ -2,3 +2,5 @@
 coverage/
 .vitest/
 *.log
+.DS_Store
+.agents/handoff/

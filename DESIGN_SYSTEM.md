@@ -1,0 +1,200 @@
+# DESIGN_SYSTEM.md — Дизайн-система Pozy (Lens Coating Liquid Glass)
+
+Документ составлен строго по реальным CSS-файлам проекта (`styles/tokens.css`, `styles/glass.css`, `styles/controls.css`, `styles/layout.css`, `styles/tabBar.css`, `styles/sheet.css`, `styles/camera*.css`, `styles/calibration.css`, `styles/gallery*.css`).
+
+---
+
+## 1. Визуальное направление: Lens Coating Liquid Glass
+
+Интерфейс Pozy строится на сочетании тёмного оптического фона (`#0e1014`), двух уровней стекла и динамического «просветления линзы» (Lens Coating):
+
+- **Clear Glass (`.clear-glass`)** — лёгкое прозрачное стекло поверх живого видоискателя и сцен (`rgba(14, 16, 20, 0.3)`, `blur(12px) saturate(160%)`).
+- **Liquid Glass (`.glass`, `.glass--strong`)** — плотное полупрозрачное стекло для таб-бара, доков, карточек и шторок (`rgba(18, 21, 28, 0.7)` / `0.88`, `blur(18px) saturate(180%)` / `blur(22px) saturate(190%)`).
+- **Оптическая кромка (`.opal::before`)** — 1px градиентная рамка `--opal-rim`, угол которой (`--opal-angle`, по умолчанию `135deg`) динамически смещается от `pointermove` / гироскопа (`src/ui/opalGlint.js`).
+- **Жемчужный CTA (`.btn-pearl`)** — высококонтрастная светлая кнопка (`--pearl: #f4f6fa`, `--pearl-ink: #0e1014`) с мягким ореолом цвета активного покрытия (`--coat-pearl-ring`).
+- **Фоновое свечение (`.ambient-bg`)** — 3 размытых пятна (`filter: blur(56px)`) из `--coat-ambient-1..3`, плавно перекрашивающихся за `300ms` при смене покрытия через `@property --coat-*`.
+
+---
+
+## 2. CSS-переменные (`styles/tokens.css`)
+
+### Базовые цвета, текст и семантика
+| Переменная | Значение | Назначение |
+| --- | --- | --- |
+| `--bg-outer` | `#07090c` | Внешний фон (десктоп, `body` `#06080d`) |
+| `--bg-app` | `#0e1014` | Основной фон `.app-shell` |
+| `--bg-panel` | `#131720` | Поверхность панелей / `.app-notice` |
+| `--bg-card` | `#1c222f` | Базовая карточка / `.btn` |
+| `--bg-elevated` | `#232b3b` | Приподнятая поверхность |
+| `--border-card` | `rgba(255, 255, 255, 0.08)` | Деликатная граница |
+| `--border-strong` | `rgba(255, 255, 255, 0.16)` | Акцентная граница |
+| `--ink` / `--text-main` | `#f8fafc` / `#f3f6fc` | Основной текст |
+| `--ink-2` / `--text-muted` | `#a2abbc` / `#9aa5b8` | Вторичный текст и подписи |
+| `--ink-3` / `--text-dim` | `rgba(162, 171, 188, 0.52)` / `#667287` | Приглушённый текст |
+| `--pearl` / `--pearl-ink` | `#f4f6fa` / `#0e1014` | Жемчужная заливка CTA и активных капсул |
+| `--danger` / `--danger-bg` | `#f87171` / `rgba(248, 113, 113, 0.14)` | Ошибки, деструктивные действия |
+| `--accent-green` / `--accent-cyan` / `--accent-amber` / `--accent-red` | `#00e676` / `#00e5ff` / `#ffab40` / `#ff5252` | Статусные индикаторы (`.dot`, `.app-notice`) |
+
+> **Правило сигнального зелёного:** `#34D399` используется строго для оптического подтверждения (`locked` / совпадение `>= 85%` в Камере и Галерее, уровень горизонта `0°` `.is-level`). В Калибровке и опциях поз `#34D399` не применяется — там используются цвета покрытия `--coat-*`.
+
+### Стекло, радиусы и пружины
+| Группа | Переменные и значения |
+| --- | --- |
+| **Clear Glass** | `--clear-bg: rgba(14, 16, 20, 0.3)`, `--clear-bg-hover: rgba(14, 16, 20, 0.48)`, `--clear-blur: blur(12px) saturate(160%)`, `--clear-border: 1px solid rgba(255, 255, 255, 0.12)`, `--clear-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15), 0 4px 16px rgba(0, 0, 0, 0.24)` |
+| **Liquid Glass** | `--glass-bg: rgba(18, 21, 28, 0.7)`, `--glass-strong: rgba(14, 17, 23, 0.88)`, `--glass-soft: rgba(255, 255, 255, 0.06)`, `--glass-blur: blur(18px) saturate(180%)`, `--glass-border: 1px solid rgba(255, 255, 255, 0.14)` |
+| **Концентрические радиусы** | `--r-tab-out: 28px`, `--p-tab: 5px`, `--r-tab-in: 23px`; `--r-card: 24px`, `--p-card: 16px`; `--r-seg-out: 20px`, `--p-seg: 4px`, `--r-seg-in: 16px`; `--r-ctl: 14px`, `--radius-card: 14px`, `--r-full: 999px` |
+| **Кривые анимации** | `--spring: cubic-bezier(0.22, 1, 0.36, 1)`, `--spring-snappy: cubic-bezier(0.34, 1.32, 0.64, 1)` |
+
+### 3 палитры просветления (`data-coating` на `.app-shell`)
+Анимируются через CSS `@property --coat-*` (`300ms ease`, отключается при `prefers-reduced-motion: reduce`):
+
+| Токен | `sakura` (по умолчанию) | `opal` | `mint` |
+| --- | --- | --- | --- |
+| `--coat-c1` | `#fbcfe8` | `#c7d2fe` | `#e2e8f0` |
+| `--coat-c2` | `#fde68a` | `#f9a8d4` | `#99f6e4` |
+| `--coat-c3` | `#f5b8d4` | `#fde68a` | `#bae6fd` |
+| `--coat-c4` | `#c7d2fe` | `#99f6e4` | `#c7d2fe` |
+| `--coat-spark-mid` | `#fef3c7` | `#fef3c7` | `#ccfbf1` |
+| `--coat-pearl-ring` | `rgba(251, 207, 232, 0.4)` | `rgba(199, 210, 254, 0.38)` | `rgba(153, 246, 228, 0.36)` |
+
+---
+
+## 3. Шрифты и типографика
+
+- **Основной стек (`styles/tokens.css`):** `"Inter", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif` с `-webkit-font-smoothing: antialiased`.
+- **Моноширинный стек (`styles/sheet.css`, поле импорта JSON):** `ui-monospace, SFMono-Regular, Menlo, monospace` (`11.5px / 1.45`).
+- **Цифры без скачков ширины:** класс `.tabnum` (`font-variant-numeric: tabular-nums`) обязателен для процентов совпадения, таймеров, счётчиков серий и ползунков.
+- **Типовые размеры:** заголовки шторок `15.5px` (`700`, `-0.015em`), CTA `.btn-pearl` `14px` (`600`), кнопки действий `13px` (`600`), сегменты/тосты `12.5px` (`500`), подписи таб-бара `9.5px` (`500–600`).
+
+---
+
+## 4. Мобильные вьюпорты и Safe Area
+
+- **Мета-тег (`index.html`):** `<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />`.
+- **Колонка приложения (`.app-shell` в `styles/layout.css`):**
+  - `width: 100%; max-width: var(--app-max-width);` (`480px`, центрирование на десктопе `margin: 0 auto`).
+  - `height: 100dvh; overflow: hidden; isolation: isolate;`.
+- **Токены Safe Area (`styles/tokens.css`):**
+  ```css
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  ```
+- **Отступы экранов и фиксированных элементов:**
+  - Обычный `.screen`: `padding: 14px max(14px, var(--safe-right)) calc(98px + var(--safe-bottom)) max(14px, var(--safe-left))` (запас под плавающий таб-бар).
+  - `#screen-camera` и `#screen-calibration`: `padding-bottom: calc(14px + var(--safe-bottom))` (таб-бар скрыт).
+  - `.topbar`: `padding-top: calc(12px + var(--safe-top))`; `.cam-top`: `top: calc(16px + var(--safe-top))`; `.cam-bottom`: `bottom: calc(20px + var(--safe-bottom))`.
+  - `.tab-wrap`: `bottom: calc(16px + var(--safe-bottom))`; `.sheet`: `max-height: 88dvh; padding-bottom: calc(26px + var(--safe-bottom))`.
+  - Безопасная зона тостов (`.app-toast`): по умолчанию `bottom: calc(96px + var(--safe-bottom))`; в Камере `168px` / `292px` (при открытом доке); в Галерее `270px` (при наличии кадров).
+- **Тестовые мобильные вьюпорты для превью и ревью:** `390×844` (iPhone 14/15), `375×667` (SE, компактная высота), `430×932` (Pro Max).
+
+---
+
+## 5. Карта слоёв (`z-index`)
+
+Все глобальные слои живут внутри `.app-shell` (`isolation: isolate`):
+
+| `z-index` | Элемент / Селектор | Файл |
+| --- | --- | --- |
+| `0` | `.ambient-bg` (фоновое свечение) | `styles/glass.css` |
+| `2` | `.screen`, `.topbar`, `#photo-overlay` (фото-слой камеры) | `styles/layout.css`, `styles/cameraStyleOverlay.css` |
+| `4` | `.cam-vignette-top`, `.cam-vignette-bottom` | `styles/camera.css` |
+| `5` | `.cam-grid` (сетка `3×3`) | `styles/cameraGuides.css` |
+| `6` | `.cam-aspect-mask` (маска формата кадра) | `styles/cameraGuides.css` |
+| `7` | `.cam-horizon` (уровень горизонта `0°`) | `styles/cameraGuides.css` |
+| `8` | `.shutter-flash` (вспышка спуска) | `styles/layout.css` |
+| `12` | `.viewport-box::after` (кроссфейд смены камеры) | `styles/camera.css` |
+| `22` | Оптическая лупа `112px` в Калибровке | `styles/calibration.css` |
+| `28` | `.cam-bottom` (док и строка затвора Камеры) | `styles/camera.css` |
+| `30` | `.cam-top` (однострочная шапка Камеры) | `styles/cameraHeader.css` |
+| `31` | `.cam-countdown` (крупный отсчёт `3 · 2 · 1`) | `styles/cameraGuides.css` |
+| `32` | `.tab-bottom-scrim`, оверлей записи позы 3с | `styles/tabBar.css`, `styles/camera.css` |
+| `34` | `.cam-denied-overlay` (экран «Нет доступа к камере») | `styles/camera.css` |
+| `36` | `.cam-floating-notice` (баннер уведомлений Камеры) | `styles/camera.css` |
+| `38` | `.cam-fly-shot` (полёт снимка), `.series-dock-wrap` (плашка серии) | `styles/cameraFx.css`, `styles/posesSheets.css` |
+| `40` | `.tab-wrap` (плавающий концентрический таб-бар) | `styles/tabBar.css` |
+| `45` | `.cam-screen-flash` (экранная вспышка передней камеры) | `styles/cameraGuides.css` |
+| `48` | `.app-toast` (системный тост, не рисуется поверх шторок) | `styles/controls.css` |
+| `60` | `.sheet-bg` (нижние шторки `BottomSheet`, верхний модальный слой) | `styles/sheet.css` |
+
+---
+
+## 6. Эталонные компоненты из кода
+
+### Компонент 1: Стеклянная поверхность с оптической кромкой (`.glass.opal` и `.btn-pearl` — `styles/glass.css`)
+```css
+.glass {
+  position: relative;
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border: var(--glass-border);
+  box-shadow: var(--glass-shadow);
+}
+.opal::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: var(--opal-rim);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+}
+.btn-pearl {
+  width: 100%;
+  padding: 13px 18px;
+  border-radius: var(--r-seg-in);
+  background: linear-gradient(135deg, #ffffff 0%, var(--pearl) 65%, #e7edf6 100%);
+  color: var(--pearl-ink);
+  font-size: 14px;
+  font-weight: 600;
+  box-shadow: var(--pearl-shadow);
+}
+```
+*Использование:* основные карточки, таб-бар, морфинг-док камеры и главные CTA-кнопки («Сохранить» в Калибровке). Для лёгких оверлеев поверх видеопотока вместо `.glass` используется `.clear-glass`.
+
+### Компонент 2: Жидкий тумблер и концентрические сегменты (`.switch` и `.seg-track` — `styles/controls.css`)
+```css
+.seg-track {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  padding: var(--p-seg);
+  border-radius: var(--r-seg-out);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+.seg-sliding-thumb {
+  border-radius: var(--r-seg-in);
+  background: var(--pearl);
+  box-shadow: var(--pearl-shadow);
+  transform: translate3d(calc(var(--seg-index, 0) * (100% + 4px)), 0, 0);
+  transition: transform 320ms var(--spring-snappy), box-shadow 300ms ease;
+}
+.switch.is-on {
+  background: linear-gradient(var(--opal-angle), var(--coat-c1), #f8fafc 54%, var(--coat-c2));
+  border-color: rgba(255, 255, 255, 0.44);
+  box-shadow: 0 0 12px var(--coat-glow-soft);
+}
+```
+*Использование:* концентричность соблюдается формулой `r_out = r_in + padding` (`20px = 16px + 4px`). Во всех анимациях обязательно предусмотрен `@media (prefers-reduced-motion: reduce)`.
+
+### Компонент 3: Плавающий концентрический таб-бар (`.tab-bar` — `styles/tabBar.css`)
+```css
+.tab-bar {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 64px minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 4px;
+  padding: var(--p-tab); /* 5px */
+  border-radius: var(--r-tab-out); /* 28px; внутренние кнопки --r-tab-in: 23px */
+  overflow: visible;
+}
+```
+*Использование:* нижняя навигация (`Позы`, центральный слот сквиркла `Pozy` / Камера `52×52px` с вылетом `margin-top: -20px` и состоянием `.is-armed`, `Галерея`, `Настройки`) на слое `z-index: 40` над затемняющей подложкой `.tab-bottom-scrim` (`z-index: 32`).
