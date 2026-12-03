@@ -1,4 +1,5 @@
 import { CUSTOM_POSE_TITLE_MAX_LENGTH, FRAMING_LABELS } from "../core/constants.js";
+import { MIST_COPY, resolvePhotoReadyText } from "../core/mistLoaderLogic.js";
 import { buildNextCustomPoseTitle, resolvePoseFraming } from "../core/poseCatalogLogic.js";
 import { createDefaultSkeleton } from "../core/poseMath.js";
 import { AudioFX } from "../services/audioFx.js";
@@ -17,6 +18,7 @@ import { createUiIcon } from "./uiIcons.js";
  * @property {(id: string) => { ok: boolean, error?: string }} deleteCustomPose
  * @property {(poseId: string) => void} [onOpenShareQr]
  * @property {(text: string) => void} [onToast]
+ * @property {import("../core/types.js").MistLoaderController | null} [mistLoader]
  */
 
 /** @param {HTMLElement} panel @param {import("./bottomSheetViews.js").SheetRenderContext} ctx @param {PosesSheetDeps} deps */
@@ -76,11 +78,17 @@ function renderUploadPhotoSheet(panel, ctx, deps) {
     processing = true;
     dropzone.disabled = true;
     dropTitle.textContent = "Анализ позы на фото...";
+    const mistToken = deps.mistLoader?.start({ mode: "photo", text: MIST_COPY.photoAnalyze });
     try {
       const { img, dataUrl, aspect } = await loadImageFile(file);
+      if (mistToken !== undefined && deps.mistLoader && !deps.mistLoader.isCurrentToken(mistToken))
+        return;
       const detected = await detectPoseOnImage(img);
+      if (mistToken !== undefined && deps.mistLoader && !deps.mistLoader.isCurrentToken(mistToken))
+        return;
       const s = deps.getState();
       if (!detected && s.runtime.mpStatus === "loading") {
+        deps.mistLoader?.hideImmediate(mistToken);
         showErr("Нейросеть ещё загружается. Попробуй через пару секунд.");
         return;
       }
@@ -103,7 +111,13 @@ function renderUploadPhotoSheet(panel, ctx, deps) {
         autoDetected: Boolean(detected),
         createdAt: Date.now()
       });
+      if (mistToken !== undefined) {
+        deps.mistLoader?.complete(mistToken, {
+          readyText: resolvePhotoReadyText(Boolean(detected))
+        });
+      }
     } catch {
+      deps.mistLoader?.hideImmediate(mistToken);
       showErr("Не удалось прочитать файл как изображение.");
     } finally {
       processing = false;

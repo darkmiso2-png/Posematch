@@ -1,6 +1,6 @@
 # DESIGN_SYSTEM.md — Дизайн-система Pozy (Lens Coating Liquid Glass)
 
-Документ составлен строго по реальным CSS-файлам проекта (`styles/tokens.css`, `styles/glass.css`, `styles/controls.css`, `styles/layout.css`, `styles/tabBar.css`, `styles/sheet.css`, `styles/camera*.css`, `styles/calibration.css`, `styles/gallery*.css`).
+Документ составлен строго по реальным CSS-файлам проекта (`styles/tokens.css`, `styles/glass.css`, `styles/controls.css`, `styles/layout.css`, `styles/tabBar.css`, `styles/sheet.css`, `styles/mistLoader.css`, `styles/camera*.css`, `styles/calibration.css`, `styles/gallery*.css`).
 
 ---
 
@@ -117,6 +117,7 @@
 | `45` | `.cam-screen-flash` (экранная вспышка передней камеры) | `styles/cameraGuides.css` |
 | `48` | `.app-toast` (системный тост, не рисуется поверх шторок) | `styles/controls.css` |
 | `60` | `.sheet-bg` (нижние шторки `BottomSheet`, верхний модальный слой) | `styles/sheet.css` |
+| `62` | `.deep-mist-overlay` (Deep Evening Ambient Mist Loader) | `styles/mistLoader.css` |
 
 ---
 
@@ -198,3 +199,8 @@
 }
 ```
 *Использование:* нижняя навигация (`Позы`, центральный слот сквиркла `Pozy` / Камера `52×52px` с вылетом `margin-top: -20px` и состоянием `.is-armed`, `Галерея`, `Настройки`) на слое `z-index: 40` над затемняющей подложкой `.tab-bottom-scrim` (`z-index: 32`).
+
+### Компонент 4: Deep Evening Ambient Mist Loader (`.deep-mist-overlay` и `.mist-pill` — `styles/mistLoader.css`)
+- **3 GPU-слоя тумана (`.deep-mist-blob--1..3`):** радиальные градиенты на `--coat-c1..c4`, анимируются строго через `transform` и `opacity` (`animation-play-state: paused` в скрытом состоянии).
+- **Объёмная пилюля (`.deep-mist-pill.mist-pill`):** отдельный слой бегущего блика `.mist-pill-sheen`, мини-Pozy (`30×30px`, хореография глаз в `scanning`, `happy` + `--coat-*` рамка в `ready`) и жемчужно-опаловая точка `.mist-dot` с импульсным кольцом `.mist-dot-ring`.
+- **Инварианты:** 0 `#34D399` (готовность строится строго через `--coat-*`), 0 тостов, `backdrop-filter` только при `.is-active`, полная остановка анимаций в `@media (prefers-reduced-motion: reduce)`.

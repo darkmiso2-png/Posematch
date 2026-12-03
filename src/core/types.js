@@ -267,4 +267,35 @@
  * @property {number} [maxBoneJumpRatio] - Максимально допустимый скачок длины кости между кадрами
  */
 
+/**
+ * @typedef {"camera" | "photo"} MistLoaderMode
+ * @typedef {"idle" | "scanning" | "ready" | "dissolving"} MistLoaderPhase
+ *
+ * @typedef {Object} MistLoaderState
+ * @property {boolean} active - Видим ли оверлей лоадера
+ * @property {MistLoaderPhase} phase - Текущая фаза жизненного цикла
+ * @property {MistLoaderMode} mode - Сценарий ("camera" | "photo")
+ * @property {string} text - Текст статуса в пилюле
+ * @property {number} sessionId - Монотонный токен сессии для защиты от гонок
+ *
+ * @typedef {Object} MistLoaderStartOptions
+ * @property {MistLoaderMode} mode - Сценарий загрузки ("camera" | "photo")
+ * @property {string} [text] - Текст статуса на время сканирования
+ * @property {boolean} [playAppearSound] - Проиграть мягкий входной аккорд (если звук разблокирован)
+ *
+ * @typedef {Object} MistLoaderCompleteOptions
+ * @property {string} [readyText] - Текст статуса на фазе готовности
+ * @property {boolean} [playReadySound] - Проиграть аккорд готовности (если звук разблокирован)
+ *
+ * @typedef {Object} MistLoaderController
+ * @property {HTMLElement} el
+ * @property {(opts: MistLoaderStartOptions) => number} start
+ * @property {(token: number, opts?: MistLoaderCompleteOptions) => boolean} complete
+ * @property {(expectedToken?: number) => void} hideImmediate
+ * @property {() => boolean} isActive
+ * @property {(token: number) => boolean} isCurrentToken
+ * @property {() => MistLoaderState} getState
+ * @property {() => void} destroy
+ */
+
 export {};

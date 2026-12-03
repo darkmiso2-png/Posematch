@@ -41,6 +41,7 @@
 - `styles/settings.css` — стили Экрана 5 («Настройки»): шапка с Clear Glass бейджем `100% локально`, секции, подгруппы и экспорт/импорт.
 - `styles/settingsCards.css` — стили карточки оттенков («Оттенок интерфейса») и карточки `Pozy v1.2` на Экране 5.
 - `styles/sheet.css` — стили единого контроллера нижних шторок (`BottomSheet`: приватность, язык интерфейса, импорт поз и будущие шторки).
+- `styles/mistLoader.css` — стили Deep Evening Ambient Mist Loader (3 GPU-слоя тумана, `.mist-pill`, `.mist-pill-sheen`, `.mist-dot-ring`, `prefers-reduced-motion`, 0 `#34D399`).
 - `src/main.js` — инициализация состояния, сервисов, роутера с паузой/запуском камеры и контроллера.
 - `src/core/types.js` — централизованные JSDoc `@typedef` контракты из `SPEC.md`.
 - `src/core/constants.js` — константы MediaPipe, суставов, костей, порогов и таймингов.
@@ -68,7 +69,8 @@
 - `src/core/settingsLogic.js` — чистая валидация, нормализация и синхронизация полного контракта `AppSettings`.
 - `src/core/subjectLock.js` — чистый DOM-free модуль фиксации и удержания основного субъекта в кадре (IoU, центроид/масштаб торса, EMA-сглаживание, grace period 1000 мс и защита `closeup`).
 - `src/core/presetData.js` — данные и позы встроенных пресетов с категориями фильтрации.
-- `src/core/pwaLogic.js` — чистая логика PWA (`posematch-shell-v2`, `PRECACHE_URLS`, классификация запросов SW, фильтрация устаревших кэшей и проверка условий регистрации, 149 строк).
+- `src/core/mistLoaderLogic.js` — чистая DOM-free логика, тайминги, хореография глаз и копирайт Deep Evening Ambient Mist Loader.
+- `src/core/pwaLogic.js` — чистая логика PWA (`posematch-shell-v2`, `PRECACHE_URLS`, классификация запросов SW, фильтрация устаревших кэшей и проверка условий регистрации, 154 строки).
 - `src/services/clipboardService.js` — безопасное копирование текста в буфер обмена (`navigator.clipboard` + fallback на `textarea`).
 - `src/services/diagnosticsService.js` — подписка на глобальные ошибки `window`, сбор снимка диагностики (WebGL, камера, SW, ошибки) и сброс кэша Service Worker.
 - `src/services/cutoutCacheService.js` — генерация PNG/WebP `Blob` вырезок (`<= 960px`), дедупликация `inFlight`, двухуровневый кэш (Memory LRU `ObjectURL` + IndexedDB) и инвалидация.
@@ -82,6 +84,7 @@
 - `src/services/audioEngine.js` — синглтон `AudioContext`, unlock на `mousedown`/`mouseup`/`click`/`touchend`/`keydown`, 1-сэмпловый прайминг, лимитер и детектор зависших часов.
 - `src/services/audioProfiles.js` — рецепты 4 затворов (`crystal`, `leica`, `silk`, `drop`), нот профилей (`kalimba`, `studio`) и `playXraySuedePulse`.
 - `src/services/audioFx.js` — публичный фасад `AudioFX` (`playDetent`, `proximityPing`, `photoLandDroplet`, `softDismiss`, `xraySuedeStart`, `themeChord`, `shutter`).
+- `src/services/mistLoaderAudio.js` — autoplay-safe хелпер входного шёпота и аккорда готовности калимбы для Mist Loader (без `unlock()`/`resume()` до первого жеста).
 - `src/services/hapticsService.js` — тактильный отклик `Haptics` (`tick`, `tap`, `focusLock`, `shutter`) с поддержкой Capacitor-провайдера.
 - `src/services/audioVoiceService.js` — защита `activeUtterance` от GC, синхронный жест-прайминг фразой `"Голос включён"`, приоритет `ru-RU`, очередь `busy`/4с-сброс, watchdog 1500 мс и Web Audio fallback.
 - `src/services/webAudioService.js` — Web Audio синтез: «Парктроник», щелчок затвора, тик отсчета и мягкий двухтоновый fallback-сигнал.
@@ -104,6 +107,7 @@
 - `src/ui/bottomSheet.js` — единый расширяемый контроллер нижних шторок (`privacy`, `uiLang`, `importPoses` и регистрация будущих шторок).
 - `src/ui/bottomSheetViews.js` — шаблоны содержимого нижних шторок приватности, языка интерфейса и импорта поз.
 - `src/ui/screenNotice.js` — идемпотентный контроллер и DOM-рендерер баннера уведомлений `.app-notice` для всех 4 экранов.
+- `src/ui/mistLoader.js` — полноэкранный Deep Evening Ambient Mist Loader (3 GPU-слоя тумана, `.mist-pill`, хореография глаз мини-Pozy и полный cleanup таймеров/RAF).
 - `src/ui/cameraController.js` — жизненный цикл видеопотока, пауза/возобновление камеры, защита от гонок и координация записи позы.
 - `src/ui/cameraStreamActions.js` — фабрика управления видеопотоком, подключения и переключения камер (`connectCamera`, `selectCamera`, `switchCamera`, `resetSession`).
 - `src/ui/cameraFrameProcessor.js` — покадровая детекция позы, отрисовка оверлея, автозатвор 800 ms, аудио-обратная связь и захват снимка.
@@ -172,6 +176,8 @@
 - `tests/poseQrCodec.test.js` — юнит- и jsdom-тесты задачи `4.1` (round-trip 33 точек `< 0.002`, отсутствие фото, edge cases декодера, URL-хелперы, стартовый импорт + `replaceState`, шторка `poseQr` для пресетов).
 - `tests/qrMatrixGenerator.test.js` — юнит-тесты офлайн QR-генератора (`21 + 4*(v-1)`, 3 finder patterns, 18-битная Version Info на v12–13, многогрупповое чередование Reed-Solomon и реальный `buildPoseShareUrl`).
 - `tests/diagnosticsFeature.test.js` — юнит- и UI-тесты задачи `0.17b` (кольцевой буфер 5 ошибок, `formatDiagnosticsReport`, `installGlobalErrorCapture`, `resetServiceWorkerCache` и секция «Диагностика» в Настройках).
+- `tests/mistLoaderFeature.test.js` — юнит-тесты задачи `0.10` (`mistLoaderLogic`, DOM/хореография глаз/reduced-motion/cleanup в `mistLoader`, autoplay-политика в `mistLoaderAudio`).
+- `tests/mistLoaderIntegration.test.js` — интеграционные тесты задачи `0.10` (жизненный цикл камеры/переключения/ошибок, загрузка фото `uploadPhoto`, запрет `#34D399` и `PRECACHE_URLS`).
 
 ## Ключевые архитектурные решения (ADR)
 

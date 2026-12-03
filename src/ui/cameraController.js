@@ -22,7 +22,8 @@ import { createCameraTimerRunner } from "./cameraTimerRunner.js";
  *   startStream?: typeof startCameraStream,
  *   stopStream?: typeof stopCameraStream,
  *   onShotSaved?: (info: { mode: import("../core/types.js").CaptureMode, score: number, burstCount?: number }) => void,
- *   onCancelToasts?: () => void
+ *   onCancelToasts?: () => void,
+ *   mistLoader?: import("../core/types.js").MistLoaderController | null
  * }} [deps]
  */
 export function createCameraController(cameraView, deps = {}) {
@@ -81,7 +82,8 @@ export function createCameraController(cameraView, deps = {}) {
     },
     onStreamReady: () => {
       flash?.syncContinuousTorch();
-    }
+    },
+    mistLoader: deps.mistLoader
   });
 
   flash = createCameraFlashCoordinator({
@@ -270,6 +272,7 @@ export function createCameraController(cameraView, deps = {}) {
     stopStream(cameraView.video);
     frameProcessor.resetForSession();
     frameProcessor.clearOverlay();
+    deps.mistLoader?.hideImmediate();
     deps.onCancelToasts?.();
     cameraView.updateHud(0, "Камера на паузе", 0);
     resetCameraRuntime();

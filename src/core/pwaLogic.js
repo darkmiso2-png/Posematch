@@ -50,13 +50,17 @@ export const PRECACHE_URLS = [
   "./styles/settings.css",
   "./styles/settingsCards.css",
   "./styles/sheet.css",
+  "./styles/mistLoader.css",
   "./assets/images/pose-stand-straight.jpg",
   "./assets/images/pose-half-turn.jpg",
   "./assets/images/pose-wall-lean.jpg",
   "./assets/images/pose-chair-sit.jpg",
   "./assets/images/pose-in-motion.jpg",
   "./assets/images/pose-closeup-portrait.jpg",
-  "./src/core/anatomyValidator.js"
+  "./src/core/anatomyValidator.js",
+  "./src/core/mistLoaderLogic.js",
+  "./src/services/mistLoaderAudio.js",
+  "./src/ui/mistLoader.js"
 ];
 
 /**

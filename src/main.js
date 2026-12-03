@@ -23,6 +23,7 @@ import {
 import { createBottomSheetController } from "./ui/bottomSheet.js";
 import { createCameraController } from "./ui/cameraController.js";
 import { createFloatingTabBar } from "./ui/floatingTabBar.js";
+import { createDeepEveningMistLoader } from "./ui/mistLoader.js";
 import { installOpalGlint } from "./ui/opalGlint.js";
 import { handleStartupQrPoseImport, registerPoseQrSheetView } from "./ui/poseQrSheetView.js";
 import { registerPosesSheetViews } from "./ui/posesSheetViews.js";
@@ -41,6 +42,9 @@ const tabBarWrap = /** @type {HTMLElement | null} */ (document.querySelector("#f
 const tabScrim = /** @type {HTMLElement | null} */ (document.querySelector("#tab-bottom-scrim"));
 const toastEl = /** @type {HTMLElement | null} */ (document.querySelector("#app-toast"));
 const sheetEl = /** @type {HTMLElement | null} */ (document.querySelector("#bottom-sheet-root"));
+const mistLoaderEl = /** @type {HTMLElement | null} */ (
+  document.querySelector("#deep-mist-loader")
+);
 
 /** @type {Record<import("./core/types.js").ScreenId, HTMLElement>} */
 const screens = {
@@ -55,11 +59,21 @@ const screens = {
 let camController = null;
 /** @type {ReturnType<typeof createBottomSheetController> | null} */
 let bottomSheet = null;
+/** @type {import("./core/types.js").MistLoaderController | null} */
+let mistLoader = null;
 
 const toast = toastEl
   ? createToastController(toastEl, {
-      isBlocked: () => Boolean(bottomSheet?.isOpen()),
+      isBlocked: () => Boolean(bottomSheet?.isOpen() || mistLoader?.isActive()),
       onVisibilityChange: (visible) => cameraView?.setSeriesToastHidden?.(visible)
+    })
+  : null;
+
+mistLoader = mistLoaderEl
+  ? createDeepEveningMistLoader(mistLoaderEl, {
+      onVisibilityChange: (visible) => {
+        if (visible) toast?.dismiss();
+      }
     })
   : null;
 
@@ -108,7 +122,8 @@ if (bottomSheet) {
     renameCustomPose,
     deleteCustomPose,
     onOpenShareQr: (poseId) => bottomSheet?.open("poseQr", { poseId }),
-    onToast: (text) => toast?.show(text)
+    onToast: (text) => toast?.show(text),
+    mistLoader
   });
   registerPoseQrSheetView(bottomSheet, {
     getState,
@@ -118,7 +133,8 @@ if (bottomSheet) {
 
 camController = createCameraController(cameraView, {
   onShotSaved: (info) => toast?.showCaptureToast(info),
-  onCancelToasts: () => toast?.dismiss()
+  onCancelToasts: () => toast?.dismiss(),
+  mistLoader
 });
 const posesView = createPosesScreen(screens.hub, {
   onOpenUploadPhoto: () => bottomSheet?.open("uploadPhoto"),
@@ -171,12 +187,23 @@ const routeToScreen = createScreenRouter(screens, {
       appShell?.classList.remove("has-morph-open");
       camController?.deactivate();
     },
+    calibration: () => mistLoader?.hideImmediate(),
     gallery: () => galleryView.cleanup()
   }
 });
 
+/** @type {import("./core/types.js").ScreenId} */
+let lastSyncedScreen = getState().currentScreen;
+
 /** @param {import("./core/types.js").AppState} state */
 function syncUI(state) {
+  if (state.currentScreen !== lastSyncedScreen) {
+    const prevScreen = lastSyncedScreen;
+    lastSyncedScreen = state.currentScreen;
+    if (prevScreen !== "hub" || state.currentScreen !== "calibration") {
+      mistLoader?.hideImmediate();
+    }
+  }
   mpDot.className = "dot";
   if (state.runtime.mpStatus === "gpu" || state.runtime.mpStatus === "cpu") {
     mpDot.classList.add("ready");
@@ -227,6 +254,7 @@ installGlobalErrorCapture();
 
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
+    mistLoader?.hideImmediate();
     camController?.deactivate();
   } else if (getState().currentScreen === "camera") {
     camController?.activate();
@@ -234,6 +262,7 @@ document.addEventListener("visibilitychange", () => {
 });
 
 window.addEventListener("pagehide", (event) => {
+  mistLoader?.hideImmediate();
   camController?.deactivate();
   if (!event.persisted) {
     clearShots();
@@ -242,6 +271,7 @@ window.addEventListener("pagehide", (event) => {
 });
 
 window.addEventListener("beforeunload", () => {
+  mistLoader?.hideImmediate();
   camController?.deactivate();
   clearShots();
   clearCutoutMemoryCache();

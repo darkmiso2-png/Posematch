@@ -4,6 +4,7 @@ import {
   resolveDeviceFacing,
   resolveNextCameraTarget
 } from "../core/cameraSwitchLogic.js";
+import { MIST_COPY, resolveCameraMistText } from "../core/mistLoaderLogic.js";
 import { getState, updateRuntime, updateSettings } from "../state/store.js";
 
 /**
@@ -20,7 +21,8 @@ import { getState, updateRuntime, updateSettings } from "../state/store.js";
  *   clearRecorderPending: () => void,
  *   onCancelBurst?: () => void,
  *   onCancelTimer?: () => void,
- *   onStreamReady?: (info: { facingMode: "user" | "environment" | "" }) => void
+ *   onStreamReady?: (info: { facingMode: "user" | "environment" | "" }) => void,
+ *   mistLoader?: import("../core/types.js").MistLoaderController | null
  * }} deps
  */
 export function createCameraStreamActions(deps) {
@@ -70,22 +72,33 @@ export function createCameraStreamActions(deps) {
     if (!isSwitch && connectPromise && deviceId === connectingDeviceId) return connectPromise;
     connectingDeviceId = deviceId;
     const mySession = deps.getSessionToken();
+    const mistToken = deps.mistLoader?.start({
+      mode: "camera",
+      text: resolveCameraMistText(isSwitch, targetFacing || preferredFacingMode)
+    });
 
     const task = (async () => {
       cameraView.setCameraErrorInfo(null);
-      const res = await startStream(
-        cameraView.video,
-        deviceId,
-        handleTrackEnded,
-        preferredFacingMode,
-        { hdQuality: getState().settings.hdQuality }
-      );
-      if (res.aborted) return;
+      /** @type {Awaited<ReturnType<typeof startStream>>} */
+      let res;
+      try {
+        res = await startStream(cameraView.video, deviceId, handleTrackEnded, preferredFacingMode, {
+          hdQuality: getState().settings.hdQuality
+        });
+      } catch (err) {
+        deps.mistLoader?.hideImmediate(mistToken);
+        throw err;
+      }
+      if (res.aborted) {
+        deps.mistLoader?.hideImmediate(mistToken);
+        return;
+      }
       if (
         !deps.isActive() ||
         mySession !== deps.getSessionToken() ||
         getState().currentScreen !== "camera"
       ) {
+        deps.mistLoader?.hideImmediate(mistToken);
         stopStream(cameraView.video);
         return;
       }
@@ -94,6 +107,9 @@ export function createCameraStreamActions(deps) {
       updateRuntime({ cameraReady: res.ok, cameraError: res.error });
 
       if (res.ok) {
+        if (mistToken !== undefined) {
+          deps.mistLoader?.complete(mistToken, { readyText: MIST_COPY.cameraReady });
+        }
         activeDeviceLabel = res.deviceLabel || "";
         activeFacingMode = resolveActiveCameraFacing(
           res.facingMode,
@@ -124,6 +140,7 @@ export function createCameraStreamActions(deps) {
           isSwitching: isSwitchingCamera
         });
       } else {
+        deps.mistLoader?.hideImmediate(mistToken);
         deps.onCancelTimer?.();
         deps.onCancelBurst?.();
         deps.clearRecorderPending();

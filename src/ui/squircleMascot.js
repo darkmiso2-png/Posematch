@@ -20,6 +20,7 @@ const EMOTION_LABELS = [
  * @property {boolean} [active]
  * @property {boolean} [enableMicroEmotions]
  * @property {PozyExpression | null} [fixedExpression]
+ * @property {boolean | null} [blinkingOverride]
  * @property {boolean} [sleeping]
  * @property {() => void} [onTap]
  */
@@ -37,6 +38,8 @@ export function createSquircleMascot(options = {}) {
   let sleeping = Boolean(options.sleeping);
   /** @type {PozyExpression | null} */
   let fixedExpression = options.fixedExpression ?? null;
+  /** @type {boolean | null} */
+  let blinkingOverride = options.blinkingOverride ?? null;
   let emotionIdx = 0;
   let blinking = false;
   /** @type {"wink" | "happy" | null} */
@@ -85,7 +88,8 @@ export function createSquircleMascot(options = {}) {
   /** @param {PozyExpression} expr */
   function renderEyes(expr) {
     scene.eyesGroup.replaceChildren();
-    const isBlink = expr === "idle" && blinking;
+    const effectiveBlink = blinkingOverride !== null ? blinkingOverride : blinking;
+    const isBlink = expr === "idle" && effectiveBlink;
     const leftArc = expr === "happy" || expr === "wink";
     const leftDash = expr === "squint" || expr === "puzzled" || isBlink;
     const rightArc = expr === "happy";
@@ -128,9 +132,10 @@ export function createSquircleMascot(options = {}) {
 
   function render() {
     const { expr, isSleep } = getResolvedExpression();
+    const effectiveBlink = blinkingOverride !== null ? blinkingOverride : blinking;
     root.className = `pozy-squircle pozy-squircle--${size} is-${expr}${isSleep ? " is-sleeping" : ""}${interactive ? "" : " is-static"}`;
     root.dataset.emotion = expr;
-    root.dataset.blinking = blinking ? "true" : "false";
+    root.dataset.blinking = effectiveBlink ? "true" : "false";
     root.dataset.sleeping = isSleep ? "true" : "false";
     if (interactive) root.setAttribute("aria-label", EMOTION_LABELS[emotionIdx]);
 
@@ -170,6 +175,7 @@ export function createSquircleMascot(options = {}) {
 
   function scheduleBlink() {
     clearBlinkTimers();
+    if (blinkingOverride !== null) return;
     const { expr, isSleep } = getResolvedExpression();
     if (!active || isSleep || expr !== "idle") {
       if (blinking) {
@@ -288,11 +294,12 @@ export function createSquircleMascot(options = {}) {
     el: root,
     pulse,
     triggerWakeBlink,
-    /** @param {{ active?: boolean, sleeping?: boolean, fixedExpression?: PozyExpression | null, eyeShiftX?: number }} patch */
+    /** @param {{ active?: boolean, sleeping?: boolean, fixedExpression?: PozyExpression | null, blinkingOverride?: boolean | null, eyeShiftX?: number }} patch */
     update(patch) {
       if (patch.active !== undefined) active = Boolean(patch.active);
       if (patch.sleeping !== undefined) sleeping = Boolean(patch.sleeping);
       if (patch.fixedExpression !== undefined) fixedExpression = patch.fixedExpression;
+      if (patch.blinkingOverride !== undefined) blinkingOverride = patch.blinkingOverride;
       if (patch.eyeShiftX !== undefined) eyeShiftX = patch.eyeShiftX;
       render();
       scheduleBlink();

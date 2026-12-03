@@ -1,0 +1,344 @@
+/* Deep Evening Ambient Mist Loader (0.10): 3 GPU-слоя тумана, .mist-pill, .mist-pill-sheen, .mist-dot-ring */
+.deep-mist-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 62;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(16px + var(--safe-top)) max(16px, var(--safe-right)) calc(16px + var(--safe-bottom))
+    max(16px, var(--safe-left));
+  background: radial-gradient(
+    ellipse 94% 72% at 50% 48%,
+    rgba(10, 12, 18, 0.72) 0%,
+    rgba(7, 9, 14, 0.89) 64%,
+    rgba(5, 6, 10, 0.96) 100%
+  );
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 320ms ease,
+    visibility 0s linear 320ms;
+}
+.deep-mist-overlay.is-active {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  -webkit-backdrop-filter: blur(22px) saturate(132%);
+  backdrop-filter: blur(22px) saturate(132%);
+  transition:
+    opacity 280ms ease,
+    visibility 0s linear 0s;
+}
+.deep-mist-overlay::before,
+.deep-mist-overlay::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.deep-mist-overlay::before {
+  z-index: 2;
+  opacity: 0.04;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140' viewBox='0 0 140 140'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23g)'/%3E%3C/svg%3E");
+  background-size: 140px 140px;
+}
+.deep-mist-overlay::after {
+  z-index: 3;
+  box-shadow: inset 0 0 96px rgba(0, 0, 0, 0.62);
+}
+
+.deep-mist-blob {
+  position: absolute;
+  z-index: 1;
+  width: 146%;
+  aspect-ratio: 1;
+  height: auto;
+  will-change: transform, opacity;
+  animation-play-state: paused;
+}
+.deep-mist-blob,
+.mist-pill-sheen,
+.mist-dot-ring {
+  pointer-events: none;
+}
+.deep-mist-overlay.is-active .deep-mist-blob,
+.deep-mist-overlay.is-active .mist-pill-sheen,
+.deep-mist-overlay.is-active:not(.is-ready) .mist-dot-ring {
+  animation-play-state: running;
+}
+.deep-mist-blob--1 {
+  top: -24%;
+  left: -34%;
+  background: radial-gradient(
+    circle closest-side,
+    color-mix(in srgb, var(--coat-c4) 22%, transparent) 0%,
+    color-mix(in srgb, var(--coat-c1) 9%, transparent) 42%,
+    transparent 100%
+  );
+  animation: deepMistDrift1 9.6s ease-in-out infinite alternate;
+}
+.deep-mist-blob--2 {
+  bottom: -26%;
+  right: -34%;
+  background: radial-gradient(
+    circle closest-side,
+    color-mix(in srgb, var(--coat-c1) 16%, transparent) 0%,
+    color-mix(in srgb, var(--coat-c2) 7%, transparent) 44%,
+    transparent 100%
+  );
+  animation: deepMistDrift2 11.4s ease-in-out infinite alternate;
+}
+.deep-mist-blob--3 {
+  top: 50%;
+  left: 50%;
+  width: 118%;
+  margin-left: -59%;
+  margin-top: -59%;
+  background: radial-gradient(
+    circle closest-side,
+    color-mix(in srgb, var(--coat-c1) 11%, transparent) 0%,
+    color-mix(in srgb, var(--coat-c4) 4.5%, transparent) 46%,
+    transparent 100%
+  );
+  animation: deepMistDrift3 8.2s ease-in-out infinite alternate;
+}
+.deep-mist-blob--3::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    circle closest-side,
+    color-mix(in srgb, var(--coat-c1) 24%, transparent) 0%,
+    color-mix(in srgb, var(--coat-c2) 11%, transparent) 44%,
+    transparent 100%
+  );
+  opacity: 0;
+  transition: opacity 420ms ease;
+}
+.deep-mist-overlay.is-ready .deep-mist-blob--3::after {
+  opacity: 1;
+}
+
+@keyframes deepMistDrift1 {
+  0% {
+    transform: translate3d(-7%, -5%, 0) scale(0.96);
+  }
+  100% {
+    transform: translate3d(12%, 4%, 0) scale(1.06);
+  }
+}
+@keyframes deepMistDrift2 {
+  0% {
+    transform: translate3d(7%, 6%, 0) scale(1.04);
+  }
+  100% {
+    transform: translate3d(-8%, -4%, 0) scale(0.96);
+  }
+}
+@keyframes deepMistDrift3 {
+  0% {
+    transform: translate3d(-5%, 6%, 0) scale(0.95);
+  }
+  100% {
+    transform: translate3d(8%, -7%, 0) scale(1.07);
+  }
+}
+
+.deep-mist-pill.mist-pill {
+  position: relative;
+  z-index: 4;
+  min-height: 52px;
+  max-width: calc(100% - 16px);
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 16px 10px 11px;
+  border-radius: var(--r-full);
+  overflow: hidden;
+  background: rgba(18, 22, 32, 0.76);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -1px 0 var(--coat-glow-sec),
+    0 18px 44px rgba(0, 0, 0, 0.56);
+  transform: scale(0.96);
+  transition:
+    transform 0.34s var(--spring),
+    border-color 0.3s ease,
+    box-shadow 0.32s ease;
+}
+.deep-mist-overlay.is-active .deep-mist-pill {
+  transform: scale(1);
+}
+.deep-mist-pill.is-ready {
+  border-color: var(--coat-rim-1);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    inset 0 -1px 0 var(--coat-rim-2),
+    0 18px 44px rgba(0, 0, 0, 0.54),
+    0 0 32px var(--coat-glow-soft),
+    0 0 16px var(--coat-glow-sec);
+  animation: deepMistReadyImpulse 560ms var(--spring);
+}
+@keyframes deepMistReadyImpulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  32% {
+    transform: scale(1.03);
+  }
+}
+
+.mist-pill-sheen {
+  position: absolute;
+  inset: -20% auto -20% -60%;
+  width: 52%;
+  background: linear-gradient(
+    108deg,
+    transparent 0%,
+    var(--coat-glow-soft) 38%,
+    rgba(255, 255, 255, 0.28) 50%,
+    var(--coat-glow-sec) 62%,
+    transparent 100%
+  );
+  transform: translate3d(0, 0, 0) skewX(-16deg);
+  animation: mistPillSheenSweep 2.4s ease-in-out infinite;
+  animation-play-state: paused;
+}
+@keyframes mistPillSheenSweep {
+  0% {
+    transform: translate3d(-20%, 0, 0) skewX(-16deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate3d(440%, 0, 0) skewX(-16deg);
+    opacity: 0;
+  }
+}
+
+.mist-mini-pozy-wrap {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: transform 0.3s var(--spring);
+}
+.mist-mini-pozy-wrap.is-ready {
+  transform: scale(1.04);
+}
+.mist-mini-pozy-wrap.is-ready .pozy-squircle-body::before {
+  opacity: 0.96;
+  background: conic-gradient(
+    from 315deg,
+    var(--coat-c1) 0deg,
+    var(--coat-c2) 115deg,
+    var(--coat-c4) 235deg,
+    var(--coat-c1) 360deg
+  );
+}
+
+.deep-mist-text {
+  position: relative;
+  z-index: 2;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 14.5px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: #ffffff;
+  white-space: nowrap;
+}
+.deep-mist-text.is-swapping {
+  animation: deepMistTextFade 240ms var(--spring);
+}
+@keyframes deepMistTextFade {
+  0% {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.mist-dot-wrap {
+  position: relative;
+  z-index: 2;
+  width: 14px;
+  height: 14px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.mist-dot {
+  position: relative;
+  z-index: 2;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #ffffff 0%, var(--pearl) 58%, var(--coat-c1) 100%);
+  box-shadow: 0 0 10px var(--coat-glow-soft);
+}
+.mist-dot-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1.5px solid var(--coat-c1);
+  opacity: 0;
+  transform: scale(0.75);
+  animation: mistDotRingPulse 1.7s var(--spring) infinite;
+  animation-play-state: paused;
+}
+.deep-mist-overlay.is-ready .mist-dot-ring {
+  animation: none;
+  opacity: 0.45;
+  transform: scale(1.15);
+}
+@keyframes mistDotRingPulse {
+  0% {
+    transform: scale(0.72);
+    opacity: 0.85;
+  }
+  70%,
+  100% {
+    transform: scale(1.65);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .deep-mist-overlay,
+  .deep-mist-pill,
+  .mist-mini-pozy-wrap,
+  .deep-mist-blob--3::after {
+    transition: opacity 120ms ease;
+  }
+  .deep-mist-blob,
+  .deep-mist-pill.is-ready,
+  .mist-pill-sheen,
+  .deep-mist-text.is-swapping,
+  .mist-dot-ring {
+    animation: none;
+  }
+  .deep-mist-pill.mist-pill {
+    transform: none;
+  }
+  .mist-pill-sheen {
+    opacity: 0;
+  }
+}
