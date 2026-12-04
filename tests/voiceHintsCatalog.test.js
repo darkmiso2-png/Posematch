@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { POSE_HINT_DICTIONARY as REEXPORTED_POSE_HINTS } from "../src/core/poseHints.js";
 import { PRECACHE_URLS } from "../src/core/pwaLogic.js";
 import {
+  LIGHT_HINT_DICTIONARY,
   POSE_HINT_DICTIONARY,
   TIMER_HINT_DICTIONARY,
   VOICE_HINTS_CATALOG,
@@ -18,16 +19,18 @@ describe("voiceHintsCatalog: pure DOM-free catalog and hintId resolution", () =>
     vi.unstubAllGlobals();
   });
 
-  it("is strictly DOM-free and keeps 37 pose hints + 3 timer keys + prime phrase", () => {
+  it("is strictly DOM-free and keeps 37 pose hints + 3 timer + 5 light keys + prime phrase", () => {
     const source = readFileSync(resolve(process.cwd(), "src/core/voiceHintsCatalog.js"), "utf8");
     expect(source).not.toMatch(/\b(document|window|navigator|localStorage)\b/);
 
     expect(POSE_HINT_DICTIONARY).toBe(REEXPORTED_POSE_HINTS);
     expect(Object.keys(POSE_HINT_DICTIONARY)).toHaveLength(37);
     expect(TIMER_HINT_DICTIONARY).toEqual({ t3: "Три", t2: "Два", t1: "Один" });
-    expect(Object.keys(VOICE_HINTS_CATALOG)).toHaveLength(40);
+    expect(Object.keys(LIGHT_HINT_DICTIONARY)).toHaveLength(5);
+    expect(Object.keys(VOICE_HINTS_CATALOG)).toHaveLength(45);
     expect(Object.isFrozen(POSE_HINT_DICTIONARY)).toBe(true);
     expect(Object.isFrozen(TIMER_HINT_DICTIONARY)).toBe(true);
+    expect(Object.isFrozen(LIGHT_HINT_DICTIONARY)).toBe(true);
     expect(Object.isFrozen(VOICE_HINTS_CATALOG)).toBe(true);
     expect(VOICE_PRIME_TEXT).toBe("Голос включён");
 
@@ -36,6 +39,10 @@ describe("voiceHintsCatalog: pure DOM-free catalog and hintId resolution", () =>
         entry.text
       );
       expect(entry.text).not.toMatch(/встаньте|выровняйте|поправьте|наклоните|удерживайте/i);
+    }
+    for (const [id, text] of Object.entries(LIGHT_HINT_DICTIONARY)) {
+      expect(VOICE_HINTS_CATALOG[/** @type {keyof typeof VOICE_HINTS_CATALOG} */ (id)]).toBe(text);
+      expect(text).not.toMatch(/встаньте|добавьте|смените|фронт|тыл/i);
     }
   });
 
@@ -46,6 +53,10 @@ describe("voiceHintsCatalog: pure DOM-free catalog and hintId resolution", () =>
     expect(resolveVoiceHintText("step_back", "")).toBe("Шаг назад");
     expect(resolveVoiceHintText("left_shoulder_back", "")).toBe("Разверни левое плечо назад");
     expect(resolveVoiceHintText("straighten_posture", "")).toBe("Выпрями спину и шею");
+    expect(resolveVoiceHintText("light_too_dark", "")).toBe("Темно, добавь света");
+    expect(resolveVoiceHintText("light_backlight", "")).toBe("Контровой свет, встань к свету");
+    expect(resolveVoiceHintText("light_face_clipping", "")).toBe("Пересвет на лице, чуть в тень");
+    expect(resolveVoiceHintText("light_low_contrast", "")).toBe("Сливаешься с фоном, смени фон");
     expect(resolveVoiceHintText("t3")).toBe("Три");
     expect(resolveVoiceHintText("t2", "")).toBe("Два");
     expect(resolveVoiceHintText("t1", "")).toBe("Один");

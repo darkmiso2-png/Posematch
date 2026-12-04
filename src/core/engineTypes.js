@@ -168,6 +168,72 @@
  * @property {() => void} reset - Сбрасывает гистерезис угла в 0°
  * @property {() => void} dispose - Останавливает сенсор и освобождает offscreen canvas
  * @property {() => boolean} hasAllocatedCanvas - true, если offscreen canvas сейчас выделен
+ *
+ * @typedef {"ok" | "too_dark" | "too_bright" | "backlight" | "face_clipping" | "low_contrast"} FrameLightStatus
+ *
+ * @typedef {"light_too_dark" | "light_too_bright" | "light_backlight" | "light_face_clipping" | "light_low_contrast"} LightHintId
+ *
+ * @typedef {import("./types.js").VoiceHintId | LightHintId} ExtendedVoiceHintId
+ *
+ * @typedef {Object} FrameLightAnalysisOptions
+ * @property {number} [tooDarkLuma] - Порог средней яркости для слишком тёмного кадра [0..255] (по умолчанию 46)
+ * @property {number} [tooBrightLuma] - Порог средней яркости для общего пересвета [0..255] (по умолчанию 222)
+ * @property {number} [backlightBgLuma] - Мин. яркость фона для детекции контрового света (по умолчанию 165)
+ * @property {number} [backlightMaxSubjectLuma] - Макс. яркость лица/торса для контрового света (по умолчанию 105)
+ * @property {number} [backlightDiff] - Мин. перепад фон − субъект для контрового света (по умолчанию 65)
+ * @property {number} [faceClipPixelThreshold] - Порог яркости выбитого пикселя кожи лица [0..255] (по умолчанию 245)
+ * @property {number} [faceClipRatioThreshold] - Доля выбитых пикселей в bbox лица для клиппинга (по умолчанию 0.22)
+ * @property {number} [lowContrastDiff] - Макс. разница яркости торс—фон для низкого контраста (по умолчанию 16)
+ * @property {number} [enterSamples] - Число последовательных сэмплов для включения предупреждения (по умолчанию 2)
+ * @property {number} [exitSamples] - Число последовательных сэмплов нормы для снятия предупреждения (по умолчанию 2)
+ * @property {number} [maxTemporalGapMs] - Пауза для сброса гистерезиса анализатора (мс, по умолчанию 3000)
+ *
+ * @typedef {Object} FrameLightMetrics
+ * @property {number} globalLuma - Средняя яркость кадра [0..255]
+ * @property {number | null} faceLuma - Средняя яркость bbox лица [0..255] или null
+ * @property {number | null} torsoLuma - Средняя яркость bbox торса [0..255] или null
+ * @property {number | null} backgroundLuma - Средняя яркость фона вокруг субъекта [0..255] или null
+ * @property {number} faceClipRatio - Доля пикселей лица с яркостью >= faceClipPixelThreshold [0..1]
+ * @property {number | null} figureBgContrast - Модуль разности яркости торса и фона или null
+ * @property {boolean} hasFace - Доступен ли bbox лица по видимым ориентирам
+ * @property {boolean} hasTorso - Доступен ли bbox торса по видимым ориентирам
+ *
+ * @typedef {Object} FrameLightAnalysisResult
+ * @property {FrameLightStatus} status - Стабильный статус освещённости (с гистерезисом)
+ * @property {FrameLightStatus} rawStatus - Мгновенный статус текущего сэмпла без гистерезиса
+ * @property {LightHintId | null} hintId - Ключ световой подсказки или null при норме
+ * @property {boolean} valid - false для вырожденного буфера или ошибки сэмплирования
+ * @property {FrameLightMetrics} metrics - Вычисленные метрики яркости и контраста
+ *
+ * @typedef {Object} FrameLightAnalyzeInput
+ * @property {Uint8ClampedArray | Uint8Array | null | undefined} rgba - Плоский буфер RGBA мини-кадра
+ * @property {number} width - Ширина мини-кадра в пикселях
+ * @property {number} height - Высота мини-кадра в пикселях
+ * @property {import("./types.js").JointPoint[] | null} [userLandmarks] - Нормализованные 33 точки пользователя
+ * @property {number} [now] - Временная метка сэмпла в мс
+ *
+ * @typedef {Object} EffectiveFrameHintInput
+ * @property {string} hint - Текст подсказки по позе
+ * @property {import("./types.js").PoseHintId | ""} hintId - Идентификатор подсказки по позе
+ * @property {import("./types.js").CameraTrackingState} trackingState - Состояние трекинга кадра
+ * @property {number} cooldownMs - Остаток кулдауна после снимка в мс
+ *
+ * @typedef {Object} EffectiveFrameHintResult
+ * @property {string} hint - Итоговый текст подсказки для HUD/озвучки
+ * @property {ExtendedVoiceHintId | ""} hintId - Итоговый ключ подсказки
+ * @property {boolean} isLightHint - true, если выбрана световая подсказка 2.1 / AI-08
+ *
+ * @typedef {Object} FrameLightSampleResult
+ * @property {FrameLightAnalysisResult} analysis - Актуальный или кэшированный результат анализа света
+ * @property {boolean} sampled - true, если кадр реально пересчитан через mini-canvas
+ * @property {number} sampledAt - Время последнего реального сэмпла (мс)
+ *
+ * @typedef {Object} FrameLightSamplerService
+ * @property {(video: HTMLVideoElement, userLandmarks: import("./types.js").JointPoint[] | null | undefined, now: number) => FrameLightSampleResult} sample - Сэмплирует кадр с жёстким троттлингом
+ * @property {() => FrameLightAnalysisResult | null} getLastAnalysis - Последний результат анализа света
+ * @property {() => void} reset - Сбрасывает кэш троттлинга и гистерезис анализатора
+ * @property {() => void} dispose - Сбрасывает состояние и освобождает мини-canvas (`width = 0; height = 0`)
+ * @property {() => boolean} hasAllocatedCanvas - true, если мини-canvas сейчас выделен
  */
 
 export {};

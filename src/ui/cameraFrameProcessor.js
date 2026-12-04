@@ -1,9 +1,11 @@
 import { createCameraFramePipeline } from "../core/cameraFramePipeline.js";
 import { VOICE_COOLDOWN_MS } from "../core/constants.js";
+import { resolveEffectiveFrameHint } from "../core/frameLightAnalyzer.js";
 import { createSmoothingState } from "../core/poseAlignment.js";
 import { unrotateVideoPoses } from "../core/videoPreRotateLogic.js";
 import { AudioFX } from "../services/audioFx.js";
 import { speakRussianHint } from "../services/audioVoiceService.js";
+import { createFrameLightSamplerService } from "../services/frameLightSamplerService.js";
 import { detectPosesOnVideo, getWorldLandmarksForPose } from "../services/mediapipeService.js";
 import { createVideoPreRotateService } from "../services/videoPreRotateService.js";
 import { getState } from "../state/store.js";
@@ -17,13 +19,15 @@ import { drawStageOverlay } from "./overlayRenderer.js";
  *   onAutoShutterTriggered?: (score: number, mirrorCamera: boolean) => void,
  *   isTimerRunning?: () => boolean,
  *   getFacingMode?: () => "user" | "environment" | "",
- *   preRotateService?: import("../core/engineTypes.js").VideoPreRotateService
+ *   preRotateService?: import("../core/engineTypes.js").VideoPreRotateService,
+ *   lightSamplerService?: import("../core/engineTypes.js").FrameLightSamplerService
  * }} [options]
  */
 export function createCameraFrameProcessor(cameraView, options = {}) {
   const smoothing = createSmoothingState();
   const pipeline = createCameraFramePipeline();
   const preRotator = options.preRotateService || createVideoPreRotateService();
+  const lightSampler = options.lightSamplerService || createFrameLightSamplerService();
   /** @type {import("../core/types.js").JointPoint[] | null} */
   let userLandmarks = null;
   /** @type {import("../core/types.js").JointPoint[] | null} */
@@ -52,7 +56,10 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
     userWorldLandmarks = null;
     lastVideoTime = -1;
     pipeline.resetDetection(resetLock);
-    if (resetLock) preRotator.reset();
+    if (resetLock) {
+      preRotator.reset();
+      lightSampler.reset();
+    }
     AudioFX.resetProximityGate();
     clearOverlay();
   }
@@ -65,6 +72,7 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
     smoothing.initialized = false;
     pipeline.resetAll();
     preRotator.dispose();
+    lightSampler.dispose();
     AudioFX.resetProximityGate();
   }
 
@@ -181,15 +189,35 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
       }
     }
 
-    cameraView.updateHud(decision.score, decision.hint, st.runtime.holdMs, decision.trackingState);
+    const lightSample = lightSampler.sample(v, userLandmarks, now);
+    const resolvedHint = resolveEffectiveFrameHint(
+      {
+        hint: decision.hint,
+        hintId: decision.hintId,
+        trackingState: decision.trackingState,
+        cooldownMs: st.runtime.shutterCooldownMs
+      },
+      lightSample.analysis
+    );
+
+    cameraView.updateHud(
+      decision.score,
+      resolvedHint.hint,
+      st.runtime.holdMs,
+      decision.trackingState
+    );
     AudioFX.proximityPing(decision.score, st.settings.threshold, st.settings.parktronic, false);
-    if (decision.shouldSpeak && st.runtime.shutterCooldownMs <= 0) {
+    const shouldSpeakHint =
+      (decision.shouldSpeak ||
+        (resolvedHint.isLightHint && !st.runtime.isRecordingPose && !isTimerRunning)) &&
+      st.runtime.shutterCooldownMs <= 0;
+    if (shouldSpeakHint) {
       const voiceRes = speakRussianHint(
-        decision.hint,
+        resolvedHint.hint,
         st.settings.voice,
         now,
         VOICE_COOLDOWN_MS,
-        decision.hintId || undefined
+        resolvedHint.hintId || undefined
       );
       if (voiceRes.reason === "no_russian_voice") {
         cameraView.notifyMissingRuVoice();
@@ -209,6 +237,9 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
     getUserLandmarks: () => userLandmarks,
     getUserWorldLandmarks: () => userWorldLandmarks,
     getLastScore: () => lastScore,
-    dispose: () => preRotator.dispose()
+    dispose: () => {
+      preRotator.dispose();
+      lightSampler.dispose();
+    }
   };
 }
