@@ -102,6 +102,11 @@ export const LIGHT_HINT_DICTIONARY = Object.freeze({
   light_low_contrast: "Сливаешься с фоном, смени фон"
 });
 
+/** @type {Readonly<Record<import("./engineTypes.js").PhotobomberHintId, string>>} */
+export const PHOTOBOMBER_HINT_DICTIONARY = Object.freeze({
+  photobomber_wait: "Подожди, сзади идут"
+});
+
 /** @type {Readonly<Record<import("./engineTypes.js").ExtendedVoiceHintId, string>>} */
 export const VOICE_HINTS_CATALOG = Object.freeze({
   enter_frame: POSE_HINT_DICTIONARY.enter_frame.text,
@@ -142,7 +147,8 @@ export const VOICE_HINTS_CATALOG = Object.freeze({
   almost: POSE_HINT_DICTIONARY.almost.text,
   hold: POSE_HINT_DICTIONARY.hold.text,
   ...TIMER_HINT_DICTIONARY,
-  ...LIGHT_HINT_DICTIONARY
+  ...LIGHT_HINT_DICTIONARY,
+  ...PHOTOBOMBER_HINT_DICTIONARY
 });
 
 /**

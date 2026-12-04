@@ -5,6 +5,7 @@ import { POSE_HINT_DICTIONARY as REEXPORTED_POSE_HINTS } from "../src/core/poseH
 import { PRECACHE_URLS } from "../src/core/pwaLogic.js";
 import {
   LIGHT_HINT_DICTIONARY,
+  PHOTOBOMBER_HINT_DICTIONARY,
   POSE_HINT_DICTIONARY,
   TIMER_HINT_DICTIONARY,
   VOICE_HINTS_CATALOG,
@@ -27,7 +28,8 @@ describe("voiceHintsCatalog: pure DOM-free catalog and hintId resolution", () =>
     expect(Object.keys(POSE_HINT_DICTIONARY)).toHaveLength(37);
     expect(TIMER_HINT_DICTIONARY).toEqual({ t3: "Три", t2: "Два", t1: "Один" });
     expect(Object.keys(LIGHT_HINT_DICTIONARY)).toHaveLength(5);
-    expect(Object.keys(VOICE_HINTS_CATALOG)).toHaveLength(45);
+    expect(Object.keys(PHOTOBOMBER_HINT_DICTIONARY)).toHaveLength(1);
+    expect(Object.keys(VOICE_HINTS_CATALOG)).toHaveLength(46);
     expect(Object.isFrozen(POSE_HINT_DICTIONARY)).toBe(true);
     expect(Object.isFrozen(TIMER_HINT_DICTIONARY)).toBe(true);
     expect(Object.isFrozen(LIGHT_HINT_DICTIONARY)).toBe(true);

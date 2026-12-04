@@ -1,6 +1,7 @@
 import { createCameraFramePipeline } from "../core/cameraFramePipeline.js";
-import { VOICE_COOLDOWN_MS } from "../core/constants.js";
+import { AUTO_SHUTTER_HOLD_MS, VOICE_COOLDOWN_MS } from "../core/constants.js";
 import { resolveEffectiveFrameHint } from "../core/frameLightAnalyzer.js";
+import { createPhotobomberGate } from "../core/photobomberGateLogic.js";
 import { createSmoothingState } from "../core/poseAlignment.js";
 import { unrotateVideoPoses } from "../core/videoPreRotateLogic.js";
 import { AudioFX } from "../services/audioFx.js";
@@ -20,14 +21,18 @@ import { drawStageOverlay } from "./overlayRenderer.js";
  *   isTimerRunning?: () => boolean,
  *   getFacingMode?: () => "user" | "environment" | "",
  *   preRotateService?: import("../core/engineTypes.js").VideoPreRotateService,
- *   lightSamplerService?: import("../core/engineTypes.js").FrameLightSamplerService
+ *   lightSamplerService?: import("../core/engineTypes.js").FrameLightSamplerService,
+ *   photobomberGateOptions?: import("../core/engineTypes.js").PhotobomberGateOptions
  * }} [options]
  */
 export function createCameraFrameProcessor(cameraView, options = {}) {
   const smoothing = createSmoothingState();
   const pipeline = createCameraFramePipeline();
+  const photobomberGate = createPhotobomberGate(options.photobomberGateOptions);
   const preRotator = options.preRotateService || createVideoPreRotateService();
   const lightSampler = options.lightSamplerService || createFrameLightSamplerService();
+  /** @type {import("../core/types.js").JointPoint[][]} */
+  let lastCandidates = [];
   /** @type {import("../core/types.js").JointPoint[] | null} */
   let userLandmarks = null;
   /** @type {import("../core/types.js").JointPoint[] | null} */
@@ -52,10 +57,12 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
    * @param {boolean} [resetLock]
    */
   function clearDetectionState(resetLock = true) {
+    lastCandidates = [];
     userLandmarks = null;
     userWorldLandmarks = null;
     lastVideoTime = -1;
     pipeline.resetDetection(resetLock);
+    photobomberGate.reset();
     if (resetLock) {
       preRotator.reset();
       lightSampler.reset();
@@ -65,12 +72,14 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
   }
 
   function resetForSession() {
+    lastCandidates = [];
     userLandmarks = null;
     userWorldLandmarks = null;
     lastVideoTime = -1;
     lastScore = 0;
     smoothing.initialized = false;
     pipeline.resetAll();
+    photobomberGate.reset();
     preRotator.dispose();
     lightSampler.dispose();
     AudioFX.resetProximityGate();
@@ -115,6 +124,7 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
         videoAspect,
         resolveWorldLandmarks
       );
+      lastCandidates = candidates;
       userLandmarks = selected.userLandmarks;
       userWorldLandmarks = selected.userWorldLandmarks;
     }
@@ -124,6 +134,7 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
 
     const ref = st.activeReference;
     const isTimerRunning = Boolean(options.isTimerRunning?.());
+    const prevCooldownMs = st.runtime.shutterCooldownMs;
     const decision = pipeline.evaluateFrame({
       ref,
       userLandmarks,
@@ -176,12 +187,32 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
     );
 
     if (decision.mode === "waiting") {
+      photobomberGate.reset();
       AudioFX.resetProximityGate();
       cameraView.updateHud(0, decision.hint, 0, "waiting");
       return;
     }
 
-    if (decision.shouldShoot) {
+    const gate = photobomberGate.evaluate({
+      candidates: lastCandidates,
+      primaryLandmarks: userLandmarks,
+      score: decision.score,
+      threshold: st.settings.threshold,
+      autoEnabled: st.settings.captureMode !== "manual",
+      isBlockedByState: Boolean(
+        st.runtime.isRecordingPose ||
+        isTimerRunning ||
+        (decision.cooldownMs > 0 && !decision.shouldShoot)
+      ),
+      dtMs
+    });
+    const shouldShoot = decision.shouldShoot && !gate.blocked;
+    if (gate.blocked && decision.shouldShoot) {
+      st.runtime.holdMs = AUTO_SHUTTER_HOLD_MS;
+      st.runtime.shutterCooldownMs = Math.max(0, prevCooldownMs - Math.min(100, Math.max(0, dtMs)));
+    }
+
+    if (shouldShoot) {
       if (options.onAutoShutterTriggered) {
         options.onAutoShutterTriggered(decision.score, mirrorCamera);
       } else {
@@ -190,15 +221,17 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
     }
 
     const lightSample = lightSampler.sample(v, userLandmarks, now);
-    const resolvedHint = resolveEffectiveFrameHint(
-      {
-        hint: decision.hint,
-        hintId: decision.hintId,
-        trackingState: decision.trackingState,
-        cooldownMs: st.runtime.shutterCooldownMs
-      },
-      lightSample.analysis
-    );
+    const resolvedHint = gate.blocked
+      ? { hint: gate.hint, hintId: gate.hintId || "", isLightHint: false }
+      : resolveEffectiveFrameHint(
+          {
+            hint: decision.hint,
+            hintId: decision.hintId,
+            trackingState: decision.trackingState,
+            cooldownMs: st.runtime.shutterCooldownMs
+          },
+          lightSample.analysis
+        );
 
     cameraView.updateHud(
       decision.score,
@@ -209,6 +242,7 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
     AudioFX.proximityPing(decision.score, st.settings.threshold, st.settings.parktronic, false);
     const shouldSpeakHint =
       (decision.shouldSpeak ||
+        gate.blocked ||
         (resolvedHint.isLightHint && !st.runtime.isRecordingPose && !isTimerRunning)) &&
       st.runtime.shutterCooldownMs <= 0;
     if (shouldSpeakHint) {
