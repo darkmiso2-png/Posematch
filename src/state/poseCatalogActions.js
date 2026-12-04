@@ -96,20 +96,21 @@ export function createPoseCatalogActions(state, notify) {
   /**
    * Запускает очередь съёмки из выбранных ID поз.
    * @param {readonly string[]} poseIds
+   * @param {number} [startIndex]
    */
-  function startPoseQueue(poseIds) {
+  function startPoseQueue(poseIds, startIndex = 0) {
     const resolvedPoses = [];
     for (const id of poseIds) {
       const found = findPoseById(id, state);
       if (found) resolvedPoses.push(found);
     }
-    const { poseQueue, poseQueueIndex } = sanitizePoseQueue(poseIds, resolvedPoses, 0);
+    const { poseQueue, poseQueueIndex } = sanitizePoseQueue(poseIds, resolvedPoses, startIndex);
     state.poseQueue = poseQueue;
     state.poseQueueIndex = poseQueueIndex;
     state.seriesMode = false;
     state.seriesIds = [];
     if (poseQueue.length > 0) {
-      const first = findPoseById(poseQueue[0], state);
+      const first = findPoseById(poseQueue[poseQueueIndex], state);
       if (first) {
         state.activeReference = cloneReference(first);
         state.overlayTransform = createDefaultOverlayTransform();

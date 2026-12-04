@@ -29,6 +29,11 @@
 - `styles/posesCards.css` — стили 2-колоночной сетки карточек, `PoseRefMedia` с `object-position` и вуалью, жемчужно-опалового выделения.
 - `styles/posesSheets.css` — стили шторок «Новая поза из фото», опций `⋮` (`.is-coating` без `#34D399`) и нижней плашки сборщика серии над таб-баром.
 - `styles/poseQrSheet.css` — стили шторки «QR-поза» (белая скруглённая подложка QR, SVG-матрица и кнопка копирования ссылки).
+- `styles/ideas.css` — стили экрана «Идеи» (`#screen-ideas`, слои recessed/subscreen, фильтры со скользящим ползунком, индикатор догрузки и финал, без `#34D399`).
+- `styles/ideasHeroShelves.css` — стили Hero-карточки и горизонтальных полок «От фотографов» / «Бесплатный старт» (без `#34D399`).
+- `styles/ideasCards.css` — стили 2-колоночной сетки карточек подборок `4:3` (`--ratio-card-pack`) и аватаров авторов (без `#34D399`).
+- `styles/ideasSheets.css` — стили шторок `ideaPack`/`userPack` (без `#34D399`).
+- `styles/posesMyPacks.css` — стили полки «Мои подборки» со слоёными карточками на экране «Позы» (без `#34D399`).
 - `styles/calibration.css` — стили Экрана 2 v1.2 (Lens Coating Liquid Glass): шапка, холст, Clear Glass капсула кадрирования, круглая оптическая лупа `112px`, док инструментов и жемчужная кнопка `.btn-pearl`.
 - `styles/camera.css` — стили полноэкранной Камеры v1.2: виньетки, строка затвора, экран «Нет доступа к камере», скрытие `.topbar` и безопасная зона тостов (`168px`/`292px`).
 - `styles/cameraHeader.css` — стили однострочной шапки Камеры (`⊞ · ◯ % · [⏱|⚡|⚙]`), `#hud-pill` и парящей подсказки `.cam-hint`.
@@ -48,6 +53,7 @@
 - `src/core/ideaPacksCatalogA.js` — DOM-free спецификации первых 6 подборок `IDEA_PACKS` (локальные фото `./assets/images/pose-*.jpg`).
 - `src/core/ideaPacksCatalogB.js` — DOM-free спецификации подборок 7–12 `IDEA_PACKS` (локальные фото `./assets/images/pose-*.jpg`).
 - `src/core/ideaPacksData.js` — сборка 12 подборок `IDEA_PACKS` с синхронным `poseCount`, `IDEA_FILTERS` и `DEMO_REFERENCE_POSES`.
+- `src/core/ideasScreenLogic.js` — чистая DOM-free логика экрана «Идеи» (сортировка Hero/полок/сетки, фильтрация сценариев, батч-счётчик 4, `getAddedIdeaPackIds`, плюрализация).
 - `src/core/myPacksLogic.js` — чистая DOM-free логика `pozy_my_packs_v1` (гидратация `source === "idea"`, защита от дублей, безопасный разбор JSON и валидация поз).
 - `src/core/constants.js` — константы MediaPipe, суставов, костей, порогов и таймингов.
 - `src/core/aspectCropLogic.js` — чистый DOM-free расчёт центрального кропа видеокадра (`4:3`, `16:9`, `1:1`, `full`, `3:4`, `9:16`) с сохранением HD-разрешения.
@@ -108,9 +114,11 @@
 - `src/ui/opalGlint.js` — живой угол блика `--opal-angle` (`pointermove` + `DeviceOrientationEvent` + плавный дрейф с учётом `prefers-reduced-motion`).
 - `src/ui/squircleSvg.js` — генерация SVG-сцены сквиркла Pozy (опаловая рамка, глаза и оптические искры).
 - `src/ui/squircleMascot.js` — нативный компонент сквиркла Pozy (5 выражений, моргание, микро-эмоции, сон и пробуждение).
-- `src/ui/floatingTabBar.js` — 5-слотовый плавающий таб-бар со скользящей капсулой, sparkle-иконкой «Идей» и кнопкой-сквирклом Pozy (Позы, Идеи, Камера, Галерея, Настройки).
+- `src/ui/floatingTabBar.js` — 5-слотовый плавающий таб-бар со скользящей капсулой, sparkle-иконкой «Идей», колбэком повторного тапа `onReselectTab` и кнопкой-сквирклом Pozy (Позы, Идеи, Камера, Галерея, Настройки).
 - `src/ui/poseRefMedia.js` — живая фото-карточка `PoseRefMedia` с `object-position`, вуалью `.pose-photo-scrim` и бесшовным fallback на SVG-силуэт.
 - `src/ui/posesSheetViews.js` — шторки экрана «Позы» (`uploadPhoto` и `poseOptions` `⋮` для пресетов и своих поз), регистрируемые через `BottomSheet.registerView`.
+- `src/ui/ideasSheetViews.js` — шторки подборок (`ideaPack` и `userPack`), вынесенные из `posesSheetViews.js`.
+- `src/ui/ideasSheetHandlers.js` — обработчики добавления, съёмки и удаления подборок (`createIdeasSheetHandlers`).
 - `src/ui/poseQrSheetView.js` — шторка «QR-поза» (`poseQr` с SVG-QR и копированием ссылки), общий `buildPoseSheetHead` и хелпер стартового импорта `handleStartupQrPoseImport`.
 - `src/ui/uiIcons.js` — компактные SVG-иконки для Настроек, экрана «Позы» и нижних шторок (без `innerHTML`).
 - `src/ui/toastController.js` — контроллер системных тостов с гигиеной отображения (не рисует поверх открытых шторок).
@@ -128,8 +136,11 @@
 - `src/ui/cameraPhotoOverlay.js` — изолированный DOM-слой фото-референса под `#overlay-canvas` с `onerror`-фоллбеком и зеркалированием по `shouldMirrorReferencePreview`.
 - `src/ui/cameraOverlayGestures.js` — контроллер pointer-жестов вкладки `Вид → Подгонка` (1-finger drag с `computeDragOffsetBounds`, 2-finger pinch-to-zoom, re-clamp и подсказка `Тяни кадр`).
 - `src/ui/presetRenderer.js` — генерация PNG Data URL превью для встроенных пресетов.
-- `src/ui/screens/posesScreen.js` — Экран 1 («Позы»): шапка, фильтры, `♡`, сборщик серий и жизненный цикл сквиркла.
-- `src/ui/screens/ideasScreenStub.js` — временная заглушка экрана «Идеи» (`0.18a`) с числом подборок и очисткой маскота на `cleanup()`.
+- `src/ui/screens/posesScreen.js` — Экран 1 («Позы»): шапка, фильтры, `♡`, полка «Мои подборки», сборщик серий и жизненный цикл сквиркла.
+- `src/ui/screens/posesMyPacksShelf.js` — полка «Мои подборки» со слоёными карточками 4:3 вверху экрана «Позы».
+- `src/ui/screens/ideasDomBuilder.js` — DOM-строители экрана «Идеи» (карточки `4:3`, поток «Все», фильтрованный вид, sentinel, финал, пустое состояние).
+- `src/ui/screens/ideasShelfBuilder.js` — DOM-строители Hero-карточки, горизонтальных полок и подэкрана полки (`renderIdeasSubscreenContent`).
+- `src/ui/screens/ideasScreen.js` — полноценный экран «Идеи» (`#screen-ideas`): фильтры со скользящим ползунком, `IntersectionObserver` по 4, recessed-подэкран полки (`activeShelf`) и полный `cleanup()`.
 - `src/ui/screens/posesViewHelpers.js` — Экран 1: рендер карточек с `PoseRefMedia`, пустых состояний со сквирклом и плашки серии.
 - `src/ui/screens/calibrationScreen.js` — Экран 2 v1.2: интерактивная калибровка суставов, капсула кадрирования, лупа `112px`, Undo/Отразить/Сброс и сохранение.
 - `src/ui/screens/calibrationDomBuilder.js` — программная сборка DOM Экрана 2 в чистый контейнер `#screen-calibration`.
@@ -192,7 +203,9 @@
 - `tests/voiceHintsCatalog.test.js` — юнит- и интеграционные тесты DOM-free каталога `voiceHintsCatalog.js` (37+3 ключа, реэкспорт, `resolveVoiceHintText`, `speakRussianHint` по `hintId` и `PRECACHE_URLS`, 110 строк).
 - `tests/pose3dAnalyzer.test.js` — юнит-тесты `pose3dAnalyzer.js`: DOM-free чистота, разворот плеч/бёдер по Z, глубина локтей/коленей по `framing`, сутулость с/без `refWorldLandmarks`, `Back-View` с гистерезисом и инвариантностью к зеркалу/камере, перемаппинг команд и приоритеты 2D > 3D > almost (342 строки).
 - `tests/pose3dIntegration.test.js` — интеграционные тесты AI-02 + `Back-View`: сохранение `worldLandmarks` без `[0..1]` clamp в `storageService`, `cameraFrameProcessor` HUD + сброс гистерезиса и `PRECACHE_URLS` (176 строк).
-- `tests/ideasLayerFeature.test.js` — юнит- и интеграционные тесты `0.18a` (`ideaPacksData`, `myPacks` с гидратацией/дублями/битым JSON/`QuotaExceededError`, 5-уровневый `findPoseById`, `ideasScreenStub` и отсутствие `#34D399`).
+- `tests/ideasLayerFeature.test.js` — юнит- и интеграционные тесты `0.18a` (`ideaPacksData`, `myPacks` с гидратацией/дублями/битым JSON/`QuotaExceededError`, 5-уровневый `findPoseById`, удаление `ideasScreenStub.js` и отсутствие `#34D399`).
+- `tests/ideasScreenFeature.test.js` — юнит- и DOM-тесты `0.18b` (`ideasScreenLogic`, `IdeasScreen`: фильтры, `IntersectionObserver` батчи по 4 + fallback, `activeShelf`, повторный тап вкладки «Идеи» и `cleanup()`).
+- `tests/ideasSheetsMyPacks.test.js` — DOM-тесты `0.18b` для шторок `ideaPack`/`userPack` (`+ К себе в Позы` / `Уже в Позах` / квота / `startPoseQueue`) и полки «Мои подборки» на экране «Позы».
 
 ## Ключевые архитектурные решения (ADR)
 

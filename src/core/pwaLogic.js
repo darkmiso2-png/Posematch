@@ -38,6 +38,11 @@ export const PRECACHE_URLS = [
   "./styles/posesCards.css",
   "./styles/posesSheets.css",
   "./styles/poseQrSheet.css",
+  "./styles/ideas.css",
+  "./styles/ideasHeroShelves.css",
+  "./styles/ideasCards.css",
+  "./styles/ideasSheets.css",
+  "./styles/posesMyPacks.css",
   "./styles/calibration.css",
   "./styles/camera.css",
   "./styles/cameraHeader.css",
@@ -61,6 +66,7 @@ export const PRECACHE_URLS = [
   "./src/core/ideaPacksCatalogA.js",
   "./src/core/ideaPacksCatalogB.js",
   "./src/core/ideaPacksData.js",
+  "./src/core/ideasScreenLogic.js",
   "./src/core/ideasTypes.js",
   "./src/core/mistLoaderLogic.js",
   "./src/core/myPacksLogic.js",
@@ -70,8 +76,13 @@ export const PRECACHE_URLS = [
   "./src/services/myPacksService.js",
   "./src/services/speechUtteranceRunner.js",
   "./src/state/myPacksActions.js",
+  "./src/ui/ideasSheetHandlers.js",
+  "./src/ui/ideasSheetViews.js",
   "./src/ui/mistLoader.js",
-  "./src/ui/screens/ideasScreenStub.js"
+  "./src/ui/screens/ideasDomBuilder.js",
+  "./src/ui/screens/ideasScreen.js",
+  "./src/ui/screens/ideasShelfBuilder.js",
+  "./src/ui/screens/posesMyPacksShelf.js"
 ];
 
 /**

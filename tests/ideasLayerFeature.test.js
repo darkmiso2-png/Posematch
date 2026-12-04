@@ -1,4 +1,4 @@
-/* global document, localStorage */
+/* global localStorage */
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -28,8 +28,6 @@ import {
   removeUserPack,
   startPoseQueue
 } from "../src/state/store.js";
-import { createIdeasScreenStub } from "../src/ui/screens/ideasScreenStub.js";
-import { installPosesMinimalDom } from "./posesDomMock.js";
 
 const ROOT = resolve(process.cwd());
 
@@ -130,7 +128,19 @@ describe("0.18a: ideaPacksData, myPacks (pozy_my_packs_v1), findPoseById & 5-slo
     }
     expect(PRECACHE_URLS).toContain("./src/services/myPacksService.js");
     expect(PRECACHE_URLS).toContain("./src/state/myPacksActions.js");
-    expect(PRECACHE_URLS).toContain("./src/ui/screens/ideasScreenStub.js");
+    expect(PRECACHE_URLS).not.toContain("./src/ui/screens/ideasScreenStub.js");
+    expect(PRECACHE_URLS).toContain("./src/core/ideasScreenLogic.js");
+    expect(PRECACHE_URLS).toContain("./src/ui/screens/ideasScreen.js");
+    expect(PRECACHE_URLS).toContain("./src/ui/screens/ideasDomBuilder.js");
+    expect(PRECACHE_URLS).toContain("./src/ui/screens/ideasShelfBuilder.js");
+    expect(PRECACHE_URLS).toContain("./src/ui/ideasSheetHandlers.js");
+    expect(PRECACHE_URLS).toContain("./src/ui/ideasSheetViews.js");
+    expect(PRECACHE_URLS).toContain("./src/ui/screens/posesMyPacksShelf.js");
+    expect(PRECACHE_URLS).toContain("./styles/ideas.css");
+    expect(PRECACHE_URLS).toContain("./styles/ideasHeroShelves.css");
+    expect(PRECACHE_URLS).toContain("./styles/ideasCards.css");
+    expect(PRECACHE_URLS).toContain("./styles/ideasSheets.css");
+    expect(PRECACHE_URLS).toContain("./styles/posesMyPacks.css");
   });
 
   it("myPacks: гидратация source === 'idea', защита от дублей, удаление и fallback при битом JSON / квоте", () => {
@@ -314,22 +324,21 @@ describe("0.18a: ideaPacksData, myPacks (pozy_my_packs_v1), findPoseById & 5-slo
     expect(getState().activeReference?.id).toBe(ideaPoseId);
   });
 
-  it("ideasScreenStub и tabBar: заглушка чистит маскота, в tabBar.css и SVG нет #34D399", () => {
-    installPosesMinimalDom();
-    const root = document.createElement("section");
-    const onGoToPoses = vi.fn();
-    const stub = createIdeasScreenStub(root, { onGoToPoses });
-    stub.render(getState());
-    expect(root.querySelector(".hub-title")?.textContent).toBe("Идеи");
-    expect(root.querySelector(".pozy-squircle")).not.toBeNull();
-    /** @type {HTMLButtonElement | null} */ (root.querySelector("#ideas-stub-go-poses"))?.click();
-    expect(onGoToPoses).toHaveBeenCalledTimes(1);
-    stub.cleanup();
-    expect(root.querySelector(".pozy-squircle")).toBeNull();
+  it("0.18b cleanup: ideasScreenStub.js удалён, в tabBar и стилях Идей нет #34D399", () => {
+    expect(existsSync(resolve(ROOT, "src/ui/screens/ideasScreenStub.js"))).toBe(false);
 
-    const tabCss = readFileSync(resolve(ROOT, "styles/tabBar.css"), "utf8");
-    const tabJs = readFileSync(resolve(ROOT, "src/ui/floatingTabBar.js"), "utf8");
-    expect(tabCss.toUpperCase()).not.toContain("#34D399");
-    expect(tabJs.toUpperCase()).not.toContain("#34D399");
+    const files = [
+      "styles/tabBar.css",
+      "src/ui/floatingTabBar.js",
+      "styles/ideas.css",
+      "styles/ideasHeroShelves.css",
+      "styles/ideasCards.css",
+      "styles/ideasSheets.css",
+      "styles/posesMyPacks.css"
+    ];
+    for (const rel of files) {
+      const content = readFileSync(resolve(ROOT, rel), "utf8");
+      expect(content.toUpperCase()).not.toContain("#34D399");
+    }
   });
 });

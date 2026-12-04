@@ -15,6 +15,19 @@ const ICON_SPECS = {
     { tag: "path", attrs: { d: "M18 6L6 18" } }
   ],
   next: [{ tag: "path", attrs: { d: "M9 6l6 6-6 6" } }],
+  arrowRight: [
+    { tag: "path", attrs: { d: "M5 12h14" } },
+    { tag: "path", attrs: { d: "M13 6l6 6-6 6" } }
+  ],
+  camera: [
+    {
+      tag: "path",
+      attrs: {
+        d: "M4 8.5A2.5 2.5 0 0 1 6.5 6h2l1.4-2h4.2l1.4 2h2A2.5 2.5 0 0 1 20 8.5v9A2.5 2.5 0 0 1 17.5 20h-11A2.5 2.5 0 0 1 4 17.5z"
+      }
+    },
+    { tag: "circle", attrs: { cx: "12", cy: "13", r: "3.4" } }
+  ],
   download: [
     { tag: "path", attrs: { d: "M12 4v11" } },
     { tag: "path", attrs: { d: "M7.5 11.5L12 16l4.5-4.5" } },
@@ -164,7 +177,7 @@ const ICON_SPECS = {
 };
 
 /**
- * @typedef {"shield" | "check" | "x" | "next" | "download" | "upload" | "plus" | "heart" | "layers" | "moreVertical" | "pencil" | "trash" | "skeletonNodes" | "gridCatalog" | "timer" | "flash" | "flashOff" | "settings" | "switchCam" | "gallery" | "manual" | "sparkle" | "burst" | "opacity" | "back" | "undo" | "reset" | "flip" | "qr" | "link"} UiIconName
+ * @typedef {"shield" | "check" | "x" | "next" | "arrowRight" | "camera" | "download" | "upload" | "plus" | "heart" | "layers" | "moreVertical" | "pencil" | "trash" | "skeletonNodes" | "gridCatalog" | "timer" | "flash" | "flashOff" | "settings" | "switchCam" | "gallery" | "manual" | "sparkle" | "burst" | "opacity" | "back" | "undo" | "reset" | "flip" | "qr" | "link"} UiIconName
  */
 
 /**

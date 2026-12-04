@@ -42,7 +42,7 @@
 | --- | --- |
 | **Clear Glass** | `--clear-bg: rgba(14, 16, 20, 0.3)`, `--clear-bg-hover: rgba(14, 16, 20, 0.48)`, `--clear-blur: blur(12px) saturate(160%)`, `--clear-border: 1px solid rgba(255, 255, 255, 0.12)`, `--clear-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15), 0 4px 16px rgba(0, 0, 0, 0.24)` |
 | **Liquid Glass** | `--glass-bg: rgba(18, 21, 28, 0.7)`, `--glass-strong: rgba(14, 17, 23, 0.88)`, `--glass-soft: rgba(255, 255, 255, 0.06)`, `--glass-blur: blur(18px) saturate(180%)`, `--glass-border: 1px solid rgba(255, 255, 255, 0.14)` |
-| **Концентрические радиусы** | `--r-tab-out: 28px`, `--p-tab: 5px`, `--r-tab-in: 23px`; `--r-card: 24px`, `--p-card: 16px`; `--r-seg-out: 20px`, `--p-seg: 4px`, `--r-seg-in: 16px`; `--r-ctl: 14px`, `--radius-card: 14px`, `--r-full: 999px` |
+| **Концентрические радиусы и пропорции** | `--r-tab-out: 28px`, `--p-tab: 5px`, `--r-tab-in: 23px`; `--r-card: 24px`, `--p-card: 16px`; `--r-seg-out: 20px`, `--p-seg: 4px`, `--r-seg-in: 16px`; `--r-ctl: 14px`, `--radius-card: 14px`, `--r-full: 999px`; `--ratio-card-pose: 10 / 11`, `--ratio-card-pack: 4 / 3`, `--photo-bleed-scale: 1.035` |
 | **Кривые анимации** | `--spring: cubic-bezier(0.22, 1, 0.36, 1)`, `--spring-snappy: cubic-bezier(0.34, 1.32, 0.64, 1)` |
 
 ### 3 палитры просветления (`data-coating` на `.app-shell`)

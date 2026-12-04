@@ -1,0 +1,197 @@
+/* My Packs Shelf on Poses Screen (0.18b) — Coating tokens only */
+.my-packs-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 2px;
+  margin-bottom: 10px;
+}
+.my-packs-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.my-packs-title {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: rgba(248, 250, 252, 0.9);
+  line-height: 1.2;
+}
+.my-packs-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--coat-c1);
+}
+.my-packs-row {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+  width: calc(100% + 28px);
+  margin-inline: -14px;
+  padding: 2px 32px 6px 14px;
+  overflow-x: auto;
+  overflow-y: visible;
+  scrollbar-width: none;
+  scroll-padding-inline: 14px;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+  -webkit-mask-image: linear-gradient(to right, #000 0%, #000 88%, transparent 100%);
+  mask-image: linear-gradient(to right, #000 0%, #000 88%, transparent 100%);
+}
+.my-packs-row::-webkit-scrollbar {
+  display: none;
+}
+.my-pack-stack {
+  position: relative;
+  flex: 0 0 158px;
+  width: 158px;
+  padding-top: 7px;
+  scroll-snap-align: start;
+}
+.my-pack-stack::before,
+.my-pack-stack::after {
+  content: "";
+  position: absolute;
+  border-radius: 16px 16px 6px 6px;
+  pointer-events: none;
+  transition:
+    transform 0.22s var(--spring),
+    opacity 0.22s ease;
+}
+.my-pack-stack::before {
+  top: 0;
+  left: 18px;
+  right: 18px;
+  height: 14px;
+  background: linear-gradient(
+    var(--opal-angle),
+    rgba(255, 255, 255, 0.07),
+    rgba(255, 255, 255, 0.025)
+  );
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-bottom: none;
+  opacity: 0.72;
+}
+.my-pack-stack::after {
+  top: 3.5px;
+  left: 10px;
+  right: 10px;
+  height: 14px;
+  background: linear-gradient(var(--opal-angle), var(--coat-ambient-1), rgba(255, 255, 255, 0.05));
+  border: 1px solid var(--coat-rim-1);
+  border-bottom: none;
+  opacity: 0.62;
+}
+.my-pack-card {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  border-radius: 18px;
+  border: none;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  cursor: pointer;
+  padding: 0;
+  box-shadow:
+    0 10px 24px rgba(0, 0, 0, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  transition:
+    transform 0.22s var(--spring),
+    box-shadow 0.22s ease;
+}
+.my-pack-card.opal::before {
+  inset: 0;
+  padding: 1px;
+  background: linear-gradient(
+    var(--opal-angle),
+    rgba(255, 255, 255, 0.34) 0%,
+    var(--coat-rim-1) 24%,
+    rgba(255, 255, 255, 0.07) 54%,
+    var(--coat-rim-4) 100%
+  );
+}
+.my-pack-stack:hover .my-pack-card {
+  transform: translateY(-1px);
+}
+.my-pack-stack:hover .pose-ref-photo {
+  transform: scale(1.07);
+}
+.my-pack-card:active {
+  transform: scale(0.975);
+}
+.my-pack-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: var(--ratio-card-pack, 4 / 3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.my-pack-stage svg {
+  height: 82%;
+  width: auto;
+  opacity: 0.92;
+  transform: translateY(6px) scale(0.85);
+}
+.my-pack-badge {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  z-index: 3;
+  padding: 2.5px 7.5px;
+  border-radius: 999px;
+  background: rgba(14, 16, 22, 0.56);
+  -webkit-backdrop-filter: blur(12px) saturate(160%);
+  backdrop-filter: blur(12px) saturate(160%);
+  border: 1px solid var(--coat-rim-1);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.15;
+  color: var(--coat-c1);
+  white-space: nowrap;
+}
+.my-pack-meta {
+  width: 100%;
+  padding: 8px 10px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: rgba(14, 17, 23, 0.62);
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+.my-pack-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.22;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.my-pack-sub {
+  font-size: 10.5px;
+  font-weight: 400;
+  line-height: 1.2;
+  color: rgba(248, 250, 252, 0.56);
+}
+@media (prefers-reduced-motion: reduce) {
+  .my-pack-stack::before,
+  .my-pack-stack::after,
+  .my-pack-card {
+    transition: none;
+  }
+}

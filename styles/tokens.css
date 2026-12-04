@@ -147,6 +147,9 @@
   --r-tab-in: 23px;
   --r-card: 24px;
   --r-full: 999px;
+  --ratio-card-pose: 10 / 11;
+  --ratio-card-pack: 4 / 3;
+  --photo-bleed-scale: 1.035;
   --danger: #f87171;
   --danger-bg: rgba(248, 113, 113, 0.14);
 

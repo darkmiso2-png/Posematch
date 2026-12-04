@@ -8,6 +8,7 @@ import { Haptics } from "./services/hapticsService.js";
 import { initPoseLandmarker } from "./services/mediapipeService.js";
 import { registerPwaServiceWorker } from "./services/pwaService.js";
 import {
+  addIdeaPack,
   clearShots,
   deleteCustomPose,
   getState,
@@ -15,7 +16,9 @@ import {
   importSharedPose,
   navigateTo,
   openCalibrationDraft,
+  removeUserPack,
   renameCustomPose,
+  startPoseQueue,
   subscribe,
   updateRuntime,
   updateSettings
@@ -23,6 +26,8 @@ import {
 import { createBottomSheetController } from "./ui/bottomSheet.js";
 import { createCameraController } from "./ui/cameraController.js";
 import { createFloatingTabBar } from "./ui/floatingTabBar.js";
+import { createIdeasSheetHandlers } from "./ui/ideasSheetHandlers.js";
+import { registerIdeasSheetViews } from "./ui/ideasSheetViews.js";
 import { createDeepEveningMistLoader } from "./ui/mistLoader.js";
 import { installOpalGlint } from "./ui/opalGlint.js";
 import { handleStartupQrPoseImport, registerPoseQrSheetView } from "./ui/poseQrSheetView.js";
@@ -31,7 +36,7 @@ import { createScreenRouter } from "./ui/router.js";
 import { createCalibrationScreen } from "./ui/screens/calibrationScreen.js";
 import { createCameraScreen } from "./ui/screens/cameraScreen.js";
 import { createGalleryScreen } from "./ui/screens/galleryScreen.js";
-import { createIdeasScreenStub } from "./ui/screens/ideasScreenStub.js";
+import { createIdeasScreen } from "./ui/screens/ideasScreen.js";
 import { createPosesScreen } from "./ui/screens/posesScreen.js";
 import { createSettingsScreen } from "./ui/screens/settingsScreen.js";
 import { createToastController } from "./ui/toastController.js";
@@ -117,6 +122,16 @@ const cameraView = createCameraScreen(screens.camera, {
   onFlashModeChange: (mode) => camController?.setFlashMode(mode)
 });
 
+const ideasSheetHandlers = createIdeasSheetHandlers({
+  getState,
+  addIdeaPack,
+  removeUserPack,
+  startPoseQueue,
+  navigateTo,
+  closeSheet: () => bottomSheet?.close(false),
+  onToast: (text, opts) => toast?.show(text, opts)
+});
+
 if (bottomSheet) {
   registerPosesSheetViews(bottomSheet, {
     getState,
@@ -131,6 +146,13 @@ if (bottomSheet) {
     getState,
     onToast: (text, opts) => toast?.show(text, opts)
   });
+  registerIdeasSheetViews(bottomSheet, {
+    getState,
+    onAddIdeaPack: (pack) => ideasSheetHandlers.handleAddIdeaPack(pack, false),
+    onShootIdeaPack: ideasSheetHandlers.handleShootIdeaPack,
+    onShootUserPack: ideasSheetHandlers.handleShootUserPack,
+    onRemoveUserPack: ideasSheetHandlers.handleRemoveUserPack
+  });
 }
 
 camController = createCameraController(cameraView, {
@@ -140,10 +162,22 @@ camController = createCameraController(cameraView, {
 });
 const posesView = createPosesScreen(screens.hub, {
   onOpenUploadPhoto: () => bottomSheet?.open("uploadPhoto"),
-  onOpenPoseOptions: (poseId) => bottomSheet?.open("poseOptions", { poseId })
+  onOpenPoseOptions: (poseId) => bottomSheet?.open("poseOptions", { poseId }),
+  onOpenMyPack: (packId) => bottomSheet?.open("userPack", { packId })
 });
-const ideasView = createIdeasScreenStub(screens.ideas, {
-  onGoToPoses: () => navigateTo("hub")
+const ideasView = createIdeasScreen(screens.ideas, {
+  onOpenPack: (packId) => {
+    AudioFX.playTick();
+    Haptics.tap();
+    bottomSheet?.open("ideaPack", { packId });
+  },
+  onQuickAddPack: (pack) => ideasSheetHandlers.handleAddIdeaPack(pack, true),
+  onShootPack: ideasSheetHandlers.handleShootIdeaPack,
+  onSuggestPack: () => {
+    AudioFX.playTick();
+    Haptics.tap();
+    toast?.show("Приём авторских подборок откроется совсем скоро");
+  }
 });
 const calibView = createCalibrationScreen(screens.calibration);
 const galleryView = createGalleryScreen(screens.gallery, {
@@ -177,7 +211,13 @@ const tabBar = tabBarWrap
   ? createFloatingTabBar({
       container: tabBarWrap,
       scrimEl: tabScrim,
-      onNavigate: (target) => navigateTo(target)
+      onNavigate: (target) => navigateTo(target),
+      onReselectTab: (target) => {
+        if (target === "ideas" && ideasView.hasOpenShelf()) {
+          toast?.dismiss();
+          ideasView.closeShelf();
+        }
+      }
     })
   : null;
 
