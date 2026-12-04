@@ -60,6 +60,7 @@ function createTabIcon(kind) {
  * @property {HTMLElement} container
  * @property {HTMLElement | null} [scrimEl]
  * @property {(screen: import("../core/types.js").ScreenId) => void} onNavigate
+ * @property {(screen: import("../core/types.js").ScreenId) => void} [onReselectTab]
  * @property {() => void} [onOpenSettings]
  */
 
@@ -69,7 +70,7 @@ function createTabIcon(kind) {
  * @param {FloatingTabBarOptions} options
  */
 export function createFloatingTabBar(options) {
-  const { container, scrimEl = null, onNavigate, onOpenSettings } = options;
+  const { container, scrimEl = null, onNavigate, onReselectTab, onOpenSettings } = options;
 
   let currentScreen = /** @type {import("../core/types.js").ScreenId} */ ("camera");
   let isArmed = false;
@@ -214,6 +215,8 @@ export function createFloatingTabBar(options) {
       Haptics.tick();
       if (!wasSleeping) triggerGlance(target);
       onNavigate(target);
+    } else {
+      onReselectTab?.(target);
     }
   }
 

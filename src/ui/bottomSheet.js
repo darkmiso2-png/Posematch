@@ -80,12 +80,25 @@ export function createBottomSheetController(options) {
     handle.setAttribute("aria-hidden", "true");
     panel.appendChild(handle);
 
+    let closedInRender = false;
     renderer(panel, payload, {
-      close,
+      close: (explicit = false) => {
+        closedInRender = true;
+        close(explicit);
+      },
       uiLang: getUiLang(),
       onSelectUiLang,
       onImportPosesJson
     });
+
+    if (closedInRender) {
+      openState = false;
+      activeKind = null;
+      container.classList.remove("is-open");
+      container.setAttribute("aria-hidden", "true");
+      panel.setAttribute("aria-modal", "false");
+      return false;
+    }
 
     openState = true;
     activeKind = kind;

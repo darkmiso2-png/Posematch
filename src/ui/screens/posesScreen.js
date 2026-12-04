@@ -15,6 +15,7 @@ import {
   toggleSeriesPose
 } from "../../state/store.js";
 import { createUiIcon } from "../uiIcons.js";
+import { renderMyPacksShelf } from "./posesMyPacksShelf.js";
 import {
   buildEmptyFilterState,
   buildEmptyMineState,
@@ -36,7 +37,8 @@ const FILTER_TABS = [
  * @param {HTMLElement} root
  * @param {{
  *   onOpenUploadPhoto: () => void,
- *   onOpenPoseOptions: (poseId: string) => void
+ *   onOpenPoseOptions: (poseId: string) => void,
+ *   onOpenMyPack?: (packId: string) => void
  * }} actions
  * @returns {{ render: (state: import("../../core/types.js").AppState) => void, cleanup: () => void }}
  */
@@ -147,6 +149,10 @@ export function createPosesScreen(root, actions) {
 
   subbar.append(countEl, seriesTriggerBtn);
 
+  const myPacksHost = document.createElement("div");
+  myPacksHost.className = "my-packs-host";
+  myPacksHost.hidden = true;
+
   const contentHost = document.createElement("div");
   contentHost.className = "poses-content-host";
 
@@ -154,7 +160,7 @@ export function createPosesScreen(root, actions) {
   seriesDockWrap.className = "series-dock-wrap is-hidden";
   seriesDockWrap.setAttribute("aria-hidden", "true");
 
-  scrollBody.append(headerBlock, filterRow, subbar, contentHost);
+  scrollBody.append(headerBlock, filterRow, myPacksHost, subbar, contentHost);
   root.replaceChildren(scrollBody, seriesDockWrap);
 
   /** @param {import("../../core/types.js").AppState} state */
@@ -188,6 +194,21 @@ export function createPosesScreen(root, actions) {
 
     subbar.hidden = isEmptyMine;
     countEl.textContent = pluralPoses(list.length);
+
+    const showMyPacksShelf =
+      state.hubFilter === "all" &&
+      !state.hubFavOnly &&
+      !state.seriesMode &&
+      state.myPacks.length > 0;
+    renderMyPacksShelf(myPacksHost, {
+      visible: showMyPacksShelf,
+      myPacks: state.myPacks,
+      onOpenMyPack: (packId) => {
+        AudioFX.playTick();
+        Haptics.tick();
+        actions.onOpenMyPack?.(packId);
+      }
+    });
 
     const canBuildSeries = state.seriesMode || list.length >= 2;
     seriesTriggerBtn.hidden = !canBuildSeries;
