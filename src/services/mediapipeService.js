@@ -8,7 +8,13 @@ import {
   WASM_URL
 } from "../core/constants.js";
 import { CUTOUT_MIN_COVERAGE, computeMaskCoverage } from "../core/cutoutMaskLogic.js";
+import { isPoseValidForStaticImage } from "../core/orientationSweepLogic.js";
 import { cloneLandmarks, remapPaddedLandmarks } from "../core/poseMath.js";
+import {
+  buildPreprocessedPaddedCanvas,
+  releaseCanvas,
+  runOrientationSweepFallback
+} from "./imagePreprocessService.js";
 
 /** @type {PoseLandmarker | null} */
 let landmarker = null;
@@ -204,38 +210,6 @@ export async function segmentPersonMaskOnImage(imageSource) {
   }
 }
 
-/**
- * Рисует копию изображения на сером фоне с отступами 15% и мягким фильтром.
- * @param {HTMLImageElement} img
- * @returns {{ canvas: HTMLCanvasElement, layout: import("../core/poseMath.js").PaddedCanvasLayout } | null}
- */
-function buildPreprocessedPaddedCanvas(img) {
-  if (typeof document === "undefined") return null;
-  const srcW = img.naturalWidth || img.width || 480;
-  const srcH = img.naturalHeight || img.height || 640;
-  const scale = Math.min(1, 1024 / Math.max(srcW, srcH));
-  const imgW = Math.max(1, Math.round(srcW * scale));
-  const imgH = Math.max(1, Math.round(srcH * scale));
-  const padX = Math.round(imgW * IMAGE_PREPROCESS_PAD_RATIO);
-  const padY = Math.round(imgH * IMAGE_PREPROCESS_PAD_RATIO);
-  const canvasW = imgW + padX * 2;
-  const canvasH = imgH + padY * 2;
-
-  const canvas = document.createElement("canvas");
-  canvas.width = canvasW;
-  canvas.height = canvasH;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return null;
-
-  ctx.fillStyle = "#808080";
-  ctx.fillRect(0, 0, canvasW, canvasH);
-  ctx.save();
-  ctx.filter = "contrast(1.18) brightness(1.15) blur(1px)";
-  ctx.drawImage(img, padX, padY, imgW, imgH);
-  ctx.restore();
-  return { canvas, layout: { imgX: padX, imgY: padY, imgW, imgH, canvasW, canvasH } };
-}
-
 /** @param {HTMLImageElement} img @returns {Promise<import("../core/types.js").JointPoint[] | null>} */
 async function detectWithLiteImage(img) {
   if (!landmarker) return null;
@@ -270,37 +244,75 @@ async function detectWithLiteImage(img) {
 }
 
 /**
- * Каскад детекции на фото: Lite (0.2) -> Heavy (0.2) -> Heavy на padded-холсте.
+ * Извлекает 2D- и 3D-точки первого обнаруженного человека, с обратным маппингом padded-холста при наличии layout.
+ * @param {{ landmarks?: import("../core/types.js").JointPoint[][], worldLandmarks?: import("../core/types.js").JointPoint[][] } | null | undefined} res
+ * @param {import("../core/poseMath.js").PaddedCanvasLayout | null} [layout]
+ * @returns {import("../core/types.js").JointPoint[] | null}
+ */
+function extractDetectedPose(res, layout = null) {
+  if (!res?.landmarks?.length) return null;
+  const cloned = cloneLandmarks(res.landmarks[0]);
+  const mapped = layout ? remapPaddedLandmarks(cloned, IMAGE_PREPROCESS_PAD_RATIO, layout) : cloned;
+  return attachWorldLandmarks(mapped, res.worldLandmarks?.[0]);
+}
+
+/**
+ * Каскад детекции на фото: Lite -> Heavy -> Heavy Padded -> ленивый AI-33 (Shadow Boost + Orientation Sweep).
  * @param {HTMLImageElement} img
  * @returns {Promise<import("../core/types.js").JointPoint[] | null>}
  */
 export async function detectPoseOnImage(img) {
   try {
-    const liteDetected = await detectWithLiteImage(img);
-    if (liteDetected) return liteDetected;
+    const aspect =
+      (img?.naturalWidth || img?.width || 480) /
+      Math.max(1, img?.naturalHeight || img?.height || 640);
+    /** @type {{ candidate: import("../core/engineTypes.js").SweepCandidateInput | null }} */
+    const baseState = { candidate: null };
+
+    /** @param {import("../core/types.js").JointPoint[] | null} pose */
+    const acceptValidOrRemember = (pose) => {
+      if (!pose) return null;
+      if (isPoseValidForStaticImage(pose, aspect)) return pose;
+      if (!baseState.candidate) {
+        baseState.candidate = {
+          angleDeg: 0,
+          shadowBoosted: false,
+          landmarks: pose,
+          worldLandmarks: getWorldLandmarksForPose(pose)
+        };
+      }
+      return null;
+    };
+
+    const validLite = acceptValidOrRemember(await detectWithLiteImage(img));
+    if (validLite) return validLite;
+
     const heavy = await getHeavyImageLandmarker();
-    if (!heavy) return null;
-    const heavyOrig = heavy.detect(img);
-    if (heavyOrig?.landmarks?.length) {
-      return attachWorldLandmarks(
-        cloneLandmarks(heavyOrig.landmarks[0]),
-        heavyOrig.worldLandmarks?.[0]
-      );
-    }
+    if (!heavy) return baseState.candidate?.landmarks || null;
+
+    const validHeavy = acceptValidOrRemember(extractDetectedPose(heavy.detect(img)));
+    if (validHeavy) return validHeavy;
+
     const prep = buildPreprocessedPaddedCanvas(img);
-    if (!prep) return null;
-    const heavyPadded = heavy.detect(prep.canvas);
-    if (heavyPadded?.landmarks?.length) {
-      return attachWorldLandmarks(
-        remapPaddedLandmarks(
-          cloneLandmarks(heavyPadded.landmarks[0]),
-          IMAGE_PREPROCESS_PAD_RATIO,
-          prep.layout
-        ),
-        heavyPadded.worldLandmarks?.[0]
-      );
+    if (prep) {
+      try {
+        const validPadded = acceptValidOrRemember(
+          extractDetectedPose(heavy.detect(prep.canvas), prep.layout)
+        );
+        if (validPadded) return validPadded;
+      } finally {
+        releaseCanvas(prep.canvas);
+      }
     }
-    return null;
+
+    const swept = runOrientationSweepFallback(
+      img,
+      (canvas) => heavy.detect(canvas),
+      baseState.candidate
+    );
+    return swept
+      ? attachWorldLandmarks(cloneLandmarks(swept.landmarks), swept.worldLandmarks)
+      : null;
   } catch (err) {
     console.warn("Image pose cascade error:", err);
     return null;

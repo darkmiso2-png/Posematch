@@ -59,7 +59,8 @@
 - `src/core/aspectCropLogic.js` — чистый DOM-free расчёт центрального кропа видеокадра (`4:3`, `16:9`, `1:1`, `full`, `3:4`, `9:16`) с сохранением HD-разрешения.
 - `src/core/anatomyValidator.js` — чистый DOM-free анатомический валидатор скелета MediaPipe (пропорции костей, углы, подавление «призрачных» конечностей, L/R перебросы, телепортация и защита от залипания).
 - `src/core/bodyRatioRetargeting.js` — чистое DOM-free ядро кинематического ретаргетинга пропорций тела (`AI-01`): EMA-сглаживание коэффициентов сегментов, корневой якорь `hips`/`shoulders`, сохранение углов костей и безопасный fallback.
-- `src/core/engineTypes.js` — DOM-free JSDoc-контракты авто-ядра (`VisibilityZone`, `VisibilityMaskOptions`, `VisibilityMask`, `BodyRatioState`, `RetargetOptions`, `RetargetInput`, `RetargetResult`), вынесены из `types.js` (345/350).
+- `src/core/engineTypes.js` — DOM-free JSDoc-контракты авто-ядра (`VisibilityZone`, `VisibilityMaskOptions`, `VisibilityMask`, `BodyRatioState`, `RetargetOptions`, `RetargetInput`, `RetargetResult`, `SweepAngleDeg`, `ShadowBoostOptions`, `SweepCandidateInput`, `ScoredSweepCandidate`), вынесены из `types.js` (345/350).
+- `src/core/orientationSweepLogic.js` — чистая DOM-free математика `AI-33` (обратные повороты `0°/90°/180°/270°` для `landmarks`/`worldLandmarks`, LUT `Shadow Boost`, скоринг и выбор лучшего кандидата с приоритетом `anatomyValidator`).
 - `src/core/visibilityMasking.js` — чистое DOM-free авто-ядро Visibility Masking (`isLandmarkVisibleInFrame`, `computeVisibilityMask`): активные суставы/сегменты эталона по `visibility`, выходу `x, y` за `[0..1]` и `framing`, зона `full`/`waist`/`closeup`/`partial`/`none` и равные перенормированные веса.
 - `src/core/cameraFramePipeline.js` — чистый DOM-free конвейер обработки кадра камеры (`selectValidatedPose`, `evaluateFrame` для `free`/`waiting`/`detected`, сброс лока/валидатора/3D и `buildCapturedShotRecord`). С `0.11` строит `VisibilityMask` из `refLms`, с `AI-01` адаптирует пропорции `refLms` под пользователя через `bodyRatioRetargeting.js` и передаёт `effectiveFraming` в оценку, 3D-анализ и подсказки.
 - `src/core/calibrationLogic.js` — чистая DOM-free логика калибровки (296 строк): координаты с защитой от `NaN`/`Infinity`, расчёт размеров холста, hit-test, иммутабельный `moveJoint`, видимость, L/R зеркало, валидация скелета и жесты.
@@ -87,14 +88,15 @@
 - `src/core/subjectLock.js` — чистый DOM-free модуль фиксации и удержания основного субъекта в кадре (IoU, центроид/масштаб торса, EMA-сглаживание, grace period 1000 мс и защита `closeup`).
 - `src/core/presetData.js` — данные и позы встроенных пресетов с категориями фильтрации.
 - `src/core/mistLoaderLogic.js` — чистая DOM-free логика, тайминги, хореография глаз и копирайт Deep Evening Ambient Mist Loader.
-- `src/core/pwaLogic.js` — чистая логика PWA (`posematch-shell-v2`, `PRECACHE_URLS` включая `cameraFramePipeline.js` и `cameraShotCapture.js`, классификация запросов SW, фильтрация устаревших кэшей и проверка условий регистрации, 181 строка). `PRECACHE_URLS` включает `engineTypes.js`, `visibilityMasking.js` и `bodyRatioRetargeting.js`.
+- `src/core/pwaLogic.js` — чистая логика PWA (`posematch-shell-v2`, `PRECACHE_URLS` включая `cameraFramePipeline.js` и `cameraShotCapture.js`, классификация запросов SW, фильтрация устаревших кэшей и проверка условий регистрации, 183 строки). `PRECACHE_URLS` включает `engineTypes.js`, `visibilityMasking.js`, `bodyRatioRetargeting.js`, `orientationSweepLogic.js` и `imagePreprocessService.js`.
 - `src/services/clipboardService.js` — безопасное копирование текста в буфер обмена (`navigator.clipboard` + fallback на `textarea`).
 - `src/services/diagnosticsService.js` — подписка на глобальные ошибки `window`, сбор снимка диагностики (WebGL, камера, SW, ошибки) и сброс кэша Service Worker.
 - `src/services/cutoutCacheService.js` — генерация PNG/WebP `Blob` вырезок (`<= 960px`), дедупликация `inFlight`, двухуровневый кэш (Memory LRU `ObjectURL` + IndexedDB) и инвалидация.
 - `src/services/cutoutIdbStore.js` — изолированное IndexedDB-хранилище `Blob` вырезок (`pozy-cutout-cache-v1`) с LRU-лимитом и тихим fallback при отказе IDB.
 - `src/services/pwaService.js` — безопасная неблокирующая регистрация `./sw.js` после загрузки страницы.
 - `src/services/shotMediaService.js` — захват чистого кадра видео в JPEG `Blob` + `ObjectURL` (`canvas.toBlob`), изолированный URL скачивания и безопасное освобождение `URL.revokeObjectURL`.
-- `src/services/mediapipeService.js` — загрузка и вызов MediaPipe PoseLandmarker (VIDEO Lite 0.5 до 3 субъектов `detectPosesOnVideo`, каскад IMAGE, проброс `worldLandmarks` через `WeakMap` и `getWorldLandmarksForPose`).
+- `src/services/imagePreprocessService.js` — canvas-препроцессинг для статичных фото: padded-холст 15%, повороты `0°/90°/180°/270°`, мягкий Shadow Boost и ленивый fallback `runOrientationSweepFallback` с очисткой canvas в `finally`.
+- `src/services/mediapipeService.js` — загрузка и вызов MediaPipe PoseLandmarker (VIDEO Lite 0.5 до 3 субъектов `detectPosesOnVideo`, каскад IMAGE с ленивым fallback `AI-33`, проброс `worldLandmarks` через `WeakMap` и `getWorldLandmarksForPose`).
 - `src/services/cameraService.js` — доступ к камерам, пауза освобождения сенсора, `facingMode`-fallback, переключение устройств, `getActiveVideoTrack` и захват чистого JPEG кадра.
 - `src/services/cameraHardwareService.js` — сборка HD/базовых video-constraints с fallback при `OverconstrainedError`, безопасное управление `torch` и координатор вспышки (`createCameraFlashCoordinator`).
 - `src/services/orientationService.js` — сервис датчика горизонта (`DeviceOrientationEvent`) с учётом `screen.orientation?.angle`, циклическим EMA, гистерезисом `0°` и безопасным iOS `requestPermission`.
@@ -214,6 +216,7 @@
 - `tests/cameraFramePipeline.test.js` — юнит-тесты DOM-free конвейера `cameraFramePipeline.js` (`free`/`waiting`/`detected`, сброс лока, сборка `CapturedShot`) и `PRECACHE_URLS`.
 - `tests/visibilityMasking.test.js` — юнит- и интеграционные тесты задачи `0.11` (портрет/по пояс/частичная видимость/полный рост/вырожденные входы, зеркалирование эталона, фильтр 3D-подсказок AI-02, `cameraFramePipeline` при `mirrorCamera` и `PRECACHE_URLS`).
 - `tests/bodyRatioRetargeting.test.js` — юнит- и интеграционные тесты задачи `AI-01` (DOM-free и лимиты, адаптация длин сегментов с сохранением углов, портрет/по пояс, EMA и автосброс, вырожденные входы, инвариантность к зеркалированию и интеграция в `cameraFramePipeline`).
+- `tests/orientationSweep.test.js` — юнит- и интеграционные тесты задачи `AI-33` (обратные повороты `0°/90°/180°/270°`, скоринг и выбор кандидата, Shadow Boost без `NaN` и без порчи альфа-канала, быстрый путь и ленивый fallback в `detectPoseOnImage`, освобождение canvas и `PRECACHE_URLS`).
 
 ## Ключевые архитектурные решения (ADR)
 

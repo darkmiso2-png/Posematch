@@ -58,6 +58,29 @@
  * @property {boolean} applied - Применён ли ретаргетинг пропорций на этом кадре
  * @property {RetargetAnchor} anchor - Выбранный корневой якорь ("hips" | "shoulders" | "none")
  * @property {Readonly<BodySegmentRatios>} ratios - Актуальные сглаженные коэффициенты сегментов
+ *
+ * @typedef {0 | 90 | 180 | 270} SweepAngleDeg
+ *
+ * @typedef {Object} ShadowBoostOptions
+ * @property {number} [gamma] - Гамма-коррекция теней (0.35..1.5, по умолчанию 0.72)
+ * @property {number} [shadowLift] - Мягкий подъём чёрной точки (0..0.35, по умолчанию 0.08)
+ * @property {number} [highlightGuard] - Порог защиты светов от пересвета (0.5..0.98, по умолчанию 0.78)
+ *
+ * @typedef {Object} SweepCandidateInput
+ * @property {SweepAngleDeg} angleDeg - Угол поворота холста по часовой стрелке, на котором выполнен detect
+ * @property {boolean} shadowBoosted - Применялся ли Shadow Boost к холсту кандидата
+ * @property {import("./types.js").JointPoint[] | null | undefined} landmarks - Сырые 2D-точки в координатах повернутого холста
+ * @property {import("./types.js").JointPoint[] | null} [worldLandmarks] - Сырые 3D-точки в координатах повернутого холста
+ *
+ * @typedef {Object} ScoredSweepCandidate
+ * @property {SweepAngleDeg} angleDeg - Угол поворота исходного холста
+ * @property {boolean} shadowBoosted - Применялся ли Shadow Boost
+ * @property {import("./types.js").JointPoint[]} landmarks - Точки в исходной системе координат [0..1]
+ * @property {import("./types.js").JointPoint[] | null} worldLandmarks - 3D-точки в исходной системе координат
+ * @property {boolean} anatomyValid - Прошёл ли кандидат анатомический валидатор
+ * @property {number} activeJoints - Число активных ключевых суставов (из EDITABLE_JOINTS)
+ * @property {number} meanVisibility - Средняя достоверность ключевых суставов [0..1]
+ * @property {number} score - Итоговый ранг кандидата для выбора лучшего
  */
 
 export {};
