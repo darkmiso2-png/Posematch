@@ -31,6 +31,7 @@ import { createScreenRouter } from "./ui/router.js";
 import { createCalibrationScreen } from "./ui/screens/calibrationScreen.js";
 import { createCameraScreen } from "./ui/screens/cameraScreen.js";
 import { createGalleryScreen } from "./ui/screens/galleryScreen.js";
+import { createIdeasScreenStub } from "./ui/screens/ideasScreenStub.js";
 import { createPosesScreen } from "./ui/screens/posesScreen.js";
 import { createSettingsScreen } from "./ui/screens/settingsScreen.js";
 import { createToastController } from "./ui/toastController.js";
@@ -49,6 +50,7 @@ const mistLoaderEl = /** @type {HTMLElement | null} */ (
 /** @type {Record<import("./core/types.js").ScreenId, HTMLElement>} */
 const screens = {
   hub: /** @type {HTMLElement} */ (document.querySelector("#screen-hub")),
+  ideas: /** @type {HTMLElement} */ (document.querySelector("#screen-ideas")),
   calibration: /** @type {HTMLElement} */ (document.querySelector("#screen-calibration")),
   camera: /** @type {HTMLElement} */ (document.querySelector("#screen-camera")),
   gallery: /** @type {HTMLElement} */ (document.querySelector("#screen-gallery")),
@@ -140,6 +142,9 @@ const posesView = createPosesScreen(screens.hub, {
   onOpenUploadPhoto: () => bottomSheet?.open("uploadPhoto"),
   onOpenPoseOptions: (poseId) => bottomSheet?.open("poseOptions", { poseId })
 });
+const ideasView = createIdeasScreenStub(screens.ideas, {
+  onGoToPoses: () => navigateTo("hub")
+});
 const calibView = createCalibrationScreen(screens.calibration);
 const galleryView = createGalleryScreen(screens.gallery, {
   onToast: (text, opts) => toast?.show(text, opts)
@@ -182,6 +187,7 @@ const routeToScreen = createScreenRouter(screens, {
   },
   onLeave: {
     hub: () => posesView.cleanup(),
+    ideas: () => ideasView.cleanup(),
     camera: () => {
       cameraView.cleanup();
       appShell?.classList.remove("has-morph-open");
@@ -233,6 +239,7 @@ function syncUI(state) {
   tabBar?.render(state);
 
   if (state.currentScreen === "hub") posesView.render(state);
+  if (state.currentScreen === "ideas") ideasView.render(state);
   if (state.currentScreen === "calibration") calibView.render(state);
   if (state.currentScreen === "camera") cameraView.render(state);
   if (state.currentScreen === "gallery") galleryView.render(state);

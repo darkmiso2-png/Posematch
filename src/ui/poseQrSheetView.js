@@ -1,5 +1,5 @@
 import { FRAMING_LABELS } from "../core/constants.js";
-import { resolvePoseFraming } from "../core/poseCatalogLogic.js";
+import { findPoseById, resolvePoseFraming } from "../core/poseCatalogLogic.js";
 import {
   buildPoseShareUrl,
   decodePoseFromQrPayload,
@@ -97,10 +97,7 @@ export function registerPoseQrSheetView(bottomSheet, deps) {
   bottomSheet.registerView("poseQr", (panel, payload, ctx) => {
     const poseId = typeof payload?.poseId === "string" ? payload.poseId : "";
     const state = deps.getState();
-    const pose =
-      state.savedCalibrations.find((p) => p.id === poseId) ||
-      state.presets.find((p) => p.id === poseId) ||
-      null;
+    const pose = findPoseById(poseId, state);
     if (!pose) {
       ctx.close(false);
       return;

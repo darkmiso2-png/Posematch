@@ -1,3 +1,4 @@
+import { findPoseById } from "./poseCatalogLogic.js";
 import { clamp } from "./poseMath.js";
 
 /**
@@ -32,22 +33,18 @@ export function resolveAccuracyTier(score) {
 }
 
 /**
- * Ищет актуальную позу из каталога (пользовательские + пресеты) по referenceId снимка.
+ * Ищет актуальную позу из каталога и подборок по referenceId снимка.
  * @param {import("./types.js").CapturedShot | null | undefined} shot
  * @param {readonly import("./types.js").PoseReference[]} presets
  * @param {readonly import("./types.js").PoseReference[]} savedCalibrations
+ * @param {readonly import("./ideasTypes.js").UserPack[]} [myPacks]
  * @returns {import("./types.js").PoseReference | null}
  */
-function findShotPose(shot, presets, savedCalibrations) {
+function findShotPose(shot, presets, savedCalibrations, myPacks = []) {
   if (!shot || typeof shot.referenceId !== "string" || !shot.referenceId.trim()) {
     return null;
   }
-  const targetId = shot.referenceId.trim();
-  return (
-    savedCalibrations.find((ref) => ref.id === targetId) ||
-    presets.find((ref) => ref.id === targetId) ||
-    null
-  );
+  return findPoseById(shot.referenceId, { savedCalibrations, presets, myPacks });
 }
 
 /**
@@ -55,13 +52,14 @@ function findShotPose(shot, presets, savedCalibrations) {
  * @param {import("./types.js").CapturedShot} shot
  * @param {readonly import("./types.js").PoseReference[]} presets
  * @param {readonly import("./types.js").PoseReference[]} savedCalibrations
+ * @param {readonly import("./ideasTypes.js").UserPack[]} [myPacks]
  * @returns {GalleryShotView}
  */
-export function resolveGalleryShotView(shot, presets, savedCalibrations) {
+export function resolveGalleryShotView(shot, presets, savedCalibrations, myPacks = []) {
   const score = Number.isFinite(shot.score) ? clamp(Math.round(shot.score), 0, 100) : 0;
   const tier = resolveAccuracyTier(score);
   const hasRefId = typeof shot.referenceId === "string" && shot.referenceId.trim().length > 0;
-  const pose = hasRefId ? findShotPose(shot, presets, savedCalibrations) : null;
+  const pose = hasRefId ? findShotPose(shot, presets, savedCalibrations, myPacks) : null;
 
   const xrayLandmarks =
     Array.isArray(shot.userLandmarks) && shot.userLandmarks.length > 0

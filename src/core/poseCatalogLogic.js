@@ -3,6 +3,7 @@ import {
   CUSTOM_POSE_TITLE_MAX_LENGTH,
   FRAMING_LABELS
 } from "./constants.js";
+import { DEMO_REFERENCE_POSES, IDEA_PACKS } from "./ideaPacksData.js";
 
 /**
  * Определяет крупность плана позы с обратной совместимостью по category.
@@ -197,4 +198,43 @@ export function applyFavoriteOverrides(presets, overrides) {
     }
     return preset;
   });
+}
+
+/**
+ * Единая цепочка поиска позы по ID:
+ * `poses` (или `savedCalibrations` + `presets`) → `myPacks[].poses` → `IDEA_PACKS[].poses` → `customPhotoPose` → `DEMO_REFERENCE_POSES`.
+ * @param {string | null | undefined} id
+ * @param {import("./ideasTypes.js").FindPoseByIdSources} [sources]
+ * @returns {import("./types.js").PoseReference | null}
+ */
+export function findPoseById(id, sources = {}) {
+  const targetId = typeof id === "string" ? id.trim() : "";
+  if (!targetId) return null;
+
+  const catalogPoses = Array.isArray(sources.poses)
+    ? sources.poses
+    : [...(sources.savedCalibrations || []), ...(sources.presets || [])];
+  const inCatalog = catalogPoses.find((p) => p.id === targetId);
+  if (inCatalog) return inCatalog;
+
+  for (const pack of sources.myPacks || []) {
+    const inPack = pack.poses.find((p) => p.id === targetId);
+    if (inPack) return inPack;
+  }
+
+  const ideaPacks = sources.ideaPacks || IDEA_PACKS;
+  for (const pack of ideaPacks) {
+    const inIdea = pack.poses.find((p) => p.id === targetId);
+    if (inIdea) return inIdea;
+  }
+
+  if (sources.customPhotoPose && sources.customPhotoPose.id === targetId) {
+    return sources.customPhotoPose;
+  }
+
+  const demoPoses = sources.demoReferencePoses || DEMO_REFERENCE_POSES;
+  const demo = demoPoses.find((p) => p.id === targetId);
+  if (demo) return demo;
+
+  return null;
 }

@@ -52,7 +52,7 @@
  */
 
 /**
- * @typedef {"hub" | "calibration" | "camera" | "gallery" | "settings"} ScreenId
+ * @typedef {"hub" | "ideas" | "calibration" | "camera" | "gallery" | "settings"} ScreenId
  * @typedef {"sakura" | "opal" | "mint"} CoatingTheme
  * @typedef {"kalimba" | "studio"} SoundProfile
  * @typedef {"crystal" | "leica" | "silk" | "drop"} ShutterSoundId
@@ -171,6 +171,7 @@
  * @property {number} poseQueueIndex - Текущий индекс в очереди `poseQueue`
  * @property {PoseReference[]} presets - Встроенные пресеты
  * @property {PoseReference[]} savedCalibrations - Пользовательские калибровки
+ * @property {import("./ideasTypes.js").UserPack[]} myPacks - Сохранённые подборки (pozy_my_packs_v1)
  * @property {PoseReference | null} activeReference - Активный эталон для съемки
  * @property {PoseReference | null} draftCalibration - Черновик калибровки (Экран 2)
  * @property {CapturedShot[]} shots - Снимки текущей сессии (Экран 4)

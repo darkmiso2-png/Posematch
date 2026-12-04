@@ -12,6 +12,7 @@ function createMockScreens() {
 
   return {
     hub: makeEl(),
+    ideas: makeEl(),
     calibration: makeEl(),
     camera: makeEl(),
     gallery: makeEl(),
@@ -39,6 +40,10 @@ describe("createScreenRouter", () => {
     expect(leaveCam).toHaveBeenCalledTimes(1);
     expect(screens.camera.hidden).toBe(true);
     expect(screens.hub.hidden).toBe(false);
+
+    route("ideas");
+    expect(screens.hub.hidden).toBe(true);
+    expect(screens.ideas.hidden).toBe(false);
 
     route("camera");
     expect(enterCam).toHaveBeenCalledTimes(2);

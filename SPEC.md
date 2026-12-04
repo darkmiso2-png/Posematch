@@ -1,8 +1,9 @@
 # SPEC.md — Функциональные требования и контракты данных PoseMatch
 
-## 1. Пользовательский поток (4-экранный Mobile-First UI)
+## 1. Пользовательский поток (Mobile-First UI)
 Интерфейс строится в мобильной колонке `max-width: 480px`, центрированной на десктопе:
 - **Экран 1: Главный хаб / Библиотека поз (`hub`)** — загрузка фото-референса (файл, drag-and-drop, вставка из буфера), запуск 3-секундной записи позы с камеры, фильтры шаблонов (`all`, `portrait`, `fullbody`, `dynamic`, `saved`), список пользовательских калибровок, переход в галерею. (Продуктовое решение **Camera-First v2**: начиная с Фичи 2.3 старт приложения переносится на Экран Камеры, переход в «Библиотеку поз» выполняется полноэкранно с паузой камеры `1A`, а «Запись позы 3с» запускается с Камеры.)
+- **Экран «Идеи» (`ideas`, этап 0.18a — слой данных и навигация):** контейнер `<section id="screen-ideas">` с временной заглушкой `ideasScreenStub.js` и подключением к 5-слотовому плавающему таб-бару `[ Позы ] [ Идеи ] ( Pozy · Камера ) [ Галерея ] [ Настройки ]`. Полная витрина и шторки `ideaPack`/`userPack` вынесены в `0.18b`.
 - **Экран 2: Калибровка позы (`calibration`)** — редактор позы v1.2 в эстетике Lens Coating Liquid Glass: рендер в чистый контейнер `<section id="screen-calibration">` (без `.topbar` и `floatingTabBar`), реальный снимок позы на фоне холста (из `photoUrl`/`imageDataUrl` с безопасным fallback на силуэт), ручная доводка 13 редактируемых суставов на `<canvas>` в цветах активного покрытия `--coat-c1`/`--coat-c2` и строго `#FFFFFF` для перетаскиваемой точки (без `#34D399` и без текстовых подписей суставов), круглая оптическая лупа `112px` с увеличенным фрагментом фото + скелета, прицелом и умным позиционированием у краёв при перетаскивании (скрывается на `pointerup`/`pointercancel`), капсула выбора кадрирования (`Полный` / `По пояс` / `Портрет`, сохраняется в `framing`/`framingLabel`), единый двойной тап/ПКМ для скрытия точки и чипсы «Скрытые точки», Undo (`Отменить`), синхронное отзеркаливание (L/R swap), сброс, ввод имени, защита от сохранения пустого скелета (`< 2` активных сегментов) и 0 тостов на переключении капсулы, drag и Undo. Решение **2A**: кнопка «Сохранить» (`.btn-pearl`, 1 строка) сохраняет эталон в `localStorage` (с обработкой `QuotaExceededError`), делает его `activeReference` и переводит на `camera`; кнопка «Назад» сбрасывает `draftCalibration` и возвращает на предыдущий экран (`hub` или `camera`).
 - **Экран 3: Съемка по позе (`camera`)** — полноэкранный видоискатель, миниатюра эталона (синхронная с живым оверлеем), крупный % совпадения (0–100%), текстовая подсказка, 2x2 переключатели («К телу», «Зеркало позы», «Парктроник», «Голос»), выбор камеры и переключатель «Честная передняя камера» («как в зеркале» vs «честный кадр», автоматически `disabled` на задней камере), слайдер порога (60–95%), кнопка-кольцо «АВТО» с прогрессом удержания (`AUTO_SHUTTER_HOLD_MS = 800` ms) и ручным спуском, кнопка 3-секундной записи позы.
 - **Экран 4: Галерея (`gallery`)** — экран просмотра и сравнения v1.2 в эстетике Lens Coating Liquid Glass: программный рендер в чистый `<section id="screen-gallery">` (без `.topbar`, без телеметрии и дублирующей навигации), полноразмерный просмотр активного кадра со свайпом влево/вправо, нижняя плёнка миниатюр (`.gal-strip`, `56×68px`) с тонким градиентом `%` точности (`score > 0`) и мини-меткой «Лучший дубль» для групп `2+` кадров одной позы с `score > 0` (при равенстве — самый свежий), панель действий (`↺ Переснять`, `↓ Скачать`, компактная `🗑`), пустое состояние со сквирклом Pozy на «ты» (с очисткой таймеров при уходе), безопасная зона тостов `bottom: 270px` при наличии кадров. Системные статусы кадров: `Свободный кадр` (без позы), `Поза удалена` (позы нет в каталоге), `Поза не распознана` (`score <= 0` при выбранной позе — отключает Hold-to-X-Ray и «Скелет», оставляя «Эталон», выводит приглушённый `0%` и подзаголовок `Поза в кадре не распознана · сравни с эталоном`). Цикл сравнения «Эталон ↔ Твой кадр»: 1-й тап по Clear Glass кнопке «Эталон» → PiP-карточка (`86px`, `3:4`) через единый `PoseRefMedia` со сдвигом пилюли точности X-Ray вправо; тап по PiP → сплит 50/50 («Эталон | Твой кадр» со скелетом X-Ray на половине пользователя); повторный тап по «Эталон» из `pip` или `split` → `off`. Оптический X-Ray: Hold-to-X-Ray со скан-линией и закрепление кнопкой «Скелет» (активное состояние на `--coat-*`, без `#34D399`); автосброс X-Ray и сравнения при смене кадра на свободный/удалённый/нераспознанный и при уходе с экрана; 0 тостов на переключениях «Эталон», PiP, 50/50 и «Скелет». Пороги цвета точности (`tabular-nums`): `>= 85%` — `#34D399`, `45–84%` — `#FCD34D`, `< 45%` — нейтральный жемчуг.
@@ -75,7 +76,7 @@
 ### `AppState`
 ```js
 /**
- * @typedef {"hub" | "calibration" | "camera" | "gallery" | "settings"} ScreenId
+ * @typedef {"hub" | "ideas" | "calibration" | "camera" | "gallery" | "settings"} ScreenId
  * @typedef {"sakura" | "opal" | "mint"} CoatingTheme
  * @typedef {"kalimba" | "studio"} SoundProfile
  * @typedef {"crystal" | "leica" | "silk" | "drop"} ShutterSoundId
@@ -134,6 +135,7 @@
  * @property {number} poseQueueIndex - Текущий индекс позы в очереди `poseQueue`
  * @property {PoseReference[]} presets - Встроенные пресеты
  * @property {PoseReference[]} savedCalibrations - Пользовательские калибровки (localStorage)
+ * @property {UserPack[]} myPacks - Сохранённые подборки пользователя (`localStorage`, ключ `pozy_my_packs_v1`)
  * @property {PoseReference | null} activeReference - Текущий выбранный эталон для съемки
  * @property {PoseReference | null} draftCalibration - Черновик позы на Экране 2 (до подтверждения)
  * @property {CapturedShot[]} shots - Лента снятых фото текущей сессии (Экран 4)
@@ -143,6 +145,48 @@
  * @property {RuntimeStatus} runtime - Эфемерное состояние камеры, MediaPipe и таймеров
  */
 ```
+
+### Подборки «Идеи» и `pozy_my_packs_v1` (`src/core/ideasTypes.js`, `src/core/ideaPacksData.js`, `src/core/myPacksLogic.js`)
+```js
+/**
+ * @typedef {"all" | "street" | "cafe" | "portrait" | "home" | "couple"} IdeaFilter
+ * @typedef {"creators" | "free"} IdeaShelfId
+ * @typedef {"idea" | "custom"} UserPackSource
+ *
+ * @typedef {Object} IdeaPack
+ * @property {string} id
+ * @property {string} title
+ * @property {number} poseCount - Синхронизировано с реальным числом элементов в poses
+ * @property {string} framingSummary
+ * @property {string} description
+ * @property {string} author
+ * @property {string} [authorHandle]
+ * @property {string} [authorStyle]
+ * @property {number | null} priceRub
+ * @property {boolean} [isHero]
+ * @property {string} [heroBadge]
+ * @property {IdeaFilter[]} tags
+ * @property {string} accentBg
+ * @property {string} [coverPhotoUrl]
+ * @property {string} [photoPosition]
+ * @property {PoseReference[]} poses
+ *
+ * @typedef {Object} UserPack
+ * @property {string} id
+ * @property {UserPackSource} source
+ * @property {string} [ideaPackId]
+ * @property {string} title
+ * @property {string} [author]
+ * @property {string} framingSummary
+ * @property {string} accentBg
+ * @property {string} [coverPhotoUrl]
+ * @property {string} [photoPosition]
+ * @property {PoseReference[]} poses
+ * @property {number} createdAt
+ */
+```
+- **Хранилище `pozy_my_packs_v1` (`src/services/myPacksService.js`):** при загрузке записи `source === "idea"` гидратируются актуальными данными и позами из `IDEA_PACKS`, записи `source === "custom"` валидируются по 33 точкам и восстанавливают `photoUrl` из каталога; битый JSON и невалидные элементы отбрасываются с fallback `[]`; повторное добавление подборки идей блокируется по `id` / `ideaPackId`; запись перехватывает `QuotaExceededError`.
+- **Единый поиск позы `findPoseById` (`src/core/poseCatalogLogic.js`):** строгий приоритет `poses (savedCalibrations + presets) → myPacks[].poses → IDEA_PACKS[].poses → customPhotoPose → DEMO_REFERENCE_POSES`.
 
 ### `QR-поза` (URL-payload v1, без фото)
 - **Формат ссылки:** `#pose=v1.<base64url>` (также поддерживается извлечение из `?pose=v1.<base64url>`).

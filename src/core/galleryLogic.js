@@ -1,4 +1,5 @@
 import { GALLERY_MAX_SHOTS } from "./constants.js";
+import { findPoseById } from "./poseCatalogLogic.js";
 import { clamp } from "./poseMath.js";
 
 /** @type {Record<string, string>} */
@@ -158,6 +159,7 @@ export function removeShotAndResolveSelection(shots, targetId, currentSelectedId
  * @param {import("./types.js").PoseReference[]} savedCalibrations
  * @param {import("./types.js").PoseReference | null} activeReference
  * @param {boolean} currentMirrorRef
+ * @param {readonly import("./ideasTypes.js").UserPack[]} [myPacks]
  * @returns {ResolvedShotReference}
  */
 export function resolveShotReference(
@@ -165,11 +167,11 @@ export function resolveShotReference(
   presets,
   savedCalibrations,
   activeReference,
-  currentMirrorRef
+  currentMirrorRef,
+  myPacks = []
 ) {
   const matched =
-    savedCalibrations.find((ref) => ref.id === shot.referenceId) ||
-    presets.find((ref) => ref.id === shot.referenceId) ||
+    findPoseById(shot.referenceId, { savedCalibrations, presets, myPacks }) ||
     (activeReference && activeReference.id === shot.referenceId ? activeReference : null);
 
   const name =

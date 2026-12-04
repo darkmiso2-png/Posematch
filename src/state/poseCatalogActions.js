@@ -1,5 +1,6 @@
 import { createDefaultOverlayTransform } from "../core/overlayTransformLogic.js";
 import {
+  findPoseById,
   normalizeCustomPoseTitle,
   resolvePoseDeletionState,
   sanitizePoseQueue,
@@ -97,14 +98,18 @@ export function createPoseCatalogActions(state, notify) {
    * @param {readonly string[]} poseIds
    */
   function startPoseQueue(poseIds) {
-    const allPoses = [...state.presets, ...state.savedCalibrations];
-    const { poseQueue, poseQueueIndex } = sanitizePoseQueue(poseIds, allPoses, 0);
+    const resolvedPoses = [];
+    for (const id of poseIds) {
+      const found = findPoseById(id, state);
+      if (found) resolvedPoses.push(found);
+    }
+    const { poseQueue, poseQueueIndex } = sanitizePoseQueue(poseIds, resolvedPoses, 0);
     state.poseQueue = poseQueue;
     state.poseQueueIndex = poseQueueIndex;
     state.seriesMode = false;
     state.seriesIds = [];
     if (poseQueue.length > 0) {
-      const first = allPoses.find((p) => p.id === poseQueue[0]) || null;
+      const first = findPoseById(poseQueue[0], state);
       if (first) {
         state.activeReference = cloneReference(first);
         state.overlayTransform = createDefaultOverlayTransform();
@@ -117,12 +122,16 @@ export function createPoseCatalogActions(state, notify) {
 
   /** @param {number} index */
   function setPoseQueueIndex(index) {
-    const allPoses = [...state.presets, ...state.savedCalibrations];
-    const { poseQueue, poseQueueIndex } = sanitizePoseQueue(state.poseQueue, allPoses, index);
+    const resolvedPoses = [];
+    for (const id of state.poseQueue) {
+      const found = findPoseById(id, state);
+      if (found) resolvedPoses.push(found);
+    }
+    const { poseQueue, poseQueueIndex } = sanitizePoseQueue(state.poseQueue, resolvedPoses, index);
     state.poseQueue = poseQueue;
     state.poseQueueIndex = poseQueueIndex;
     if (poseQueue.length > 0) {
-      const target = allPoses.find((p) => p.id === poseQueue[poseQueueIndex]) || null;
+      const target = findPoseById(poseQueue[poseQueueIndex], state);
       if (target) {
         state.activeReference = cloneReference(target);
         state.overlayTransform = createDefaultOverlayTransform();

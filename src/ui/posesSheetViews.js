@@ -1,6 +1,10 @@
 import { CUSTOM_POSE_TITLE_MAX_LENGTH, FRAMING_LABELS } from "../core/constants.js";
 import { MIST_COPY, resolvePhotoReadyText } from "../core/mistLoaderLogic.js";
-import { buildNextCustomPoseTitle, resolvePoseFraming } from "../core/poseCatalogLogic.js";
+import {
+  buildNextCustomPoseTitle,
+  findPoseById,
+  resolvePoseFraming
+} from "../core/poseCatalogLogic.js";
 import { createDefaultSkeleton } from "../core/poseMath.js";
 import { AudioFX } from "../services/audioFx.js";
 import { loadImageFile } from "../services/cameraService.js";
@@ -154,8 +158,7 @@ function renderUploadPhotoSheet(panel, ctx, deps) {
 /** @param {HTMLElement} panel @param {string} poseId @param {import("./bottomSheetViews.js").SheetRenderContext} ctx @param {PosesSheetDeps} deps */
 function renderPoseOptionsSheet(panel, poseId, ctx, deps) {
   const s = deps.getState();
-  const found =
-    s.savedCalibrations.find((p) => p.id === poseId) || s.presets.find((p) => p.id === poseId);
+  const found = findPoseById(poseId, s);
   if (!found) {
     ctx.close(false);
     return;

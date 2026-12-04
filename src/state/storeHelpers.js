@@ -4,6 +4,7 @@ import { createDefaultOverlayTransform } from "../core/overlayTransformLogic.js"
 import { applyFavoriteOverrides, resolvePoseFraming } from "../core/poseCatalogLogic.js";
 import { cloneLandmarks } from "../core/poseMath.js";
 import { buildInitialPresets } from "../ui/presetRenderer.js";
+import { loadMyPacks } from "../services/myPacksService.js";
 import {
   loadLastActiveReferenceId,
   loadPresetFavoriteOverrides,
@@ -33,8 +34,9 @@ export function cloneReference(ref) {
 export function createInitialState() {
   const presets = applyFavoriteOverrides(buildInitialPresets(), loadPresetFavoriteOverrides());
   const savedCalibrations = loadSavedCalibrations();
+  const myPacks = loadMyPacks();
   const initialActiveRef = cloneReference(
-    resolveInitialReference(presets, savedCalibrations, loadLastActiveReferenceId())
+    resolveInitialReference(presets, savedCalibrations, loadLastActiveReferenceId(), myPacks)
   );
 
   return {
@@ -48,6 +50,7 @@ export function createInitialState() {
     poseQueueIndex: 0,
     presets,
     savedCalibrations,
+    myPacks,
     activeReference: initialActiveRef,
     draftCalibration: null,
     shots: [],

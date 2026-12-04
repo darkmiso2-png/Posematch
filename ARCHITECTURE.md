@@ -1,6 +1,6 @@
 # ARCHITECTURE.md — Карта проекта PoseMatch
 
-- `index.html` — точка входа, PWA-мета-теги, `<script type="importmap">` для `@mediapipe/tasks-vision`, 4-экранный Mobile-First каркас.
+- `index.html` — точка входа, PWA-мета-теги, `<script type="importmap">` для `@mediapipe/tasks-vision`, Mobile-First каркас (включая `#screen-ideas`).
 - `manifest.webmanifest` — Web App Manifest с относительными `./` путями, режимом `standalone` и иконками.
 - `sw.js` — Service Worker с версионируемым кэшем (`posematch-shell-v2`, `posematch-cdn-v1`), `Network-First` для приложения и `Cache-First` для MediaPipe CDN.
 - `icons/icon.svg` — векторная иконка и favicon PoseMatch.
@@ -22,7 +22,7 @@
 - `styles/tokens.css` — CSS-переменные, `@property --coat-*`, 3 палитры `data-coating` (`sakura`, `opal`, `mint`), радиусы, шрифты и safe-area.
 - `styles/glass.css` — примитивы Clear Glass, Lens Coating Liquid Glass (`.opal::before`), `.btn-pearl` и фоновое свечение `.ambient-bg`.
 - `styles/controls.css` — общие контролы (жидкие тумблеры `.switch`, скользящие сегменты `.seg-track`, ползунок порога `.set-range-*` и нижний системный тост `.app-toast`).
-- `styles/tabBar.css` — стили плавающего концентрического таб-бара, скользящей капсулы и слота Пози (`.is-armed`).
+- `styles/tabBar.css` — стили плавающего 5-слотового концентрического таб-бара (`Позы`, `Идеи`, `Камера/Pozy`, `Галерея`, `Настройки`), скользящей капсулы и слота Пози (`.is-armed`).
 - `styles/squircle.css` — стили сквиркла Pozy (`lg/sm/tab/mini`), оптических искр, дыхания во сне, волны и `prefers-reduced-motion`.
 - `styles/layout.css` — Mobile-First каркас (`.app-shell`, `.screen`, `.topbar`, `.app-notice*`, `#calib-canvas`, `.shutter-flash`, `[hidden]`, 190 строк).
 - `styles/poses.css` — стили экрана «Позы»: шапка, фильтры, служебная строка и пустые состояния со сквирклом.
@@ -43,7 +43,12 @@
 - `styles/sheet.css` — стили единого контроллера нижних шторок (`BottomSheet`: приватность, язык интерфейса, импорт поз и будущие шторки).
 - `styles/mistLoader.css` — стили Deep Evening Ambient Mist Loader (3 GPU-слоя тумана, `.mist-pill`, `.mist-pill-sheen`, `.mist-dot-ring`, `prefers-reduced-motion`, 0 `#34D399`).
 - `src/main.js` — инициализация состояния, сервисов, роутера с паузой/запуском камеры и контроллера.
-- `src/core/types.js` — централизованные JSDoc `@typedef` контракты из `SPEC.md`.
+- `src/core/types.js` — централизованные JSDoc `@typedef` контракты из `SPEC.md` (`ScreenId` включает `"ideas"`, `AppState.myPacks`).
+- `src/core/ideasTypes.js` — DOM-free JSDoc-контракты раздела «Идеи» (`IdeaFilter`, `IdeaShelfId`, `IdeaPack`, `UserPack`, `FindPoseByIdSources`).
+- `src/core/ideaPacksCatalogA.js` — DOM-free спецификации первых 6 подборок `IDEA_PACKS` (локальные фото `./assets/images/pose-*.jpg`).
+- `src/core/ideaPacksCatalogB.js` — DOM-free спецификации подборок 7–12 `IDEA_PACKS` (локальные фото `./assets/images/pose-*.jpg`).
+- `src/core/ideaPacksData.js` — сборка 12 подборок `IDEA_PACKS` с синхронным `poseCount`, `IDEA_FILTERS` и `DEMO_REFERENCE_POSES`.
+- `src/core/myPacksLogic.js` — чистая DOM-free логика `pozy_my_packs_v1` (гидратация `source === "idea"`, защита от дублей, безопасный разбор JSON и валидация поз).
 - `src/core/constants.js` — константы MediaPipe, суставов, костей, порогов и таймингов.
 - `src/core/aspectCropLogic.js` — чистый DOM-free расчёт центрального кропа видеокадра (`4:3`, `16:9`, `1:1`, `full`, `3:4`, `9:16`) с сохранением HD-разрешения.
 - `src/core/anatomyValidator.js` — чистый DOM-free анатомический валидатор скелета MediaPipe (пропорции костей, углы, подавление «призрачных» конечностей, L/R перебросы, телепортация и защита от залипания).
@@ -62,7 +67,7 @@
 - `src/core/pose3dAnalyzer.js` — чистый DOM-free 3D-анализатор по `poseWorldLandmarks` (разворот плеч/бёдер, вынос локтей/коленей по глубине, детекция сутулости) и детектор `Back-View` с гистерезисом и `mirrorWorldLandmarks` (344 строки).
 - `src/core/poseEvaluator.js` — оценка совпадения позы по углам сегментов и генерация подсказок из словаря 24 подсказок с `hintId` и `amberZone`.
 - `src/core/poseAlignment.js` — расчет целевого скелета на экране (режим «К телу» и сглаживание).
-- `src/core/poseCatalogLogic.js` — чистая логика каталога «Позы»: фильтрация, серии, очередь (`poseQueue`/`poseQueueIndex`), автоименование `Моя поза N`, валидация и удаление.
+- `src/core/poseCatalogLogic.js` — чистая логика каталога «Позы», фильтрация, серии, очередь, автоименование `Моя поза N` и единый поиск `findPoseById`.
 - `src/core/poseTransferLogic.js` — чистая логика Экспорта/Импорта коллекции поз (`"Pozy"`/`"PoseMatch"`, сохранение `photoUrl`/`photoPosition`, `framing`, `favorite`, `bg`).
 - `src/core/poseQrCodec.js` — чистый DOM-free бинарный кодек `QR-поза` (`v1.<base64url>` поверх `Uint8Array`, 33 точки без фото, валидация и URL-хелперы).
 - `src/core/diagnosticsLogic.js` — чистая DOM-free логика кольцевого буфера последних 5 ошибок и форматирования диагностического отчёта.
@@ -92,7 +97,9 @@
 - `src/services/speechUtteranceRunner.js` — низкоуровневый раннер `SpeechSynthesisUtterance`: приоритет `ru-RU`, однократный `voiceschanged`, GC-guard `activeUtterance` и watchdog 1500 мс (148 строк).
 - `src/services/webAudioService.js` — Web Audio синтез: «Парктроник», щелчок затвора, тик отсчета и мягкий двухтоновый fallback-сигнал.
 - `src/services/storageService.js` — чтение/запись пользовательских калибровок и настроек в `localStorage`.
-- `src/state/store.js` — реактивный Store состояния `AppState` и экшены переходов.
+- `src/services/myPacksService.js` — безопасное чтение/запись `pozy_my_packs_v1` в `localStorage` с гидратацией идей и обработкой `QuotaExceededError`.
+- `src/state/store.js` — реактивный Store состояния `AppState`, экшены переходов и `findPoseByIdInState`.
+- `src/state/myPacksActions.js` — фабрика экшенов `myPacks` (`addIdeaPack`, `addCustomUserPack`, `removeUserPack`).
 - `src/state/calibrationActions.js` — фабрика экшенов черновика и сохранённых калибровок (`openCalibrationDraft`, `cancelCalibrationDraft`, `commitCalibrationDraft`, `deleteSavedCalibration`, `renameSavedCalibration`).
 - `src/state/poseCatalogActions.js` — фабрика экшенов каталога «Позы», избранного, серий, очереди и переименования/удаления пользовательских поз.
 - `src/state/shotActions.js` — фабрика экшенов галереи и отснятых кадров сессии (`addCapturedShot`, `selectShot`, `deleteShot`, `clearShots`, `setShowSkeletonOverlay`).
@@ -101,7 +108,7 @@
 - `src/ui/opalGlint.js` — живой угол блика `--opal-angle` (`pointermove` + `DeviceOrientationEvent` + плавный дрейф с учётом `prefers-reduced-motion`).
 - `src/ui/squircleSvg.js` — генерация SVG-сцены сквиркла Pozy (опаловая рамка, глаза и оптические искры).
 - `src/ui/squircleMascot.js` — нативный компонент сквиркла Pozy (5 выражений, моргание, микро-эмоции, сон и пробуждение).
-- `src/ui/floatingTabBar.js` — плавающий таб-бар со скользящей капсулой и кнопкой-сквирклом Pozy (Позы, Камера, Галерея, Настройки).
+- `src/ui/floatingTabBar.js` — 5-слотовый плавающий таб-бар со скользящей капсулой, sparkle-иконкой «Идей» и кнопкой-сквирклом Pozy (Позы, Идеи, Камера, Галерея, Настройки).
 - `src/ui/poseRefMedia.js` — живая фото-карточка `PoseRefMedia` с `object-position`, вуалью `.pose-photo-scrim` и бесшовным fallback на SVG-силуэт.
 - `src/ui/posesSheetViews.js` — шторки экрана «Позы» (`uploadPhoto` и `poseOptions` `⋮` для пресетов и своих поз), регистрируемые через `BottomSheet.registerView`.
 - `src/ui/poseQrSheetView.js` — шторка «QR-поза» (`poseQr` с SVG-QR и копированием ссылки), общий `buildPoseSheetHead` и хелпер стартового импорта `handleStartupQrPoseImport`.
@@ -122,6 +129,7 @@
 - `src/ui/cameraOverlayGestures.js` — контроллер pointer-жестов вкладки `Вид → Подгонка` (1-finger drag с `computeDragOffsetBounds`, 2-finger pinch-to-zoom, re-clamp и подсказка `Тяни кадр`).
 - `src/ui/presetRenderer.js` — генерация PNG Data URL превью для встроенных пресетов.
 - `src/ui/screens/posesScreen.js` — Экран 1 («Позы»): шапка, фильтры, `♡`, сборщик серий и жизненный цикл сквиркла.
+- `src/ui/screens/ideasScreenStub.js` — временная заглушка экрана «Идеи» (`0.18a`) с числом подборок и очисткой маскота на `cleanup()`.
 - `src/ui/screens/posesViewHelpers.js` — Экран 1: рендер карточек с `PoseRefMedia`, пустых состояний со сквирклом и плашки серии.
 - `src/ui/screens/calibrationScreen.js` — Экран 2 v1.2: интерактивная калибровка суставов, капсула кадрирования, лупа `112px`, Undo/Отразить/Сброс и сохранение.
 - `src/ui/screens/calibrationDomBuilder.js` — программная сборка DOM Экрана 2 в чистый контейнер `#screen-calibration`.
@@ -184,6 +192,7 @@
 - `tests/voiceHintsCatalog.test.js` — юнит- и интеграционные тесты DOM-free каталога `voiceHintsCatalog.js` (37+3 ключа, реэкспорт, `resolveVoiceHintText`, `speakRussianHint` по `hintId` и `PRECACHE_URLS`, 110 строк).
 - `tests/pose3dAnalyzer.test.js` — юнит-тесты `pose3dAnalyzer.js`: DOM-free чистота, разворот плеч/бёдер по Z, глубина локтей/коленей по `framing`, сутулость с/без `refWorldLandmarks`, `Back-View` с гистерезисом и инвариантностью к зеркалу/камере, перемаппинг команд и приоритеты 2D > 3D > almost (342 строки).
 - `tests/pose3dIntegration.test.js` — интеграционные тесты AI-02 + `Back-View`: сохранение `worldLandmarks` без `[0..1]` clamp в `storageService`, `cameraFrameProcessor` HUD + сброс гистерезиса и `PRECACHE_URLS` (176 строк).
+- `tests/ideasLayerFeature.test.js` — юнит- и интеграционные тесты `0.18a` (`ideaPacksData`, `myPacks` с гидратацией/дублями/битым JSON/`QuotaExceededError`, 5-уровневый `findPoseById`, `ideasScreenStub` и отсутствие `#34D399`).
 
 ## Ключевые архитектурные решения (ADR)
 

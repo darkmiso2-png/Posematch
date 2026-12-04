@@ -2,6 +2,7 @@ import {
   createDefaultOverlayTransform,
   normalizeOverlayTransform
 } from "../core/overlayTransformLogic.js";
+import { findPoseById } from "../core/poseCatalogLogic.js";
 import { parseImportedPosesJson } from "../core/poseTransferLogic.js";
 import { mergeSettingsPatch } from "../core/settingsLogic.js";
 import {
@@ -10,6 +11,7 @@ import {
   saveSettings
 } from "../services/storageService.js";
 import { createCalibrationActions } from "./calibrationActions.js";
+import { createMyPacksActions } from "./myPacksActions.js";
 import { createPoseCatalogActions } from "./poseCatalogActions.js";
 import { createShotActions } from "./shotActions.js";
 import { cloneReference, createInitialState, mergeImportedPoses } from "./storeHelpers.js";
@@ -180,3 +182,22 @@ export const {
   deleteCustomPose,
   importSharedPose
 } = createPoseCatalogActions(state, notify);
+
+export const { addIdeaPack, addCustomUserPack, removeUserPack } = createMyPacksActions(
+  state,
+  notify
+);
+
+/**
+ * Поиск позы по ID в текущем состоянии AppState (`poses → myPacks → IDEA_PACKS → draft → DEMO_REFERENCE_POSES`).
+ * @param {string | null | undefined} id
+ * @returns {import("../core/types.js").PoseReference | null}
+ */
+export function findPoseByIdInState(id) {
+  return findPoseById(id, {
+    savedCalibrations: state.savedCalibrations,
+    presets: state.presets,
+    myPacks: state.myPacks,
+    customPhotoPose: state.draftCalibration
+  });
+}

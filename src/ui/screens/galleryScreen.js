@@ -268,7 +268,12 @@ export function createGalleryScreen(root, options = {}) {
     dom.emptyBox.hidden = true;
     dom.btnDelete.disabled = deletingId !== null;
 
-    const nextView = resolveGalleryShotView(currentShot, state.presets, state.savedCalibrations);
+    const nextView = resolveGalleryShotView(
+      currentShot,
+      state.presets,
+      state.savedCalibrations,
+      state.myPacks
+    );
     const shotChanged = lastShotId !== null && lastShotId !== currentShot.id;
     lastShotId = currentShot.id;
     currentView = nextView;

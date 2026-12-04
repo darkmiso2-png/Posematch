@@ -1,4 +1,5 @@
 import { AUTO_SHUTTER_HOLD_MS, POSE_RECORD_SECONDS, SHUTTER_COOLDOWN_MS } from "./constants.js";
+import { findPoseById } from "./poseCatalogLogic.js";
 import { clamp } from "./poseMath.js";
 
 /**
@@ -43,14 +44,13 @@ import { clamp } from "./poseMath.js";
  * @param {import("./types.js").PoseReference[]} presets
  * @param {import("./types.js").PoseReference[]} savedCalibrations
  * @param {string | null} lastActiveId
+ * @param {readonly import("./ideasTypes.js").UserPack[]} [myPacks]
  * @returns {import("./types.js").PoseReference | null}
  */
-export function resolveInitialReference(presets, savedCalibrations, lastActiveId) {
+export function resolveInitialReference(presets, savedCalibrations, lastActiveId, myPacks = []) {
   if (lastActiveId) {
-    const savedMatch = savedCalibrations.find((item) => item.id === lastActiveId);
-    if (savedMatch) return savedMatch;
-    const presetMatch = presets.find((item) => item.id === lastActiveId);
-    if (presetMatch) return presetMatch;
+    const matched = findPoseById(lastActiveId, { savedCalibrations, presets, myPacks });
+    if (matched) return matched;
   }
   return presets[0] || savedCalibrations[0] || null;
 }

@@ -190,7 +190,7 @@
 .tab-bar {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 64px minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 64px minmax(0, 1fr) minmax(0, 1fr);
   align-items: center;
   gap: 4px;
   padding: var(--p-tab); /* 5px */
@@ -198,7 +198,7 @@
   overflow: visible;
 }
 ```
-*Использование:* нижняя навигация (`Позы`, центральный слот сквиркла `Pozy` / Камера `52×52px` с вылетом `margin-top: -20px` и состоянием `.is-armed`, `Галерея`, `Настройки`) на слое `z-index: 40` над затемняющей подложкой `.tab-bottom-scrim` (`z-index: 32`).
+*Использование:* 5-слотовая нижняя навигация (`Позы`, `Идеи` со sparkle-иконкой на `--coat-*` без `#34D399`, центральный слот сквиркла `Pozy` / Камера `52×52px` с вылетом `margin-top: -20px` и состоянием `.is-armed`, `Галерея`, `Настройки`) на слое `z-index: 40` над затемняющей подложкой `.tab-bottom-scrim` (`z-index: 32`).
 
 ### Компонент 4: Deep Evening Ambient Mist Loader (`.deep-mist-overlay` и `.mist-pill` — `styles/mistLoader.css`)
 - **3 GPU-слоя тумана (`.deep-mist-blob--1..3`):** радиальные градиенты на `--coat-c1..c4`, анимируются строго через `transform` и `opacity` (`animation-play-state: paused` в скрытом состоянии).

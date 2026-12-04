@@ -3,6 +3,7 @@ import { Haptics } from "../services/hapticsService.js";
 import { createSquircleMascot } from "./squircleMascot.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
+const TAB_SCREENS = new Set(["hub", "ideas", "gallery", "settings"]);
 
 /** @param {string} kind */
 function createTabIcon(kind) {
@@ -23,19 +24,26 @@ function createTabIcon(kind) {
           { tag: "circle", cx: "12", cy: "5.2", r: "2.2" },
           { tag: "path", d: "M7 10.5 L12 8.8 L17 10.5 M12 8.8 V15.2 M9 20.5 L12 15.2 L15 20.5" }
         ]
-      : kind === "gallery"
+      : kind === "sparkle"
         ? [
-            { tag: "rect", x: "3.5", y: "4.5", width: "17", height: "15", rx: "3.5" },
-            { tag: "circle", cx: "9", cy: "10", r: "1.6" },
-            { tag: "path", d: "M5 17.5 L10 13 L13.5 16 L16.2 13.8 L19.5 17.5" }
-          ]
-        : [
-            { tag: "circle", cx: "12", cy: "12", r: "3" },
             {
               tag: "path",
-              d: "M12 3.5V5.5M12 18.5V20.5M4.6 7.8L6.3 8.8M17.7 15.2L19.4 16.2M4.6 16.2L6.3 15.2M17.7 8.8L19.4 7.8"
+              d: "M12 2.8 C12.55 8.1 15.9 11.45 21.2 12 C15.9 12.55 12.55 15.9 12 21.2 C11.45 15.9 8.1 12.55 2.8 12 C8.1 11.45 11.45 8.1 12 2.8 Z"
             }
-          ];
+          ]
+        : kind === "gallery"
+          ? [
+              { tag: "rect", x: "3.5", y: "4.5", width: "17", height: "15", rx: "3.5" },
+              { tag: "circle", cx: "9", cy: "10", r: "1.6" },
+              { tag: "path", d: "M5 17.5 L10 13 L13.5 16 L16.2 13.8 L19.5 17.5" }
+            ]
+          : [
+              { tag: "circle", cx: "12", cy: "12", r: "3" },
+              {
+                tag: "path",
+                d: "M12 3.5V5.5M12 18.5V20.5M4.6 7.8L6.3 8.8M17.7 15.2L19.4 16.2M4.6 16.2L6.3 15.2M17.7 8.8L19.4 7.8"
+              }
+            ];
 
   for (const spec of paths) {
     const node = document.createElementNS(SVG_NS, spec.tag);
@@ -56,8 +64,8 @@ function createTabIcon(kind) {
  */
 
 /**
- * Плавающий концентрический таб-бар со скользящей капсулой и сквирклом Pozy.
- * В v1.2 содержит только реальные разделы: Позы, Камера (Pozy), Галерея, Настройки.
+ * Плавающий 5-слотовый концентрический таб-бар со скользящей капсулой и сквирклом Pozy:
+ * Позы, Идеи, Камера (Pozy), Галерея, Настройки.
  * @param {FloatingTabBarOptions} options
  */
 export function createFloatingTabBar(options) {
@@ -75,6 +83,8 @@ export function createFloatingTabBar(options) {
   let glanceTimerId = null;
   /** @type {number | null} */
   let launchTimerId = null;
+  /** @type {number | null} */
+  let pillRafId = null;
 
   const nav = document.createElement("nav");
   nav.className = "tab-bar glass glass--strong opal";
@@ -160,7 +170,15 @@ export function createFloatingTabBar(options) {
   /** @param {string} tabId */
   function triggerGlance(tabId) {
     const shift =
-      tabId === "hub" ? -1.85 : tabId === "gallery" ? 1.35 : tabId === "settings" ? 1.85 : 0;
+      tabId === "hub"
+        ? -1.85
+        : tabId === "ideas"
+          ? -1.35
+          : tabId === "gallery"
+            ? 1.35
+            : tabId === "settings"
+              ? 1.85
+              : 0;
     if (!shift) return;
     const now = Date.now();
     if (now - lastGlanceAt < 1500) return;
@@ -175,9 +193,7 @@ export function createFloatingTabBar(options) {
 
   function updatePill() {
     const activeBtn = tabBtns[currentScreen];
-    const isTabScreen =
-      currentScreen === "hub" || currentScreen === "gallery" || currentScreen === "settings";
-    if (!activeBtn || !isTabScreen) {
+    if (!activeBtn || !TAB_SCREENS.has(currentScreen)) {
       pill.classList.remove("is-visible");
       return;
     }
@@ -202,6 +218,7 @@ export function createFloatingTabBar(options) {
   }
 
   const posesBtn = makeTabBtn("hub", "pose", "Позы", () => handleTabClick("hub"));
+  const ideasBtn = makeTabBtn("ideas", "sparkle", "Идеи", () => handleTabClick("ideas"));
   const galleryBtn = makeTabBtn("gallery", "gallery", "Галерея", () => handleTabClick("gallery"));
   const settingsBtn = makeTabBtn("settings", "settings", "Настройки", () => {
     if (onOpenSettings) {
@@ -239,7 +256,7 @@ export function createFloatingTabBar(options) {
     }, 185);
   });
 
-  nav.append(posesBtn, camSlot, galleryBtn, settingsBtn);
+  nav.append(posesBtn, ideasBtn, camSlot, galleryBtn, settingsBtn);
   container.replaceChildren(nav);
 
   /** @type {ResizeObserver | null} */
@@ -252,8 +269,7 @@ export function createFloatingTabBar(options) {
   /** @param {import("../core/types.js").AppState} state */
   function render(state) {
     currentScreen = state.currentScreen;
-    const visible =
-      currentScreen === "hub" || currentScreen === "gallery" || currentScreen === "settings";
+    const visible = TAB_SCREENS.has(currentScreen);
     container.classList.toggle("is-hidden", !visible);
     scrimEl?.classList.toggle("is-visible", visible);
 
@@ -279,9 +295,19 @@ export function createFloatingTabBar(options) {
     });
     if (visible) {
       scheduleSleepTimer();
-      window.requestAnimationFrame(updatePill);
+      updatePill();
+      if (pillRafId !== null) window.cancelAnimationFrame?.(pillRafId);
+      pillRafId = window.requestAnimationFrame(() => {
+        pillRafId = null;
+        updatePill();
+      });
     } else {
       clearSleepTimer();
+      if (pillRafId !== null) {
+        window.cancelAnimationFrame?.(pillRafId);
+        pillRafId = null;
+      }
+      updatePill();
     }
   }
 
@@ -295,6 +321,10 @@ export function createFloatingTabBar(options) {
       clearSleepTimer();
       if (glanceTimerId !== null) window.clearTimeout(glanceTimerId);
       if (launchTimerId !== null) window.clearTimeout(launchTimerId);
+      if (pillRafId !== null) {
+        window.cancelAnimationFrame?.(pillRafId);
+        pillRafId = null;
+      }
       ro?.disconnect();
       pozy.destroy();
     }

@@ -58,12 +58,20 @@ export const PRECACHE_URLS = [
   "./assets/images/pose-in-motion.jpg",
   "./assets/images/pose-closeup-portrait.jpg",
   "./src/core/anatomyValidator.js",
+  "./src/core/ideaPacksCatalogA.js",
+  "./src/core/ideaPacksCatalogB.js",
+  "./src/core/ideaPacksData.js",
+  "./src/core/ideasTypes.js",
   "./src/core/mistLoaderLogic.js",
+  "./src/core/myPacksLogic.js",
   "./src/core/pose3dAnalyzer.js",
   "./src/core/voiceHintsCatalog.js",
   "./src/services/mistLoaderAudio.js",
+  "./src/services/myPacksService.js",
   "./src/services/speechUtteranceRunner.js",
-  "./src/ui/mistLoader.js"
+  "./src/state/myPacksActions.js",
+  "./src/ui/mistLoader.js",
+  "./src/ui/screens/ideasScreenStub.js"
 ];
 
 /**

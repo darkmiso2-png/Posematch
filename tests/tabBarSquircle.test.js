@@ -123,7 +123,7 @@ describe("opalGlint & squircleMascot & floatingTabBar", () => {
     mascot.destroy();
   });
 
-  it("таб-бар содержит Позы/Камеру/Галерею/Настройки без Идей, поддерживает is-armed и сон", () => {
+  it("таб-бар содержит 5 слотов (Позы, Идеи, Камера/Pozy, Галерея, Настройки), sparkle-иконку и пилюлю без #34D399", () => {
     vi.useFakeTimers();
     const { makeEl } = installMinimalDom();
     const container = makeEl("div");
@@ -140,18 +140,47 @@ describe("opalGlint & squircleMascot & floatingTabBar", () => {
     const labels = nav.children
       .filter((c) => c.dataset?.tab)
       .map((c) => c.children.find((x) => x.tagName === "SPAN")?.textContent);
-    expect(labels).toEqual(["Позы", "Галерея", "Настройки"]);
+    expect(labels).toEqual(["Позы", "Идеи", "Галерея", "Настройки"]);
+    expect(nav.children[3].className).toContain("tab-cam-slot");
+
+    const ideasBtn = nav.children[2];
+    expect(ideasBtn.dataset.tab).toBe("ideas");
+    const ideasSvg = ideasBtn.children[0];
+    expect(ideasSvg.children[0].getAttribute("d")).toContain("M12 2.8");
 
     const state = createInitialState();
     state.currentScreen = "hub";
     tabBar.render(state);
     expect(container.classList.contains("is-hidden")).toBe(false);
-    const camSlot = nav.children[2];
+    const camSlot = nav.children[3];
     expect(camSlot.classList.contains("is-armed")).toBe(true);
+
+    const pill = nav.children[0];
+    for (const [idx, tabScreen] of /** @type {const} */ ([
+      [1, "hub"],
+      [4, "gallery"],
+      [5, "settings"],
+      [2, "ideas"]
+    ])) {
+      nav.children[idx].offsetLeft = idx * 64;
+      nav.children[idx].offsetWidth = 60;
+      state.currentScreen = tabScreen;
+      tabBar.render(state);
+      expect(pill.classList.contains("is-visible")).toBe(true);
+      expect(pill.style.width).toBe("56px");
+      expect(pill.style.transform).toBe(`translate3d(${idx * 64 + 2}px, 0, 0)`);
+      expect(nav.children[idx].classList.contains("is-active")).toBe(true);
+    }
+
+    ideasBtn.click();
+    expect(onNavigate).not.toHaveBeenCalled();
+    nav.children[1].click();
+    expect(onNavigate).toHaveBeenCalledWith("hub");
 
     state.currentScreen = "camera";
     tabBar.render(state);
     expect(container.classList.contains("is-hidden")).toBe(true);
+    expect(pill.classList.contains("is-visible")).toBe(false);
 
     tabBar.triggerSleepForTest();
     tabBar.destroy();
