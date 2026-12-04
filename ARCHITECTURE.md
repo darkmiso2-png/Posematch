@@ -58,7 +58,9 @@
 - `src/core/constants.js` — константы MediaPipe, суставов, костей, порогов и таймингов.
 - `src/core/aspectCropLogic.js` — чистый DOM-free расчёт центрального кропа видеокадра (`4:3`, `16:9`, `1:1`, `full`, `3:4`, `9:16`) с сохранением HD-разрешения.
 - `src/core/anatomyValidator.js` — чистый DOM-free анатомический валидатор скелета MediaPipe (пропорции костей, углы, подавление «призрачных» конечностей, L/R перебросы, телепортация и защита от залипания).
-- `src/core/cameraFramePipeline.js` — чистый DOM-free конвейер обработки кадра камеры (`selectValidatedPose`, `evaluateFrame` для `free`/`waiting`/`detected`, сброс лока/валидатора/3D и `buildCapturedShotRecord`).
+- `src/core/engineTypes.js` — DOM-free JSDoc-контракты авто-ядра (`VisibilityZone`, `VisibilityMaskOptions`, `VisibilityMask`), вынесены из `types.js` (345/350).
+- `src/core/visibilityMasking.js` — чистое DOM-free авто-ядро Visibility Masking (`isLandmarkVisibleInFrame`, `computeVisibilityMask`): активные суставы/сегменты эталона по `visibility`, выходу `x, y` за `[0..1]` и `framing`, зона `full`/`waist`/`closeup`/`partial`/`none` и равные перенормированные веса.
+- `src/core/cameraFramePipeline.js` — чистый DOM-free конвейер обработки кадра камеры (`selectValidatedPose`, `evaluateFrame` для `free`/`waiting`/`detected`, сброс лока/валидатора/3D и `buildCapturedShotRecord`). С `0.11` строит `VisibilityMask` из `refLms` и передаёт `effectiveFraming` в оценку, 3D-анализ и подсказки.
 - `src/core/calibrationLogic.js` — чистая DOM-free логика калибровки (296 строк): координаты с защитой от `NaN`/`Infinity`, расчёт размеров холста, hit-test, иммутабельный `moveJoint`, видимость, L/R зеркало, валидация скелета и жесты.
 - `src/core/calibrationLoupeLogic.js` — чистая DOM-free логика Калибровки v1.2: опции капсулы кадрирования (`Полный`/`По пояс`/`Портрет`), умное позиционирование лупы `112px` у краёв и Undo-стек.
 - `src/core/cameraHudLogic.js` — чистая логика Экрана 3: автозатвор 800 ms, SVG-кольцо, отсчет 3-2-1, классификатор ошибок камеры, определение направления по deviceId/label и стартовый эталон.
@@ -69,10 +71,10 @@
 - `src/core/galleryV2Logic.js` — чистая DOM-free логика Галереи v1.2: пороги точности (`lock`/`hint`/`neutral`), статусы кадров (`free`/`deleted`/`unrecognized`/`detected`), «Лучший дубль», цикл сравнения `off → pip → split → off` и автосброс оверлеев.
 - `src/core/overlayTransformLogic.js` — чистая DOM-free математика подгонки оверлея (`0.6a`): `computeDragOffsetBounds`, `clampScalePct`, XOR-зеркало `flipX`, анатомический L/R swap, компенсация знака `offsetX` для `#overlay-canvas` и единая CSS-строка фото-слоя.
 - `src/core/poseMath.js` — чистая математика углов, координат, отзеркаливания, обратного маппинга padded-холста и базовых скелетов.
-- `src/core/poseHints.js` — фильтрация подсказок по `framing` (6 приоритетов), перемаппинг `Back-View`, интеграция 3D-анализа, 4 состояния трекинга, янтарные зоны и реэкспорт `POSE_HINT_DICTIONARY` (168 строк).
+- `src/core/poseHints.js` — фильтрация подсказок по `framing` (6 приоритетов), перемаппинг `Back-View`, интеграция 3D-анализа, 4 состояния трекинга, янтарные зоны и реэкспорт `POSE_HINT_DICTIONARY` (168 строк). С `0.11`: `isHintAllowedForMask` и опциональный `visibilityMask` в `selectTopPriorityHint`/`apply3dAnalysisToEvaluation` (подсказки и штраф 3D по замаскированным частям тела отбрасываются).
 - `src/core/voiceHintsCatalog.js` — чистый DOM-free каталог текстовых и голосовых подсказок (37 ключей `POSE_HINT_DICTIONARY` на «ты», включая 13 3D-подсказок + 3 ключа таймера `t3`/`t2`/`t1`, 153 строки).
 - `src/core/pose3dAnalyzer.js` — чистый DOM-free 3D-анализатор по `poseWorldLandmarks` (разворот плеч/бёдер, вынос локтей/коленей по глубине, детекция сутулости) и детектор `Back-View` с гистерезисом и `mirrorWorldLandmarks` (344 строки).
-- `src/core/poseEvaluator.js` — оценка совпадения позы по углам сегментов и генерация подсказок из словаря 24 подсказок с `hintId` и `amberZone`.
+- `src/core/poseEvaluator.js` — оценка совпадения позы по углам сегментов и генерация подсказок из словаря 24 подсказок с `hintId` и `amberZone`. С `0.11` итог — взвешенная перенормировка только по активным сегментам `VisibilityMask` (7-й опциональный параметр) с безопасным fallback без `NaN`.
 - `src/core/poseAlignment.js` — расчет целевого скелета на экране (режим «К телу» и сглаживание).
 - `src/core/poseCatalogLogic.js` — чистая логика каталога «Позы», фильтрация, серии, очередь, автоименование `Моя поза N` и единый поиск `findPoseById`.
 - `src/core/poseTransferLogic.js` — чистая логика Экспорта/Импорта коллекции поз (`"Pozy"`/`"PoseMatch"`, сохранение `photoUrl`/`photoPosition`, `framing`, `favorite`, `bg`).
@@ -84,7 +86,7 @@
 - `src/core/subjectLock.js` — чистый DOM-free модуль фиксации и удержания основного субъекта в кадре (IoU, центроид/масштаб торса, EMA-сглаживание, grace period 1000 мс и защита `closeup`).
 - `src/core/presetData.js` — данные и позы встроенных пресетов с категориями фильтрации.
 - `src/core/mistLoaderLogic.js` — чистая DOM-free логика, тайминги, хореография глаз и копирайт Deep Evening Ambient Mist Loader.
-- `src/core/pwaLogic.js` — чистая логика PWA (`posematch-shell-v2`, `PRECACHE_URLS` включая `cameraFramePipeline.js` и `cameraShotCapture.js`, классификация запросов SW, фильтрация устаревших кэшей и проверка условий регистрации, 178 строк).
+- `src/core/pwaLogic.js` — чистая логика PWA (`posematch-shell-v2`, `PRECACHE_URLS` включая `cameraFramePipeline.js` и `cameraShotCapture.js`, классификация запросов SW, фильтрация устаревших кэшей и проверка условий регистрации, 178 строк). `PRECACHE_URLS` включает `engineTypes.js` и `visibilityMasking.js`.
 - `src/services/clipboardService.js` — безопасное копирование текста в буфер обмена (`navigator.clipboard` + fallback на `textarea`).
 - `src/services/diagnosticsService.js` — подписка на глобальные ошибки `window`, сбор снимка диагностики (WebGL, камера, SW, ошибки) и сброс кэша Service Worker.
 - `src/services/cutoutCacheService.js` — генерация PNG/WebP `Blob` вырезок (`<= 960px`), дедупликация `inFlight`, двухуровневый кэш (Memory LRU `ObjectURL` + IndexedDB) и инвалидация.
@@ -209,6 +211,7 @@
 - `tests/ideasScreenFeature.test.js` — юнит- и DOM-тесты `0.18b` (`ideasScreenLogic`, `IdeasScreen`: фильтры, `IntersectionObserver` батчи по 4 + fallback, `activeShelf`, повторный тап вкладки «Идеи» и `cleanup()`).
 - `tests/ideasSheetsMyPacks.test.js` — DOM-тесты `0.18b` для шторок `ideaPack`/`userPack` (`+ К себе в Позы` / `Уже в Позах` / квота / `startPoseQueue`) и полки «Мои подборки» на экране «Позы».
 - `tests/cameraFramePipeline.test.js` — юнит-тесты DOM-free конвейера `cameraFramePipeline.js` (`free`/`waiting`/`detected`, сброс лока, сборка `CapturedShot`) и `PRECACHE_URLS`.
+- `tests/visibilityMasking.test.js` — юнит- и интеграционные тесты задачи `0.11` (портрет/по пояс/частичная видимость/полный рост/вырожденные входы, зеркалирование эталона, фильтр 3D-подсказок AI-02, `cameraFramePipeline` при `mirrorCamera` и `PRECACHE_URLS`).
 
 ## Ключевые архитектурные решения (ADR)
 

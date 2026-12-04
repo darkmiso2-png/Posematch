@@ -35,16 +35,37 @@ function isHintAllowedForFraming(id, framing = "full") {
 }
 
 /**
+ * Допустима ли подсказка с учётом крупности плана и маски видимости эталона:
+ * подсказки по замаскированным (невидимым) частям тела не выдаются.
+ * @param {import("./types.js").PoseHintId} id
+ * @param {import("./types.js").PoseFraming} [framing]
+ * @param {import("./engineTypes.js").VisibilityMask | null} [visibilityMask]
+ * @returns {boolean}
+ */
+export function isHintAllowedForMask(id, framing = "full", visibilityMask = null) {
+  const entry = POSE_HINT_DICTIONARY[id];
+  if (!entry) return false;
+  const effFraming = visibilityMask ? visibilityMask.effectiveFraming : framing;
+  if (!isHintAllowedForFraming(id, effFraming)) return false;
+  if (!visibilityMask || !entry.amberZone) return true;
+  const zoneSegs = AMBER_ZONE_SEGMENTS[entry.amberZone];
+  return (
+    Array.isArray(zoneSegs) && zoneSegs.some((segId) => visibilityMask.activeSegments.has(segId))
+  );
+}
+
+/**
  * Выбирает одну подсказку с наивысшим приоритетом (1 -> 6) с учётом крупности плана.
  * @param {readonly import("./types.js").PoseHintId[]} candidates
  * @param {import("./types.js").PoseFraming} [framing]
+ * @param {import("./engineTypes.js").VisibilityMask | null} [visibilityMask]
  * @returns {import("./types.js").PoseHintEntry | null}
  */
-export function selectTopPriorityHint(candidates, framing = "full") {
+export function selectTopPriorityHint(candidates, framing = "full", visibilityMask = null) {
   /** @type {import("./types.js").PoseHintEntry | null} */
   let best = null;
   for (const id of candidates) {
-    if (!isHintAllowedForFraming(id, framing)) continue;
+    if (!isHintAllowedForMask(id, framing, visibilityMask)) continue;
     const entry = POSE_HINT_DICTIONARY[id];
     if (!best || entry.priority < best.priority) {
       best = entry;
@@ -85,7 +106,7 @@ export function isAlmostMatch(score, threshold) {
 /** @type {Readonly<Record<import("./types.js").PoseHintZone, readonly string[]>>} */
 const AMBER_ZONE_SEGMENTS = {
   head: ["head_neck"],
-  shoulders: ["shoulder_line", "left_torso", "right_torso"],
+  shoulders: ["shoulder_line", "left_torso", "right_torso", "torso_spine"],
   leftArm: ["left_upper_arm", "left_forearm"],
   rightArm: ["right_upper_arm", "right_forearm"],
   leftLeg: ["left_thigh", "left_shin"],
@@ -124,15 +145,29 @@ export function remapHintIdForBackView(hintId, isBackView) {
  * @param {import("./types.js").Pose3dAnalysisResult | null | undefined} analysis3d
  * @param {import("./types.js").PoseFraming} [framing]
  * @param {number} [threshold]
+ * @param {import("./engineTypes.js").VisibilityMask | null} [visibilityMask]
  * @returns {import("./types.js").PoseEvaluation}
  */
-export function apply3dAnalysisToEvaluation(ev, analysis3d, framing = "full", threshold = 80) {
+export function apply3dAnalysisToEvaluation(
+  ev,
+  analysis3d,
+  framing = "full",
+  threshold = 80,
+  visibilityMask = null
+) {
   if (!ev || !analysis3d || (ev.totalScore === 0 && ev.hintId === "enter_frame")) {
     return ev;
   }
 
+  const effFraming = visibilityMask ? visibilityMask.effectiveFraming : framing;
+  const hint3d =
+    analysis3d.hintId && isHintAllowedForMask(analysis3d.hintId, effFraming, visibilityMask)
+      ? analysis3d.hintId
+      : null;
   const penalty =
-    analysis3d.hasRefWorldData && analysis3d.scorePenalty > 0 ? analysis3d.scorePenalty : 0;
+    hint3d && analysis3d.hasRefWorldData && analysis3d.scorePenalty > 0
+      ? analysis3d.scorePenalty
+      : 0;
   const totalScore =
     penalty > 0 && ev.totalScore >= LOW_MATCH_CUTOFF
       ? Math.max(LOW_MATCH_CUTOFF, Math.min(100, Math.round(ev.totalScore - penalty)))
@@ -152,11 +187,15 @@ export function apply3dAnalysisToEvaluation(ev, analysis3d, framing = "full", th
   const baseHintId =
     ev.hintId === "hold" ? "almost" : remapHintIdForBackView(ev.hintId, analysis3d.isBackView);
   /** @type {import("./types.js").PoseHintId[]} */
-  const candidates = analysis3d.hintId ? [baseHintId, analysis3d.hintId] : [baseHintId];
+  const candidates = hint3d ? [baseHintId, hint3d] : [baseHintId];
   const selected =
-    selectTopPriorityHint(candidates, framing) ||
-    POSE_HINT_DICTIONARY[baseHintId] ||
-    POSE_HINT_DICTIONARY.level_shoulders;
+    selectTopPriorityHint(candidates, effFraming, visibilityMask) ||
+    (isHintAllowedForMask(baseHintId, effFraming, visibilityMask)
+      ? POSE_HINT_DICTIONARY[baseHintId]
+      : null) ||
+    (isHintAllowedForMask("level_shoulders", effFraming, visibilityMask)
+      ? POSE_HINT_DICTIONARY.level_shoulders
+      : POSE_HINT_DICTIONARY.almost);
 
   return {
     ...ev,
