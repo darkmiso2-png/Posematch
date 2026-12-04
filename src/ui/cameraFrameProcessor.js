@@ -1,9 +1,11 @@
 import { createCameraFramePipeline } from "../core/cameraFramePipeline.js";
 import { VOICE_COOLDOWN_MS } from "../core/constants.js";
 import { createSmoothingState } from "../core/poseAlignment.js";
+import { unrotateVideoPoses } from "../core/videoPreRotateLogic.js";
 import { AudioFX } from "../services/audioFx.js";
 import { speakRussianHint } from "../services/audioVoiceService.js";
 import { detectPosesOnVideo, getWorldLandmarksForPose } from "../services/mediapipeService.js";
+import { createVideoPreRotateService } from "../services/videoPreRotateService.js";
 import { getState } from "../state/store.js";
 import { createCameraShotCapture } from "./cameraShotCapture.js";
 import { drawStageOverlay } from "./overlayRenderer.js";
@@ -13,12 +15,15 @@ import { drawStageOverlay } from "./overlayRenderer.js";
  * @param {ReturnType<import("./screens/cameraScreen.js").createCameraScreen>} cameraView
  * @param {{
  *   onAutoShutterTriggered?: (score: number, mirrorCamera: boolean) => void,
- *   isTimerRunning?: () => boolean
+ *   isTimerRunning?: () => boolean,
+ *   getFacingMode?: () => "user" | "environment" | "",
+ *   preRotateService?: import("../core/engineTypes.js").VideoPreRotateService
  * }} [options]
  */
 export function createCameraFrameProcessor(cameraView, options = {}) {
   const smoothing = createSmoothingState();
   const pipeline = createCameraFramePipeline();
+  const preRotator = options.preRotateService || createVideoPreRotateService();
   /** @type {import("../core/types.js").JointPoint[] | null} */
   let userLandmarks = null;
   /** @type {import("../core/types.js").JointPoint[] | null} */
@@ -47,6 +52,7 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
     userWorldLandmarks = null;
     lastVideoTime = -1;
     pipeline.resetDetection(resetLock);
+    if (resetLock) preRotator.reset();
     AudioFX.resetProximityGate();
     clearOverlay();
   }
@@ -58,6 +64,7 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
     lastScore = 0;
     smoothing.initialized = false;
     pipeline.resetAll();
+    preRotator.dispose();
     AudioFX.resetProximityGate();
   }
 
@@ -82,12 +89,23 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
     if (v.videoWidth > 0 && v.readyState >= 2 && v.currentTime !== lastVideoTime) {
       lastVideoTime = v.currentTime;
       lastTimestamp = Math.max(lastTimestamp + 1, Math.round(now));
-      const candidates = detectPosesOnVideo(v, lastTimestamp);
+      const prepared = preRotator.prepareFrame(v, {
+        facingMode: options.getFacingMode?.() || ""
+      });
+      const rawCandidates = detectPosesOnVideo(
+        /** @type {HTMLVideoElement} */ (prepared.source),
+        lastTimestamp
+      );
+      const { poses: candidates, resolveWorldLandmarks } = unrotateVideoPoses(
+        rawCandidates,
+        prepared.angleDeg,
+        getWorldLandmarksForPose
+      );
       const selected = pipeline.selectValidatedPose(
         candidates,
         lastTimestamp,
         videoAspect,
-        getWorldLandmarksForPose
+        resolveWorldLandmarks
       );
       userLandmarks = selected.userLandmarks;
       userWorldLandmarks = selected.userWorldLandmarks;
@@ -190,6 +208,7 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
     },
     getUserLandmarks: () => userLandmarks,
     getUserWorldLandmarks: () => userWorldLandmarks,
-    getLastScore: () => lastScore
+    getLastScore: () => lastScore,
+    dispose: () => preRotator.dispose()
   };
 }
