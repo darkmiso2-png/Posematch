@@ -23,6 +23,30 @@ let cutoutLandmarkerPromise = null;
 /** @type {Promise<Awaited<ReturnType<typeof FilesetResolver.forVisionTasks>>> | null} */
 let visionFilesetPromise = null;
 let isAnalyzingImage = false;
+/** @type {WeakMap<import("../core/types.js").JointPoint[], import("../core/types.js").JointPoint[]>} */
+const poseWorldMap = new WeakMap();
+
+/**
+ * Привязывает 3D worldLandmarks к массиву 2D-точек через WeakMap без утечки памяти.
+ * @param {import("../core/types.js").JointPoint[]} pose
+ * @param {import("../core/types.js").JointPoint[] | null | undefined} rawWorld
+ * @returns {import("../core/types.js").JointPoint[]}
+ */
+function attachWorldLandmarks(pose, rawWorld) {
+  if (Array.isArray(rawWorld) && rawWorld.length > 0) {
+    poseWorldMap.set(pose, cloneLandmarks(rawWorld));
+  }
+  return pose;
+}
+
+/**
+ * Возвращает 3D worldLandmarks (в метрах относительно таза) для ранее распознанного скелета.
+ * @param {import("../core/types.js").JointPoint[] | null | undefined} pose
+ * @returns {import("../core/types.js").JointPoint[] | null}
+ */
+export function getWorldLandmarksForPose(pose) {
+  return pose ? poseWorldMap.get(pose) || null : null;
+}
 
 /**
  * Переиспользует единый инициализированный FilesetResolver для всех детекторов.
@@ -224,7 +248,9 @@ async function detectWithLiteImage(img) {
       minPosePresenceConfidence: IMAGE_POSE_CONFIDENCE
     });
     const res = landmarker.detect(img);
-    return res?.landmarks?.length ? cloneLandmarks(res.landmarks[0]) : null;
+    return res?.landmarks?.length
+      ? attachWorldLandmarks(cloneLandmarks(res.landmarks[0]), res.worldLandmarks?.[0])
+      : null;
   } catch (err) {
     console.warn("Lite image pose detection error:", err);
     return null;
@@ -255,15 +281,23 @@ export async function detectPoseOnImage(img) {
     const heavy = await getHeavyImageLandmarker();
     if (!heavy) return null;
     const heavyOrig = heavy.detect(img);
-    if (heavyOrig?.landmarks?.length) return cloneLandmarks(heavyOrig.landmarks[0]);
+    if (heavyOrig?.landmarks?.length) {
+      return attachWorldLandmarks(
+        cloneLandmarks(heavyOrig.landmarks[0]),
+        heavyOrig.worldLandmarks?.[0]
+      );
+    }
     const prep = buildPreprocessedPaddedCanvas(img);
     if (!prep) return null;
     const heavyPadded = heavy.detect(prep.canvas);
     if (heavyPadded?.landmarks?.length) {
-      return remapPaddedLandmarks(
-        cloneLandmarks(heavyPadded.landmarks[0]),
-        IMAGE_PREPROCESS_PAD_RATIO,
-        prep.layout
+      return attachWorldLandmarks(
+        remapPaddedLandmarks(
+          cloneLandmarks(heavyPadded.landmarks[0]),
+          IMAGE_PREPROCESS_PAD_RATIO,
+          prep.layout
+        ),
+        heavyPadded.worldLandmarks?.[0]
       );
     }
     return null;
@@ -284,7 +318,9 @@ export function detectPosesOnVideo(video, timestampMs) {
   try {
     const res = landmarker.detectForVideo(video, timestampMs);
     if (res && Array.isArray(res.landmarks) && res.landmarks.length > 0) {
-      return res.landmarks.map((pose) => cloneLandmarks(pose));
+      return res.landmarks.map((pose, idx) =>
+        attachWorldLandmarks(cloneLandmarks(pose), res.worldLandmarks?.[idx])
+      );
     }
   } catch (err) {
     console.warn("Video pose detection error:", err);

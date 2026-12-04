@@ -7,13 +7,18 @@ import {
   transformReferenceLandmarks
 } from "../core/overlayTransformLogic.js";
 import { createSmoothingState } from "../core/poseAlignment.js";
+import { createPose3dAnalyzer } from "../core/pose3dAnalyzer.js";
 import { evaluatePose } from "../core/poseEvaluator.js";
-import { POSE_HINT_DICTIONARY, resolveCameraTrackingState } from "../core/poseHints.js";
+import {
+  apply3dAnalysisToEvaluation,
+  POSE_HINT_DICTIONARY,
+  resolveCameraTrackingState
+} from "../core/poseHints.js";
 import { cloneLandmarks } from "../core/poseMath.js";
 import { createSubjectLock } from "../core/subjectLock.js";
 import { AudioFX } from "../services/audioFx.js";
 import { speakRussianHint } from "../services/audioVoiceService.js";
-import { detectPosesOnVideo } from "../services/mediapipeService.js";
+import { detectPosesOnVideo, getWorldLandmarksForPose } from "../services/mediapipeService.js";
 import { captureVideoFrameBlob } from "../services/shotMediaService.js";
 import { addCapturedShot, getState } from "../state/store.js";
 import { drawStageOverlay } from "./overlayRenderer.js";
@@ -30,8 +35,11 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
   const smoothing = createSmoothingState();
   const subjectLock = createSubjectLock();
   const anatomyValidator = createAnatomyValidator();
+  const pose3dAnalyzer = createPose3dAnalyzer();
   /** @type {import("../core/types.js").JointPoint[] | null} */
   let userLandmarks = null;
+  /** @type {import("../core/types.js").JointPoint[] | null} */
+  let userWorldLandmarks = null;
   let lastVideoTime = -1;
   let lastTimestamp = 0;
   let lastScore = 0;
@@ -52,7 +60,9 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
    */
   function clearDetectionState(resetLock = true) {
     userLandmarks = null;
+    userWorldLandmarks = null;
     lastVideoTime = -1;
+    pose3dAnalyzer.reset();
     if (resetLock) {
       subjectLock.reset();
       anatomyValidator.reset();
@@ -63,11 +73,13 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
 
   function resetForSession() {
     userLandmarks = null;
+    userWorldLandmarks = null;
     lastVideoTime = -1;
     lastScore = 0;
     smoothing.initialized = false;
     subjectLock.reset();
     anatomyValidator.reset();
+    pose3dAnalyzer.reset();
     AudioFX.resetProximityGate();
   }
 
@@ -157,6 +169,8 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
       const locked = subjectLock.select(candidates, lastTimestamp);
       const videoAspect = v.videoHeight > 0 ? v.videoWidth / v.videoHeight : 1;
       userLandmarks = anatomyValidator.filter(locked, lastTimestamp, videoAspect);
+      userWorldLandmarks = userLandmarks ? getWorldLandmarksForPose(locked) : null;
+      if (!subjectLock.isLocked()) pose3dAnalyzer.reset();
     }
 
     const ref = st.activeReference;
@@ -192,14 +206,26 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
 
     if (userLandmarks) {
       const va = v.videoWidth / v.videoHeight;
-      const ev = evaluatePose(
+      const framing = ref.framing || "full";
+      const baseEv = evaluatePose(
         userLandmarks,
         refLms,
         va,
         ref.aspect,
-        ref.framing || "full",
+        framing,
         st.settings.threshold
       );
+      const analysis3d = pose3dAnalyzer.analyze({
+        userLandmarks,
+        userWorldLandmarks,
+        refWorldLandmarks: ref.worldLandmarks || null,
+        refId: ref.id,
+        effectiveMirrorRef,
+        mirrorCamera,
+        framing,
+        now: lastTimestamp
+      });
+      const ev = apply3dAnalysisToEvaluation(baseEv, analysis3d, framing, st.settings.threshold);
       lastScore = ev.totalScore;
       drawStageOverlay(
         ctx,
@@ -314,6 +340,7 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
       smoothing.initialized = false;
     },
     getUserLandmarks: () => userLandmarks,
+    getUserWorldLandmarks: () => userWorldLandmarks,
     getLastScore: () => lastScore
   };
 }

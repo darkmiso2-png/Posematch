@@ -29,6 +29,7 @@
  * @property {number} aspect - Соотношение сторон width / height исходного кадра
  * @property {JointPoint[]} landmarks - Массив из 33 точек скелета (текущая калибровка)
  * @property {JointPoint[]} autoLandmarks - Исходные точки от MediaPipe (для сброса)
+ * @property {JointPoint[] | null} [worldLandmarks] - 3D-точки MediaPipe в метрах относительно таза (опционально)
  * @property {boolean} autoDetected - true, если поза найдена нейросетью
  * @property {number} createdAt - Unix timestamp (ms)
  */
@@ -67,7 +68,7 @@
  * @typedef {"skeleton" | "ghost" | "photo" | "outline"} OverlayStyle
  * @typedef {"free" | "waiting" | "in_frame" | "locked"} CameraTrackingState
  * @typedef {"framing" | "torso" | "arms" | "legs" | "lock"} PoseHintGroup
- * @typedef {1 | 2 | 3 | 4 | 5} PoseHintPriority
+ * @typedef {1 | 2 | 3 | 4 | 5 | 6} PoseHintPriority
  * @typedef {"head" | "shoulders" | "leftArm" | "rightArm" | "leftLeg" | "rightLeg" | "legs"} PoseHintZone
  * @typedef {
  *   | "enter_frame"
@@ -92,6 +93,19 @@
  *   | "legs_narrower"
  *   | "bend_left_leg"
  *   | "bend_right_leg"
+ *   | "left_shoulder_back"
+ *   | "right_shoulder_back"
+ *   | "left_shoulder_closer"
+ *   | "right_shoulder_closer"
+ *   | "left_elbow_closer"
+ *   | "left_elbow_back"
+ *   | "right_elbow_closer"
+ *   | "right_elbow_back"
+ *   | "left_knee_closer"
+ *   | "left_knee_back"
+ *   | "right_knee_closer"
+ *   | "right_knee_back"
+ *   | "straighten_posture"
  *   | "almost"
  *   | "hold"
  * } PoseHintId
@@ -297,6 +311,34 @@
  * @property {(token: number) => boolean} isCurrentToken
  * @property {() => MistLoaderState} getState
  * @property {() => void} destroy
+ *
+ * @typedef {Object} Pose3dAnalysisResult
+ * @property {boolean} isBackView - Человек стоит спиной к камере (с гистерезисом)
+ * @property {boolean} hasWorldData - Есть валидные 3D-точки пользователя в кадре
+ * @property {boolean} hasRefWorldData - Есть валидные 3D-точки эталона
+ * @property {PoseHintId | null} hintId - Приоритетная 3D-подсказка (или null)
+ * @property {number} shoulderYawDiffDeg - Отклонение разворота плеч по глубине в градусах
+ * @property {boolean} slouchDetected - Зафиксирована сутулость / вынос шеи вперёд
+ * @property {number} scorePenalty - Ограниченный штраф к 2D-оценке при грубом 3D-развороте
+ *
+ * @typedef {Object} Pose3dAnalyzerOptions
+ * @property {number} [backViewEnterFrames] - Устойчивых кадров для входа в Back-View (по умолчанию 4)
+ * @property {number} [backViewExitFrames] - Устойчивых кадров для выхода из Back-View (по умолчанию 4)
+ * @property {number} [hintEnterFrames] - Устойчивых кадров для включения 3D-подсказки (по умолчанию 3)
+ * @property {number} [hintExitFrames] - Устойчивых кадров для снятия 3D-подсказки (по умолчанию 3)
+ * @property {number} [maxTemporalGapMs] - Пауза для автоматического сброса гистерезиса (мс, по умолчанию 600)
+ *
+ * @typedef {Object} Pose3dAnalyzeInput
+ * @property {JointPoint[] | null | undefined} userLandmarks
+ * @property {JointPoint[] | null} [userWorldLandmarks]
+ * @property {JointPoint[] | null} [refWorldLandmarks]
+ * @property {string} [refId]
+ * @property {boolean} [effectiveMirrorRef]
+ * @property {boolean} [mirrorCamera]
+ * @property {"front" | "rear" | "unknown"} [cameraFacing]
+ * @property {boolean} [landmarksMirrored]
+ * @property {PoseFraming} [framing]
+ * @property {number} [now]
  */
 
 export {};

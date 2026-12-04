@@ -18,14 +18,14 @@ describe("voiceHintsCatalog: pure DOM-free catalog and hintId resolution", () =>
     vi.unstubAllGlobals();
   });
 
-  it("is strictly DOM-free and keeps 24 pose hints + 3 timer keys + prime phrase", () => {
+  it("is strictly DOM-free and keeps 37 pose hints + 3 timer keys + prime phrase", () => {
     const source = readFileSync(resolve(process.cwd(), "src/core/voiceHintsCatalog.js"), "utf8");
     expect(source).not.toMatch(/\b(document|window|navigator|localStorage)\b/);
 
     expect(POSE_HINT_DICTIONARY).toBe(REEXPORTED_POSE_HINTS);
-    expect(Object.keys(POSE_HINT_DICTIONARY)).toHaveLength(24);
+    expect(Object.keys(POSE_HINT_DICTIONARY)).toHaveLength(37);
     expect(TIMER_HINT_DICTIONARY).toEqual({ t3: "Три", t2: "Два", t1: "Один" });
-    expect(Object.keys(VOICE_HINTS_CATALOG)).toHaveLength(27);
+    expect(Object.keys(VOICE_HINTS_CATALOG)).toHaveLength(40);
     expect(Object.isFrozen(POSE_HINT_DICTIONARY)).toBe(true);
     expect(Object.isFrozen(TIMER_HINT_DICTIONARY)).toBe(true);
     expect(Object.isFrozen(VOICE_HINTS_CATALOG)).toBe(true);
@@ -44,6 +44,8 @@ describe("voiceHintsCatalog: pure DOM-free catalog and hintId resolution", () =>
       "Включи минимум 2 сегмента в калибровке"
     );
     expect(resolveVoiceHintText("step_back", "")).toBe("Шаг назад");
+    expect(resolveVoiceHintText("left_shoulder_back", "")).toBe("Разверни левое плечо назад");
+    expect(resolveVoiceHintText("straighten_posture", "")).toBe("Выпрями спину и шею");
     expect(resolveVoiceHintText("t3")).toBe("Три");
     expect(resolveVoiceHintText("t2", "")).toBe("Два");
     expect(resolveVoiceHintText("t1", "")).toBe("Один");

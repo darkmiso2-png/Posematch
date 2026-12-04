@@ -1,6 +1,6 @@
 /**
- * Словарь из 24 подсказок позирования на «ты» (5 приоритетов) и чистая логика
- * состояний камеры / янтарных зон подсветки.
+ * Словарь подсказок позирования на «ты» (6 приоритетов), чистая логика
+ * состояний камеры, янтарных зон подсветки, Back-View и интеграция 3D-анализа.
  */
 
 import { POSE_HINT_DICTIONARY } from "./voiceHintsCatalog.js";
@@ -9,6 +9,16 @@ export { POSE_HINT_DICTIONARY };
 
 const LOW_MATCH_CUTOFF = 45;
 const ALMOST_LOCK_MARGIN = 8;
+
+/** @type {Partial<Readonly<Record<import("./types.js").PoseHintId, import("./types.js").PoseHintId>>>} */
+const BACK_VIEW_DIRECTION_FLIP = Object.freeze({
+  move_left: "move_right",
+  move_right: "move_left",
+  turn_left: "turn_right",
+  turn_right: "turn_left",
+  tilt_head_left: "tilt_head_right",
+  tilt_head_right: "tilt_head_left"
+});
 
 /**
  * Проверяет, допустима ли подсказка для выбранной крупности плана.
@@ -25,7 +35,7 @@ function isHintAllowedForFraming(id, framing = "full") {
 }
 
 /**
- * Выбирает одну подсказку с наивысшим приоритетом (1 -> 5) с учётом крупности плана.
+ * Выбирает одну подсказку с наивысшим приоритетом (1 -> 6) с учётом крупности плана.
  * @param {readonly import("./types.js").PoseHintId[]} candidates
  * @param {import("./types.js").PoseFraming} [framing]
  * @returns {import("./types.js").PoseHintEntry | null}
@@ -93,4 +103,66 @@ export function isSegmentInAmberZone(segmentId, amberZone) {
   if (!amberZone) return false;
   const list = AMBER_ZONE_SEGMENTS[amberZone];
   return Array.isArray(list) ? list.includes(segmentId) : false;
+}
+
+/**
+ * Перемаппинг горизонтальных экранных команд («левее/правее», «наклон головы»)
+ * при съёмке со спины (`Back-View`). Анатомические команды конечностей сохраняются.
+ * @param {import("./types.js").PoseHintId} hintId
+ * @param {boolean} isBackView
+ * @returns {import("./types.js").PoseHintId}
+ */
+export function remapHintIdForBackView(hintId, isBackView) {
+  if (!isBackView) return hintId;
+  return BACK_VIEW_DIRECTION_FLIP[hintId] || hintId;
+}
+
+/**
+ * Объединяет базовую 2D-оценку с результатом 3D-анализа и Back-View.
+ * Приоритеты 1..4 (2D-контур) всегда выше 3D-доводки (5), а 3D-доводка выше `almost`/`hold` (6).
+ * @param {import("./types.js").PoseEvaluation} ev
+ * @param {import("./types.js").Pose3dAnalysisResult | null | undefined} analysis3d
+ * @param {import("./types.js").PoseFraming} [framing]
+ * @param {number} [threshold]
+ * @returns {import("./types.js").PoseEvaluation}
+ */
+export function apply3dAnalysisToEvaluation(ev, analysis3d, framing = "full", threshold = 80) {
+  if (!ev || !analysis3d || (ev.totalScore === 0 && ev.hintId === "enter_frame")) {
+    return ev;
+  }
+
+  const penalty =
+    analysis3d.hasRefWorldData && analysis3d.scorePenalty > 0 ? analysis3d.scorePenalty : 0;
+  const totalScore =
+    penalty > 0 && ev.totalScore >= LOW_MATCH_CUTOFF
+      ? Math.max(LOW_MATCH_CUTOFF, Math.min(100, Math.round(ev.totalScore - penalty)))
+      : ev.totalScore;
+
+  if (totalScore >= threshold) {
+    const hold = POSE_HINT_DICTIONARY.hold;
+    return {
+      ...ev,
+      totalScore,
+      worstHint: hold.text,
+      hintId: hold.id,
+      amberZone: hold.amberZone
+    };
+  }
+
+  const baseHintId =
+    ev.hintId === "hold" ? "almost" : remapHintIdForBackView(ev.hintId, analysis3d.isBackView);
+  /** @type {import("./types.js").PoseHintId[]} */
+  const candidates = analysis3d.hintId ? [baseHintId, analysis3d.hintId] : [baseHintId];
+  const selected =
+    selectTopPriorityHint(candidates, framing) ||
+    POSE_HINT_DICTIONARY[baseHintId] ||
+    POSE_HINT_DICTIONARY.level_shoulders;
+
+  return {
+    ...ev,
+    totalScore,
+    worstHint: selected.text,
+    hintId: selected.id,
+    amberZone: selected.amberZone
+  };
 }

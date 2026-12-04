@@ -57,8 +57,9 @@
 - `src/core/galleryV2Logic.js` — чистая DOM-free логика Галереи v1.2: пороги точности (`lock`/`hint`/`neutral`), статусы кадров (`free`/`deleted`/`unrecognized`/`detected`), «Лучший дубль», цикл сравнения `off → pip → split → off` и автосброс оверлеев.
 - `src/core/overlayTransformLogic.js` — чистая DOM-free математика подгонки оверлея (`0.6a`): `computeDragOffsetBounds`, `clampScalePct`, XOR-зеркало `flipX`, анатомический L/R swap, компенсация знака `offsetX` для `#overlay-canvas` и единая CSS-строка фото-слоя.
 - `src/core/poseMath.js` — чистая математика углов, координат, отзеркаливания, обратного маппинга padded-холста и базовых скелетов.
-- `src/core/poseHints.js` — фильтрация подсказок по `framing`, 4 состояния трекинга, янтарные зоны и реэкспорт `POSE_HINT_DICTIONARY` из `voiceHintsCatalog.js` (96 строк).
-- `src/core/voiceHintsCatalog.js` — чистый DOM-free каталог текстовых и голосовых подсказок (24 базовых ключа `POSE_HINT_DICTIONARY` на «ты», `TIMER_HINT_DICTIONARY` `t3`/`t2`/`t1`, `VOICE_HINTS_CATALOG`, `VOICE_PRIME_TEXT`, `resolveVoiceHintText`, 223 строки).
+- `src/core/poseHints.js` — фильтрация подсказок по `framing` (6 приоритетов), перемаппинг `Back-View`, интеграция 3D-анализа, 4 состояния трекинга, янтарные зоны и реэкспорт `POSE_HINT_DICTIONARY` (168 строк).
+- `src/core/voiceHintsCatalog.js` — чистый DOM-free каталог текстовых и голосовых подсказок (37 ключей `POSE_HINT_DICTIONARY` на «ты», включая 13 3D-подсказок + 3 ключа таймера `t3`/`t2`/`t1`, 153 строки).
+- `src/core/pose3dAnalyzer.js` — чистый DOM-free 3D-анализатор по `poseWorldLandmarks` (разворот плеч/бёдер, вынос локтей/коленей по глубине, детекция сутулости) и детектор `Back-View` с гистерезисом и `mirrorWorldLandmarks` (344 строки).
 - `src/core/poseEvaluator.js` — оценка совпадения позы по углам сегментов и генерация подсказок из словаря 24 подсказок с `hintId` и `amberZone`.
 - `src/core/poseAlignment.js` — расчет целевого скелета на экране (режим «К телу» и сглаживание).
 - `src/core/poseCatalogLogic.js` — чистая логика каталога «Позы»: фильтрация, серии, очередь (`poseQueue`/`poseQueueIndex`), автоименование `Моя поза N`, валидация и удаление.
@@ -71,14 +72,14 @@
 - `src/core/subjectLock.js` — чистый DOM-free модуль фиксации и удержания основного субъекта в кадре (IoU, центроид/масштаб торса, EMA-сглаживание, grace period 1000 мс и защита `closeup`).
 - `src/core/presetData.js` — данные и позы встроенных пресетов с категориями фильтрации.
 - `src/core/mistLoaderLogic.js` — чистая DOM-free логика, тайминги, хореография глаз и копирайт Deep Evening Ambient Mist Loader.
-- `src/core/pwaLogic.js` — чистая логика PWA (`posematch-shell-v2`, `PRECACHE_URLS`, классификация запросов SW, фильтрация устаревших кэшей и проверка условий регистрации, 156 строк).
+- `src/core/pwaLogic.js` — чистая логика PWA (`posematch-shell-v2`, `PRECACHE_URLS` включая `pose3dAnalyzer.js`, классификация запросов SW, фильтрация устаревших кэшей и проверка условий регистрации, 157 строк).
 - `src/services/clipboardService.js` — безопасное копирование текста в буфер обмена (`navigator.clipboard` + fallback на `textarea`).
 - `src/services/diagnosticsService.js` — подписка на глобальные ошибки `window`, сбор снимка диагностики (WebGL, камера, SW, ошибки) и сброс кэша Service Worker.
 - `src/services/cutoutCacheService.js` — генерация PNG/WebP `Blob` вырезок (`<= 960px`), дедупликация `inFlight`, двухуровневый кэш (Memory LRU `ObjectURL` + IndexedDB) и инвалидация.
 - `src/services/cutoutIdbStore.js` — изолированное IndexedDB-хранилище `Blob` вырезок (`pozy-cutout-cache-v1`) с LRU-лимитом и тихим fallback при отказе IDB.
 - `src/services/pwaService.js` — безопасная неблокирующая регистрация `./sw.js` после загрузки страницы.
 - `src/services/shotMediaService.js` — захват чистого кадра видео в JPEG `Blob` + `ObjectURL` (`canvas.toBlob`), изолированный URL скачивания и безопасное освобождение `URL.revokeObjectURL`.
-- `src/services/mediapipeService.js` — загрузка и вызов MediaPipe PoseLandmarker (VIDEO Lite 0.5 до 3 субъектов `detectPosesOnVideo` и 3-шаговый каскад Lite 0.2 -> Heavy 0.2 -> Heavy + padded canvas для фото).
+- `src/services/mediapipeService.js` — загрузка и вызов MediaPipe PoseLandmarker (VIDEO Lite 0.5 до 3 субъектов `detectPosesOnVideo`, каскад IMAGE, проброс `worldLandmarks` через `WeakMap` и `getWorldLandmarksForPose`).
 - `src/services/cameraService.js` — доступ к камерам, пауза освобождения сенсора, `facingMode`-fallback, переключение устройств, `getActiveVideoTrack` и захват чистого JPEG кадра.
 - `src/services/cameraHardwareService.js` — сборка HD/базовых video-constraints с fallback при `OverconstrainedError`, безопасное управление `torch` и координатор вспышки (`createCameraFlashCoordinator`).
 - `src/services/orientationService.js` — сервис датчика горизонта (`DeviceOrientationEvent`) с учётом `screen.orientation?.angle`, циклическим EMA, гистерезисом `0°` и безопасным iOS `requestPermission`.
@@ -112,7 +113,7 @@
 - `src/ui/mistLoader.js` — полноэкранный Deep Evening Ambient Mist Loader (3 GPU-слоя тумана, `.mist-pill`, хореография глаз мини-Pozy и полный cleanup таймеров/RAF).
 - `src/ui/cameraController.js` — жизненный цикл видеопотока, пауза/возобновление камеры, защита от гонок и координация записи позы.
 - `src/ui/cameraStreamActions.js` — фабрика управления видеопотоком, подключения и переключения камер (`connectCamera`, `selectCamera`, `switchCamera`, `resetSession`).
-- `src/ui/cameraFrameProcessor.js` — покадровая детекция позы, отрисовка оверлея, автозатвор 800 ms, аудио-обратная связь и захват снимка.
+- `src/ui/cameraFrameProcessor.js` — покадровая детекция позы, Subject Lock, анатомический валидатор, 3D/Back-View анализ, отрисовка оверлея, автозатвор 800 ms, аудио-обратная связь и захват снимка (346 строк).
 - `src/ui/cameraPoseRecorder.js` — контроллер 3-секундного отсчета и записи эталонной позы с камеры.
 - `src/ui/cameraTimerRunner.js` — таймер обратного отсчёта `1000ms` с озвучкой `t3`/`t2`/`t1`, тиком `AudioFX`/`Haptics` и гарантированной отменой.
 - `src/ui/overlayRenderer.js` — фасад отрисовки оверлея камеры, статичного скелета и холста калибровки на `<canvas>`.
@@ -180,7 +181,9 @@
 - `tests/diagnosticsFeature.test.js` — юнит- и UI-тесты задачи `0.17b` (кольцевой буфер 5 ошибок, `formatDiagnosticsReport`, `installGlobalErrorCapture`, `resetServiceWorkerCache` и секция «Диагностика» в Настройках).
 - `tests/mistLoaderFeature.test.js` — юнит-тесты задачи `0.10` (`mistLoaderLogic`, DOM/хореография глаз/reduced-motion/cleanup в `mistLoader`, autoplay-политика в `mistLoaderAudio`).
 - `tests/mistLoaderIntegration.test.js` — интеграционные тесты задачи `0.10` (жизненный цикл камеры/переключения/ошибок, загрузка фото `uploadPhoto`, запрет `#34D399` и `PRECACHE_URLS`).
-- `tests/voiceHintsCatalog.test.js` — юнит- и интеграционные тесты DOM-free каталога `voiceHintsCatalog.js` (24+3 ключа, реэкспорт, `resolveVoiceHintText`, `speakRussianHint` по `hintId` и `PRECACHE_URLS`, 108 строк).
+- `tests/voiceHintsCatalog.test.js` — юнит- и интеграционные тесты DOM-free каталога `voiceHintsCatalog.js` (37+3 ключа, реэкспорт, `resolveVoiceHintText`, `speakRussianHint` по `hintId` и `PRECACHE_URLS`, 110 строк).
+- `tests/pose3dAnalyzer.test.js` — юнит-тесты `pose3dAnalyzer.js`: DOM-free чистота, разворот плеч/бёдер по Z, глубина локтей/коленей по `framing`, сутулость с/без `refWorldLandmarks`, `Back-View` с гистерезисом и инвариантностью к зеркалу/камере, перемаппинг команд и приоритеты 2D > 3D > almost (342 строки).
+- `tests/pose3dIntegration.test.js` — интеграционные тесты AI-02 + `Back-View`: сохранение `worldLandmarks` без `[0..1]` clamp в `storageService`, `cameraFrameProcessor` HUD + сброс гистерезиса и `PRECACHE_URLS` (176 строк).
 
 ## Ключевые архитектурные решения (ADR)
 

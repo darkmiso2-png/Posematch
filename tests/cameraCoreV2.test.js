@@ -75,10 +75,10 @@ function createMockCameraView() {
   );
 }
 
-describe("poseHints dictionary (24 hints on «ты») & tracking states", () => {
-  it("contains all 24 hints on «ты» without formal «вы» forms", () => {
+describe("poseHints dictionary (37 hints on «ты») & tracking states", () => {
+  it("contains all 37 hints on «ты» without formal «вы» forms", () => {
     const entries = Object.values(POSE_HINT_DICTIONARY);
-    expect(entries).toHaveLength(24);
+    expect(entries).toHaveLength(37);
     for (const entry of entries) {
       expect(entry.text.length).toBeGreaterThan(0);
       expect(entry.text).not.toMatch(/встаньте|выровняйте|поправьте|наклоните|удерживайте/i);

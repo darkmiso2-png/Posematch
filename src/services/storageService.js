@@ -15,9 +15,10 @@ const VALID_FRAMINGS = new Set(["full", "waist", "closeup"]);
 /**
  * Безопасная валидация массива из 33 точек скелета.
  * @param {unknown} raw
+ * @param {boolean} [clampUnit2d]
  * @returns {import("../core/types.js").JointPoint[] | null}
  */
-function sanitizeLandmarks(raw) {
+function sanitizeLandmarks(raw, clampUnit2d = true) {
   if (!Array.isArray(raw) || raw.length !== TOTAL_LANDMARKS) return null;
   /** @type {import("../core/types.js").JointPoint[]} */
   const clean = [];
@@ -31,7 +32,12 @@ function sanitizeLandmarks(raw) {
       typeof pt.visibility === "number" && Number.isFinite(pt.visibility)
         ? clamp(pt.visibility, 0, 1)
         : 1;
-    clean.push({ x: clamp(pt.x, 0, 1), y: clamp(pt.y, 0, 1), z, visibility });
+    clean.push({
+      x: clampUnit2d ? clamp(pt.x, 0, 1) : pt.x,
+      y: clampUnit2d ? clamp(pt.y, 0, 1) : pt.y,
+      z,
+      visibility
+    });
   }
   return clean;
 }
@@ -60,6 +66,7 @@ function sanitizeCalibrationItem(raw) {
   if (!landmarks) return null;
 
   const autoLandmarks = sanitizeLandmarks(obj.autoLandmarks) || cloneLandmarks(landmarks);
+  const worldLandmarks = sanitizeLandmarks(obj.worldLandmarks, false);
   const source =
     typeof obj.source === "string" && VALID_SOURCES.has(obj.source)
       ? /** @type {import("../core/types.js").ReferenceSource} */ (obj.source)
@@ -113,6 +120,7 @@ function sanitizeCalibrationItem(raw) {
     aspect,
     landmarks,
     autoLandmarks,
+    ...(worldLandmarks ? { worldLandmarks } : {}),
     autoDetected: Boolean(obj.autoDetected),
     createdAt
   };

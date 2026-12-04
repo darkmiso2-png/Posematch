@@ -21,7 +21,8 @@ export function cloneReference(ref) {
   return {
     ...ref,
     landmarks: cloneLandmarks(ref.landmarks),
-    autoLandmarks: cloneLandmarks(ref.autoLandmarks)
+    autoLandmarks: cloneLandmarks(ref.autoLandmarks),
+    ...(ref.worldLandmarks ? { worldLandmarks: cloneLandmarks(ref.worldLandmarks) } : {})
   };
 }
 
@@ -92,7 +93,10 @@ export function buildCommittedCalibration(confirmedRef, cleanName, saveToLibrary
     favorite: Boolean(confirmedRef.favorite),
     isCustom: saveToLibrary ? true : Boolean(confirmedRef.isCustom),
     landmarks: cloneLandmarks(confirmedRef.landmarks),
-    autoLandmarks: cloneLandmarks(confirmedRef.autoLandmarks)
+    autoLandmarks: cloneLandmarks(confirmedRef.autoLandmarks),
+    ...(confirmedRef.worldLandmarks
+      ? { worldLandmarks: cloneLandmarks(confirmedRef.worldLandmarks) }
+      : {})
   };
 }
 

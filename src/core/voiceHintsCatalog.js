@@ -1,172 +1,89 @@
 /**
- * Единый DOM-free каталог текстовых и голосовых подсказок (24 базовых ключа
+ * Единый DOM-free каталог текстовых и голосовых подсказок (37 ключей
  * позирования на «ты» + ключи таймера `t3`/`t2`/`t1`).
  */
 
 /** @type {string} */
 export const VOICE_PRIME_TEXT = "Голос включён";
 
+/**
+ * @param {import("./types.js").PoseHintId} id
+ * @param {string} text
+ * @param {import("./types.js").PoseHintGroup} group
+ * @param {import("./types.js").PoseHintPriority} priority
+ * @param {import("./types.js").PoseHintZone | null} amberZone
+ * @returns {import("./types.js").PoseHintEntry}
+ */
+const h = (id, text, group, priority, amberZone) => ({ id, text, group, priority, amberZone });
+
 /** @type {Readonly<Record<import("./types.js").PoseHintId, import("./types.js").PoseHintEntry>>} */
 export const POSE_HINT_DICTIONARY = Object.freeze({
   // Priority 1 — Кадр (framing)
-  enter_frame: {
-    id: "enter_frame",
-    text: "Встань в кадр",
-    group: "framing",
-    priority: 1,
-    amberZone: null
-  },
-  step_back: { id: "step_back", text: "Шаг назад", group: "framing", priority: 1, amberZone: null },
-  step_closer: {
-    id: "step_closer",
-    text: "Подойди ближе",
-    group: "framing",
-    priority: 1,
-    amberZone: null
-  },
-  move_left: {
-    id: "move_left",
-    text: "Чуть левее",
-    group: "framing",
-    priority: 1,
-    amberZone: null
-  },
-  move_right: {
-    id: "move_right",
-    text: "Чуть правее",
-    group: "framing",
-    priority: 1,
-    amberZone: null
-  },
+  enter_frame: h("enter_frame", "Встань в кадр", "framing", 1, null),
+  step_back: h("step_back", "Шаг назад", "framing", 1, null),
+  step_closer: h("step_closer", "Подойди ближе", "framing", 1, null),
+  move_left: h("move_left", "Чуть левее", "framing", 1, null),
+  move_right: h("move_right", "Чуть правее", "framing", 1, null),
 
   // Priority 2 — Корпус и голова (torso)
-  level_shoulders: {
-    id: "level_shoulders",
-    text: "Выровняй плечи",
-    group: "torso",
-    priority: 2,
-    amberZone: "shoulders"
-  },
-  turn_left: {
-    id: "turn_left",
-    text: "Повернись чуть левее",
-    group: "torso",
-    priority: 2,
-    amberZone: "shoulders"
-  },
-  turn_right: {
-    id: "turn_right",
-    text: "Повернись чуть правее",
-    group: "torso",
-    priority: 2,
-    amberZone: "shoulders"
-  },
-  tilt_head_left: {
-    id: "tilt_head_left",
-    text: "Наклони голову влево",
-    group: "torso",
-    priority: 2,
-    amberZone: "head"
-  },
-  tilt_head_right: {
-    id: "tilt_head_right",
-    text: "Наклони голову вправо",
-    group: "torso",
-    priority: 2,
-    amberZone: "head"
-  },
+  level_shoulders: h("level_shoulders", "Выровняй плечи", "torso", 2, "shoulders"),
+  turn_left: h("turn_left", "Повернись чуть левее", "torso", 2, "shoulders"),
+  turn_right: h("turn_right", "Повернись чуть правее", "torso", 2, "shoulders"),
+  tilt_head_left: h("tilt_head_left", "Наклони голову влево", "torso", 2, "head"),
+  tilt_head_right: h("tilt_head_right", "Наклони голову вправо", "torso", 2, "head"),
 
   // Priority 3 — Руки (arms)
-  left_arm_up: {
-    id: "left_arm_up",
-    text: "Левую руку выше",
-    group: "arms",
-    priority: 3,
-    amberZone: "leftArm"
-  },
-  left_arm_down: {
-    id: "left_arm_down",
-    text: "Левую руку ниже",
-    group: "arms",
-    priority: 3,
-    amberZone: "leftArm"
-  },
-  right_arm_up: {
-    id: "right_arm_up",
-    text: "Правую руку выше",
-    group: "arms",
-    priority: 3,
-    amberZone: "rightArm"
-  },
-  right_arm_down: {
-    id: "right_arm_down",
-    text: "Правую руку ниже",
-    group: "arms",
-    priority: 3,
-    amberZone: "rightArm"
-  },
-  bend_left_arm: {
-    id: "bend_left_arm",
-    text: "Согни левую руку",
-    group: "arms",
-    priority: 3,
-    amberZone: "leftArm"
-  },
-  bend_right_arm: {
-    id: "bend_right_arm",
-    text: "Согни правую руку",
-    group: "arms",
-    priority: 3,
-    amberZone: "rightArm"
-  },
-  straight_left_arm: {
-    id: "straight_left_arm",
-    text: "Выпрями левую руку",
-    group: "arms",
-    priority: 3,
-    amberZone: "leftArm"
-  },
-  straight_right_arm: {
-    id: "straight_right_arm",
-    text: "Выпрями правую руку",
-    group: "arms",
-    priority: 3,
-    amberZone: "rightArm"
-  },
+  left_arm_up: h("left_arm_up", "Левую руку выше", "arms", 3, "leftArm"),
+  left_arm_down: h("left_arm_down", "Левую руку ниже", "arms", 3, "leftArm"),
+  right_arm_up: h("right_arm_up", "Правую руку выше", "arms", 3, "rightArm"),
+  right_arm_down: h("right_arm_down", "Правую руку ниже", "arms", 3, "rightArm"),
+  bend_left_arm: h("bend_left_arm", "Согни левую руку", "arms", 3, "leftArm"),
+  bend_right_arm: h("bend_right_arm", "Согни правую руку", "arms", 3, "rightArm"),
+  straight_left_arm: h("straight_left_arm", "Выпрями левую руку", "arms", 3, "leftArm"),
+  straight_right_arm: h("straight_right_arm", "Выпрями правую руку", "arms", 3, "rightArm"),
 
   // Priority 4 — Ноги (legs — только для full)
-  legs_wider: {
-    id: "legs_wider",
-    text: "Ноги чуть шире",
-    group: "legs",
-    priority: 4,
-    amberZone: "legs"
-  },
-  legs_narrower: {
-    id: "legs_narrower",
-    text: "Ноги чуть уже",
-    group: "legs",
-    priority: 4,
-    amberZone: "legs"
-  },
-  bend_left_leg: {
-    id: "bend_left_leg",
-    text: "Согни левую ногу",
-    group: "legs",
-    priority: 4,
-    amberZone: "leftLeg"
-  },
-  bend_right_leg: {
-    id: "bend_right_leg",
-    text: "Согни правую ногу",
-    group: "legs",
-    priority: 4,
-    amberZone: "rightLeg"
-  },
+  legs_wider: h("legs_wider", "Ноги чуть шире", "legs", 4, "legs"),
+  legs_narrower: h("legs_narrower", "Ноги чуть уже", "legs", 4, "legs"),
+  bend_left_leg: h("bend_left_leg", "Согни левую ногу", "legs", 4, "leftLeg"),
+  bend_right_leg: h("bend_right_leg", "Согни правую ногу", "legs", 4, "rightLeg"),
 
-  // Priority 5 — Фиксация (lock)
-  almost: { id: "almost", text: "Почти", group: "lock", priority: 5, amberZone: null },
-  hold: { id: "hold", text: "Замри", group: "lock", priority: 5, amberZone: null }
+  // Priority 5 — 3D-глубина и осанка (AI-02)
+  left_shoulder_back: h(
+    "left_shoulder_back",
+    "Разверни левое плечо назад",
+    "torso",
+    5,
+    "shoulders"
+  ),
+  right_shoulder_back: h(
+    "right_shoulder_back",
+    "Разверни правое плечо назад",
+    "torso",
+    5,
+    "shoulders"
+  ),
+  left_shoulder_closer: h("left_shoulder_closer", "Левое плечо к камере", "torso", 5, "shoulders"),
+  right_shoulder_closer: h(
+    "right_shoulder_closer",
+    "Правое плечо к камере",
+    "torso",
+    5,
+    "shoulders"
+  ),
+  left_elbow_closer: h("left_elbow_closer", "Левый локоть к камере", "arms", 5, "leftArm"),
+  left_elbow_back: h("left_elbow_back", "Левый локоть чуть назад", "arms", 5, "leftArm"),
+  right_elbow_closer: h("right_elbow_closer", "Правый локоть к камере", "arms", 5, "rightArm"),
+  right_elbow_back: h("right_elbow_back", "Правый локоть чуть назад", "arms", 5, "rightArm"),
+  left_knee_closer: h("left_knee_closer", "Левое колено вперёд", "legs", 5, "leftLeg"),
+  left_knee_back: h("left_knee_back", "Левое колено чуть назад", "legs", 5, "leftLeg"),
+  right_knee_closer: h("right_knee_closer", "Правое колено вперёд", "legs", 5, "rightLeg"),
+  right_knee_back: h("right_knee_back", "Правое колено чуть назад", "legs", 5, "rightLeg"),
+  straighten_posture: h("straighten_posture", "Выпрями спину и шею", "torso", 5, "shoulders"),
+
+  // Priority 6 — Фиксация (lock)
+  almost: h("almost", "Почти", "lock", 6, null),
+  hold: h("hold", "Замри", "lock", 6, null)
 });
 
 /** @type {Readonly<Record<import("./types.js").TimerHintId, string>>} */
@@ -200,6 +117,19 @@ export const VOICE_HINTS_CATALOG = Object.freeze({
   legs_narrower: POSE_HINT_DICTIONARY.legs_narrower.text,
   bend_left_leg: POSE_HINT_DICTIONARY.bend_left_leg.text,
   bend_right_leg: POSE_HINT_DICTIONARY.bend_right_leg.text,
+  left_shoulder_back: POSE_HINT_DICTIONARY.left_shoulder_back.text,
+  right_shoulder_back: POSE_HINT_DICTIONARY.right_shoulder_back.text,
+  left_shoulder_closer: POSE_HINT_DICTIONARY.left_shoulder_closer.text,
+  right_shoulder_closer: POSE_HINT_DICTIONARY.right_shoulder_closer.text,
+  left_elbow_closer: POSE_HINT_DICTIONARY.left_elbow_closer.text,
+  left_elbow_back: POSE_HINT_DICTIONARY.left_elbow_back.text,
+  right_elbow_closer: POSE_HINT_DICTIONARY.right_elbow_closer.text,
+  right_elbow_back: POSE_HINT_DICTIONARY.right_elbow_back.text,
+  left_knee_closer: POSE_HINT_DICTIONARY.left_knee_closer.text,
+  left_knee_back: POSE_HINT_DICTIONARY.left_knee_back.text,
+  right_knee_closer: POSE_HINT_DICTIONARY.right_knee_closer.text,
+  right_knee_back: POSE_HINT_DICTIONARY.right_knee_back.text,
+  straighten_posture: POSE_HINT_DICTIONARY.straighten_posture.text,
   almost: POSE_HINT_DICTIONARY.almost.text,
   hold: POSE_HINT_DICTIONARY.hold.text,
   ...TIMER_HINT_DICTIONARY

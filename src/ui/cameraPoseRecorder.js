@@ -6,6 +6,7 @@ import {
 } from "../core/cameraHudLogic.js";
 import { transformShotLandmarksForCapture } from "../core/cameraMirrorLogic.js";
 import { POSE_RECORD_SECONDS } from "../core/constants.js";
+import { mirrorWorldLandmarks } from "../core/pose3dAnalyzer.js";
 import { cloneLandmarks } from "../core/poseMath.js";
 import { playCountdownTick, playShutterSound } from "../services/audioVoiceService.js";
 import { captureVideoFrame } from "../services/cameraService.js";
@@ -18,7 +19,8 @@ import { openCalibrationDraft, updateRuntime } from "../state/store.js";
  *   isStreamReady: () => boolean,
  *   isCameraMirrored: () => boolean,
  *   ensureConnect: () => void,
- *   getUserLandmarks: () => import("../core/types.js").JointPoint[] | null
+ *   getUserLandmarks: () => import("../core/types.js").JointPoint[] | null,
+ *   getUserWorldLandmarks?: () => import("../core/types.js").JointPoint[] | null
  * }} deps
  */
 export function createPoseRecorder(deps) {
@@ -67,6 +69,12 @@ export function createPoseRecorder(deps) {
     deps.cameraView.triggerFlash();
     const captured = transformShotLandmarksForCapture(userLms, mirrored);
     if (!captured) return;
+    const rawWorld = deps.getUserWorldLandmarks?.() || null;
+    const worldLandmarks = rawWorld
+      ? mirrored
+        ? mirrorWorldLandmarks(rawWorld)
+        : cloneLandmarks(rawWorld)
+      : null;
     openCalibrationDraft({
       id: `rec-${Date.now()}`,
       name: "Моя поза",
@@ -76,6 +84,7 @@ export function createPoseRecorder(deps) {
       aspect: video.videoWidth / video.videoHeight,
       landmarks: captured,
       autoLandmarks: cloneLandmarks(captured),
+      ...(worldLandmarks ? { worldLandmarks } : {}),
       autoDetected: true,
       createdAt: Date.now()
     });

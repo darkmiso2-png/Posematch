@@ -5,7 +5,7 @@ import { createDefaultSkeleton } from "../core/poseMath.js";
 import { AudioFX } from "../services/audioFx.js";
 import { loadImageFile } from "../services/cameraService.js";
 import { Haptics } from "../services/hapticsService.js";
-import { detectPoseOnImage } from "../services/mediapipeService.js";
+import { detectPoseOnImage, getWorldLandmarksForPose } from "../services/mediapipeService.js";
 import { createPoseRefMedia, resolvePosePhotoSrc } from "./poseRefMedia.js";
 import { buildPoseSheetHead } from "./poseQrSheetView.js";
 import { createUiIcon } from "./uiIcons.js";
@@ -93,6 +93,7 @@ function renderUploadPhotoSheet(panel, ctx, deps) {
         return;
       }
       const landmarks = detected || createDefaultSkeleton();
+      const worldLandmarks = detected ? getWorldLandmarksForPose(detected) : null;
       ctx.close(false);
       deps.openCalibrationDraft({
         id: `upload-${Date.now()}`,
@@ -108,6 +109,7 @@ function renderUploadPhotoSheet(panel, ctx, deps) {
         aspect,
         landmarks,
         autoLandmarks: landmarks,
+        ...(worldLandmarks ? { worldLandmarks } : {}),
         autoDetected: Boolean(detected),
         createdAt: Date.now()
       });

@@ -214,7 +214,8 @@ export function createCameraController(cameraView, deps = {}) {
         streamActions.connectCamera();
       }
     },
-    getUserLandmarks: frameProcessor.getUserLandmarks
+    getUserLandmarks: frameProcessor.getUserLandmarks,
+    getUserWorldLandmarks: frameProcessor.getUserWorldLandmarks
   });
 
   /** @param {number} now */
