@@ -295,6 +295,25 @@
  */
 ```
 
+### `VideoPreRotate` (`src/core/engineTypes.js`, `src/core/videoPreRotateLogic.js`, `src/services/videoPreRotateService.js`)
+```js
+/**
+ * @typedef {Object} VideoPreRotateOptions
+ * @property {number} [hysteresisDeg] - Запас гистерезиса на границах 45°/135° (0..30, по умолчанию 10°)
+ * @property {boolean} [invertRoll] - Инвертировать знак угла крена (для передней камеры)
+ *
+ * @typedef {Object} PreparedVideoFrame
+ * @property {HTMLVideoElement | HTMLCanvasElement} source - Исходный video (при 0°) или переиспользуемый canvas
+ * @property {SweepAngleDeg} angleDeg - Дискретный угол пре-ротации (0 | 90 | 180 | 270)
+ * @property {boolean} rotated - true при активном повороте на offscreen canvas
+ *
+ * @typedef {Object} UnrotatedVideoPosesResult
+ * @property {JointPoint[][]} poses - Позы, возвращённые в координаты [0..1] исходного видеопотока
+ * @property {(JointPoint[] | null)[]} worldLandmarksList - Связанные 3D-точки в исходной системе
+ * @property {(pose: JointPoint[] | null) => JointPoint[] | null} resolveWorldLandmarks - Резолвер 3D-точек
+ */
+```
+
 ## 3. Константы таймингов и порогов
 - `AUTO_SHUTTER_HOLD_MS = 800` (удержание позы `>= threshold` 0.8 сек до автоспуска).
 - `SHUTTER_COOLDOWN_MS = 2200` (пауза после автоспуска).
@@ -328,4 +347,5 @@
 19. **Body-Ratio Retargeting (`AI-01`, `src/core/bodyRatioRetargeting.js`):** чистый DOM-free кинематический ретаргетер пропорций тела без правок UI и без мутации `refLandmarks`. В `cameraFramePipeline.js` вычисляет `VisibilityMask` до ретаргетинга, измеряет изотропные пропорции сегментов пользователя (`shoulders`, `hips`, `torso`, `headNeck`, `upperArm`, `forearm`, `thigh`, `shin`) с ограничением `[0.65..1.55]` и EMA-сглаживанием (`emaAlpha = 0.2`), строит `retargetedRefLandmarks` от корневого якоря (`hips` на полном/поясном кадре, `shoulders` на портрете/при скрытии таза) с сохранением углов костей эталона, инвариантен к `mirrorRef`/`mirrorCamera`, сбрасывается при смене `refId`/типа якоря/потере субъекта и безопасно откатывается к исходному `refLandmarks` на вырожденных или нулевых костях.
 20. **Orientation Sweep + Shadow Boost (`AI-33`, `src/core/orientationSweepLogic.js`, `src/services/imagePreprocessService.js`):** ленивый fallback в `detectPoseOnImage` (`mediapipeService.js`) строго без новых UI-контролов. Если базовый `IMAGE`-каскад (`Lite -> Heavy -> Heavy Padded`) уже нашёл анатомически валидный скелет (`isPoseValidForStaticImage`), `Orientation Sweep` и `Shadow Boost` не вызываются (быстрый путь). При отсутствии валидного скелета на тёмных/контражурных или повёрнутых фото каскад проверяет: `0° + Shadow Boost` (LUT гамма-подъём теней с защитой светов, без `NaN`, с сохранением альфа-канала и зажимом RGB в `[0..255]`) -> повороты `90° / 270° / 180°` -> те же повороты с `Shadow Boost`; обратные преобразования `unrotateLandmarks` / `unrotateWorldLandmarks` строго возвращают координаты в `[0..1]` оригинала без потери `z` и `visibility`, `selectBestSweepCandidate` отдаёт приоритет валидному скелету с максимальным покрытием и `visibility`, все временные `<canvas>` освобождаются в `finally`, а при полном отсутствии человека возвращается `null`.
 21. **Умный импорт, авто-кроп чёрных полей и автотегирование (`AI-35 + AI-03 + AI-37`, `src/core/imageBorderCropLogic.js`, `src/core/poseAutoTagger.js`):** строго движковое ядро без правок UI-макета. В `detectPoseOnImage` `prepareBorderCroppedSource` на уменьшенной пробе (`<= 160px`, с освобождением `<canvas>` в `finally` и безопасным fallback на tainted/малых/полностью чёрных кадрах) выявляет letterbox/pillarbox-поля, обрезает только при наличии значимой рамки (`>= 4%`) и возвращает найденные `landmarks` в `[0..1]` оригинала через `remapCroppedLandmarks`. `autoTagPose` определяет `framing` (`full`/`waist`/`closeup`, теги `full`/`waist`/`portrait`), `stance` (`standing`/`sitting`) и `viewAngle` (`front`/`profile`/`back`), автоматически заполняя крупность плана и `photoPosition` при импорте/калибровке без перезаписи ручных настроек. `adaptLandmarksToAspect` изотропно адаптирует нестандартные пропорции (`16:9`, `1:1` -> `9:16`) без растяжения скелета и без зажима обрезанных периферийных точек, чтобы `VisibilityMask` (`0.11`) корректно исключал их в `cameraFramePipeline.js`, а `computeTargetPointsPx` защищал широкий оверлей от выхода за экран.
+22. **Пре-ротация кадра VIDEO (`2.6`, `src/core/videoPreRotateLogic.js`, `src/services/videoPreRotateService.js`):** строго движковое ядро без новых UI-контролов для компенсации сильного наклона/горизонтальной ориентации смартфона в портретно-заблокированном PWA. По данным `orientationService` выбирается дискретный угол `0° | 90° | 180° | 270°` с гистерезисом (`DEFAULT_PREROTATE_HYSTERESIS_DEG = 10°`, защита от дребезга на границах `±45°`/`±135°`, учёт `invertRoll` для передней камеры и безопасный fallback `0°` при `null`/`NaN`/отказе сенсора). При `angle === 0°` действует быстрый путь с нулевым оверхедом: offscreen `<canvas>` не создаётся и не рисуется, исходный `video` подаётся напрямую в `detectPosesOnVideo`, а `unrotateVideoPoses` возвращает исходные ссылки без аллокаций. При `angle !== 0°` используется один переиспользуемый offscreen `<canvas>`, а найденные `poses` (`numPoses = 3`) и `worldLandmarks` пересчитываются обратно в `[0..1]` исходного потока до `Subject Lock`, `anatomyValidator` и `mirrorFrontCamera`. При `dispose()` / `resetForSession()` слушатель ориентации останавливается, а размеры canvas обнуляются (`0×0`).
 

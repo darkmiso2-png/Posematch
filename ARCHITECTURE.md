@@ -59,10 +59,11 @@
 - `src/core/aspectCropLogic.js` — чистый DOM-free расчёт центрального кропа видеокадра (`4:3`, `16:9`, `1:1`, `full`, `3:4`, `9:16`) с сохранением HD-разрешения.
 - `src/core/anatomyValidator.js` — чистый DOM-free анатомический валидатор скелета MediaPipe (пропорции костей, углы, подавление «призрачных» конечностей, L/R перебросы, телепортация и защита от залипания).
 - `src/core/bodyRatioRetargeting.js` — чистое DOM-free ядро кинематического ретаргетинга пропорций тела (`AI-01`): EMA-сглаживание коэффициентов сегментов, корневой якорь `hips`/`shoulders`, сохранение углов костей и безопасный fallback.
-- `src/core/engineTypes.js` — DOM-free JSDoc-контракты авто-ядра (`VisibilityZone`, `VisibilityMaskOptions`, `VisibilityMask`, `BodyRatioState`, `RetargetOptions`, `RetargetInput`, `RetargetResult`, `SweepAngleDeg`, `ShadowBoostOptions`, `SweepCandidateInput`, `ScoredSweepCandidate`, `BorderCropOptions`, `BorderCropRect`, `PoseAutoTagResult`, `AspectFramingAdaptation`), вынесены из `types.js` (345/350).
+- `src/core/engineTypes.js` — DOM-free JSDoc-контракты авто-ядра (`VisibilityZone`, `VisibilityMaskOptions`, `VisibilityMask`, `BodyRatioState`, `RetargetOptions`, `RetargetInput`, `RetargetResult`, `SweepAngleDeg`, `ShadowBoostOptions`, `SweepCandidateInput`, `ScoredSweepCandidate`, `BorderCropOptions`, `BorderCropRect`, `PoseAutoTagResult`, `AspectFramingAdaptation`, `VideoPreRotate*`), вынесены из `types.js` (345/350).
 - `src/core/imageBorderCropLogic.js` — чистая DOM-free детекция letterbox/pillarbox чёрных рамок (`detectBlackBorderCrop`) и пересчёт `landmarks` в координаты оригинала (`remapCroppedLandmarks`, `AI-35`).
 - `src/core/orientationSweepLogic.js` — чистая DOM-free математика `AI-33` (обратные повороты `0°/90°/180°/270°` для `landmarks`/`worldLandmarks`, LUT `Shadow Boost`, скоринг и выбор лучшего кандидата с приоритетом `anatomyValidator`).
 - `src/core/poseAutoTagger.js` — чистый DOM-free модуль автотегирования (`autoTagPose`: `framing`, `stance`, `viewAngle`, `AI-03`) и изотропной адаптации `16:9`/`1:1` -> `9:16` (`adaptLandmarksToAspect`, `AI-37`).
+- `src/core/videoPreRotateLogic.js` — чистая DOM-free логика пре-ротации VIDEO-кадра (`2.6`): выбор дискретного угла `0°/90°/180°/270°` с гистерезисом и `invertRoll`, fallback `0°` на `null`/`NaN` и обратный пересчёт мультипоз/`worldLandmarks` в `[0..1]` без аллокаций на `0°`.
 - `src/core/visibilityMasking.js` — чистое DOM-free авто-ядро Visibility Masking (`isLandmarkVisibleInFrame`, `computeVisibilityMask`): активные суставы/сегменты эталона по `visibility`, выходу `x, y` за `[0..1]` и `framing`, зона `full`/`waist`/`closeup`/`partial`/`none` и равные перенормированные веса.
 - `src/core/cameraFramePipeline.js` — чистый DOM-free конвейер обработки кадра камеры (`selectValidatedPose`, `evaluateFrame` для `free`/`waiting`/`detected`, сброс лока/валидатора/3D и `buildCapturedShotRecord`). С `0.11` строит `VisibilityMask` из `adaptLandmarksToAspect` (`AI-37`), с `AI-01` адаптирует пропорции `refLms` под пользователя через `bodyRatioRetargeting.js` и передаёт `effectiveFraming` в оценку, 3D-анализ и подсказки.
 - `src/core/calibrationLogic.js` — чистая DOM-free логика калибровки (296 строк): координаты с защитой от `NaN`/`Infinity`, расчёт размеров холста, hit-test, иммутабельный `moveJoint`, видимость, L/R зеркало, валидация скелета и жесты.
@@ -90,7 +91,7 @@
 - `src/core/subjectLock.js` — чистый DOM-free модуль фиксации и удержания основного субъекта в кадре (IoU, центроид/масштаб торса, EMA-сглаживание, grace period 1000 мс и защита `closeup`).
 - `src/core/presetData.js` — данные и позы встроенных пресетов с категориями фильтрации.
 - `src/core/mistLoaderLogic.js` — чистая DOM-free логика, тайминги, хореография глаз и копирайт Deep Evening Ambient Mist Loader.
-- `src/core/pwaLogic.js` — чистая логика PWA (`posematch-shell-v2`, `PRECACHE_URLS` включая `cameraFramePipeline.js` и `cameraShotCapture.js`, классификация запросов SW, фильтрация устаревших кэшей и проверка условий регистрации, 185 строк). `PRECACHE_URLS` включает `engineTypes.js`, `visibilityMasking.js`, `bodyRatioRetargeting.js`, `orientationSweepLogic.js`, `imageBorderCropLogic.js`, `poseAutoTagger.js` и `imagePreprocessService.js`.
+- `src/core/pwaLogic.js` — чистая логика PWA (`posematch-shell-v2`, `PRECACHE_URLS` включая `cameraFramePipeline.js` и `cameraShotCapture.js`, классификация запросов SW, фильтрация устаревших кэшей и проверка условий регистрации, 185 строк). `PRECACHE_URLS` включает `engineTypes.js`, `visibilityMasking.js`, `bodyRatioRetargeting.js`, `orientationSweepLogic.js`, `imageBorderCropLogic.js`, `poseAutoTagger.js`, `videoPreRotateLogic.js`, `imagePreprocessService.js` и `videoPreRotateService.js`.
 - `src/services/clipboardService.js` — безопасное копирование текста в буфер обмена (`navigator.clipboard` + fallback на `textarea`).
 - `src/services/diagnosticsService.js` — подписка на глобальные ошибки `window`, сбор снимка диагностики (WebGL, камера, SW, ошибки) и сброс кэша Service Worker.
 - `src/services/cutoutCacheService.js` — генерация PNG/WebP `Blob` вырезок (`<= 960px`), дедупликация `inFlight`, двухуровневый кэш (Memory LRU `ObjectURL` + IndexedDB) и инвалидация.
@@ -102,6 +103,7 @@
 - `src/services/cameraService.js` — доступ к камерам, пауза освобождения сенсора, `facingMode`-fallback, переключение устройств, `getActiveVideoTrack` и захват чистого JPEG кадра.
 - `src/services/cameraHardwareService.js` — сборка HD/базовых video-constraints с fallback при `OverconstrainedError`, безопасное управление `torch` и координатор вспышки (`createCameraFlashCoordinator`).
 - `src/services/orientationService.js` — сервис датчика горизонта (`DeviceOrientationEvent`) с учётом `screen.orientation?.angle`, циклическим EMA, гистерезисом `0°` и безопасным iOS `requestPermission`.
+- `src/services/videoPreRotateService.js` — сервис пре-ротации VIDEO-кадра (`2.6`): нулевой оверхед на быстром пути `0°`, единый переиспользуемый offscreen `<canvas>` на `90°/180°/270°` и полная очистка в `dispose()`.
 - `src/services/audioEngine.js` — синглтон `AudioContext`, unlock на `mousedown`/`mouseup`/`click`/`touchend`/`keydown`, 1-сэмпловый прайминг, лимитер и детектор зависших часов.
 - `src/services/audioProfiles.js` — рецепты 4 затворов (`crystal`, `leica`, `silk`, `drop`), нот профилей (`kalimba`, `studio`) и `playXraySuedePulse`.
 - `src/services/audioFx.js` — публичный фасад `AudioFX` (`playDetent`, `proximityPing`, `photoLandDroplet`, `softDismiss`, `xraySuedeStart`, `themeChord`, `shutter`).
@@ -134,9 +136,9 @@
 - `src/ui/bottomSheetViews.js` — шаблоны содержимого нижних шторок приватности, языка интерфейса и импорта поз.
 - `src/ui/screenNotice.js` — идемпотентный контроллер и DOM-рендерер баннера уведомлений `.app-notice` для всех 4 экранов.
 - `src/ui/mistLoader.js` — полноэкранный Deep Evening Ambient Mist Loader (3 GPU-слоя тумана, `.mist-pill`, хореография глаз мини-Pozy и полный cleanup таймеров/RAF).
-- `src/ui/cameraController.js` — жизненный цикл видеопотока, пауза/возобновление камеры, защита от гонок и координация записи позы.
+- `src/ui/cameraController.js` — жизненный цикл видеопотока, пауза/возобновление камеры, защита от гонок, проброс `getFacingMode` для пре-ротации и координация записи позы.
 - `src/ui/cameraStreamActions.js` — фабрика управления видеопотоком, подключения и переключения камер (`connectCamera`, `selectCamera`, `switchCamera`, `resetSession`).
-- `src/ui/cameraFrameProcessor.js` — тонкий оркестратор видеокадра (обновление канваса, `cameraFramePipeline`, `drawStageOverlay`, HUD, AudioFX, голос, 195 строк).
+- `src/ui/cameraFrameProcessor.js` — тонкий оркестратор видеокадра (обновление канваса, пре-ротация `2.6`, `cameraFramePipeline`, `drawStageOverlay`, HUD, AudioFX, голос).
 - `src/ui/cameraShotCapture.js` — контроллер асинхронного захвата видеокадра `takeShot` в JPEG `Blob` + `ObjectURL` с защитой `isCapturing` и снэпшотом состояния (65 строк).
 - `src/ui/cameraPoseRecorder.js` — контроллер 3-секундного отсчета и записи эталонной позы с камеры.
 - `src/ui/cameraTimerRunner.js` — таймер обратного отсчёта `1000ms` с озвучкой `t3`/`t2`/`t1`, тиком `AudioFX`/`Haptics` и гарантированной отменой.
@@ -220,6 +222,7 @@
 - `tests/bodyRatioRetargeting.test.js` — юнит- и интеграционные тесты задачи `AI-01` (DOM-free и лимиты, адаптация длин сегментов с сохранением углов, портрет/по пояс, EMA и автосброс, вырожденные входы, инвариантность к зеркалированию и интеграция в `cameraFramePipeline`).
 - `tests/orientationSweep.test.js` — юнит- и интеграционные тесты задачи `AI-33` (обратные повороты `0°/90°/180°/270°`, скоринг и выбор кандидата, Shadow Boost без `NaN` и без порчи альфа-канала, быстрый путь и ленивый fallback в `detectPoseOnImage`, освобождение canvas и `PRECACHE_URLS`).
 - `tests/poseAutoTagger.test.js` — юнит- и интеграционные тесты связки `AI-37 + AI-03 + AI-35` (DOM-free и бюджет строк, letterbox/pillarbox авто-кроп и fallback на полностью чёрных кадрах, `detectPoseOnImage` с пересчётом координат, автоопределение `framing`/`stance`/`viewAngle`, изотропная адаптация `16:9`/`1:1` -> `9:16` со стыковкой в `VisibilityMask`/`cameraFramePipeline`/`poseAlignment` и автозаполнение при импорте).
+- `tests/videoPreRotate.test.js` — юнит- и интеграционные тесты задачи `2.6` (DOM-free и лимиты строк, гистерезис `±45°`/`±135°` и `invertRoll`, `null`/`NaN`-fallback на `0°`, обратимость `unrotateVideoPoses` для `0°/90°/180°/270°` на `numPoses = 3` и `worldLandmarks`, быстрый путь без создания canvas, переиспользование canvas и `dispose()`, интеграция с `cameraFrameProcessor`, `Subject Lock` и `mirrorFrontCamera`).
 
 ## Ключевые архитектурные решения (ADR)
 

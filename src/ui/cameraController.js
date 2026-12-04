@@ -62,7 +62,8 @@ export function createCameraController(cameraView, deps = {}) {
     onAutoShutterTriggered: (score, mirrorCamera) => {
       void triggerCapture(score, mirrorCamera, false);
     },
-    isTimerRunning: () => Boolean(timerRunner?.isRunning())
+    isTimerRunning: () => Boolean(timerRunner?.isRunning()),
+    getFacingMode: () => streamActions.getActiveFacingMode()
   });
 
   const streamActions = createCameraStreamActions({

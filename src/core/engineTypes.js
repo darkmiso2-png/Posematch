@@ -140,6 +140,34 @@
  * @property {import("./types.js").OverlayTransform} recommendedTransform - Безопасная подгонка оверлея
  * @property {number[]} clippedJoints - Индексы активных суставов, вышедших за [0..1] целевой рамки
  * @property {import("./types.js").JointPoint[]} landmarks - Скелет в целевом (или исходном) кадре
+ *
+ * @typedef {Object} VideoPreRotateOptions
+ * @property {number} [hysteresisDeg] - Запас гистерезиса на границах 45°/135° (0..30, по умолчанию 10°)
+ * @property {boolean} [invertRoll] - Инвертировать знак угла крена (для передней камеры)
+ *
+ * @typedef {Object} VideoPreRotateFrameOptions
+ * @property {number | null} [rollDeg] - Явный угол крена в градусах (для тестов/переопределения)
+ * @property {"user" | "environment" | ""} [facingMode] - Направление активной камеры
+ * @property {boolean} [invertRoll] - Принудительная инверсия угла крена
+ *
+ * @typedef {Object} PreparedVideoFrame
+ * @property {HTMLVideoElement | HTMLCanvasElement} source - Видео или переиспользуемый повёрнутый canvas
+ * @property {SweepAngleDeg} angleDeg - Применённый угол пре-ротации (0 | 90 | 180 | 270)
+ * @property {boolean} rotated - true, если кадр повёрнут на offscreen canvas
+ *
+ * @typedef {Object} UnrotatedVideoPosesResult
+ * @property {import("./types.js").JointPoint[][]} poses - Массив поз в системе координат [0..1] исходного видео
+ * @property {(import("./types.js").JointPoint[] | null)[]} worldLandmarksList - Соответствующие 3D-точки
+ * @property {(pose: import("./types.js").JointPoint[] | null) => import("./types.js").JointPoint[] | null} resolveWorldLandmarks - Резолвер 3D-точек по ссылке позы
+ *
+ * @typedef {Object} VideoPreRotateService
+ * @property {() => void} start - Активирует подписку на датчик ориентации
+ * @property {(rollDeg: number | null | undefined) => void} setRollDeg - Обновляет угол крена вручную
+ * @property {() => SweepAngleDeg} getAngleDeg - Текущий угол пре-ротации
+ * @property {(video: HTMLVideoElement, frameOptions?: VideoPreRotateFrameOptions) => PreparedVideoFrame} prepareFrame - Подготавливает кадр для MediaPipe VIDEO
+ * @property {() => void} reset - Сбрасывает гистерезис угла в 0°
+ * @property {() => void} dispose - Останавливает сенсор и освобождает offscreen canvas
+ * @property {() => boolean} hasAllocatedCanvas - true, если offscreen canvas сейчас выделен
  */
 
 export {};
