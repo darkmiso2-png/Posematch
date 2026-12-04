@@ -1,4 +1,5 @@
 import { createAnatomyValidator } from "./anatomyValidator.js";
+import { createBodyRatioRetargeter } from "./bodyRatioRetargeting.js";
 import { stepAutoShutter } from "./cameraHudLogic.js";
 import { transformShotLandmarksForCapture } from "./cameraMirrorLogic.js";
 import { resolveEffectiveMirrorRef, transformReferenceLandmarks } from "./overlayTransformLogic.js";
@@ -108,6 +109,7 @@ export function createCameraFramePipeline() {
   const subjectLock = createSubjectLock();
   const anatomyValidator = createAnatomyValidator();
   const pose3dAnalyzer = createPose3dAnalyzer();
+  const bodyRatioRetargeter = createBodyRatioRetargeter();
 
   /**
    * Отбирает и валидирует позу основного субъекта; worldLandmarks резолвятся по сырому ключу лока.
@@ -126,6 +128,7 @@ export function createCameraFramePipeline() {
     const userWorldLandmarks = userLandmarks ? resolveWorldLandmarks(locked) : null;
     if (!subjectLock.isLocked()) {
       pose3dAnalyzer.reset();
+      bodyRatioRetargeter.reset();
     }
     return { userLandmarks, userWorldLandmarks };
   }
@@ -152,6 +155,7 @@ export function createCameraFramePipeline() {
     } = input;
 
     if (!ref) {
+      bodyRatioRetargeter.reset();
       return {
         mode: "free",
         trackingState: "free",
@@ -175,6 +179,7 @@ export function createCameraFramePipeline() {
     const refLms = transformReferenceLandmarks(ref.landmarks, effectiveMirrorRef);
 
     if (!userLandmarks) {
+      bodyRatioRetargeter.reset();
       const resetStep = stepAutoShutter(
         { holdMs: runtime.holdMs, cooldownMs: runtime.shutterCooldownMs },
         {
@@ -204,9 +209,17 @@ export function createCameraFramePipeline() {
 
     const visibilityMask = computeVisibilityMask(refLms, { framing: ref.framing });
     const framing = visibilityMask.effectiveFraming;
+    const retargetedRefLms = bodyRatioRetargeter.retarget({
+      refLandmarks: refLms,
+      userLandmarks,
+      visibilityMask,
+      refAspect: ref.aspect,
+      videoAspect,
+      refId: ref.id
+    }).landmarks;
     const baseEv = evaluatePose(
       userLandmarks,
-      refLms,
+      retargetedRefLms,
       videoAspect,
       ref.aspect,
       framing,
@@ -272,17 +285,18 @@ export function createCameraFramePipeline() {
       shouldShoot,
       shouldSpeak,
       shouldResetProximity: false,
-      refLms,
+      refLms: retargetedRefLms,
       evaluation: ev
     };
   }
 
   /**
-   * Сбрасывает 3D-анализатор; при `resetLock = true` также сбрасывает Subject Lock и валидатор.
+   * Сбрасывает 3D-анализатор и ретаргетер; при `resetLock = true` также Subject Lock и валидатор.
    * @param {boolean} [resetLock]
    */
   function resetDetection(resetLock = true) {
     pose3dAnalyzer.reset();
+    bodyRatioRetargeter.reset();
     if (resetLock) {
       subjectLock.reset();
       anatomyValidator.reset();
@@ -294,6 +308,7 @@ export function createCameraFramePipeline() {
     subjectLock.reset();
     anatomyValidator.reset();
     pose3dAnalyzer.reset();
+    bodyRatioRetargeter.reset();
   }
 
   return {

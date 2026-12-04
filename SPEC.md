@@ -221,6 +221,36 @@
  */
 ```
 
+### `BodyRatioRetargeting` (`src/core/engineTypes.js`, `src/core/bodyRatioRetargeting.js`)
+```js
+/**
+ * @typedef {"hips" | "shoulders" | "none"} RetargetAnchor
+ * @typedef {Object} BodySegmentRatios
+ * @property {number} shoulders
+ * @property {number} hips
+ * @property {number} torso
+ * @property {number} headNeck
+ * @property {number} upperArm
+ * @property {number} forearm
+ * @property {number} thigh
+ * @property {number} shin
+ *
+ * @typedef {Object} RetargetOptions
+ * @property {number} [emaAlpha] - EMA-сглаживание (0.01..1, по умолчанию 0.2)
+ * @property {number} [minRatio] - Минимум коэффициента сегмента (по умолчанию 0.65)
+ * @property {number} [maxRatio] - Максимум коэффициента сегмента (по умолчанию 1.55)
+ * @property {number} [minBoneLength] - Порог ненулевой кости (по умолчанию 1e-4)
+ * @property {number} [visibilityThreshold] - Порог видимости пользователя (по умолчанию 0.35)
+ * @property {number} [boundsMargin] - Допуск выхода координат пользователя за [0..1] (0.05)
+ *
+ * @typedef {Object} BodyRatioState
+ * @property {boolean} initialized
+ * @property {string | null} refId
+ * @property {RetargetAnchor} anchor
+ * @property {BodySegmentRatios} ratios
+ */
+```
+
 ## 3. Константы таймингов и порогов
 - `AUTO_SHUTTER_HOLD_MS = 800` (удержание позы `>= threshold` 0.8 сек до автоспуска).
 - `SHUTTER_COOLDOWN_MS = 2200` (пауза после автоспуска).
@@ -251,4 +281,5 @@
 16. **Deep Evening Ambient Mist Loader (`0.10`, `src/ui/mistLoader.js`, `src/core/mistLoaderLogic.js`, `src/services/mistLoaderAudio.js`):** единый оверлей загрузки (`z-index: 62`) для живой камеры (подключение, повтор, переключение «Передняя» / «Задняя») и анализа пользовательского фото (`uploadPhoto`). Использует монотонный токен сессии `sessionId`: любой устаревший асинхронный исход игнорируется (`isCurrentToken`), а отказ камеры/разрешений (`!res.ok`, `res.aborted`), ошибка чтения фото, `mpStatus === "loading"`, быстрое переключение вкладки/экрана, `visibilitychange (hidden)`, `pagehide` и `beforeunload` вызывают `hideImmediate()` с мгновенной отменой всех `setTimeout` и `requestAnimationFrame` без фазы `ready` и звука. Во время показа системные тосты подавляются (`0` тостов на лоадер); звуки калимбы (`playMistAppearChime`/`playMistReadyChord`) воспроизводятся только при `audioFxEnabled` и уже активном `AudioContext.state === "running"` без вызовов `unlock()`/`resume()` до первого жеста пользователя.
 17. **3D-анализ (`AI-02`) и детекция `Back-View` (`1.6`, `src/core/pose3dAnalyzer.js`):** по `poseWorldLandmarks` (ось Z в метрах относительно таза, пробрасывается через `WeakMap` из `mediapipeService.js` и опционально сохраняется в `PoseReference.worldLandmarks`) выявляются: разворот плеч/бёдер по глубине, вынос локтей/коленей по глубине (с фильтрацией по `framing`: локти скрыты на `closeup`, колени активны только на `full`) и сутулость / вынос головы вперёд (`straighten_posture`, работает даже без `refWorldLandmarks`). Детекция `Back-View` объединяет 2D-инверсию плеч/таза, низкую видимость лица и 3D-сигналы (инвариантно к зеркалу превью `mirrorCamera` и переключению «Передняя»/«Задняя» камера), автоматически перемаппирует экранные горизонтальные команды (`move_left↔move_right`, `turn_left↔turn_right`, `tilt_head_left↔tilt_head_right`), сохраняя анатомические команды конечностей, и защищена гистерезисом кадров (сброс при смене позы, сбросе камеры и потере/смене субъекта). В `voiceHintsCatalog.js` добавлены 13 коротких 3D-реплик на «ты» с приоритетом `5` (`almost`/`hold` перенесены на `6`), поэтому базовое попадание в 2D-контур (`1..4`) всегда имеет приоритет выше 3D-доводки (`5`), а 3D-подсказки полируют позу вместо общего «Почти». При отсутствии `worldLandmarks` (встроенные, старые и QR-позы или пропуск MediaPipe) 2D-оценка, `Back-View` по 2D и подсказки работают без ошибок.
 18. **Авто-ядро Visibility Masking (`0.11`, `src/core/visibilityMasking.js`):** чистый DOM-free модуль по эталонным `refLandmarks` автоматически строит `VisibilityMask`: сустав активен, если `visibility >= 0.35` и `x, y` в `[0..1]` (точки MediaPipe за кадром, например бёдра/колени при `y > 1.0`, исключаются), а `framing` дополнительно исключает ноги (`waist`) или ноги, таз и руки (`closeup`). `poseEvaluator.evaluatePose` перенормирует веса только по активным сегментам (полный рост эквивалентен базовому расчёту, верх портрета при идеальном совпадении даёт `>= 90%`), `poseHints` не выдаёт подсказки и 3D-штраф (`AI-02`) по замаскированным частям тела, а `cameraFramePipeline` передаёт `effectiveFraming` в оценку и `pose3dAnalyzer` (инвариантно к зеркалу передней камеры и `mirrorRef`, так как маска считается по уже трансформированному эталону). При `< 2` активных сегментов или вырожденных/`NaN`/пустых входах `evaluatePose` возвращает `score: 0`, `hintId: "enter_frame"` без `NaN` и деления на `0`.
+19. **Body-Ratio Retargeting (`AI-01`, `src/core/bodyRatioRetargeting.js`):** чистый DOM-free кинематический ретаргетер пропорций тела без правок UI и без мутации `refLandmarks`. В `cameraFramePipeline.js` вычисляет `VisibilityMask` до ретаргетинга, измеряет изотропные пропорции сегментов пользователя (`shoulders`, `hips`, `torso`, `headNeck`, `upperArm`, `forearm`, `thigh`, `shin`) с ограничением `[0.65..1.55]` и EMA-сглаживанием (`emaAlpha = 0.2`), строит `retargetedRefLandmarks` от корневого якоря (`hips` на полном/поясном кадре, `shoulders` на портрете/при скрытии таза) с сохранением углов костей эталона, инвариантен к `mirrorRef`/`mirrorCamera`, сбрасывается при смене `refId`/типа якоря/потере субъекта и безопасно откатывается к исходному `refLandmarks` на вырожденных или нулевых костях.
 

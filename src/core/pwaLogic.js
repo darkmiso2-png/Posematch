@@ -63,6 +63,7 @@ export const PRECACHE_URLS = [
   "./assets/images/pose-in-motion.jpg",
   "./assets/images/pose-closeup-portrait.jpg",
   "./src/core/anatomyValidator.js",
+  "./src/core/bodyRatioRetargeting.js",
   "./src/core/cameraFramePipeline.js",
   "./src/core/engineTypes.js",
   "./src/core/ideaPacksCatalogA.js",
