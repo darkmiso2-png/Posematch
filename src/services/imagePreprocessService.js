@@ -1,4 +1,5 @@
 import { IMAGE_PREPROCESS_PAD_RATIO } from "../core/constants.js";
+import { detectBlackBorderCrop } from "../core/imageBorderCropLogic.js";
 import {
   SWEEP_FALLBACK_ANGLES,
   applyShadowBoostToRgba,
@@ -7,6 +8,7 @@ import {
 } from "../core/orientationSweepLogic.js";
 
 const MAX_PREPROCESS_DIM = 1024;
+const BORDER_PROBE_MAX_DIM = 160;
 const EARLY_ACCEPT_MIN_VISIBILITY = 0.65;
 const EARLY_ACCEPT_MIN_JOINTS = 7;
 
@@ -40,8 +42,87 @@ function resolveImageMetrics(img) {
 }
 
 /**
+ * Детектирует и обрезает однотонные чёрные поля (letterbox/pillarbox) перед подачей в MediaPipe.
+ * При отсутствии рамок возвращает исходный элемент без создания кроп-холста и без лишних расходов.
+ * @param {HTMLImageElement | HTMLCanvasElement} img
+ * @param {import("../core/engineTypes.js").BorderCropOptions} [options]
+ * @returns {{
+ *   source: HTMLImageElement | HTMLCanvasElement,
+ *   aspect: number,
+ *   crop: import("../core/engineTypes.js").BorderCropRect | null,
+ *   cleanup: () => void
+ * }}
+ */
+export function prepareBorderCroppedSource(img, options = {}) {
+  const htmlImg = /** @type {HTMLImageElement} */ (img);
+  const srcW = htmlImg?.naturalWidth || img?.width || 0;
+  const srcH = htmlImg?.naturalHeight || img?.height || 0;
+  const baseAspect = srcW > 0 && srcH > 0 ? srcW / srcH : 0.75;
+  const passthrough = { source: img, aspect: baseAspect, crop: null, cleanup: () => {} };
+  if (typeof document === "undefined" || !img || srcW < 4 || srcH < 4) return passthrough;
+
+  const probeScale = Math.min(1, BORDER_PROBE_MAX_DIM / Math.max(srcW, srcH));
+  const probeW = Math.max(4, Math.round(srcW * probeScale));
+  const probeH = Math.max(4, Math.round(srcH * probeScale));
+  const probeCanvas = document.createElement("canvas");
+  probeCanvas.width = probeW;
+  probeCanvas.height = probeH;
+  /** @type {import("../core/engineTypes.js").BorderCropRect | null} */
+  let detected = null;
+  try {
+    const pCtx = probeCanvas.getContext("2d");
+    if (!pCtx) return passthrough;
+    pCtx.drawImage(img, 0, 0, probeW, probeH);
+    const imageData = pCtx.getImageData(0, 0, probeW, probeH);
+    detected = detectBlackBorderCrop(imageData.data, probeW, probeH, options);
+  } catch {
+    return passthrough;
+  } finally {
+    releaseCanvas(probeCanvas);
+  }
+
+  if (!detected?.hasBorders) return passthrough;
+
+  const sx = Math.max(0, Math.min(srcW - 1, Math.round(detected.normX * srcW)));
+  const sy = Math.max(0, Math.min(srcH - 1, Math.round(detected.normY * srcH)));
+  const sw = Math.max(1, Math.min(srcW - sx, Math.round(detected.normW * srcW)));
+  const sh = Math.max(1, Math.min(srcH - sy, Math.round(detected.normH * srcH)));
+  /** @type {import("../core/engineTypes.js").BorderCropRect} */
+  const crop = {
+    hasBorders: true,
+    sx,
+    sy,
+    sw,
+    sh,
+    normX: sx / srcW,
+    normY: sy / srcH,
+    normW: sw / srcW,
+    normH: sh / srcH
+  };
+
+  const outScale = Math.min(1, MAX_PREPROCESS_DIM / Math.max(sw, sh));
+  const outW = Math.max(1, Math.round(sw * outScale));
+  const outH = Math.max(1, Math.round(sh * outScale));
+  const cropCanvas = document.createElement("canvas");
+  cropCanvas.width = outW;
+  cropCanvas.height = outH;
+  const cCtx = cropCanvas.getContext("2d");
+  if (!cCtx) {
+    releaseCanvas(cropCanvas);
+    return passthrough;
+  }
+  cCtx.drawImage(img, sx, sy, sw, sh, 0, 0, outW, outH);
+  return {
+    source: cropCanvas,
+    aspect: sw / Math.max(1, sh),
+    crop,
+    cleanup: () => releaseCanvas(cropCanvas)
+  };
+}
+
+/**
  * Рисует копию изображения на сером фоне с отступами 15% и мягким фильтром.
- * @param {HTMLImageElement} img
+ * @param {HTMLImageElement | HTMLCanvasElement} img
  * @param {number} [padRatio]
  * @returns {{ canvas: HTMLCanvasElement, layout: import("../core/poseMath.js").PaddedCanvasLayout } | null}
  */

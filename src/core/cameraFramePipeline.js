@@ -4,6 +4,7 @@ import { stepAutoShutter } from "./cameraHudLogic.js";
 import { transformShotLandmarksForCapture } from "./cameraMirrorLogic.js";
 import { resolveEffectiveMirrorRef, transformReferenceLandmarks } from "./overlayTransformLogic.js";
 import { createPose3dAnalyzer } from "./pose3dAnalyzer.js";
+import { adaptLandmarksToAspect } from "./poseAutoTagger.js";
 import { evaluatePose } from "./poseEvaluator.js";
 import {
   apply3dAnalysisToEvaluation,
@@ -207,7 +208,8 @@ export function createCameraFramePipeline() {
       };
     }
 
-    const visibilityMask = computeVisibilityMask(refLms, { framing: ref.framing });
+    const aspectFit = adaptLandmarksToAspect(refLms, ref.aspect, videoAspect);
+    const visibilityMask = computeVisibilityMask(aspectFit.landmarks, { framing: ref.framing });
     const framing = visibilityMask.effectiveFraming;
     const retargetedRefLms = bodyRatioRetargeter.retarget({
       refLandmarks: refLms,

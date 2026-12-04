@@ -221,6 +221,50 @@
  */
 ```
 
+### `BorderCropRect`, `PoseAutoTagResult`, `AspectFramingAdaptation` (`src/core/engineTypes.js`, `src/core/imageBorderCropLogic.js`, `src/core/poseAutoTagger.js`)
+```js
+/**
+ * @typedef {Object} BorderCropRect
+ * @property {boolean} hasBorders
+ * @property {number} sx
+ * @property {number} sy
+ * @property {number} sw
+ * @property {number} sh
+ * @property {number} normX
+ * @property {number} normY
+ * @property {number} normW
+ * @property {number} normH
+ *
+ * @typedef {"full" | "waist" | "portrait"} PoseFramingTag
+ * @typedef {"standing" | "sitting" | "unknown"} PoseStanceTag
+ * @typedef {"front" | "profile" | "back" | "unknown"} PoseViewAngleTag
+ *
+ * @typedef {Object} PoseAutoTagResult
+ * @property {PoseFraming} framing
+ * @property {PoseFramingTag} framingTag
+ * @property {string} framingLabel
+ * @property {PoseStanceTag} stance
+ * @property {PoseViewAngleTag} viewAngle
+ * @property {string[]} tags
+ * @property {number} activeJointCount
+ * @property {number} verticalSpan
+ * @property {boolean} isValid
+ *
+ * @typedef {Object} AspectFramingAdaptation
+ * @property {boolean} applied
+ * @property {number} refAspect
+ * @property {number} targetAspect
+ * @property {number} effectiveAspect
+ * @property {number} fitScale
+ * @property {number} anchorX
+ * @property {number} anchorY
+ * @property {string} photoPosition
+ * @property {OverlayTransform} recommendedTransform
+ * @property {number[]} clippedJoints
+ * @property {JointPoint[]} landmarks
+ */
+```
+
 ### `BodyRatioRetargeting` (`src/core/engineTypes.js`, `src/core/bodyRatioRetargeting.js`)
 ```js
 /**
@@ -283,4 +327,5 @@
 18. **Авто-ядро Visibility Masking (`0.11`, `src/core/visibilityMasking.js`):** чистый DOM-free модуль по эталонным `refLandmarks` автоматически строит `VisibilityMask`: сустав активен, если `visibility >= 0.35` и `x, y` в `[0..1]` (точки MediaPipe за кадром, например бёдра/колени при `y > 1.0`, исключаются), а `framing` дополнительно исключает ноги (`waist`) или ноги, таз и руки (`closeup`). `poseEvaluator.evaluatePose` перенормирует веса только по активным сегментам (полный рост эквивалентен базовому расчёту, верх портрета при идеальном совпадении даёт `>= 90%`), `poseHints` не выдаёт подсказки и 3D-штраф (`AI-02`) по замаскированным частям тела, а `cameraFramePipeline` передаёт `effectiveFraming` в оценку и `pose3dAnalyzer` (инвариантно к зеркалу передней камеры и `mirrorRef`, так как маска считается по уже трансформированному эталону). При `< 2` активных сегментов или вырожденных/`NaN`/пустых входах `evaluatePose` возвращает `score: 0`, `hintId: "enter_frame"` без `NaN` и деления на `0`.
 19. **Body-Ratio Retargeting (`AI-01`, `src/core/bodyRatioRetargeting.js`):** чистый DOM-free кинематический ретаргетер пропорций тела без правок UI и без мутации `refLandmarks`. В `cameraFramePipeline.js` вычисляет `VisibilityMask` до ретаргетинга, измеряет изотропные пропорции сегментов пользователя (`shoulders`, `hips`, `torso`, `headNeck`, `upperArm`, `forearm`, `thigh`, `shin`) с ограничением `[0.65..1.55]` и EMA-сглаживанием (`emaAlpha = 0.2`), строит `retargetedRefLandmarks` от корневого якоря (`hips` на полном/поясном кадре, `shoulders` на портрете/при скрытии таза) с сохранением углов костей эталона, инвариантен к `mirrorRef`/`mirrorCamera`, сбрасывается при смене `refId`/типа якоря/потере субъекта и безопасно откатывается к исходному `refLandmarks` на вырожденных или нулевых костях.
 20. **Orientation Sweep + Shadow Boost (`AI-33`, `src/core/orientationSweepLogic.js`, `src/services/imagePreprocessService.js`):** ленивый fallback в `detectPoseOnImage` (`mediapipeService.js`) строго без новых UI-контролов. Если базовый `IMAGE`-каскад (`Lite -> Heavy -> Heavy Padded`) уже нашёл анатомически валидный скелет (`isPoseValidForStaticImage`), `Orientation Sweep` и `Shadow Boost` не вызываются (быстрый путь). При отсутствии валидного скелета на тёмных/контражурных или повёрнутых фото каскад проверяет: `0° + Shadow Boost` (LUT гамма-подъём теней с защитой светов, без `NaN`, с сохранением альфа-канала и зажимом RGB в `[0..255]`) -> повороты `90° / 270° / 180°` -> те же повороты с `Shadow Boost`; обратные преобразования `unrotateLandmarks` / `unrotateWorldLandmarks` строго возвращают координаты в `[0..1]` оригинала без потери `z` и `visibility`, `selectBestSweepCandidate` отдаёт приоритет валидному скелету с максимальным покрытием и `visibility`, все временные `<canvas>` освобождаются в `finally`, а при полном отсутствии человека возвращается `null`.
+21. **Умный импорт, авто-кроп чёрных полей и автотегирование (`AI-35 + AI-03 + AI-37`, `src/core/imageBorderCropLogic.js`, `src/core/poseAutoTagger.js`):** строго движковое ядро без правок UI-макета. В `detectPoseOnImage` `prepareBorderCroppedSource` на уменьшенной пробе (`<= 160px`, с освобождением `<canvas>` в `finally` и безопасным fallback на tainted/малых/полностью чёрных кадрах) выявляет letterbox/pillarbox-поля, обрезает только при наличии значимой рамки (`>= 4%`) и возвращает найденные `landmarks` в `[0..1]` оригинала через `remapCroppedLandmarks`. `autoTagPose` определяет `framing` (`full`/`waist`/`closeup`, теги `full`/`waist`/`portrait`), `stance` (`standing`/`sitting`) и `viewAngle` (`front`/`profile`/`back`), автоматически заполняя крупность плана и `photoPosition` при импорте/калибровке без перезаписи ручных настроек. `adaptLandmarksToAspect` изотропно адаптирует нестандартные пропорции (`16:9`, `1:1` -> `9:16`) без растяжения скелета и без зажима обрезанных периферийных точек, чтобы `VisibilityMask` (`0.11`) корректно исключал их в `cameraFramePipeline.js`, а `computeTargetPointsPx` защищал широкий оверлей от выхода за экран.
 

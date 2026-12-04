@@ -6,7 +6,11 @@ import {
   saveLastActiveReferenceId,
   validateCalibrationName
 } from "../services/storageService.js";
-import { buildCommittedCalibration, cloneReference } from "./storeHelpers.js";
+import {
+  buildCommittedCalibration,
+  cloneReference,
+  enrichPoseWithAutoTags
+} from "./storeHelpers.js";
 
 /**
  * Фабрика экшенов черновика и сохранённых калибровок.
@@ -25,7 +29,10 @@ export function createCalibrationActions(state, notify) {
     if (state.currentScreen !== "calibration") {
       calibrationReturnScreen = state.currentScreen === "camera" ? "camera" : "hub";
     }
-    state.draftCalibration = cloneReference(ref);
+    const cloned = cloneReference(ref);
+    state.draftCalibration = cloned
+      ? enrichPoseWithAutoTags(cloned, { overrideUploadDefault: true })
+      : null;
     state.currentScreen = "calibration";
     notify();
   }

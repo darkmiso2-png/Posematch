@@ -51,6 +51,18 @@ export function computeTargetPointsPx(
   let targetCx = width * 0.5;
   let targetCy = height * 0.34;
   let scalePx = (height * 0.28) / refTorsoIso;
+  const stageAspect = width > 0 && height > 0 ? width / height : refAspect;
+  if ((!attachToBody || !userLms) && width > 0 && height > 0 && refAspect > stageAspect * 1.15) {
+    let maxAbsDxIso = 0;
+    for (const p of refLms) {
+      if (isJointActive(p)) {
+        maxAbsDxIso = Math.max(maxAbsDxIso, Math.abs(p.x - refAnchor.x) * refAspect);
+      }
+    }
+    if (maxAbsDxIso > 1e-4) {
+      scalePx = Math.min(scalePx, Math.max(scalePx * 0.6, (width * 0.44) / maxAbsDxIso));
+    }
+  }
 
   if (attachToBody && userLms && isJointActive(userLms[11]) && isJointActive(userLms[12])) {
     const uSh = midpoint(userLms[11], userLms[12]);

@@ -13,7 +13,7 @@ import {
   saveLastActiveReferenceId,
   savePresetFavoriteOverrides
 } from "../services/storageService.js";
-import { cloneReference } from "./storeHelpers.js";
+import { cloneReference, enrichPoseWithAutoTags } from "./storeHelpers.js";
 
 /**
  * Фабрика экшенов каталога «Позы», избранного, серий и очереди съёмки.
@@ -228,8 +228,9 @@ export function createPoseCatalogActions(state, notify) {
    * @returns {{ ok: true, pose: import("../core/types.js").PoseReference } | { ok: false, error: string }}
    */
   function importSharedPose(pose) {
-    const cloned = cloneReference(pose);
-    if (!cloned) return { ok: false, error: "Некорректные данные позы." };
+    const rawCloned = cloneReference(pose);
+    if (!rawCloned) return { ok: false, error: "Некорректные данные позы." };
+    const cloned = enrichPoseWithAutoTags(rawCloned);
     const nextSaved = [cloned, ...state.savedCalibrations.filter((p) => p.id !== cloned.id)];
     const res = saveCalibrationsList(nextSaved);
     if (!res.ok) return { ok: false, error: res.error };

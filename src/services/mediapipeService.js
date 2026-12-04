@@ -8,10 +8,12 @@ import {
   WASM_URL
 } from "../core/constants.js";
 import { CUTOUT_MIN_COVERAGE, computeMaskCoverage } from "../core/cutoutMaskLogic.js";
+import { remapCroppedLandmarks } from "../core/imageBorderCropLogic.js";
 import { isPoseValidForStaticImage } from "../core/orientationSweepLogic.js";
 import { cloneLandmarks, remapPaddedLandmarks } from "../core/poseMath.js";
 import {
   buildPreprocessedPaddedCanvas,
+  prepareBorderCroppedSource,
   releaseCanvas,
   runOrientationSweepFallback
 } from "./imagePreprocessService.js";
@@ -210,7 +212,7 @@ export async function segmentPersonMaskOnImage(imageSource) {
   }
 }
 
-/** @param {HTMLImageElement} img @returns {Promise<import("../core/types.js").JointPoint[] | null>} */
+/** @param {HTMLImageElement | HTMLCanvasElement} img @returns {Promise<import("../core/types.js").JointPoint[] | null>} */
 async function detectWithLiteImage(img) {
   if (!landmarker) return null;
   isAnalyzingImage = true;
@@ -257,18 +259,25 @@ function extractDetectedPose(res, layout = null) {
 }
 
 /**
- * Каскад детекции на фото: Lite -> Heavy -> Heavy Padded -> ленивый AI-33 (Shadow Boost + Orientation Sweep).
+ * Каскад детекции на фото: авто-кроп чёрных полей -> Lite -> Heavy -> Heavy Padded -> AI-33.
  * @param {HTMLImageElement} img
  * @returns {Promise<import("../core/types.js").JointPoint[] | null>}
  */
 export async function detectPoseOnImage(img) {
+  const prepared = prepareBorderCroppedSource(img);
+  /** @param {import("../core/types.js").JointPoint[] | null} pose */
+  const finalize = (pose) =>
+    pose && prepared.crop
+      ? attachWorldLandmarks(
+          remapCroppedLandmarks(pose, prepared.crop),
+          getWorldLandmarksForPose(pose)
+        )
+      : pose;
   try {
-    const aspect =
-      (img?.naturalWidth || img?.width || 480) /
-      Math.max(1, img?.naturalHeight || img?.height || 640);
+    const src = prepared.source;
+    const aspect = prepared.aspect;
     /** @type {{ candidate: import("../core/engineTypes.js").SweepCandidateInput | null }} */
     const baseState = { candidate: null };
-
     /** @param {import("../core/types.js").JointPoint[] | null} pose */
     const acceptValidOrRemember = (pose) => {
       if (!pose) return null;
@@ -284,38 +293,32 @@ export async function detectPoseOnImage(img) {
       return null;
     };
 
-    const validLite = acceptValidOrRemember(await detectWithLiteImage(img));
-    if (validLite) return validLite;
-
+    const validLite = acceptValidOrRemember(await detectWithLiteImage(src));
+    if (validLite) return finalize(validLite);
     const heavy = await getHeavyImageLandmarker();
-    if (!heavy) return baseState.candidate?.landmarks || null;
-
-    const validHeavy = acceptValidOrRemember(extractDetectedPose(heavy.detect(img)));
-    if (validHeavy) return validHeavy;
-
-    const prep = buildPreprocessedPaddedCanvas(img);
+    if (!heavy) return finalize(baseState.candidate?.landmarks || null);
+    const validHeavy = acceptValidOrRemember(extractDetectedPose(heavy.detect(src)));
+    if (validHeavy) return finalize(validHeavy);
+    const prep = buildPreprocessedPaddedCanvas(src);
     if (prep) {
       try {
         const validPadded = acceptValidOrRemember(
           extractDetectedPose(heavy.detect(prep.canvas), prep.layout)
         );
-        if (validPadded) return validPadded;
+        if (validPadded) return finalize(validPadded);
       } finally {
         releaseCanvas(prep.canvas);
       }
     }
-
-    const swept = runOrientationSweepFallback(
-      img,
-      (canvas) => heavy.detect(canvas),
-      baseState.candidate
+    const swept = runOrientationSweepFallback(src, (c) => heavy.detect(c), baseState.candidate);
+    return finalize(
+      swept ? attachWorldLandmarks(cloneLandmarks(swept.landmarks), swept.worldLandmarks) : null
     );
-    return swept
-      ? attachWorldLandmarks(cloneLandmarks(swept.landmarks), swept.worldLandmarks)
-      : null;
   } catch (err) {
     console.warn("Image pose cascade error:", err);
     return null;
+  } finally {
+    prepared.cleanup();
   }
 }
 

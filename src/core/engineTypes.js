@@ -81,6 +81,65 @@
  * @property {number} activeJoints - Число активных ключевых суставов (из EDITABLE_JOINTS)
  * @property {number} meanVisibility - Средняя достоверность ключевых суставов [0..1]
  * @property {number} score - Итоговый ранг кандидата для выбора лучшего
+ *
+ * @typedef {Object} BorderCropOptions
+ * @property {number} [darkThreshold] - Порог яркости тёмного/чёрного поля [1..120] (по умолчанию 28)
+ * @property {number} [maxChannelDiff] - Макс. разброс RGB в однотонной рамке [1..80] (по умолчанию 18)
+ * @property {number} [maxOutlierRatio] - Допустимая доля нечёрных пикселей в строке/столбце рамки (0.03)
+ * @property {number} [maxBorderVariance] - Макс. перепад яркости внутри рамки (по умолчанию 18)
+ * @property {number} [minBorderRatio] - Мин. ширина/высота полосы рамки (по умолчанию 0.04)
+ * @property {number} [minContentRatio] - Мин. доля полезного контента (по умолчанию 0.25)
+ *
+ * @typedef {Object} BorderCropRect
+ * @property {boolean} hasBorders - Найдены ли значимые чёрные поля для обрезки
+ * @property {number} sx - Левый отступ полезного кадра (px)
+ * @property {number} sy - Верхний отступ полезного кадра (px)
+ * @property {number} sw - Ширина полезного кадра (px)
+ * @property {number} sh - Высота полезного кадра (px)
+ * @property {number} normX - Нормализованное смещение X [0..1]
+ * @property {number} normY - Нормализованное смещение Y [0..1]
+ * @property {number} normW - Нормализованная ширина полезной области (0..1]
+ * @property {number} normH - Нормализованная высота полезной области (0..1]
+ *
+ * @typedef {"full" | "waist" | "portrait"} PoseFramingTag
+ * @typedef {"standing" | "sitting" | "unknown"} PoseStanceTag
+ * @typedef {"front" | "profile" | "back" | "unknown"} PoseViewAngleTag
+ *
+ * @typedef {Object} PoseAutoTagOptions
+ * @property {number} [width] - Ширина исходного кадра в пикселях
+ * @property {number} [height] - Высота исходного кадра в пикселях
+ * @property {number} [aspect] - Соотношение сторон width / height (если не заданы width/height)
+ * @property {import("./types.js").JointPoint[] | null} [worldLandmarks] - 3D-точки MediaPipe (опционально)
+ *
+ * @typedef {Object} PoseAutoTagResult
+ * @property {import("./types.js").PoseFraming} framing - Крупность плана для каталога ("full" | "waist" | "closeup")
+ * @property {PoseFramingTag} framingTag - Мета-тег крупности ("full" | "waist" | "portrait")
+ * @property {string} framingLabel - Локализованная подпись крупности плана
+ * @property {PoseStanceTag} stance - Тег стойки ("standing" | "sitting" | "unknown")
+ * @property {PoseViewAngleTag} viewAngle - Тег ракурса ("front" | "profile" | "back" | "unknown")
+ * @property {string[]} tags - Нормализованный список мета-тегов позы
+ * @property {number} activeJointCount - Число видимых ключевых суставов
+ * @property {number} verticalSpan - Вертикальный размах видимых суставов [0..1]
+ * @property {boolean} isValid - true, если найдено >= 2 видимых ключевых суставов
+ *
+ * @typedef {Object} AspectFramingOptions
+ * @property {number} [safePadding] - Безопасный отступ по краям целевого кадра (по умолчанию 0.06)
+ * @property {number} [minScale] - Нижний предел масштаба (по умолчанию OVERLAY_SCALE_MIN = 0.6)
+ * @property {number} [maxScale] - Верхний предел масштаба (по умолчанию OVERLAY_SCALE_MAX = 1.5)
+ * @property {number} [aspectTolerance] - Допуск разницы aspect для пропуска (по умолчанию 0.15)
+ *
+ * @typedef {Object} AspectFramingAdaptation
+ * @property {boolean} applied - Была ли выполнена адаптация нестандартного aspect ratio
+ * @property {number} refAspect - Исходное соотношение сторон референса (width / height)
+ * @property {number} targetAspect - Целевое соотношение сторон экрана (по умолчанию 9/16)
+ * @property {number} effectiveAspect - Соотношение сторон возвращённых landmarks
+ * @property {number} fitScale - Изотропный коэффициент масштабирования позы
+ * @property {number} anchorX - Центр тяжести позы по X в исходном кадре [0..1]
+ * @property {number} anchorY - Центр тяжести позы по Y в исходном кадре [0..1]
+ * @property {string} photoPosition - CSS object-position для фокусировки фото-превью
+ * @property {import("./types.js").OverlayTransform} recommendedTransform - Безопасная подгонка оверлея
+ * @property {number[]} clippedJoints - Индексы активных суставов, вышедших за [0..1] целевой рамки
+ * @property {import("./types.js").JointPoint[]} landmarks - Скелет в целевом (или исходном) кадре
  */
 
 export {};
