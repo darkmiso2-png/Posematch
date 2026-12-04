@@ -314,6 +314,31 @@
  */
 ```
 
+### `FrameLightAnalysis` (`src/core/engineTypes.js`, `src/core/frameLightAnalyzer.js`, `src/services/frameLightSamplerService.js`)
+```js
+/**
+ * @typedef {"ok" | "too_dark" | "too_bright" | "backlight" | "face_clipping" | "low_contrast"} FrameLightStatus
+ * @typedef {"light_too_dark" | "light_too_bright" | "light_backlight" | "light_face_clipping" | "light_low_contrast"} LightHintId
+ *
+ * @typedef {Object} FrameLightMetrics
+ * @property {number} globalLuma - Средняя яркость мини-кадра [0..255]
+ * @property {number | null} faceLuma - Средняя яркость bbox лица или null
+ * @property {number | null} torsoLuma - Средняя яркость bbox торса или null
+ * @property {number | null} backgroundLuma - Средняя яркость фона вокруг субъекта или null
+ * @property {number} faceClipRatio - Доля пикселей лица с яркостью >= 245 [0..1]
+ * @property {number | null} figureBgContrast - Модуль разности яркости торса и фона или null
+ * @property {boolean} hasFace
+ * @property {boolean} hasTorso
+ *
+ * @typedef {Object} FrameLightAnalysisResult
+ * @property {FrameLightStatus} status - Стабильный статус (с гистерезисом)
+ * @property {FrameLightStatus} rawStatus - Мгновенный статус сэмпла
+ * @property {LightHintId | null} hintId - Ключ световой подсказки или null при норме
+ * @property {boolean} valid
+ * @property {FrameLightMetrics} metrics
+ */
+```
+
 ## 3. Константы таймингов и порогов
 - `AUTO_SHUTTER_HOLD_MS = 800` (удержание позы `>= threshold` 0.8 сек до автоспуска).
 - `SHUTTER_COOLDOWN_MS = 2200` (пауза после автоспуска).
@@ -348,4 +373,5 @@
 20. **Orientation Sweep + Shadow Boost (`AI-33`, `src/core/orientationSweepLogic.js`, `src/services/imagePreprocessService.js`):** ленивый fallback в `detectPoseOnImage` (`mediapipeService.js`) строго без новых UI-контролов. Если базовый `IMAGE`-каскад (`Lite -> Heavy -> Heavy Padded`) уже нашёл анатомически валидный скелет (`isPoseValidForStaticImage`), `Orientation Sweep` и `Shadow Boost` не вызываются (быстрый путь). При отсутствии валидного скелета на тёмных/контражурных или повёрнутых фото каскад проверяет: `0° + Shadow Boost` (LUT гамма-подъём теней с защитой светов, без `NaN`, с сохранением альфа-канала и зажимом RGB в `[0..255]`) -> повороты `90° / 270° / 180°` -> те же повороты с `Shadow Boost`; обратные преобразования `unrotateLandmarks` / `unrotateWorldLandmarks` строго возвращают координаты в `[0..1]` оригинала без потери `z` и `visibility`, `selectBestSweepCandidate` отдаёт приоритет валидному скелету с максимальным покрытием и `visibility`, все временные `<canvas>` освобождаются в `finally`, а при полном отсутствии человека возвращается `null`.
 21. **Умный импорт, авто-кроп чёрных полей и автотегирование (`AI-35 + AI-03 + AI-37`, `src/core/imageBorderCropLogic.js`, `src/core/poseAutoTagger.js`):** строго движковое ядро без правок UI-макета. В `detectPoseOnImage` `prepareBorderCroppedSource` на уменьшенной пробе (`<= 160px`, с освобождением `<canvas>` в `finally` и безопасным fallback на tainted/малых/полностью чёрных кадрах) выявляет letterbox/pillarbox-поля, обрезает только при наличии значимой рамки (`>= 4%`) и возвращает найденные `landmarks` в `[0..1]` оригинала через `remapCroppedLandmarks`. `autoTagPose` определяет `framing` (`full`/`waist`/`closeup`, теги `full`/`waist`/`portrait`), `stance` (`standing`/`sitting`) и `viewAngle` (`front`/`profile`/`back`), автоматически заполняя крупность плана и `photoPosition` при импорте/калибровке без перезаписи ручных настроек. `adaptLandmarksToAspect` изотропно адаптирует нестандартные пропорции (`16:9`, `1:1` -> `9:16`) без растяжения скелета и без зажима обрезанных периферийных точек, чтобы `VisibilityMask` (`0.11`) корректно исключал их в `cameraFramePipeline.js`, а `computeTargetPointsPx` защищал широкий оверлей от выхода за экран.
 22. **Пре-ротация кадра VIDEO (`2.6`, `src/core/videoPreRotateLogic.js`, `src/services/videoPreRotateService.js`):** строго движковое ядро без новых UI-контролов для компенсации сильного наклона/горизонтальной ориентации смартфона в портретно-заблокированном PWA. По данным `orientationService` выбирается дискретный угол `0° | 90° | 180° | 270°` с гистерезисом (`DEFAULT_PREROTATE_HYSTERESIS_DEG = 10°`, защита от дребезга на границах `±45°`/`±135°`, учёт `invertRoll` для передней камеры и безопасный fallback `0°` при `null`/`NaN`/отказе сенсора). При `angle === 0°` действует быстрый путь с нулевым оверхедом: offscreen `<canvas>` не создаётся и не рисуется, исходный `video` подаётся напрямую в `detectPosesOnVideo`, а `unrotateVideoPoses` возвращает исходные ссылки без аллокаций. При `angle !== 0°` используется один переиспользуемый offscreen `<canvas>`, а найденные `poses` (`numPoses = 3`) и `worldLandmarks` пересчитываются обратно в `[0..1]` исходного потока до `Subject Lock`, `anatomyValidator` и `mirrorFrontCamera`. При `dispose()` / `resetForSession()` слушатель ориентации останавливается, а размеры canvas обнуляются (`0×0`).
+23. **Локальный контроль освещённости, контрового света, клиппинга лица и контраста «фигура — фон» (`2.1 + AI-08`, `src/core/frameLightAnalyzer.js`, `src/services/frameLightSamplerService.js`):** строго движковое ядро без новых UI-контролов и правок макета. `createFrameLightSamplerService` сэмплирует видеопоток на едином лениво выделяемом мини-canvas `64×64` (`willReadFrequently: true`) с жёстким троттлингом (`DEFAULT_LIGHT_SAMPLE_INTERVAL_MS = 450` мс), возвращая кэш без `getImageData` внутри окна и обнуляя `width = 0; height = 0` в `dispose()`. Чистый DOM-free модуль `analyzeFrameLight` за один проход `O(W×H)` оценивает общую яркость (`too_dark` / `too_bright`), контровой свет (`backlight`), долю выбитых пикселей `>= 245` в bbox лица (`face_clipping`, `AI-08`) и контраст торса с фоном (`low_contrast`, `AI-08`). При отсутствии `userLandmarks` или скрытом лице оценивается только общая яркость без `NaN` и без ложного клиппинга; на вырожденных буферах возвращается `INVALID_LIGHT_RESULT`. Гистерезис (`enterSamples = 2`, `exitSamples = 2`, сброс при паузе `> 3000 мс`) предотвращает мигание подсказок, а `resolveEffectiveFrameHint` в `cameraFrameProcessor.js` гарантирует, что критичные ошибки позы (приоритеты `1..5`), состояние `free` и период `cooldownMs > 0` никогда не перебиваются световыми подсказками.
 

@@ -1,6 +1,6 @@
 /**
  * Единый DOM-free каталог текстовых и голосовых подсказок (37 ключей
- * позирования на «ты» + ключи таймера `t3`/`t2`/`t1`).
+ * позирования на «ты» + 3 ключа таймера `t3`/`t2`/`t1` + 5 световых ключей `2.1`/`AI-08`).
  */
 
 /** @type {string} */
@@ -93,7 +93,16 @@ export const TIMER_HINT_DICTIONARY = Object.freeze({
   t1: "Один"
 });
 
-/** @type {Readonly<Record<import("./types.js").VoiceHintId, string>>} */
+/** @type {Readonly<Record<import("./engineTypes.js").LightHintId, string>>} */
+export const LIGHT_HINT_DICTIONARY = Object.freeze({
+  light_too_dark: "Темно, добавь света",
+  light_too_bright: "Слишком ярко, меньше света",
+  light_backlight: "Контровой свет, встань к свету",
+  light_face_clipping: "Пересвет на лице, чуть в тень",
+  light_low_contrast: "Сливаешься с фоном, смени фон"
+});
+
+/** @type {Readonly<Record<import("./engineTypes.js").ExtendedVoiceHintId, string>>} */
 export const VOICE_HINTS_CATALOG = Object.freeze({
   enter_frame: POSE_HINT_DICTIONARY.enter_frame.text,
   step_back: POSE_HINT_DICTIONARY.step_back.text,
@@ -132,13 +141,14 @@ export const VOICE_HINTS_CATALOG = Object.freeze({
   straighten_posture: POSE_HINT_DICTIONARY.straighten_posture.text,
   almost: POSE_HINT_DICTIONARY.almost.text,
   hold: POSE_HINT_DICTIONARY.hold.text,
-  ...TIMER_HINT_DICTIONARY
+  ...TIMER_HINT_DICTIONARY,
+  ...LIGHT_HINT_DICTIONARY
 });
 
 /**
  * Разрешает текст реплики для озвучки: сохраняет приоритет явно переданного
  * непустого `fallbackText` и подставляет фразу из `VOICE_HINTS_CATALOG` по `hintId`.
- * @param {import("./types.js").VoiceHintId | "" | null | undefined} hintId
+ * @param {import("./engineTypes.js").ExtendedVoiceHintId | "" | null | undefined} hintId
  * @param {string} [fallbackText]
  * @returns {string}
  */

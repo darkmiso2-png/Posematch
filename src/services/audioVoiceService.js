@@ -162,7 +162,7 @@ function runFallbackToneWithCooldown(now, intervalMs) {
  * @param {boolean} enabled
  * @param {number} now
  * @param {number} [intervalMs]
- * @param {import("../core/types.js").VoiceHintId | ""} [hintId]
+ * @param {import("../core/engineTypes.js").ExtendedVoiceHintId | ""} [hintId]
  * @param {boolean} [immediate]
  * @returns {SpeakHintResult}
  */
