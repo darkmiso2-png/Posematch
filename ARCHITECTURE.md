@@ -58,6 +58,7 @@
 - `src/core/constants.js` — константы MediaPipe, суставов, костей, порогов и таймингов.
 - `src/core/aspectCropLogic.js` — чистый DOM-free расчёт центрального кропа видеокадра (`4:3`, `16:9`, `1:1`, `full`, `3:4`, `9:16`) с сохранением HD-разрешения.
 - `src/core/anatomyValidator.js` — чистый DOM-free анатомический валидатор скелета MediaPipe (пропорции костей, углы, подавление «призрачных» конечностей, L/R перебросы, телепортация и защита от залипания).
+- `src/core/cameraFramePipeline.js` — чистый DOM-free конвейер обработки кадра камеры (`selectValidatedPose`, `evaluateFrame` для `free`/`waiting`/`detected`, сброс лока/валидатора/3D и `buildCapturedShotRecord`).
 - `src/core/calibrationLogic.js` — чистая DOM-free логика калибровки (296 строк): координаты с защитой от `NaN`/`Infinity`, расчёт размеров холста, hit-test, иммутабельный `moveJoint`, видимость, L/R зеркало, валидация скелета и жесты.
 - `src/core/calibrationLoupeLogic.js` — чистая DOM-free логика Калибровки v1.2: опции капсулы кадрирования (`Полный`/`По пояс`/`Портрет`), умное позиционирование лупы `112px` у краёв и Undo-стек.
 - `src/core/cameraHudLogic.js` — чистая логика Экрана 3: автозатвор 800 ms, SVG-кольцо, отсчет 3-2-1, классификатор ошибок камеры, определение направления по deviceId/label и стартовый эталон.
@@ -83,7 +84,7 @@
 - `src/core/subjectLock.js` — чистый DOM-free модуль фиксации и удержания основного субъекта в кадре (IoU, центроид/масштаб торса, EMA-сглаживание, grace period 1000 мс и защита `closeup`).
 - `src/core/presetData.js` — данные и позы встроенных пресетов с категориями фильтрации.
 - `src/core/mistLoaderLogic.js` — чистая DOM-free логика, тайминги, хореография глаз и копирайт Deep Evening Ambient Mist Loader.
-- `src/core/pwaLogic.js` — чистая логика PWA (`posematch-shell-v2`, `PRECACHE_URLS` включая `pose3dAnalyzer.js`, классификация запросов SW, фильтрация устаревших кэшей и проверка условий регистрации, 157 строк).
+- `src/core/pwaLogic.js` — чистая логика PWA (`posematch-shell-v2`, `PRECACHE_URLS` включая `cameraFramePipeline.js` и `cameraShotCapture.js`, классификация запросов SW, фильтрация устаревших кэшей и проверка условий регистрации, 178 строк).
 - `src/services/clipboardService.js` — безопасное копирование текста в буфер обмена (`navigator.clipboard` + fallback на `textarea`).
 - `src/services/diagnosticsService.js` — подписка на глобальные ошибки `window`, сбор снимка диагностики (WebGL, камера, SW, ошибки) и сброс кэша Service Worker.
 - `src/services/cutoutCacheService.js` — генерация PNG/WebP `Blob` вырезок (`<= 960px`), дедупликация `inFlight`, двухуровневый кэш (Memory LRU `ObjectURL` + IndexedDB) и инвалидация.
@@ -128,7 +129,8 @@
 - `src/ui/mistLoader.js` — полноэкранный Deep Evening Ambient Mist Loader (3 GPU-слоя тумана, `.mist-pill`, хореография глаз мини-Pozy и полный cleanup таймеров/RAF).
 - `src/ui/cameraController.js` — жизненный цикл видеопотока, пауза/возобновление камеры, защита от гонок и координация записи позы.
 - `src/ui/cameraStreamActions.js` — фабрика управления видеопотоком, подключения и переключения камер (`connectCamera`, `selectCamera`, `switchCamera`, `resetSession`).
-- `src/ui/cameraFrameProcessor.js` — покадровая детекция позы, Subject Lock, анатомический валидатор, 3D/Back-View анализ, отрисовка оверлея, автозатвор 800 ms, аудио-обратная связь и захват снимка (346 строк).
+- `src/ui/cameraFrameProcessor.js` — тонкий оркестратор видеокадра (обновление канваса, `cameraFramePipeline`, `drawStageOverlay`, HUD, AudioFX, голос, 195 строк).
+- `src/ui/cameraShotCapture.js` — контроллер асинхронного захвата видеокадра `takeShot` в JPEG `Blob` + `ObjectURL` с защитой `isCapturing` и снэпшотом состояния (65 строк).
 - `src/ui/cameraPoseRecorder.js` — контроллер 3-секундного отсчета и записи эталонной позы с камеры.
 - `src/ui/cameraTimerRunner.js` — таймер обратного отсчёта `1000ms` с озвучкой `t3`/`t2`/`t1`, тиком `AudioFX`/`Haptics` и гарантированной отменой.
 - `src/ui/overlayRenderer.js` — фасад отрисовки оверлея камеры, статичного скелета и холста калибровки на `<canvas>`.
@@ -206,6 +208,7 @@
 - `tests/ideasLayerFeature.test.js` — юнит- и интеграционные тесты `0.18a` (`ideaPacksData`, `myPacks` с гидратацией/дублями/битым JSON/`QuotaExceededError`, 5-уровневый `findPoseById`, удаление `ideasScreenStub.js` и отсутствие `#34D399`).
 - `tests/ideasScreenFeature.test.js` — юнит- и DOM-тесты `0.18b` (`ideasScreenLogic`, `IdeasScreen`: фильтры, `IntersectionObserver` батчи по 4 + fallback, `activeShelf`, повторный тап вкладки «Идеи» и `cleanup()`).
 - `tests/ideasSheetsMyPacks.test.js` — DOM-тесты `0.18b` для шторок `ideaPack`/`userPack` (`+ К себе в Позы` / `Уже в Позах` / квота / `startPoseQueue`) и полки «Мои подборки» на экране «Позы».
+- `tests/cameraFramePipeline.test.js` — юнит-тесты DOM-free конвейера `cameraFramePipeline.js` (`free`/`waiting`/`detected`, сброс лока, сборка `CapturedShot`) и `PRECACHE_URLS`.
 
 ## Ключевые архитектурные решения (ADR)
 
