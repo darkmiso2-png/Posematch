@@ -173,7 +173,9 @@
  *
  * @typedef {"light_too_dark" | "light_too_bright" | "light_backlight" | "light_face_clipping" | "light_low_contrast"} LightHintId
  *
- * @typedef {import("./types.js").VoiceHintId | LightHintId} ExtendedVoiceHintId
+ * @typedef {"photobomber_wait"} PhotobomberHintId
+ *
+ * @typedef {import("./types.js").VoiceHintId | LightHintId | PhotobomberHintId} ExtendedVoiceHintId
  *
  * @typedef {Object} FrameLightAnalysisOptions
  * @property {number} [tooDarkLuma] - Порог средней яркости для слишком тёмного кадра [0..255] (по умолчанию 46)
@@ -234,6 +236,35 @@
  * @property {() => void} reset - Сбрасывает кэш троттлинга и гистерезис анализатора
  * @property {() => void} dispose - Сбрасывает состояние и освобождает мини-canvas (`width = 0; height = 0`)
  * @property {() => boolean} hasAllocatedCanvas - true, если мини-canvas сейчас выделен
+ *
+ * @typedef {Object} PhotobomberGateOptions
+ * @property {number} [minVisibleJoints] - Мин. число видимых суставов посторонней фигуры (по умолчанию 5)
+ * @property {number} [minMeanVisibility] - Мин. средняя видимость суставов [0..1] (по умолчанию 0.45)
+ * @property {number} [minBoxArea] - Мин. нормализованная площадь bbox [0..1] (по умолчанию 0.012)
+ * @property {number} [minBoxHeight] - Мин. нормализованная высота bbox [0..1] (по умолчанию 0.12)
+ * @property {number} [exitGraceMs] - Гистерезис удержания паузы при кратком пропадании прохожего (по умолчанию 200 мс)
+ * @property {number} [yieldTimeoutMs] - Жёсткий таймаут уступки при затянувшейся блокировке (по умолчанию 2800 мс)
+ *
+ * @typedef {Object} PhotobomberGateInput
+ * @property {import("./types.js").JointPoint[][] | null | undefined} candidates - Все найденные позы кадра
+ * @property {import("./types.js").JointPoint[] | null | undefined} primaryLandmarks - Основной залоченный субъект
+ * @property {number} score - Текущий процент совпадения позы (0..100)
+ * @property {number} threshold - Порог готовности автозатвора (60..95)
+ * @property {boolean} autoEnabled - Активен ли автоматический спуск (`captureMode !== "manual"`)
+ * @property {boolean} isBlockedByState - Идёт ли запись позы, таймер или кулдаун
+ * @property {number} dtMs - Длительность шага в мс
+ *
+ * @typedef {Object} PhotobomberGateResult
+ * @property {boolean} blocked - true, если автозатвор должен быть временно задержан
+ * @property {boolean} hasPhotobomber - true, если в текущем кадре найден посторонний человек
+ * @property {boolean} yielded - true, если гейт уступил по таймауту и больше не блокирует
+ * @property {PhotobomberHintId | null} hintId - Стабильный ключ подсказки или null
+ * @property {string} hint - Текст подсказки для HUD/озвучки или пустая строка
+ * @property {number} otherPeopleCount - Число отфильтрованных посторонних фигур в кадре
+ *
+ * @typedef {Object} PhotobomberGate
+ * @property {(input: PhotobomberGateInput) => PhotobomberGateResult} evaluate - Оценивает необходимость паузы автозатвора
+ * @property {() => void} reset - Сбрасывает таймеры и гистерезис гейта
  */
 
 export {};

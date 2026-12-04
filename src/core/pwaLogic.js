@@ -76,6 +76,7 @@ export const PRECACHE_URLS = [
   "./src/core/mistLoaderLogic.js",
   "./src/core/myPacksLogic.js",
   "./src/core/orientationSweepLogic.js",
+  "./src/core/photobomberGateLogic.js",
   "./src/core/pose3dAnalyzer.js",
   "./src/core/poseAutoTagger.js",
   "./src/core/videoPreRotateLogic.js",

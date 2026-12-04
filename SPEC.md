@@ -1,7 +1,9 @@
 # SPEC.md — Функциональные требования и контракты данных PoseMatch
 
 ## 1. Пользовательский поток (Mobile-First UI)
+
 Интерфейс строится в мобильной колонке `max-width: 480px`, центрированной на десктопе:
+
 - **Экран 1: Главный хаб / Библиотека поз (`hub`)** — загрузка фото-референса (файл, drag-and-drop, вставка из буфера), запуск 3-секундной записи позы с камеры, фильтры шаблонов (`all`, `portrait`, `fullbody`, `dynamic`, `saved`), список пользовательских калибровок, переход в галерею. (Продуктовое решение **Camera-First v2**: начиная с Фичи 2.3 старт приложения переносится на Экран Камеры, переход в «Библиотеку поз» выполняется полноэкранно с паузой камеры `1A`, а «Запись позы 3с» запускается с Камеры.)
 - **Экран «Идеи» (`ideas`, этап 0.18b — полная реализация):** контейнер `<section id="screen-ideas">` со слоями `.ideas-main-layer` и `.ideas-subscreen`: заголовок «Идеи» и подзаголовок «Сюжеты для съёмки · забирай к себе», сценарии `Все | Улица | Кофейня | Портрет | Дома | Вдвоём` со скользящим ползунком; в режиме «Все» — Hero-карточка («Выбор недели · Бесплатно»), горизонтальные полки «От фотографов» и «Бесплатный старт» с переходом `Все N ›`, сетка карточек `4:3` (`--ratio-card-pack`) с батч-подгрузкой по 4 через `IntersectionObserver` (с graceful fallback без него); подэкран полки (`activeShelf: "creators" | "free"`) с recessed-переходом и кнопкой возврата `‹ Идеи` (сброс при уходе со вкладки и закрытие при повторном тапе по «Идеи» в таб-баре). Шторки `BottomSheet`: `ideaPack` («+ К себе в Позы» без дублей → «Уже в Позах» и «Снимать подборку» через `startPoseQueue`) и `userPack` (тап по любой позе или «Снимать подборку», плюс «Удалить из моих подборок»). На экране «Позы» при `myPacks.length > 0` вверху отображается полка «Мои подборки». Строго без `#34D399` — только `--coat-*` и `.btn-pearl`.
 - **Экран 2: Калибровка позы (`calibration`)** — редактор позы v1.2 в эстетике Lens Coating Liquid Glass: рендер в чистый контейнер `<section id="screen-calibration">` (без `.topbar` и `floatingTabBar`), реальный снимок позы на фоне холста (из `photoUrl`/`imageDataUrl` с безопасным fallback на силуэт), ручная доводка 13 редактируемых суставов на `<canvas>` в цветах активного покрытия `--coat-c1`/`--coat-c2` и строго `#FFFFFF` для перетаскиваемой точки (без `#34D399` и без текстовых подписей суставов), круглая оптическая лупа `112px` с увеличенным фрагментом фото + скелета, прицелом и умным позиционированием у краёв при перетаскивании (скрывается на `pointerup`/`pointercancel`), капсула выбора кадрирования (`Полный` / `По пояс` / `Портрет`, сохраняется в `framing`/`framingLabel`), единый двойной тап/ПКМ для скрытия точки и чипсы «Скрытые точки», Undo (`Отменить`), синхронное отзеркаливание (L/R swap), сброс, ввод имени, защита от сохранения пустого скелета (`< 2` активных сегментов) и 0 тостов на переключении капсулы, drag и Undo. Решение **2A**: кнопка «Сохранить» (`.btn-pearl`, 1 строка) сохраняет эталон в `localStorage` (с обработкой `QuotaExceededError`), делает его `activeReference` и переводит на `camera`; кнопка «Назад» сбрасывает `draftCalibration` и возвращает на предыдущий экран (`hub` или `camera`).
@@ -12,6 +14,7 @@
 ## 2. Жесткие контракты данных (Data Schema First)
 
 ### `JointPoint`
+
 ```js
 /**
  * @typedef {Object} JointPoint
@@ -21,9 +24,11 @@
  * @property {number} [visibility] - Активность/видимость точки [0..1]; < 0.35 считается выключенной
  */
 ```
+
 Порог активности: `JOINT_VISIBILITY_THRESHOLD = 0.35`. При выключении точки в калибровке ставится `visibility: 0`, при включении — `visibility: 1`.
 
 ### `PoseReference`
+
 ```js
 /**
  * @typedef {"preset" | "photo" | "upload" | "recorded" | "custom"} ReferenceSource
@@ -54,6 +59,7 @@
 ```
 
 ### `CapturedShot`
+
 ```js
 /**
  * @typedef {Object} CapturedShot
@@ -74,6 +80,7 @@
 ```
 
 ### `AppState`
+
 ```js
 /**
  * @typedef {"hub" | "ideas" | "calibration" | "camera" | "gallery" | "settings"} ScreenId
@@ -147,6 +154,7 @@
 ```
 
 ### Подборки «Идеи» и `pozy_my_packs_v1` (`src/core/ideasTypes.js`, `src/core/ideaPacksData.js`, `src/core/myPacksLogic.js`)
+
 ```js
 /**
  * @typedef {"all" | "street" | "cafe" | "portrait" | "home" | "couple"} IdeaFilter
@@ -185,10 +193,12 @@
  * @property {number} createdAt
  */
 ```
+
 - **Хранилище `pozy_my_packs_v1` (`src/services/myPacksService.js`):** при загрузке записи `source === "idea"` гидратируются актуальными данными и позами из `IDEA_PACKS`, записи `source === "custom"` валидируются по 33 точкам и восстанавливают `photoUrl` из каталога; битый JSON и невалидные элементы отбрасываются с fallback `[]`; повторное добавление подборки идей блокируется по `id` / `ideaPackId`; запись перехватывает `QuotaExceededError`.
 - **Единый поиск позы `findPoseById` (`src/core/poseCatalogLogic.js`):** строгий приоритет `poses (savedCalibrations + presets) → myPacks[].poses → IDEA_PACKS[].poses → customPhotoPose → DEMO_REFERENCE_POSES`.
 
 ### `QR-поза` (URL-payload v1, без фото)
+
 - **Формат ссылки:** `#pose=v1.<base64url>` (также поддерживается извлечение из `?pose=v1.<base64url>`).
 - **Бинарный формат `v1` (DOM-free `Uint8Array` → `base64url`):**
   - `Byte 0`: версия `0x01`.
@@ -199,6 +209,7 @@
   - **Без фото:** `imageDataUrl` / `photoUrl` никогда не включаются в payload.
 
 ### `VisibilityMask` (`src/core/engineTypes.js`, `src/core/visibilityMasking.js`)
+
 ```js
 /**
  * @typedef {"full" | "waist" | "closeup" | "partial" | "none"} VisibilityZone
@@ -222,6 +233,7 @@
 ```
 
 ### `BorderCropRect`, `PoseAutoTagResult`, `AspectFramingAdaptation` (`src/core/engineTypes.js`, `src/core/imageBorderCropLogic.js`, `src/core/poseAutoTagger.js`)
+
 ```js
 /**
  * @typedef {Object} BorderCropRect
@@ -266,6 +278,7 @@
 ```
 
 ### `BodyRatioRetargeting` (`src/core/engineTypes.js`, `src/core/bodyRatioRetargeting.js`)
+
 ```js
 /**
  * @typedef {"hips" | "shoulders" | "none"} RetargetAnchor
@@ -296,6 +309,7 @@
 ```
 
 ### `VideoPreRotate` (`src/core/engineTypes.js`, `src/core/videoPreRotateLogic.js`, `src/services/videoPreRotateService.js`)
+
 ```js
 /**
  * @typedef {Object} VideoPreRotateOptions
@@ -315,6 +329,7 @@
 ```
 
 ### `FrameLightAnalysis` (`src/core/engineTypes.js`, `src/core/frameLightAnalyzer.js`, `src/services/frameLightSamplerService.js`)
+
 ```js
 /**
  * @typedef {"ok" | "too_dark" | "too_bright" | "backlight" | "face_clipping" | "low_contrast"} FrameLightStatus
@@ -340,6 +355,7 @@
 ```
 
 ## 3. Константы таймингов и порогов
+
 - `AUTO_SHUTTER_HOLD_MS = 800` (удержание позы `>= threshold` 0.8 сек до автоспуска).
 - `SHUTTER_COOLDOWN_MS = 2200` (пауза после автоспуска).
 - `BURST_SHOT_COUNT = 3` (количество кадров в серии режима `burst`).
@@ -351,6 +367,7 @@
 - `VIDEO_MAX_POSES = 3` (максимум одновременно детектируемых субъектов в VIDEO-режиме для `Subject Lock`).
 
 ## 4. Edge Cases (обязательная обработка)
+
 1. **MediaPipe GPU -> CPU fallback и ошибка CDN:** при сбое `delegate: "GPU"` автоматический повтор с `delegate: "CPU"`. При полном отказе — `mpStatus: "error"`, уведомление без падения приложения, ручная калибровка остается доступной.
 2. **Человек не найден на загруженном фото:** подставляется `createDefaultSkeleton()`, `autoDetected: false`, на Экране 2 выводится предупреждение для ручной настройки точек.
 3. **Запись позы 3 сек без человека в кадре:** если на момент `0` человек не обнаружен, запись отменяется с предупреждением, текущий `activeReference` не затирается.
@@ -374,4 +391,4 @@
 21. **Умный импорт, авто-кроп чёрных полей и автотегирование (`AI-35 + AI-03 + AI-37`, `src/core/imageBorderCropLogic.js`, `src/core/poseAutoTagger.js`):** строго движковое ядро без правок UI-макета. В `detectPoseOnImage` `prepareBorderCroppedSource` на уменьшенной пробе (`<= 160px`, с освобождением `<canvas>` в `finally` и безопасным fallback на tainted/малых/полностью чёрных кадрах) выявляет letterbox/pillarbox-поля, обрезает только при наличии значимой рамки (`>= 4%`) и возвращает найденные `landmarks` в `[0..1]` оригинала через `remapCroppedLandmarks`. `autoTagPose` определяет `framing` (`full`/`waist`/`closeup`, теги `full`/`waist`/`portrait`), `stance` (`standing`/`sitting`) и `viewAngle` (`front`/`profile`/`back`), автоматически заполняя крупность плана и `photoPosition` при импорте/калибровке без перезаписи ручных настроек. `adaptLandmarksToAspect` изотропно адаптирует нестандартные пропорции (`16:9`, `1:1` -> `9:16`) без растяжения скелета и без зажима обрезанных периферийных точек, чтобы `VisibilityMask` (`0.11`) корректно исключал их в `cameraFramePipeline.js`, а `computeTargetPointsPx` защищал широкий оверлей от выхода за экран.
 22. **Пре-ротация кадра VIDEO (`2.6`, `src/core/videoPreRotateLogic.js`, `src/services/videoPreRotateService.js`):** строго движковое ядро без новых UI-контролов для компенсации сильного наклона/горизонтальной ориентации смартфона в портретно-заблокированном PWA. По данным `orientationService` выбирается дискретный угол `0° | 90° | 180° | 270°` с гистерезисом (`DEFAULT_PREROTATE_HYSTERESIS_DEG = 10°`, защита от дребезга на границах `±45°`/`±135°`, учёт `invertRoll` для передней камеры и безопасный fallback `0°` при `null`/`NaN`/отказе сенсора). При `angle === 0°` действует быстрый путь с нулевым оверхедом: offscreen `<canvas>` не создаётся и не рисуется, исходный `video` подаётся напрямую в `detectPosesOnVideo`, а `unrotateVideoPoses` возвращает исходные ссылки без аллокаций. При `angle !== 0°` используется один переиспользуемый offscreen `<canvas>`, а найденные `poses` (`numPoses = 3`) и `worldLandmarks` пересчитываются обратно в `[0..1]` исходного потока до `Subject Lock`, `anatomyValidator` и `mirrorFrontCamera`. При `dispose()` / `resetForSession()` слушатель ориентации останавливается, а размеры canvas обнуляются (`0×0`).
 23. **Локальный контроль освещённости, контрового света, клиппинга лица и контраста «фигура — фон» (`2.1 + AI-08`, `src/core/frameLightAnalyzer.js`, `src/services/frameLightSamplerService.js`):** строго движковое ядро без новых UI-контролов и правок макета. `createFrameLightSamplerService` сэмплирует видеопоток на едином лениво выделяемом мини-canvas `64×64` (`willReadFrequently: true`) с жёстким троттлингом (`DEFAULT_LIGHT_SAMPLE_INTERVAL_MS = 450` мс), возвращая кэш без `getImageData` внутри окна и обнуляя `width = 0; height = 0` в `dispose()`. Чистый DOM-free модуль `analyzeFrameLight` за один проход `O(W×H)` оценивает общую яркость (`too_dark` / `too_bright`), контровой свет (`backlight`), долю выбитых пикселей `>= 245` в bbox лица (`face_clipping`, `AI-08`) и контраст торса с фоном (`low_contrast`, `AI-08`). При отсутствии `userLandmarks` или скрытом лице оценивается только общая яркость без `NaN` и без ложного клиппинга; на вырожденных буферах возвращается `INVALID_LIGHT_RESULT`. Гистерезис (`enterSamples = 2`, `exitSamples = 2`, сброс при паузе `> 3000 мс`) предотвращает мигание подсказок, а `resolveEffectiveFrameHint` в `cameraFrameProcessor.js` гарантирует, что критичные ошибки позы (приоритеты `1..5`), состояние `free` и период `cooldownMs > 0` никогда не перебиваются световыми подсказками.
-
+24. **Гейт «Чистый фон / Нет прохожих» (`AI-25`, `src/core/photobomberGateLogic.js`):** строго движковое ядро поверх `Subject Lock` и `VIDEO` (`numPoses = 3`) без новых UI-контролов и правок макета. Оценивает посторонние фигуры в кадре, отсекая слабые/мелкие ложные срабатывания (`minVisibleJoints = 5`, `minMeanVisibility = 0.45`, `minBoxArea = 0.012`, `minBoxHeight = 0.12`). Активируется только при готовности автозатвора (`autoEnabled && score >= threshold`), никогда не блокирует ручной спуск и таймер, удерживает стабильный `hintId: "photobomber_wait"` («Подожди, сзади идут») без мигания (`exitGraceMs = 200 мс`) и имеет жёсткий таймаут уступки (`yieldTimeoutMs = 2800 мс`), после которого автоматически отпускает автозатвор, чтобы съёмка не зависала в людных местах.
