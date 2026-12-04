@@ -1,6 +1,12 @@
 import { BONE_CONNECTIONS } from "./constants.js";
-import { isAlmostMatch, POSE_HINT_DICTIONARY, selectTopPriorityHint } from "./poseHints.js";
+import {
+  isAlmostMatch,
+  isHintAllowedForMask,
+  POSE_HINT_DICTIONARY,
+  selectTopPriorityHint
+} from "./poseHints.js";
 import { clamp, isJointActive, midpoint, wrapAngle } from "./poseMath.js";
+import { computeVisibilityMask } from "./visibilityMasking.js";
 
 /**
  * Подбор ID подсказки для рук (на «ты» из словаря 24 подсказок).
@@ -72,6 +78,7 @@ function resolveFramingHintId(userLms) {
  * @param {number} refAspect
  * @param {import("./types.js").PoseFraming} [framing]
  * @param {number} [threshold]
+ * @param {import("./engineTypes.js").VisibilityMask | null} [visibilityMask] - Маска видимости эталона (по умолчанию вычисляется из refLms)
  * @returns {import("./types.js").PoseEvaluation}
  */
 export function evaluatePose(
@@ -80,8 +87,10 @@ export function evaluatePose(
   videoAspect,
   refAspect,
   framing = "full",
-  threshold = 80
+  threshold = 80,
+  visibilityMask = null
 ) {
+  const mask = visibilityMask || computeVisibilityMask(refLms, { framing });
   /** @type {Map<string, import("./types.js").SegmentResult>} */
   const segResults = new Map();
   /** @type {Record<import("./types.js").SegmentGroup, number[]>} */
@@ -89,6 +98,8 @@ export function evaluatePose(
   /** @type {import("./types.js").PoseHintId[]} */
   const hintCandidates = [];
   let activeSegments = 0;
+  let weightedSum = 0;
+  let weightSum = 0;
 
   /**
    * @param {string} id
@@ -100,7 +111,8 @@ export function evaluatePose(
    * @param {(ux: number, uy: number, rx: number, ry: number) => import("./types.js").PoseHintId} hintIdFn
    */
   function check(id, group, rA, rB, uA, uB, hintIdFn) {
-    if (!isJointActive(rA) || !isJointActive(rB) || !rA || !rB) return;
+    const weight = mask.segmentWeights[id] ?? 0;
+    if (!mask.activeSegments.has(id) || weight <= 0 || !rA || !rB) return;
     activeSegments += 1;
 
     if (!isJointActive(uA) || !isJointActive(uB) || !uA || !uB) {
@@ -114,6 +126,7 @@ export function evaluatePose(
       };
       segResults.set(id, e);
       buckets[group].push(0);
+      weightSum += weight;
       hintCandidates.push(missingId);
       return;
     }
@@ -124,7 +137,7 @@ export function evaluatePose(
     const udy = uB.y - uA.y;
     const rLen = Math.hypot(rdx, rdy);
     const uLen = Math.hypot(udx, udy);
-    if (rLen < 1e-4 || uLen < 1e-4) return;
+    if (!Number.isFinite(rLen) || !Number.isFinite(uLen) || rLen < 1e-4 || uLen < 1e-4) return;
 
     const diffDeg =
       (Math.abs(wrapAngle(Math.atan2(udy, udx) - Math.atan2(rdy, rdx))) * 180) / Math.PI;
@@ -135,16 +148,25 @@ export function evaluatePose(
     const e = { id, group, score, match, hint };
     segResults.set(id, e);
     buckets[group].push(score);
+    weightedSum += score * weight;
+    weightSum += weight;
     if (candidateId) hintCandidates.push(candidateId);
   }
 
-  for (const b of BONE_CONNECTIONS) {
+  const canEvaluate = mask.isValid && Array.isArray(refLms) && Array.isArray(userLms);
+  for (const b of canEvaluate ? BONE_CONNECTIONS : []) {
     check(b.id, b.group, refLms[b.a], refLms[b.b], userLms[b.a], userLms[b.b], (ux, uy, rx, ry) =>
       resolveBoneHintId(b.id, ux, uy, rx, ry, b.group)
     );
   }
 
-  if (isJointActive(refLms[11]) && isJointActive(refLms[12]) && isJointActive(refLms[0])) {
+  if (
+    canEvaluate &&
+    mask.activeSegments.has("head_neck") &&
+    refLms[11] &&
+    refLms[12] &&
+    refLms[0]
+  ) {
     const rSh = midpoint(refLms[11], refLms[12]);
     const uSh =
       isJointActive(userLms[11]) && isJointActive(userLms[12])
@@ -155,12 +177,7 @@ export function evaluatePose(
     );
   }
 
-  if (
-    isJointActive(refLms[11]) &&
-    isJointActive(refLms[12]) &&
-    isJointActive(refLms[23]) &&
-    isJointActive(refLms[24])
-  ) {
+  if (canEvaluate && mask.activeSegments.has("torso_spine") && refLms[23] && refLms[24]) {
     const rSh = midpoint(refLms[11], refLms[12]);
     const rHip = midpoint(refLms[23], refLms[24]);
     const uSh =
@@ -178,17 +195,14 @@ export function evaluatePose(
 
   /** @type {Record<import("./types.js").SegmentGroup, number | null>} */
   const groupScores = { shoulders: null, elbows: null, torso: null, head: null, hips: null };
-  /** @type {number[]} */
-  const allScores = [];
   for (const grp of /** @type {import("./types.js").SegmentGroup[]} */ (Object.keys(buckets))) {
     const arr = buckets[grp];
     if (arr.length > 0) {
       groupScores[grp] = Math.round(arr.reduce((s, v) => s + v, 0) / arr.length);
-      allScores.push(...arr);
     }
   }
 
-  if (activeSegments < 2 || allScores.length === 0) {
+  if (activeSegments < 2 || weightSum <= 0 || !Number.isFinite(weightedSum)) {
     return {
       totalScore: 0,
       groupScores,
@@ -199,7 +213,7 @@ export function evaluatePose(
     };
   }
 
-  const totalScore = Math.round(allScores.reduce((s, v) => s + v, 0) / allScores.length);
+  const totalScore = Math.round(clamp(weightedSum / weightSum, 0, 100));
   if (totalScore >= threshold) {
     const hold = POSE_HINT_DICTIONARY.hold;
     return {
@@ -230,7 +244,10 @@ export function evaluatePose(
   }
 
   const selected =
-    selectTopPriorityHint(hintCandidates, framing) || POSE_HINT_DICTIONARY.level_shoulders;
+    selectTopPriorityHint(hintCandidates, mask.effectiveFraming, mask) ||
+    (isHintAllowedForMask("level_shoulders", mask.effectiveFraming, mask)
+      ? POSE_HINT_DICTIONARY.level_shoulders
+      : POSE_HINT_DICTIONARY.almost);
   return {
     totalScore,
     groupScores,

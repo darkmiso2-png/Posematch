@@ -11,6 +11,7 @@ import {
 } from "./poseHints.js";
 import { cloneLandmarks } from "./poseMath.js";
 import { createSubjectLock } from "./subjectLock.js";
+import { computeVisibilityMask } from "./visibilityMasking.js";
 
 /**
  * @typedef {"free" | "waiting" | "detected"} FramePipelineMode
@@ -201,14 +202,16 @@ export function createCameraFramePipeline() {
       };
     }
 
-    const framing = ref.framing || "full";
+    const visibilityMask = computeVisibilityMask(refLms, { framing: ref.framing });
+    const framing = visibilityMask.effectiveFraming;
     const baseEv = evaluatePose(
       userLandmarks,
       refLms,
       videoAspect,
       ref.aspect,
       framing,
-      settings.threshold
+      settings.threshold,
+      visibilityMask
     );
     const analysis3d = pose3dAnalyzer.analyze({
       userLandmarks,
@@ -220,7 +223,13 @@ export function createCameraFramePipeline() {
       framing,
       now: timestamp
     });
-    const ev = apply3dAnalysisToEvaluation(baseEv, analysis3d, framing, settings.threshold);
+    const ev = apply3dAnalysisToEvaluation(
+      baseEv,
+      analysis3d,
+      framing,
+      settings.threshold,
+      visibilityMask
+    );
 
     const autoEnabled = settings.captureMode !== "manual";
     const shutterStep = stepAutoShutter(
