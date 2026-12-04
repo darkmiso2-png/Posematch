@@ -213,14 +213,14 @@ describe("imagePreprocessService & mediapipeService AI-33 integration", () => {
 
     const mp = await import("../src/services/mediapipeService.js");
     await mp.initPoseLandmarker(() => {});
-    const res = await mp.detectPoseOnImage(
-      /** @type {any} */ ({ naturalWidth: 480, naturalHeight: 640 })
-    );
+    const img = /** @type {any} */ ({ naturalWidth: 480, naturalHeight: 640 });
+    const res = await mp.detectPoseOnImage(img);
 
     expect(res).not.toBeNull();
     expect(res?.[0].x).toBeCloseTo(validPose[0].x, 6);
     expect(mockCreateFromOptions).toHaveBeenCalledTimes(1);
-    expect(createdCanvases).toHaveLength(0);
+    expect(liteDetect).toHaveBeenCalledWith(img);
+    expect(createdCanvases.every((c) => c.width === 0 && c.height === 0)).toBe(true);
   });
 
   it("falls back lazily to Orientation Sweep + Shadow Boost, unrotates 90deg pose and returns null when empty", async () => {

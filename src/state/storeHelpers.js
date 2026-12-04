@@ -1,6 +1,11 @@
 import { resolveInitialReference } from "../core/cameraHudLogic.js";
 import { FRAMING_LABELS } from "../core/constants.js";
 import { createDefaultOverlayTransform } from "../core/overlayTransformLogic.js";
+import {
+  TARGET_PORTRAIT_ASPECT,
+  adaptLandmarksToAspect,
+  autoTagPose
+} from "../core/poseAutoTagger.js";
 import { applyFavoriteOverrides, resolvePoseFraming } from "../core/poseCatalogLogic.js";
 import { cloneLandmarks } from "../core/poseMath.js";
 import { buildInitialPresets } from "../ui/presetRenderer.js";
@@ -83,7 +88,12 @@ export function buildCommittedCalibration(confirmedRef, cleanName, saveToLibrary
   const nextId = isPreset
     ? `custom-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
     : confirmedRef.id;
-  const framing = resolvePoseFraming(confirmedRef);
+  const framing = confirmedRef.framing
+    ? resolvePoseFraming(confirmedRef)
+    : autoTagPose(confirmedRef.landmarks, {
+        aspect: confirmedRef.aspect,
+        worldLandmarks: confirmedRef.worldLandmarks
+      }).framing;
 
   return {
     ...confirmedRef,
@@ -142,4 +152,35 @@ export function mergeImportedPoses(presets, savedCalibrations, importedPoses) {
     nextPresets: Array.from(presetMap.values()),
     nextSaved: Array.from(savedMap.values())
   };
+}
+
+/**
+ * Автозаполнение `framing`/`framingLabel` (`AI-03`) и `photoPosition` (`AI-37`) без перезаписи ручных правок.
+ * @param {import("../core/types.js").PoseReference} pose
+ * @param {{ overrideUploadDefault?: boolean }} [options]
+ * @returns {import("../core/types.js").PoseReference}
+ */
+export function enrichPoseWithAutoTags(pose, options = {}) {
+  const auto = autoTagPose(pose.landmarks, {
+    aspect: pose.aspect,
+    worldLandmarks: pose.worldLandmarks
+  });
+  const shouldTag =
+    !pose.framing ||
+    Boolean(
+      options.overrideUploadDefault &&
+      pose.source === "upload" &&
+      pose.autoDetected &&
+      pose.framing === "full"
+    );
+  const framing = shouldTag && auto.isValid ? auto.framing : pose.framing || "full";
+  const framingLabel = shouldTag
+    ? FRAMING_LABELS[framing] || FRAMING_LABELS.full
+    : pose.framingLabel || FRAMING_LABELS[framing] || FRAMING_LABELS.full;
+  let photoPosition = pose.photoPosition;
+  if (!photoPosition) {
+    const adapted = adaptLandmarksToAspect(pose.landmarks, pose.aspect, TARGET_PORTRAIT_ASPECT);
+    if (adapted.applied) photoPosition = adapted.photoPosition;
+  }
+  return { ...pose, framing, framingLabel, ...(photoPosition ? { photoPosition } : {}) };
 }

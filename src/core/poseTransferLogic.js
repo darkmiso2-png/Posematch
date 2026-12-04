@@ -1,4 +1,5 @@
 import { FRAMING_LABELS, TOTAL_LANDMARKS } from "./constants.js";
+import { autoTagPose } from "./poseAutoTagger.js";
 import { clamp, cloneLandmarks, createDefaultSkeleton } from "./poseMath.js";
 
 const VALID_APPS = new Set(["Pozy", "PoseMatch"]);
@@ -164,7 +165,11 @@ export function parseImportedPosesJson(raw, catalog) {
         typeof item.framing === "string" && VALID_FRAMINGS.has(item.framing)
           ? /** @type {import("./types.js").PoseFraming} */ (item.framing)
           : existing?.framing ||
-            (resolveCategory(item, existing) === "portrait" ? "waist" : "full");
+            (lm
+              ? autoTagPose(landmarks, { aspect }).framing
+              : resolveCategory(item, existing) === "portrait"
+                ? "waist"
+                : "full");
       const framingLabel =
         typeof item.framingLabel === "string" && item.framingLabel.trim()
           ? item.framingLabel.trim()
