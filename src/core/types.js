@@ -95,6 +95,7 @@
  *   | "almost"
  *   | "hold"
  * } PoseHintId
+ * @typedef {PoseHintId | TimerHintId} VoiceHintId
  *
  * @typedef {Object} PoseHintEntry
  * @property {PoseHintId} id

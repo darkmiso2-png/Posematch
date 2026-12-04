@@ -1,5 +1,15 @@
-import { SPEECH_STUCK_MS, SPEECH_WATCHDOG_MS, VOICE_COOLDOWN_MS } from "../core/constants.js";
+import { SPEECH_STUCK_MS, VOICE_COOLDOWN_MS } from "../core/constants.js";
+import { resolveVoiceHintText, VOICE_PRIME_TEXT } from "../core/voiceHintsCatalog.js";
 import { AudioFX } from "./audioFx.js";
+import {
+  cancelActiveUtterance,
+  clearSpeechWatchdog,
+  dispatchSpeechUtterance,
+  ensureVoicesChangedListener,
+  findRussianVoice,
+  getActiveUtterance,
+  resetUtteranceState
+} from "./speechUtteranceRunner.js";
 import {
   ensureAudioContext,
   playCountdownTick,
@@ -7,32 +17,18 @@ import {
   playVoiceFallbackTone
 } from "./webAudioService.js";
 
-export { ensureAudioContext, playCountdownTick, playShutterSound };
+export { ensureAudioContext, getActiveUtterance, playCountdownTick, playShutterSound };
 
 const GESTURE_UNLOCK_EVENTS = ["mousedown", "mouseup", "click", "touchend", "keydown"];
 
 let unlockInstalled = false;
 let lastVoiceTime = 0;
-let speechSeq = 0;
 let activeSpeechStartAt = 0;
 let ttsRuntimeUnsupported = false;
 /** @type {SpeechSynthesis | null} */
 let lastSynthRef = null;
-/** @type {SpeechSynthesisUtterance | null} */
-let activeUtterance = null;
-/** @type {WeakSet<object>} */
-const voicesSubscribedSynths = new WeakSet();
-/** @type {ReturnType<typeof setTimeout> | null} */
-let watchdogTimerId = null;
 /** @type {(() => void) | null} */
 let speechUnavailableHandler = null;
-
-function clearWatchdog() {
-  if (watchdogTimerId !== null) {
-    clearTimeout(watchdogTimerId);
-    watchdogTimerId = null;
-  }
-}
 
 /** @param {SpeechSynthesis} synth */
 function syncSynthInstance(synth) {
@@ -40,44 +36,8 @@ function syncSynthInstance(synth) {
   lastSynthRef = synth;
   ttsRuntimeUnsupported = false;
   activeSpeechStartAt = 0;
-  activeUtterance = null;
   lastVoiceTime = 0;
-  clearWatchdog();
-}
-
-/**
- * Поиск русского голоса: приоритет локальному/сетевому `ru-RU`, затем любому `ru*`.
- * @param {SpeechSynthesis} synth
- * @returns {{ voices: SpeechSynthesisVoice[], ruVoice: SpeechSynthesisVoice | null }}
- */
-function findRussianVoice(synth) {
-  const voices = typeof synth.getVoices === "function" ? synth.getVoices() : [];
-  const ruVoices = voices.filter((v) => {
-    const lang = v.lang ? v.lang.trim().toLowerCase().replace("_", "-") : "";
-    return lang === "ru" || lang.startsWith("ru-");
-  });
-  ruVoices.sort((a, b) => {
-    const aNorm = (a.lang || "").trim().toLowerCase().replace("_", "-");
-    const bNorm = (b.lang || "").trim().toLowerCase().replace("_", "-");
-    const aScore = (aNorm === "ru-ru" ? 2 : 0) + (a.localService ? 1 : 0);
-    const bScore = (bNorm === "ru-ru" ? 2 : 0) + (b.localService ? 1 : 0);
-    return bScore - aScore;
-  });
-  return { voices, ruVoice: ruVoices[0] || null };
-}
-
-/** @param {SpeechSynthesis} synth */
-function ensureVoicesChangedListener(synth) {
-  if (voicesSubscribedSynths.has(synth)) return;
-  if (typeof synth.addEventListener !== "function") return;
-  voicesSubscribedSynths.add(synth);
-  synth.addEventListener(
-    "voiceschanged",
-    () => {
-      findRussianVoice(synth);
-    },
-    { once: true }
-  );
+  resetUtteranceState();
 }
 
 function notifySpeechUnavailable() {
@@ -86,12 +46,12 @@ function notifySpeechUnavailable() {
   }
 }
 
-/**
- * Возвращает активный экземпляр SpeechSynthesisUtterance (удерживаемый от GC до завершения).
- * @returns {SpeechSynthesisUtterance | null}
- */
-export function getActiveUtterance() {
-  return activeUtterance;
+function handleSpeechFallback() {
+  ttsRuntimeUnsupported = true;
+  activeSpeechStartAt = 0;
+  resetUtteranceState();
+  notifySpeechUnavailable();
+  playVoiceFallbackTone();
 }
 
 /**
@@ -101,71 +61,6 @@ export function getActiveUtterance() {
  */
 export function setSpeechUnavailableHandler(handler) {
   speechUnavailableHandler = handler;
-}
-
-/**
- * Синхронно запускает реплику через SpeechSynthesis с защитой от GC,
- * явными параметрами и watchdog 1500 мс.
- * @param {SpeechSynthesis} synth
- * @param {string} text
- * @param {number} rate
- * @param {SpeechSynthesisVoice | null} ruVoice
- * @returns {void}
- */
-function dispatchUtterance(synth, text, rate, ruVoice) {
-  const seq = ++speechSeq;
-  clearWatchdog();
-
-  const utt = new SpeechSynthesisUtterance(text);
-  utt.volume = 1;
-  utt.rate = rate;
-  utt.pitch = 1;
-  utt.lang = ruVoice?.lang || "ru-RU";
-  if (ruVoice) utt.voice = ruVoice;
-  activeUtterance = utt;
-
-  const triggerFallback = () => {
-    ttsRuntimeUnsupported = true;
-    activeSpeechStartAt = 0;
-    activeUtterance = null;
-    clearWatchdog();
-    notifySpeechUnavailable();
-    playVoiceFallbackTone();
-  };
-
-  utt.onstart = () => {
-    if (seq !== speechSeq) return;
-    clearWatchdog();
-  };
-  utt.onend = () => {
-    if (seq !== speechSeq) return;
-    clearWatchdog();
-    activeSpeechStartAt = 0;
-    activeUtterance = null;
-  };
-  utt.onerror = (ev) => {
-    if (seq !== speechSeq) return;
-    clearWatchdog();
-    activeSpeechStartAt = 0;
-    activeUtterance = null;
-    const errCode = ev && "error" in ev ? String(ev.error || "") : "";
-    if (errCode === "canceled" || errCode === "interrupted") return;
-    triggerFallback();
-  };
-
-  watchdogTimerId = setTimeout(() => {
-    watchdogTimerId = null;
-    if (seq !== speechSeq) return;
-    try {
-      if (typeof synth.cancel === "function") synth.cancel();
-    } catch {
-      /* ignore cancel errors on unsupported engines */
-    }
-    triggerFallback();
-  }, SPEECH_WATCHDOG_MS);
-
-  if (typeof synth.resume === "function") synth.resume();
-  synth.speak(utt);
 }
 
 /**
@@ -199,7 +94,12 @@ export function primeSpeechSynthesis(options = {}) {
         playVoiceFallbackTone();
         return { supported: !ttsRuntimeUnsupported, missingRussianVoice };
       }
-      dispatchUtterance(synth, "Голос включён", 1, ruVoice);
+      dispatchSpeechUtterance(synth, VOICE_PRIME_TEXT, 1, ruVoice, {
+        onSettled: () => {
+          activeSpeechStartAt = 0;
+        },
+        onFallback: handleSpeechFallback
+      });
       return { supported: true, missingRussianVoice: false };
     }
     if (typeof synth.resume === "function") synth.resume();
@@ -210,11 +110,7 @@ export function primeSpeechSynthesis(options = {}) {
   } catch (err) {
     console.warn("SpeechSynthesis prime skipped:", err);
     if (speakTest) {
-      ttsRuntimeUnsupported = true;
-      activeUtterance = null;
-      clearWatchdog();
-      notifySpeechUnavailable();
-      playVoiceFallbackTone();
+      handleSpeechFallback();
     }
     return { supported: false, missingRussianVoice: false };
   }
@@ -266,7 +162,7 @@ function runFallbackToneWithCooldown(now, intervalMs) {
  * @param {boolean} enabled
  * @param {number} now
  * @param {number} [intervalMs]
- * @param {import("../core/types.js").PoseHintId | import("../core/types.js").TimerHintId | ""} [hintId]
+ * @param {import("../core/types.js").VoiceHintId | ""} [hintId]
  * @param {boolean} [immediate]
  * @returns {SpeakHintResult}
  */
@@ -278,9 +174,9 @@ export function speakRussianHint(
   hintId = "",
   immediate = false
 ) {
-  if (!enabled || !text) return { ok: false, reason: "disabled" };
+  const spokenText = resolveVoiceHintText(hintId, text);
+  if (!enabled || !spokenText) return { ok: false, reason: "disabled" };
   if (typeof window === "undefined") return { ok: false, reason: "unsupported" };
-  void hintId;
 
   const effInterval = immediate ? 0 : intervalMs;
   if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") {
@@ -305,23 +201,23 @@ export function speakRussianHint(
       if (!immediate && now - activeSpeechStartAt < SPEECH_STUCK_MS) {
         return { ok: false, reason: "busy" };
       }
-      clearWatchdog();
+      clearSpeechWatchdog();
       activeSpeechStartAt = 0;
       if (typeof synth.cancel === "function") synth.cancel();
     }
 
     lastVoiceTime = now;
     activeSpeechStartAt = now;
-    dispatchUtterance(synth, text, 1.05, ruVoice);
+    dispatchSpeechUtterance(synth, spokenText, 1.05, ruVoice, {
+      onSettled: () => {
+        activeSpeechStartAt = 0;
+      },
+      onFallback: handleSpeechFallback
+    });
     return { ok: true };
   } catch (err) {
     console.warn("SpeechSynthesis skipped:", err);
-    ttsRuntimeUnsupported = true;
-    activeSpeechStartAt = 0;
-    activeUtterance = null;
-    clearWatchdog();
-    notifySpeechUnavailable();
-    playVoiceFallbackTone();
+    handleSpeechFallback();
     return { ok: true, fallback: "tone" };
   }
 }
@@ -331,15 +227,6 @@ export function speakRussianHint(
  * @returns {void}
  */
 export function cancelSpeech() {
-  speechSeq += 1;
   activeSpeechStartAt = 0;
-  activeUtterance = null;
-  clearWatchdog();
-  if (typeof window !== "undefined" && "speechSynthesis" in window) {
-    try {
-      window.speechSynthesis.cancel();
-    } catch {
-      /* ignore */
-    }
-  }
+  cancelActiveUtterance();
 }

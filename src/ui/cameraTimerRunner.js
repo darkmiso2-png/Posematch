@@ -1,3 +1,4 @@
+import { TIMER_HINT_DICTIONARY } from "../core/voiceHintsCatalog.js";
 import { AudioFX } from "../services/audioFx.js";
 import { speakRussianHint } from "../services/audioVoiceService.js";
 import { Haptics } from "../services/hapticsService.js";
@@ -6,9 +7,9 @@ const TIMER_STEP_MS = 1000;
 
 /** @type {Readonly<Record<number, { hintId: import("../core/types.js").TimerHintId, text: string }>>} */
 const COUNTDOWN_VOICE = Object.freeze({
-  3: { hintId: "t3", text: "Три" },
-  2: { hintId: "t2", text: "Два" },
-  1: { hintId: "t1", text: "Один" }
+  3: { hintId: "t3", text: TIMER_HINT_DICTIONARY.t3 },
+  2: { hintId: "t2", text: TIMER_HINT_DICTIONARY.t2 },
+  1: { hintId: "t1", text: TIMER_HINT_DICTIONARY.t1 }
 });
 
 /**

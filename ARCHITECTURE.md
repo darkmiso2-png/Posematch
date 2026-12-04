@@ -57,7 +57,8 @@
 - `src/core/galleryV2Logic.js` — чистая DOM-free логика Галереи v1.2: пороги точности (`lock`/`hint`/`neutral`), статусы кадров (`free`/`deleted`/`unrecognized`/`detected`), «Лучший дубль», цикл сравнения `off → pip → split → off` и автосброс оверлеев.
 - `src/core/overlayTransformLogic.js` — чистая DOM-free математика подгонки оверлея (`0.6a`): `computeDragOffsetBounds`, `clampScalePct`, XOR-зеркало `flipX`, анатомический L/R swap, компенсация знака `offsetX` для `#overlay-canvas` и единая CSS-строка фото-слоя.
 - `src/core/poseMath.js` — чистая математика углов, координат, отзеркаливания, обратного маппинга padded-холста и базовых скелетов.
-- `src/core/poseHints.js` — словарь 24 подсказок позирования на «ты» (5 приоритетов), фильтрация по `framing`, 4 состояния трекинга и янтарные зоны.
+- `src/core/poseHints.js` — фильтрация подсказок по `framing`, 4 состояния трекинга, янтарные зоны и реэкспорт `POSE_HINT_DICTIONARY` из `voiceHintsCatalog.js` (96 строк).
+- `src/core/voiceHintsCatalog.js` — чистый DOM-free каталог текстовых и голосовых подсказок (24 базовых ключа `POSE_HINT_DICTIONARY` на «ты», `TIMER_HINT_DICTIONARY` `t3`/`t2`/`t1`, `VOICE_HINTS_CATALOG`, `VOICE_PRIME_TEXT`, `resolveVoiceHintText`, 223 строки).
 - `src/core/poseEvaluator.js` — оценка совпадения позы по углам сегментов и генерация подсказок из словаря 24 подсказок с `hintId` и `amberZone`.
 - `src/core/poseAlignment.js` — расчет целевого скелета на экране (режим «К телу» и сглаживание).
 - `src/core/poseCatalogLogic.js` — чистая логика каталога «Позы»: фильтрация, серии, очередь (`poseQueue`/`poseQueueIndex`), автоименование `Моя поза N`, валидация и удаление.
@@ -70,7 +71,7 @@
 - `src/core/subjectLock.js` — чистый DOM-free модуль фиксации и удержания основного субъекта в кадре (IoU, центроид/масштаб торса, EMA-сглаживание, grace period 1000 мс и защита `closeup`).
 - `src/core/presetData.js` — данные и позы встроенных пресетов с категориями фильтрации.
 - `src/core/mistLoaderLogic.js` — чистая DOM-free логика, тайминги, хореография глаз и копирайт Deep Evening Ambient Mist Loader.
-- `src/core/pwaLogic.js` — чистая логика PWA (`posematch-shell-v2`, `PRECACHE_URLS`, классификация запросов SW, фильтрация устаревших кэшей и проверка условий регистрации, 154 строки).
+- `src/core/pwaLogic.js` — чистая логика PWA (`posematch-shell-v2`, `PRECACHE_URLS`, классификация запросов SW, фильтрация устаревших кэшей и проверка условий регистрации, 156 строк).
 - `src/services/clipboardService.js` — безопасное копирование текста в буфер обмена (`navigator.clipboard` + fallback на `textarea`).
 - `src/services/diagnosticsService.js` — подписка на глобальные ошибки `window`, сбор снимка диагностики (WebGL, камера, SW, ошибки) и сброс кэша Service Worker.
 - `src/services/cutoutCacheService.js` — генерация PNG/WebP `Blob` вырезок (`<= 960px`), дедупликация `inFlight`, двухуровневый кэш (Memory LRU `ObjectURL` + IndexedDB) и инвалидация.
@@ -86,7 +87,8 @@
 - `src/services/audioFx.js` — публичный фасад `AudioFX` (`playDetent`, `proximityPing`, `photoLandDroplet`, `softDismiss`, `xraySuedeStart`, `themeChord`, `shutter`).
 - `src/services/mistLoaderAudio.js` — autoplay-safe хелпер входного шёпота и аккорда готовности калимбы для Mist Loader (без `unlock()`/`resume()` до первого жеста).
 - `src/services/hapticsService.js` — тактильный отклик `Haptics` (`tick`, `tap`, `focusLock`, `shutter`) с поддержкой Capacitor-провайдера.
-- `src/services/audioVoiceService.js` — защита `activeUtterance` от GC, синхронный жест-прайминг фразой `"Голос включён"`, приоритет `ru-RU`, очередь `busy`/4с-сброс, watchdog 1500 мс и Web Audio fallback.
+- `src/services/audioVoiceService.js` — публичный сервис озвучки: синхронный жест-прайминг (`VOICE_PRIME_TEXT`), разрешение `hintId` через `resolveVoiceHintText`, очередь `busy`/4с-сброс, кулдаун и Web Audio fallback (232 строки).
+- `src/services/speechUtteranceRunner.js` — низкоуровневый раннер `SpeechSynthesisUtterance`: приоритет `ru-RU`, однократный `voiceschanged`, GC-guard `activeUtterance` и watchdog 1500 мс (148 строк).
 - `src/services/webAudioService.js` — Web Audio синтез: «Парктроник», щелчок затвора, тик отсчета и мягкий двухтоновый fallback-сигнал.
 - `src/services/storageService.js` — чтение/запись пользовательских калибровок и настроек в `localStorage`.
 - `src/state/store.js` — реактивный Store состояния `AppState` и экшены переходов.
@@ -178,6 +180,7 @@
 - `tests/diagnosticsFeature.test.js` — юнит- и UI-тесты задачи `0.17b` (кольцевой буфер 5 ошибок, `formatDiagnosticsReport`, `installGlobalErrorCapture`, `resetServiceWorkerCache` и секция «Диагностика» в Настройках).
 - `tests/mistLoaderFeature.test.js` — юнит-тесты задачи `0.10` (`mistLoaderLogic`, DOM/хореография глаз/reduced-motion/cleanup в `mistLoader`, autoplay-политика в `mistLoaderAudio`).
 - `tests/mistLoaderIntegration.test.js` — интеграционные тесты задачи `0.10` (жизненный цикл камеры/переключения/ошибок, загрузка фото `uploadPhoto`, запрет `#34D399` и `PRECACHE_URLS`).
+- `tests/voiceHintsCatalog.test.js` — юнит- и интеграционные тесты DOM-free каталога `voiceHintsCatalog.js` (24+3 ключа, реэкспорт, `resolveVoiceHintText`, `speakRussianHint` по `hintId` и `PRECACHE_URLS`, 108 строк).
 
 ## Ключевые архитектурные решения (ADR)
 

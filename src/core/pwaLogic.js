@@ -59,7 +59,9 @@ export const PRECACHE_URLS = [
   "./assets/images/pose-closeup-portrait.jpg",
   "./src/core/anatomyValidator.js",
   "./src/core/mistLoaderLogic.js",
+  "./src/core/voiceHintsCatalog.js",
   "./src/services/mistLoaderAudio.js",
+  "./src/services/speechUtteranceRunner.js",
   "./src/ui/mistLoader.js"
 ];
 
