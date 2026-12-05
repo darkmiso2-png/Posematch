@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "PoseMatch — AI-ассистент позирования",
-  "short_name": "PoseMatch",
+  "name": "Pozy",
+  "short_name": "Pozy",
   "description": "Съемка фото с точным повторением позы по эталону в реальном времени",
   "lang": "ru",
   "start_url": "./",

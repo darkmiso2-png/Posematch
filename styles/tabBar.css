@@ -182,15 +182,6 @@
     0 0 14px var(--coat-glow-sec);
 }
 
-.tab-cam-btn.is-armed {
-  transform: translateY(-7px);
-}
-.tab-cam-btn.is-armed:hover {
-  transform: translateY(-8px) scale(1.03);
-}
-.tab-cam-btn.is-armed:active {
-  transform: translateY(-5px) scale(0.92);
-}
 .tab-cam-btn.is-armed::after {
   content: "";
   position: absolute;
@@ -223,16 +214,16 @@
 }
 @keyframes pozyArmedPerk {
   0% {
-    transform: translateY(-7px) scale(1);
+    transform: translateY(0) scale(1);
   }
   36% {
-    transform: translateY(-11px) scale(1.07);
+    transform: translateY(-4px) scale(1.07);
   }
   72% {
-    transform: translateY(-6px) scale(0.98);
+    transform: translateY(1px) scale(0.98);
   }
   100% {
-    transform: translateY(-7px) scale(1);
+    transform: translateY(0) scale(1);
   }
 }
 @keyframes pozyArmedBreath {
@@ -247,27 +238,51 @@
   }
 }
 
-.tab-cam-label {
-  position: absolute;
-  bottom: 5px;
-  left: 50%;
-  transform: translate(-50%, 3px);
-  font-size: 9.5px;
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: -0.01em;
-  color: var(--ink);
-  white-space: nowrap;
-  pointer-events: none;
-  opacity: 0;
-  z-index: 9;
-  transition:
-    opacity 220ms ease,
-    transform 260ms var(--spring);
-}
-.tab-cam-label.is-visible {
-  opacity: 0.94;
-  transform: translate(-50%, 0);
+@media (orientation: landscape) and (max-height: 520px) {
+  .tab-bottom-scrim {
+    height: calc(64px + var(--safe-bottom));
+  }
+  .tab-wrap {
+    bottom: calc(8px + var(--safe-bottom));
+  }
+  .tab-bar {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 54px minmax(0, 1fr) minmax(0, 1fr);
+    padding: 3px;
+    border-radius: 22px;
+  }
+  .tab-sliding-pill {
+    top: 3px;
+    bottom: 3px;
+    border-radius: 19px;
+  }
+  .tab-btn {
+    min-height: 36px;
+    padding: 4px 2px;
+    gap: 2px;
+    border-radius: 19px;
+  }
+  .tab-btn svg {
+    width: 16px;
+    height: 16px;
+  }
+  .tab-btn span {
+    font-size: 8.5px;
+  }
+  .tab-cam-slot {
+    width: 54px;
+  }
+  .tab-cam-btn {
+    width: 42px;
+    height: 42px;
+    margin-top: -12px;
+    border-radius: 13px;
+  }
+  .tab-cam-btn::before {
+    border-radius: 13px;
+  }
+  .tab-cam-btn > .pozy-squircle {
+    transform: scale(0.82);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
