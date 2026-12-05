@@ -58,6 +58,7 @@
 - `src/core/constants.js` — константы MediaPipe, суставов, костей, порогов и таймингов.
 - `src/core/aspectCropLogic.js` — чистый DOM-free расчёт центрального кропа видеокадра (`4:3`, `16:9`, `1:1`, `full`, `3:4`, `9:16`) с сохранением HD-разрешения.
 - `src/core/anatomyValidator.js` — чистый DOM-free анатомический валидатор скелета MediaPipe (пропорции костей, углы, подавление «призрачных» конечностей, L/R перебросы, телепортация и защита от залипания).
+- `src/core/blinkBlurGateLogic.js` — чистый DOM-free модуль гейта «Анти-моргание и анти-смаз» (`AI-04`): 4-соседний Лапласиан по luma с ROI лица/торса, `eyeBlinkLeft`/`eyeBlinkRight` и таймаут уступки `1800 мс`.
 - `src/core/bodyRatioRetargeting.js` — чистое DOM-free ядро кинематического ретаргетинга пропорций тела (`AI-01`): EMA-сглаживание коэффициентов сегментов, корневой якорь `hips`/`shoulders`, сохранение углов костей и безопасный fallback.
 - `src/core/engineTypes.js` — DOM-free JSDoc-контракты авто-ядра (`VisibilityZone`, `VisibilityMask*`, `BodyRatio*`, `Sweep*`, `BorderCrop*`, `PoseAutoTagResult`, `AspectFramingAdaptation`, `VideoPreRotate*`, `FrameLight*`, `Face*`), вынесены из `types.js` (345/350).
 - `src/core/faceExpressionAnalyzer.js` — чистый DOM-free анализатор мимики по 52 blendshapes (`2.3 + AI-11`): гейт `>= 85%`, троттлинг `180 мс`, гистерезис, учёт серьёзного/улыбающегося референса и приоритет ошибок позы/света/`AI-25`.
@@ -80,7 +81,7 @@
 - `src/core/overlayTransformLogic.js` — чистая DOM-free математика подгонки оверлея (`0.6a`): `computeDragOffsetBounds`, `clampScalePct`, XOR-зеркало `flipX`, анатомический L/R swap, компенсация знака `offsetX` для `#overlay-canvas` и единая CSS-строка фото-слоя.
 - `src/core/poseMath.js` — чистая математика углов, координат, отзеркаливания, обратного маппинга padded-холста и базовых скелетов.
 - `src/core/poseHints.js` — фильтрация подсказок по `framing` (6 приоритетов), перемаппинг `Back-View`, интеграция 3D-анализа, 4 состояния трекинга, янтарные зоны и реэкспорт `POSE_HINT_DICTIONARY` (168 строк). С `0.11`: `isHintAllowedForMask` и опциональный `visibilityMask` в `selectTopPriorityHint`/`apply3dAnalysisToEvaluation` (подсказки и штраф 3D по замаскированным частям тела отбрасываются).
-- `src/core/voiceHintsCatalog.js` — чистый DOM-free каталог текстовых и голосовых подсказок (37 ключей `POSE_HINT_DICTIONARY` на «ты», включая 13 3D-подсказок + 3 ключа таймера `t3`/`t2`/`t1` + 5 световых ключей `LIGHT_HINT_DICTIONARY` + 1 ключ `PHOTOBOMBER_HINT_DICTIONARY` + 4 ключа мимики `FACE_HINT_DICTIONARY`).
+- `src/core/voiceHintsCatalog.js` — чистый DOM-free каталог текстовых и голосовых подсказок (37 ключей `POSE_HINT_DICTIONARY` на «ты», включая 13 3D-подсказок + 3 ключа таймера `t3`/`t2`/`t1` + 5 световых ключей `LIGHT_HINT_DICTIONARY` + 1 ключ `PHOTOBOMBER_HINT_DICTIONARY` + 4 ключа мимики `FACE_HINT_DICTIONARY` + 1 ключ качества затвора `SHUTTER_QUALITY_HINT_DICTIONARY`).
 - `src/core/pose3dAnalyzer.js` — чистый DOM-free 3D-анализатор по `poseWorldLandmarks` (разворот плеч/бёдер, вынос локтей/коленей по глубине, детекция сутулости) и детектор `Back-View` с гистерезисом и `mirrorWorldLandmarks` (344 строки).
 - `src/core/poseEvaluator.js` — оценка совпадения позы по углам сегментов и генерация подсказок из словаря 24 подсказок с `hintId` и `amberZone`. С `0.11` итог — взвешенная перенормировка только по активным сегментам `VisibilityMask` (7-й опциональный параметр) с безопасным fallback без `NaN`.
 - `src/core/poseAlignment.js` — расчет целевого скелета на экране (режим «К телу» и сглаживание).
@@ -94,7 +95,8 @@
 - `src/core/subjectLock.js` — чистый DOM-free модуль фиксации и удержания основного субъекта в кадре (IoU, центроид/масштаб торса, EMA-сглаживание, grace period 1000 мс и защита `closeup`).
 - `src/core/presetData.js` — данные и позы встроенных пресетов с категориями фильтрации.
 - `src/core/mistLoaderLogic.js` — чистая DOM-free логика, тайминги, хореография глаз и копирайт Deep Evening Ambient Mist Loader.
-- `src/core/pwaLogic.js` — чистая логика PWA (`posematch-shell-v2`, `PRECACHE_URLS` включая `cameraFramePipeline.js`, `cameraShotCapture.js`, `frameLightAnalyzer.js`, `frameLightSamplerService.js`, `faceExpressionAnalyzer.js`, `faceLandmarkerService.js`, классификация запросов SW, фильтрация устаревших кэшей и проверка условий регистрации).
+- `src/core/pwaLogic.js` — чистая логика PWA (`posematch-shell-v2`, `PRECACHE_URLS` включая `cameraFramePipeline.js`, `cameraShotCapture.js`, `frameLightAnalyzer.js`, `frameLightSamplerService.js`, `faceExpressionAnalyzer.js`, `faceLandmarkerService.js`, `blinkBlurGateLogic.js`, `shutterQualityGateService.js`, классификация запросов SW, фильтрация устаревших кэшей и проверка условий регистрации).
+- `src/services/shutterQualityGateService.js` — ленивый сервис гейта `AI-04` на едином мини-canvas `96×96` (создаётся только при `score >= 85%`, троттлинг резкости `130 мс`, `dispose()` с обнулением canvas).
 - `src/services/faceLandmarkerService.js` — ленивый сервис MediaPipe `FaceLandmarker` (`2.3 + AI-11`) в режиме `VIDEO` (`outputFaceBlendshapes: true`) с переиспользованием `FilesetResolver`, GPU -> CPU fallback, защитой гонок и очисткой `.close()` в `dispose()`.
 - `src/services/frameLightSamplerService.js` — сервис сэмплирования освещённости на едином переиспользуемом мини-canvas `64×64` с троттлингом `450 мс` и очисткой в `dispose()`.
 - `src/services/clipboardService.js` — безопасное копирование текста в буфер обмена (`navigator.clipboard` + fallback на `textarea`).
@@ -143,7 +145,7 @@
 - `src/ui/mistLoader.js` — полноэкранный Deep Evening Ambient Mist Loader (3 GPU-слоя тумана, `.mist-pill`, хореография глаз мини-Pozy и полный cleanup таймеров/RAF).
 - `src/ui/cameraController.js` — жизненный цикл видеопотока, пауза/возобновление камеры, защита от гонок, проброс `getFacingMode` для пре-ротации и координация записи позы.
 - `src/ui/cameraStreamActions.js` — фабрика управления видеопотоком, подключения и переключения камер (`connectCamera`, `selectCamera`, `switchCamera`, `resetSession`).
-- `src/ui/cameraFrameProcessor.js` — тонкий оркестратор видеокадра (обновление канваса, пре-ротация `2.6`, `cameraFramePipeline`, контроль света `2.1 + AI-08`, ленивый Face Landmarker `2.3 + AI-11`, `drawStageOverlay`, HUD, AudioFX, голос).
+- `src/ui/cameraFrameProcessor.js` — тонкий оркестратор видеокадра (обновление канваса, пре-ротация `2.6`, `cameraFramePipeline`, контроль света `2.1 + AI-08`, ленивый Face Landmarker `2.3 + AI-11`, гейты `AI-25` и `AI-04`, `drawStageOverlay`, HUD, AudioFX, голос).
 - `src/ui/cameraShotCapture.js` — контроллер асинхронного захвата видеокадра `takeShot` в JPEG `Blob` + `ObjectURL` с защитой `isCapturing` и снэпшотом состояния (65 строк).
 - `src/ui/cameraPoseRecorder.js` — контроллер 3-секундного отсчета и записи эталонной позы с камеры.
 - `src/ui/cameraTimerRunner.js` — таймер обратного отсчёта `1000ms` с озвучкой `t3`/`t2`/`t1`, тиком `AudioFX`/`Haptics` и гарантированной отменой.
@@ -231,6 +233,7 @@
 - `tests/frameLightAnalyzer.test.js` — юнит- и интеграционные тесты задачи `2.1 + AI-08` (DOM-free чистота и лимиты строк, темнота/пересвет/контровой свет/клиппинг лица/низкий контраст/норма, отсутствие `userLandmarks`/скрытое лицо, вырожденные буферы, гистерезис, приоритет ошибок позы над светом, троттлинг `450 мс` и `dispose()` в `frameLightSamplerService`, интеграция в `cameraFrameProcessor` и `PRECACHE_URLS`).
 - `tests/photobomberGate.test.js` — юнит- и интеграционные тесты задачи `AI-25` (DOM-free чистота, одна поза, пауза автозатвора при `score >= 85%` и разблокировка при уходе прохожего без мигания, неблокировка при `score < 85%`/ручном режиме/таймере, таймаут уступки `>= 2800 мс`, игнорирование слабых/мелких призраков, вырожденные входы и интеграция с `cameraFrameProcessor`).
 - `tests/faceExpression.test.js` — юнит- и интеграционные тесты задачи `2.3 + AI-11` (DOM-free чистота, бюджет строк, ленивый гейт `< 85%`/`>= 85%`, троттлинг `180 мс`, 52 blendshapes, уважение серьёзного/драматичного и нейтрального референсов, защита приоритетов, fallback при сбое/пустых данных, гонка и `dispose()`).
+- `tests/blinkBlurGate.test.js` — юнит- и интеграционные тесты задачи `AI-04` (DOM-free чистота, бюджет строк, Лапласиан + ROI лица/торса, моргание `eyeBlinkLeft`/`eyeBlinkRight` и мгновенное отпускание, ленивый canvas `96×96` при `score >= 85%`, троттлинг `130 мс`, пропуск моргания без лица/`Back-View`, таймаут уступки `>= 1800 мс`, вырожденные буферы, `dispose()`, интеграция с `cameraFrameProcessor` и `PRECACHE_URLS`).
 
 ## Ключевые архитектурные решения (ADR)
 
