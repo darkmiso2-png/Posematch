@@ -1,7 +1,7 @@
 /* global document, window */
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createCameraFlashCoordinator } from "../src/services/cameraHardwareService.js";
+import { resetFlashDiagnostics, withCaptureFlash } from "../src/services/cameraFlashService.js";
 import { Haptics } from "../src/services/hapticsService.js";
 import {
   computeHorizonRollDeg,
@@ -251,31 +251,40 @@ describe("0.9b cameraGuidesOverlay (grid, aspect mask, horizon, countdown, scree
     expect(countdown.hidden).toBe(true);
     expect(countdown.textContent).toBe("");
 
-    // Экранная вспышка только при needsScreenFlash: true (передняя камера)
+    // Экранная вспышка при off не срабатывает; на передней и задней без torch включается и очищается в finally
+    resetFlashDiagnostics();
     const screenFlashLog = /** @type {boolean[]} */ ([]);
-    /** @type {"user" | "environment"} */
-    let facing = "environment";
-    const coordinator = createCameraFlashCoordinator({
-      getTrack: () => null,
-      getFacingMode: () => facing,
-      screenFlashDelayMs: 0,
-      setScreenFlash: (on) => {
-        screenFlashLog.push(on);
-        guides.setScreenFlash(on);
-      }
-    });
-    coordinator.setMode("on");
-    await coordinator.prepareForCapture();
+    const setScreenFlash = (/** @type {boolean} */ on) => {
+      screenFlashLog.push(on);
+      guides.setScreenFlash(on);
+    };
+
+    await withCaptureFlash(
+      { flashMode: "off", facingMode: "user", track: null, delayMs: 0, setScreenFlash },
+      async () => "ok"
+    );
     expect(screenFlashLog).toEqual([]);
     expect(flashEl.hidden).toBe(true);
 
-    facing = "user";
-    await coordinator.prepareForCapture();
-    expect(screenFlashLog).toEqual([true]);
-    expect(flashEl.hidden).toBe(false);
-    expect(flashEl.classList.contains("is-on")).toBe(true);
-    coordinator.releaseCaptureFlash();
+    await withCaptureFlash(
+      { flashMode: "on", facingMode: "environment", track: null, delayMs: 0, setScreenFlash },
+      async () => {
+        expect(flashEl.hidden).toBe(false);
+        expect(flashEl.classList.contains("is-on")).toBe(true);
+        return "ok";
+      }
+    );
     expect(screenFlashLog).toEqual([true, false]);
+    expect(flashEl.hidden).toBe(true);
+
+    await withCaptureFlash(
+      { flashMode: "on", facingMode: "user", track: null, delayMs: 0, setScreenFlash },
+      async () => {
+        expect(flashEl.hidden).toBe(false);
+        return "ok";
+      }
+    );
+    expect(screenFlashLog).toEqual([true, false, true, false]);
     expect(flashEl.hidden).toBe(true);
 
     // Состояние «Нет доступа к камере» скрывает сетку, маску, горизонт и отсчёт

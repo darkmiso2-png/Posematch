@@ -1,5 +1,7 @@
 import { APP_VERSION, appendDiagnosticError } from "../core/diagnosticsLogic.js";
 import { SHELL_CACHE_NAME } from "../core/pwaLogic.js";
+import { getFlashDiagnosticsSnapshot } from "./cameraFlashService.js";
+import { getActiveVideoTrack } from "./cameraService.js";
 
 /** @type {import("../core/diagnosticsLogic.js").DiagnosticErrorEntry[]} */
 let errorBuffer = [];
@@ -113,6 +115,7 @@ export async function collectDiagnosticsSnapshot() {
     platform: uaData?.userAgentData?.platform || nav?.platform || "unknown",
     webgl: detectWebGlStatus(),
     camera: await detectCameraStatus(),
+    flash: getFlashDiagnosticsSnapshot(getActiveVideoTrack()),
     serviceWorker: detectServiceWorkerStatus(),
     errors: [...errorBuffer],
     collectedAt: Date.now()
