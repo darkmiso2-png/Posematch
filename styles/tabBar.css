@@ -86,6 +86,7 @@
   z-index: 2;
   min-width: 0;
   width: 100%;
+  min-height: 46px;
   padding: 7px 2px 6px;
   border-radius: var(--r-tab-in);
   border: 1px solid transparent;
@@ -114,6 +115,9 @@
 }
 .tab-btn.is-active {
   color: var(--ink);
+}
+.tab-btn.is-active span {
+  font-weight: 600;
 }
 
 .tab-cam-slot {

@@ -210,7 +210,7 @@
   font-size: 13px;
   font-weight: 400;
   line-height: 1.44;
-  color: rgba(244, 246, 250, 0.58);
+  color: var(--ink-2);
 }
 .cam-denied-actions {
   margin-top: 22px;
@@ -240,6 +240,17 @@
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease,
+    transform 0.2s var(--spring);
+}
+.cam-denied-secondary:hover {
+  background: var(--clear-bg-hover);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+.cam-denied-secondary:active {
+  transform: scale(0.96);
 }
 
 .countdown-overlay {
@@ -292,6 +303,7 @@
   .viewport-box::after,
   .cam-switch,
   .cam-switch svg,
+  .cam-denied-secondary,
   .shutter-core,
   .shutter .prog {
     transition: none;
