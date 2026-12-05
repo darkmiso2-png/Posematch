@@ -41,7 +41,7 @@ function createTabIcon(kind) {
               { tag: "circle", cx: "12", cy: "12", r: "3" },
               {
                 tag: "path",
-                d: "M12 3.5V5.5M12 18.5V20.5M4.6 7.8L6.3 8.8M17.7 15.2L19.4 16.2M4.6 16.2L6.3 15.2M17.7 8.8L19.4 7.8"
+                d: "M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3h.1a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8v.1a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"
               }
             ];
 
@@ -134,11 +134,7 @@ export function createFloatingTabBar(options) {
   camBtn.className = "tab-cam-btn";
   camBtn.setAttribute("aria-label", "Открыть камеру");
   camBtn.appendChild(pozy.el);
-  const camLabel = document.createElement("span");
-  camLabel.className = "tab-cam-label";
-  camLabel.setAttribute("aria-hidden", "true");
-  camLabel.textContent = "Снять";
-  camSlot.append(camBtn, camLabel);
+  camSlot.append(camBtn);
 
   function clearSleepTimer() {
     if (sleepTimerId !== null) {
@@ -282,7 +278,6 @@ export function createFloatingTabBar(options) {
       state.poseQueue.length > 0;
     camSlot.classList.toggle("is-armed", isArmed);
     camBtn.classList.toggle("is-armed", isArmed);
-    camLabel.classList.toggle("is-visible", isArmed);
     camBtn.setAttribute("aria-label", isArmed ? "Снимать выбранную позу" : "Открыть камеру");
 
     for (const [id, btn] of Object.entries(tabBtns)) {
