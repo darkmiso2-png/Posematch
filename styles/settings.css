@@ -96,7 +96,7 @@
   cursor: default;
 }
 .set-row--static:hover,
-.set-row--stack:hover {
+.set-row--stack:not(.set-voice-subrow):hover {
   background: transparent;
 }
 .set-row--stack {
@@ -190,32 +190,31 @@
   margin-top: 2px;
   line-height: 1.25;
 }
-.set-voice-subrow--stack {
+.set-voice-subrow--stack,
+.set-voice-subrow.set-row--stack {
   flex-direction: column;
   align-items: stretch;
   gap: 9px;
   padding: 10px 10px 10px 12px;
 }
-.set-voice-subrow--stack .seg-track {
+.set-voice-subrow--stack .seg-track,
+.set-voice-subrow.set-row--stack .seg-track {
   width: 100%;
 }
-.set-voice-subrow--stack .seg-item {
+.set-voice-subrow--stack .seg-item,
+.set-voice-subrow.set-row--stack .seg-item {
   height: 29px;
   font-size: 11.5px;
   font-weight: 600;
 }
-.seg-track--hint {
-  flex: 0 0 auto;
-  width: 138px;
-}
+.seg-track--hint,
 .seg-track--timbre {
-  flex: 0 0 auto;
-  width: 136px;
+  width: 100%;
 }
 .seg-track--hint .seg-item,
 .seg-track--timbre .seg-item {
-  height: 27px;
-  padding: 0 5px;
+  height: 29px;
+  padding: 0 6px;
   font-size: 11.5px;
   font-weight: 600;
 }

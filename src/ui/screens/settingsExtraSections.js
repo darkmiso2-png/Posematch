@@ -53,7 +53,7 @@ export function createAudioSettingsGroup() {
   );
 
   const profileSubrow = document.createElement("div");
-  profileSubrow.className = "set-voice-subrow";
+  profileSubrow.className = "set-voice-subrow set-voice-subrow--stack set-row--stack";
   const profileCopy = document.createElement("div");
   profileCopy.className = "set-voice-subcopy";
   const profileTitle = document.createElement("div");
@@ -77,7 +77,7 @@ export function createAudioSettingsGroup() {
   profileSubrow.append(profileCopy, profileSeg.el);
 
   const shutterSubrow = document.createElement("div");
-  shutterSubrow.className = "set-voice-subrow set-voice-subrow--stack";
+  shutterSubrow.className = "set-voice-subrow set-voice-subrow--stack set-row--stack";
   const shutterHead = document.createElement("div");
   shutterHead.className = "set-subrow-head";
   const shutterCopy = document.createElement("div");

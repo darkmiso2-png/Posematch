@@ -102,7 +102,7 @@ export function createSegmentedControl(cfg) {
   const { ariaLabel, options, extraClass = "", tabnum = false, onSelect } = cfg;
   const track = document.createElement("div");
   track.className =
-    `seg-track seg-track--${options.length} seg-track--sliding ${extraClass}`.trim();
+    `seg-track seg-track--${options.length} seg-track--sliding is-initializing ${extraClass}`.trim();
   track.style.setProperty("--seg-count", String(options.length));
   track.style.setProperty("--seg-index", "0");
   track.setAttribute("role", "radiogroup");
@@ -112,6 +112,32 @@ export function createSegmentedControl(cfg) {
   thumb.className = "seg-sliding-thumb";
   thumb.setAttribute("aria-hidden", "true");
   track.appendChild(thumb);
+
+  let initialized = false;
+
+  /**
+   * @param {T} activeValue
+   * @param {boolean} [disabled]
+   */
+  function applyActive(activeValue, disabled) {
+    let activeIdx = 0;
+    items.forEach((item, idx) => {
+      const isActive = item.value === activeValue;
+      if (isActive) activeIdx = idx;
+      item.btn.classList.toggle("is-active", isActive);
+      item.btn.setAttribute("aria-checked", String(isActive));
+      if (disabled !== undefined) item.btn.disabled = disabled;
+    });
+    track.style.setProperty("--seg-index", String(activeIdx));
+  }
+
+  function clearInit() {
+    if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
+      window.requestAnimationFrame(() => track.classList.remove("is-initializing"));
+    } else {
+      track.classList.remove("is-initializing");
+    }
+  }
 
   /** @type {Array<{ value: T, btn: HTMLButtonElement }>} */
   const items = options.map(([value, label]) => {
@@ -123,7 +149,11 @@ export function createSegmentedControl(cfg) {
     btn.dataset.value = String(value);
     btn.textContent = label;
     btn.addEventListener("click", () => {
-      if (!btn.disabled) onSelect(value);
+      if (btn.disabled) return;
+      track.classList.remove("is-initializing");
+      initialized = true;
+      applyActive(value);
+      onSelect(value);
     });
     track.appendChild(btn);
     return { value, btn };
@@ -136,15 +166,11 @@ export function createSegmentedControl(cfg) {
      * @param {boolean} [disabled]
      */
     update(activeValue, disabled = false) {
-      let activeIdx = 0;
-      items.forEach((item, idx) => {
-        const isActive = item.value === activeValue;
-        if (isActive) activeIdx = idx;
-        item.btn.classList.toggle("is-active", isActive);
-        item.btn.setAttribute("aria-checked", String(isActive));
-        item.btn.disabled = disabled;
-      });
-      track.style.setProperty("--seg-index", String(activeIdx));
+      applyActive(activeValue, disabled);
+      if (!initialized) {
+        initialized = true;
+        clearInit();
+      }
     }
   };
 }
@@ -193,7 +219,36 @@ export function createThresholdRow(onChange) {
   input.step = "5";
   input.value = "80";
   input.setAttribute("aria-label", "Порог автозатвора");
-  input.addEventListener("input", () => onChange(Number(input.value)));
+
+  /** @param {number} rawVal @returns {number} */
+  function syncVisual(rawVal) {
+    const min = Number(input.min) || 70;
+    const max = Number(input.max) || 95;
+    const val = Math.max(min, Math.min(max, Number.isFinite(rawVal) ? rawVal : min));
+    const pct = max > min ? ((val - min) / (max - min)) * 100 : 0;
+    valEl.textContent = `${val}%`;
+    input.value = String(val);
+    fill.style.width = `${pct}%`;
+    wrap.style.setProperty("--range-pct", `${pct}%`);
+    tickEls.forEach((el, idx) => {
+      el.classList.toggle("is-passed", val >= THRESHOLD_STOPS[idx]);
+    });
+    return val;
+  }
+
+  let lastEmittedVal = syncVisual(Number(input.value));
+  input.addEventListener("input", () => {
+    const next = syncVisual(Number(input.value));
+    lastEmittedVal = next;
+    onChange(next);
+  });
+  input.addEventListener("change", () => {
+    const next = syncVisual(Number(input.value));
+    if (next !== lastEmittedVal) {
+      lastEmittedVal = next;
+      onChange(next);
+    }
+  });
 
   wrap.append(track, input);
   row.append(head, wrap);
@@ -202,13 +257,7 @@ export function createThresholdRow(onChange) {
     el: row,
     /** @param {number} val */
     update(val) {
-      const pct = Math.max(0, Math.min(100, ((val - 70) / 25) * 100));
-      valEl.textContent = `${val}%`;
-      input.value = String(val);
-      fill.style.width = `${pct}%`;
-      tickEls.forEach((el, idx) => {
-        el.classList.toggle("is-passed", val >= THRESHOLD_STOPS[idx]);
-      });
+      lastEmittedVal = syncVisual(val);
     }
   };
 }

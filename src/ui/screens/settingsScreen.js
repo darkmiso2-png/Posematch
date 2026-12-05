@@ -127,7 +127,7 @@ export function createSettingsScreen(root, actions) {
     "set-voice-head"
   );
   const voiceSubrow = document.createElement("div");
-  voiceSubrow.className = "set-voice-subrow";
+  voiceSubrow.className = "set-voice-subrow set-voice-subrow--stack set-row--stack";
   const voiceSubCopy = document.createElement("div");
   voiceSubCopy.className = "set-voice-subcopy";
   const voiceSubTitle = document.createElement("div");
