@@ -134,10 +134,19 @@
   display: grid;
   place-items: center;
   cursor: pointer;
+  transition:
+    background 0.18s ease,
+    transform 0.16s var(--spring);
+}
+.morph-close:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+.morph-close:active {
+  transform: scale(0.92);
 }
 .mode-desc {
   font-size: 11.5px;
-  color: rgba(255, 255, 255, 0.6);
+  color: var(--ink-2);
   text-align: center;
   white-space: nowrap;
   overflow: hidden;
@@ -206,6 +215,7 @@
   .morph-dock,
   .morph-triggers-shell,
   .morph-body-shell,
+  .morph-close,
   .thresh-shell {
     transition: none;
   }

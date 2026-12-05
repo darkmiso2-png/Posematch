@@ -50,13 +50,13 @@
   border-radius: 21px;
 }
 .cap-btn {
-  height: 32px;
-  min-width: 29px;
+  height: 34px;
+  min-width: 32px;
   padding: 0 6px;
   border: none;
   background: transparent;
   border-radius: 18px;
-  color: rgba(248, 250, 252, 0.68);
+  color: rgba(248, 250, 252, 0.84);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -206,6 +206,8 @@
   font-size: 13px;
   font-weight: 600;
   letter-spacing: -0.01em;
+  text-align: center;
+  max-width: 92%;
   color: var(--pearl);
   text-shadow:
     0 2px 12px rgba(0, 0, 0, 0.9),
@@ -231,7 +233,8 @@
 .cam-park-muted {
   font-size: 10.5px;
   font-weight: 500;
-  color: rgba(248, 250, 252, 0.8);
+  text-align: center;
+  color: rgba(248, 250, 252, 0.84);
   text-shadow: 0 1px 8px rgba(0, 0, 0, 0.9);
   display: none;
 }

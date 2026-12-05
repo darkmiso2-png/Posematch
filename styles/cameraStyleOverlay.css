@@ -128,6 +128,20 @@
   font-size: 12.5px;
   font-weight: 500;
   cursor: pointer;
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease,
+    transform 0.16s var(--spring);
+}
+
+.adj-chip:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.11);
+  color: var(--ink);
+}
+
+.adj-chip:active:not(:disabled) {
+  transform: scale(0.96);
 }
 
 .adj-chip.is-active {
@@ -212,7 +226,7 @@
   letter-spacing: -0.01em;
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid rgba(255, 255, 255, 0.1);
-  color: rgba(244, 246, 250, 0.8);
+  color: rgba(248, 250, 252, 0.9);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -239,6 +253,7 @@
 @media (prefers-reduced-motion: reduce) {
   .cam-photo-overlay,
   .cam-photo-overlay.is-ghost-cutout .cam-photo-overlay-img,
+  .adj-chip,
   .ov-clear-pose-btn {
     transition: none;
   }
