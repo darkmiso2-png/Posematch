@@ -3,28 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { computeAspectCrop } from "../src/core/aspectCropLogic.js";
 import { speakRussianHint } from "../src/services/audioVoiceService.js";
 import {
-  applyTorchState,
   buildVideoConstraints,
-  requestVideoStreamWithHdFallback,
-  resolveFlashAction,
-  turnOffTorchSafe
+  requestVideoStreamWithHdFallback
 } from "../src/services/cameraHardwareService.js";
 import { captureVideoFrameBlob } from "../src/services/shotMediaService.js";
 import { getState, updateRuntime, updateSettings } from "../src/state/store.js";
 import { createCameraController } from "../src/ui/cameraController.js";
 import { createCameraTimerRunner } from "../src/ui/cameraTimerRunner.js";
-
-/** @param {{ torch?: boolean, rejectApply?: boolean }} [opts] */
-function createMockTrack(opts = {}) {
-  const applyConstraints = opts.rejectApply
-    ? vi.fn().mockRejectedValue(new Error("torch denied"))
-    : vi.fn().mockResolvedValue(undefined);
-  const track = /** @type {unknown} */ ({
-    getCapabilities: () => (opts.torch ? { torch: true } : {}),
-    applyConstraints
-  });
-  return { track: /** @type {MediaStreamTrack} */ (track), applyConstraints };
-}
 
 describe("0.9a aspectCropLogic & shotMediaService crop", () => {
   afterEach(() => {
@@ -125,42 +110,6 @@ describe("0.9a cameraHardwareService HD-constraints & torch", () => {
     expect(req.mock.calls[1][0]).toMatchObject({
       width: { ideal: 1280 },
       height: { ideal: 720 }
-    });
-  });
-
-  it("resolves flash actions and handles torch on/off, front camera fallback and errors safely", async () => {
-    const rearTorch = createMockTrack({ torch: true });
-    const rearNoTorch = createMockTrack({ torch: false });
-    const rearReject = createMockTrack({ torch: true, rejectApply: true });
-
-    expect(resolveFlashAction("on", "environment", rearTorch.track)).toMatchObject({
-      useHardwareTorch: true,
-      torchContinuous: true,
-      torchPulse: false,
-      needsScreenFlash: false
-    });
-    expect(resolveFlashAction("auto", "environment", rearTorch.track)).toMatchObject({
-      useHardwareTorch: true,
-      torchContinuous: false,
-      torchPulse: true,
-      needsScreenFlash: false
-    });
-    expect(resolveFlashAction("on", "user", rearTorch.track)).toMatchObject({
-      useHardwareTorch: false,
-      needsScreenFlash: true
-    });
-    expect(resolveFlashAction("on", "environment", rearNoTorch.track)).toMatchObject({
-      useHardwareTorch: false,
-      needsScreenFlash: false
-    });
-
-    expect(await applyTorchState(rearTorch.track, true, "environment")).toBe(true);
-    expect(rearTorch.applyConstraints).toHaveBeenCalledWith({ advanced: [{ torch: true }] });
-    expect(await applyTorchState(rearTorch.track, true, "user")).toBe(false);
-    expect(await applyTorchState(rearReject.track, true, "environment")).toBe(false);
-    expect(await turnOffTorchSafe(rearTorch.track)).toBe(true);
-    expect(rearTorch.applyConstraints).toHaveBeenLastCalledWith({
-      advanced: [{ torch: false }]
     });
   });
 });

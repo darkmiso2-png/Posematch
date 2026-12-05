@@ -15,6 +15,12 @@ export const SUPPORT_ISSUE_URL = "https://github.com/darkmiso2-png/Posematch/iss
 /**
  * @typedef {"webgl2" | "webgl" | "unavailable"} WebGlStatus
  *
+ * @typedef {Object} FlashDiagnosticsInfo
+ * @property {boolean} torchSupported
+ * @property {"user" | "environment" | ""} facingMode
+ * @property {import("./types.js").FlashMode} lastFlashMode
+ * @property {"torch" | "screen" | "none"} lastFlashMethod
+ *
  * @typedef {Object} DiagnosticsSnapshot
  * @property {string} appVersion
  * @property {string} cacheName
@@ -22,6 +28,7 @@ export const SUPPORT_ISSUE_URL = "https://github.com/darkmiso2-png/Posematch/iss
  * @property {string} platform
  * @property {WebGlStatus} webgl
  * @property {string} camera
+ * @property {FlashDiagnosticsInfo | null} [flash]
  * @property {string} serviceWorker
  * @property {readonly DiagnosticErrorEntry[]} errors
  * @property {number} [collectedAt]
@@ -96,6 +103,16 @@ export function appendDiagnosticError(entries, source, error, timestamp = Date.n
 }
 
 /**
+ * @param {"user" | "environment" | "" | undefined} facing
+ * @returns {string}
+ */
+function formatFlashFacingLabel(facing) {
+  if (facing === "environment") return "Задняя";
+  if (facing === "user") return "Передняя";
+  return "не определена";
+}
+
+/**
  * Форматирует компактный читаемый отчёт диагностики для копирования в буфер обмена.
  * @param {DiagnosticsSnapshot} snapshot
  * @returns {string}
@@ -108,6 +125,10 @@ export function formatDiagnosticsReport(snapshot) {
   const webgl = snapshot.webgl || "unavailable";
   const camera = snapshot.camera || "unknown";
   const serviceWorker = snapshot.serviceWorker || "unavailable";
+  const f = snapshot.flash;
+  const flashLine = f
+    ? `Вспышка: torch=${f.torchSupported ? "да" : "нет"}, камера=${formatFlashFacingLabel(f.facingMode)}, режим=${f.lastFlashMode}, метод=${f.lastFlashMethod}`
+    : "Вспышка: нет данных";
   const errors = Array.isArray(snapshot.errors)
     ? snapshot.errors.slice(-DIAGNOSTICS_MAX_ERRORS)
     : [];
@@ -119,6 +140,7 @@ export function formatDiagnosticsReport(snapshot) {
     `User-Agent: ${userAgent}`,
     `WebGL: ${webgl}`,
     `Камера: ${camera}`,
+    flashLine,
     `Service Worker: ${serviceWorker}`,
     "Последние ошибки:"
   ];

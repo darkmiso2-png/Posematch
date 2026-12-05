@@ -1,13 +1,14 @@
 import { BURST_INTERVAL_MS, BURST_SHOT_COUNT, SHUTTER_COOLDOWN_MS } from "../core/constants.js";
 import { POSE_HINT_DICTIONARY } from "../core/poseHints.js";
 import { cancelSpeech } from "../services/audioVoiceService.js";
-import { createCameraFlashCoordinator } from "../services/cameraHardwareService.js";
+import { syncFlashDiagnostics, turnOffTorchSafe } from "../services/cameraFlashService.js";
 import {
   getActiveVideoTrack,
   listVideoDevices,
   startCameraStream,
   stopCameraStream
 } from "../services/cameraService.js";
+import { createFrameLightSamplerService } from "../services/frameLightSamplerService.js";
 import { getState, resetCameraRuntime } from "../state/store.js";
 import { createCameraFrameProcessor } from "./cameraFrameProcessor.js";
 import { createPoseRecorder } from "./cameraPoseRecorder.js";
@@ -39,9 +40,14 @@ export function createCameraController(cameraView, deps = {}) {
   let burstToken = 0;
   /** @type {ReturnType<typeof setTimeout>[]} */
   let burstTimers = [];
+  /** @type {import("../core/types.js").FlashMode} */
+  let flashMode = "off";
+  const lightSampler = createFrameLightSamplerService();
 
-  /** @type {ReturnType<typeof createCameraFlashCoordinator> | null} */
-  let flash = null;
+  function resetFlashHardware() {
+    cameraView.setScreenFlash?.(false);
+    void turnOffTorchSafe(getActiveVideoTrack(), true);
+  }
 
   function cancelBurst() {
     const hadBurst = isBursting || burstTimers.length > 0;
@@ -51,7 +57,7 @@ export function createCameraController(cameraView, deps = {}) {
       const id = burstTimers.pop();
       if (id !== undefined) clearTimeout(id);
     }
-    flash?.releaseCaptureFlash();
+    resetFlashHardware();
     if (hadBurst) deps.onCancelToasts?.();
   }
 
@@ -63,7 +69,8 @@ export function createCameraController(cameraView, deps = {}) {
       void triggerCapture(score, mirrorCamera, false);
     },
     isTimerRunning: () => Boolean(timerRunner?.isRunning()),
-    getFacingMode: () => streamActions.getActiveFacingMode()
+    getFacingMode: () => streamActions.getActiveFacingMode(),
+    lightSamplerService: lightSampler
   });
 
   const streamActions = createCameraStreamActions({
@@ -79,18 +86,12 @@ export function createCameraController(cameraView, deps = {}) {
     onCancelBurst: cancelBurst,
     onCancelTimer: () => {
       timerRunner?.cancel();
-      flash?.resetAll();
+      resetFlashHardware();
     },
-    onStreamReady: () => {
-      flash?.syncContinuousTorch();
+    onStreamReady: (info) => {
+      syncFlashDiagnostics(getActiveVideoTrack(), info.facingMode, flashMode);
     },
     mistLoader: deps.mistLoader
-  });
-
-  flash = createCameraFlashCoordinator({
-    getTrack: getActiveVideoTrack,
-    getFacingMode: streamActions.getActiveFacingMode,
-    setScreenFlash: (active) => cameraView.setScreenFlash?.(active)
   });
 
   function isVideoStreamReady() {
@@ -107,6 +108,18 @@ export function createCameraController(cameraView, deps = {}) {
     );
   }
 
+  /** @param {boolean} [skipFlash] */
+  function buildFlashContext(skipFlash = false) {
+    return {
+      flashMode,
+      facingMode: streamActions.getActiveFacingMode(),
+      track: getActiveVideoTrack(),
+      lightAnalysis: lightSampler.getLastAnalysis(),
+      isStreamReady: isVideoStreamReady,
+      skipFlash
+    };
+  }
+
   /**
    * Захватывает 1 кадр (`manual`/`auto`) или серию из 3 кадров (`burst`, шаг 125 мс)
    * с защитой от повторного клика, отменой при потере потока и cooldown после серии.
@@ -121,35 +134,32 @@ export function createCameraController(cameraView, deps = {}) {
     st.runtime.holdMs = 0;
     st.runtime.shutterCooldownMs = SHUTTER_COOLDOWN_MS;
 
-    await flash?.prepareForCapture();
-    if (!isVideoStreamReady()) {
-      flash?.releaseCaptureFlash();
-      return false;
-    }
-
     if (st.settings.captureMode !== "burst") {
-      try {
-        const saved = await frameProcessor.takeShot(score, mirrorCamera, fromGesture);
-        if (saved) {
-          if (st.activeReference) {
-            cameraView.updateHud(score, "Снимок сохранён!", 0);
-          }
-          deps.onShotSaved?.({ mode: st.settings.captureMode, score });
+      const saved = await frameProcessor.takeShot(
+        score,
+        mirrorCamera,
+        fromGesture,
+        buildFlashContext(false)
+      );
+      if (saved) {
+        if (st.activeReference) {
+          cameraView.updateHud(score, "Снимок сохранён!", 0);
         }
-        return saved;
-      } finally {
-        flash?.releaseCaptureFlash();
+        deps.onShotSaved?.({ mode: st.settings.captureMode, score });
       }
+      return saved;
     }
 
     isBursting = true;
     const myBurst = ++burstToken;
-    const firstSaved = await frameProcessor.takeShot(score, mirrorCamera, fromGesture);
+    const firstSaved = await frameProcessor.takeShot(
+      score,
+      mirrorCamera,
+      fromGesture,
+      buildFlashContext(false)
+    );
     if (!firstSaved || myBurst !== burstToken || !isVideoStreamReady()) {
-      if (myBurst === burstToken) {
-        isBursting = false;
-        flash?.releaseCaptureFlash();
-      }
+      if (myBurst === burstToken) isBursting = false;
       return firstSaved;
     }
 
@@ -158,32 +168,30 @@ export function createCameraController(cameraView, deps = {}) {
       const timerId = setTimeout(() => {
         burstTimers = burstTimers.filter((id) => id !== timerId);
         if (myBurst !== burstToken || !isVideoStreamReady()) {
-          if (myBurst === burstToken) {
-            isBursting = false;
-            flash?.releaseCaptureFlash();
-          }
+          if (myBurst === burstToken) isBursting = false;
           return;
         }
         const currentScore = frameProcessor.getLastScore();
         const currentMirror = streamActions.getEffectiveMirrorCamera();
-        void frameProcessor.takeShot(currentScore, currentMirror, false).finally(() => {
-          if (myBurst !== burstToken) return;
-          if (isLast) {
-            isBursting = false;
-            flash?.releaseCaptureFlash();
-            const cur = getState();
-            cur.runtime.holdMs = 0;
-            cur.runtime.shutterCooldownMs = SHUTTER_COOLDOWN_MS;
-            if (cur.activeReference) {
-              cameraView.updateHud(currentScore, "Снимок сохранён!", 0);
+        void frameProcessor
+          .takeShot(currentScore, currentMirror, false, buildFlashContext(true))
+          .finally(() => {
+            if (myBurst !== burstToken) return;
+            if (isLast) {
+              isBursting = false;
+              const cur = getState();
+              cur.runtime.holdMs = 0;
+              cur.runtime.shutterCooldownMs = SHUTTER_COOLDOWN_MS;
+              if (cur.activeReference) {
+                cameraView.updateHud(currentScore, "Снимок сохранён!", 0);
+              }
+              deps.onShotSaved?.({
+                mode: "burst",
+                score: currentScore,
+                burstCount: BURST_SHOT_COUNT
+              });
             }
-            deps.onShotSaved?.({
-              mode: "burst",
-              score: currentScore,
-              burstCount: BURST_SHOT_COUNT
-            });
-          }
-        });
+          });
       }, BURST_INTERVAL_MS * i);
       burstTimers.push(timerId);
     }
@@ -263,7 +271,7 @@ export function createCameraController(cameraView, deps = {}) {
     sessionToken += 1;
     timerRunner?.cancel();
     cancelBurst();
-    flash?.resetAll();
+    resetFlashHardware();
     streamActions.resetSession();
     if (rafId) {
       cancelAnimationFrame(rafId);
@@ -294,7 +302,8 @@ export function createCameraController(cameraView, deps = {}) {
 
   /** @param {import("../core/types.js").FlashMode} nextMode */
   function setFlashMode(nextMode) {
-    flash?.setMode(nextMode);
+    flashMode = nextMode;
+    syncFlashDiagnostics(getActiveVideoTrack(), streamActions.getActiveFacingMode(), flashMode);
   }
 
   /** @param {import("../core/types.js").AppSettings} settings */

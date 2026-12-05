@@ -84,6 +84,7 @@ export const PRECACHE_URLS = [
   "./src/core/videoPreRotateLogic.js",
   "./src/core/visibilityMasking.js",
   "./src/core/voiceHintsCatalog.js",
+  "./src/services/cameraFlashService.js",
   "./src/services/faceLandmarkerService.js",
   "./src/services/frameLightSamplerService.js",
   "./src/services/imagePreprocessService.js",

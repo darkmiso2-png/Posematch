@@ -74,7 +74,7 @@
 - `src/core/calibrationLoupeLogic.js` — чистая DOM-free логика Калибровки v1.2: опции капсулы кадрирования (`Полный`/`По пояс`/`Портрет`), умное позиционирование лупы `112px` у краёв и Undo-стек.
 - `src/core/cameraHudLogic.js` — чистая логика Экрана 3: автозатвор 800 ms, SVG-кольцо, отсчет 3-2-1, классификатор ошибок камеры, определение направления по deviceId/label и стартовый эталон.
 - `src/core/cameraMirrorLogic.js` — чистая логика «Честной передней камеры»: разрешение эффективного зеркалирования (Передняя / Задняя / вебкамера без label), тексты тумблера, XOR-синхронизация миниатюры и трансформация скелета для захвата кадра.
-- `src/core/cameraSwitchLogic.js` — чистая логика переключения камер «Передняя / Задняя»: выбор целевого устройства, фолбэк при пустых label и тексты доступности/ошибок.
+- `src/core/cameraSwitchLogic.js` — чистая логика переключения камер «Передняя / Задняя»: выбор целевого устройства с приоритетом основного заднего модуля на multi-cam Android, фолбэк при пустых label и тексты доступности/ошибок.
 - `src/core/cutoutMaskLogic.js` — чистая DOM-free математика альфа-маски для режима «Призрак»: `smoothstep`, билинейный ресайз, порог покрытия `>= 2%` и ключ кэша.
 - `src/core/galleryLogic.js` — чистая логика Экрана 4: выбор/удаление дублей, LRU-лимит (`appendShotWithLruLimit`), разрешение `getShotImageSrc`/эталона, санитизация имени JPG и форматирование метаданных.
 - `src/core/galleryV2Logic.js` — чистая DOM-free логика Галереи v1.2: пороги точности (`lock`/`hint`/`neutral`), статусы кадров (`free`/`deleted`/`unrecognized`/`detected`), «Лучший дубль», цикл сравнения `off → pip → split → off` и автосброс оверлеев.
@@ -88,19 +88,19 @@
 - `src/core/poseCatalogLogic.js` — чистая логика каталога «Позы», фильтрация, серии, очередь, автоименование `Моя поза N` и единый поиск `findPoseById`.
 - `src/core/poseTransferLogic.js` — чистая логика Экспорта/Импорта коллекции поз (`"Pozy"`/`"PoseMatch"`, сохранение `photoUrl`/`photoPosition`, `framing`, `favorite`, `bg`).
 - `src/core/poseQrCodec.js` — чистый DOM-free бинарный кодек `QR-поза` (`v1.<base64url>` поверх `Uint8Array`, 33 точки без фото, валидация и URL-хелперы).
-- `src/core/diagnosticsLogic.js` — чистая DOM-free логика кольцевого буфера последних 5 ошибок и форматирования диагностического отчёта.
+- `src/core/diagnosticsLogic.js` — чистая DOM-free логика кольцевого буфера последних 5 ошибок и форматирования диагностического отчёта (включая статус `torch` и метод вспышки).
 - `src/core/qrReedSolomon.js` — таблицы ISO/IEC 18004 (версии 1..18, EC `L`/`M`), математика GF(256) Reed-Solomon, многогрупповое чередование блоков и BCH Format/Version Info.
 - `src/core/qrMatrixGenerator.js` — офлайн-генератор QR-матрицы (0 CDN, byte-mode, 8 масок, 18-битная Version Info, `quietZone = 4`).
 - `src/core/settingsLogic.js` — чистая валидация, нормализация и синхронизация полного контракта `AppSettings`.
 - `src/core/subjectLock.js` — чистый DOM-free модуль фиксации и удержания основного субъекта в кадре (IoU, центроид/масштаб торса, EMA-сглаживание, grace period 1000 мс и защита `closeup`).
 - `src/core/presetData.js` — данные и позы встроенных пресетов с категориями фильтрации.
 - `src/core/mistLoaderLogic.js` — чистая DOM-free логика, тайминги, хореография глаз и копирайт Deep Evening Ambient Mist Loader.
-- `src/core/pwaLogic.js` — чистая логика PWA (`posematch-shell-v2`, `PRECACHE_URLS` включая `cameraFramePipeline.js`, `cameraShotCapture.js`, `frameLightAnalyzer.js`, `frameLightSamplerService.js`, `faceExpressionAnalyzer.js`, `faceLandmarkerService.js`, `blinkBlurGateLogic.js`, `shutterQualityGateService.js`, классификация запросов SW, фильтрация устаревших кэшей и проверка условий регистрации).
+- `src/core/pwaLogic.js` — чистая логика PWA (`posematch-shell-v2`, `PRECACHE_URLS` включая `cameraFlashService.js`, `cameraFramePipeline.js`, `cameraShotCapture.js`, `frameLightAnalyzer.js`, `frameLightSamplerService.js`, `faceExpressionAnalyzer.js`, `faceLandmarkerService.js`, `blinkBlurGateLogic.js`, `shutterQualityGateService.js`, классификация запросов SW, фильтрация устаревших кэшей и проверка условий регистрации).
 - `src/services/shutterQualityGateService.js` — ленивый сервис гейта `AI-04` на едином мини-canvas `96×96` (создаётся только при `score >= 85%`, троттлинг резкости `130 мс`, `dispose()` с обнулением canvas).
 - `src/services/faceLandmarkerService.js` — ленивый сервис MediaPipe `FaceLandmarker` (`2.3 + AI-11`) в режиме `VIDEO` (`outputFaceBlendshapes: true`) с переиспользованием `FilesetResolver`, GPU -> CPU fallback, защитой гонок и очисткой `.close()` в `dispose()`.
 - `src/services/frameLightSamplerService.js` — сервис сэмплирования освещённости на едином переиспользуемом мини-canvas `64×64` с троттлингом `450 мс` и очисткой в `dispose()`.
 - `src/services/clipboardService.js` — безопасное копирование текста в буфер обмена (`navigator.clipboard` + fallback на `textarea`).
-- `src/services/diagnosticsService.js` — подписка на глобальные ошибки `window`, сбор снимка диагностики (WebGL, камера, SW, ошибки) и сброс кэша Service Worker.
+- `src/services/diagnosticsService.js` — подписка на глобальные ошибки `window`, сбор снимка диагностики (WebGL, камера, статус вспышки `torch`, SW, ошибки) и сброс кэша Service Worker.
 - `src/services/cutoutCacheService.js` — генерация PNG/WebP `Blob` вырезок (`<= 960px`), дедупликация `inFlight`, двухуровневый кэш (Memory LRU `ObjectURL` + IndexedDB) и инвалидация.
 - `src/services/cutoutIdbStore.js` — изолированное IndexedDB-хранилище `Blob` вырезок (`pozy-cutout-cache-v1`) с LRU-лимитом и тихим fallback при отказе IDB.
 - `src/services/pwaService.js` — безопасная неблокирующая регистрация `./sw.js` после загрузки страницы.
@@ -108,7 +108,8 @@
 - `src/services/imagePreprocessService.js` — canvas-препроцессинг для статичных фото: авто-кроп чёрных рамок (`prepareBorderCroppedSource`), padded-холст 15%, повороты `0°/90°/180°/270°`, мягкий Shadow Boost и ленивый fallback `runOrientationSweepFallback` с очисткой canvas в `finally`.
 - `src/services/mediapipeService.js` — загрузка и вызов MediaPipe PoseLandmarker (VIDEO Lite 0.5 до 3 субъектов `detectPosesOnVideo`, каскад IMAGE с авто-кропом рамок `AI-35` и ленивым fallback `AI-33`, проброс `worldLandmarks` через `WeakMap` и `getWorldLandmarksForPose`).
 - `src/services/cameraService.js` — доступ к камерам, пауза освобождения сенсора, `facingMode`-fallback, переключение устройств, `getActiveVideoTrack` и захват чистого JPEG кадра.
-- `src/services/cameraHardwareService.js` — сборка HD/базовых video-constraints с fallback при `OverconstrainedError`, безопасное управление `torch` и координатор вспышки (`createCameraFlashCoordinator`).
+- `src/services/cameraHardwareService.js` — сборка HD/базовых video-constraints с fallback при `OverconstrainedError`.
+- `src/services/cameraFlashService.js` — управление вспышкой при съёмке: импульсный аппаратный `torch` на задней камере с паузой ~180 мс и гарантированным выключением в `finally`, экранный fallback, проверка темноты для `auto` и снимок диагностики (`0.17b`).
 - `src/services/orientationService.js` — сервис датчика горизонта (`DeviceOrientationEvent`) с учётом `screen.orientation?.angle`, циклическим EMA, гистерезисом `0°` и безопасным iOS `requestPermission`.
 - `src/services/videoPreRotateService.js` — сервис пре-ротации VIDEO-кадра (`2.6`): нулевой оверхед на быстром пути `0°`, единый переиспользуемый offscreen `<canvas>` на `90°/180°/270°` и полная очистка в `dispose()`.
 - `src/services/audioEngine.js` — синглтон `AudioContext`, unlock на `mousedown`/`mouseup`/`click`/`touchend`/`keydown`, 1-сэмпловый прайминг, лимитер и детектор зависших часов.
@@ -143,10 +144,10 @@
 - `src/ui/bottomSheetViews.js` — шаблоны содержимого нижних шторок приватности, языка интерфейса и импорта поз.
 - `src/ui/screenNotice.js` — идемпотентный контроллер и DOM-рендерер баннера уведомлений `.app-notice` для всех 4 экранов.
 - `src/ui/mistLoader.js` — полноэкранный Deep Evening Ambient Mist Loader (3 GPU-слоя тумана, `.mist-pill`, хореография глаз мини-Pozy и полный cleanup таймеров/RAF).
-- `src/ui/cameraController.js` — жизненный цикл видеопотока, пауза/возобновление камеры, защита от гонок, проброс `getFacingMode` для пре-ротации и координация записи позы.
+- `src/ui/cameraController.js` — жизненный цикл видеопотока, пауза/возобновление камеры, защита от гонок, проброс контекста вспышки/`lightSampler`/`getFacingMode` и координация записи позы.
 - `src/ui/cameraStreamActions.js` — фабрика управления видеопотоком, подключения и переключения камер (`connectCamera`, `selectCamera`, `switchCamera`, `resetSession`).
 - `src/ui/cameraFrameProcessor.js` — тонкий оркестратор видеокадра (обновление канваса, пре-ротация `2.6`, `cameraFramePipeline`, контроль света `2.1 + AI-08`, ленивый Face Landmarker `2.3 + AI-11`, гейты `AI-25` и `AI-04`, `drawStageOverlay`, HUD, AudioFX, голос).
-- `src/ui/cameraShotCapture.js` — контроллер асинхронного захвата видеокадра `takeShot` в JPEG `Blob` + `ObjectURL` с защитой `isCapturing` и снэпшотом состояния (65 строк).
+- `src/ui/cameraShotCapture.js` — контроллер асинхронного захвата видеокадра `takeShot` в JPEG `Blob` + `ObjectURL` с управлением вспышкой через `withCaptureFlash`, защитой `isCapturing` и снэпшотом состояния.
 - `src/ui/cameraPoseRecorder.js` — контроллер 3-секундного отсчета и записи эталонной позы с камеры.
 - `src/ui/cameraTimerRunner.js` — таймер обратного отсчёта `1000ms` с озвучкой `t3`/`t2`/`t1`, тиком `AudioFX`/`Haptics` и гарантированной отменой.
 - `src/ui/overlayRenderer.js` — фасад отрисовки оверлея камеры, статичного скелета и холста калибровки на `<canvas>`.
@@ -206,7 +207,8 @@
 - `tests/settingsSheetFeature.test.js` — юнит-тесты Экрана 5 («Настройки»), disabled-подсекций, `BottomSheet` и гигиены `ToastController`.
 - `tests/subjectLock.test.js` — юнит- и интеграционные тесты Subject Lock (первичный выбор, удержание при прохожих, перекрытие `< graceMs`, таймаут `> graceMs`, `closeup`/NaN и точки сброса в `cameraFrameProcessor`).
 - `tests/anatomyValidator.test.js` — юнит- и интеграционные тесты анатомического валидатора (`anatomyValidator.js`: частичный кадр, призрачные конечности, вырожденные входы, пропорции/углы, L/R swap, телепортация, выход из блокировки, интеграция в `cameraFrameProcessor` и `PRECACHE_URLS`).
-- `tests/cameraHardwareCrop.test.js` — юнит- и интеграционные тесты задачи `0.9a` (`aspectCropLogic`, кроп в `shotMediaService`, HD-fallback и `torch` в `cameraHardwareService`, таймер `1000ms` `cameraTimerRunner` и отмена в `cameraController`).
+- `tests/cameraHardwareCrop.test.js` — юнит- и интеграционные тесты задачи `0.9a` (`aspectCropLogic`, кроп в `shotMediaService`, HD-fallback в `cameraHardwareService`, таймер `1000ms` `cameraTimerRunner` и отмена в `cameraController`).
+- `tests/cameraFlash.test.js` — юнит- и интеграционные тесты вспышки (`cameraFlashService.js`, `cameraShotCapture.js`, Диагностика `0.17b` и выбор основного заднего модуля в `cameraSwitchLogic.js`).
 - `tests/cameraGuidesFeature.test.js` — юнит- и интеграционные тесты задачи `0.9b` (`orientationService`, `cameraGuidesOverlay`: сетка `3×3`, маска формата, уровень горизонта `0°`, обратный отсчёт, экранная вспышка и скрытие при отказе камеры).
 - `tests/cameraOverlayStyle.test.js` — юнит- и интеграционные тесты задачи `0.5a` (нормализация `overlayStyle`/`overlayOpacity`, док `Вид` ↔ `Режим`, `Убрать позу`, `onerror`/зеркало фото-слоя и рендер `Скелет / Фото / Контур / Призрак`).
 - `tests/cutoutSegmentation.test.js` — юнит- и интеграционные тесты задачи `0.5b` (`cutoutMaskLogic`, изоляция `VIDEO` / `mask.close()` в `mediapipeService`, `inFlight`/LRU/инвалидация в `cutoutCacheService` и гонки/анти-мерцание в `cameraPhotoOverlay`).

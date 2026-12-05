@@ -40,6 +40,52 @@ export function resolveDeviceFacing(device, activeDeviceId = "", activeFacingMod
   return inferFacingModeFromDevice(device?.deviceId || "", device?.label || "");
 }
 
+const AUX_REAR_LENS_RE =
+  /(?:^|[^a-zа-яё])(ultra|0\.5x|0\.6x|macro|depth|tele|telephoto|zoom|tof|infrared|ir|mono|monochrome|bokeh|aux)(?:$|[^a-zа-яё])/i;
+const PRIMARY_REAR_LENS_RE =
+  /(?:^|[^a-zа-яё])(camera2\s+0|camera\s+0|main|primary|default)(?:$|[^a-zа-яё])/i;
+
+/**
+ * Оценивает приоритет модуля задней камеры (основной модуль со вспышкой выше вспомогательных).
+ * @param {{ deviceId: string, label?: string }} device
+ * @returns {number}
+ */
+function scoreRearCameraCandidate(device) {
+  const combined = `${device.label || ""} ${device.deviceId || ""}`;
+  let score = 0;
+  if (AUX_REAR_LENS_RE.test(combined)) score -= 10;
+  if (PRIMARY_REAR_LENS_RE.test(combined)) score += 5;
+  return score;
+}
+
+/**
+ * Выбирает наиболее подходящую камеру с нужным facingMode, отдавая приоритет основному заднему модулю.
+ * @param {Array<{ deviceId: string, label?: string }>} devices
+ * @param {string} currentDeviceId
+ * @param {CameraFacing} targetFacing
+ * @returns {{ deviceId: string, label?: string } | null}
+ */
+function pickMatchingFacingDevice(devices, currentDeviceId, targetFacing) {
+  const candidates = devices.filter(
+    (d) =>
+      d.deviceId !== currentDeviceId &&
+      inferFacingModeFromDevice(d.deviceId, d.label || "") === targetFacing
+  );
+  if (candidates.length === 0) return null;
+  if (candidates.length === 1 || targetFacing !== "environment") return candidates[0];
+
+  let best = candidates[0];
+  let bestScore = scoreRearCameraCandidate(best);
+  for (let i = 1; i < candidates.length; i += 1) {
+    const score = scoreRearCameraCandidate(candidates[i]);
+    if (score > bestScore) {
+      best = candidates[i];
+      bestScore = score;
+    }
+  }
+  return best;
+}
+
 /**
  * Выбирает целевую камеру для быстрого переключения «Передняя / Задняя».
  * Работает даже при пустых device.label (циклический выбор + targetFacing).
@@ -63,11 +109,7 @@ export function resolveNextCameraTarget(devices, currentDeviceId, currentFacing 
 
   const targetFacing = getOppositeFacing(knownFacing);
 
-  const facingMatch = devices.find(
-    (d) =>
-      d.deviceId !== currentDeviceId &&
-      inferFacingModeFromDevice(d.deviceId, d.label || "") === targetFacing
-  );
+  const facingMatch = pickMatchingFacingDevice(devices, currentDeviceId, targetFacing);
   if (facingMatch) {
     return { deviceId: facingMatch.deviceId, targetFacing };
   }

@@ -1,6 +1,7 @@
 import { classifyCameraError, inferFacingModeFromDevice } from "../core/cameraHudLogic.js";
 import { CAMERA_RELEASE_DELAY_MS } from "../core/constants.js";
-import { requestVideoStreamWithHdFallback, turnOffTorchSafe } from "./cameraHardwareService.js";
+import { turnOffTorchSafe } from "./cameraFlashService.js";
+import { requestVideoStreamWithHdFallback } from "./cameraHardwareService.js";
 
 /** @type {MediaStream | null} */
 let activeStream = null;
