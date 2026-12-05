@@ -371,6 +371,34 @@
  */
 ```
 
+### `BlinkBlurGate` (`src/core/blinkBlurGateLogic.js`, `src/services/shutterQualityGateService.js`, `AI-04`)
+
+```js
+/**
+ * @typedef {"none" | "blink" | "blur" | "both"} BlinkBlurReason
+ * @typedef {"shutter_hold_still" | "face_open_eyes"} BlinkBlurHintId
+ *
+ * @typedef {Object} LaplacianSharpnessResult
+ * @property {boolean} valid
+ * @property {number} variance - Дисперсия 4-соседнего Лапласиана по мини-кадру 96×96
+ * @property {number} sampleCount
+ * @property {boolean} usedRoi - Использовался ли фокус на области лица/торса
+ *
+ * @typedef {Object} BlinkBlurGateResult
+ * @property {boolean} blocked - Пауза автозатвора (ручной спуск и таймер не блокируются)
+ * @property {boolean} yielded - Уступка по таймауту (1800 мс)
+ * @property {boolean} isBlurry
+ * @property {boolean} isBlinking
+ * @property {boolean} hasSharpnessData
+ * @property {boolean} hasFaceData
+ * @property {BlinkBlurReason} reason
+ * @property {number} sharpnessVariance
+ * @property {number} maxBlink
+ * @property {BlinkBlurHintId | null} hintId
+ * @property {string} hint
+ */
+```
+
 ## 3. Константы таймингов и порогов
 
 - `AUTO_SHUTTER_HOLD_MS = 800` (удержание позы `>= threshold` 0.8 сек до автоспуска).
@@ -412,3 +440,4 @@
 23. **Локальный контроль освещённости, контрового света, клиппинга лица и контраста «фигура — фон» (`2.1 + AI-08`, `src/core/frameLightAnalyzer.js`, `src/services/frameLightSamplerService.js`):** строго движковое ядро без новых UI-контролов и правок макета. `createFrameLightSamplerService` сэмплирует видеопоток на едином лениво выделяемом мини-canvas `64×64` (`willReadFrequently: true`) с жёстким троттлингом (`DEFAULT_LIGHT_SAMPLE_INTERVAL_MS = 450` мс), возвращая кэш без `getImageData` внутри окна и обнуляя `width = 0; height = 0` в `dispose()`. Чистый DOM-free модуль `analyzeFrameLight` за один проход `O(W×H)` оценивает общую яркость (`too_dark` / `too_bright`), контровой свет (`backlight`), долю выбитых пикселей `>= 245` в bbox лица (`face_clipping`, `AI-08`) и контраст торса с фоном (`low_contrast`, `AI-08`). При отсутствии `userLandmarks` или скрытом лице оценивается только общая яркость без `NaN` и без ложного клиппинга; на вырожденных буферах возвращается `INVALID_LIGHT_RESULT`. Гистерезис (`enterSamples = 2`, `exitSamples = 2`, сброс при паузе `> 3000 мс`) предотвращает мигание подсказок, а `resolveEffectiveFrameHint` в `cameraFrameProcessor.js` гарантирует, что критичные ошибки позы (приоритеты `1..5`), состояние `free` и период `cooldownMs > 0` никогда не перебиваются световыми подсказками.
 24. **Гейт «Чистый фон / Нет прохожих» (`AI-25`, `src/core/photobomberGateLogic.js`):** строго движковое ядро поверх `Subject Lock` и `VIDEO` (`numPoses = 3`) без новых UI-контролов и правок макета. Оценивает посторонние фигуры в кадре, отсекая слабые/мелкие ложные срабатывания (`minVisibleJoints = 5`, `minMeanVisibility = 0.45`, `minBoxArea = 0.012`, `minBoxHeight = 0.12`). Активируется только при готовности автозатвора (`autoEnabled && score >= threshold`), никогда не блокирует ручной спуск и таймер, удерживает стабильный `hintId: "photobomber_wait"` («Подожди, сзади идут») без мигания (`exitGraceMs = 200 мс`) и имеет жёсткий таймаут уступки (`yieldTimeoutMs = 2800 мс`), после которого автоматически отпускает автозатвор, чтобы съёмка не зависала в людных местах.
 25. **Ленивый Face Landmarker и контроль мимики по 52 blendshapes (`2.3 + AI-11`, `src/core/faceExpressionAnalyzer.js`, `src/services/faceLandmarkerService.js`):** строго движковое ядро без новых UI-контролов и правок макета. Сервис `createFaceLandmarkerService` переиспользует `FilesetResolver` (`@mediapipe/tasks-vision@0.10.14`), настроен в режиме `VIDEO` (`outputFaceBlendshapes: true`, `numFaces: 1`, GPU -> CPU fallback) и инициализируется лениво только при первом достижении порога `score >= 85%` без блокировок (никогда на старте или при `score < 85%`). Инференс в `cameraFrameProcessor.js` жёстко троттлится (`FACE_INFERENCE_INTERVAL_MS = 180 мс`). DOM-free анализатор с гистерезисом (`enterSamples = 2`, `exitSamples = 2`) выявляет нахмуренность (`face_relax_brows`), зажатость губ/челюсти (`face_relax_jaw`), закрытые оба глаза (`face_open_eyes`) и нехватку улыбки только при улыбающемся референсе (`face_soft_smile`); на нейтральном кадре без референса или при серьёзном/драматичном референсе (`refMood` / `refBlendshapes`) мимические подсказки подавляются (`null`). Пустые/`NaN` `blendshapes` и ошибки/недоступность модели обрабатываются безопасным fallback без исключений, ошибки позы (`priority <= 5`), `photobomber_wait` и свет `2.1 + AI-08` не перебиваются, а `dispose()` вызывает `.close()` инстанса, отменяет гонки инициализации и сбрасывает статус в `"idle"`.
+26. **Гейт «Анти-моргание и анти-смаз» (`AI-04`, `src/core/blinkBlurGateLogic.js`, `src/services/shutterQualityGateService.js`):** финальный движковый гейт волны v1.3 строго без новых UI-контролов и правок макета. Активируется **только** при `score >= max(85%, threshold)` и **только** для автозатвора (ручной спуск и таймер не блокирует). Сервис лениво выделяет один переиспользуемый мини-canvas `96×96` (0 аллокаций и 0 `getImageData` при `score < 85%` или в ручном режиме), троттлит расчёт резкости (`130 мс`), считает дисперсию 4-соседнего Лапласиана по luma с опциональным фокусом на ROI лица/торса и проверяет `eyeBlinkLeft` / `eyeBlinkRight` из готового результата `FaceLandmarker` (`2.3`) без повторных вызовов ML-модели. При отсутствии данных лица (`Back-View` / модель не загружена) моргание пропускается без блокировки и без `NaN`; при вырожденных буферах резкость безопасно пропускается. При смазе показывается `shutter_hold_still` («Не двигайся, снимаю»), при длительном закрытии глаз (`>= 350 мс`) — `face_open_eyes` («Открой глаза»), при открытии глаз или восстановлении резкости автозатвор отпускается немедленно, а при непрерывной блокировке `>= 1800 мс` гейт уступает (`yielded: true`), не допуская зависания съёмки в темноте или на слабой камере. В `dispose()` размеры мини-canvas обнуляются (`0×0`).

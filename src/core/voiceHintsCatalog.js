@@ -1,8 +1,11 @@
 /**
  * Единый DOM-free каталог текстовых и голосовых подсказок (37 ключей
  * позирования на «ты» + 3 ключа таймера `t3`/`t2`/`t1` + 5 световых ключей `2.1`/`AI-08`
- * + 1 ключ прохожего `AI-25` + 4 ключа мимики `AI-11`).
+ * + 1 ключ прохожего `AI-25` + 4 ключа мимики `AI-11` + 1 ключ качества затвора `AI-04`).
  */
+
+/** @typedef {"shutter_hold_still"} ShutterQualityHintId */
+/** @typedef {import("./engineTypes.js").ExtendedVoiceHintId | ShutterQualityHintId} AnyVoiceHintId */
 
 /** @type {string} */
 export const VOICE_PRIME_TEXT = "Голос включён";
@@ -116,7 +119,12 @@ export const FACE_HINT_DICTIONARY = Object.freeze({
   face_open_eyes: "Открой глаза"
 });
 
-/** @type {Readonly<Record<import("./engineTypes.js").ExtendedVoiceHintId, string>>} */
+/** @type {Readonly<Record<ShutterQualityHintId, string>>} */
+export const SHUTTER_QUALITY_HINT_DICTIONARY = Object.freeze({
+  shutter_hold_still: "Не двигайся, снимаю"
+});
+
+/** @type {Readonly<Record<AnyVoiceHintId, string>>} */
 export const VOICE_HINTS_CATALOG = Object.freeze({
   enter_frame: POSE_HINT_DICTIONARY.enter_frame.text,
   step_back: POSE_HINT_DICTIONARY.step_back.text,
@@ -158,13 +166,14 @@ export const VOICE_HINTS_CATALOG = Object.freeze({
   ...TIMER_HINT_DICTIONARY,
   ...LIGHT_HINT_DICTIONARY,
   ...PHOTOBOMBER_HINT_DICTIONARY,
-  ...FACE_HINT_DICTIONARY
+  ...FACE_HINT_DICTIONARY,
+  ...SHUTTER_QUALITY_HINT_DICTIONARY
 });
 
 /**
  * Разрешает текст реплики для озвучки: сохраняет приоритет явно переданного
  * непустого `fallbackText` и подставляет фразу из `VOICE_HINTS_CATALOG` по `hintId`.
- * @param {import("./engineTypes.js").ExtendedVoiceHintId | "" | null | undefined} hintId
+ * @param {AnyVoiceHintId | "" | null | undefined} hintId
  * @param {string} [fallbackText]
  * @returns {string}
  */

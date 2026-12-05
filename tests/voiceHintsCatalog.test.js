@@ -8,6 +8,7 @@ import {
   LIGHT_HINT_DICTIONARY,
   PHOTOBOMBER_HINT_DICTIONARY,
   POSE_HINT_DICTIONARY,
+  SHUTTER_QUALITY_HINT_DICTIONARY,
   TIMER_HINT_DICTIONARY,
   VOICE_HINTS_CATALOG,
   VOICE_PRIME_TEXT,
@@ -31,11 +32,13 @@ describe("voiceHintsCatalog: pure DOM-free catalog and hintId resolution", () =>
     expect(Object.keys(LIGHT_HINT_DICTIONARY)).toHaveLength(5);
     expect(Object.keys(PHOTOBOMBER_HINT_DICTIONARY)).toHaveLength(1);
     expect(Object.keys(FACE_HINT_DICTIONARY)).toHaveLength(4);
-    expect(Object.keys(VOICE_HINTS_CATALOG)).toHaveLength(50);
+    expect(Object.keys(SHUTTER_QUALITY_HINT_DICTIONARY)).toHaveLength(1);
+    expect(Object.keys(VOICE_HINTS_CATALOG)).toHaveLength(51);
     expect(Object.isFrozen(POSE_HINT_DICTIONARY)).toBe(true);
     expect(Object.isFrozen(TIMER_HINT_DICTIONARY)).toBe(true);
     expect(Object.isFrozen(LIGHT_HINT_DICTIONARY)).toBe(true);
     expect(Object.isFrozen(FACE_HINT_DICTIONARY)).toBe(true);
+    expect(Object.isFrozen(SHUTTER_QUALITY_HINT_DICTIONARY)).toBe(true);
     expect(Object.isFrozen(VOICE_HINTS_CATALOG)).toBe(true);
     expect(VOICE_PRIME_TEXT).toBe("Голос включён");
 
@@ -47,7 +50,8 @@ describe("voiceHintsCatalog: pure DOM-free catalog and hintId resolution", () =>
     }
     for (const [id, text] of Object.entries({
       ...LIGHT_HINT_DICTIONARY,
-      ...FACE_HINT_DICTIONARY
+      ...FACE_HINT_DICTIONARY,
+      ...SHUTTER_QUALITY_HINT_DICTIONARY
     })) {
       expect(VOICE_HINTS_CATALOG[/** @type {keyof typeof VOICE_HINTS_CATALOG} */ (id)]).toBe(text);
       expect(text).not.toMatch(/встаньте|добавьте|смените|расслабьте|откройте|фронт|тыл/i);
@@ -69,6 +73,7 @@ describe("voiceHintsCatalog: pure DOM-free catalog and hintId resolution", () =>
     expect(resolveVoiceHintText("face_relax_jaw", "")).toBe("Расслабь лицо и губы");
     expect(resolveVoiceHintText("face_soft_smile", "")).toBe("Чуть мягче, добавь улыбку");
     expect(resolveVoiceHintText("face_open_eyes", "")).toBe("Открой глаза");
+    expect(resolveVoiceHintText("shutter_hold_still", "")).toBe("Не двигайся, снимаю");
     expect(resolveVoiceHintText("t3")).toBe("Три");
     expect(resolveVoiceHintText("t2", "")).toBe("Два");
     expect(resolveVoiceHintText("t1", "")).toBe("Один");

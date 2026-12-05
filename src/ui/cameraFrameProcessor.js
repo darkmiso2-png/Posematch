@@ -14,6 +14,7 @@ import { speakRussianHint } from "../services/audioVoiceService.js";
 import { createFaceLandmarkerService } from "../services/faceLandmarkerService.js";
 import { createFrameLightSamplerService } from "../services/frameLightSamplerService.js";
 import { detectPosesOnVideo, getWorldLandmarksForPose } from "../services/mediapipeService.js";
+import { createShutterQualityGateService } from "../services/shutterQualityGateService.js";
 import { createVideoPreRotateService } from "../services/videoPreRotateService.js";
 import { getState } from "../state/store.js";
 import { createCameraShotCapture } from "./cameraShotCapture.js";
@@ -30,13 +31,15 @@ import { drawStageOverlay } from "./overlayRenderer.js";
  *   lightSamplerService?: import("../core/engineTypes.js").FrameLightSamplerService,
  *   faceLandmarkerService?: import("../core/engineTypes.js").FaceLandmarkerService,
  *   faceExpressionOptions?: import("../core/engineTypes.js").FaceExpressionOptions,
- *   photobomberGateOptions?: import("../core/engineTypes.js").PhotobomberGateOptions
+ *   photobomberGateOptions?: import("../core/engineTypes.js").PhotobomberGateOptions,
+ *   shutterQualityGateService?: ReturnType<typeof createShutterQualityGateService>
  * }} [options]
  */
 export function createCameraFrameProcessor(cameraView, options = {}) {
   const smoothing = createSmoothingState();
   const pipeline = createCameraFramePipeline();
   const photobomberGate = createPhotobomberGate(options.photobomberGateOptions);
+  const qualityGate = options.shutterQualityGateService || createShutterQualityGateService();
   const preRotator = options.preRotateService || createVideoPreRotateService();
   const lightSampler = options.lightSamplerService || createFrameLightSamplerService();
   const faceLandmarker = options.faceLandmarkerService || createFaceLandmarkerService();
@@ -58,9 +61,7 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
   function clearOverlay() {
     const c = cameraView.overlayCanvas;
     const ctx = c.getContext("2d");
-    if (ctx && c.width && c.height) {
-      ctx.clearRect(0, 0, c.width, c.height);
-    }
+    if (ctx && c.width && c.height) ctx.clearRect(0, 0, c.width, c.height);
   }
 
   /**
@@ -76,6 +77,7 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
     lastVideoTime = -1;
     pipeline.resetDetection(resetLock);
     photobomberGate.reset();
+    qualityGate.reset();
     faceAnalyzer.reset();
     if (resetLock) {
       preRotator.reset();
@@ -95,6 +97,7 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
     smoothing.initialized = false;
     pipeline.resetAll();
     photobomberGate.reset();
+    qualityGate.dispose();
     faceAnalyzer.reset();
     faceLandmarker.dispose();
     preRotator.dispose();
@@ -174,6 +177,7 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
 
     // Свободная съёмка (поза не выбрана): без контура, без «Встань в кадр», без парктроника и голоса
     if (decision.mode === "free" || !ref) {
+      qualityGate.reset();
       faceAnalyzer.resetHysteresis();
       AudioFX.resetProximityGate();
       clearOverlay();
@@ -207,82 +211,94 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
 
     if (decision.mode === "waiting") {
       photobomberGate.reset();
+      qualityGate.reset();
       faceAnalyzer.resetHysteresis();
       AudioFX.resetProximityGate();
       cameraView.updateHud(0, decision.hint, 0, "waiting");
       return;
     }
 
-    const gate = photobomberGate.evaluate({
-      candidates: lastCandidates,
-      primaryLandmarks: userLandmarks,
+    const isBlockedByState =
+      st.runtime.isRecordingPose ||
+      isTimerRunning ||
+      (decision.cooldownMs > 0 && !decision.shouldShoot);
+    const gateCtx = {
       score: decision.score,
       threshold: st.settings.threshold,
       autoEnabled: st.settings.captureMode !== "manual",
-      isBlockedByState: Boolean(
-        st.runtime.isRecordingPose ||
-        isTimerRunning ||
-        (decision.cooldownMs > 0 && !decision.shouldShoot)
-      ),
+      isBlockedByState,
       dtMs
+    };
+    const gate = photobomberGate.evaluate({
+      ...gateCtx,
+      candidates: lastCandidates,
+      primaryLandmarks: userLandmarks
     });
-    const shouldShoot = decision.shouldShoot && !gate.blocked;
-    if (gate.blocked && decision.shouldShoot) {
-      st.runtime.holdMs = AUTO_SHUTTER_HOLD_MS;
-      st.runtime.shutterCooldownMs = Math.max(0, prevCooldownMs - Math.min(100, Math.max(0, dtMs)));
-    }
-
-    if (shouldShoot) {
-      if (options.onAutoShutterTriggered) {
-        options.onAutoShutterTriggered(decision.score, mirrorCamera);
-      } else {
-        void shotCapture.takeShot(decision.score, mirrorCamera, false);
-      }
-    }
-
-    const lightSample = lightSampler.sample(v, userLandmarks, now);
-    const faceBlocked = Boolean(
-      gate.blocked ||
-      st.runtime.isRecordingPose ||
-      isTimerRunning ||
-      st.runtime.shutterCooldownMs > 0
-    );
+    const faceBlocked = gate.blocked || isBlockedByState;
+    /** @type {import("../core/engineTypes.js").FaceBlendshapesInput | null | undefined} */
+    let faceBlendshapes;
     let faceResult = INVALID_FACE_RESULT;
     if (decision.score < faceAnalyzer.getReadyScoreThreshold() || faceBlocked) {
       faceAnalyzer.resetHysteresis();
+      faceBlendshapes = null;
     } else if (faceAnalyzer.shouldRunInference({ score: decision.score, now, isBlocked: false })) {
       const detectedFace = faceLandmarker.detectForVideo(lastPreparedSource || v, lastTimestamp);
       faceAnalyzer.markInferenceRun(now);
-      const refWithFace = /** @type {import("../core/engineTypes.js").PoseReferenceWithFace} */ (
-        ref
-      );
+      faceBlendshapes = detectedFace.blendshapes;
+      const rFace = /** @type {import("../core/engineTypes.js").PoseReferenceWithFace} */ (ref);
       faceResult = faceAnalyzer.analyze({
         blendshapes: detectedFace.blendshapes,
-        refBlendshapes: refWithFace.faceBlendshapes ?? null,
-        refMood: refWithFace.expressionMood ?? null,
+        refBlendshapes: rFace.faceBlendshapes ?? null,
+        refMood: rFace.expressionMood ?? null,
         now
       });
     } else {
       faceResult = faceAnalyzer.getLastResult();
     }
-    const baseHint = gate.blocked
-      ? { hint: gate.hint, hintId: gate.hintId || "", isLightHint: false }
-      : resolveEffectiveFrameHint(
-          {
-            hint: decision.hint,
-            hintId: decision.hintId,
-            trackingState: decision.trackingState,
-            cooldownMs: st.runtime.shutterCooldownMs
-          },
-          lightSample.analysis
+    const qGate = qualityGate.evaluate({
+      ...gateCtx,
+      video: v,
+      userLandmarks,
+      blendshapes: faceBlendshapes,
+      isBlockedByState: faceBlocked,
+      now
+    });
+    const gateBlocked = gate.blocked || qGate.blocked;
+    if (gateBlocked && decision.shouldShoot) {
+      st.runtime.holdMs = AUTO_SHUTTER_HOLD_MS;
+      st.runtime.shutterCooldownMs = Math.max(0, prevCooldownMs - Math.min(100, Math.max(0, dtMs)));
+    }
+    if (decision.shouldShoot && !gateBlocked) {
+      if (options.onAutoShutterTriggered)
+        options.onAutoShutterTriggered(decision.score, mirrorCamera);
+      else void shotCapture.takeShot(decision.score, mirrorCamera, false);
+    }
+
+    const lightSample = lightSampler.sample(v, userLandmarks, now);
+    const cd = st.runtime.shutterCooldownMs;
+    const activeGate = gate.blocked ? gate : qGate.blocked && qGate.hintId ? qGate : null;
+    const resolvedHint = activeGate
+      ? {
+          hint: activeGate.hint,
+          hintId: activeGate.hintId || "",
+          isLightHint: false,
+          isFaceHint: false
+        }
+      : resolveFaceFrameHint(
+          resolveEffectiveFrameHint(
+            {
+              hint: decision.hint,
+              hintId: decision.hintId,
+              trackingState: decision.trackingState,
+              cooldownMs: cd
+            },
+            lightSample.analysis
+          ),
+          faceResult,
+          decision.score,
+          decision.trackingState,
+          cd
         );
-    const resolvedHint = resolveFaceFrameHint(
-      baseHint,
-      faceResult,
-      decision.score,
-      decision.trackingState,
-      st.runtime.shutterCooldownMs
-    );
 
     cameraView.updateHud(
       decision.score,
@@ -293,23 +309,21 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
     AudioFX.proximityPing(decision.score, st.settings.threshold, st.settings.parktronic, false);
     const shouldSpeakHint =
       (decision.shouldSpeak ||
-        gate.blocked ||
+        Boolean(activeGate) ||
         ((resolvedHint.isLightHint || resolvedHint.isFaceHint) &&
           !st.runtime.isRecordingPose &&
           !isTimerRunning)) &&
-      st.runtime.shutterCooldownMs <= 0;
-    if (shouldSpeakHint) {
-      const voiceRes = speakRussianHint(
-        resolvedHint.hint,
-        st.settings.voice,
-        now,
-        VOICE_COOLDOWN_MS,
-        resolvedHint.hintId || undefined
-      );
-      if (voiceRes.reason === "no_russian_voice") {
-        cameraView.notifyMissingRuVoice();
-      }
-    }
+      cd <= 0;
+    const voiceRes = shouldSpeakHint
+      ? speakRussianHint(
+          resolvedHint.hint,
+          st.settings.voice,
+          now,
+          VOICE_COOLDOWN_MS,
+          resolvedHint.hintId || undefined
+        )
+      : null;
+    if (voiceRes?.reason === "no_russian_voice") cameraView.notifyMissingRuVoice();
   }
 
   return {
@@ -318,14 +332,13 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
     clearOverlay,
     clearDetectionState,
     resetForSession,
-    resetSmoothing: () => {
-      smoothing.initialized = false;
-    },
+    resetSmoothing: () => void (smoothing.initialized = false),
     getUserLandmarks: () => userLandmarks,
     getUserWorldLandmarks: () => userWorldLandmarks,
     getLastScore: () => lastScore,
     dispose: () => {
       lastPreparedSource = null;
+      qualityGate.dispose();
       faceAnalyzer.reset();
       faceLandmarker.dispose();
       preRotator.dispose();
