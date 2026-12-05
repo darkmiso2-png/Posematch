@@ -354,6 +354,23 @@
  */
 ```
 
+### `FaceExpression` (`src/core/engineTypes.js`, `src/core/faceExpressionAnalyzer.js`, `src/services/faceLandmarkerService.js`)
+
+```js
+/**
+ * @typedef {"ok" | "tense_brows" | "tense_jaw" | "closed_eyes" | "missing_smile"} FaceExpressionStatus
+ * @typedef {"face_relax_brows" | "face_relax_jaw" | "face_soft_smile" | "face_open_eyes"} FaceHintId
+ * @typedef {"neutral" | "serious" | "dramatic" | "smile"} FaceReferenceMood
+ *
+ * @typedef {Object} FaceExpressionResult
+ * @property {FaceExpressionStatus} status - Стабильный статус (с гистерезисом)
+ * @property {FaceExpressionStatus} rawStatus - Мгновенный статус сэмпла
+ * @property {FaceHintId | null} hintId - Ключ подсказки мимики или null
+ * @property {string} hint - Текст подсказки или ""
+ * @property {boolean} valid
+ */
+```
+
 ## 3. Константы таймингов и порогов
 
 - `AUTO_SHUTTER_HOLD_MS = 800` (удержание позы `>= threshold` 0.8 сек до автоспуска).
@@ -365,6 +382,8 @@
 - `JOINT_VISIBILITY_THRESHOLD = 0.35`.
 - `GALLERY_MAX_SHOTS = 30` (максимум кадров в ленте сессии, вытеснение старых по LRU).
 - `VIDEO_MAX_POSES = 3` (максимум одновременно детектируемых субъектов в VIDEO-режиме для `Subject Lock`).
+- `FACE_READY_SCORE_THRESHOLD = 85` (порог готовности позы в `%` для ленивой активации `FaceLandmarker`).
+- `FACE_INFERENCE_INTERVAL_MS = 180` (интервал троттлинга инференса `FaceLandmarker` в мс).
 
 ## 4. Edge Cases (обязательная обработка)
 
@@ -392,3 +411,4 @@
 22. **Пре-ротация кадра VIDEO (`2.6`, `src/core/videoPreRotateLogic.js`, `src/services/videoPreRotateService.js`):** строго движковое ядро без новых UI-контролов для компенсации сильного наклона/горизонтальной ориентации смартфона в портретно-заблокированном PWA. По данным `orientationService` выбирается дискретный угол `0° | 90° | 180° | 270°` с гистерезисом (`DEFAULT_PREROTATE_HYSTERESIS_DEG = 10°`, защита от дребезга на границах `±45°`/`±135°`, учёт `invertRoll` для передней камеры и безопасный fallback `0°` при `null`/`NaN`/отказе сенсора). При `angle === 0°` действует быстрый путь с нулевым оверхедом: offscreen `<canvas>` не создаётся и не рисуется, исходный `video` подаётся напрямую в `detectPosesOnVideo`, а `unrotateVideoPoses` возвращает исходные ссылки без аллокаций. При `angle !== 0°` используется один переиспользуемый offscreen `<canvas>`, а найденные `poses` (`numPoses = 3`) и `worldLandmarks` пересчитываются обратно в `[0..1]` исходного потока до `Subject Lock`, `anatomyValidator` и `mirrorFrontCamera`. При `dispose()` / `resetForSession()` слушатель ориентации останавливается, а размеры canvas обнуляются (`0×0`).
 23. **Локальный контроль освещённости, контрового света, клиппинга лица и контраста «фигура — фон» (`2.1 + AI-08`, `src/core/frameLightAnalyzer.js`, `src/services/frameLightSamplerService.js`):** строго движковое ядро без новых UI-контролов и правок макета. `createFrameLightSamplerService` сэмплирует видеопоток на едином лениво выделяемом мини-canvas `64×64` (`willReadFrequently: true`) с жёстким троттлингом (`DEFAULT_LIGHT_SAMPLE_INTERVAL_MS = 450` мс), возвращая кэш без `getImageData` внутри окна и обнуляя `width = 0; height = 0` в `dispose()`. Чистый DOM-free модуль `analyzeFrameLight` за один проход `O(W×H)` оценивает общую яркость (`too_dark` / `too_bright`), контровой свет (`backlight`), долю выбитых пикселей `>= 245` в bbox лица (`face_clipping`, `AI-08`) и контраст торса с фоном (`low_contrast`, `AI-08`). При отсутствии `userLandmarks` или скрытом лице оценивается только общая яркость без `NaN` и без ложного клиппинга; на вырожденных буферах возвращается `INVALID_LIGHT_RESULT`. Гистерезис (`enterSamples = 2`, `exitSamples = 2`, сброс при паузе `> 3000 мс`) предотвращает мигание подсказок, а `resolveEffectiveFrameHint` в `cameraFrameProcessor.js` гарантирует, что критичные ошибки позы (приоритеты `1..5`), состояние `free` и период `cooldownMs > 0` никогда не перебиваются световыми подсказками.
 24. **Гейт «Чистый фон / Нет прохожих» (`AI-25`, `src/core/photobomberGateLogic.js`):** строго движковое ядро поверх `Subject Lock` и `VIDEO` (`numPoses = 3`) без новых UI-контролов и правок макета. Оценивает посторонние фигуры в кадре, отсекая слабые/мелкие ложные срабатывания (`minVisibleJoints = 5`, `minMeanVisibility = 0.45`, `minBoxArea = 0.012`, `minBoxHeight = 0.12`). Активируется только при готовности автозатвора (`autoEnabled && score >= threshold`), никогда не блокирует ручной спуск и таймер, удерживает стабильный `hintId: "photobomber_wait"` («Подожди, сзади идут») без мигания (`exitGraceMs = 200 мс`) и имеет жёсткий таймаут уступки (`yieldTimeoutMs = 2800 мс`), после которого автоматически отпускает автозатвор, чтобы съёмка не зависала в людных местах.
+25. **Ленивый Face Landmarker и контроль мимики по 52 blendshapes (`2.3 + AI-11`, `src/core/faceExpressionAnalyzer.js`, `src/services/faceLandmarkerService.js`):** строго движковое ядро без новых UI-контролов и правок макета. Сервис `createFaceLandmarkerService` переиспользует `FilesetResolver` (`@mediapipe/tasks-vision@0.10.14`), настроен в режиме `VIDEO` (`outputFaceBlendshapes: true`, `numFaces: 1`, GPU -> CPU fallback) и инициализируется лениво только при первом достижении порога `score >= 85%` без блокировок (никогда на старте или при `score < 85%`). Инференс в `cameraFrameProcessor.js` жёстко троттлится (`FACE_INFERENCE_INTERVAL_MS = 180 мс`). DOM-free анализатор с гистерезисом (`enterSamples = 2`, `exitSamples = 2`) выявляет нахмуренность (`face_relax_brows`), зажатость губ/челюсти (`face_relax_jaw`), закрытые оба глаза (`face_open_eyes`) и нехватку улыбки только при улыбающемся референсе (`face_soft_smile`); на нейтральном кадре без референса или при серьёзном/драматичном референсе (`refMood` / `refBlendshapes`) мимические подсказки подавляются (`null`). Пустые/`NaN` `blendshapes` и ошибки/недоступность модели обрабатываются безопасным fallback без исключений, ошибки позы (`priority <= 5`), `photobomber_wait` и свет `2.1 + AI-08` не перебиваются, а `dispose()` вызывает `.close()` инстанса, отменяет гонки инициализации и сбрасывает статус в `"idle"`.

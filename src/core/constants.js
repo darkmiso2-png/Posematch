@@ -2,12 +2,16 @@ export const MODEL_URL =
   "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
 export const HEAVY_MODEL_URL =
   "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_heavy/float16/1/pose_landmarker_heavy.task";
+export const FACE_LANDMARKER_MODEL_URL =
+  "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
 
 export const WASM_URL = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm";
 
 export const IMAGE_POSE_CONFIDENCE = 0.2;
 export const IMAGE_PREPROCESS_PAD_RATIO = 0.15;
 export const VIDEO_MAX_POSES = 3;
+export const FACE_READY_SCORE_THRESHOLD = 85;
+export const FACE_INFERENCE_INTERVAL_MS = 180;
 export const CAMERA_RELEASE_DELAY_MS = 150;
 export const SPEECH_WATCHDOG_MS = 1500;
 export const SPEECH_STUCK_MS = 4000;

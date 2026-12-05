@@ -1,6 +1,7 @@
 /**
  * Единый DOM-free каталог текстовых и голосовых подсказок (37 ключей
- * позирования на «ты» + 3 ключа таймера `t3`/`t2`/`t1` + 5 световых ключей `2.1`/`AI-08`).
+ * позирования на «ты» + 3 ключа таймера `t3`/`t2`/`t1` + 5 световых ключей `2.1`/`AI-08`
+ * + 1 ключ прохожего `AI-25` + 4 ключа мимики `AI-11`).
  */
 
 /** @type {string} */
@@ -107,6 +108,14 @@ export const PHOTOBOMBER_HINT_DICTIONARY = Object.freeze({
   photobomber_wait: "Подожди, сзади идут"
 });
 
+/** @type {Readonly<Record<import("./engineTypes.js").FaceHintId, string>>} */
+export const FACE_HINT_DICTIONARY = Object.freeze({
+  face_relax_brows: "Расслабь брови",
+  face_relax_jaw: "Расслабь лицо и губы",
+  face_soft_smile: "Чуть мягче, добавь улыбку",
+  face_open_eyes: "Открой глаза"
+});
+
 /** @type {Readonly<Record<import("./engineTypes.js").ExtendedVoiceHintId, string>>} */
 export const VOICE_HINTS_CATALOG = Object.freeze({
   enter_frame: POSE_HINT_DICTIONARY.enter_frame.text,
@@ -148,7 +157,8 @@ export const VOICE_HINTS_CATALOG = Object.freeze({
   hold: POSE_HINT_DICTIONARY.hold.text,
   ...TIMER_HINT_DICTIONARY,
   ...LIGHT_HINT_DICTIONARY,
-  ...PHOTOBOMBER_HINT_DICTIONARY
+  ...PHOTOBOMBER_HINT_DICTIONARY,
+  ...FACE_HINT_DICTIONARY
 });
 
 /**
