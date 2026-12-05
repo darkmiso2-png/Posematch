@@ -70,7 +70,8 @@ export function prepareBorderCroppedSource(img, options = {}) {
   /** @type {import("../core/engineTypes.js").BorderCropRect | null} */
   let detected = null;
   try {
-    const pCtx = probeCanvas.getContext("2d");
+    const pCtx =
+      probeCanvas.getContext("2d", { willReadFrequently: true }) || probeCanvas.getContext("2d");
     if (!pCtx) return passthrough;
     pCtx.drawImage(img, 0, 0, probeW, probeH);
     const imageData = pCtx.getImageData(0, 0, probeW, probeH);
@@ -169,7 +170,7 @@ export function buildRotatedPreprocessedCanvas(img, angleDeg, options = {}) {
   const canvas = document.createElement("canvas");
   canvas.width = canvasW;
   canvas.height = canvasH;
-  const ctx = canvas.getContext("2d");
+  const ctx = canvas.getContext("2d", { willReadFrequently: true }) || canvas.getContext("2d");
   if (!ctx) {
     releaseCanvas(canvas);
     return null;

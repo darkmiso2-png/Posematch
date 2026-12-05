@@ -185,6 +185,87 @@
   -webkit-touch-callout: none;
 }
 
+.app-shell,
+.app-shell
+  :is(
+    button,
+    a,
+    [role="button"],
+    label,
+    input,
+    select,
+    textarea,
+    .tab-bar,
+    .tab-btn,
+    .pose-card,
+    .my-pack-card,
+    .idea-pack-card,
+    .ideas-shelf-card,
+    .seg-track,
+    .seg-btn,
+    .set-row,
+    .pill-chip,
+    .ideas-filter-chip
+  ) {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.app-shell {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.app-shell input,
+.app-shell textarea,
+.app-shell [contenteditable="true"],
+.app-shell .diagnostics-log,
+.app-shell [data-diagnostics-log] {
+  user-select: text;
+  -webkit-user-select: text;
+  -webkit-touch-callout: default;
+}
+
+.app-shell
+  :is(
+    .pose-card,
+    .set-card,
+    .coating-card,
+    .pozy-settings-card,
+    .empty-box,
+    .ideas-shelf-card,
+    .ideas-suggest-card
+  ) {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background: rgba(20, 24, 34, 0.88);
+}
+
+.app-shell :is(.my-pack-card, .idea-pack-card, .ideas-hero, .ideas-shelf-more-card) {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.app-shell :is(.pill-chip:not(.is-active), .ideas-filter-chip:not(.is-active)) {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background: rgba(20, 24, 34, 0.8);
+}
+
+.app-shell
+  :is(
+    .my-pack-badge,
+    .idea-pack-chip,
+    .ideas-hero-badge,
+    .ideas-shelf-all-btn,
+    .user-pack-pose-idx,
+    .upload-pill-btn.is-muted-glass
+  ) {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background: rgba(14, 17, 24, 0.82);
+}
+
 [hidden] {
   display: none !important;
 }

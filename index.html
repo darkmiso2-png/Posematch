@@ -50,7 +50,7 @@
     </script>
   </head>
   <body>
-    <main class="app-shell" data-coating="sakura">
+    <main class="app-shell is-camera-screen" data-coating="sakura">
       <div class="ambient-bg" aria-hidden="true">
         <span class="a1"></span>
         <span class="a2"></span>
@@ -78,7 +78,20 @@
 
       <div id="app-toast"></div>
       <div id="bottom-sheet-root"></div>
-      <div id="deep-mist-loader"></div>
+      <div id="deep-mist-loader">
+        <div
+          class="deep-mist-overlay is-active is-boot"
+          data-phase="scanning"
+          data-mode="camera"
+          role="status"
+          aria-live="polite"
+          aria-hidden="false"
+        >
+          <span class="deep-mist-blob deep-mist-blob--1" aria-hidden="true"></span>
+          <span class="deep-mist-blob deep-mist-blob--2" aria-hidden="true"></span>
+          <span class="deep-mist-blob deep-mist-blob--3" aria-hidden="true"></span>
+        </div>
+      </div>
       <div id="tab-bottom-scrim" class="tab-bottom-scrim" aria-hidden="true"></div>
       <div id="floating-tab-bar" class="tab-wrap"></div>
     </main>

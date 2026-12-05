@@ -1,6 +1,6 @@
 # ARCHITECTURE.md — Карта проекта PoseMatch
 
-- `index.html` — точка входа, PWA-мета-теги, `<script type="importmap">` для `@mediapipe/tasks-vision`, Mobile-First каркас (включая `#screen-ideas`).
+- `index.html` — точка входа, PWA-мета-теги, `<script type="importmap">` для `@mediapipe/tasks-vision`, Mobile-First каркас (включая `#screen-ideas`, стартовый `is-camera-screen` и boot-оверлей `#deep-mist-loader`).
 - `manifest.webmanifest` — Web App Manifest с относительными `./` путями, режимом `standalone` и иконками.
 - `sw.js` — Service Worker с версионируемым кэшем (`posematch-shell-v2`, `posematch-cdn-v1`), `Network-First` для приложения и `Cache-First` для MediaPipe CDN.
 - `icons/icon.svg` — векторная иконка и favicon PoseMatch.
@@ -24,7 +24,7 @@
 - `styles/controls.css` — общие контролы (жидкие тумблеры `.switch`, скользящие сегменты `.seg-track`, ползунок порога `.set-range-*` и нижний системный тост `.app-toast`).
 - `styles/tabBar.css` — стили плавающего 5-слотового концентрического таб-бара (`Позы`, `Идеи`, `Камера/Pozy`, `Галерея`, `Настройки`), скользящей капсулы и слота Пози (`.is-armed`).
 - `styles/squircle.css` — стили сквиркла Pozy (`lg/sm/tab/mini`), оптических искр, дыхания во сне, волны и `prefers-reduced-motion`.
-- `styles/layout.css` — Mobile-First каркас (`.app-shell`, `.screen`, `.topbar`, `.app-notice*`, `#calib-canvas`, `.shutter-flash`, `[hidden]`, 190 строк).
+- `styles/layout.css` — Mobile-First каркас (`.app-shell`, `.screen`, `.topbar`, `.app-notice*`, `#calib-canvas`, `.shutter-flash`, глобальный `-webkit-tap-highlight-color: transparent`, `user-select: none` с исключением для ввода/диагностики, снятие `backdrop-filter` со скроллящихся карточек/чипсов, `[hidden]`, 250 строк).
 - `styles/poses.css` — стили экрана «Позы»: шапка, фильтры, служебная строка и пустые состояния со сквирклом.
 - `styles/posesCards.css` — стили 2-колоночной сетки карточек, `PoseRefMedia` с `object-position` и вуалью, жемчужно-опалового выделения.
 - `styles/posesSheets.css` — стили шторок «Новая поза из фото», опций `⋮` (`.is-coating` без `#34D399`) и нижней плашки сборщика серии над таб-баром.
@@ -46,7 +46,7 @@
 - `styles/settings.css` — стили Экрана 5 («Настройки»): шапка с Clear Glass бейджем `100% локально`, секции, подгруппы и экспорт/импорт.
 - `styles/settingsCards.css` — стили карточки оттенков («Оттенок интерфейса») и карточки `Pozy v1.2` на Экране 5.
 - `styles/sheet.css` — стили единого контроллера нижних шторок (`BottomSheet`: приватность, язык интерфейса, импорт поз и будущие шторки).
-- `styles/mistLoader.css` — стили Deep Evening Ambient Mist Loader (3 GPU-слоя тумана, `.mist-pill`, `.mist-pill-sheen`, `.mist-dot-ring`, `prefers-reduced-motion`, 0 `#34D399`).
+- `styles/mistLoader.css` — стили Deep Evening Ambient Mist Loader (3 GPU-слоя тумана, `.mist-pill`, `.mist-pill-sheen`, `.mist-dot-ring`, `.is-boot` без стартового FOUC, ровная плотность вуали фаз 1–2, `prefers-reduced-motion`, 0 `#34D399`).
 - `src/main.js` — инициализация состояния, сервисов, роутера с паузой/запуском камеры и контроллера.
 - `src/core/types.js` — централизованные JSDoc `@typedef` контракты из `SPEC.md` (`ScreenId` включает `"ideas"`, `AppState.myPacks`).
 - `src/core/ideasTypes.js` — DOM-free JSDoc-контракты раздела «Идеи» (`IdeaFilter`, `IdeaShelfId`, `IdeaPack`, `UserPack`, `FindPoseByIdSources`).
@@ -236,6 +236,7 @@
 - `tests/photobomberGate.test.js` — юнит- и интеграционные тесты задачи `AI-25` (DOM-free чистота, одна поза, пауза автозатвора при `score >= 85%` и разблокировка при уходе прохожего без мигания, неблокировка при `score < 85%`/ручном режиме/таймере, таймаут уступки `>= 2800 мс`, игнорирование слабых/мелких призраков, вырожденные входы и интеграция с `cameraFrameProcessor`).
 - `tests/faceExpression.test.js` — юнит- и интеграционные тесты задачи `2.3 + AI-11` (DOM-free чистота, бюджет строк, ленивый гейт `< 85%`/`>= 85%`, троттлинг `180 мс`, 52 blendshapes, уважение серьёзного/драматичного и нейтрального референсов, защита приоритетов, fallback при сбое/пустых данных, гонка и `dispose()`).
 - `tests/blinkBlurGate.test.js` — юнит- и интеграционные тесты задачи `AI-04` (DOM-free чистота, бюджет строк, Лапласиан + ROI лица/торса, моргание `eyeBlinkLeft`/`eyeBlinkRight` и мгновенное отпускание, ленивый canvas `96×96` при `score >= 85%`, троттлинг `130 мс`, пропуск моргания без лица/`Back-View`, таймаут уступки `>= 1800 мс`, вырожденные буферы, `dispose()`, интеграция с `cameraFrameProcessor` и `PRECACHE_URLS`).
+- `tests/qaRegressionPerf.test.js` — регрессионные тесты пачки `P01` (`BUG-01`, `BUG-06`, `BUG-20`, `BUG-16`, `BUG-66`: запрет `transition: all`, снятие `backdrop-filter` со скроллящихся карточек/чипсов, `-webkit-tap-highlight-color: transparent`, `user-select: none` с сохранением ввода/диагностики, стартовый каркас Mist Loader без FOUC и ровная плотность вуали, `{ willReadFrequently: true }` для `getImageData`, остановка `rAF` при уходе с экрана Камеры).
 
 ## Ключевые архитектурные решения (ADR)
 
