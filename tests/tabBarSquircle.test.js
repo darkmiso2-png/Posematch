@@ -150,6 +150,7 @@ describe("opalGlint & squircleMascot & floatingTabBar", () => {
 
     const state = createInitialState();
     state.currentScreen = "hub";
+    state.activeReference = state.presets[0];
     tabBar.render(state);
     expect(container.classList.contains("is-hidden")).toBe(false);
     const camSlot = nav.children[3];

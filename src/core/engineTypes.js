@@ -329,6 +329,20 @@
  * @property {() => void} dispose
  *
  * @typedef {EffectiveFrameHintResult & { isFaceHint: boolean }} EffectiveFrameHintWithFaceResult
+ *
+ * @typedef {Object} EngineProfileCapabilities
+ * @property {import("./types.js").EngineProfile} profile
+ * @property {1 | 3} videoNumPoses
+ * @property {boolean} useSubjectLock
+ * @property {boolean} useAnatomyValidator
+ * @property {boolean} useVisibilityMask
+ * @property {boolean} useBodyRatioRetargeting
+ * @property {boolean} useBackView
+ * @property {boolean} use3dScoring
+ * @property {boolean} usePhotobomberGate
+ * @property {boolean} useLightAnalyzer
+ * @property {boolean} useFaceLandmarker
+ * @property {boolean} useBlinkBlurGate
  */
 
 export {};

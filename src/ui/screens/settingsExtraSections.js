@@ -1,3 +1,4 @@
+import { ENGINE_PROFILE_SUBTITLE } from "../../core/engineProfileLogic.js";
 import { AudioFX, playKalimbaNote } from "../../services/audioFx.js";
 import { previewShutterCombo, previewSoundProfile } from "../../services/audioProfiles.js";
 import { Haptics } from "../../services/hapticsService.js";
@@ -209,6 +210,45 @@ export function createAppDataSection(actions) {
     /** @param {import("../../core/types.js").UiLang} lang */
     update(lang) {
       langValText.textContent = lang === "RU" ? "Русский" : "English";
+    }
+  };
+}
+
+const ENGINE_PROFILE_OPTIONS = /** @type {const} */ ([
+  ["basic", "Базовый"],
+  ["advanced", "Продвинутый"]
+]);
+
+/**
+ * Переключатель профиля движка («Базовый» / «Продвинутый»).
+ * @param {(profile: import("../../core/types.js").EngineProfile) => void} onSelect
+ */
+export function createEngineProfileRow(onSelect) {
+  const row = document.createElement("div");
+  row.className = "set-row set-row--static set-row--stack";
+  row.dataset.settingKey = "engineProfile";
+
+  const copy = document.createElement("div");
+  const title = document.createElement("div");
+  title.className = "set-title";
+  title.textContent = "Профиль движка";
+  const sub = document.createElement("div");
+  sub.className = "set-sub";
+  sub.textContent = ENGINE_PROFILE_SUBTITLE;
+  copy.append(title, sub);
+
+  const seg = createSegmentedControl({
+    ariaLabel: "Профиль движка",
+    options: ENGINE_PROFILE_OPTIONS,
+    onSelect
+  });
+  row.append(copy, seg.el);
+
+  return {
+    el: row,
+    /** @param {import("../../core/types.js").EngineProfile} profile */
+    update(profile) {
+      seg.update(profile);
     }
   };
 }

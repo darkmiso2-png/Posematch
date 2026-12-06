@@ -1,12 +1,17 @@
 /* Poses Catalog Screen (0.3b) — Header, Filters & Empty States */
 #screen-hub {
+  padding-left: max(16px, var(--safe-left));
+  padding-right: max(16px, var(--safe-right));
   padding-bottom: calc(138px + var(--safe-bottom));
   scroll-padding-bottom: calc(138px + var(--safe-bottom));
+  overflow-x: hidden;
 }
 .poses-scroll-body {
   display: flex;
   flex-direction: column;
   flex: 1;
+  min-width: 0;
+  width: 100%;
 }
 .poses-scroll-body.is-series-mode {
   padding-bottom: calc(168px + var(--safe-bottom));
@@ -22,6 +27,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  min-width: 0;
 }
 .hub-title {
   margin: 0;
@@ -46,12 +52,14 @@
 .hub-head-actions {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   flex-shrink: 0;
+  max-width: 100%;
 }
 .upload-pill-btn {
-  height: 36px;
-  padding: 0 12px;
+  width: auto;
+  height: 34px;
+  padding: 0 10px;
   border-radius: var(--r-full);
   font-size: 12px;
   font-weight: 600;
@@ -59,7 +67,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 4px;
   white-space: nowrap;
   flex-shrink: 0;
 }
@@ -77,9 +85,11 @@
     0 4px 12px rgba(0, 0, 0, 0.24);
 }
 .fav-filter-btn {
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
+  padding: 0;
   border-radius: 50%;
+  flex-shrink: 0;
   display: grid;
   place-items: center;
   color: var(--ink-2);
@@ -94,10 +104,13 @@
   border-color: var(--coat-rim-1);
 }
 .filter-row {
+  position: relative;
   display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
   gap: 6px;
   overflow-x: auto;
-  padding: 1px 28px 4px 0;
+  padding: 1px 16px 4px 0;
   margin-bottom: 10px;
   scrollbar-width: none;
   -webkit-mask-image: linear-gradient(to right, #000 88%, transparent 100%);

@@ -1,11 +1,12 @@
 /* Poses Cards Grid & PoseRefMedia (0.3b) — Strictly NO #34D399 */
 .pose-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 11px;
 }
 .pose-card {
   position: relative;
+  min-width: 0;
   border-radius: var(--r-card);
   overflow: hidden;
   display: flex;

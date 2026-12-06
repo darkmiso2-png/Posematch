@@ -6,7 +6,8 @@ import { createDiagnosticsSection } from "./settingsDiagnosticsSection.js";
 import {
   createAboutPozyCard,
   createAppDataSection,
-  createAudioSettingsGroup
+  createAudioSettingsGroup,
+  createEngineProfileRow
 } from "./settingsExtraSections.js";
 import {
   createCoatingCard,
@@ -147,9 +148,14 @@ export function createSettingsScreen(root, actions) {
       updateSettings({ hintLang });
     }
   });
+  const engineProfileRow = createEngineProfileRow((engineProfile) => {
+    AudioFX.tabClick();
+    Haptics.tick();
+    updateSettings({ engineProfile });
+  });
   voiceSubrow.append(voiceSubCopy, hintLangSeg.el);
   voiceGroup.append(rowVoice.el, voiceSubrow);
-  coachCard.append(rowPark.el, rowThreshold.el, voiceGroup);
+  coachCard.append(rowPark.el, rowThreshold.el, voiceGroup, engineProfileRow.el);
   scroll.appendChild(coachCard);
 
   // 2. Съёмка и кадр
@@ -180,7 +186,7 @@ export function createSettingsScreen(root, actions) {
     onSelect: (defaultCamera) => {
       AudioFX.tabClick();
       Haptics.tick();
-      updateSettings({ defaultCamera });
+      updateSettings({ defaultCamera, activeDeviceId: "" });
     }
   });
   shootCard.append(
@@ -296,6 +302,7 @@ export function createSettingsScreen(root, actions) {
           ? "Русский"
           : "English";
     hintLangSeg.update(s.hintLang, !s.voiceHints);
+    engineProfileRow.update(s.engineProfile);
 
     aspectSeg.update(s.aspectRatio);
     timerSeg.update(s.timer);

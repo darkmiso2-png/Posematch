@@ -161,16 +161,15 @@ describe("visibilityMasking: waist-up reference", () => {
     expect(mask.detectedZone).toBe("waist");
     expect(mask.activeGroups.hips).toBe(false);
 
-    const perfect = wreckLegs(
-      ref.map((p) => ({ ...p })),
-      false
+    const cloneWrecked = () =>
+      wreckLegs(
+        ref.map((p) => ({ ...p })),
+        false
+      );
+    expect(evaluatePose(cloneWrecked(), ref, 1, 1, "waist", 80).totalScore).toBeGreaterThanOrEqual(
+      90
     );
-    expect(evaluatePose(perfect, ref, 1, 1, "waist", 80).totalScore).toBeGreaterThanOrEqual(90);
-
-    const bad = wreckLegs(
-      ref.map((p) => ({ ...p })),
-      false
-    );
+    const bad = cloneWrecked();
     bad[13] = { x: 0.5, y: 0.05, z: 0, visibility: 1 };
     bad[15] = { x: 0.55, y: 0.02, z: 0, visibility: 1 };
     const ev = evaluatePose(bad, ref, 1, 1, "waist", 95);
@@ -240,19 +239,17 @@ describe("visibilityMasking: arbitrary partial visibility & mirroring", () => {
 });
 
 describe("visibilityMasking: degenerate input", () => {
+  const oneSeg = makePose(
+    Object.fromEntries(
+      [0, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28].map((i) => [i, { visibility: 0 }])
+    )
+  );
   /** @type {[string, import("../src/core/types.js").JointPoint[] | null][]} */
   const cases = [
     ["low visibility everywhere", createDefaultSkeleton().map((p) => ({ ...p, visibility: 0.1 }))],
     ["all points below the frame", createDefaultSkeleton().map((p) => ({ ...p, y: 1.5 }))],
     ["NaN coordinates", createDefaultSkeleton().map((p) => ({ ...p, x: Number.NaN }))],
-    [
-      "only one segment",
-      makePose(
-        Object.fromEntries(
-          [0, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28].map((i) => [i, { visibility: 0 }])
-        )
-      )
-    ],
+    ["only one segment", oneSeg],
     ["empty array", []],
     ["null", null]
   ];
@@ -317,7 +314,11 @@ describe("visibilityMasking: cameraFramePipeline + AI-02 + camera mirroring", ()
         timestamp: 1000 + i * 33,
         streamReady: true,
         isTimerRunning: false,
-        settings: { ...normalizeSettings(null), threshold: 99, captureMode: "manual" },
+        settings: normalizeSettings({
+          threshold: 99,
+          captureMode: "manual",
+          engineProfile: "advanced"
+        }),
         overlayTransform: createDefaultOverlayTransform(),
         runtime: {
           mpStatus: "gpu",

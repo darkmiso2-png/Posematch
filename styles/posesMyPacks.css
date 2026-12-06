@@ -37,13 +37,13 @@
   display: flex;
   align-items: stretch;
   gap: 10px;
-  width: calc(100% + 28px);
-  margin-inline: -14px;
-  padding: 2px 32px 6px 14px;
+  width: calc(100% + 32px);
+  margin-inline: -16px;
+  padding: 2px 32px 6px 16px;
   overflow-x: auto;
   overflow-y: visible;
   scrollbar-width: none;
-  scroll-padding-inline: 14px;
+  scroll-padding-inline: 16px;
   scroll-snap-type: x proximity;
   -webkit-overflow-scrolling: touch;
   -webkit-mask-image: linear-gradient(to right, #000 0%, #000 88%, transparent 100%);
@@ -194,4 +194,82 @@
   .my-pack-card {
     transition: none;
   }
+}
+.series-save-btn {
+  height: 44px;
+  padding: 0 12px;
+  border-radius: var(--r-tab-in);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.series-save-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+.series-save-form {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.series-save-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.series-save-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-2);
+  padding-left: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.series-save-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.series-save-input {
+  flex: 1;
+  min-width: 0;
+  height: 42px;
+  padding: 0 12px;
+  border-radius: var(--r-tab-in);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--coat-rim-1);
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 500;
+  outline: none;
+}
+.series-save-input::placeholder {
+  color: rgba(248, 250, 252, 0.38);
+}
+.series-save-input:focus {
+  background: rgba(255, 255, 255, 0.11);
+  border-color: var(--coat-c1);
+  box-shadow: 0 0 0 2px var(--coat-glow-soft);
+}
+.series-save-submit {
+  width: auto;
+  height: 42px;
+  padding: 0 14px;
+  border-radius: var(--r-tab-in);
+  font-size: 13px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }

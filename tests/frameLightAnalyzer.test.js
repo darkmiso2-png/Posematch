@@ -287,8 +287,10 @@ describe("frameLightSamplerService & cameraFrameProcessor integration", () => {
     const savedRef = st.activeReference;
     const savedVoice = st.settings.voice;
     const savedCapture = st.settings.captureMode;
+    const savedProfile = st.settings.engineProfile;
     setActiveReference(st.presets[0]);
     updateSettings({ voice: true, voiceHints: true, captureMode: "manual" });
+    updateSettings({ engineProfile: "advanced" });
 
     const lms = cloneLandmarks(st.presets[0].landmarks);
     const detectSpy = vi.spyOn(mediapipeService, "detectPosesOnVideo").mockReturnValue([lms]);
@@ -337,6 +339,7 @@ describe("frameLightSamplerService & cameraFrameProcessor integration", () => {
     expect([sampler.hasAllocatedCanvas(), mock.canvases[0].width]).toEqual([false, 0]);
 
     updateSettings({ voice: savedVoice, voiceHints: savedVoice, captureMode: savedCapture });
+    updateSettings({ engineProfile: savedProfile });
     if (savedRef) setActiveReference(savedRef);
   });
 });

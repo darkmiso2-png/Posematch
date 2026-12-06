@@ -37,14 +37,16 @@
 - `styles/ideasCards.css` — стили 2-колоночной сетки карточек подборок `4:3` (`--ratio-card-pack`) и аватаров авторов (без `#34D399`).
 - `styles/ideasSheets.css` — стили шторок `ideaPack`/`userPack` (без `#34D399`).
 - `styles/posesMyPacks.css` — стили полки «Мои подборки» со слоёными карточками на экране «Позы» (без `#34D399`).
-- `styles/calibration.css` — стили Экрана 2 v1.2 (Lens Coating Liquid Glass): шапка, холст, Clear Glass капсула кадрирования, круглая оптическая лупа `112px`, док инструментов и жемчужная кнопка `.btn-pearl`.
+- `styles/calibration.css` — стили Экрана 2 v1.2 (Lens Coating Liquid Glass): шапка, холст и базовые поверхности калибровки.
+- `styles/calibrationTools.css` — стили инструментов Экрана 2: Clear Glass капсула кадрирования, круглая оптическая лупа `112px`, док инструментов и жемчужная кнопка `.btn-pearl` (вынесено из `calibration.css` в `R3`).
 - `styles/camera.css` — стили полноэкранной Камеры v1.2: виньетки, строка затвора, экран «Нет доступа к камере», скрытие `.topbar` и безопасная зона тостов (`168px`/`292px`).
 - `styles/cameraHeader.css` — стили однострочной шапки Камеры (`⊞ · ◯ % · [⏱|⚡|⚙]`), `#hud-pill` и парящей подсказки `.cam-hint`.
 - `styles/cameraDock.css` — стили морфинг-дока Камеры (`Clear Glass` -> `Lens Coating`) и контекстного ползунка порога `70–95%`.
 - `styles/cameraStyleOverlay.css` — стили фото-слоя (`Фото` / мягкий фоллбек `Призрак`) и контролов панели дока `Вид → Стиль` (`0.5a`).
 - `styles/cameraFx.css` — стили Камеры v1.2 (0.2b): плашка серий `1 / N`, дуга удержания `0.8s`, полёт снимка, прыжок миниатюры и Focus Mode.
 - `styles/cameraGuides.css` — стили оверлеев Камеры (0.9b): сетка `3×3`, маска формата кадра, уровень горизонта `0°` (`#34D399` на `.is-level`), крупный отсчёт таймера и экранная вспышка.
-- `styles/gallery.css` — стили Экрана 4 v1.2 (Lens Coating Liquid Glass): шапка, сцена, чипсы `--coat-*`, метаданные, панель действий, плёнка `56×68px`, безопасная зона тостов `270px` и Empty State с Pozy.
+- `styles/gallery.css` — стили Экрана 4 v1.2 (Lens Coating Liquid Glass): шапка, чипсы `--coat-*`, метаданные, панель действий, безопасная зона тостов `270px` и Empty State с Pozy.
+- `styles/galleryStage.css` — стили сцены просмотра, плёнки миниатюр `56×68px` и «Лучшего дубля» Экрана 4 (вынесено из `gallery.css` в `R3`).
 - `styles/galleryXray.css` — стили оптического X-Ray (скан-линия, виньетка, пилюля точности со сдвигом при PiP) и сравнения PiP / 50/50 Экрана 4 v1.2.
 - `styles/settings.css` — стили Экрана 5 («Настройки»): шапка с Clear Glass бейджем `100% локально`, секции, подгруппы и экспорт/импорт.
 - `styles/settingsCards.css` — стили карточки оттенков («Оттенок интерфейса») и карточки `Pozy v1.2` на Экране 5.
@@ -64,7 +66,8 @@
 - `src/core/anatomyValidator.js` — stateful анатомический валидатор скелета (`createAnatomyValidator`) с защитой от залипания поверх `anatomyChecks.js`.
 - `src/core/blinkBlurGateLogic.js` — чистый DOM-free модуль гейта «Анти-моргание и анти-смаз» (`AI-04`): 4-соседний Лапласиан по luma с ROI лица/торса, `eyeBlinkLeft`/`eyeBlinkRight` и таймаут уступки `1800 мс`.
 - `src/core/bodyRatioRetargeting.js` — чистое DOM-free ядро кинематического ретаргетинга пропорций тела (`AI-01`): EMA-сглаживание коэффициентов сегментов, корневой якорь `hips`/`shoulders`, сохранение углов костей и безопасный fallback.
-- `src/core/engineTypes.js` — DOM-free JSDoc-контракты авто-ядра (`VisibilityZone`, `VisibilityMask*`, `BodyRatio*`, `Sweep*`, `BorderCrop*`, `PoseAutoTagResult`, `AspectFramingAdaptation`, `VideoPreRotate*`, `FrameLight*`, `Face*`), вынесены из `types.js` (345/350).
+- `src/core/engineProfileLogic.js` — чистая DOM-free матрица возможностей профилей движка (`basic` / `advanced`), `getVideoNumPoses`, `mask3dAnalysisForProfile`, `createPresenceTracker` (голосовой дебаунс `400 мс`) и резолвер камеры по умолчанию (`BUG-68`, `BUG-14`, `BUG-44`).
+- `src/core/engineTypes.js` — DOM-free JSDoc-контракты авто-ядра (`VisibilityZone`, `VisibilityMask*`, `BodyRatio*`, `Sweep*`, `BorderCrop*`, `PoseAutoTagResult`, `AspectFramingAdaptation`, `VideoPreRotate*`, `FrameLight*`, `Face*`, `EngineProfileCapabilities`), вынесены из `types.js`.
 - `src/core/faceExpressionAnalyzer.js` — чистый DOM-free анализатор мимики по 52 blendshapes (`2.3 + AI-11`): гейт `>= 85%`, троттлинг `180 мс`, гистерезис, учёт серьёзного/улыбающегося референса и приоритет ошибок позы/света/`AI-25`.
 - `src/core/frameLightAnalyzer.js` — чистый DOM-free анализатор освещённости кадра (`2.1 + AI-08`): общая яркость, контровой свет, клиппинг лица (`>= 245`), контраст «фигура — фон», гистерезис и приоритет подсказок позы.
 - `src/core/imageBorderCropLogic.js` — чистая DOM-free детекция letterbox/pillarbox чёрных рамок (`detectBlackBorderCrop`) и пересчёт `landmarks` в координаты оригинала (`remapCroppedLandmarks`, `AI-35`).
@@ -169,8 +172,10 @@
 - `src/ui/screens/ideasMediaHelper.js` — предзагрузка обложек «Идей» в кэш сессии и мгновенный SVG-силуэт-фолбэк без мигания чёрных квадратов с `alt`-текстом (`BUG-61`).
 - `src/ui/screens/ideasShelfBuilder.js` — DOM-строители Hero-карточки, горизонтальных полок и подэкрана полки (`renderIdeasSubscreenContent`).
 - `src/ui/screens/ideasScreen.js` — полноценный экран «Идеи» (`#screen-ideas`): фильтры со скользящим ползунком, `IntersectionObserver` по 4, recessed-подэкран полки (`activeShelf`) и полный `cleanup()`.
-- `src/ui/screens/posesViewHelpers.js` — Экран 1: рендер карточек с `PoseRefMedia`, пустых состояний со сквирклом и плашки серии.
+- `src/ui/screens/posesSeriesDock.js` — док сборки серии и inline-сохранения подборки в `pozy_my_packs_v1` (вынесен из `posesViewHelpers.js`, `BUG-29`).
+- `src/ui/screens/posesViewHelpers.js` — Экран 1: рендер карточек с `PoseRefMedia` и пустых состояний со сквирклом.
 - `src/ui/screens/calibrationScreen.js` — Экран 2 v1.2: интерактивная калибровка суставов, капсула кадрирования, лупа `112px`, Undo/Отразить/Сброс и сохранение.
+- `src/ui/screens/calibrationScreenBindings.js` — контроллер событий, кнопок, ввода и жестов Экрана 2 (вынесен из `calibrationScreen.js` в `R3`).
 - `src/ui/screens/calibrationDomBuilder.js` — программная сборка DOM Экрана 2 в чистый контейнер `#screen-calibration`.
 - `src/ui/screens/calibrationCanvasRenderer.js` — рендер холста калибровки и лупы `112px` (чтение `--coat-c1`/`--coat-c2`, активный сустав `#FFFFFF`, фото/силуэт fallback, без `#34D399` и без подписей).
 - `src/ui/screens/calibrationViewHelpers.js` — Экран 2: запекание отзеркаленного фото, чипсы скрытых точек и контроллер Pointer Events/ПКМ (`bindCalibrationCanvasGestures`).
@@ -188,6 +193,7 @@
 - `src/ui/screens/cameraViewHelpers.js` — Экран 3: монтирование видоискателя, строки затвора, обновление HUD по 4 состояниям трекинга (со строгим `#34D399`) и реэкспорт `mountCameraHeader`.
 - `src/ui/screens/galleryDomBuilder.js` — программная сборка DOM Экрана 4 v1.2 в `#screen-gallery` и контроллер жестов сцены (`bindGalleryStageGestures`).
 - `src/ui/screens/galleryScreen.js` — Экран 4 v1.2: полноэкранный просмотр со свайпами, Hold/Pin X-Ray, цикл «Эталон ↔ Твой кадр» (PiP / 50/50), «Переснять»/«Скачать»/«Удалить» и `cleanup()`.
+- `src/ui/screens/galleryScreenBindings.js` — контроллер событий, кнопок, клавиатуры и свайпов Экрана 4 (вынесен из `galleryScreen.js` в `R3`).
 - `src/ui/screens/galleryViewHelpers.js` — Экран 4 v1.2: рендер SVG-скелета X-Ray, сцены (полный кадр / PiP / сплит 50/50), плёнки миниатюр с «Лучшим дублем», метаданных и Empty State с Pozy.
 - `src/ui/screens/settingsScreen.js` — Экран 5: Настройки (6 секций, Clear Glass бейдж приватности, оттенки интерфейса, синхронизация с Store/AudioFX).
 - `src/ui/screens/settingsViewHelpers.js` — Экран 5: строители тумблеров, скользящих сегментов, ползунка порога, бейджа приватности и карточки оттенков.
@@ -252,6 +258,8 @@
 - `tests/qaRegressionAudio.test.js` — регрессионные тесты `E5` (`BUG-45` превью «▸ Пример» играет чистый затвор без мелодии «Поймали» в профилях «Калимба» и «Студия»; `BUG-40` мягкий короткий тик `playDetent` без перекрывающегося чирпа и отчётливо различимые тембры 4 затворов `crystal`/`leica`/`silk`/`drop`).
 - `tests/qaRegressionCameraOverlays.test.js` — регрессионные тесты `E2` (`BUG-18` совпадение координат «Скелета»/«Контура» с `object-contain` прямоугольником фото, `BUG-35` монохромный полупрозрачный силуэт «Призрака», `BUG-36` единый `clip-rect`/`overflow: hidden` по формату кадра без скачков масштаба, `BUG-05` повышенные пороги VIDEO-детектора, bbox-фильтр и дебаунс парктроника).
 - `tests/qaRegressionIdeas.test.js` — регрессионные тесты `E4` (`BUG-59` Hero CTA «Добавить в Позы» → «✓ В Позах» в `pozy_my_packs_v1`, `BUG-12` активный чип категорий без смещения пилюли и мерцания сетки, `BUG-60` футер шторки `ideaPack` по `BottomSheet.tsx` с гейтингом платных подборок, `BUG-61` отсутствие дублей обложек/силуэт-фолбэк/склонение поз, `BUG-42` чёткое фото Hero).
+- `tests/qaRegressionEngineVoice.test.js` — регрессионные тесты `E5 + E2` (`BUG-68` профили движка `basic`/`advanced` и Вариант А `AI-04`, `BUG-14` камера по умолчанию «Передняя» без хардкода `environment`, `BUG-44` дебаунс присутствия `400 мс` и мгновенная отмена/пауза TTS при открытии панелей или уходе с Камеры).
+- `tests/qaRegressionPosesP0.test.js` — регрессионные тесты `E3` («Позы» P0: `BUG-09` однострочная шапка без overflow и скрытой зоны избранного, `BUG-23` скрытие таб-бара при `seriesMode`, `BUG-24` полный сброс фильтров в Избранном, `BUG-29` док серии с сохранением в `myPacks`, `BUG-62` 1-й тап выделяет позу и армирует кнопку Pozy без перехода на Камеру).
 
 ## Ключевые архитектурные решения (ADR)
 

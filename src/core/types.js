@@ -64,6 +64,7 @@
  * @typedef {"off" | "auto" | "on"} FlashMode
  * @typedef {"t3" | "t2" | "t1"} TimerHintId
  * @typedef {"rear" | "front"} DefaultCameraFacing
+ * @typedef {"basic" | "advanced"} EngineProfile
  * @typedef {"manual" | "auto" | "burst"} CaptureMode
  * @typedef {"skeleton" | "ghost" | "photo" | "outline"} OverlayStyle
  * @typedef {"free" | "waiting" | "in_frame" | "locked"} CameraTrackingState
@@ -143,6 +144,7 @@
  * @property {SoundProfile} soundProfile - Профиль звуковых эффектов
  * @property {ShutterSoundId} shutterSoundId - Звук затвора
  * @property {boolean} audioFxEnabled - Включены ли звуковые эффекты интерфейса и затвора
+ * @property {EngineProfile} engineProfile - Профиль движка ИИ ("basic" | "advanced")
  *
  * @typedef {Object} OverlayTransform
  * @property {number} offsetX - Смещение оверлея по горизонтали в px видоискателя

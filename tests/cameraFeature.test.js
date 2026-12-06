@@ -276,10 +276,10 @@ describe("Camera-First v2 store and screen router lifecycle", () => {
     vi.unstubAllGlobals();
   });
 
-  it("starts on camera screen with activeReference and persists lastActiveReferenceId", () => {
+  it("starts on camera screen without activeReference and persists lastActiveReferenceId", () => {
     const st = getState();
     expect(st.currentScreen).toBe("camera");
-    expect(st.activeReference).not.toBeNull();
+    expect(st.activeReference).toBeNull();
 
     const secondPreset = st.presets[1];
     setActiveReference(secondPreset);
@@ -297,7 +297,7 @@ describe("Camera-First v2 store and screen router lifecycle", () => {
   it("tracks shots count and returns from calibration back to camera", () => {
     navigateTo("camera");
     const ref = /** @type {import("../src/core/types.js").PoseReference} */ (
-      getState().activeReference
+      getState().activeReference || getState().presets[0]
     );
     const beforeShots = getState().shots.length;
     addCapturedShot({

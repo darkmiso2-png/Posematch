@@ -2,6 +2,8 @@ import { filterPoses, pluralPoses } from "../../core/poseCatalogLogic.js";
 import { AudioFX } from "../../services/audioFx.js";
 import { Haptics } from "../../services/hapticsService.js";
 import {
+  addCustomUserPack,
+  clearActivePose,
   clearPoseQueue,
   clearSeriesSelection,
   getState,
@@ -16,12 +18,8 @@ import {
 } from "../../state/store.js";
 import { createUiIcon } from "../uiIcons.js";
 import { renderMyPacksShelf } from "./posesMyPacksShelf.js";
-import {
-  buildEmptyFilterState,
-  buildEmptyMineState,
-  buildPoseCard,
-  renderSeriesDock
-} from "./posesViewHelpers.js";
+import { createSeriesDockController } from "./posesSeriesDock.js";
+import { buildEmptyFilterState, buildEmptyMineState, buildPoseCard } from "./posesViewHelpers.js";
 
 /** @type {readonly [import("../../core/types.js").HubFilter, string][]} */
 const FILTER_TABS = [
@@ -38,7 +36,8 @@ const FILTER_TABS = [
  * @param {{
  *   onOpenUploadPhoto: () => void,
  *   onOpenPoseOptions: (poseId: string) => void,
- *   onOpenMyPack?: (packId: string) => void
+ *   onOpenMyPack?: (packId: string) => void,
+ *   onToast?: (text: string, opts?: { star?: boolean, tone?: string }) => void
  * }} actions
  * @returns {{ render: (state: import("../../core/types.js").AppState) => void, cleanup: () => void }}
  */
@@ -160,6 +159,18 @@ export function createPosesScreen(root, actions) {
   seriesDockWrap.className = "series-dock-wrap is-hidden";
   seriesDockWrap.setAttribute("aria-hidden", "true");
 
+  const seriesDock = createSeriesDockController(seriesDockWrap, {
+    getState,
+    toggleSeriesPose,
+    clearSeriesSelection,
+    startPoseQueue,
+    navigateTo,
+    addCustomUserPack,
+    setHubFilter,
+    setHubFavOnly,
+    onToast: actions.onToast
+  });
+
   scrollBody.append(headerBlock, filterRow, myPacksHost, subbar, contentHost);
   root.replaceChildren(scrollBody, seriesDockWrap);
 
@@ -260,12 +271,16 @@ export function createPosesScreen(root, actions) {
             onPrimaryClick: (p) => {
               AudioFX.playTick();
               Haptics.tick();
-              if (getState().seriesMode) {
+              const s = getState();
+              if (s.seriesMode) {
                 toggleSeriesPose(p.id);
+                return;
+              }
+              if (s.activeReference?.id === p.id) {
+                clearActivePose();
               } else {
-                clearPoseQueue();
+                if (s.poseQueue.length > 0) clearPoseQueue();
                 setActiveReference(p);
-                navigateTo("camera");
               }
             },
             onOpenOptions: (p) => {
@@ -280,29 +295,7 @@ export function createPosesScreen(root, actions) {
       contentHost.replaceChildren(grid);
     }
 
-    renderSeriesDock(seriesDockWrap, {
-      seriesMode: state.seriesMode,
-      seriesIds: state.seriesIds,
-      allPoses,
-      onToggleSeriesPose: (id) => {
-        AudioFX.playTick();
-        Haptics.tick();
-        toggleSeriesPose(id);
-      },
-      onResetSeries: () => {
-        AudioFX.softDismiss();
-        Haptics.tick();
-        clearSeriesSelection();
-      },
-      onStartSeries: () => {
-        const ids = getState().seriesIds;
-        if (ids.length === 0) return;
-        AudioFX.opticalDroplet(true);
-        Haptics.tap();
-        startPoseQueue(ids);
-        navigateTo("camera");
-      }
-    });
+    seriesDock.render(state);
   }
 
   return {

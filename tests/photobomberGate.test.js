@@ -36,19 +36,8 @@ function makePerson(shiftX = 0, scale = 1, visibility = 0.9) {
 
 function makeOverlayCtx() {
   const noop = vi.fn();
-  const keys = [
-    "clearRect",
-    "save",
-    "restore",
-    "beginPath",
-    "moveTo",
-    "lineTo",
-    "arc",
-    "stroke",
-    "fill",
-    "setLineDash"
-  ];
-  return Object.fromEntries(keys.map((k) => [k, noop]));
+  const ks = ["clearRect", "save", "restore", "beginPath", "moveTo", "lineTo", "arc", "stroke"];
+  return Object.fromEntries([...ks, "fill", "setLineDash"].map((k) => [k, noop]));
 }
 
 /** @param {ReturnType<typeof createPhotobomberGate>} gate @param {Partial<import("../src/core/engineTypes.js").PhotobomberGateInput>} input */
@@ -269,7 +258,14 @@ describe("cameraFrameProcessor + AI-25 Photobomber Gate integration", () => {
       autoDetected: true,
       createdAt: 1
     });
-    updateSettings({ captureMode: "auto", threshold: 85, voice: true, parktronic: false });
+    const savedProfile = getState().settings.engineProfile;
+    updateSettings({
+      captureMode: "auto",
+      threshold: 85,
+      voice: true,
+      parktronic: false,
+      engineProfile: "advanced"
+    });
 
     let currentPoses = [primary, passerby];
     vi.spyOn(mediapipeService, "detectPosesOnVideo").mockImplementation(() => currentPoses);
@@ -342,5 +338,6 @@ describe("cameraFrameProcessor + AI-25 Photobomber Gate integration", () => {
     }
     expect(onAutoShutterTriggered).toHaveBeenCalledTimes(2);
     processor.resetForSession();
+    updateSettings({ engineProfile: savedProfile });
   });
 });

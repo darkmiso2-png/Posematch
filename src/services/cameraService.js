@@ -136,6 +136,7 @@ export async function startCameraStream(
 ) {
   stopCameraStream(videoEl);
   const reqId = ++streamRequestId;
+  const targetFacing = preferredFacingMode || (deviceId ? "" : "user");
 
   const isSecure = typeof window === "undefined" ? true : window.isSecureContext !== false;
   const hasMediaDevices = Boolean(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
@@ -165,7 +166,7 @@ export async function startCameraStream(
     try {
       stream = await requestVideoStreamWithHdFallback(requestStream, {
         deviceId,
-        preferredFacingMode,
+        preferredFacingMode: targetFacing,
         hdQuality: Boolean(options?.hdQuality)
       });
     } catch (firstErr) {
@@ -180,8 +181,7 @@ export async function startCameraStream(
       if (deviceId && (isReadableErr || isConstraintErr)) {
         const label = await resolveDeviceLabel(deviceId);
         if (reqId !== streamRequestId) return createAbortedResult();
-        const inferredFacing =
-          inferFacingModeFromDevice(deviceId, label) || preferredFacingMode || null;
+        const inferredFacing = inferFacingModeFromDevice(deviceId, label) || targetFacing || null;
         if (inferredFacing) {
           stream = await requestStream({
             width: { ideal: 1280 },
@@ -197,7 +197,7 @@ export async function startCameraStream(
         } else {
           throw firstErr;
         }
-      } else if (!deviceId && preferredFacingMode && isConstraintErr) {
+      } else if (!deviceId && targetFacing && isConstraintErr) {
         stream = await requestStream({ width: { ideal: 1280 }, height: { ideal: 720 } });
       } else {
         throw firstErr;
