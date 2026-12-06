@@ -97,7 +97,10 @@ export function registerPoseQrSheetView(bottomSheet, deps) {
   bottomSheet.registerView("poseQr", (panel, payload, ctx) => {
     const poseId = typeof payload?.poseId === "string" ? payload.poseId : "";
     const state = deps.getState();
-    const pose = findPoseById(poseId, state);
+    const pose =
+      state.currentScreen === "calibration" && state.draftCalibration?.id === poseId
+        ? state.draftCalibration
+        : findPoseById(poseId, state);
     if (!pose) {
       ctx.close(false);
       return;

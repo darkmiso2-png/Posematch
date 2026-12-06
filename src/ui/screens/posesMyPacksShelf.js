@@ -1,5 +1,23 @@
 import { pluralPoses } from "../../core/poseCatalogLogic.js";
-import { createPoseRefMedia } from "../poseRefMedia.js";
+import {
+  createPoseRefMedia,
+  preloadPoseMediaImages,
+  resolvePosePhotoSrc
+} from "../poseRefMedia.js";
+
+/**
+ * Выбирает лучшую обложку для карточки подборки «Мои подборки».
+ * @param {import("../../core/ideasTypes.js").UserPack} pack
+ */
+function resolvePackCover(pack) {
+  const primary = pack.poses[0];
+  const fallbackPose =
+    (primary && resolvePosePhotoSrc(primary)
+      ? primary
+      : pack.poses.find((p) => Boolean(resolvePosePhotoSrc(p)))) || primary;
+  const coverUrl = pack.coverPhotoUrl || (fallbackPose ? resolvePosePhotoSrc(fallbackPose) : "");
+  return { coverPose: primary, fallbackPose, coverUrl };
+}
 
 /**
  * Рендерит полку «Мои подборки» вверху экрана «Позы», если `myPacks.length > 0`
@@ -18,6 +36,8 @@ export function renderMyPacksShelf(host, params) {
     host.replaceChildren();
     return;
   }
+
+  preloadPoseMediaImages(myPacks.map((pack) => resolvePackCover(pack).coverUrl).filter(Boolean));
 
   host.hidden = false;
   const section = document.createElement("div");
@@ -42,8 +62,7 @@ export function renderMyPacksShelf(host, params) {
   row.setAttribute("role", "list");
 
   for (const pack of myPacks) {
-    const coverPose = pack.poses[0];
-    const coverUrl = pack.coverPhotoUrl || coverPose?.photoUrl || "";
+    const { coverPose, fallbackPose, coverUrl } = resolvePackCover(pack);
 
     const stack = document.createElement("div");
     stack.className = "my-pack-stack";
@@ -74,9 +93,12 @@ export function renderMyPacksShelf(host, params) {
       createPoseRefMedia({
         src: coverUrl,
         alt: pack.title,
-        framing: coverPose?.framing,
-        photoPosition: pack.photoPosition || coverPose?.photoPosition,
-        landmarks: coverPose?.landmarks
+        framing: fallbackPose?.framing || coverPose?.framing,
+        photoPosition:
+          pack.photoPosition || fallbackPose?.photoPosition || coverPose?.photoPosition,
+        landmarks: coverPose?.landmarks,
+        eager: true,
+        instantFallback: true
       })
     );
 

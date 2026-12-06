@@ -150,7 +150,9 @@ export function createCameraController(cameraView, deps = {}) {
       const saved = await capture(score, mirrorCamera, fromGesture, false);
       if (saved) {
         if (st.activeReference) cameraView.updateHud(score, "Снимок сохранён!", 0);
-        deps.onShotSaved?.({ mode: st.settings.captureMode, score });
+        if (!cameraView.isDockOpen?.()) {
+          deps.onShotSaved?.({ mode: st.settings.captureMode, score });
+        }
       }
       return saved;
     }
@@ -181,7 +183,9 @@ export function createCameraController(cameraView, deps = {}) {
             cur.runtime.holdMs = 0;
             cur.runtime.shutterCooldownMs = SHUTTER_COOLDOWN_MS;
             if (cur.activeReference) cameraView.updateHud(curScore, "Снимок сохранён!", 0);
-            deps.onShotSaved?.({ mode: "burst", score: curScore, burstCount: BURST_SHOT_COUNT });
+            if (!cameraView.isDockOpen?.()) {
+              deps.onShotSaved?.({ mode: "burst", score: curScore, burstCount: BURST_SHOT_COUNT });
+            }
           }
         );
       }, BURST_INTERVAL_MS * i);

@@ -1,4 +1,6 @@
-import { clamp, cloneLandmarks } from "./poseMath.js";
+import { FRAMING_LABELS } from "./constants.js";
+import { autoTagPose } from "./poseAutoTagger.js";
+import { clamp, cloneLandmarks, isJointActive } from "./poseMath.js";
 
 export const CALIBRATION_LOUPE_SIZE = 112;
 const LOUPE_RADIUS = CALIBRATION_LOUPE_SIZE / 2;
@@ -8,9 +10,23 @@ const LOUPE_TOP_SAFE_OFFSET = 54;
 const LOUPE_SIDE_OFFSET_X = 84;
 const MAX_HISTORY_STEPS = 25;
 
+/** @type {Readonly<Record<import("./types.js").PoseFraming, ReadonlySet<number>>>} */
+const FRAMING_EXCLUDED_JOINTS = {
+  full: new Set(),
+  waist: new Set([25, 26, 27, 28]),
+  closeup: new Set([13, 14, 15, 16, 23, 24, 25, 26, 27, 28])
+};
+
 /**
+ * @typedef {import("./types.js").PoseFraming | "auto"} CalibrationFramingSelection
+ *
  * @typedef {Object} CalibrationFramingOption
  * @property {import("./types.js").PoseFraming} key
+ * @property {string} label
+ * @property {string} hint
+ *
+ * @typedef {Object} CalibrationFramingSelectorOption
+ * @property {CalibrationFramingSelection} key
  * @property {string} label
  * @property {string} hint
  */
@@ -34,6 +50,16 @@ export const CALIBRATION_FRAMING_OPTIONS = [
   }
 ];
 
+/** @type {readonly CalibrationFramingSelectorOption[]} */
+export const CALIBRATION_FRAMING_SELECTOR_OPTIONS = [
+  {
+    key: "auto",
+    label: "Авто",
+    hint: "Автоопределение по фото · всё тело"
+  },
+  ...CALIBRATION_FRAMING_OPTIONS
+];
+
 /**
  * @typedef {Object} LoupePlacement
  * @property {number} x - Центр лупы по X внутри stage (px)
@@ -50,19 +76,97 @@ export const CALIBRATION_FRAMING_OPTIONS = [
 
 /**
  * Возвращает описание выбранного режима кадрирования для экрана калибровки.
- * @param {import("./types.js").PoseFraming} framing
- * @returns {CalibrationFramingOption}
+ * @param {CalibrationFramingSelection} framing
+ * @returns {CalibrationFramingSelectorOption}
  */
-export function getCalibrationFramingOption(framing) {
+function getCalibrationFramingOption(framing) {
   return (
-    CALIBRATION_FRAMING_OPTIONS.find((opt) => opt.key === framing) || CALIBRATION_FRAMING_OPTIONS[0]
+    CALIBRATION_FRAMING_SELECTOR_OPTIONS.find((opt) => opt.key === framing) ||
+    CALIBRATION_FRAMING_OPTIONS[0]
   );
 }
 
 /**
+ * Разрешает выбранный режим кадрирования («Авто» -> full/waist/closeup) по точкам позы.
+ * @param {CalibrationFramingSelection} selection
+ * @param {import("./types.js").JointPoint[] | null | undefined} landmarks
+ * @param {{ aspect?: number, worldLandmarks?: import("./types.js").JointPoint[] | null }} [options]
+ * @returns {import("./types.js").PoseFraming}
+ */
+export function resolveCalibrationFraming(selection, landmarks, options = {}) {
+  if (selection === "full" || selection === "waist" || selection === "closeup") {
+    return selection;
+  }
+  const tagged = autoTagPose(landmarks, {
+    aspect: options.aspect,
+    worldLandmarks: options.worldLandmarks
+  });
+  return tagged.isValid ? tagged.framing : "full";
+}
+
+/**
+ * Возвращает заголовок и подсказку для выбранного режима кадрирования.
+ * @param {CalibrationFramingSelection} selection
+ * @param {import("./types.js").PoseFraming} resolvedFraming
+ * @returns {{ label: string, hint: string }}
+ */
+export function getCalibrationFramingDisplay(selection, resolvedFraming) {
+  if (selection === "auto") {
+    const label = FRAMING_LABELS[resolvedFraming] || FRAMING_LABELS.full;
+    return {
+      label: "Авто",
+      hint: `Автоопределение по фото · ${label.toLowerCase()}`
+    };
+  }
+  const opt = getCalibrationFramingOption(resolvedFraming);
+  return { label: opt.label, hint: opt.hint };
+}
+
+/**
+ * Возвращает множество индексов суставов, исключённых для данного кадрирования.
+ * @param {import("./types.js").PoseFraming} framing
+ * @returns {ReadonlySet<number>}
+ */
+export function getExcludedJointsForFraming(framing) {
+  return FRAMING_EXCLUDED_JOINTS[framing] || FRAMING_EXCLUDED_JOINTS.full;
+}
+
+/**
+ * Вычисляет нормализованную Y-границу отсечения для режимов «По пояс» и «Портрет».
+ * @param {import("./types.js").JointPoint[] | null | undefined} landmarks
+ * @param {import("./types.js").PoseFraming} framing
+ * @returns {number | null}
+ */
+export function getFramingCutoffY(landmarks, framing) {
+  if (framing !== "waist" && framing !== "closeup") return null;
+  if (!Array.isArray(landmarks)) return framing === "closeup" ? 0.42 : 0.62;
+
+  const avgActiveY = (/** @type {number[]} */ ids) => {
+    const ys = ids.filter((i) => isJointActive(landmarks[i])).map((i) => landmarks[i].y);
+    return ys.length > 0 ? ys.reduce((a, b) => a + b, 0) / ys.length : null;
+  };
+
+  if (framing === "waist") {
+    const hipY = avgActiveY([23, 24]);
+    const kneeY = avgActiveY([25, 26]);
+    if (hipY !== null && kneeY !== null && kneeY > hipY) {
+      return clamp(hipY + (kneeY - hipY) * 0.35, hipY + 0.03, 0.88);
+    }
+    return clamp((hipY ?? 0.56) + 0.08, 0.32, 0.86);
+  }
+
+  const shY = avgActiveY([11, 12]);
+  const hipY = avgActiveY([23, 24]);
+  if (shY !== null && hipY !== null && hipY > shY) {
+    return clamp(shY + (hipY - shY) * 0.34, shY + 0.04, 0.68);
+  }
+  return clamp((shY ?? 0.28) + 0.12, 0.24, 0.64);
+}
+
+/**
  * Умное позиционирование круглой оптической лупы 112px относительно сустава:
- * - По умолчанию смещается выше сустава, чтобы палец не перекрывал точку.
- * - Если сустав у верхнего края stage, переключается ниже сустава.
+ * - По умолчанию смещается ~88px выше сустава, чтобы палец не перекрывал точку.
+ * - Если сустав у верхнего края stage, переключается ниже сустава (если снизу не меньше места).
  * - Если сустав у левого/правого края stage, смещается в противоположную сторону с отступом.
  *
  * @param {number} jointX - Координата сустава по X внутри stage (px)
@@ -83,9 +187,12 @@ export function computeLoupePosition(jointX, jointY, stageWidth, stageHeight) {
   const topSafeY = LOUPE_RADIUS + LOUPE_TOP_SAFE_OFFSET;
 
   const aboveY = jy - LOUPE_OFFSET_Y;
-  const useBelow = aboveY < topSafeY;
-  const rawY = useBelow ? jy + LOUPE_OFFSET_Y : aboveY;
-  const y = clamp(rawY, minEdge, maxY);
+  const clampedAbove = clamp(aboveY, minEdge, maxY);
+  const clampedBelow = clamp(jy + LOUPE_OFFSET_Y, minEdge, maxY);
+  const wantBelow = aboveY < topSafeY;
+  const useBelow =
+    wantBelow && (clampedBelow - jy >= LOUPE_RADIUS - 4 || clampedBelow - jy >= jy - clampedAbove);
+  const y = useBelow ? clampedBelow : clampedAbove;
 
   /** @type {"center" | "left" | "right"} */
   let horizontalSide = "center";
@@ -104,6 +211,41 @@ export function computeLoupePosition(jointX, jointY, stageWidth, stageHeight) {
     y: Math.round(y),
     verticalSide: useBelow ? "below" : "above",
     horizontalSide
+  };
+}
+
+/**
+ * Рассчитывает область выборки холста для центрирования лупы на перетаскиваемой точке.
+ * @param {number} normX
+ * @param {number} normY
+ * @param {number} stageWidth
+ * @param {number} stageHeight
+ * @param {number} [loupeSize]
+ * @param {number} [zoom]
+ * @returns {{ cx: number, cy: number, halfSpan: number, minX: number, maxX: number, minY: number, maxY: number }}
+ */
+export function computeLoupeSampleViewport(
+  normX,
+  normY,
+  stageWidth,
+  stageHeight,
+  loupeSize = CALIBRATION_LOUPE_SIZE,
+  zoom = 2.6
+) {
+  const sw = Number.isFinite(stageWidth) && stageWidth > 0 ? stageWidth : 320;
+  const sh = Number.isFinite(stageHeight) && stageHeight > 0 ? stageHeight : 420;
+  const safeZoom = Number.isFinite(zoom) && zoom > 0 ? zoom : 2.6;
+  const cx = clamp(Number.isFinite(normX) ? normX : 0.5, 0, 1) * sw;
+  const cy = clamp(Number.isFinite(normY) ? normY : 0.5, 0, 1) * sh;
+  const halfSpan = (Number.isFinite(loupeSize) && loupeSize > 0 ? loupeSize : 112) / (2 * safeZoom);
+  return {
+    cx,
+    cy,
+    halfSpan,
+    minX: cx - halfSpan,
+    maxX: cx + halfSpan,
+    minY: cy - halfSpan,
+    maxY: cy + halfSpan
   };
 }
 

@@ -71,8 +71,8 @@ let mistLoader = null;
 
 const toast = toastEl
   ? createToastController(toastEl, {
-      isBlocked: () => Boolean(bottomSheet?.isOpen() || mistLoader?.isActive()),
-      onVisibilityChange: (visible) => cameraView?.setSeriesToastHidden?.(visible)
+      isBlocked: () =>
+        Boolean(bottomSheet?.isOpen() || mistLoader?.isActive() || cameraView?.isDockOpen?.())
     })
   : null;
 
@@ -117,9 +117,12 @@ const cameraView = createCameraScreen(screens.camera, {
   onResetSmoothing: () => camController?.resetSmoothing(),
   onDockOpenChange: (open) => {
     appShell?.classList.toggle("has-morph-open", open);
+    if (open) toast?.dismiss();
   },
   onSeriesPoseStep: () => camController?.onSeriesPoseStep(),
-  onFlashModeChange: (mode) => camController?.setFlashMode(mode)
+  onFlashModeChange: (mode) => camController?.setFlashMode(mode),
+  onOpenUploadPhoto: () => bottomSheet?.open("uploadPhoto"),
+  onCancelToasts: () => toast?.dismiss()
 });
 
 const ideasSheetHandlers = createIdeasSheetHandlers({
@@ -179,7 +182,9 @@ const ideasView = createIdeasScreen(screens.ideas, {
     toast?.show("Приём авторских подборок откроется совсем скоро");
   }
 });
-const calibView = createCalibrationScreen(screens.calibration);
+const calibView = createCalibrationScreen(screens.calibration, {
+  onOpenShareQr: (poseId) => bottomSheet?.open("poseQr", { poseId })
+});
 const galleryView = createGalleryScreen(screens.gallery, {
   onToast: (text, opts) => toast?.show(text, opts)
 });

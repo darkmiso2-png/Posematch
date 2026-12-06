@@ -2,6 +2,46 @@ import { BONE_CONNECTIONS, JOINT_VISIBILITY_THRESHOLD } from "../core/constants.
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
+/** @type {Set<string>} */
+const loadedPoseMediaUrls = new Set();
+
+/** @type {Map<string, HTMLImageElement>} */
+const preloadedPoseImages = new Map();
+
+/**
+ * Фоново предзагружает фото-референсы поз и обложки подборок «Мои подборки».
+ * @param {readonly string[]} urls
+ */
+export function preloadPoseMediaImages(urls) {
+  if (typeof Image === "undefined") return;
+  for (const url of urls) {
+    if (!url || loadedPoseMediaUrls.has(url) || preloadedPoseImages.has(url)) continue;
+    const img = new Image();
+    img.decoding = "async";
+    img.referrerPolicy = "no-referrer";
+    img.addEventListener("load", () => {
+      loadedPoseMediaUrls.add(url);
+    });
+    img.addEventListener("error", () => {
+      preloadedPoseImages.delete(url);
+    });
+    preloadedPoseImages.set(url, img);
+    img.src = url;
+    if (img.complete && img.naturalWidth > 0) {
+      loadedPoseMediaUrls.add(url);
+    }
+  }
+}
+
+/**
+ * Проверяет, прогрет ли URL изображения в кэше текущей сессии.
+ * @param {string} url
+ * @returns {boolean}
+ */
+function isPoseMediaLoaded(url) {
+  return Boolean(url) && loadedPoseMediaUrls.has(url);
+}
+
 /** @type {readonly number[]} */
 const VISIBLE_KEYPOINTS = [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28];
 
@@ -136,6 +176,7 @@ export function resolvePosePhotoSrc(pose) {
  * @property {boolean} [selected]
  * @property {boolean} [scrim]
  * @property {boolean} [eager]
+ * @property {boolean} [instantFallback]
  */
 
 /**
@@ -152,7 +193,8 @@ export function createPoseRefMedia(options) {
     landmarks,
     selected = false,
     scrim = true,
-    eager = false
+    eager = false,
+    instantFallback = false
   } = options;
 
   const frag = document.createDocumentFragment();
@@ -174,9 +216,50 @@ export function createPoseRefMedia(options) {
   img.decoding = "async";
   img.referrerPolicy = "no-referrer";
 
+  /** @type {HTMLSpanElement | null} */
+  let fallbackWrap = null;
+  if (instantFallback) {
+    const alreadyLoaded = isPoseMediaLoaded(src) || (img.complete && img.naturalWidth > 0);
+    if (alreadyLoaded) {
+      loadedPoseMediaUrls.add(src);
+      img.classList.add("is-loaded");
+    } else {
+      fallbackWrap = document.createElement("span");
+      fallbackWrap.className = "pose-cover-fallback";
+      fallbackWrap.setAttribute("aria-hidden", "true");
+      fallbackWrap.appendChild(buildPoseSilhouetteSvg(landmarks, selected));
+      img.classList.add("is-loading");
+      wrap.appendChild(fallbackWrap);
+    }
+  }
+
+  img.addEventListener("load", () => {
+    loadedPoseMediaUrls.add(src);
+    if (instantFallback) {
+      img.classList.remove("is-loading");
+      img.classList.add("is-loaded");
+      if (fallbackWrap) {
+        if (typeof fallbackWrap.remove === "function") fallbackWrap.remove();
+        else if (fallbackWrap.parentElement && Array.isArray(fallbackWrap.parentElement.children)) {
+          const idx = fallbackWrap.parentElement.children.indexOf(fallbackWrap);
+          if (idx >= 0) fallbackWrap.parentElement.children.splice(idx, 1);
+          /** @type {any} */ (fallbackWrap).parentElement = null;
+        }
+        fallbackWrap = null;
+      }
+    }
+  });
+
   img.addEventListener("error", () => {
-    const parent = wrap.parentElement;
-    if (parent) parent.classList.remove("has-photo");
+    const stageHost =
+      typeof wrap.closest === "function"
+        ? wrap.closest(".has-photo")
+        : wrap.parentElement?.classList?.contains("has-photo")
+          ? wrap.parentElement
+          : wrap.parentElement?.parentElement?.classList?.contains("has-photo")
+            ? wrap.parentElement.parentElement
+            : null;
+    if (stageHost) stageHost.classList.remove("has-photo");
     wrap.replaceChildren(buildPoseSilhouetteSvg(landmarks, selected));
   });
 

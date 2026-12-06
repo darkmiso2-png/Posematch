@@ -113,6 +113,7 @@ export function applyCameraScreenHud(p) {
  *   header: ReturnType<import("./cameraViewHelpers.js").mountCameraHeader>,
  *   bottom: ReturnType<import("./cameraViewHelpers.js").mountShutterRow>,
  *   denied: ReturnType<import("./cameraDeniedOverlay.js").mountCameraDeniedOverlay>,
+ *   noPoseCard: ReturnType<import("./cameraNoPoseCard.js").mountCameraNoPoseCard>,
  *   dock: ReturnType<import("./cameraDock.js").createCameraDock>,
  *   photoOverlay: ReturnType<import("../cameraPhotoOverlay.js").createCameraPhotoOverlay>,
  *   guides: ReturnType<import("./cameraGuidesOverlay.js").createCameraGuidesOverlay>,
@@ -132,6 +133,7 @@ export function renderCameraScreenState(deps, state) {
     header,
     bottom,
     denied,
+    noPoseCard,
     dock,
     photoOverlay,
     guides,
@@ -181,6 +183,11 @@ export function renderCameraScreenState(deps, state) {
 
   denied.overlay.hidden = !hasCameraError;
   denied.mascot.update({ active: hasCameraError && state.currentScreen === "camera" });
+  noPoseCard.sync({
+    show: !state.activeReference && !hasCameraError,
+    isRecording: r.isRecordingPose,
+    isCameraScreen: state.currentScreen === "camera"
+  });
   viewport.viewportBox.classList.toggle("has-camera-error", hasCameraError);
   if (hasCameraError) {
     denied.title.textContent = "Нет доступа к камере";

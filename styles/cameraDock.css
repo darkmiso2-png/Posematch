@@ -62,12 +62,15 @@
   opacity: 1;
   transition:
     grid-template-rows 0.28s var(--spring),
-    opacity 0.16s ease;
+    opacity 0.18s ease 0.05s;
 }
 .morph-dock.is-expanded .morph-triggers-shell {
   grid-template-rows: 0fr;
   opacity: 0;
   pointer-events: none;
+  transition:
+    grid-template-rows 0.24s var(--spring),
+    opacity 0.14s ease;
 }
 .morph-triggers-inner,
 .morph-body-inner,
@@ -99,13 +102,21 @@
   display: grid;
   grid-template-rows: 0fr;
   opacity: 0;
+  pointer-events: none;
   transition:
-    grid-template-rows 0.36s var(--spring),
-    opacity 0.22s ease;
+    grid-template-rows 0.3s var(--spring),
+    opacity 0.16s ease;
 }
 .morph-dock.is-expanded .morph-body-shell {
   grid-template-rows: 1fr;
   opacity: 1;
+  pointer-events: auto;
+  transition:
+    grid-template-rows 0.34s var(--spring),
+    opacity 0.22s ease 0.04s;
+}
+.morph-mode-track.is-no-pose {
+  grid-template-columns: repeat(2, 1fr);
 }
 .morph-pane {
   display: flex;

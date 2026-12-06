@@ -1,10 +1,10 @@
 import {
   computeHudRingOffset,
   computeShutterRingProgress,
-  computeThresholdTickCoords
+  computeThresholdTickCoords,
+  resolveHudMatchVisual
 } from "../../core/cameraHudLogic.js";
 import { AUTO_SHUTTER_HOLD_MS } from "../../core/constants.js";
-import { isAlmostMatch } from "../../core/poseHints.js";
 import { createUiIcon } from "../uiIcons.js";
 
 export { mountCameraHeader } from "./cameraHeaderHud.js";
@@ -174,20 +174,25 @@ export function mountShutterRow(dockEl) {
  * }} p
  */
 export function updateShutterAndHeaderHud(els, p) {
-  const showPill =
-    !p.hasCameraError && (p.trackingState === "in_frame" || p.trackingState === "locked");
-  const isLocked = p.trackingState === "locked";
-  const isAmberHint =
-    p.trackingState === "in_frame" && (isAlmostMatch(p.score, p.threshold) || Boolean(p.hint));
+  const visual = resolveHudMatchVisual({
+    trackingState: p.trackingState,
+    score: p.score,
+    threshold: p.threshold,
+    hint: p.hint,
+    hasCameraError: p.hasCameraError
+  });
+  const isLocked = visual.tier === "lock";
+  const isAmberHint = visual.tier === "hint";
+  const safeScore = Math.max(0, Math.min(100, Math.round(Number(p.score) || 0)));
 
   els.hudPill.hidden = p.trackingState === "free" || p.hasCameraError;
-  els.hudPill.classList.toggle("is-hidden", !showPill);
-  els.hudPill.classList.toggle("is-lock", showPill && isLocked);
-  els.hudPill.classList.toggle("is-hint", showPill && !isLocked && isAmberHint);
+  els.hudPill.classList.toggle("is-hidden", !visual.showPill);
+  els.hudPill.classList.toggle("is-lock", visual.showPill && isLocked);
+  els.hudPill.classList.toggle("is-hint", visual.showPill && isAmberHint);
 
   const ringColor = isLocked ? "#34D399" : isAmberHint ? "#F59E0B" : "#CBD5E1";
   els.fgCircle.style.stroke = ringColor;
-  els.fgCircle.style.strokeDashoffset = computeHudRingOffset(p.score).toFixed(2);
+  els.fgCircle.style.strokeDashoffset = computeHudRingOffset(safeScore).toFixed(2);
   els.tickGroup.classList.toggle("is-hidden", p.captureMode === "manual");
   const coords = computeThresholdTickCoords(p.threshold);
   for (const line of [els.tickBg, els.tickFg]) {
@@ -197,14 +202,13 @@ export function updateShutterAndHeaderHud(els, p) {
     line.setAttribute("y2", coords.y2);
   }
 
-  els.hudScore.textContent = showPill ? `${p.score}%` : "";
+  els.hudScore.textContent = visual.showPill ? `${safeScore}%` : "";
   els.hudScore.style.color = isLocked ? "#34D399" : isAmberHint ? "#FCD34D" : "#F8FAFC";
 
-  const showHint = !p.hasCameraError && p.trackingState !== "free" && Boolean(p.hint);
-  els.hudHint.textContent = showHint ? p.hint : "";
-  els.hudHint.classList.toggle("is-hidden", !showHint);
-  els.hudHint.classList.toggle("is-lock", showHint && isLocked);
-  els.hudHint.classList.toggle("is-hint", showHint && !isLocked && isAmberHint);
+  els.hudHint.textContent = visual.showHint ? visual.resolvedHint : "";
+  els.hudHint.classList.toggle("is-hidden", !visual.showHint);
+  els.hudHint.classList.toggle("is-lock", visual.showHint && isLocked);
+  els.hudHint.classList.toggle("is-hint", visual.showHint && isAmberHint);
 
   const ring = computeShutterRingProgress(p.holdMs, AUTO_SHUTTER_HOLD_MS, p.ringRadius);
   els.ringProgress.style.strokeDashoffset = `${ring.dashOffset.toFixed(2)}`;

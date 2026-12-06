@@ -11,6 +11,7 @@ import { createUiIcon } from "../uiIcons.js";
  * @property {boolean} [savingPack]
  * @property {string} [packDraft]
  * @property {string} [saveError]
+ * @property {boolean} [scrollChipsToEnd]
  * @property {(poseId: string) => void} onToggleSeriesPose
  * @property {() => void} onCancelSeries
  * @property {() => void} onStartSeries
@@ -112,6 +113,7 @@ function renderSeriesDock(dockWrap, params) {
     seriesIds,
     allPoses,
     savingPack = false,
+    scrollChipsToEnd = false,
     onToggleSeriesPose,
     onCancelSeries,
     onStartSeries,
@@ -196,6 +198,15 @@ function renderSeriesDock(dockWrap, params) {
   actions.append(savePackBtn, ctaBtn);
   dock.append(top, actions);
   dockWrap.replaceChildren(dock);
+
+  if (scrollChipsToEnd) {
+    chips.scrollLeft = chips.scrollWidth || 0;
+    if (typeof requestAnimationFrame === "function") {
+      requestAnimationFrame(() => {
+        chips.scrollLeft = chips.scrollWidth || 0;
+      });
+    }
+  }
 }
 
 /**
@@ -217,6 +228,7 @@ export function createSeriesDockController(dockWrap, deps) {
   let savingPack = false;
   let packDraft = "";
   let saveError = "";
+  let prevSeriesLen = 0;
 
   /** @param {import("../../core/types.js").AppState} s */
   const catalogOf = (s) => [...s.savedCalibrations, ...s.presets];
@@ -230,6 +242,9 @@ export function createSeriesDockController(dockWrap, deps) {
   /** @param {import("../../core/types.js").AppState} state */
   function render(state) {
     if (!state.seriesMode || state.seriesIds.length === 0) resetForm();
+    const nextLen = state.seriesMode ? state.seriesIds.length : 0;
+    const scrollChipsToEnd = state.seriesMode && nextLen > prevSeriesLen;
+    prevSeriesLen = nextLen;
     renderSeriesDock(dockWrap, {
       seriesMode: state.seriesMode,
       seriesIds: state.seriesIds,
@@ -237,6 +252,7 @@ export function createSeriesDockController(dockWrap, deps) {
       savingPack,
       packDraft,
       saveError,
+      scrollChipsToEnd,
       onToggleSeriesPose: (id) => {
         AudioFX.playTick();
         Haptics.tick();

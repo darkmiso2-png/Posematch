@@ -106,7 +106,7 @@ describe("0.3b: Poses screen, PoseRefMedia, sheets & tabBar", () => {
     screen.render(state);
     expect(root.querySelectorAll(".pose-card")).toHaveLength(1);
     expect(root.querySelector("#poses-btn-series")?.hasAttribute("hidden")).toBe(true);
-    expect(root.querySelector(".pose-more-btn")).not.toBeNull();
+    expect(root.querySelector(".pose-more-btn")).toBeNull();
 
     state.hubFilter = "all";
     state.hubFavOnly = true;

@@ -12,6 +12,8 @@ const CTRL_CLASSES = [
   "morph-dock-wrap",
   "cam-queue-pill-wrap",
   "cam-denied-overlay",
+  "cam-nopose-stage",
+  "cam-nopose-card",
   "countdown-overlay"
 ];
 
