@@ -4,8 +4,12 @@
  * + 1 ключ прохожего `AI-25` + 4 ключа мимики `AI-11` + 1 ключ качества затвора `AI-04`).
  */
 
+import { VOICE_HINTS_CATALOG_EN, VOICE_PRIME_TEXT_EN } from "./voiceHintsEn.js";
+
 /** @typedef {"shutter_hold_still"} ShutterQualityHintId */
 /** @typedef {import("./engineTypes.js").ExtendedVoiceHintId | ShutterQualityHintId} AnyVoiceHintId */
+
+export { VOICE_PRIME_TEXT_EN };
 
 /** @type {string} */
 export const VOICE_PRIME_TEXT = "Голос включён";
@@ -171,13 +175,24 @@ export const VOICE_HINTS_CATALOG = Object.freeze({
 });
 
 /**
- * Разрешает текст реплики для озвучки: сохраняет приоритет явно переданного
- * непустого `fallbackText` и подставляет фразу из `VOICE_HINTS_CATALOG` по `hintId`.
+ * Разрешает текст реплики для озвучки на русском или английском языке:
+ * для `"EN"` приоритет у `VOICE_HINTS_CATALOG_EN[hintId]`, для `"RU"` (по умолчанию)
+ * сохраняется приоритет явно переданного непустого `fallbackText` и `VOICE_HINTS_CATALOG`.
  * @param {AnyVoiceHintId | "" | null | undefined} hintId
  * @param {string} [fallbackText]
+ * @param {import("./types.js").UiLang} [voiceLang]
  * @returns {string}
  */
-export function resolveVoiceHintText(hintId, fallbackText = "") {
+export function resolveVoiceHintText(hintId, fallbackText = "", voiceLang = "RU") {
+  if (voiceLang === "EN") {
+    if (hintId && Object.prototype.hasOwnProperty.call(VOICE_HINTS_CATALOG_EN, hintId)) {
+      return VOICE_HINTS_CATALOG_EN[hintId];
+    }
+    if (typeof fallbackText === "string" && fallbackText.length > 0) {
+      return fallbackText;
+    }
+    return "";
+  }
   if (typeof fallbackText === "string" && fallbackText.length > 0) {
     return fallbackText;
   }

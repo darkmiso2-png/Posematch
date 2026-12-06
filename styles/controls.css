@@ -108,7 +108,7 @@
 }
 .switch.is-on {
   background: linear-gradient(var(--opal-angle), var(--coat-c1), #f8fafc 54%, var(--coat-c2));
-  border-color: rgba(255, 255, 255, 0.44);
+  border-color: var(--coat-rim-1);
   box-shadow: 0 0 12px var(--coat-glow-soft);
 }
 .switch.is-on::after {
@@ -228,7 +228,9 @@
   border-radius: 50%;
   background: #ffffff;
   border: 2px solid rgba(255, 255, 255, 0.95);
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.52);
+  box-shadow:
+    0 0 0 1px var(--coat-rim-1),
+    0 2px 10px rgba(0, 0, 0, 0.52);
   cursor: pointer;
   transition: transform 0.16s var(--spring);
 }
@@ -241,7 +243,9 @@
   border-radius: 50%;
   background: #ffffff;
   border: 2px solid rgba(255, 255, 255, 0.95);
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.52);
+  box-shadow:
+    0 0 0 1px var(--coat-rim-1),
+    0 2px 10px rgba(0, 0, 0, 0.52);
   cursor: pointer;
 }
 

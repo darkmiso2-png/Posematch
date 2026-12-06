@@ -316,7 +316,9 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
             st.settings.voice,
             now,
             VOICE_COOLDOWN_MS,
-            resolvedHint.hintId || undefined
+            resolvedHint.hintId || undefined,
+            false,
+            st.settings.hintLang === "auto" ? st.settings.lang : st.settings.hintLang
           )
         : null;
     if (voiceRes?.reason === "no_russian_voice") cameraView.notifyMissingRuVoice();

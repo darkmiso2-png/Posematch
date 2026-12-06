@@ -1,77 +1,77 @@
 @property --coat-c1 {
   syntax: "<color>";
   inherits: true;
-  initial-value: #fbcfe8;
+  initial-value: #c7d2fe;
 }
 @property --coat-c2 {
   syntax: "<color>";
   inherits: true;
-  initial-value: #fde68a;
+  initial-value: #f9a8d4;
 }
 @property --coat-c3 {
   syntax: "<color>";
   inherits: true;
-  initial-value: #f5b8d4;
+  initial-value: #fde68a;
 }
 @property --coat-c4 {
   syntax: "<color>";
   inherits: true;
-  initial-value: #c7d2fe;
+  initial-value: #99f6e4;
 }
 @property --coat-rim-1 {
   syntax: "<color>";
   inherits: true;
-  initial-value: rgba(251, 207, 232, 0.54);
+  initial-value: rgba(199, 210, 254, 0.54);
 }
 @property --coat-rim-2 {
   syntax: "<color>";
   inherits: true;
-  initial-value: rgba(253, 230, 138, 0.38);
+  initial-value: rgba(249, 168, 212, 0.36);
 }
 @property --coat-rim-3 {
   syntax: "<color>";
   inherits: true;
-  initial-value: rgba(245, 184, 212, 0.42);
+  initial-value: rgba(253, 230, 138, 0.34);
 }
 @property --coat-rim-4 {
   syntax: "<color>";
   inherits: true;
-  initial-value: rgba(199, 210, 254, 0.48);
+  initial-value: rgba(153, 246, 228, 0.52);
 }
 @property --coat-ambient-1 {
   syntax: "<color>";
   inherits: true;
-  initial-value: rgba(251, 207, 232, 0.125);
+  initial-value: rgba(199, 210, 254, 0.115);
 }
 @property --coat-ambient-2 {
   syntax: "<color>";
   inherits: true;
-  initial-value: rgba(253, 230, 138, 0.085);
+  initial-value: rgba(153, 246, 228, 0.085);
 }
 @property --coat-ambient-3 {
   syntax: "<color>";
   inherits: true;
-  initial-value: rgba(245, 184, 212, 0.065);
+  initial-value: rgba(253, 230, 138, 0.05);
 }
 @property --coat-glow-soft {
   syntax: "<color>";
   inherits: true;
-  initial-value: rgba(251, 207, 232, 0.24);
+  initial-value: rgba(199, 210, 254, 0.24);
 }
 @property --coat-glow-sec {
   syntax: "<color>";
   inherits: true;
-  initial-value: rgba(253, 230, 138, 0.15);
+  initial-value: rgba(153, 246, 228, 0.14);
 }
 @property --coat-squircle-sheen-1 {
   syntax: "<color>";
   inherits: true;
-  initial-value: rgba(251, 207, 232, 0.2);
+  initial-value: rgba(216, 180, 254, 0.17);
 }
 @property --coat-squircle-sheen-2 {
   syntax: "<color>";
   inherits: true;
-  initial-value: rgba(253, 230, 138, 0.08);
+  initial-value: rgba(153, 246, 228, 0.06);
 }
 
 :root {
@@ -97,23 +97,23 @@
   --safe-left: env(safe-area-inset-left, 0px);
 
   --opal-angle: 135deg;
-  --coat-c1: #fbcfe8;
-  --coat-c2: #fde68a;
-  --coat-c3: #f5b8d4;
-  --coat-c4: #c7d2fe;
+  --coat-c1: #c7d2fe;
+  --coat-c2: #f9a8d4;
+  --coat-c3: #fde68a;
+  --coat-c4: #99f6e4;
   --coat-spark-mid: #fef3c7;
-  --coat-rim-1: rgba(251, 207, 232, 0.54);
-  --coat-rim-2: rgba(253, 230, 138, 0.38);
-  --coat-rim-3: rgba(245, 184, 212, 0.42);
-  --coat-rim-4: rgba(199, 210, 254, 0.48);
-  --coat-ambient-1: rgba(251, 207, 232, 0.125);
-  --coat-ambient-2: rgba(253, 230, 138, 0.085);
-  --coat-ambient-3: rgba(245, 184, 212, 0.065);
-  --coat-glow-soft: rgba(251, 207, 232, 0.24);
-  --coat-glow-sec: rgba(253, 230, 138, 0.15);
-  --coat-squircle-sheen-1: rgba(251, 207, 232, 0.2);
-  --coat-squircle-sheen-2: rgba(253, 230, 138, 0.08);
-  --coat-pearl-ring: rgba(251, 207, 232, 0.4);
+  --coat-rim-1: rgba(199, 210, 254, 0.54);
+  --coat-rim-2: rgba(249, 168, 212, 0.36);
+  --coat-rim-3: rgba(253, 230, 138, 0.34);
+  --coat-rim-4: rgba(153, 246, 228, 0.52);
+  --coat-ambient-1: rgba(199, 210, 254, 0.115);
+  --coat-ambient-2: rgba(153, 246, 228, 0.085);
+  --coat-ambient-3: rgba(253, 230, 138, 0.05);
+  --coat-glow-soft: rgba(199, 210, 254, 0.24);
+  --coat-glow-sec: rgba(153, 246, 228, 0.14);
+  --coat-squircle-sheen-1: rgba(216, 180, 254, 0.17);
+  --coat-squircle-sheen-2: rgba(153, 246, 228, 0.06);
+  --coat-pearl-ring: rgba(199, 210, 254, 0.38);
 
   --clear-bg: rgba(14, 16, 20, 0.3);
   --clear-bg-hover: rgba(14, 16, 20, 0.48);
@@ -163,66 +163,66 @@
 
   --spring: cubic-bezier(0.22, 1, 0.36, 1);
   --spring-snappy: cubic-bezier(0.34, 1.32, 0.64, 1);
+}
 
-  [data-coating="sakura"] {
-    --coat-c1: #fbcfe8;
-    --coat-c2: #fde68a;
-    --coat-c3: #f5b8d4;
-    --coat-c4: #c7d2fe;
-    --coat-spark-mid: #fef3c7;
-    --coat-rim-1: rgba(251, 207, 232, 0.54);
-    --coat-rim-2: rgba(253, 230, 138, 0.38);
-    --coat-rim-3: rgba(245, 184, 212, 0.42);
-    --coat-rim-4: rgba(199, 210, 254, 0.48);
-    --coat-ambient-1: rgba(251, 207, 232, 0.125);
-    --coat-ambient-2: rgba(253, 230, 138, 0.085);
-    --coat-ambient-3: rgba(245, 184, 212, 0.065);
-    --coat-glow-soft: rgba(251, 207, 232, 0.24);
-    --coat-glow-sec: rgba(253, 230, 138, 0.15);
-    --coat-squircle-sheen-1: rgba(251, 207, 232, 0.2);
-    --coat-squircle-sheen-2: rgba(253, 230, 138, 0.08);
-    --coat-pearl-ring: rgba(251, 207, 232, 0.4);
-  }
+[data-coating="sakura"] {
+  --coat-c1: #fbcfe8;
+  --coat-c2: #fde68a;
+  --coat-c3: #f5b8d4;
+  --coat-c4: #c7d2fe;
+  --coat-spark-mid: #fef3c7;
+  --coat-rim-1: rgba(251, 207, 232, 0.54);
+  --coat-rim-2: rgba(253, 230, 138, 0.38);
+  --coat-rim-3: rgba(245, 184, 212, 0.42);
+  --coat-rim-4: rgba(199, 210, 254, 0.48);
+  --coat-ambient-1: rgba(251, 207, 232, 0.125);
+  --coat-ambient-2: rgba(253, 230, 138, 0.085);
+  --coat-ambient-3: rgba(245, 184, 212, 0.065);
+  --coat-glow-soft: rgba(251, 207, 232, 0.24);
+  --coat-glow-sec: rgba(253, 230, 138, 0.15);
+  --coat-squircle-sheen-1: rgba(251, 207, 232, 0.2);
+  --coat-squircle-sheen-2: rgba(253, 230, 138, 0.08);
+  --coat-pearl-ring: rgba(251, 207, 232, 0.4);
+}
 
-  [data-coating="opal"] {
-    --coat-c1: #c7d2fe;
-    --coat-c2: #f9a8d4;
-    --coat-c3: #fde68a;
-    --coat-c4: #99f6e4;
-    --coat-spark-mid: #fef3c7;
-    --coat-rim-1: rgba(199, 210, 254, 0.54);
-    --coat-rim-2: rgba(249, 168, 212, 0.36);
-    --coat-rim-3: rgba(253, 230, 138, 0.34);
-    --coat-rim-4: rgba(153, 246, 228, 0.52);
-    --coat-ambient-1: rgba(199, 210, 254, 0.115);
-    --coat-ambient-2: rgba(153, 246, 228, 0.085);
-    --coat-ambient-3: rgba(253, 230, 138, 0.05);
-    --coat-glow-soft: rgba(199, 210, 254, 0.24);
-    --coat-glow-sec: rgba(153, 246, 228, 0.14);
-    --coat-squircle-sheen-1: rgba(216, 180, 254, 0.17);
-    --coat-squircle-sheen-2: rgba(153, 246, 228, 0.06);
-    --coat-pearl-ring: rgba(199, 210, 254, 0.38);
-  }
+[data-coating="opal"] {
+  --coat-c1: #c7d2fe;
+  --coat-c2: #f9a8d4;
+  --coat-c3: #fde68a;
+  --coat-c4: #99f6e4;
+  --coat-spark-mid: #fef3c7;
+  --coat-rim-1: rgba(199, 210, 254, 0.54);
+  --coat-rim-2: rgba(249, 168, 212, 0.36);
+  --coat-rim-3: rgba(253, 230, 138, 0.34);
+  --coat-rim-4: rgba(153, 246, 228, 0.52);
+  --coat-ambient-1: rgba(199, 210, 254, 0.115);
+  --coat-ambient-2: rgba(153, 246, 228, 0.085);
+  --coat-ambient-3: rgba(253, 230, 138, 0.05);
+  --coat-glow-soft: rgba(199, 210, 254, 0.24);
+  --coat-glow-sec: rgba(153, 246, 228, 0.14);
+  --coat-squircle-sheen-1: rgba(216, 180, 254, 0.17);
+  --coat-squircle-sheen-2: rgba(153, 246, 228, 0.06);
+  --coat-pearl-ring: rgba(199, 210, 254, 0.38);
+}
 
-  [data-coating="mint"] {
-    --coat-c1: #e2e8f0;
-    --coat-c2: #99f6e4;
-    --coat-c3: #bae6fd;
-    --coat-c4: #c7d2fe;
-    --coat-spark-mid: #ccfbf1;
-    --coat-rim-1: rgba(226, 232, 240, 0.54);
-    --coat-rim-2: rgba(153, 246, 228, 0.44);
-    --coat-rim-3: rgba(186, 230, 253, 0.4);
-    --coat-rim-4: rgba(199, 210, 254, 0.44);
-    --coat-ambient-1: rgba(153, 246, 228, 0.105);
-    --coat-ambient-2: rgba(186, 230, 253, 0.085);
-    --coat-ambient-3: rgba(226, 232, 240, 0.055);
-    --coat-glow-soft: rgba(153, 246, 228, 0.22);
-    --coat-glow-sec: rgba(186, 230, 253, 0.15);
-    --coat-squircle-sheen-1: rgba(153, 246, 228, 0.16);
-    --coat-squircle-sheen-2: rgba(186, 230, 253, 0.07);
-    --coat-pearl-ring: rgba(153, 246, 228, 0.36);
-  }
+[data-coating="mint"] {
+  --coat-c1: #e2e8f0;
+  --coat-c2: #99f6e4;
+  --coat-c3: #bae6fd;
+  --coat-c4: #c7d2fe;
+  --coat-spark-mid: #ccfbf1;
+  --coat-rim-1: rgba(226, 232, 240, 0.54);
+  --coat-rim-2: rgba(153, 246, 228, 0.44);
+  --coat-rim-3: rgba(186, 230, 253, 0.4);
+  --coat-rim-4: rgba(199, 210, 254, 0.44);
+  --coat-ambient-1: rgba(153, 246, 228, 0.105);
+  --coat-ambient-2: rgba(186, 230, 253, 0.085);
+  --coat-ambient-3: rgba(226, 232, 240, 0.055);
+  --coat-glow-soft: rgba(153, 246, 228, 0.22);
+  --coat-glow-sec: rgba(186, 230, 253, 0.15);
+  --coat-squircle-sheen-1: rgba(153, 246, 228, 0.16);
+  --coat-squircle-sheen-2: rgba(186, 230, 253, 0.07);
+  --coat-pearl-ring: rgba(153, 246, 228, 0.36);
 }
 
 * {

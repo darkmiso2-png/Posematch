@@ -37,24 +37,27 @@ export function getActiveUtterance() {
 }
 
 /**
- * Поиск русского голоса: приоритет локальному/сетевому `ru-RU`, затем любому `ru*`.
+ * Поиск голоса для выбранного языка (`"RU"` -> `ru-RU`/`ru*`, `"EN"` -> `en-US`/`en*`).
  * @param {SpeechSynthesis} synth
- * @returns {{ voices: SpeechSynthesisVoice[], ruVoice: SpeechSynthesisVoice | null }}
+ * @param {import("../core/types.js").UiLang} [voiceLang]
+ * @returns {{ voices: SpeechSynthesisVoice[], voice: SpeechSynthesisVoice | null }}
  */
-export function findRussianVoice(synth) {
+export function findVoiceForLang(synth, voiceLang = "RU") {
   const voices = typeof synth.getVoices === "function" ? synth.getVoices() : [];
-  const ruVoices = voices.filter((v) => {
+  const prefix = voiceLang === "EN" ? "en" : "ru";
+  const preferred = voiceLang === "EN" ? "en-us" : "ru-ru";
+  const matching = voices.filter((v) => {
     const lang = v.lang ? v.lang.trim().toLowerCase().replace("_", "-") : "";
-    return lang === "ru" || lang.startsWith("ru-");
+    return lang === prefix || lang.startsWith(`${prefix}-`);
   });
-  ruVoices.sort((a, b) => {
+  matching.sort((a, b) => {
     const aNorm = (a.lang || "").trim().toLowerCase().replace("_", "-");
     const bNorm = (b.lang || "").trim().toLowerCase().replace("_", "-");
-    const aScore = (aNorm === "ru-ru" ? 2 : 0) + (a.localService ? 1 : 0);
-    const bScore = (bNorm === "ru-ru" ? 2 : 0) + (b.localService ? 1 : 0);
+    const aScore = (aNorm === preferred ? 2 : 0) + (a.localService ? 1 : 0);
+    const bScore = (bNorm === preferred ? 2 : 0) + (b.localService ? 1 : 0);
     return bScore - aScore;
   });
-  return { voices, ruVoice: ruVoices[0] || null };
+  return { voices, voice: matching[0] || null };
 }
 
 /**
@@ -69,7 +72,7 @@ export function ensureVoicesChangedListener(synth) {
   synth.addEventListener(
     "voiceschanged",
     () => {
-      findRussianVoice(synth);
+      findVoiceForLang(synth, "RU");
     },
     { once: true }
   );
@@ -81,11 +84,19 @@ export function ensureVoicesChangedListener(synth) {
  * @param {SpeechSynthesis} synth
  * @param {string} text
  * @param {number} rate
- * @param {SpeechSynthesisVoice | null} ruVoice
+ * @param {SpeechSynthesisVoice | null} voice
  * @param {{ onSettled?: () => void, onFallback: () => void }} callbacks
+ * @param {string} [defaultLang]
  * @returns {void}
  */
-export function dispatchSpeechUtterance(synth, text, rate, ruVoice, callbacks) {
+export function dispatchSpeechUtterance(
+  synth,
+  text,
+  rate,
+  voice,
+  callbacks,
+  defaultLang = "ru-RU"
+) {
   const seq = ++speechSeq;
   clearSpeechWatchdog();
 
@@ -93,8 +104,8 @@ export function dispatchSpeechUtterance(synth, text, rate, ruVoice, callbacks) {
   utt.volume = 1;
   utt.rate = rate;
   utt.pitch = 1;
-  utt.lang = ruVoice?.lang || "ru-RU";
-  if (ruVoice) utt.voice = ruVoice;
+  utt.lang = voice?.lang || defaultLang;
+  if (voice) utt.voice = voice;
   activeUtterance = utt;
 
   utt.onstart = () => {

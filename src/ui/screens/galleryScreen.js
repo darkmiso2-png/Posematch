@@ -1,4 +1,4 @@
-import { resolveSelectedShot } from "../../core/galleryLogic.js";
+import { formatGalleryMetaDetails, resolveSelectedShot } from "../../core/galleryLogic.js";
 import {
   computeBestTakeShotIds,
   formatGalleryMetaTime,
@@ -198,7 +198,15 @@ export function createGalleryScreen(root, options = {}) {
     dom.counterEl.textContent = `${activeIdx + 1} / ${state.shots.length}`;
     dom.counterEl.hidden = false;
 
-    syncGalleryMetaRow(dom, nextView, formatGalleryMetaTime(currentShot.createdAt));
+    syncGalleryMetaRow(
+      dom,
+      nextView,
+      formatGalleryMetaDetails(
+        formatGalleryMetaTime(currentShot.createdAt),
+        currentShot,
+        state.settings
+      )
+    );
     syncStageView();
 
     renderGalleryFilmstrip(dom.strip, {

@@ -255,8 +255,9 @@ export function createEngineProfileRow(onSelect) {
 
 /**
  * Карточка «О приложении» — Pozy v1.2 («Здесь живёт Пози.») со сквирклом Pozy.
+ * @param {{ onTap?: () => void }} [opts]
  */
-export function createAboutPozyCard() {
+export function createAboutPozyCard(opts = {}) {
   let emotionIdx = 0;
 
   const card = document.createElement("button");
@@ -301,6 +302,7 @@ export function createAboutPozyCard() {
     emotionIdx = (emotionIdx + 1) % POZY_EXPRESSIONS.length;
     syncCard();
     squircle.pulse();
+    opts.onTap?.();
   });
 
   syncCard();

@@ -107,11 +107,13 @@ export function createCameraSeriesBar(options) {
   /**
    * @param {string} cls
    * @param {string} text
+   * @param {boolean} [ariaHidden]
    */
-  function makeSpan(cls, text) {
+  function makeSpan(cls, text, ariaHidden = false) {
     const el = document.createElement("span");
     el.className = cls;
     el.textContent = text;
+    if (ariaHidden) el.setAttribute("aria-hidden", "true");
     return el;
   }
 
@@ -161,9 +163,9 @@ export function createCameraSeriesBar(options) {
       btn.setAttribute("aria-label", `Поза 1 из ${len}. Следующая поза`);
       btn.append(
         makeSpan("queue-pill-count tabnum", `1 / ${len}`),
-        makeSpan("queue-pill-sep", "·"),
+        makeSpan("queue-pill-sep", "·", true),
         makeSpan("queue-pill-next", "Дальше"),
-        makeSpan("queue-pill-arrow", "›")
+        makeSpan("queue-pill-arrow", "›", true)
       );
       btn.addEventListener("click", () => {
         stepQueue(1);
@@ -178,7 +180,7 @@ export function createCameraSeriesBar(options) {
       btn.className = "cam-queue-pill cam-queue-pill--single clear-glass";
       btn.setAttribute("aria-label", `Поза ${len} из ${len}. Вернуться к предыдущей`);
       btn.append(
-        makeSpan("queue-pill-arrow", "‹"),
+        makeSpan("queue-pill-arrow", "‹", true),
         makeSpan("queue-pill-count tabnum", `${len} / ${len}`)
       );
       btn.addEventListener("click", () => {

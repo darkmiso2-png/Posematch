@@ -316,7 +316,9 @@ describe("cameraFrameProcessor + AI-25 Photobomber Gate integration", () => {
       true,
       expect.any(Number),
       expect.any(Number),
-      "photobomber_wait"
+      "photobomber_wait",
+      false,
+      "RU"
     );
 
     // Прохожий уходит -> автозатвор срабатывает

@@ -166,11 +166,11 @@
   background: #fff;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.25s ease;
+  transition: opacity 160ms ease-out;
   z-index: 8;
 }
 .shutter-flash.flash {
-  opacity: 0.75;
+  opacity: 0.55;
   transition: none;
 }
 

@@ -35,6 +35,12 @@
     transform 0.28s var(--spring),
     opacity 0.22s ease;
 }
+.gal-stage-media {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
 .gal-stage.is-swiping .gal-stage-inner {
   transition: none;
 }

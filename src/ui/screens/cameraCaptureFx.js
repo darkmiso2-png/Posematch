@@ -9,9 +9,20 @@ import { createUiIcon } from "../uiIcons.js";
 const SHUTTER_RING_RADIUS = 33;
 const MAX_ACTIVE_FLIGHTS = 3;
 const FLY_DURATION_MS = 430;
+const FLY_IMAGE_READY_TIMEOUT_MS = 220;
 const LANDING_MS = 335;
 const POP_DURATION_MS = 440;
 const TAP_MAX_DIST = 8;
+const CONTROL_CLASSES = [
+  "cam-top",
+  "cam-bottom",
+  "morph-dock-wrap",
+  "cam-queue-pill-wrap",
+  "cam-denied-overlay",
+  "cam-nopose-stage",
+  "cam-nopose-card",
+  "countdown-overlay"
+];
 
 /** @param {any} node */
 function removeDomNode(node) {
@@ -36,19 +47,7 @@ function isControlTarget(target) {
     if (tag === "BUTTON" || tag === "INPUT" || tag === "SELECT" || tag === "A") return true;
     const role = typeof cur.getAttribute === "function" ? cur.getAttribute("role") : null;
     if (role === "button" || role === "slider" || role === "radio" || role === "tab") return true;
-    const cls = cur.classList;
-    if (
-      cls?.contains?.("cam-top") ||
-      cls?.contains?.("cam-bottom") ||
-      cls?.contains?.("morph-dock-wrap") ||
-      cls?.contains?.("cam-queue-pill-wrap") ||
-      cls?.contains?.("cam-denied-overlay") ||
-      cls?.contains?.("cam-nopose-stage") ||
-      cls?.contains?.("cam-nopose-card") ||
-      cls?.contains?.("countdown-overlay")
-    ) {
-      return true;
-    }
+    if (CONTROL_CLASSES.some((c) => cur.classList?.contains?.(c))) return true;
     cur = cur.parentElement || null;
   }
   return false;
@@ -81,6 +80,7 @@ export function createCameraCaptureFx(options) {
 
   let focusMode = false;
   let flightSeq = 0;
+  let flyGen = 0;
   let renderedThumbKey = "";
   /** @type {Set<ReturnType<typeof setTimeout>>} */
   const flyTimers = new Set();
@@ -88,6 +88,10 @@ export function createCameraCaptureFx(options) {
   const activeFlyNodes = [];
   /** @type {ReturnType<typeof setTimeout> | null} */
   let catchTimer = null;
+  /** @type {ReturnType<typeof setTimeout> | null} */
+  let popClearTimer = null;
+  /** @type {{ sx: number, sy: number, dx: number, dy: number } | null} */
+  let tapStart = null;
   /**
    * Управляет дугой удержания 0.8s вокруг затвора.
    * Активна строго в `auto`/`burst` при состоянии `locked`.
@@ -142,15 +146,12 @@ export function createCameraCaptureFx(options) {
     img.alt = "";
     img.setAttribute("aria-hidden", "true");
 
-    const badge = document.createElement("span");
-    badge.className = "thumb-count-badge tabnum";
-    badge.textContent = String(count);
-
-    btnGallery.replaceChildren(img, badge);
+    btnGallery.replaceChildren(img);
     btnGallery.setAttribute("aria-label", `Открыть галерею (${count})`);
   }
 
   function clearActiveFlights() {
+    flyGen += 1;
     for (const id of flyTimers) clearTimeout(id);
     flyTimers.clear();
     while (activeFlyNodes.length > 0) {
@@ -167,21 +168,47 @@ export function createCameraCaptureFx(options) {
     btnGallery.classList.remove("is-shot-pop-a", "is-shot-pop-b");
   }
 
-  /** @type {ReturnType<typeof setTimeout> | null} */
+  /** @param {HTMLImageElement} img @param {string} src @param {number} gen @param {() => void} onReady */
+  function whenFlyImageReady(img, src, gen, onReady) {
+    const hasDecode = typeof img.decode === "function";
+    const hasComplete = typeof img.complete === "boolean";
+    if (!hasDecode && !hasComplete) {
+      img.src = src;
+      onReady();
+      return;
+    }
+    let settled = false;
+    const done = () => {
+      if (settled || gen !== flyGen) return;
+      settled = true;
+      clearTimeout(fallbackId);
+      flyTimers.delete(fallbackId);
+      onReady();
+    };
+    const fallbackId = setTimeout(done, FLY_IMAGE_READY_TIMEOUT_MS);
+    flyTimers.add(fallbackId);
+    img.addEventListener?.("error", done, { once: true });
+    if (!hasDecode) img.addEventListener?.("load", done, { once: true });
+    img.src = src;
+    if (hasDecode) {
+      try {
+        Promise.resolve(img.decode()).then(done, done);
+      } catch {
+        done();
+      }
+    } else if (img.complete && img.naturalWidth > 0) {
+      done();
+    }
+  }
+
   /**
-   * Запускает анимацию полёта снимка в миниатюру Галереи и прыжок миниатюры.
+   * Запускает анимацию полёта снимка в миниатюру Галереи после готовности кадра.
    * @param {import("../../core/types.js").CapturedShot | null} [shot]
    * @param {import("../../core/types.js").CapturedShot[]} [shots]
    */
   function triggerShotFlight(shot = null, shots = getState().shots) {
     syncGalleryThumb(shots);
-    flightSeq += 1;
-    const parity = flightSeq % 2 === 1;
-
-    while (activeFlyNodes.length >= MAX_ACTIVE_FLIGHTS) {
-      removeDomNode(activeFlyNodes.shift());
-    }
-
+    const gen = flyGen;
     const sRect = safeRect(viewportBox);
     const tRect = safeRect(btnGallery);
     const stageW = sRect && sRect.width > 0 ? sRect.width : 390;
@@ -194,50 +221,57 @@ export function createCameraCaptureFx(options) {
       sRect && tRect && sRect.height > 0 && tRect.height > 0
         ? tRect.top - sRect.top + tRect.height * 0.5
         : stageH - 68;
-
-    const startX = stageW * 0.5;
-    const startY = stageH * 0.43;
-
     const flyEl = document.createElement("div");
     flyEl.className = "cam-fly-shot";
     flyEl.setAttribute("aria-hidden", "true");
     flyEl.style.left = `${endX.toFixed(1)}px`;
     flyEl.style.top = `${endY.toFixed(1)}px`;
-    flyEl.style.setProperty("--fly-dx", `${(startX - endX).toFixed(1)}px`);
-    flyEl.style.setProperty("--fly-dy", `${(startY - endY).toFixed(1)}px`);
+    flyEl.style.setProperty("--fly-dx", `${(stageW * 0.5 - endX).toFixed(1)}px`);
+    flyEl.style.setProperty("--fly-dy", `${(stageH * 0.43 - endY).toFixed(1)}px`);
+
+    const launchFly = () => {
+      if (gen !== flyGen) return;
+      flightSeq += 1;
+      const parity = flightSeq % 2 === 1;
+      while (activeFlyNodes.length >= MAX_ACTIVE_FLIGHTS) {
+        removeDomNode(activeFlyNodes.shift());
+      }
+      viewportBox.appendChild(flyEl);
+      activeFlyNodes.push(flyEl);
+
+      const removeTimer = setTimeout(() => {
+        flyTimers.delete(removeTimer);
+        const idx = activeFlyNodes.indexOf(flyEl);
+        if (idx >= 0) activeFlyNodes.splice(idx, 1);
+        removeDomNode(flyEl);
+      }, FLY_DURATION_MS);
+      flyTimers.add(removeTimer);
+
+      if (catchTimer !== null) clearTimeout(catchTimer);
+      if (popClearTimer !== null) clearTimeout(popClearTimer);
+      catchTimer = setTimeout(() => {
+        catchTimer = null;
+        AudioFX.photoLandDroplet(false);
+        Haptics.tick();
+        btnGallery.classList.remove("is-shot-pop-a", "is-shot-pop-b");
+        btnGallery.classList.add(parity ? "is-shot-pop-a" : "is-shot-pop-b");
+        popClearTimer = setTimeout(() => {
+          popClearTimer = null;
+          btnGallery.classList.remove("is-shot-pop-a", "is-shot-pop-b");
+        }, POP_DURATION_MS);
+      }, LANDING_MS);
+    };
 
     const previewSrc = shot ? getShotImageSrc(shot) : "";
-    if (previewSrc) {
-      const img = document.createElement("img");
-      img.src = previewSrc;
-      img.alt = "";
-      flyEl.appendChild(img);
+    if (!previewSrc) {
+      launchFly();
+      return;
     }
-
-    viewportBox.appendChild(flyEl);
-    activeFlyNodes.push(flyEl);
-
-    const removeTimer = setTimeout(() => {
-      flyTimers.delete(removeTimer);
-      const idx = activeFlyNodes.indexOf(flyEl);
-      if (idx >= 0) activeFlyNodes.splice(idx, 1);
-      removeDomNode(flyEl);
-    }, FLY_DURATION_MS);
-    flyTimers.add(removeTimer);
-
-    if (catchTimer !== null) clearTimeout(catchTimer);
-    if (popClearTimer !== null) clearTimeout(popClearTimer);
-    catchTimer = setTimeout(() => {
-      catchTimer = null;
-      AudioFX.photoLandDroplet(false);
-      Haptics.tick();
-      btnGallery.classList.remove("is-shot-pop-a", "is-shot-pop-b");
-      btnGallery.classList.add(parity ? "is-shot-pop-a" : "is-shot-pop-b");
-      popClearTimer = setTimeout(() => {
-        popClearTimer = null;
-        btnGallery.classList.remove("is-shot-pop-a", "is-shot-pop-b");
-      }, POP_DURATION_MS);
-    }, LANDING_MS);
+    const img = document.createElement("img");
+    img.alt = "";
+    img.decoding = "async";
+    flyEl.appendChild(img);
+    whenFlyImageReady(img, previewSrc, gen, launchFly);
   }
 
   /** @param {PointerEvent} e */
@@ -312,7 +346,3 @@ export function createCameraCaptureFx(options) {
     }
   };
 }
-
-let popClearTimer = null;
-/** @type {{ sx: number, sy: number, dx: number, dy: number } | null} */
-let tapStart = null;

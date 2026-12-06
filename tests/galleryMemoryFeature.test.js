@@ -188,7 +188,7 @@ describe("galleryScreen rendering and downloading from Blob / ObjectURL", () => 
 
     expect(createSpy).toHaveBeenCalledWith(shot.imageBlob);
     expect(createdLinks[0].href).toBe("blob:isolated-download");
-    expect(createdLinks[0].download).toMatch(/^posematch-.*-90pct-\d+\.jpg$/);
+    expect(createdLinks[0].download).toMatch(/^pozy-.*-90pct-\d+\.jpg$/);
     expect(createdLinks[0].click).toHaveBeenCalledTimes(1);
     expect(revokeSpy).not.toHaveBeenCalledWith(shot.imageUrl);
     screen.cleanup();

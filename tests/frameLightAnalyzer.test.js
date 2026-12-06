@@ -325,7 +325,9 @@ describe("frameLightSamplerService & cameraFrameProcessor integration", () => {
       true,
       1500,
       expect.any(Number),
-      "light_too_dark"
+      "light_too_dark",
+      false,
+      "RU"
     );
 
     detectSpy.mockReturnValue([]);

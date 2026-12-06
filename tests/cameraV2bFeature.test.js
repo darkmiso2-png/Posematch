@@ -185,7 +185,7 @@ describe("Camera v2b: series 1/N + swipe, 0.8s hold arc, flight + thumb hop, foc
     }
 
     expect(viewport.querySelectorAll(".cam-fly-shot").length).toBe(3);
-    expect(btnGallery.querySelector(".thumb-count-badge")?.textContent).toBe("3");
+    expect(btnGallery.querySelector(".thumb-count-badge")).toBeNull();
 
     // На 335мс от последнего кадра запускается прыжок миниатюры
     vi.advanceTimersByTime(340);

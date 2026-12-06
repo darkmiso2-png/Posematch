@@ -138,7 +138,7 @@ export function renderGalleryStageMedia(container, params) {
       })
     );
     const refTag = document.createElement("span");
-    refTag.className = "gal-split-tag clear-glass";
+    refTag.className = "gal-split-tag gal-split-tag--ref clear-glass";
     refTag.textContent = "Эталон";
     refPane.append(refMedia, refTag);
 
@@ -157,7 +157,7 @@ export function renderGalleryStageMedia(container, params) {
       shotPane.appendChild(skel);
     }
     const shotTag = document.createElement("span");
-    shotTag.className = "gal-split-tag clear-glass";
+    shotTag.className = `gal-split-tag gal-split-tag--shot${view.isUnrecognized ? " gal-split-tag--unrecognized" : ""} clear-glass`;
     shotTag.textContent = view.isUnrecognized ? "Нет позы" : "Твой кадр";
     shotPane.appendChild(shotTag);
 

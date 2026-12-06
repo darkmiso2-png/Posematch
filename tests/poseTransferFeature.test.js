@@ -85,7 +85,7 @@ describe("settingsLogic (AppSettings contract)", () => {
       hintLang: "FR",
       autoThreshold: 120
     });
-    expect(res.coating).toBe("sakura");
+    expect(res.coating).toBe("opal");
     expect(res.soundProfile).toBe("kalimba");
     expect(res.shutterSoundId).toBe("crystal");
     expect(res.aspectRatio).toBe("4:3");

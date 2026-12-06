@@ -73,7 +73,7 @@ describe("galleryLogic filename sanitization and download naming", () => {
   it("builds safe JPG filename with clamped score and timestamp", () => {
     const shot = makeShot("s1", { score: 104.6, createdAt: 1712345678901 });
     expect(buildShotDownloadFilename(shot, "Динамичный шаг!")).toBe(
-      "posematch-dinamichnyy-shag-100pct-1712345678901.jpg"
+      "pozy-dinamichnyy-shag-100pct-1712345678901.jpg"
     );
 
     const invalidShot = makeShot("s2", {
@@ -82,7 +82,7 @@ describe("galleryLogic filename sanitization and download naming", () => {
       createdAt: 0
     });
     const name = buildShotDownloadFilename(invalidShot, "");
-    expect(name).toMatch(/^posematch-pose-0pct-\d+\.jpg$/);
+    expect(name).toMatch(/^pozy-pose-0pct-\d+\.jpg$/);
   });
 });
 

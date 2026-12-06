@@ -109,6 +109,7 @@ export const PRECACHE_URLS = [
   "./src/core/videoPreRotateLogic.js",
   "./src/core/visibilityMasking.js",
   "./src/core/voiceHintsCatalog.js",
+  "./src/core/voiceHintsEn.js",
   "./src/services/cameraFlashService.js",
   "./src/services/faceLandmarkerService.js",
   "./src/services/frameLightSamplerService.js",
@@ -140,7 +141,8 @@ export const PRECACHE_URLS = [
   "./src/ui/screens/ideasShelfBuilder.js",
   "./src/ui/screens/posesCardFx.js",
   "./src/ui/screens/posesMyPacksShelf.js",
-  "./src/ui/screens/posesSeriesDock.js"
+  "./src/ui/screens/posesSeriesDock.js",
+  "./src/ui/screens/settingsDataHelpers.js"
 ];
 
 /**

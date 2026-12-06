@@ -159,23 +159,6 @@
   object-fit: cover;
   pointer-events: none;
 }
-.thumb-count-badge {
-  position: absolute;
-  right: 3px;
-  bottom: 3px;
-  min-width: 16px;
-  height: 16px;
-  padding: 0 4px;
-  border-radius: var(--r-full);
-  background: rgba(14, 16, 20, 0.78);
-  border: 1px solid rgba(255, 255, 255, 0.24);
-  color: #ffffff;
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 14px;
-  text-align: center;
-  pointer-events: none;
-}
 .thumb-btn.is-shot-pop-a {
   animation: thumbMagnetPopA 440ms var(--spring) both;
 }
