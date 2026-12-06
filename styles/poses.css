@@ -1,7 +1,7 @@
 /* Poses Catalog Screen (0.3b) — Header, Filters & Empty States */
 #screen-hub {
-  padding-bottom: calc(108px + var(--safe-bottom));
-  scroll-padding-bottom: calc(108px + var(--safe-bottom));
+  padding-bottom: calc(138px + var(--safe-bottom));
+  scroll-padding-bottom: calc(138px + var(--safe-bottom));
 }
 .poses-scroll-body {
   display: flex;
@@ -9,7 +9,7 @@
   flex: 1;
 }
 .poses-scroll-body.is-series-mode {
-  padding-bottom: calc(136px + var(--safe-bottom));
+  padding-bottom: calc(168px + var(--safe-bottom));
 }
 .poses-scroll-body.is-empty-mine {
   min-height: 100%;

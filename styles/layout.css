@@ -20,9 +20,9 @@
   position: relative;
   z-index: 2;
   overflow-y: auto;
-  padding: calc(14px + var(--safe-top)) max(14px, var(--safe-right)) calc(98px + var(--safe-bottom))
-    max(14px, var(--safe-left));
-  scroll-padding-bottom: calc(98px + var(--safe-bottom));
+  padding: calc(14px + var(--safe-top)) max(14px, var(--safe-right))
+    calc(132px + var(--safe-bottom)) max(14px, var(--safe-left));
+  scroll-padding-bottom: calc(132px + var(--safe-bottom));
   gap: 12px;
 }
 
