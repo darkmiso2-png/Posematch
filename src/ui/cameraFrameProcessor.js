@@ -1,22 +1,13 @@
 import { createCameraFramePipeline } from "../core/cameraFramePipeline.js";
 import { AUTO_SHUTTER_HOLD_MS, VOICE_COOLDOWN_MS } from "../core/constants.js";
-import {
-  INVALID_FACE_RESULT,
-  createFaceExpressionAnalyzer,
-  resolveFaceFrameHint
-} from "../core/faceExpressionAnalyzer.js";
-import { resolveEffectiveFrameHint } from "../core/frameLightAnalyzer.js";
-import { createPhotobomberGate } from "../core/photobomberGateLogic.js";
 import { createSmoothingState } from "../core/poseAlignment.js";
 import { unrotateVideoPoses } from "../core/videoPreRotateLogic.js";
 import { AudioFX } from "../services/audioFx.js";
 import { speakRussianHint } from "../services/audioVoiceService.js";
-import { createFaceLandmarkerService } from "../services/faceLandmarkerService.js";
-import { createFrameLightSamplerService } from "../services/frameLightSamplerService.js";
 import { detectPosesOnVideo, getWorldLandmarksForPose } from "../services/mediapipeService.js";
-import { createShutterQualityGateService } from "../services/shutterQualityGateService.js";
 import { createVideoPreRotateService } from "../services/videoPreRotateService.js";
 import { getState } from "../state/store.js";
+import { createCameraFrameGates } from "./cameraFrameGates.js";
 import { createCameraShotCapture } from "./cameraShotCapture.js";
 import { drawStageOverlay } from "./overlayRenderer.js";
 
@@ -32,18 +23,14 @@ import { drawStageOverlay } from "./overlayRenderer.js";
  *   faceLandmarkerService?: import("../core/engineTypes.js").FaceLandmarkerService,
  *   faceExpressionOptions?: import("../core/engineTypes.js").FaceExpressionOptions,
  *   photobomberGateOptions?: import("../core/engineTypes.js").PhotobomberGateOptions,
- *   shutterQualityGateService?: ReturnType<typeof createShutterQualityGateService>
+ *   shutterQualityGateService?: ReturnType<typeof import("../services/shutterQualityGateService.js").createShutterQualityGateService>
  * }} [options]
  */
 export function createCameraFrameProcessor(cameraView, options = {}) {
   const smoothing = createSmoothingState();
   const pipeline = createCameraFramePipeline();
-  const photobomberGate = createPhotobomberGate(options.photobomberGateOptions);
-  const qualityGate = options.shutterQualityGateService || createShutterQualityGateService();
   const preRotator = options.preRotateService || createVideoPreRotateService();
-  const lightSampler = options.lightSamplerService || createFrameLightSamplerService();
-  const faceLandmarker = options.faceLandmarkerService || createFaceLandmarkerService();
-  const faceAnalyzer = createFaceExpressionAnalyzer(options.faceExpressionOptions);
+  const gates = createCameraFrameGates(options);
   /** @type {HTMLVideoElement | HTMLCanvasElement | null} */
   let lastPreparedSource = null;
   /** @type {import("../core/types.js").JointPoint[][]} */
@@ -76,13 +63,8 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
     lastPreparedSource = null;
     lastVideoTime = -1;
     pipeline.resetDetection(resetLock);
-    photobomberGate.reset();
-    qualityGate.reset();
-    faceAnalyzer.reset();
-    if (resetLock) {
-      preRotator.reset();
-      lightSampler.reset();
-    }
+    gates.clearDetection(resetLock);
+    if (resetLock) preRotator.reset();
     AudioFX.resetProximityGate();
     clearOverlay();
   }
@@ -96,12 +78,8 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
     lastScore = 0;
     smoothing.initialized = false;
     pipeline.resetAll();
-    photobomberGate.reset();
-    qualityGate.dispose();
-    faceAnalyzer.reset();
-    faceLandmarker.dispose();
+    gates.resetForSession();
     preRotator.dispose();
-    lightSampler.dispose();
     AudioFX.resetProximityGate();
   }
 
@@ -177,8 +155,7 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
 
     // Свободная съёмка (поза не выбрана): без контура, без «Встань в кадр», без парктроника и голоса
     if (decision.mode === "free" || !ref) {
-      qualityGate.reset();
-      faceAnalyzer.resetHysteresis();
+      gates.resetForFree();
       AudioFX.resetProximityGate();
       clearOverlay();
       cameraView.updateHud(0, "", 0, "free");
@@ -210,60 +187,27 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
     );
 
     if (decision.mode === "waiting") {
-      photobomberGate.reset();
-      qualityGate.reset();
-      faceAnalyzer.resetHysteresis();
+      gates.resetForWaiting();
       AudioFX.resetProximityGate();
       cameraView.updateHud(0, decision.hint, 0, "waiting");
       return;
     }
 
-    const isBlockedByState =
-      st.runtime.isRecordingPose ||
-      isTimerRunning ||
-      (decision.cooldownMs > 0 && !decision.shouldShoot);
-    const gateCtx = {
-      score: decision.score,
-      threshold: st.settings.threshold,
-      autoEnabled: st.settings.captureMode !== "manual",
-      isBlockedByState,
-      dtMs
-    };
-    const gate = photobomberGate.evaluate({
-      ...gateCtx,
-      candidates: lastCandidates,
-      primaryLandmarks: userLandmarks
-    });
-    const faceBlocked = gate.blocked || isBlockedByState;
-    /** @type {import("../core/engineTypes.js").FaceBlendshapesInput | null | undefined} */
-    let faceBlendshapes;
-    let faceResult = INVALID_FACE_RESULT;
-    if (decision.score < faceAnalyzer.getReadyScoreThreshold() || faceBlocked) {
-      faceAnalyzer.resetHysteresis();
-      faceBlendshapes = null;
-    } else if (faceAnalyzer.shouldRunInference({ score: decision.score, now, isBlocked: false })) {
-      const detectedFace = faceLandmarker.detectForVideo(lastPreparedSource || v, lastTimestamp);
-      faceAnalyzer.markInferenceRun(now);
-      faceBlendshapes = detectedFace.blendshapes;
-      const rFace = /** @type {import("../core/engineTypes.js").PoseReferenceWithFace} */ (ref);
-      faceResult = faceAnalyzer.analyze({
-        blendshapes: detectedFace.blendshapes,
-        refBlendshapes: rFace.faceBlendshapes ?? null,
-        refMood: rFace.expressionMood ?? null,
-        now
-      });
-    } else {
-      faceResult = faceAnalyzer.getLastResult();
-    }
-    const qGate = qualityGate.evaluate({
-      ...gateCtx,
+    const { gate, qGate, gateBlocked, faceResult } = gates.evaluateGates({
+      decision,
+      ref,
       video: v,
+      preparedSource: lastPreparedSource,
+      candidates: lastCandidates,
       userLandmarks,
-      blendshapes: faceBlendshapes,
-      isBlockedByState: faceBlocked,
-      now
+      threshold: st.settings.threshold,
+      captureMode: st.settings.captureMode,
+      isRecordingPose: st.runtime.isRecordingPose,
+      isTimerRunning,
+      dtMs,
+      now,
+      lastTimestamp
     });
-    const gateBlocked = gate.blocked || qGate.blocked;
     if (gateBlocked && decision.shouldShoot) {
       st.runtime.holdMs = AUTO_SHUTTER_HOLD_MS;
       st.runtime.shutterCooldownMs = Math.max(0, prevCooldownMs - Math.min(100, Math.max(0, dtMs)));
@@ -274,31 +218,18 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
       else void shotCapture.takeShot(decision.score, mirrorCamera, false);
     }
 
-    const lightSample = lightSampler.sample(v, userLandmarks, now);
-    const cd = st.runtime.shutterCooldownMs;
-    const activeGate = gate.blocked ? gate : qGate.blocked && qGate.hintId ? qGate : null;
-    const resolvedHint = activeGate
-      ? {
-          hint: activeGate.hint,
-          hintId: activeGate.hintId || "",
-          isLightHint: false,
-          isFaceHint: false
-        }
-      : resolveFaceFrameHint(
-          resolveEffectiveFrameHint(
-            {
-              hint: decision.hint,
-              hintId: decision.hintId,
-              trackingState: decision.trackingState,
-              cooldownMs: cd
-            },
-            lightSample.analysis
-          ),
-          faceResult,
-          decision.score,
-          decision.trackingState,
-          cd
-        );
+    const { resolvedHint, shouldSpeakHint } = gates.resolveHintAndSpeech({
+      decision,
+      gate,
+      qGate,
+      faceResult,
+      video: v,
+      userLandmarks,
+      now,
+      cooldownMs: st.runtime.shutterCooldownMs,
+      isRecordingPose: st.runtime.isRecordingPose,
+      isTimerRunning
+    });
 
     cameraView.updateHud(
       decision.score,
@@ -307,13 +238,6 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
       decision.trackingState
     );
     AudioFX.proximityPing(decision.score, st.settings.threshold, st.settings.parktronic, false);
-    const shouldSpeakHint =
-      (decision.shouldSpeak ||
-        Boolean(activeGate) ||
-        ((resolvedHint.isLightHint || resolvedHint.isFaceHint) &&
-          !st.runtime.isRecordingPose &&
-          !isTimerRunning)) &&
-      cd <= 0;
     const voiceRes = shouldSpeakHint
       ? speakRussianHint(
           resolvedHint.hint,
@@ -338,11 +262,8 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
     getLastScore: () => lastScore,
     dispose: () => {
       lastPreparedSource = null;
-      qualityGate.dispose();
-      faceAnalyzer.reset();
-      faceLandmarker.dispose();
+      gates.dispose();
       preRotator.dispose();
-      lightSampler.dispose();
     }
   };
 }

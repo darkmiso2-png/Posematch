@@ -14,21 +14,21 @@
  */
 export function scheduleShutterAt(engine, ctx, type, now) {
   if (type === "crystal") {
-    engine.playHighPassedBurst(ctx, now, 0.018, 3200, 1.4, 1500, 0.56);
-    engine.playHighPassedBurst(ctx, now + 0.04, 0.024, 4200, 1.3, 1700, 0.54);
-    engine.playTone(ctx, now + 0.003, 1760, 0.095, 0.075, "sine", null, 0.002);
-    engine.playTone(ctx, now + 0.012, 2637, 0.095, 0.06, "sine", null, 0.002);
+    engine.playHighPassedBurst(ctx, now, 0.018, 3200, 1.4, 1500, 0.38);
+    engine.playHighPassedBurst(ctx, now + 0.04, 0.022, 4200, 1.3, 1700, 0.36);
+    engine.playTone(ctx, now + 0.003, 1760, 0.095, 0.14, "sine", null, 0.002);
+    engine.playTone(ctx, now + 0.012, 2637, 0.095, 0.11, "sine", null, 0.002);
   } else if (type === "leica") {
-    engine.playHighPassedBurst(ctx, now, 0.009, 4100, 2.6, 2400, 0.44);
-    engine.playTone(ctx, now + 0.0005, 4800, 0.018, 0.115, "sine", null, 0.0006);
-    engine.playHighPassedBurst(ctx, now + 0.028, 0.012, 3300, 2.4, 2100, 0.48);
-    engine.playTone(ctx, now + 0.0285, 3950, 0.012, 0.048, "sine", null, 0.0006);
+    engine.playHighPassedBurst(ctx, now, 0.009, 3900, 2.8, 2200, 0.48);
+    engine.playTone(ctx, now + 0.0005, 1420, 0.014, 0.13, "triangle", null, 0.0006);
+    engine.playHighPassedBurst(ctx, now + 0.03, 0.014, 1650, 2.4, 900, 0.52);
+    engine.playTone(ctx, now + 0.0305, 980, 0.016, 0.11, "triangle", null, 0.0006);
   } else if (type === "silk") {
-    engine.playHighPassedBurst(ctx, now, 0.015, 2600, 1.5, 650, 0.28);
-    engine.playHighPassedBurst(ctx, now + 0.014, 0.048, 3800, 0.9, 900, 0.2);
+    engine.playHighPassedBurst(ctx, now, 0.018, 1650, 1.2, 420, 0.26);
+    engine.playHighPassedBurst(ctx, now + 0.016, 0.062, 2400, 0.85, 520, 0.2);
   } else if (type === "drop") {
-    engine.playHighPassedBurst(ctx, now, 0.012, 3600, 1.8, 1600, 0.34);
-    engine.playTone(ctx, now + 0.006, 1318.5, 0.11, 0.092, "sine", 2637.0, 0.003);
+    engine.playHighPassedBurst(ctx, now, 0.01, 3600, 1.8, 1800, 0.18);
+    engine.playTone(ctx, now + 0.005, 1318.5, 0.11, 0.16, "sine", 2637.0, 0.003);
   }
 }
 
@@ -138,16 +138,14 @@ export function playXraySuedePulse(engine, ctx, profile) {
 export function playDetentPulse(engine, ctx, profile, norm01, direction) {
   const now = engine.now(ctx);
   if (profile === "studio") {
-    const bodyFreq = 760 + norm01 * 540 + (direction >= 0 ? 30 : -30);
-    engine.playHighPassedBurst(ctx, now, 0.026, 1850 + norm01 * 950, 1.5, 900, 0.46);
-    engine.playTone(ctx, now, bodyFreq, 0.062, 0.16, "sine", bodyFreq * 0.94, 0.0012);
-    engine.playTone(ctx, now, bodyFreq * 2.1, 0.024, 0.06, "triangle", null, 0.001);
+    const bodyFreq = 920 + norm01 * 480 + (direction >= 0 ? 25 : -25);
+    engine.playHighPassedBurst(ctx, now, 0.011, 2200 + norm01 * 900, 2.2, 1200, 0.24);
+    engine.playTone(ctx, now, bodyFreq, 0.018, 0.075, "triangle", null, 0.001);
   } else {
-    const baseFreq = 523.25 * Math.pow(2, norm01);
-    const startFreq = baseFreq * (direction >= 0 ? 0.96 : 1.04);
-    engine.playHighPassedBurst(ctx, now, 0.02, 2000 + norm01 * 800, 1.5, 900, 0.24);
-    engine.playTone(ctx, now, startFreq, 0.095, 0.165, "sine", baseFreq, 0.002);
-    engine.playTone(ctx, now, baseFreq * 2, 0.036, 0.045, "triangle", null, 0.0015);
+    const baseFreq = 587.33 * Math.pow(2, norm01 * 0.75);
+    engine.playHighPassedBurst(ctx, now, 0.01, 2100 + norm01 * 700, 1.8, 1100, 0.14);
+    engine.playTone(ctx, now, baseFreq, 0.032, 0.085, "sine", null, 0.0015);
+    engine.playTone(ctx, now, baseFreq * 2, 0.016, 0.022, "triangle", null, 0.001);
   }
 }
 
@@ -178,8 +176,6 @@ export function playTogglePulse(engine, ctx, profile, isOn) {
   }
 }
 
-const PREVIEW_PENTA = [523.25, 587.33, 659.25, 783.99];
-
 /**
  * Прослушивание профиля звука ('kalimba' | 'studio') при переключении в Настройках.
  * @param {typeof import("./audioFx.js").AudioFX} audioFx
@@ -197,22 +193,17 @@ export function previewSoundProfile(audioFx, profile) {
 }
 
 /**
- * Прослушивание связки «Профиль -> Совпадение -> Выбранный затвор» (~1.8с).
+ * Прослушивание выбранного звука затвора по кнопке «▶ Пример» (без мелодии парктроника и «Поймали»).
  * @param {typeof import("./audioFx.js").AudioFX} audioFx
  * @param {ShutterSoundId} [overrideShutter]
- * @param {SoundProfile} [overrideProfile]
+ * @param {SoundProfile} [_overrideProfile]
  * @returns {void}
  */
-export function previewShutterCombo(audioFx, overrideShutter, overrideProfile) {
+export function previewShutterCombo(audioFx, overrideShutter, _overrideProfile) {
   if (!audioFx.audioFxEnabled) return;
   audioFx.engine.withContext(true, (ctx) => {
     const now = audioFx.engine.now(ctx);
     const shutterId = overrideShutter ?? audioFx.shutterSoundId;
-    const profile = overrideProfile ?? audioFx.soundProfile;
-    for (let i = 0; i < PREVIEW_PENTA.length; i += 1) {
-      scheduleNoteAt(audioFx.engine, ctx, profile, PREVIEW_PENTA[i], 0.15, now + i * 0.19);
-    }
-    scheduleMatchChimeAt(audioFx.engine, ctx, profile, now + 0.82);
-    scheduleShutterAt(audioFx.engine, ctx, shutterId, now + 1.34);
+    scheduleShutterAt(audioFx.engine, ctx, shutterId, now);
   });
 }

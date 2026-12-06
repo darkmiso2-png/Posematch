@@ -12,6 +12,9 @@
 - `tsconfig.json` — проверка JSDoc-типов через `tsc --noEmit --allowJs --checkJs`.
 - `eslint.config.js` — правила линтинга для браузерных ES-модулей и тестов Vitest.
 - `vitest.config.js` — конфигурация юнит-тестов `tests/**/*.test.js`.
+- `playwright.config.mjs` — конфигурация мобильного E2E smoke-теста Playwright (`390×844`, Chromium, локальный `webServer`).
+- `e2e/static-server.mjs` — лёгкий локальный Node HTTP-сервер с MIME-типами для Playwright E2E.
+- `e2e/mobile-smoke.spec.js` — мобильный smoke-тест Playwright `390×844` (0 ошибок консоли, скрытый `.topbar`, стабильная высота `.tab-bar` на 4 вкладках, отсутствие горизонтального overflow).
 - `knip.json` — поиск мертвого кода и неиспользуемых экспортов.
 - `.prettierrc` — правила форматирования кода.
 - `.geminiignore` — список игнорируемых директорий и артефактов.
@@ -57,7 +60,8 @@
 - `src/core/myPacksLogic.js` — чистая DOM-free логика `pozy_my_packs_v1` (гидратация `source === "idea"`, защита от дублей, безопасный разбор JSON и валидация поз).
 - `src/core/constants.js` — константы MediaPipe, суставов, костей, порогов и таймингов.
 - `src/core/aspectCropLogic.js` — чистый DOM-free расчёт центрального кропа видеокадра (`4:3`, `16:9`, `1:1`, `full`, `3:4`, `9:16`) с сохранением HD-разрешения.
-- `src/core/anatomyValidator.js` — чистый DOM-free анатомический валидатор скелета MediaPipe (пропорции костей, углы, подавление «призрачных» конечностей, L/R перебросы, телепортация и защита от залипания).
+- `src/core/anatomyChecks.js` — чистые DOM-free геометрические и временные проверки скелета MediaPipe (пропорции костей, углы, подавление «призрачных» конечностей, L/R перебросы, масштаб и телепортация).
+- `src/core/anatomyValidator.js` — stateful анатомический валидатор скелета (`createAnatomyValidator`) с защитой от залипания поверх `anatomyChecks.js`.
 - `src/core/blinkBlurGateLogic.js` — чистый DOM-free модуль гейта «Анти-моргание и анти-смаз» (`AI-04`): 4-соседний Лапласиан по luma с ROI лица/торса, `eyeBlinkLeft`/`eyeBlinkRight` и таймаут уступки `1800 мс`.
 - `src/core/bodyRatioRetargeting.js` — чистое DOM-free ядро кинематического ретаргетинга пропорций тела (`AI-01`): EMA-сглаживание коэффициентов сегментов, корневой якорь `hips`/`shoulders`, сохранение углов костей и безопасный fallback.
 - `src/core/engineTypes.js` — DOM-free JSDoc-контракты авто-ядра (`VisibilityZone`, `VisibilityMask*`, `BodyRatio*`, `Sweep*`, `BorderCrop*`, `PoseAutoTagResult`, `AspectFramingAdaptation`, `VideoPreRotate*`, `FrameLight*`, `Face*`), вынесены из `types.js` (345/350).
@@ -146,7 +150,8 @@
 - `src/ui/mistLoader.js` — полноэкранный Deep Evening Ambient Mist Loader (3 GPU-слоя тумана, `.mist-pill`, хореография глаз мини-Pozy и полный cleanup таймеров/RAF).
 - `src/ui/cameraController.js` — жизненный цикл видеопотока, пауза/возобновление камеры, защита от гонок, проброс контекста вспышки/`lightSampler`/`getFacingMode` и координация записи позы.
 - `src/ui/cameraStreamActions.js` — фабрика управления видеопотоком, подключения и переключения камер (`connectCamera`, `selectCamera`, `switchCamera`, `resetSession`).
-- `src/ui/cameraFrameProcessor.js` — тонкий оркестратор видеокадра (обновление канваса, пре-ротация `2.6`, `cameraFramePipeline`, контроль света `2.1 + AI-08`, ленивый Face Landmarker `2.3 + AI-11`, гейты `AI-25` и `AI-04`, `drawStageOverlay`, HUD, AudioFX, голос).
+- `src/ui/cameraFrameGates.js` — координатор гейтов и сигналов кадра Камеры (`AI-25` прохожие, `2.3 + AI-11` мимика, `AI-04` анти-моргание/смаз, `2.1 + AI-08` свет и приоритет подсказок).
+- `src/ui/cameraFrameProcessor.js` — тонкий оркестратор видеокадра (обновление канваса, пре-ротация `2.6`, `cameraFramePipeline`, делегирование гейтов в `cameraFrameGates.js`, `drawStageOverlay`, HUD, AudioFX, голос).
 - `src/ui/cameraShotCapture.js` — контроллер асинхронного захвата видеокадра `takeShot` в JPEG `Blob` + `ObjectURL` с управлением вспышкой через `withCaptureFlash`, защитой `isCapturing` и снэпшотом состояния.
 - `src/ui/cameraPoseRecorder.js` — контроллер 3-секундного отсчета и записи эталонной позы с камеры.
 - `src/ui/cameraTimerRunner.js` — таймер обратного отсчёта `1000ms` с озвучкой `t3`/`t2`/`t1`, тиком `AudioFX`/`Haptics` и гарантированной отменой.
@@ -165,7 +170,8 @@
 - `src/ui/screens/calibrationDomBuilder.js` — программная сборка DOM Экрана 2 в чистый контейнер `#screen-calibration`.
 - `src/ui/screens/calibrationCanvasRenderer.js` — рендер холста калибровки и лупы `112px` (чтение `--coat-c1`/`--coat-c2`, активный сустав `#FFFFFF`, фото/силуэт fallback, без `#34D399` и без подписей).
 - `src/ui/screens/calibrationViewHelpers.js` — Экран 2: запекание отзеркаленного фото, чипсы скрытых точек и контроллер Pointer Events/ПКМ (`bindCalibrationCanvasGestures`).
-- `src/ui/screens/cameraScreen.js` — Экран 3: полноэкранная Камера v1.2, компактная шапка `⊞ · ◯ % · [⏱|⚡|⚙]`, 4 состояния HUD, строка затвора и экран «Нет доступа к камере».
+- `src/ui/screens/cameraScreen.js` — Экран 3: композиция полноэкранной Камеры v1.2 и публичный API контроллера экрана.
+- `src/ui/screens/cameraScreenBindings.js` — Экран 3: привязки событий, применение HUD/удержания `0.8s` и рендеринг `AppState` в DOM Камеры.
 - `src/ui/screens/cameraCaptureFx.js` — Экран 3: дуга удержания `0.8s`, анимация полёта снимка в миниатюру, прыжок миниатюры и Focus Mode.
 - `src/ui/screens/cameraGuidesOverlay.js` — Экран 3: изолированный слой оверлеев (сетка `3×3` в кропе, маска формата кадра, уровень горизонта `0°`, крупный отсчёт таймера и экранная вспышка).
 - `src/ui/screens/cameraSeriesBar.js` — Экран 3: плашка серий `1 / N` и горизонтальный свайп по видоискателю.
@@ -174,7 +180,8 @@
 - `src/ui/screens/cameraViewDock.js` — Экран 3: панель дока `Вид` с вкладками `Стиль` (`Скелет / Призрак / Фото / Контур`, прозрачность, `Убрать позу`) и `Подгонка`.
 - `src/ui/screens/cameraAdjustDock.js` — Экран 3: подвкладка `Вид → Подгонка` (`Масштаб` `0.6×–1.5×` с `−`/`+`, `Отразить`, `Сброс`, 0 тостов).
 - `src/ui/screens/cameraDeniedOverlay.js` — Экран 3: мягкий экран «Нет доступа к камере» со сквирклом Pozy (`puzzled`).
-- `src/ui/screens/cameraViewHelpers.js` — Экран 3: монтирование видоискателя, шапки `#hud-pill`, строки затвора и обновление HUD по 4 состояниям трекинга.
+- `src/ui/screens/cameraHeaderHud.js` — Экран 3: DOM-строитель компактной однострочной шапки Камеры (`mountCameraHeader`: `⊞ · ◯ % · [⏱|⚡|⚙]`, `#hud-pill` и `.cam-hint`).
+- `src/ui/screens/cameraViewHelpers.js` — Экран 3: монтирование видоискателя, строки затвора, обновление HUD по 4 состояниям трекинга (со строгим `#34D399`) и реэкспорт `mountCameraHeader`.
 - `src/ui/screens/galleryDomBuilder.js` — программная сборка DOM Экрана 4 v1.2 в `#screen-gallery` и контроллер жестов сцены (`bindGalleryStageGestures`).
 - `src/ui/screens/galleryScreen.js` — Экран 4 v1.2: полноэкранный просмотр со свайпами, Hold/Pin X-Ray, цикл «Эталон ↔ Твой кадр» (PiP / 50/50), «Переснять»/«Скачать»/«Удалить» и `cleanup()`.
 - `src/ui/screens/galleryViewHelpers.js` — Экран 4 v1.2: рендер SVG-скелета X-Ray, сцены (полный кадр / PiP / сплит 50/50), плёнки миниатюр с «Лучшим дублем», метаданных и Empty State с Pozy.
@@ -238,6 +245,7 @@
 - `tests/blinkBlurGate.test.js` — юнит- и интеграционные тесты задачи `AI-04` (DOM-free чистота, бюджет строк, Лапласиан + ROI лица/торса, моргание `eyeBlinkLeft`/`eyeBlinkRight` и мгновенное отпускание, ленивый canvas `96×96` при `score >= 85%`, троттлинг `130 мс`, пропуск моргания без лица/`Back-View`, таймаут уступки `>= 1800 мс`, вырожденные буферы, `dispose()`, интеграция с `cameraFrameProcessor` и `PRECACHE_URLS`).
 - `tests/qaRegressionPerf.test.js` — регрессионные тесты пачки `P01` (`BUG-01`, `BUG-06`, `BUG-20`, `BUG-16`, `BUG-66`: запрет `transition: all`, снятие `backdrop-filter` со скроллящихся карточек/чипсов, `-webkit-tap-highlight-color: transparent`, `user-select: none` с сохранением ввода/диагностики, стартовый каркас Mist Loader без FOUC и ровная плотность вуали, `{ willReadFrequently: true }` для `getImageData`, остановка `rAF` при уходе с экрана Камеры).
 - `tests/qaRegressionOverlaysSpacing.test.js` — регрессионные тесты пачки `P04` (`BUG-11`, `BUG-37`, `BUG-17`, `BUG-41`: нижние отступы с `safe-area` на «Идеях», «Позах» с серией и «Настройках», позиция `.app-toast` выше таб-бара и кнопки Pozy, непрозрачная анимация `BottomSheet` по `translateY` с синхронным backdrop и `.sheet-handle`).
+- `tests/qaRegressionAudio.test.js` — регрессионные тесты `E5` (`BUG-45` превью «▸ Пример» играет чистый затвор без мелодии «Поймали» в профилях «Калимба» и «Студия»; `BUG-40` мягкий короткий тик `playDetent` без перекрывающегося чирпа и отчётливо различимые тембры 4 затворов `crystal`/`leica`/`silk`/`drop`).
 
 ## Ключевые архитектурные решения (ADR)
 
