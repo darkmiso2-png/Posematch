@@ -292,11 +292,11 @@ describe("galleryScreen v1.2 UI: compare cycle, Hold/Pin X-Ray, resets, Pozy emp
     expect(onToast).not.toHaveBeenCalled();
   });
 
-  it("enforces CSS tokens (--coat-* without #34D399 on chip), toast 270px and PRECACHE_URLS", () => {
+  it("enforces CSS tokens (--coat-* without #34D399 on chip), toast 320px and PRECACHE_URLS", () => {
     expect(PRECACHE_URLS).toContain("./styles/gallery.css");
     const css = fs.readFileSync(path.resolve(process.cwd(), "styles/gallery.css"), "utf8");
     expect(css).toContain(".app-shell.is-gallery-screen.has-gallery-shots .app-toast");
-    expect(css).toContain("270px");
+    expect(css).toContain("320px");
     expect(css).toContain(".app-shell.is-gallery-screen .topbar");
 
     const chipActiveMatch = css.match(/\.gal-stage-chip\.is-active\s*\{[\s\S]*?\}/);

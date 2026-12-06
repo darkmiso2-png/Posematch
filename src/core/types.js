@@ -53,7 +53,7 @@
 
 /**
  * @typedef {"hub" | "ideas" | "calibration" | "camera" | "gallery" | "settings"} ScreenId
- * @typedef {"sakura" | "opal" | "mint"} CoatingTheme
+ * @typedef {"opal" | "sakura" | "mint"} CoatingTheme
  * @typedef {"kalimba" | "studio"} SoundProfile
  * @typedef {"crystal" | "leica" | "silk" | "drop"} ShutterSoundId
  * @typedef {"auto" | "RU" | "EN"} HintLang
@@ -140,7 +140,7 @@
  * @property {boolean} horizonLevel - Уровень горизонта
  * @property {boolean} hdQuality - HD-качество
  * @property {string} activeDeviceId - ID выбранной камеры
- * @property {CoatingTheme} coating - Оттенок просветления интерфейса
+ * @property {CoatingTheme} coating - Оттенок просветления интерфейса (по умолчанию "opal")
  * @property {SoundProfile} soundProfile - Профиль звуковых эффектов
  * @property {ShutterSoundId} shutterSoundId - Звук затвора
  * @property {boolean} audioFxEnabled - Включены ли звуковые эффекты интерфейса и затвора

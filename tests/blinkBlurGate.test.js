@@ -334,7 +334,9 @@ describe("shutterQualityGateService & cameraFrameProcessor (AI-04)", () => {
       true,
       expect.any(Number),
       expect.any(Number),
-      "shutter_hold_still"
+      "shutter_hold_still",
+      false,
+      "RU"
     );
 
     step(5);

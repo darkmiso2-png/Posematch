@@ -9,8 +9,8 @@ import { createUiIcon } from "./uiIcons.js";
  */
 
 const UI_LANG_OPTIONS = /** @type {const} */ ([
-  { code: "RU", native: "Русский", sub: "Russian · RU" },
-  { code: "EN", native: "English", sub: "Английский · EN" }
+  { code: "RU", native: "Русский", sub: "Russian · RU", disabled: false, badge: "" },
+  { code: "EN", native: "English", sub: "Английский · EN", disabled: true, badge: "Скоро" }
 ]);
 
 const PRIVACY_POINTS = [
@@ -123,12 +123,14 @@ export function renderUiLangSheet(panel, ctx) {
   list.setAttribute("aria-label", "Язык интерфейса");
 
   for (const opt of UI_LANG_OPTIONS) {
-    const isActive = ctx.uiLang === opt.code;
+    const isActive = !opt.disabled && ctx.uiLang === opt.code;
     const row = document.createElement("button");
     row.type = "button";
-    row.className = `lang-opt-row${isActive ? " is-active" : ""}`;
+    row.className = `lang-opt-row${isActive ? " is-active" : ""}${opt.disabled ? " is-disabled" : ""}`;
     row.setAttribute("role", "radio");
     row.setAttribute("aria-checked", String(isActive));
+    row.disabled = opt.disabled;
+    if (opt.disabled) row.setAttribute("aria-disabled", "true");
     row.dataset.lang = opt.code;
 
     const code = document.createElement("span");
@@ -143,13 +145,24 @@ export function renderUiLangSheet(panel, ctx) {
     s.textContent = opt.sub;
     copy.append(b, s);
 
+    row.append(code, copy);
+    if (opt.badge) {
+      const badge = document.createElement("span");
+      badge.className = "lang-opt-badge";
+      badge.textContent = opt.badge;
+      row.appendChild(badge);
+    }
+
     const check = document.createElement("span");
     check.className = `lang-opt-check${isActive ? " is-on" : ""}`;
     check.setAttribute("aria-hidden", "true");
     if (isActive) check.appendChild(createUiIcon("check", 14, 2.5));
 
-    row.append(code, copy, check);
-    row.addEventListener("click", () => ctx.onSelectUiLang(opt.code));
+    row.appendChild(check);
+    row.addEventListener("click", () => {
+      if (opt.disabled) return;
+      ctx.onSelectUiLang(opt.code);
+    });
     list.appendChild(row);
   }
 
@@ -222,10 +235,22 @@ export function renderImportPosesSheet(panel, ctx) {
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
-      textarea.value = typeof reader.result === "string" ? reader.result : "";
-      errorEl.hidden = true;
-      errorEl.textContent = "";
-      syncSubmitState();
+      const rawText = typeof reader.result === "string" ? reader.result : "";
+      if (!rawText.trim()) {
+        errorEl.textContent =
+          "Выбранный файл пуст. Выбери файл экспорта Pozy или вставь JSON вручную.";
+        errorEl.hidden = false;
+        return;
+      }
+      const ok = ctx.onImportPosesJson(rawText);
+      if (!ok) {
+        errorEl.textContent =
+          "Не удалось прочитать коллекцию. Вставь код из «Экспорта поз» или выбери файл.";
+        errorEl.hidden = false;
+      } else {
+        errorEl.hidden = true;
+        errorEl.textContent = "";
+      }
     };
     reader.onerror = () => {
       errorEl.textContent = "Не удалось прочитать выбранный файл. Попробуй вставить JSON вручную.";

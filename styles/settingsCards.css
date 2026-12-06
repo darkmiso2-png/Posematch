@@ -3,9 +3,14 @@
   margin-bottom: 16px;
   padding: 13px var(--p-card) 14px;
   border-radius: 20px;
+  border: none;
   display: flex;
   flex-direction: column;
   gap: 11px;
+}
+.coating-card.opal::before {
+  inset: 0;
+  padding: 1px;
 }
 .coating-card-title {
   font-size: 13.5px;
@@ -39,24 +44,28 @@
 }
 .coating-lens-btn.is-active {
   background: rgba(255, 255, 255, 0.09);
-  border-color: rgba(255, 255, 255, 0.24);
+  border-color: var(--coat-rim-1);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.22),
     0 6px 16px var(--coat-glow-soft);
 }
 .coating-lens {
+  position: relative;
   width: 34px;
   height: 34px;
   border-radius: 12px;
   padding: 2px;
   display: grid;
   place-items: center;
-  transition: transform 240ms var(--spring-snappy);
+  transition:
+    transform 240ms var(--spring-snappy),
+    box-shadow 260ms ease;
 }
 .coating-lens-btn.is-active .coating-lens {
   transform: scale(1.06);
 }
 .coating-lens-core {
+  position: relative;
   width: 100%;
   height: 100%;
   border-radius: 10px;
@@ -65,23 +74,57 @@
     inset 0 1px 2px rgba(255, 255, 255, 0.42),
     inset 0 -3px 6px rgba(8, 10, 14, 0.56);
 }
+.coating-lens-core::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  left: 5px;
+  width: 9px;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.55);
+  transform: rotate(-28deg);
+  filter: blur(0.6px);
+}
 .coating-lens--sakura {
   background: linear-gradient(135deg, #fbcfe8 0%, #fde68a 48%, #f5b8d4 78%, #c7d2fe 100%);
+  box-shadow: 0 4px 14px rgba(251, 207, 232, 0.28);
 }
 .coating-lens--sakura .coating-lens-core {
-  background: radial-gradient(circle at 28% 24%, rgba(251, 207, 232, 0.62), #181520 82%, #0e1014);
+  background: radial-gradient(
+    circle at 28% 24%,
+    rgba(251, 207, 232, 0.62) 0%,
+    rgba(253, 230, 138, 0.34) 42%,
+    #181520 82%,
+    #0e1014 100%
+  );
 }
 .coating-lens--opal {
   background: linear-gradient(135deg, #c7d2fe 0%, #f9a8d4 36%, #fde68a 68%, #99f6e4 100%);
+  box-shadow: 0 4px 14px rgba(199, 210, 254, 0.26);
 }
 .coating-lens--opal .coating-lens-core {
-  background: radial-gradient(circle at 28% 24%, rgba(199, 210, 254, 0.58), #121622 86%, #0e1014);
+  background: radial-gradient(
+    circle at 28% 24%,
+    rgba(199, 210, 254, 0.58) 0%,
+    rgba(249, 168, 212, 0.3) 40%,
+    rgba(153, 246, 228, 0.22) 66%,
+    #121622 86%,
+    #0e1014 100%
+  );
 }
 .coating-lens--mint {
   background: linear-gradient(135deg, #e2e8f0 0%, #99f6e4 45%, #bae6fd 76%, #c7d2fe 100%);
+  box-shadow: 0 4px 14px rgba(153, 246, 228, 0.24);
 }
 .coating-lens--mint .coating-lens-core {
-  background: radial-gradient(circle at 28% 24%, rgba(153, 246, 228, 0.42), #111a1e 82%, #0e1014);
+  background: radial-gradient(
+    circle at 28% 24%,
+    rgba(226, 232, 240, 0.54) 0%,
+    rgba(153, 246, 228, 0.38) 44%,
+    #111a1e 82%,
+    #0e1014 100%
+  );
 }
 .coating-lens-label {
   font-size: 11px;
@@ -98,15 +141,30 @@
   width: 100%;
   padding: 13px var(--p-card);
   border-radius: 20px;
+  border: none;
   display: flex;
   align-items: center;
   gap: 13px;
   text-align: left;
   cursor: pointer;
   user-select: none;
+  overflow: visible;
   transition:
     background 0.22s ease,
+    box-shadow 0.26s ease,
     transform 0.2s var(--spring);
+}
+.pozy-settings-card.opal::before {
+  inset: 0;
+  padding: 1px;
+  background: linear-gradient(
+    var(--opal-angle),
+    rgba(255, 255, 255, 0.36) 0%,
+    var(--coat-rim-1) 20%,
+    rgba(255, 255, 255, 0.08) 50%,
+    var(--coat-rim-2) 80%,
+    var(--coat-rim-4) 100%
+  );
 }
 .pozy-settings-card:active {
   transform: scale(0.985);

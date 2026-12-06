@@ -331,7 +331,9 @@ describe("faceLandmarkerService & cameraFrameProcessor integration", () => {
       true,
       1650,
       expect.any(Number),
-      "face_relax_brows"
+      "face_relax_brows",
+      false,
+      "RU"
     );
 
     proc.dispose();

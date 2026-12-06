@@ -91,7 +91,8 @@
 - `src/core/overlayTransformLogic.js` — чистая DOM-free математика подгонки оверлея (`0.6a`): `computeDragOffsetBounds`, `clampScalePct`, XOR-зеркало `flipX`, анатомический L/R swap, компенсация знака `offsetX` для `#overlay-canvas` и единая CSS-строка фото-слоя.
 - `src/core/poseMath.js` — чистая математика углов, координат, отзеркаливания, обратного маппинга padded-холста и базовых скелетов.
 - `src/core/poseHints.js` — фильтрация подсказок по `framing` (6 приоритетов), перемаппинг `Back-View`, интеграция 3D-анализа, 4 состояния трекинга, янтарные зоны и реэкспорт `POSE_HINT_DICTIONARY` (168 строк). С `0.11`: `isHintAllowedForMask` и опциональный `visibilityMask` в `selectTopPriorityHint`/`apply3dAnalysisToEvaluation` (подсказки и штраф 3D по замаскированным частям тела отбрасываются).
-- `src/core/voiceHintsCatalog.js` — чистый DOM-free каталог текстовых и голосовых подсказок (37 ключей `POSE_HINT_DICTIONARY` на «ты», включая 13 3D-подсказок + 3 ключа таймера `t3`/`t2`/`t1` + 5 световых ключей `LIGHT_HINT_DICTIONARY` + 1 ключ `PHOTOBOMBER_HINT_DICTIONARY` + 4 ключа мимики `FACE_HINT_DICTIONARY` + 1 ключ качества затвора `SHUTTER_QUALITY_HINT_DICTIONARY`).
+- `src/core/voiceHintsCatalog.js` — чистый DOM-free каталог текстовых и голосовых подсказок (37 ключей `POSE_HINT_DICTIONARY` на «ты», включая 13 3D-подсказок + 3 ключа таймера `t3`/`t2`/`t1` + 5 световых ключей `LIGHT_HINT_DICTIONARY` + 1 ключ `PHOTOBOMBER_HINT_DICTIONARY` + 4 ключа мимики `FACE_HINT_DICTIONARY` + 1 ключ качества затвора `SHUTTER_QUALITY_HINT_DICTIONARY`) и маршрутизация `RU`/`EN`.
+- `src/core/voiceHintsEn.js` — чистый DOM-free словарь английских голосовых подсказок (51 ключ + `VOICE_PRIME_TEXT_EN`) для настройки «Язык подсказок: EN» (`BUG-15`).
 - `src/core/pose3dAnalyzer.js` — чистый DOM-free 3D-анализатор по `poseWorldLandmarks` (разворот плеч/бёдер, вынос локтей/коленей по глубине, детекция сутулости) и детектор `Back-View` с гистерезисом и `mirrorWorldLandmarks` (344 строки).
 - `src/core/poseEvaluator.js` — оценка совпадения позы по углам сегментов и генерация подсказок из словаря 24 подсказок с `hintId` и `amberZone`. С `0.11` итог — взвешенная перенормировка только по активным сегментам `VisibilityMask` (7-й опциональный параметр) с безопасным fallback без `NaN`.
 - `src/core/poseAlignment.js` — расчет целевого скелета на экране (режим «К телу» и сглаживание).
@@ -105,7 +106,7 @@
 - `src/core/subjectLock.js` — чистый DOM-free модуль фиксации и удержания основного субъекта в кадре (IoU, центроид/масштаб торса, EMA-сглаживание, grace period 1000 мс и защита `closeup`).
 - `src/core/presetData.js` — данные и позы встроенных пресетов с категориями фильтрации.
 - `src/core/mistLoaderLogic.js` — чистая DOM-free логика, тайминги, хореография глаз и копирайт Deep Evening Ambient Mist Loader.
-- `src/core/pwaLogic.js` — чистая логика PWA (`posematch-shell-v2`, `PRECACHE_URLS` включая `cameraFlashService.js`, `cameraFramePipeline.js`, `cameraShotCapture.js`, `frameLightAnalyzer.js`, `frameLightSamplerService.js`, `faceExpressionAnalyzer.js`, `faceLandmarkerService.js`, `blinkBlurGateLogic.js`, `shutterQualityGateService.js`, классификация запросов SW, фильтрация устаревших кэшей и проверка условий регистрации).
+- `src/core/pwaLogic.js` — чистая логика PWA (`posematch-shell-v2`, `PRECACHE_URLS` включая все модули `core/`, `services/`, `state/`, `ui/`, в том числе `voiceHintsEn.js` и `settingsDataHelpers.js`, классификация запросов SW, фильтрация устаревших кэшей и проверка условий регистрации).
 - `src/services/shutterQualityGateService.js` — ленивый сервис гейта `AI-04` на едином мини-canvas `96×96` (создаётся только при `score >= 85%`, троттлинг резкости `130 мс`, `dispose()` с обнулением canvas).
 - `src/services/faceLandmarkerService.js` — ленивый сервис MediaPipe `FaceLandmarker` (`2.3 + AI-11`) в режиме `VIDEO` (`outputFaceBlendshapes: true`) с переиспользованием `FilesetResolver`, GPU -> CPU fallback, защитой гонок и очисткой `.close()` в `dispose()`.
 - `src/services/frameLightSamplerService.js` — сервис сэмплирования освещённости на едином переиспользуемом мини-canvas `64×64` с троттлингом `450 мс` и очисткой в `dispose()`.
@@ -204,8 +205,9 @@
 - `src/ui/screens/galleryViewHelpers.js` — Экран 4 v1.2: рендер SVG-скелета X-Ray, сцены (полный кадр / PiP / сплит 50/50), плёнки миниатюр с «Лучшим дублем», метаданных и Empty State с Pozy.
 - `src/ui/screens/settingsScreen.js` — Экран 5: Настройки (6 секций, Clear Glass бейдж приватности, оттенки интерфейса, синхронизация с Store/AudioFX).
 - `src/ui/screens/settingsViewHelpers.js` — Экран 5: строители тумблеров, скользящих сегментов, ползунка порога, бейджа приватности и карточки оттенков.
-- `src/ui/screens/settingsExtraSections.js` — Экран 5: подгруппа звука затвора/профилей с `▶ Пример`, секция «Приложение и данные» и карточка `Pozy v1.2`.
-- `src/ui/screens/settingsDiagnosticsSection.js` — Экран 5: секция «Диагностика» (копирование отчёта, сброс кэша Service Worker и ссылка на канал поддержки).
+- `src/ui/screens/settingsExtraSections.js` — Экран 5: подгруппа звука затвора/профилей с `▶ Пример`, секция «Приложение и данные», карточка `Pozy v1.2` (с пасхалкой 5 тапов для «Диагностики»).
+- `src/ui/screens/settingsDataHelpers.js` — Экран 5: скачивание полной коллекции поз в `.json`-файл (`downloadPosesJsonFile`) и 5-тап тоггл секции «Диагностика» (`createDiagnosticsTapToggle`).
+- `src/ui/screens/settingsDiagnosticsSection.js` — Экран 5: секция «Диагностика» (копирование отчёта, сброс кэша Service Worker и ссылка на канал поддержки; скрыта до пасхалки `BUG-38`).
 - `tests/poseMath.test.js` — юнит-тесты на математику углов, отзеркаливание, выравнивание и Edge Cases.
 - `tests/hubFeature.test.js` — юнит-тесты валидации имени калибровок, квоты `localStorage` и экшенов Store.
 - `tests/calibrationFeature.test.js` — юнит-тесты логики калибровки, жестов, валидации скелета и сохранения/отмены в Store (249 строк).
@@ -270,6 +272,9 @@
 - `tests/qaRegressionCameraFlow.test.js` — регрессионные тесты `E2` (Камера P0/P1: `BUG-48`, `BUG-58`, `BUG-63`, `BUG-03`, `BUG-04`, `BUG-31`).
 - `tests/qaRegressionPosesPolish.test.js` — регрессионные тесты `E3` («Позы» P1/P2: `BUG-10`, `BUG-19`, `BUG-22`, `BUG-26`, `BUG-27`, `BUG-21`, `BUG-28`, `BUG-30`).
 - `tests/qaRegressionCalibration.test.js` — регрессионные тесты `E6` (Калибровка: `BUG-55`, `BUG-56`, `BUG-49`, `BUG-50`).
+- `tests/qaRegressionCameraPolish.test.js` — регрессионные тесты `E2` (Камера P2 полиш: `BUG-08`, `BUG-32`, `BUG-46`, `BUG-47`, `BUG-53`, `BUG-54`).
+- `tests/qaRegressionSettingsThemes.test.js` — регрессионные тесты `E5 + E4` (Настройки, темы `opal`, объёмные 2-слойные линзы, EN-голос, экспорт/импорт `.json`, пасхалка «Диагностики», щит без `#34D399`: `BUG-15`, `BUG-64`, `BUG-39`, `BUG-67`, `BUG-38`, `BUG-33`).
+- `tests/qaRegressionGallery.test.js` — регрессионные тесты `E6` (Галерея: тост `320px`, префикс `pozy-`, формат/камера в метаданных, сплит 50/50, отступ `.gal-strip`, X-Ray сканер и кнопка «Скелет»: `BUG-51`, `BUG-57`, `BUG-43`, `BUG-52`).
 
 ## Ключевые архитектурные решения (ADR)
 

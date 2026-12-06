@@ -90,7 +90,7 @@ export function applyGalleryStageState(dom, params) {
   dom.xrayPill.setAttribute("aria-hidden", String(!xrayActive));
   dom.xrayPct.textContent = `${view.score}%`;
 
-  dom.unrecognizedPill.hidden = !view.isUnrecognized;
+  dom.unrecognizedPill.hidden = !view.isUnrecognized || compareMode === "split";
 
   dom.stageTools.hidden = !view.canCompareRef;
   dom.btnCompare.hidden = !view.canCompareRef;

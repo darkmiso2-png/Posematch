@@ -1,12 +1,16 @@
 import { SPEECH_STUCK_MS, VOICE_COOLDOWN_MS } from "../core/constants.js";
-import { resolveVoiceHintText, VOICE_PRIME_TEXT } from "../core/voiceHintsCatalog.js";
+import {
+  VOICE_PRIME_TEXT,
+  VOICE_PRIME_TEXT_EN,
+  resolveVoiceHintText
+} from "../core/voiceHintsCatalog.js";
 import { AudioFX } from "./audioFx.js";
 import {
   cancelActiveUtterance,
   clearSpeechWatchdog,
   dispatchSpeechUtterance,
   ensureVoicesChangedListener,
-  findRussianVoice,
+  findVoiceForLang,
   getActiveUtterance,
   resetUtteranceState
 } from "./speechUtteranceRunner.js";
@@ -66,13 +70,22 @@ export function setSpeechUnavailableHandler(handler) {
 }
 
 /**
+ * @param {import("../core/types.js").HintLang | import("../core/types.js").UiLang} [voiceLang]
+ * @returns {import("../core/types.js").UiLang}
+ */
+function normalizeVoiceLang(voiceLang) {
+  return voiceLang === "EN" ? "EN" : "RU";
+}
+
+/**
  * Разблокировка мобильного TTS-движка. При `speakTest: true` (внутри клика по кнопке «Голос»)
- * синхронно проигрывает короткую русскую фразу `"Голос включён"` для разблокировки Android Chrome TTS.
- * @param {{ speakTest?: boolean }} [options]
+ * синхронно проигрывает короткую тестовую фразу для разблокировки Android Chrome TTS.
+ * @param {{ speakTest?: boolean, voiceLang?: import("../core/types.js").HintLang | import("../core/types.js").UiLang }} [options]
  * @returns {{ supported: boolean, missingRussianVoice: boolean }}
  */
 export function primeSpeechSynthesis(options = {}) {
   const speakTest = Boolean(options.speakTest);
+  const lang = normalizeVoiceLang(options.voiceLang);
   if (
     typeof window === "undefined" ||
     !("speechSynthesis" in window) ||
@@ -88,20 +101,27 @@ export function primeSpeechSynthesis(options = {}) {
   syncSynthInstance(synth);
   try {
     ensureVoicesChangedListener(synth);
-    const { voices, ruVoice } = findRussianVoice(synth);
-    const missingRussianVoice = voices.length > 0 && !ruVoice;
+    const { voices, voice } = findVoiceForLang(synth, lang);
+    const missingRussianVoice = voices.length > 0 && !voice;
     if (speakTest) {
       if (ttsRuntimeUnsupported || missingRussianVoice) {
         notifySpeechUnavailable();
         playVoiceFallbackTone();
         return { supported: !ttsRuntimeUnsupported, missingRussianVoice };
       }
-      dispatchSpeechUtterance(synth, VOICE_PRIME_TEXT, 1, ruVoice, {
-        onSettled: () => {
-          activeSpeechStartAt = 0;
+      dispatchSpeechUtterance(
+        synth,
+        lang === "EN" ? VOICE_PRIME_TEXT_EN : VOICE_PRIME_TEXT,
+        1,
+        voice,
+        {
+          onSettled: () => {
+            activeSpeechStartAt = 0;
+          },
+          onFallback: handleSpeechFallback
         },
-        onFallback: handleSpeechFallback
-      });
+        lang === "EN" ? "en-US" : "ru-RU"
+      );
       return { supported: true, missingRussianVoice: false };
     }
     if (typeof synth.resume === "function") synth.resume();
@@ -177,7 +197,7 @@ export function isSpeechPaused() {
 }
 
 /**
- * Голосовая подсказка на русском языке: без пустых/перекрывающихся cancel(),
+ * Голосовая подсказка на русском или английском языке: без пустых/перекрывающихся cancel(),
  * с watchdog 1500 мс и Web Audio fallback при недоступном TTS.
  * @param {string} text
  * @param {boolean} enabled
@@ -185,6 +205,7 @@ export function isSpeechPaused() {
  * @param {number} [intervalMs]
  * @param {import("../core/voiceHintsCatalog.js").AnyVoiceHintId | ""} [hintId]
  * @param {boolean} [immediate]
+ * @param {import("../core/types.js").HintLang | import("../core/types.js").UiLang} [voiceLang]
  * @returns {SpeakHintResult}
  */
 export function speakRussianHint(
@@ -193,9 +214,11 @@ export function speakRussianHint(
   now,
   intervalMs = VOICE_COOLDOWN_MS,
   hintId = "",
-  immediate = false
+  immediate = false,
+  voiceLang = "RU"
 ) {
-  const spokenText = resolveVoiceHintText(hintId, text);
+  const lang = normalizeVoiceLang(voiceLang);
+  const spokenText = resolveVoiceHintText(hintId, text, lang);
   if (!enabled || !spokenText) return { ok: false, reason: "disabled" };
   if (speechPaused) return { ok: false, reason: "paused" };
   if (typeof window === "undefined") return { ok: false, reason: "unsupported" };
@@ -209,8 +232,8 @@ export function speakRussianHint(
   syncSynthInstance(synth);
   try {
     ensureVoicesChangedListener(synth);
-    const { voices, ruVoice } = findRussianVoice(synth);
-    if (ttsRuntimeUnsupported || (voices.length > 0 && !ruVoice)) {
+    const { voices, voice } = findVoiceForLang(synth, lang);
+    if (ttsRuntimeUnsupported || (voices.length > 0 && !voice)) {
       return runFallbackToneWithCooldown(now, effInterval);
     }
 
@@ -230,12 +253,19 @@ export function speakRussianHint(
 
     lastVoiceTime = now;
     activeSpeechStartAt = now;
-    dispatchSpeechUtterance(synth, spokenText, 1.05, ruVoice, {
-      onSettled: () => {
-        activeSpeechStartAt = 0;
+    dispatchSpeechUtterance(
+      synth,
+      spokenText,
+      1.05,
+      voice,
+      {
+        onSettled: () => {
+          activeSpeechStartAt = 0;
+        },
+        onFallback: handleSpeechFallback
       },
-      onFallback: handleSpeechFallback
-    });
+      lang === "EN" ? "en-US" : "ru-RU"
+    );
     return { ok: true };
   } catch (err) {
     console.warn("SpeechSynthesis skipped:", err);

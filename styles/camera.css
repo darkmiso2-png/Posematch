@@ -320,8 +320,16 @@
   }
 }
 
+.shutter:active:not(:disabled) {
+  background: transparent;
+  outline: none;
+}
 .shutter:active:not(:disabled) .shutter-core {
   transform: scale(0.9);
+  background: linear-gradient(145deg, #ffffff, var(--pearl) 68%, #f8fafc);
+  box-shadow:
+    inset 0 -3px 6px rgba(14, 16, 20, 0.14),
+    0 6px 20px rgba(0, 0, 0, 0.42);
 }
 .shutter.is-locking .shutter-core {
   background: linear-gradient(145deg, #ecfdf5, #d1fae5 70%, #a7f3d0);

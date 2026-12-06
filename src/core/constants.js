@@ -122,7 +122,7 @@ export const DEFAULT_SETTINGS = {
   horizonLevel: true,
   hdQuality: true,
   activeDeviceId: "",
-  coating: "sakura",
+  coating: "opal",
   soundProfile: "kalimba",
   shutterSoundId: "crystal",
   audioFxEnabled: true,

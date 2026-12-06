@@ -48,7 +48,7 @@
 ### 3 палитры просветления (`data-coating` на `.app-shell`)
 Анимируются через CSS `@property --coat-*` (`300ms ease`, отключается при `prefers-reduced-motion: reduce`):
 
-| Токен | `sakura` (по умолчанию) | `opal` | `mint` |
+| Токен | `sakura` | `opal` (по умолчанию) | `mint` |
 | --- | --- | --- | --- |
 | `--coat-c1` | `#fbcfe8` | `#c7d2fe` | `#e2e8f0` |
 | `--coat-c2` | `#fde68a` | `#f9a8d4` | `#99f6e4` |
@@ -86,7 +86,7 @@
   - `#screen-camera` и `#screen-calibration`: `padding-bottom: calc(14px + var(--safe-bottom))` (таб-бар скрыт).
   - `.topbar`: скрыт (`display: none`); `.cam-top`: `top: calc(16px + var(--safe-top))`; `.cam-bottom`: `bottom: calc(20px + var(--safe-bottom))`.
   - `.tab-wrap`: `bottom: calc(16px + var(--safe-bottom))`; `.sheet`: `max-height: 88dvh; padding-bottom: calc(26px + var(--safe-bottom))`, непрозрачный фон `#141822` с выездом по `translateY` и верхней ручкой `.sheet-handle` (`38×4px`), затемнение на `.sheet-bg::before` (`0.32s`).
-  - Безопасная зона тостов (`.app-toast`): по умолчанию `bottom: calc(112px + var(--safe-bottom))`; в Камере `168px` / `292px` (при открытом доке); в Галерее `270px` (при наличии кадров).
+  - Безопасная зона тостов (`.app-toast`): по умолчанию `bottom: calc(112px + var(--safe-bottom))`; в Камере `168px` / `292px` (при открытом доке); в Галерее `320px` (при наличии кадров).
 - **Тестовые мобильные вьюпорты для превью и ревью:** `390×844` (iPhone 14/15), `375×667` (SE, компактная высота), `430×932` (Pro Max).
 
 ---

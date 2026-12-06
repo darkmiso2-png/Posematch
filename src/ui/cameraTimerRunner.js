@@ -1,7 +1,8 @@
-import { TIMER_HINT_DICTIONARY } from "../core/voiceHintsCatalog.js";
+import { TIMER_HINT_DICTIONARY, resolveVoiceHintText } from "../core/voiceHintsCatalog.js";
 import { AudioFX } from "../services/audioFx.js";
 import { speakRussianHint } from "../services/audioVoiceService.js";
 import { Haptics } from "../services/hapticsService.js";
+import { getState } from "../state/store.js";
 
 const TIMER_STEP_MS = 1000;
 
@@ -16,6 +17,7 @@ const COUNTDOWN_VOICE = Object.freeze({
  * @typedef {Object} CameraTimerRunnerDeps
  * @property {() => import("../core/types.js").TimerSeconds} getTimerSeconds
  * @property {() => boolean} isVoiceEnabled
+ * @property {() => import("../core/types.js").UiLang} [getVoiceLang]
  * @property {() => boolean} isReady
  * @property {(secondsLeft: number | null) => void} [onCountdownTick]
  * @property {() => void | Promise<unknown>} onComplete
@@ -59,7 +61,15 @@ export function createCameraTimerRunner(deps) {
 
     const voiceEntry = COUNTDOWN_VOICE[sec];
     if (voiceEntry) {
-      speakHint(voiceEntry.text, deps.isVoiceEnabled(), Date.now(), 0, voiceEntry.hintId, true);
+      const s = getState().settings;
+      const fallbackLang = s.hintLang === "auto" ? s.lang : s.hintLang;
+      const voiceLang = deps.getVoiceLang ? deps.getVoiceLang() : fallbackLang;
+      if (voiceLang === "EN") {
+        const enText = resolveVoiceHintText(voiceEntry.hintId, "", "EN") || voiceEntry.text;
+        speakHint(enText, deps.isVoiceEnabled(), Date.now(), 0, voiceEntry.hintId, true, "EN");
+      } else {
+        speakHint(voiceEntry.text, deps.isVoiceEnabled(), Date.now(), 0, voiceEntry.hintId, true);
+      }
     }
   }
 

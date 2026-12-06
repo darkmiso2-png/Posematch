@@ -3,6 +3,7 @@ import { Haptics } from "../../services/hapticsService.js";
 import { requestOrientationPermission } from "../../services/orientationService.js";
 import { getState, updateSettings } from "../../state/store.js";
 import { createDiagnosticsSection } from "./settingsDiagnosticsSection.js";
+import { createDiagnosticsTapToggle, downloadPosesJsonFile } from "./settingsDataHelpers.js";
 import {
   createAboutPozyCard,
   createAppDataSection,
@@ -252,7 +253,11 @@ export function createSettingsScreen(root, actions) {
       Haptics.tick();
       actions.onOpenLangSheet();
     },
-    onExportPoses: actions.onExportPoses,
+    onExportPoses: () => {
+      const s = getState();
+      downloadPosesJsonFile([...s.presets, ...s.savedCalibrations]);
+      actions.onExportPoses();
+    },
     onImportPoses: () => {
       AudioFX.playTick();
       Haptics.tick();
@@ -271,17 +276,25 @@ export function createSettingsScreen(root, actions) {
   });
   scroll.appendChild(coatingCard.el);
 
-  // 6. Диагностика
-  scroll.appendChild(createSectionLabel("Диагностика"));
-  const diagnosticsSection = createDiagnosticsSection({
-    onToast: actions.onToast,
-    onReload: actions.onReload
+  // 6. Диагностика (скрыта по умолчанию, открывается 5 быстрыми нажатиями на Pozy v1.2)
+  const diagnosticsWrap = document.createElement("div");
+  diagnosticsWrap.className = "set-diagnostics-wrap";
+  diagnosticsWrap.hidden = true;
+  diagnosticsWrap.setAttribute("aria-hidden", "true");
+  const diag = createDiagnosticsSection({ onToast: actions.onToast, onReload: actions.onReload });
+  diagnosticsWrap.append(createSectionLabel("Диагностика"), diag.el);
+  scroll.appendChild(diagnosticsWrap);
+
+  const handleAboutTap = createDiagnosticsTapToggle((revealed) => {
+    diagnosticsWrap.hidden = !revealed;
+    diagnosticsWrap.setAttribute("aria-hidden", String(!revealed));
+    if (revealed) AudioFX.opticalDroplet(true);
+    actions.onToast?.(revealed ? "Диагностика открыта" : "Диагностика скрыта");
   });
-  scroll.appendChild(diagnosticsSection.el);
 
   // 7. О приложении
   scroll.appendChild(createSectionLabel("О приложении"));
-  const aboutCard = createAboutPozyCard();
+  const aboutCard = createAboutPozyCard({ onTap: handleAboutTap });
   scroll.appendChild(aboutCard.el);
 
   root.replaceChildren(scroll);
@@ -303,17 +316,14 @@ export function createSettingsScreen(root, actions) {
           : "English";
     hintLangSeg.update(s.hintLang, !s.voiceHints);
     engineProfileRow.update(s.engineProfile);
-
     aspectSeg.update(s.aspectRatio);
     timerSeg.update(s.timer);
     cameraSeg.update(s.defaultCamera);
-
     rowGrid.setChecked(s.grid);
     rowHorizon.setChecked(s.horizonLevel);
     rowMirrorFront.setChecked(s.mirrorFrontCamera);
     rowHd.setChecked(s.hdQuality);
     audioGroup.update(s);
-
     appData.update(s.lang);
     coatingCard.update(s.coating);
     aboutCard.setActive(state.currentScreen === "settings");
@@ -322,14 +332,16 @@ export function createSettingsScreen(root, actions) {
   return {
     render,
     destroy() {
-      rowPark.destroy();
-      rowVoice.destroy();
-      rowGrid.destroy();
-      rowHorizon.destroy();
-      rowMirrorFront.destroy();
-      rowHd.destroy();
-      audioGroup.destroy();
-      aboutCard.destroy();
+      [
+        rowPark,
+        rowVoice,
+        rowGrid,
+        rowHorizon,
+        rowMirrorFront,
+        rowHd,
+        audioGroup,
+        aboutCard
+      ].forEach((c) => c.destroy());
     }
   };
 }

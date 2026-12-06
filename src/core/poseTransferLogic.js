@@ -23,11 +23,27 @@ export function formatExportToastText(count) {
 }
 
 /**
- * Сериализует коллекцию поз в JSON-строку формата Pozy.
- * @param {readonly import("./types.js").PoseReference[]} poses
+ * Формирует имя файла полного экспорта коллекции поз (`pozy-poses-YYYY-MM-DD.json`).
+ * @param {Date} [date]
  * @returns {string}
  */
-export function serializePosesCollection(poses) {
+export function buildPosesExportFilename(date = new Date()) {
+  const y = date.getUTCFullYear();
+  const m = String(date.getUTCMonth() + 1).padStart(2, "0");
+  const d = String(date.getUTCDate()).padStart(2, "0");
+  return `pozy-poses-${y}-${m}-${d}.json`;
+}
+
+/**
+ * Сериализует коллекцию поз в JSON-строку формата Pozy.
+ * По умолчанию (`includeDataUrls: false`) вырезает тяжёлые `data:` base64 URL для буфера обмена,
+ * а при `includeDataUrls: true` сохраняет все фото без потерь для экспорта в `.json` файл.
+ * @param {readonly import("./types.js").PoseReference[]} poses
+ * @param {{ includeDataUrls?: boolean }} [options]
+ * @returns {string}
+ */
+export function serializePosesCollection(poses, options = {}) {
+  const includeDataUrls = Boolean(options.includeDataUrls);
   return JSON.stringify({
     app: "Pozy",
     poses: poses.map((pose) => {
@@ -37,6 +53,14 @@ export function serializePosesCollection(poses) {
           : pose.category === "portrait"
             ? "waist"
             : "full";
+      const safePhotoUrl =
+        pose.photoUrl && (includeDataUrls || !pose.photoUrl.startsWith("data:"))
+          ? pose.photoUrl
+          : undefined;
+      const safeImageDataUrl =
+        includeDataUrls && pose.imageDataUrl && pose.imageDataUrl.startsWith("data:")
+          ? pose.imageDataUrl
+          : undefined;
       return {
         id: pose.id,
         title: pose.name,
@@ -48,9 +72,11 @@ export function serializePosesCollection(poses) {
         ...(pose.isCustom ? { isCustom: true } : {}),
         ...(pose.bg ? { bg: pose.bg } : {}),
         aspect: pose.aspect,
-        ...(pose.photoUrl ? { photoUrl: pose.photoUrl } : {}),
+        ...(safeImageDataUrl ? { imageDataUrl: safeImageDataUrl } : {}),
+        ...(safePhotoUrl ? { photoUrl: safePhotoUrl } : {}),
         ...(pose.photoPosition ? { photoPosition: pose.photoPosition } : {}),
-        landmarks: pose.landmarks
+        landmarks: pose.landmarks,
+        ...(pose.worldLandmarks ? { worldLandmarks: pose.worldLandmarks } : {})
       };
     })
   });
@@ -58,9 +84,10 @@ export function serializePosesCollection(poses) {
 
 /**
  * @param {unknown} raw
+ * @param {boolean} [clampUnit2d]
  * @returns {import("./types.js").JointPoint[] | null}
  */
-function sanitizeLandmarks(raw) {
+function sanitizeLandmarks(raw, clampUnit2d = true) {
   if (!Array.isArray(raw) || raw.length !== TOTAL_LANDMARKS) return null;
   /** @type {import("./types.js").JointPoint[]} */
   const clean = [];
@@ -74,7 +101,12 @@ function sanitizeLandmarks(raw) {
       typeof r.visibility === "number" && Number.isFinite(r.visibility)
         ? clamp(r.visibility, 0, 1)
         : 1;
-    clean.push({ x: clamp(r.x, 0, 1), y: clamp(r.y, 0, 1), z, visibility: vis });
+    clean.push({
+      x: clampUnit2d ? clamp(r.x, 0, 1) : r.x,
+      y: clampUnit2d ? clamp(r.y, 0, 1) : r.y,
+      z,
+      visibility: vis
+    });
   }
   return clean;
 }
@@ -139,11 +171,14 @@ export function parseImportedPosesJson(raw, catalog) {
       const id =
         typeof item.id === "string" && item.id.trim() ? item.id.trim() : `imported-pose-${i + 1}`;
       const existing = catalog.find((p) => p.id === id);
-      const lm = sanitizeLandmarks(item.landmarks);
+      const lm = sanitizeLandmarks(item.landmarks ?? item.joints);
       const landmarks =
         lm ||
         (existing ? cloneLandmarks(existing.landmarks) : null) ||
         (tpl ? cloneLandmarks(tpl.landmarks) : createDefaultSkeleton());
+      const worldLandmarks =
+        sanitizeLandmarks(item.worldLandmarks, false) ||
+        (existing?.worldLandmarks ? cloneLandmarks(existing.worldLandmarks) : undefined);
       const imageDataUrl =
         typeof item.imageDataUrl === "string" && item.imageDataUrl.startsWith("data:image/")
           ? item.imageDataUrl
@@ -195,6 +230,7 @@ export function parseImportedPosesJson(raw, catalog) {
         aspect,
         landmarks,
         autoLandmarks: cloneLandmarks(landmarks),
+        ...(worldLandmarks ? { worldLandmarks } : {}),
         autoDetected: existing ? existing.autoDetected : Boolean(lm),
         createdAt: existing?.createdAt || Date.now()
       });

@@ -54,7 +54,18 @@ const CYRILLIC_MAP = {
  * @property {string} scoreLabel
  * @property {string} takeLabel
  * @property {string} timeLabel
+ * @property {string} aspectLabel
+ * @property {string} cameraLabel
+ * @property {string} detailsLabel
  * @property {boolean} hasUserSkeleton
+ */
+
+/**
+ * @typedef {import("./types.js").CapturedShot & {
+ *   aspectRatio?: string,
+ *   camera?: string,
+ *   cameraFacing?: string
+ * }} ShotWithOptionalMeta
  */
 
 /**
@@ -216,7 +227,7 @@ export function sanitizeFilenameSegment(rawName) {
   const slug = transliterated
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
-    .slice(0, 32)
+    .slice(0, 80)
     .replace(/-+$/g, "");
 
   return slug || "pose";
@@ -234,7 +245,60 @@ export function buildShotDownloadFilename(shot, referenceName) {
   const safeScore = clamp(rawScore, 0, 100);
   const safeTs =
     Number.isFinite(shot.createdAt) && shot.createdAt > 0 ? Math.floor(shot.createdAt) : Date.now();
-  return `posematch-${safeName}-${safeScore}pct-${safeTs}.jpg`;
+  return `pozy-${safeName}-${safeScore}pct-${safeTs}.jpg`;
+}
+
+/**
+ * Определяет отображаемый формат кадра для строки метаданных Галереи.
+ * @param {ShotWithOptionalMeta | null | undefined} shot
+ * @param {Partial<import("./types.js").AppSettings> | null | undefined} [settings]
+ * @returns {string}
+ */
+export function resolveShotAspectLabel(shot, settings) {
+  const raw =
+    typeof shot?.aspectRatio === "string" && shot.aspectRatio.trim()
+      ? shot.aspectRatio.trim()
+      : typeof settings?.aspectRatio === "string" && settings.aspectRatio.trim()
+        ? settings.aspectRatio.trim()
+        : "4:3";
+  if (raw === "full") return "Полный";
+  return raw;
+}
+
+/**
+ * Определяет подпись камеры строго в терминах «Передняя» / «Задняя».
+ * @param {ShotWithOptionalMeta | null | undefined} shot
+ * @param {Partial<import("./types.js").AppSettings> | null | undefined} [settings]
+ * @returns {"Передняя" | "Задняя"}
+ */
+export function resolveShotCameraLabel(shot, settings) {
+  if (shot?.camera === "Передняя" || shot?.camera === "Задняя") {
+    return shot.camera;
+  }
+  if (shot?.cameraFacing === "front" || shot?.cameraFacing === "user") return "Передняя";
+  if (shot?.cameraFacing === "rear" || shot?.cameraFacing === "environment") return "Задняя";
+  if (shot?.cameraMirrored === true) return "Передняя";
+  if (shot?.cameraMirrored === false) {
+    if (settings?.defaultCamera === "front" && settings?.mirrorFrontCamera === false) {
+      return "Передняя";
+    }
+    return "Задняя";
+  }
+  return settings?.defaultCamera === "front" ? "Передняя" : "Задняя";
+}
+
+/**
+ * Форматирует строку деталей метаданных Галереи (`Время · Формат · Камера`).
+ * @param {string} timeLabel
+ * @param {ShotWithOptionalMeta | null | undefined} shot
+ * @param {Partial<import("./types.js").AppSettings> | null | undefined} [settings]
+ * @returns {string}
+ */
+export function formatGalleryMetaDetails(timeLabel, shot, settings) {
+  const safeTime = typeof timeLabel === "string" && timeLabel.trim() ? timeLabel.trim() : "--:--";
+  const aspectLabel = resolveShotAspectLabel(shot, settings);
+  const cameraLabel = resolveShotCameraLabel(shot, settings);
+  return `${safeTime} · ${aspectLabel} · ${cameraLabel}`;
 }
 
 /**
@@ -257,22 +321,29 @@ function formatShotTime(timestampMs) {
  * @param {import("./types.js").CapturedShot} shot
  * @param {import("./types.js").CapturedShot[]} allShots
  * @param {string} referenceName
+ * @param {Partial<import("./types.js").AppSettings> | null | undefined} [settings]
  * @returns {ShotMetadataView}
  */
-export function formatShotMetadata(shot, allShots, referenceName) {
+export function formatShotMetadata(shot, allShots, referenceName, settings) {
   const total = allShots.length;
   const idx = allShots.findIndex((item) => item.id === shot.id);
   const takeNumber = idx >= 0 ? Math.max(1, total - idx) : 1;
   const rawScore = Number.isFinite(shot.score) ? Math.round(shot.score) : 0;
   const score = clamp(rawScore, 0, 100);
   const hasUserSkeleton = Array.isArray(shot.userLandmarks) && shot.userLandmarks.length > 0;
+  const timeLabel = formatShotTime(shot.createdAt);
+  const aspectLabel = resolveShotAspectLabel(shot, settings);
+  const cameraLabel = resolveShotCameraLabel(shot, settings);
 
   return {
     referenceName: referenceName.trim() || "Эталон",
     score,
     scoreLabel: `Совпадение: ${score}%`,
     takeLabel: `Дубль ${takeNumber} из ${Math.max(1, total)}`,
-    timeLabel: formatShotTime(shot.createdAt),
+    timeLabel,
+    aspectLabel,
+    cameraLabel,
+    detailsLabel: `${timeLabel} · ${aspectLabel} · ${cameraLabel}`,
     hasUserSkeleton
   };
 }

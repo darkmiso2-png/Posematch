@@ -16,7 +16,8 @@ let lastDiag;
 
 /** @param {MediaStreamTrack | null | undefined} track @returns {boolean} */
 function supportsTrackTorch(track) {
-  if (!track || typeof track.getCapabilities !== "function") return false;
+  if (!track || track.readyState === "ended" || typeof track.getCapabilities !== "function")
+    return false;
   try {
     return Boolean(/** @type {{ torch?: boolean } | null} */ (track.getCapabilities())?.torch);
   } catch {
@@ -85,15 +86,25 @@ function isSceneDarkForAutoFlash(light, video) {
       (Number.isFinite(luma) && luma < AUTO_FLASH_DARK_LUMA)
     );
   }
-  if (!video || !video.videoWidth || !video.videoHeight || typeof document === "undefined")
+  if (
+    !video ||
+    !video.videoWidth ||
+    !video.videoHeight ||
+    typeof document === "undefined" ||
+    typeof document.createElement !== "function"
+  ) {
     return false;
+  }
   /** @type {HTMLCanvasElement | null} */
   let canvas = null;
   try {
     canvas = document.createElement("canvas");
+    if (!canvas || typeof canvas.getContext !== "function") return false;
     canvas.width = canvas.height = FALLBACK_LUMA_SIZE;
     const ctx = canvas.getContext("2d", { willReadFrequently: true }) || canvas.getContext("2d");
-    if (!ctx) return false;
+    if (!ctx || typeof ctx.drawImage !== "function" || typeof ctx.getImageData !== "function") {
+      return false;
+    }
     ctx.drawImage(video, 0, 0, FALLBACK_LUMA_SIZE, FALLBACK_LUMA_SIZE);
     const data = ctx.getImageData(0, 0, FALLBACK_LUMA_SIZE, FALLBACK_LUMA_SIZE)?.data;
     if (!data || data.length < 4) return false;
@@ -104,7 +115,9 @@ function isSceneDarkForAutoFlash(light, video) {
   } catch {
     return false;
   } finally {
-    if (canvas) canvas.width = canvas.height = 0;
+    try {
+      if (canvas) canvas.width = canvas.height = 0;
+    } catch {}
   }
 }
 
