@@ -25,6 +25,7 @@ let unlockInstalled = false;
 let lastVoiceTime = 0;
 let activeSpeechStartAt = 0;
 let ttsRuntimeUnsupported = false;
+let speechPaused = false;
 /** @type {SpeechSynthesis | null} */
 let lastSynthRef = null;
 /** @type {(() => void) | null} */
@@ -35,6 +36,7 @@ function syncSynthInstance(synth) {
   if (lastSynthRef === synth) return;
   lastSynthRef = synth;
   ttsRuntimeUnsupported = false;
+  speechPaused = false;
   activeSpeechStartAt = 0;
   lastVoiceTime = 0;
   resetUtteranceState();
@@ -151,9 +153,28 @@ function runFallbackToneWithCooldown(now, intervalMs) {
 /**
  * @typedef {Object} SpeakHintResult
  * @property {boolean} ok
- * @property {"disabled" | "unsupported" | "cooldown" | "busy" | "no_russian_voice" | "error"} [reason]
+ * @property {"disabled" | "paused" | "unsupported" | "cooldown" | "busy" | "no_russian_voice" | "error"} [reason]
  * @property {"tone"} [fallback]
  */
+
+/**
+ * Ставит TTS на паузу или снимает с паузы; при постановке на паузу мгновенно отменяет речь.
+ * @param {boolean} paused
+ * @returns {void}
+ */
+export function setSpeechPaused(paused) {
+  if (paused) {
+    speechPaused = true;
+    cancelSpeech();
+  } else {
+    speechPaused = false;
+  }
+}
+
+/** @returns {boolean} */
+export function isSpeechPaused() {
+  return speechPaused;
+}
 
 /**
  * Голосовая подсказка на русском языке: без пустых/перекрывающихся cancel(),
@@ -176,6 +197,7 @@ export function speakRussianHint(
 ) {
   const spokenText = resolveVoiceHintText(hintId, text);
   if (!enabled || !spokenText) return { ok: false, reason: "disabled" };
+  if (speechPaused) return { ok: false, reason: "paused" };
   if (typeof window === "undefined") return { ok: false, reason: "unsupported" };
 
   const effInterval = immediate ? 0 : intervalMs;

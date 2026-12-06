@@ -1,27 +1,23 @@
-import { buildShotDownloadFilename, resolveSelectedShot } from "../../core/galleryLogic.js";
+import { resolveSelectedShot } from "../../core/galleryLogic.js";
 import {
   computeBestTakeShotIds,
   formatGalleryMetaTime,
-  getGallerySubhint,
   nextCompareMode,
   resolveGalleryShotView,
   shouldResetGalleryOverlays
 } from "../../core/galleryV2Logic.js";
 import { AudioFX } from "../../services/audioFx.js";
 import { Haptics } from "../../services/hapticsService.js";
-import { createShotDownloadUrl } from "../../services/shotMediaService.js";
+import { deleteShot, navigateTo, selectShot } from "../../state/store.js";
+import { mountGalleryShell } from "./galleryDomBuilder.js";
 import {
-  clearActivePose,
-  deleteShot,
-  navigateTo,
-  selectShot,
-  setActiveReference
-} from "../../state/store.js";
-import { bindGalleryStageGestures, mountGalleryShell } from "./galleryDomBuilder.js";
+  applyGalleryStageState,
+  bindGalleryStageControls,
+  createGalleryDownloadManager
+} from "./galleryScreenBindings.js";
 import {
   mountGalleryEmptyState,
   renderGalleryFilmstrip,
-  renderGalleryStageMedia,
   syncGalleryMetaRow
 } from "./galleryViewHelpers.js";
 
@@ -35,6 +31,7 @@ import {
  */
 export function createGalleryScreen(root, options = {}) {
   const dom = mountGalleryShell(root);
+  const downloadMgr = createGalleryDownloadManager();
 
   /** @type {import("../../core/types.js").AppState | null} */
   let lastState = null;
@@ -54,24 +51,8 @@ export function createGalleryScreen(root, options = {}) {
   let deletingId = null;
   /** @type {number | null} */
   let deleteTimerId = null;
-  let activeDownloadUrl = "";
-  let downloadRevokeTimer = 0;
-
   /** @type {{ destroy: () => void } | null} */
   let emptyMascot = null;
-
-  function revokeActiveDownloadUrl() {
-    if (downloadRevokeTimer) {
-      window.clearTimeout(downloadRevokeTimer);
-      downloadRevokeTimer = 0;
-    }
-    if (activeDownloadUrl) {
-      URL.revokeObjectURL(activeDownloadUrl);
-      activeDownloadUrl = "";
-    }
-  }
-  window.addEventListener("pagehide", revokeActiveDownloadUrl);
-  window.addEventListener("beforeunload", revokeActiveDownloadUrl);
 
   function destroyEmptyMascot() {
     if (emptyMascot) {
@@ -82,40 +63,14 @@ export function createGalleryScreen(root, options = {}) {
 
   function syncStageView() {
     if (!currentShot || !currentView) return;
-    const xrayActive = currentView.canXray && (xrayHold || xrayPinned);
-    const hasPip = compareMode === "pip" && Boolean(currentView.pose);
-
-    dom.stage.dataset.xrayTier = currentView.tier;
-    dom.stage.classList.toggle("is-xray", xrayActive);
-    dom.stage.classList.toggle("is-split-compare", compareMode === "split");
-    dom.stage.classList.toggle("has-ref-pip", hasPip);
-    dom.stage.classList.toggle("is-deleting", deletingId === currentShot.id);
-
-    dom.xrayPill.hidden = !currentView.canXray;
-    dom.xrayPill.setAttribute("aria-hidden", String(!xrayActive));
-    dom.xrayPct.textContent = `${currentView.score}%`;
-
-    dom.unrecognizedPill.hidden = !currentView.isUnrecognized;
-
-    dom.stageTools.hidden = !currentView.canCompareRef;
-    dom.btnCompare.hidden = !currentView.canCompareRef;
-    dom.btnCompare.classList.toggle("is-active", compareMode !== "off");
-    dom.btnCompare.setAttribute("aria-pressed", String(compareMode !== "off"));
-
-    dom.btnSkeleton.hidden = !currentView.canXray;
-    dom.btnSkeleton.classList.toggle("is-active", xrayPinned && currentView.canXray);
-    dom.btnSkeleton.setAttribute("aria-pressed", String(xrayPinned && currentView.canXray));
-
-    const subhint = getGallerySubhint(currentView, compareMode);
-    dom.subhintEl.textContent = subhint;
-    dom.subhintEl.hidden = !subhint;
-
-    renderGalleryStageMedia(dom.stageMedia, {
+    applyGalleryStageState(dom, {
       shot: currentShot,
       view: currentView,
       compareMode,
-      xrayActive,
+      xrayHold,
+      xrayPinned,
       xrayScanSeq,
+      deletingId,
       onCycleCompareLayout: () => {
         if (!currentView?.canCompareRef) return;
         AudioFX.tabClick();
@@ -126,91 +81,33 @@ export function createGalleryScreen(root, options = {}) {
     });
   }
 
-  const stageGestures = bindGalleryStageGestures(dom.stage, dom.stageInner, {
-    isBlocked: () => !currentShot || Boolean(deletingId),
-    canXrayHold: () => Boolean(currentView?.canXray && !xrayPinned),
-    getSwipeBounds: () => {
-      const shots = lastState?.shots || [];
-      const index = currentShot ? shots.findIndex((s) => s.id === currentShot?.id) : -1;
-      return { index, total: shots.length };
+  const stageGestures = bindGalleryStageControls(dom, {
+    getLastState: () => lastState,
+    getCurrentShot: () => currentShot,
+    getCurrentView: () => currentView,
+    getDeletingId: () => deletingId,
+    getCompareMode: () => compareMode,
+    setCompareMode: (next) => {
+      compareMode = next;
     },
-    onHoldStart: () => {
-      AudioFX.xraySuedeStart();
-      Haptics.focusLock();
+    getXrayHold: () => xrayHold,
+    setXrayHold: (next) => {
+      xrayHold = next;
+    },
+    getXrayPinned: () => xrayPinned,
+    setXrayPinned: (next) => {
+      xrayPinned = next;
+    },
+    bumpXrayScanSeq: () => {
       xrayScanSeq += 1;
-      xrayHold = true;
-      syncStageView();
     },
-    onHoldEnd: () => {
-      AudioFX.xraySuedeStop();
-      if (!xrayHold) return;
-      xrayHold = false;
-      syncStageView();
-    },
-    onStepShot: (delta) => {
-      if (!lastState || !currentShot) return;
-      const idx = lastState.shots.findIndex((s) => s.id === currentShot?.id);
-      const target = lastState.shots[idx + delta];
-      if (!target) return;
-      AudioFX.tabClick();
-      Haptics.tick();
-      selectShot(target.id);
-    }
-  });
-  dom.stageTools.addEventListener("pointerdown", (e) => e.stopPropagation());
-
-  dom.btnCompare.addEventListener("click", (e) => {
-    e.stopPropagation();
-    if (!currentView?.canCompareRef) return;
-    AudioFX.tabClick();
-    Haptics.tick();
-    compareMode = nextCompareMode(compareMode, "button");
-    syncStageView();
-  });
-
-  dom.btnSkeleton.addEventListener("click", (e) => {
-    e.stopPropagation();
-    if (!currentView?.canXray) return;
-    AudioFX.tabClick();
-    Haptics.tick();
-    xrayPinned = !xrayPinned;
-    if (xrayPinned) xrayScanSeq += 1;
-    syncStageView();
-  });
-
-  dom.btnRetake.addEventListener("click", () => {
-    if (!currentShot) return;
-    AudioFX.tabClick();
-    Haptics.tick();
-    if (currentView?.pose) {
-      setActiveReference(currentView.pose);
-    } else {
-      clearActivePose();
-    }
-    navigateTo("camera");
+    syncStageView
   });
 
   dom.btnDownload.addEventListener("click", () => {
-    const downloadTarget = createShotDownloadUrl(currentShot);
-    if (!currentShot || !downloadTarget) {
+    if (!downloadMgr.saveShot(currentShot, currentView?.title || "pose")) {
       options.onToast?.("Нет корректного изображения для скачивания", { tone: "error" });
       return;
-    }
-
-    const filename = buildShotDownloadFilename(currentShot, currentView?.title || "pose");
-    revokeActiveDownloadUrl();
-
-    const link = document.createElement("a");
-    link.href = downloadTarget.href;
-    link.download = filename;
-    link.rel = "noopener";
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-
-    if (downloadTarget.isObjectUrl) {
-      activeDownloadUrl = downloadTarget.href;
-      downloadRevokeTimer = window.setTimeout(revokeActiveDownloadUrl, 60_000);
     }
     AudioFX.opticalDroplet(true);
     Haptics.tick();
@@ -302,16 +199,14 @@ export function createGalleryScreen(root, options = {}) {
     dom.counterEl.hidden = false;
 
     syncGalleryMetaRow(dom, nextView, formatGalleryMetaTime(currentShot.createdAt));
-
     syncStageView();
 
-    const bestShotIds = computeBestTakeShotIds(state.shots);
     renderGalleryFilmstrip(dom.strip, {
       shots: state.shots,
       activeId: currentShot.id,
       presets: state.presets,
       savedCalibrations: state.savedCalibrations,
-      bestShotIds,
+      bestShotIds: computeBestTakeShotIds(state.shots),
       onSelect: (shotId) => {
         if (shotId !== currentShot?.id) {
           AudioFX.tabClick();

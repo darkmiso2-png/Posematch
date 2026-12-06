@@ -1,15 +1,66 @@
 import { createCameraFramePipeline } from "../core/cameraFramePipeline.js";
 import { AUTO_SHUTTER_HOLD_MS, VOICE_COOLDOWN_MS } from "../core/constants.js";
+import { normalizeEngineProfile } from "../core/engineProfileLogic.js";
 import { createSmoothingState } from "../core/poseAlignment.js";
 import { unrotateVideoPoses } from "../core/videoPreRotateLogic.js";
 import { AudioFX } from "../services/audioFx.js";
-import { speakRussianHint } from "../services/audioVoiceService.js";
-import { detectPosesOnVideo, getWorldLandmarksForPose } from "../services/mediapipeService.js";
+import { cancelSpeech, speakRussianHint } from "../services/audioVoiceService.js";
+import {
+  detectPosesOnVideo,
+  getWorldLandmarksForPose,
+  setVideoEngineProfile
+} from "../services/mediapipeService.js";
 import { createVideoPreRotateService } from "../services/videoPreRotateService.js";
 import { getState } from "../state/store.js";
 import { createCameraFrameGates } from "./cameraFrameGates.js";
 import { createCameraShotCapture } from "./cameraShotCapture.js";
 import { drawStageOverlay } from "./overlayRenderer.js";
+
+/** @param {ReturnType<import("./screens/cameraScreen.js").createCameraScreen>} view */
+export function isCameraPanelOpen(view) {
+  const vAny = /** @type {{ isDockOpen?: () => boolean }} */ (/** @type {unknown} */ (view));
+  if (typeof vAny.isDockOpen === "function" && vAny.isDockOpen()) return true;
+  const container =
+    view.overlayCanvas?.parentElement?.parentElement || view.overlayCanvas?.parentElement || null;
+  if (
+    container &&
+    typeof container.querySelector === "function" &&
+    container.querySelector(
+      "#morph-dock.is-expanded, .morph-dock.is-expanded, .morph-dock-wrap.is-dock-open"
+    )
+  ) {
+    return true;
+  }
+  if (typeof document !== "undefined" && typeof document.querySelector === "function") {
+    return Boolean(
+      document.querySelector(
+        ".app-shell.has-morph-open, #morph-dock.is-expanded, .morph-dock-wrap.is-dock-open"
+      )
+    );
+  }
+  return false;
+}
+
+/**
+ * Подписывается на изменения состояния панелей Камеры («Вид», «Режим съёмки»).
+ * @param {ReturnType<import("./screens/cameraScreen.js").createCameraScreen>} view
+ * @param {() => void} onChange
+ * @returns {() => void}
+ */
+export function watchCameraPanels(view, onChange) {
+  const box = view.overlayCanvas?.parentElement;
+  if (!box || typeof box.addEventListener !== "function") return () => {};
+  box.addEventListener("click", onChange);
+  const observer =
+    typeof MutationObserver !== "undefined" && typeof Node !== "undefined" && box instanceof Node
+      ? new MutationObserver(onChange)
+      : null;
+  observer?.observe(box, { attributes: true, attributeFilter: ["class"], subtree: true });
+  return () => {
+    box.removeEventListener("click", onChange);
+    observer?.disconnect();
+  };
+}
 
 /**
  * Процессор покадрового анализа позы, автозатвора (800 ms) и захвата снимка.
@@ -42,6 +93,7 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
   let lastVideoTime = -1;
   let lastTimestamp = 0;
   let lastScore = 0;
+  let activeEngineProfile = normalizeEngineProfile(getState().settings.engineProfile);
 
   const shotCapture = createCameraShotCapture(cameraView, () => userLandmarks);
 
@@ -92,6 +144,13 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
    */
   function processFrame(dtMs, now, streamReady, mirrorCamera) {
     const st = getState();
+    const nextProfile = normalizeEngineProfile(st.settings.engineProfile);
+    if (nextProfile !== activeEngineProfile) {
+      activeEngineProfile = nextProfile;
+      pipeline.resetDetection(true);
+      gates.resetForSession();
+      void setVideoEngineProfile(nextProfile);
+    }
     const v = cameraView.video;
     const c = cameraView.overlayCanvas;
 
@@ -121,7 +180,8 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
         candidates,
         lastTimestamp,
         videoAspect,
-        resolveWorldLandmarks
+        resolveWorldLandmarks,
+        activeEngineProfile
       );
       lastCandidates = candidates;
       userLandmarks = selected.userLandmarks;
@@ -209,7 +269,8 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
       isTimerRunning,
       dtMs,
       now,
-      lastTimestamp
+      lastTimestamp,
+      engineProfile: activeEngineProfile
     });
     if (gateBlocked && decision.shouldShoot) {
       st.runtime.holdMs = AUTO_SHUTTER_HOLD_MS;
@@ -231,7 +292,8 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
       now,
       cooldownMs: st.runtime.shutterCooldownMs,
       isRecordingPose: st.runtime.isRecordingPose,
-      isTimerRunning
+      isTimerRunning,
+      engineProfile: activeEngineProfile
     });
 
     cameraView.updateHud(
@@ -243,15 +305,20 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
     if (decision.shouldPingProximity) {
       AudioFX.proximityPing(decision.score, st.settings.threshold, st.settings.parktronic, false);
     }
-    const voiceRes = shouldSpeakHint
-      ? speakRussianHint(
-          resolvedHint.hint,
-          st.settings.voice,
-          now,
-          VOICE_COOLDOWN_MS,
-          resolvedHint.hintId || undefined
-        )
-      : null;
+    const speechBlocked = st.currentScreen !== "camera" || isCameraPanelOpen(cameraView);
+    if (speechBlocked) {
+      cancelSpeech();
+    }
+    const voiceRes =
+      shouldSpeakHint && !speechBlocked
+        ? speakRussianHint(
+            resolvedHint.hint,
+            st.settings.voice,
+            now,
+            VOICE_COOLDOWN_MS,
+            resolvedHint.hintId || undefined
+          )
+        : null;
     if (voiceRes?.reason === "no_russian_voice") cameraView.notifyMissingRuVoice();
   }
 

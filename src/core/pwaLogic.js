@@ -44,6 +44,7 @@ export const PRECACHE_URLS = [
   "./styles/ideasSheets.css",
   "./styles/posesMyPacks.css",
   "./styles/calibration.css",
+  "./styles/calibrationTools.css",
   "./styles/camera.css",
   "./styles/cameraHeader.css",
   "./styles/cameraDock.css",
@@ -51,6 +52,7 @@ export const PRECACHE_URLS = [
   "./styles/cameraFx.css",
   "./styles/cameraGuides.css",
   "./styles/gallery.css",
+  "./styles/galleryStage.css",
   "./styles/galleryXray.css",
   "./styles/settings.css",
   "./styles/settingsCards.css",
@@ -85,6 +87,7 @@ export const PRECACHE_URLS = [
   "./src/core/blinkBlurGateLogic.js",
   "./src/core/bodyRatioRetargeting.js",
   "./src/core/cameraFramePipeline.js",
+  "./src/core/engineProfileLogic.js",
   "./src/core/engineTypes.js",
   "./src/core/faceExpressionAnalyzer.js",
   "./src/core/frameLightAnalyzer.js",
@@ -121,13 +124,16 @@ export const PRECACHE_URLS = [
   "./src/ui/mistLoader.js",
   "./src/ui/posesOptionsSheetView.js",
   "./src/ui/posesUploadSheetView.js",
+  "./src/ui/screens/calibrationScreenBindings.js",
   "./src/ui/screens/cameraHeaderHud.js",
   "./src/ui/screens/cameraScreenBindings.js",
+  "./src/ui/screens/galleryScreenBindings.js",
   "./src/ui/screens/ideasDomBuilder.js",
   "./src/ui/screens/ideasMediaHelper.js",
   "./src/ui/screens/ideasScreen.js",
   "./src/ui/screens/ideasShelfBuilder.js",
-  "./src/ui/screens/posesMyPacksShelf.js"
+  "./src/ui/screens/posesMyPacksShelf.js",
+  "./src/ui/screens/posesSeriesDock.js"
 ];
 
 /**

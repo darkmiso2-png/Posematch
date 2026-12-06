@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createDefaultSkeleton } from "../src/core/poseMath.js";
 import { createSubjectLock } from "../src/core/subjectLock.js";
 import * as mediapipeService from "../src/services/mediapipeService.js";
-import { getState, setActiveReference } from "../src/state/store.js";
+import { getState, setActiveReference, updateSettings } from "../src/state/store.js";
 import { createCameraFrameProcessor } from "../src/ui/cameraFrameProcessor.js";
 
 /**
@@ -129,6 +129,8 @@ describe("cameraFrameProcessor Subject Lock integration", () => {
   it("preserves lock on clearDetectionState(false) and resets on clearDetectionState(true) / resetForSession()", () => {
     const st = getState();
     const savedRef = st.activeReference;
+    const savedProfile = st.settings.engineProfile;
+    updateSettings({ engineProfile: "advanced" });
     setActiveReference(st.presets[0]);
 
     const main = makePerson(0.5, 0.5, 0.9);
@@ -186,6 +188,7 @@ describe("cameraFrameProcessor Subject Lock integration", () => {
     processor.processFrame(16, 1300, true, true);
     expect(processor.getUserLandmarks()).toBe(main);
 
+    updateSettings({ engineProfile: savedProfile });
     if (savedRef) setActiveReference(savedRef);
   });
 });

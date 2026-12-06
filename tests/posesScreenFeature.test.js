@@ -161,7 +161,8 @@ describe("0.3b: Poses screen, PoseRefMedia, sheets & tabBar", () => {
     screen.render(getState());
     /** @type {HTMLButtonElement | null} */ (root.querySelector(".pose-stage-btn"))?.click();
     expect(getState().poseQueue).toEqual([]);
-    expect(getState().currentScreen).toBe("camera");
+    expect(getState().activeReference).toBeNull();
+    expect(getState().currentScreen).toBe("hub");
 
     tabBar.destroy();
     screen.cleanup();

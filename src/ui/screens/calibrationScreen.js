@@ -1,12 +1,6 @@
 import {
   computeCalibrationCanvasSize,
-  mirrorCalibrationLandmarks,
-  moveJoint,
-  resetCalibrationLandmarks,
-  restoreAllJoints,
-  setJointVisibility,
-  toggleJointVisibility,
-  validateCalibrationSkeleton
+  toggleJointVisibility
 } from "../../core/calibrationLogic.js";
 import {
   CALIBRATION_FRAMING_OPTIONS,
@@ -15,11 +9,10 @@ import {
   popCalibrationHistory,
   pushCalibrationHistory
 } from "../../core/calibrationLoupeLogic.js";
-import { FRAMING_LABELS } from "../../core/constants.js";
 import { resolvePoseFraming } from "../../core/poseCatalogLogic.js";
 import { AudioFX } from "../../services/audioFx.js";
 import { Haptics } from "../../services/hapticsService.js";
-import { cancelCalibrationDraft, commitCalibrationDraft, getState } from "../../state/store.js";
+import { getState } from "../../state/store.js";
 import { resolvePosePhotoSrc } from "../poseRefMedia.js";
 import { createScreenNotice } from "../screenNotice.js";
 import {
@@ -28,11 +21,8 @@ import {
   updateCalibrationLoupeOverlay
 } from "./calibrationCanvasRenderer.js";
 import { mountCalibrationScreenDom } from "./calibrationDomBuilder.js";
-import {
-  bakeMirroredImageDataUrl,
-  bindCalibrationCanvasGestures,
-  renderHiddenJointChips
-} from "./calibrationViewHelpers.js";
+import { bindCalibrationScreenEvents } from "./calibrationScreenBindings.js";
+import { renderHiddenJointChips } from "./calibrationViewHelpers.js";
 
 /**
  * Экран 2: Калибровка позы v1.2 (Lens Coating Liquid Glass).
@@ -73,6 +63,12 @@ export function createCalibrationScreen(root) {
     syncUndoButton();
   }
 
+  function popHistory() {
+    const popped = popCalibrationHistory(historyStack);
+    historyStack = popped.stack;
+    return popped.entry;
+  }
+
   function updateFramingUi() {
     const opt = getCalibrationFramingOption(currentFraming);
     for (const item of CALIBRATION_FRAMING_OPTIONS) {
@@ -94,14 +90,6 @@ export function createCalibrationScreen(root) {
   function hideLoupe() {
     dom.loupeEl.hidden = true;
     dom.stageEl.classList.remove("is-dragging");
-  }
-
-  /** @param {number} [tickPitch] */
-  function finishToolEdit(tickPitch = 1) {
-    clearNotice();
-    AudioFX.playTick(tickPitch);
-    Haptics.tick();
-    draw();
   }
 
   function draw() {
@@ -152,141 +140,38 @@ export function createCalibrationScreen(root) {
     draw();
   }
 
-  const gestures = bindCalibrationCanvasGestures(dom.canvas, {
-    getLandmarks: () => getState().draftCalibration?.landmarks || null,
-    onDragStart: () => {
-      const draft = getState().draftCalibration;
-      if (draft) pushHistory(draft);
+  const gestures = bindCalibrationScreenEvents({
+    dom,
+    getDraft: () => getState().draftCalibration,
+    getIsMirrored: () => isMirrored,
+    setIsMirrored: (next) => {
+      isMirrored = next;
+    },
+    getCurrentFraming: () => currentFraming,
+    setCurrentFraming: (next) => {
+      currentFraming = next;
+    },
+    getLoadedImg: () => loadedImg,
+    hasHistory: () => historyStack.length > 0,
+    pushHistory,
+    popHistory,
+    resetEditorSession: () => {
+      isMirrored = false;
+      historyStack = [];
+      syncUndoButton();
+    },
+    hideLoupe,
+    updateFramingUi,
+    finishToolEdit: (tickPitch = 1) => {
       clearNotice();
-      AudioFX.playTick(1.1);
+      AudioFX.playTick(tickPitch);
       Haptics.tick();
-    },
-    onDragMove: (jointIdx, normX, normY) => {
-      const draft = getState().draftCalibration;
-      if (!draft) return;
-      draft.landmarks = moveJoint(draft.landmarks, jointIdx, normX, normY);
       draw();
     },
-    onDragEnd: () => {
-      hideLoupe();
-      draw();
-    },
-    onSingleTap: draw,
-    onToggleJoint: toggleJoint,
-    onRedraw: draw
-  });
-
-  for (const opt of CALIBRATION_FRAMING_OPTIONS) {
-    dom.framingButtons[opt.key].addEventListener("click", () => {
-      if (currentFraming === opt.key) return;
-      currentFraming = opt.key;
-      const draft = getState().draftCalibration;
-      if (draft) {
-        draft.framing = opt.key;
-        draft.framingLabel = FRAMING_LABELS[opt.key];
-      }
-      AudioFX.tabClick();
-      Haptics.tick();
-      updateFramingUi();
-    });
-  }
-
-  dom.hiddenChipsEl.addEventListener("click", (e) => {
-    const chip = /** @type {HTMLElement | null} */ (e.target)?.closest("[data-joint-index]");
-    const draft = getState().draftCalibration;
-    if (!chip || !draft) return;
-    pushHistory(draft);
-    if (
-      setJointVisibility(
-        draft.landmarks,
-        Number(/** @type {HTMLElement} */ (chip).dataset.jointIndex),
-        true
-      )
-    ) {
-      clearNotice();
-      draw();
-    }
-  });
-
-  dom.restoreAllBtn.addEventListener("click", () => {
-    const draft = getState().draftCalibration;
-    if (!draft) return;
-    pushHistory(draft);
-    restoreAllJoints(draft.landmarks);
-    clearNotice();
-    draw();
-  });
-
-  dom.undoBtn.addEventListener("click", () => {
-    const draft = getState().draftCalibration;
-    if (!draft || historyStack.length === 0) return;
-    const popped = popCalibrationHistory(historyStack);
-    historyStack = popped.stack;
-    if (popped.entry) {
-      draft.landmarks = popped.entry.landmarks;
-      isMirrored = popped.entry.isMirrored;
-    }
-    finishToolEdit(0.95);
-  });
-
-  dom.mirrorBtn.addEventListener("click", () => {
-    const draft = getState().draftCalibration;
-    if (!draft) return;
-    pushHistory(draft);
-    isMirrored = !isMirrored;
-    draft.landmarks = mirrorCalibrationLandmarks(draft.landmarks);
-    finishToolEdit(1);
-  });
-
-  dom.resetBtn.addEventListener("click", () => {
-    const draft = getState().draftCalibration;
-    if (!draft) return;
-    pushHistory(draft);
-    draft.landmarks = resetCalibrationLandmarks(draft.autoLandmarks);
-    isMirrored = false;
-    finishToolEdit(0.9);
-  });
-
-  dom.backBtn.addEventListener("click", () => {
-    gestures.reset();
-    hideLoupe();
-    clearNotice();
-    cancelCalibrationDraft();
-  });
-
-  dom.confirmBtn.addEventListener("click", () => {
-    const draft = getState().draftCalibration;
-    if (!draft) return;
-    const skelCheck = validateCalibrationSkeleton(draft.landmarks);
-    if (!skelCheck.ok) {
-      showNotice(skelCheck.error, "error");
-      return;
-    }
-    const payload = {
-      ...draft,
-      name: dom.nameInput.value,
-      framing: currentFraming,
-      framingLabel: FRAMING_LABELS[currentFraming],
-      imageDataUrl:
-        isMirrored && loadedImg
-          ? bakeMirroredImageDataUrl(loadedImg, dom.canvas.width, dom.canvas.height)
-          : draft.imageDataUrl,
-      autoLandmarks: isMirrored
-        ? mirrorCalibrationLandmarks(draft.autoLandmarks)
-        : draft.autoLandmarks
-    };
-    const res = commitCalibrationDraft(payload, true);
-    if (!res.ok) {
-      showNotice(res.error, "error");
-      if (res.error.toLowerCase().includes("название")) dom.nameInput.focus();
-      return;
-    }
-    gestures.reset();
-    hideLoupe();
-    isMirrored = false;
-    historyStack = [];
-    syncUndoButton();
-    clearNotice();
+    draw,
+    toggleJoint,
+    showNotice,
+    clearNotice
   });
 
   /**

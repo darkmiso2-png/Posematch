@@ -4,6 +4,10 @@ import {
   resolveDeviceFacing,
   resolveNextCameraTarget
 } from "../core/cameraSwitchLogic.js";
+import {
+  isStoredDeviceOppositeDefault,
+  resolveCameraFacingFromDefault
+} from "../core/engineProfileLogic.js";
 import { MIST_COPY, resolveCameraMistText } from "../core/mistLoaderLogic.js";
 import { getState, updateRuntime, updateSettings } from "../state/store.js";
 
@@ -32,11 +36,14 @@ export function createCameraStreamActions(deps) {
   let activeFacingMode = "";
   let activeDeviceLabel = "";
   let isSwitchingCamera = false;
+  let lastDefaultCamera = getState().settings.defaultCamera;
+  let forceDefaultFacingOnConnect = false;
   /** @type {MediaDeviceInfo[]} */
   let cachedDevices = [];
   /** @type {Promise<void> | null} */
   let connectPromise = null;
   let connectingDeviceId = "";
+  const getDefaultFacing = () => resolveCameraFacingFromDefault(getState().settings.defaultCamera);
 
   function getEffectiveMirrorCamera() {
     const st = getState();
@@ -136,7 +143,7 @@ export function createCameraStreamActions(deps) {
         cameraView.setCameraList(cams, getState().settings.activeDeviceId, activeFacingMode);
         cameraView.setCameraSwitchState({
           canSwitch: cams.length >= 2,
-          currentFacing: activeFacingMode || "user",
+          currentFacing: activeFacingMode || getDefaultFacing(),
           isSwitching: isSwitchingCamera
         });
       } else {
@@ -148,7 +155,10 @@ export function createCameraStreamActions(deps) {
         cameraView.updateHud(0, "Камера не активна", 0);
         if (isSwitch) {
           cameraView.showNotice(
-            formatCameraSwitchError(targetFacing || preferredFacingMode || "user", res.error),
+            formatCameraSwitchError(
+              targetFacing || preferredFacingMode || getDefaultFacing(),
+              res.error
+            ),
             "error"
           );
         }
@@ -164,9 +174,73 @@ export function createCameraStreamActions(deps) {
     return task;
   }
 
-  /** @param {string} [deviceId] */
-  function connectCamera(deviceId = getState().settings.activeDeviceId) {
-    return runConnect(deviceId, "", false, "");
+  /** @param {string} [explicitDeviceId] */
+  function connectCamera(explicitDeviceId) {
+    const st = getState();
+    const defaultFacing = getDefaultFacing();
+    const hasExplicit = typeof explicitDeviceId === "string";
+    let targetDeviceId = hasExplicit ? explicitDeviceId : st.settings.activeDeviceId;
+    if (!hasExplicit) {
+      if (
+        forceDefaultFacingOnConnect ||
+        st.settings.defaultCamera !== lastDefaultCamera ||
+        isStoredDeviceOppositeDefault(targetDeviceId, activeDeviceLabel, st.settings.defaultCamera)
+      ) {
+        targetDeviceId = "";
+      }
+      forceDefaultFacingOnConnect = false;
+      lastDefaultCamera = st.settings.defaultCamera;
+    }
+    const preferredFacing = targetDeviceId
+      ? resolveDeviceFacing(
+          { deviceId: targetDeviceId, label: activeDeviceLabel },
+          targetDeviceId,
+          activeFacingMode
+        ) || defaultFacing
+      : defaultFacing;
+    return runConnect(targetDeviceId, preferredFacing, false, preferredFacing);
+  }
+
+  /** @param {import("../core/types.js").DefaultCameraFacing} nextDefaultCamera */
+  async function syncDefaultCamera(nextDefaultCamera) {
+    if (nextDefaultCamera === lastDefaultCamera) return;
+    lastDefaultCamera = nextDefaultCamera;
+    const targetFacing = resolveCameraFacingFromDefault(nextDefaultCamera);
+    if (!deps.isActive() || getState().currentScreen !== "camera") {
+      forceDefaultFacingOnConnect = true;
+      return;
+    }
+    if (isSwitchingCamera || activeFacingMode === targetFacing) return;
+    const mySession = deps.getSessionToken();
+    isSwitchingCamera = true;
+    deps.onCancelTimer?.();
+    deps.onCancelBurst?.();
+    cameraView.setCameraSwitchState({ isSwitching: true });
+    try {
+      if (cachedDevices.length < 2) {
+        const fresh = await listDevices().catch(() => cachedDevices);
+        if (
+          !deps.isActive() ||
+          mySession !== deps.getSessionToken() ||
+          getState().currentScreen !== "camera"
+        ) {
+          return;
+        }
+        cachedDevices = fresh;
+      }
+      const match = cachedDevices.find((d) => resolveDeviceFacing(d, "", "") === targetFacing);
+      deps.clearDetectionState();
+      await runConnect(match?.deviceId || "", targetFacing, true, targetFacing);
+    } finally {
+      if (mySession === deps.getSessionToken()) {
+        isSwitchingCamera = false;
+        cameraView.setCameraSwitchState({
+          canSwitch: cachedDevices.length >= 2,
+          currentFacing: activeFacingMode || targetFacing,
+          isSwitching: false
+        });
+      }
+    }
   }
 
   /** @param {string} deviceId */
@@ -198,7 +272,7 @@ export function createCameraStreamActions(deps) {
         isSwitchingCamera = false;
         cameraView.setCameraSwitchState({
           canSwitch: cachedDevices.length >= 2,
-          currentFacing: activeFacingMode || "user",
+          currentFacing: activeFacingMode || getDefaultFacing(),
           isSwitching: false
         });
       }
@@ -242,7 +316,7 @@ export function createCameraStreamActions(deps) {
         isSwitchingCamera = false;
         cameraView.setCameraSwitchState({
           canSwitch: cachedDevices.length >= 2,
-          currentFacing: activeFacingMode || "user",
+          currentFacing: activeFacingMode || getDefaultFacing(),
           isSwitching: false
         });
       }
@@ -260,6 +334,7 @@ export function createCameraStreamActions(deps) {
     connectCamera,
     selectCamera,
     switchCamera,
+    syncDefaultCamera,
     resetSession,
     getEffectiveMirrorCamera,
     getActiveFacingMode: () => activeFacingMode,

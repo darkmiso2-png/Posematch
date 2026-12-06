@@ -140,7 +140,9 @@ export function cancelActiveUtterance() {
   resetUtteranceState();
   if (typeof window !== "undefined" && "speechSynthesis" in window) {
     try {
-      window.speechSynthesis.cancel();
+      if (typeof window.speechSynthesis?.cancel === "function") {
+        window.speechSynthesis.cancel();
+      }
     } catch {
       /* ignore */
     }

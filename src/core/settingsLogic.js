@@ -11,6 +11,7 @@ const VALID_TIMERS = new Set([0, 3, 5, 10]);
 const VALID_DEFAULT_CAMERAS = new Set(["rear", "front"]);
 const VALID_CAPTURE_MODES = new Set(["manual", "auto", "burst"]);
 const VALID_OVERLAY_STYLES = new Set(["skeleton", "ghost", "photo", "outline"]);
+const VALID_ENGINE_PROFILES = new Set(["basic", "advanced"]);
 
 /**
  * @template {string} T
@@ -138,7 +139,12 @@ export function normalizeSettings(raw) {
       VALID_SHUTTER_SOUNDS,
       DEFAULT_SETTINGS.shutterSoundId
     ),
-    audioFxEnabled
+    audioFxEnabled,
+    engineProfile: pickEnum(
+      obj.engineProfile,
+      VALID_ENGINE_PROFILES,
+      DEFAULT_SETTINGS.engineProfile
+    )
   };
 }
 

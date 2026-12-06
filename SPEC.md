@@ -120,6 +120,7 @@
  * @property {SoundProfile} soundProfile - Профиль звуковых эффектов ("kalimba" | "studio")
  * @property {ShutterSoundId} shutterSoundId - Звук затвора ("crystal" | "leica" | "silk" | "drop")
  * @property {boolean} audioFxEnabled - Включены ли звуковые эффекты интерфейса и затвора
+ * @property {"basic" | "advanced"} engineProfile - Профиль движка ИИ ("basic" по умолчанию | "advanced")
  *
  * @typedef {Object} RuntimeStatus
  * @property {"loading" | "gpu" | "cpu" | "error"} mpStatus - Состояние движка MediaPipe
@@ -407,11 +408,20 @@
 - `BURST_INTERVAL_MS = 125` (интервал между кадрами серии `burst` в мс).
 - `POSE_RECORD_SECONDS = 3` (отсчет для записи эталонной позы с камеры).
 - `VOICE_COOLDOWN_MS = 3200` (минимальный интервал между голосовыми подсказками).
+- `VOICE_MIN_PRESENCE_MS = 400` (дебаунс стабильного присутствия позы в кадре перед любой репликой TTS; сбрасывается при пропадании человека).
 - `JOINT_VISIBILITY_THRESHOLD = 0.35`.
 - `GALLERY_MAX_SHOTS = 30` (максимум кадров в ленте сессии, вытеснение старых по LRU).
-- `VIDEO_MAX_POSES = 3` (максимум одновременно детектируемых субъектов в VIDEO-режиме для `Subject Lock`).
-- `FACE_READY_SCORE_THRESHOLD = 85` (порог готовности позы в `%` для ленивой активации `FaceLandmarker`).
+- `VIDEO_MAX_POSES = 3` (максимум одновременно детектируемых субъектов в VIDEO-режиме для профиля `"advanced"` / `Subject Lock`; в `"basic"` используется `numPoses: 1`).
+- `FACE_READY_SCORE_THRESHOLD = 85` (порог готовности позы в `%` для ленивой активации `FaceLandmarker` в профиле `"advanced"`).
 - `FACE_INFERENCE_INTERVAL_MS = 180` (интервал троттлинга инференса `FaceLandmarker` в мс).
+
+### Профили движка (`EngineProfile`, `src/core/engineProfileLogic.js`, `BUG-68`)
+
+- `engineProfile: "basic" | "advanced"` (дефолт `"basic"`): переключатель «Базовый / Продвинутый» в Настройках с подписью «Контроль прохожих, света и мимики — выше нагрузка на телефон» без авто-даунгрейда FPS (`ms/frame` остаётся только в Диагностике).
+- **`"basic"` (по умолчанию):** `numPoses: 1` в MediaPipe VIDEO, `AI-34` (анатомический валидатор), `0.11` (VisibilityMask), `AI-01` (Body-Ratio Retargeting), `Back-View` (без 3D-штрафа `scorePenalty` и 3D-подсказок глубины), мгновенный автозатвор без `FaceLandmarker`, без пиксельного сэмплинга `getImageData` (`frameLightSamplerService` и `shutterQualityGateService` не запускаются/не сэмплируют) и без блокировки гейтом прохожих `AI-25`.
+- **`"advanced"`:** `numPoses: 3` + `Subject Lock` (`0.14`) + `AI-25` (photobomber gate), `2.1 + AI-08` (свет), `2.3 + AI-11` (`FaceLandmarker` / мимика), пред-спусковой гейт `AI-04` (`blinkBlurGateLogic.js` — Вариант А), строгий 3D-скор `AI-02` (`scorePenalty` и 3D-подсказки глубины).
+- Статический импорт фото (`AI-33`, `AI-35`, `AI-37`, `AI-03`) работает одинаково в обоих профилях. При смене `engineProfile` обновляется `numPoses` в `mediapipeService.js` и сбрасываются кэши/ресурсы гейтов.
+- Камера по умолчанию при инициализации потока без выбранного `activeDeviceId` читает `settings.defaultCamera` (`"front"` → `"user"`, `"rear"` → `"environment"`, по умолчанию `"front"`). При открытии любой панели Камеры («Вид», «Режим съёмки») или уходе/остановке экрана Камеры `speechSynthesis.cancel()` вызывается мгновенно, а TTS ставится на паузу до возврата/закрытия панели.
 
 ## 4. Edge Cases (обязательная обработка)
 

@@ -27,14 +27,21 @@
   bottom: calc(16px + var(--safe-bottom));
   z-index: 40;
   overflow: visible;
+  visibility: visible;
   transition:
     transform 0.32s var(--spring),
-    opacity 0.2s ease;
+    opacity 0.2s ease,
+    visibility 0s;
 }
 .tab-wrap.is-hidden {
   transform: translateY(130px);
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
+  transition:
+    transform 0.32s var(--spring),
+    opacity 0.2s ease,
+    visibility 0s linear 0.32s;
 }
 
 .tab-bar {

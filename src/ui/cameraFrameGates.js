@@ -1,13 +1,25 @@
+import { IDLE_BLINK_BLUR_RESULT } from "../core/blinkBlurGateLogic.js";
+import { getEngineProfileCapabilities } from "../core/engineProfileLogic.js";
 import {
   INVALID_FACE_RESULT,
   createFaceExpressionAnalyzer,
   resolveFaceFrameHint
 } from "../core/faceExpressionAnalyzer.js";
-import { resolveEffectiveFrameHint } from "../core/frameLightAnalyzer.js";
+import { INVALID_LIGHT_RESULT, resolveEffectiveFrameHint } from "../core/frameLightAnalyzer.js";
 import { createPhotobomberGate } from "../core/photobomberGateLogic.js";
 import { createFaceLandmarkerService } from "../services/faceLandmarkerService.js";
 import { createFrameLightSamplerService } from "../services/frameLightSamplerService.js";
 import { createShutterQualityGateService } from "../services/shutterQualityGateService.js";
+
+/** @type {Readonly<import("../core/engineTypes.js").PhotobomberGateResult>} */
+const IDLE_PHOTOBOMBER_RESULT = Object.freeze({
+  blocked: false,
+  hasPhotobomber: false,
+  yielded: false,
+  hintId: null,
+  hint: "",
+  otherPeopleCount: 0
+});
 
 /**
  * Координатор гейтов автозатвора (фотобомбер, моргание/смаз, выражение лица и освещённость).
@@ -75,10 +87,21 @@ export function createCameraFrameGates(options = {}) {
    *   isTimerRunning: boolean,
    *   dtMs: number,
    *   now: number,
-   *   lastTimestamp: number
+   *   lastTimestamp: number,
+   *   engineProfile?: import("../core/types.js").EngineProfile
    * }} p
    */
   function evaluateGates(p) {
+    const caps = getEngineProfileCapabilities(p.engineProfile);
+    if (!caps.usePhotobomberGate && !caps.useFaceLandmarker && !caps.useBlinkBlurGate) {
+      return {
+        gate: IDLE_PHOTOBOMBER_RESULT,
+        qGate: IDLE_BLINK_BLUR_RESULT,
+        gateBlocked: false,
+        faceResult: INVALID_FACE_RESULT
+      };
+    }
+
     const isBlockedByState =
       p.isRecordingPose ||
       p.isTimerRunning ||
@@ -90,16 +113,21 @@ export function createCameraFrameGates(options = {}) {
       isBlockedByState,
       dtMs: p.dtMs
     };
-    const gate = photobomberGate.evaluate({
-      ...gateCtx,
-      candidates: p.candidates,
-      primaryLandmarks: p.userLandmarks
-    });
+    const gate = caps.usePhotobomberGate
+      ? photobomberGate.evaluate({
+          ...gateCtx,
+          candidates: p.candidates,
+          primaryLandmarks: p.userLandmarks
+        })
+      : IDLE_PHOTOBOMBER_RESULT;
     const faceBlocked = gate.blocked || isBlockedByState;
     /** @type {import("../core/engineTypes.js").FaceBlendshapesInput | null | undefined} */
     let faceBlendshapes;
     let faceResult = INVALID_FACE_RESULT;
-    if (p.decision.score < faceAnalyzer.getReadyScoreThreshold() || faceBlocked) {
+    if (!caps.useFaceLandmarker) {
+      faceAnalyzer.resetHysteresis();
+      faceBlendshapes = null;
+    } else if (p.decision.score < faceAnalyzer.getReadyScoreThreshold() || faceBlocked) {
       faceAnalyzer.resetHysteresis();
       faceBlendshapes = null;
     } else if (
@@ -121,14 +149,16 @@ export function createCameraFrameGates(options = {}) {
     } else {
       faceResult = faceAnalyzer.getLastResult();
     }
-    const qGate = qualityGate.evaluate({
-      ...gateCtx,
-      video: p.video,
-      userLandmarks: p.userLandmarks,
-      blendshapes: faceBlendshapes,
-      isBlockedByState: faceBlocked,
-      now: p.now
-    });
+    const qGate = caps.useBlinkBlurGate
+      ? qualityGate.evaluate({
+          ...gateCtx,
+          video: p.video,
+          userLandmarks: p.userLandmarks,
+          blendshapes: faceBlendshapes,
+          isBlockedByState: faceBlocked,
+          now: p.now
+        })
+      : IDLE_BLINK_BLUR_RESULT;
     return {
       gate,
       qGate,
@@ -138,7 +168,7 @@ export function createCameraFrameGates(options = {}) {
   }
 
   /**
-   * Сэмплирует свет, выбирает итоговую подсказку кадра и флаг озвучки.
+   * Сэмплирует свет (только в `"advanced"`), выбирает итоговую подсказку кадра и флаг озвучки.
    * @param {{
    *   decision: ReturnType<ReturnType<typeof import("../core/cameraFramePipeline.js").createCameraFramePipeline>["evaluateFrame"]>,
    *   gate: ReturnType<ReturnType<typeof createPhotobomberGate>["evaluate"]>,
@@ -149,11 +179,15 @@ export function createCameraFrameGates(options = {}) {
    *   now: number,
    *   cooldownMs: number,
    *   isRecordingPose: boolean,
-   *   isTimerRunning: boolean
+   *   isTimerRunning: boolean,
+   *   engineProfile?: import("../core/types.js").EngineProfile
    * }} p
    */
   function resolveHintAndSpeech(p) {
-    const lightSample = lightSampler.sample(p.video, p.userLandmarks, p.now);
+    const caps = getEngineProfileCapabilities(p.engineProfile);
+    const lightAnalysis = caps.useLightAnalyzer
+      ? lightSampler.sample(p.video, p.userLandmarks, p.now).analysis
+      : INVALID_LIGHT_RESULT;
     const activeGate = p.gate.blocked ? p.gate : p.qGate.blocked && p.qGate.hintId ? p.qGate : null;
     const resolvedHint = activeGate
       ? {
@@ -170,7 +204,7 @@ export function createCameraFrameGates(options = {}) {
               trackingState: p.decision.trackingState,
               cooldownMs: p.cooldownMs
             },
-            lightSample.analysis
+            lightAnalysis
           ),
           p.faceResult,
           p.decision.score,
@@ -178,6 +212,7 @@ export function createCameraFrameGates(options = {}) {
           p.cooldownMs
         );
     const shouldSpeakHint =
+      Boolean(p.decision.hasVoicePresence) &&
       (p.decision.shouldSpeak ||
         Boolean(activeGate) ||
         ((resolvedHint.isLightHint || resolvedHint.isFaceHint) &&

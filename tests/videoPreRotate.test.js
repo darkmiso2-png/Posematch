@@ -13,7 +13,7 @@ import {
 } from "../src/core/videoPreRotateLogic.js";
 import * as mediapipeService from "../src/services/mediapipeService.js";
 import { createVideoPreRotateService } from "../src/services/videoPreRotateService.js";
-import { getState, setActiveReference } from "../src/state/store.js";
+import { getState, setActiveReference, updateSettings } from "../src/state/store.js";
 import { createCameraFrameProcessor } from "../src/ui/cameraFrameProcessor.js";
 
 /** @param {import("../src/core/types.js").JointPoint[]} pts @param {0 | 90 | 180 | 270} angle @param {boolean} [norm] */
@@ -284,7 +284,8 @@ describe("videoPreRotateService & cameraFrameProcessor integration", () => {
 
   it("integrates with cameraFrameProcessor, Subject Lock (3 poses), worldLandmarks and mirrorFrontCamera", () => {
     const st = getState();
-    const savedRef = st.activeReference;
+    const [savedRef, savedProfile] = [st.activeReference, st.settings.engineProfile];
+    updateSettings({ engineProfile: "advanced" });
     setActiveReference(st.presets[0]);
     const tracker = createCanvasTracker();
     const preRotateService = createVideoPreRotateService({
@@ -340,6 +341,7 @@ describe("videoPreRotateService & cameraFrameProcessor integration", () => {
     processor.resetForSession();
     expect(preRotateService.hasAllocatedCanvas()).toBe(false);
     expect(tracker.canvases[0].width).toBe(0);
+    updateSettings({ engineProfile: savedProfile });
     if (savedRef) setActiveReference(savedRef);
   });
 });

@@ -1,4 +1,3 @@
-import { resolveInitialReference } from "../core/cameraHudLogic.js";
 import { FRAMING_LABELS } from "../core/constants.js";
 import { createDefaultOverlayTransform } from "../core/overlayTransformLogic.js";
 import {
@@ -11,7 +10,6 @@ import { cloneLandmarks } from "../core/poseMath.js";
 import { buildInitialPresets } from "../ui/presetRenderer.js";
 import { loadMyPacks } from "../services/myPacksService.js";
 import {
-  loadLastActiveReferenceId,
   loadPresetFavoriteOverrides,
   loadSavedCalibrations,
   loadSettings
@@ -40,9 +38,6 @@ export function createInitialState() {
   const presets = applyFavoriteOverrides(buildInitialPresets(), loadPresetFavoriteOverrides());
   const savedCalibrations = loadSavedCalibrations();
   const myPacks = loadMyPacks();
-  const initialActiveRef = cloneReference(
-    resolveInitialReference(presets, savedCalibrations, loadLastActiveReferenceId(), myPacks)
-  );
 
   return {
     currentScreen: "camera",
@@ -56,7 +51,7 @@ export function createInitialState() {
     presets,
     savedCalibrations,
     myPacks,
-    activeReference: initialActiveRef,
+    activeReference: null,
     draftCalibration: null,
     shots: [],
     selectedShotId: null,

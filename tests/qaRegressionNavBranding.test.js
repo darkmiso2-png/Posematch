@@ -47,6 +47,7 @@ describe("P03 QA Regressions: TabBar, Branding, Debug Topbar & Landscape", () =>
 
     const state = createInitialState();
     state.currentScreen = "hub";
+    state.activeReference = state.presets[0];
     tabBar.render(state);
 
     const nav = container.children[0];

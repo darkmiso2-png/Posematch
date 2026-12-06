@@ -125,5 +125,6 @@ export const DEFAULT_SETTINGS = {
   coating: "sakura",
   soundProfile: "kalimba",
   shutterSoundId: "crystal",
-  audioFxEnabled: true
+  audioFxEnabled: true,
+  engineProfile: "basic"
 };

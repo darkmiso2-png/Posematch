@@ -1,7 +1,6 @@
 import {
   getFramingLabel,
   getSeriesOrderNumber,
-  pluralPoses,
   resolvePoseFraming
 } from "../../core/poseCatalogLogic.js";
 import { createPoseRefMedia, resolvePosePhotoSrc } from "../poseRefMedia.js";
@@ -85,7 +84,9 @@ export function buildPoseCard(pose, handlers) {
       ? isPicked
         ? `Убрать «${pose.name}» из серии (№${orderNum})`
         : `Добавить «${pose.name}» в серию`
-      : `Выбрать позу «${pose.name}»`
+      : isActivePose
+        ? `Снять выбор позы «${pose.name}»`
+        : `Выбрать позу «${pose.name}»`
   );
   stageBtn.setAttribute("aria-pressed", String(seriesMode ? isPicked : isActivePose));
   stageBtn.appendChild(
@@ -204,82 +205,4 @@ export function buildEmptyFilterState(favOnly, onResetFilters) {
 
   box.append(mascot.el, text, resetBtn);
   return { el: box, destroy: () => mascot.destroy() };
-}
-
-/**
- * Рендерит содержимое нижней плавающей плашки сборщика серии.
- * @param {HTMLElement} dockWrap
- * @param {{
- *   seriesMode: boolean,
- *   seriesIds: readonly string[],
- *   allPoses: readonly import("../../core/types.js").PoseReference[],
- *   onToggleSeriesPose: (poseId: string) => void,
- *   onResetSeries: () => void,
- *   onStartSeries: () => void
- * }} params
- */
-export function renderSeriesDock(dockWrap, params) {
-  const { seriesMode, seriesIds, allPoses, onToggleSeriesPose, onResetSeries, onStartSeries } =
-    params;
-
-  dockWrap.classList.toggle("is-hidden", !seriesMode);
-  dockWrap.setAttribute("aria-hidden", String(!seriesMode));
-
-  const dock = document.createElement("div");
-  dock.className = "series-dock glass glass--strong opal";
-
-  const top = document.createElement("div");
-  top.className = "series-dock-top";
-
-  const chips = document.createElement("div");
-  chips.className = "series-chips";
-  chips.setAttribute("role", "list");
-  chips.setAttribute("aria-label", "Выбранные позы в серии");
-
-  if (seriesIds.length === 0) {
-    const hint = document.createElement("span");
-    hint.className = "series-hint-empty";
-    hint.textContent = "Выбирай позы по порядку (1, 2, 3…)";
-    chips.appendChild(hint);
-  } else {
-    seriesIds.forEach((id, idx) => {
-      const pose = allPoses.find((p) => p.id === id);
-      if (!pose) return;
-      const chip = document.createElement("button");
-      chip.type = "button";
-      chip.className = "series-chip";
-      chip.setAttribute("aria-label", `Убрать №${idx + 1} «${pose.name}» из серии`);
-      const num = document.createElement("span");
-      num.className = "series-chip-num tabnum";
-      num.textContent = String(idx + 1);
-      const name = document.createElement("span");
-      name.textContent = pose.name;
-      chip.append(num, name);
-      chip.addEventListener("click", () => onToggleSeriesPose(id));
-      chips.appendChild(chip);
-    });
-  }
-
-  top.appendChild(chips);
-
-  const actions = document.createElement("div");
-  actions.className = "series-dock-actions";
-
-  const resetBtn = document.createElement("button");
-  resetBtn.type = "button";
-  resetBtn.className = "series-reset-btn";
-  resetBtn.textContent = "Сбросить";
-  resetBtn.addEventListener("click", onResetSeries);
-
-  const ctaBtn = document.createElement("button");
-  ctaBtn.type = "button";
-  ctaBtn.className = "btn-pearl series-cta-btn tabnum";
-  ctaBtn.disabled = seriesIds.length === 0;
-  ctaBtn.textContent =
-    seriesIds.length > 0 ? `Снимать серию (${pluralPoses(seriesIds.length)}) →` : "Снимать серию →";
-  ctaBtn.addEventListener("click", onStartSeries);
-
-  actions.append(resetBtn, ctaBtn);
-  dock.append(top, actions);
-  dockWrap.replaceChildren(dock);
 }

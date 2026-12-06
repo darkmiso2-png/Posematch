@@ -263,6 +263,7 @@ describe("shutterQualityGateService & cameraFrameProcessor (AI-04)", () => {
     const [savedRef, saved] = [st.activeReference, { ...st.settings }];
     setActiveReference(st.presets[0]);
     updateSettings({ captureMode: "auto", threshold: 85, voice: true, parktronic: false });
+    updateSettings({ engineProfile: "advanced" });
 
     const lms = cloneLandmarks(st.presets[0].landmarks);
     vi.spyOn(mediapipeService, "detectPosesOnVideo").mockReturnValue([lms]);

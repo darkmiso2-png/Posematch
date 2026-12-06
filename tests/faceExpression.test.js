@@ -40,10 +40,8 @@ function makeBlendshapes(overrides = {}) {
 
 function makeOverlayCtx() {
   const n = vi.fn();
-  const keys = "clearRect save restore beginPath moveTo lineTo arc stroke fill setLineDash".split(
-    " "
-  );
-  return Object.fromEntries(keys.map((k) => [k, n]));
+  const ks = ["clearRect", "save", "restore", "beginPath", "moveTo", "lineTo", "arc", "stroke"];
+  return Object.fromEntries([...ks, "fill", "setLineDash"].map((k) => [k, n]));
 }
 
 afterEach(() => {
@@ -53,10 +51,12 @@ afterEach(() => {
 describe("faceExpressionAnalyzer (2.3 + AI-11 DOM-free core)", () => {
   it("obeys DOM-free rules, line budgets, and PRECACHE_URLS registration", () => {
     const read = (p) => readFileSync(resolve(process.cwd(), p), "utf8");
-    const coreSrc = read("src/core/faceExpressionAnalyzer.js");
-    const svcSrc = read("src/services/faceLandmarkerService.js");
-    const procSrc = read("src/ui/cameraFrameProcessor.js");
-    const testSrc = read("tests/faceExpression.test.js");
+    const [coreSrc, svcSrc, procSrc, testSrc] = [
+      read("src/core/faceExpressionAnalyzer.js"),
+      read("src/services/faceLandmarkerService.js"),
+      read("src/ui/cameraFrameProcessor.js"),
+      read("tests/faceExpression.test.js")
+    ];
     expect(coreSrc).not.toMatch(/\b(document|window|navigator|localStorage)\b/);
     expect(coreSrc).not.toMatch(/\.\.\/(ui|services|state)\//);
     expect(coreSrc.split(/\r?\n/).length).toBeLessThanOrEqual(190);
@@ -108,29 +108,28 @@ describe("faceExpressionAnalyzer (2.3 + AI-11 DOM-free core)", () => {
       })
     ).toMatchObject({ status: "ok", hintId: null });
 
-    // Серьёзный/драматичный референс: не навязываем улыбку и не правим хмурые брови/зажатость
-    expect(analyzeFaceExpression({ blendshapes: frown, refMood: "serious" })).toMatchObject({
+    const check = (arg) => analyzeFaceExpression(arg);
+    expect(check({ blendshapes: frown, refMood: "serious" })).toMatchObject({
       status: "ok",
       hintId: null
     });
-    expect(analyzeFaceExpression({ blendshapes: jaw, refMood: "dramatic" })).toMatchObject({
+    expect(check({ blendshapes: jaw, refMood: "dramatic" })).toMatchObject({
       status: "ok",
       hintId: null
     });
     expect(
-      analyzeFaceExpression({
+      check({
         blendshapes: frown,
         refBlendshapes: makeBlendshapes({ browDownLeft: 0.65, browDownRight: 0.6 })
       })
     ).toMatchObject({ status: "ok", hintId: null });
-
-    // Референс с улыбкой: подсказываем мягкую улыбку, если лицо совсем без улыбки
     const smileRef = makeBlendshapes({ mouthSmileLeft: 0.7, mouthSmileRight: 0.72 });
+    expect(check({ blendshapes: makeBlendshapes(), refBlendshapes: smileRef })).toMatchObject({
+      status: "missing_smile",
+      hintId: "face_soft_smile"
+    });
     expect(
-      analyzeFaceExpression({ blendshapes: makeBlendshapes(), refBlendshapes: smileRef })
-    ).toMatchObject({ status: "missing_smile", hintId: "face_soft_smile" });
-    expect(
-      analyzeFaceExpression({
+      check({
         blendshapes: makeBlendshapes({ mouthSmileLeft: 0.55, mouthSmileRight: 0.52 }),
         refBlendshapes: smileRef
       })
@@ -160,12 +159,8 @@ describe("faceExpressionAnalyzer (2.3 + AI-11 DOM-free core)", () => {
     expect(az.analyze({ blendshapes: ok, now: 1600 }).hintId).toBeNull();
 
     const faceRes = analyzeFaceExpression({ blendshapes: frown });
-    const checkHint = (
-      hint,
-      hintId,
-      isLightHint,
-      state = /** @type {import("../src/core/types.js").CameraTrackingState} */ ("locked")
-    ) => resolveFaceFrameHint({ hint, hintId, isLightHint }, faceRes, 92, state, 0);
+    const checkHint = (h, id, isLight, s = /** @type {"locked" | "in_frame"} */ ("locked")) =>
+      resolveFaceFrameHint({ hint: h, hintId: id, isLightHint: isLight }, faceRes, 92, s, 0);
     expect(
       checkHint(POSE_HINT_DICTIONARY.left_arm_up.text, "left_arm_up", false, "in_frame").isFaceHint
     ).toBe(false);
@@ -262,10 +257,10 @@ describe("faceLandmarkerService & cameraFrameProcessor integration", () => {
   it("gates inference at < 85%, throttles at >= 85%, emits AI-11 hint, and disposes cleanly", () => {
     const st = getState();
     const savedRef = st.activeReference;
-    const savedVoice = st.settings.voice;
-    const savedCapture = st.settings.captureMode;
+    const prev = { ...st.settings };
     setActiveReference(st.presets[0]);
     updateSettings({ voice: true, voiceHints: true, captureMode: "manual" });
+    updateSettings({ engineProfile: "advanced" });
 
     const matchPose = cloneLandmarks(st.presets[0].landmarks);
     const mismatchPose = cloneLandmarks(st.presets[0].landmarks);
@@ -321,9 +316,9 @@ describe("faceLandmarkerService & cameraFrameProcessor integration", () => {
     proc.processFrame(16, 1300, true, false);
     expect(faceDetectSpy).toHaveBeenCalledTimes(1);
 
-    // После окна >= 180 мс второй сэмпл подтверждает хмурость -> подсказка AI-11
+    // После окна >= 180 мс и дебаунса присутствия (>= 400 мс) второй сэмпл подтверждает хмурость -> подсказка AI-11
     video.currentTime = 4;
-    proc.processFrame(16, 1400, true, false);
+    proc.processFrame(16, 1650, true, false);
     expect(faceDetectSpy).toHaveBeenCalledTimes(2);
     expect(view.updateHud.mock.calls.at(-1)).toEqual([
       expect.any(Number),
@@ -334,7 +329,7 @@ describe("faceLandmarkerService & cameraFrameProcessor integration", () => {
     expect(speakSpy).toHaveBeenCalledWith(
       FACE_HINT_DICTIONARY.face_relax_brows,
       true,
-      1400,
+      1650,
       expect.any(Number),
       "face_relax_brows"
     );
@@ -342,7 +337,7 @@ describe("faceLandmarkerService & cameraFrameProcessor integration", () => {
     proc.dispose();
     expect(faceDisposeSpy).toHaveBeenCalledTimes(1);
 
-    updateSettings({ voice: savedVoice, voiceHints: savedVoice, captureMode: savedCapture });
+    updateSettings(prev);
     if (savedRef) setActiveReference(savedRef);
   });
 });

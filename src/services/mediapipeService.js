@@ -4,10 +4,10 @@ import {
   IMAGE_POSE_CONFIDENCE,
   IMAGE_PREPROCESS_PAD_RATIO,
   MODEL_URL,
-  VIDEO_MAX_POSES,
   WASM_URL
 } from "../core/constants.js";
 import { CUTOUT_MIN_COVERAGE, computeMaskCoverage } from "../core/cutoutMaskLogic.js";
+import { getVideoNumPoses } from "../core/engineProfileLogic.js";
 import { remapCroppedLandmarks } from "../core/imageBorderCropLogic.js";
 import { isPoseValidForStaticImage } from "../core/orientationSweepLogic.js";
 import { cloneLandmarks, remapPaddedLandmarks } from "../core/poseMath.js";
@@ -20,26 +20,19 @@ import {
 
 const VIDEO_POSE_DETECTION_CONFIDENCE = 0.68;
 const VIDEO_POSE_PRESENCE_CONFIDENCE = 0.68;
-const VIDEO_POSE_TRACKING_CONFIDENCE = 0.65;
-const VIDEO_POSE_OPTIONS = {
+
+const VIDEO_POSE_OPTIONS_BASE = {
   runningMode: /** @type {const} */ ("VIDEO"),
-  numPoses: VIDEO_MAX_POSES,
   outputSegmentationMasks: false,
   minPoseDetectionConfidence: VIDEO_POSE_DETECTION_CONFIDENCE,
   minPosePresenceConfidence: VIDEO_POSE_PRESENCE_CONFIDENCE,
-  minTrackingConfidence: VIDEO_POSE_TRACKING_CONFIDENCE
+  minTrackingConfidence: 0.65
 };
+let currentVideoNumPoses = getVideoNumPoses("basic");
+const getVideoPoseOptions = () => ({ ...VIDEO_POSE_OPTIONS_BASE, numPoses: currentVideoNumPoses });
 
 /** @type {PoseLandmarker | null} */
 let landmarker = null;
-/** @type {PoseLandmarker | null} */
-let heavyImageLandmarker = null;
-/** @type {Promise<PoseLandmarker | null> | null} */
-let heavyLandmarkerPromise = null;
-/** @type {PoseLandmarker | null} */
-let cutoutImageLandmarker = null;
-/** @type {Promise<PoseLandmarker | null> | null} */
-let cutoutLandmarkerPromise = null;
 /** @type {Promise<Awaited<ReturnType<typeof FilesetResolver.forVisionTasks>>> | null} */
 let visionFilesetPromise = null;
 let isAnalyzingImage = false;
@@ -82,6 +75,23 @@ function getVisionFileset() {
   return visionFilesetPromise;
 }
 
+export async function setVideoEngineProfile(engineProfile) {
+  const nextNumPoses = getVideoNumPoses(engineProfile);
+  if (nextNumPoses === currentVideoNumPoses) return;
+  currentVideoNumPoses = nextNumPoses;
+  if (landmarker && !isAnalyzingImage) {
+    try {
+      await landmarker.setOptions(getVideoPoseOptions());
+    } catch (err) {
+      console.warn("Update VIDEO numPoses error:", err);
+    }
+  }
+}
+
+export function getVideoEngineNumPoses() {
+  return currentVideoNumPoses;
+}
+
 /**
  * Инициализация MediaPipe PoseLandmarker (VIDEO) с GPU -> CPU fallback.
  * Живой VIDEO-детектор всегда работает с outputSegmentationMasks: false.
@@ -92,19 +102,23 @@ export async function initPoseLandmarker(onStatus) {
   onStatus("loading", "Загрузка ИИ...");
   try {
     const vision = await getVisionFileset();
+    const initNumPoses = currentVideoNumPoses;
     try {
       landmarker = await PoseLandmarker.createFromOptions(vision, {
-        ...VIDEO_POSE_OPTIONS,
+        ...getVideoPoseOptions(),
         baseOptions: { modelAssetPath: MODEL_URL, delegate: "GPU" }
       });
       onStatus("gpu", "GPU активен • Lite f16");
     } catch (gpuErr) {
       console.warn("GPU delegate fallback to CPU:", gpuErr);
       landmarker = await PoseLandmarker.createFromOptions(vision, {
-        ...VIDEO_POSE_OPTIONS,
+        ...getVideoPoseOptions(),
         baseOptions: { modelAssetPath: MODEL_URL, delegate: "CPU" }
       });
       onStatus("cpu", "CPU режим • Lite f16");
+    }
+    if (landmarker && currentVideoNumPoses !== initNumPoses) {
+      await landmarker.setOptions(getVideoPoseOptions());
     }
     return landmarker;
   } catch (err) {
@@ -144,36 +158,26 @@ async function createImageLandmarker(modelAssetPath, outputSegmentationMasks) {
   }
 }
 
-/** @returns {Promise<PoseLandmarker | null>} */
-async function getHeavyImageLandmarker() {
-  if (heavyImageLandmarker) return heavyImageLandmarker;
-  if (!heavyLandmarkerPromise) {
-    heavyLandmarkerPromise = createImageLandmarker(HEAVY_MODEL_URL, false)
-      .then((inst) => (heavyImageLandmarker = inst))
-      .catch((err) => {
-        console.warn("Heavy PoseLandmarker load error:", err);
-        heavyImageLandmarker = null;
-        heavyLandmarkerPromise = null;
-        return null;
-      });
-  }
-  return heavyLandmarkerPromise;
-}
+/** @type {{ heavy: { inst: PoseLandmarker | null, promise: Promise<PoseLandmarker | null> | null, url: string, seg: boolean }, cutout: { inst: PoseLandmarker | null, promise: Promise<PoseLandmarker | null> | null, url: string, seg: boolean } }} */
+const IMAGE_SLOTS = {
+  heavy: { inst: null, promise: null, url: HEAVY_MODEL_URL, seg: false },
+  cutout: { inst: null, promise: null, url: MODEL_URL, seg: true }
+};
 
-/** @returns {Promise<PoseLandmarker | null>} */
-async function getCutoutImageLandmarker() {
-  if (cutoutImageLandmarker) return cutoutImageLandmarker;
-  if (!cutoutLandmarkerPromise) {
-    cutoutLandmarkerPromise = createImageLandmarker(MODEL_URL, true)
-      .then((inst) => (cutoutImageLandmarker = inst))
+/** @param {"heavy" | "cutout"} key @returns {Promise<PoseLandmarker | null>} */
+function getImageSlotLandmarker(key) {
+  const slot = IMAGE_SLOTS[key];
+  if (slot.inst) return Promise.resolve(slot.inst);
+  if (!slot.promise) {
+    slot.promise = createImageLandmarker(slot.url, slot.seg)
+      .then((inst) => (slot.inst = inst))
       .catch((err) => {
-        console.warn("Cutout PoseLandmarker load error:", err);
-        cutoutImageLandmarker = null;
-        cutoutLandmarkerPromise = null;
-        return null;
+        console.warn(`${key} PoseLandmarker load error:`, err);
+        slot.promise = null;
+        return (slot.inst = null);
       });
   }
-  return cutoutLandmarkerPromise;
+  return slot.promise;
 }
 
 /**
@@ -185,7 +189,7 @@ async function getCutoutImageLandmarker() {
 export async function segmentPersonMaskOnImage(imageSource) {
   if (!imageSource) return null;
   try {
-    const segLandmarker = await getCutoutImageLandmarker();
+    const segLandmarker = await getImageSlotLandmarker("cutout");
     if (!segLandmarker) return null;
     const res = segLandmarker.detect(imageSource);
     const masks = res?.segmentationMasks;
@@ -193,20 +197,18 @@ export async function segmentPersonMaskOnImage(imageSource) {
       const primary = Array.isArray(masks) ? masks[0] : null;
       if (!primary || typeof primary.getAsFloat32Array !== "function") return null;
       const { width, height } = primary;
-      if (!width || !height) return null;
-      const raw = primary.getAsFloat32Array();
+      const raw = width && height ? primary.getAsFloat32Array() : null;
       if (!raw || raw.length < width * height) return null;
       const data = new Float32Array(raw);
       const coverage = computeMaskCoverage(data);
       return coverage >= CUTOUT_MIN_COVERAGE ? { width, height, data, coverage } : null;
     } finally {
-      if (Array.isArray(masks)) {
-        for (const mask of masks) {
+      if (Array.isArray(masks))
+        masks.forEach((m) => {
           try {
-            mask?.close?.();
+            m?.close?.();
           } catch {}
-        }
-      }
+        });
       try {
         res?.close?.();
       } catch {}
@@ -237,7 +239,7 @@ async function detectWithLiteImage(img) {
     return null;
   } finally {
     try {
-      await landmarker.setOptions(VIDEO_POSE_OPTIONS);
+      await landmarker.setOptions(getVideoPoseOptions());
     } catch (e) {
       console.warn("Restore VIDEO mode error:", e);
     }
@@ -295,7 +297,7 @@ export async function detectPoseOnImage(img) {
 
     const validLite = acceptValidOrRemember(await detectWithLiteImage(src));
     if (validLite) return finalize(validLite);
-    const heavy = await getHeavyImageLandmarker();
+    const heavy = await getImageSlotLandmarker("heavy");
     if (!heavy) return finalize(baseState.candidate?.landmarks || null);
     const validHeavy = acceptValidOrRemember(extractDetectedPose(heavy.detect(src)));
     if (validHeavy) return finalize(validHeavy);

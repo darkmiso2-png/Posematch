@@ -2,6 +2,13 @@ import { createAnatomyValidator } from "./anatomyValidator.js";
 import { createBodyRatioRetargeter } from "./bodyRatioRetargeting.js";
 import { stepAutoShutter } from "./cameraHudLogic.js";
 import { transformShotLandmarksForCapture } from "./cameraMirrorLogic.js";
+import {
+  buildFreeFrameDecision,
+  buildWaitingFrameDecision,
+  createPresenceTracker,
+  getEngineProfileCapabilities,
+  mask3dAnalysisForProfile
+} from "./engineProfileLogic.js";
 import { resolveEffectiveMirrorRef, transformReferenceLandmarks } from "./overlayTransformLogic.js";
 import { createPose3dAnalyzer } from "./pose3dAnalyzer.js";
 import { adaptLandmarksToAspect } from "./poseAutoTagger.js";
@@ -42,6 +49,7 @@ import { computeVisibilityMask } from "./visibilityMasking.js";
  * @property {number} cooldownMs
  * @property {boolean} shouldShoot
  * @property {boolean} shouldSpeak
+ * @property {boolean} hasVoicePresence
  * @property {boolean} shouldPingProximity
  * @property {boolean} shouldResetProximity
  * @property {import("./types.js").JointPoint[] | null} refLms
@@ -105,18 +113,22 @@ export function buildCapturedShotRecord(input) {
 
 const PARKTRONIC_MIN_PRESENCE_FRAMES = 4;
 const PARKTRONIC_MIN_PRESENCE_MS = 240;
+export const VOICE_MIN_PRESENCE_MS = 400;
 
 /**
  * Создаёт DOM-free конвейер обработки кадра камеры:
- * Subject Lock, анатомический валидатор, 3D/Back-View анализ, оценку позы и шаг автозатвора.
+ * Subject Lock / профиль движка, анатомический валидатор, 3D/Back-View, оценку позы и шаг автозатвора.
  */
 export function createCameraFramePipeline() {
   const subjectLock = createSubjectLock();
   const anatomyValidator = createAnatomyValidator();
   const pose3dAnalyzer = createPose3dAnalyzer();
   const bodyRatioRetargeter = createBodyRatioRetargeter();
-  let presenceFrames = 0;
-  let presenceMs = 0;
+  const presence = createPresenceTracker(
+    VOICE_MIN_PRESENCE_MS,
+    PARKTRONIC_MIN_PRESENCE_FRAMES,
+    PARKTRONIC_MIN_PRESENCE_MS
+  );
 
   /**
    * Отбирает и валидирует позу основного субъекта; worldLandmarks резолвятся по сырому ключу лока.
@@ -124,16 +136,25 @@ export function createCameraFramePipeline() {
    * @param {number} timestamp
    * @param {number} videoAspect
    * @param {(pose: import("./types.js").JointPoint[] | null) => import("./types.js").JointPoint[] | null} resolveWorldLandmarks
-   * @returns {{
-   *   userLandmarks: import("./types.js").JointPoint[] | null,
-   *   userWorldLandmarks: import("./types.js").JointPoint[] | null
-   * }}
+   * @param {import("./types.js").EngineProfile} [engineProfile]
+   * @returns {{ userLandmarks: import("./types.js").JointPoint[] | null, userWorldLandmarks: import("./types.js").JointPoint[] | null }}
    */
-  function selectValidatedPose(candidates, timestamp, videoAspect, resolveWorldLandmarks) {
-    const locked = subjectLock.select(candidates, timestamp);
-    const userLandmarks = anatomyValidator.filter(locked, timestamp, videoAspect);
-    const userWorldLandmarks = userLandmarks ? resolveWorldLandmarks(locked) : null;
-    if (!subjectLock.isLocked()) {
+  function selectValidatedPose(
+    candidates,
+    timestamp,
+    videoAspect,
+    resolveWorldLandmarks,
+    engineProfile = "advanced"
+  ) {
+    const caps = getEngineProfileCapabilities(engineProfile);
+    const selected = caps.useSubjectLock
+      ? subjectLock.select(candidates, timestamp)
+      : Array.isArray(candidates) && candidates.length > 0
+        ? candidates[0]
+        : null;
+    const userLandmarks = anatomyValidator.filter(selected, timestamp, videoAspect);
+    const userWorldLandmarks = userLandmarks ? resolveWorldLandmarks(selected) : null;
+    if (caps.useSubjectLock ? !subjectLock.isLocked() : !selected) {
       pose3dAnalyzer.reset();
       bodyRatioRetargeter.reset();
     }
@@ -162,24 +183,9 @@ export function createCameraFramePipeline() {
     } = input;
 
     if (!ref) {
-      presenceFrames = 0;
-      presenceMs = 0;
+      presence.reset();
       bodyRatioRetargeter.reset();
-      return {
-        mode: "free",
-        trackingState: "free",
-        score: 0,
-        hint: "",
-        hintId: "",
-        holdMs: 0,
-        cooldownMs: Math.max(0, runtime.shutterCooldownMs - dtMs),
-        shouldShoot: false,
-        shouldSpeak: false,
-        shouldPingProximity: false,
-        shouldResetProximity: true,
-        refLms: null,
-        evaluation: null
-      };
+      return buildFreeFrameDecision(runtime.shutterCooldownMs, dtMs);
     }
 
     const effectiveMirrorRef = resolveEffectiveMirrorRef(
@@ -189,11 +195,8 @@ export function createCameraFramePipeline() {
     const refLms = transformReferenceLandmarks(ref.landmarks, effectiveMirrorRef);
 
     if (!userLandmarks) {
-      const hadStablePresence =
-        presenceFrames >= PARKTRONIC_MIN_PRESENCE_FRAMES &&
-        presenceMs >= PARKTRONIC_MIN_PRESENCE_MS;
-      presenceFrames = 0;
-      presenceMs = 0;
+      const hadStablePresence = presence.wasStable();
+      presence.reset();
       bodyRatioRetargeter.reset();
       const resetStep = stepAutoShutter(
         { holdMs: runtime.holdMs, cooldownMs: runtime.shutterCooldownMs },
@@ -206,25 +209,16 @@ export function createCameraFramePipeline() {
           cameraReady: streamReady
         }
       );
-      return {
-        mode: "waiting",
-        trackingState: "waiting",
-        score: 0,
+      return buildWaitingFrameDecision({
         hint: POSE_HINT_DICTIONARY.enter_frame.text,
-        hintId: "enter_frame",
         holdMs: resetStep.holdMs,
         cooldownMs: resetStep.cooldownMs,
-        shouldShoot: false,
-        shouldSpeak: false,
-        shouldPingProximity: false,
         shouldResetProximity: hadStablePresence,
-        refLms,
-        evaluation: null
-      };
+        refLms
+      });
     }
 
-    presenceFrames += 1;
-    presenceMs += Math.max(0, Math.min(200, Number.isFinite(dtMs) ? dtMs : 0));
+    const { hasVoicePresence, shouldPingProximity } = presence.step(dtMs, timestamp);
 
     const aspectFit = adaptLandmarksToAspect(refLms, ref.aspect, videoAspect);
     const visibilityMask = computeVisibilityMask(aspectFit.landmarks, { framing: ref.framing });
@@ -256,9 +250,10 @@ export function createCameraFramePipeline() {
       framing,
       now: timestamp
     });
+    const effective3d = mask3dAnalysisForProfile(analysis3d, settings?.engineProfile);
     const ev = apply3dAnalysisToEvaluation(
       baseEv,
-      analysis3d,
+      effective3d,
       framing,
       settings.threshold,
       visibilityMask
@@ -292,10 +287,8 @@ export function createCameraFramePipeline() {
         ? "Снимок сохранён!"
         : POSE_HINT_DICTIONARY.hold.text
       : ev.worstHint;
-    const shouldSpeak = !locked && !runtime.isRecordingPose && !isTimerRunning && cooldownMs <= 0;
-
-    const shouldPingProximity =
-      presenceFrames >= PARKTRONIC_MIN_PRESENCE_FRAMES && presenceMs >= PARKTRONIC_MIN_PRESENCE_MS;
+    const shouldSpeak =
+      hasVoicePresence && !locked && !runtime.isRecordingPose && !isTimerRunning && cooldownMs <= 0;
 
     return {
       mode: "detected",
@@ -307,6 +300,7 @@ export function createCameraFramePipeline() {
       cooldownMs,
       shouldShoot,
       shouldSpeak,
+      hasVoicePresence,
       shouldPingProximity,
       shouldResetProximity: false,
       refLms: retargetedRefLms,
@@ -319,8 +313,7 @@ export function createCameraFramePipeline() {
    * @param {boolean} [resetLock]
    */
   function resetDetection(resetLock = true) {
-    presenceFrames = 0;
-    presenceMs = 0;
+    presence.reset();
     pose3dAnalyzer.reset();
     bodyRatioRetargeter.reset();
     if (resetLock) {
@@ -331,18 +324,12 @@ export function createCameraFramePipeline() {
 
   /** Полностью сбрасывает состояние конвейера (при выходе со сцены или перезапуске сессии). */
   function resetAll() {
-    presenceFrames = 0;
-    presenceMs = 0;
+    presence.reset();
     subjectLock.reset();
     anatomyValidator.reset();
     pose3dAnalyzer.reset();
     bodyRatioRetargeter.reset();
   }
 
-  return {
-    selectValidatedPose,
-    evaluateFrame,
-    resetDetection,
-    resetAll
-  };
+  return { selectValidatedPose, evaluateFrame, resetDetection, resetAll };
 }
