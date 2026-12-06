@@ -1,0 +1,189 @@
+import { CUSTOM_POSE_TITLE_MAX_LENGTH, FRAMING_LABELS } from "../core/constants.js";
+import { findPoseById, resolvePoseFraming } from "../core/poseCatalogLogic.js";
+import { AudioFX } from "../services/audioFx.js";
+import { Haptics } from "../services/hapticsService.js";
+import { createPoseRefMedia, resolvePosePhotoSrc } from "./poseRefMedia.js";
+import { buildPoseSheetHead } from "./poseQrSheetView.js";
+import { createUiIcon } from "./uiIcons.js";
+
+/**
+ * Рендерит содержимое шторки опций `⋮` для выбранной позы (калибровка, переименование, QR, удаление).
+ * @param {HTMLElement} panel
+ * @param {string} poseId
+ * @param {import("./bottomSheetViews.js").SheetRenderContext} ctx
+ * @param {import("./posesSheetViews.js").PosesSheetDeps} deps
+ */
+export function renderPoseOptionsSheet(panel, poseId, ctx, deps) {
+  const s = deps.getState();
+  const found = findPoseById(poseId, s);
+  if (!found) {
+    ctx.close(false);
+    return;
+  }
+  const pose = found;
+  const isCustom = pose.isCustom === true;
+  const framing = resolvePoseFraming(pose);
+  const head = buildPoseSheetHead(
+    pose.name,
+    `${pose.framingLabel || FRAMING_LABELS[framing]} · ${isCustom ? "Локально" : "Встроенная"}`,
+    () => ctx.close(true),
+    "Закрыть опции"
+  );
+
+  const thumb = document.createElement("div");
+  thumb.className = "pose-opt-thumb";
+  if (pose.bg) thumb.style.background = pose.bg;
+  thumb.appendChild(
+    createPoseRefMedia({
+      src: resolvePosePhotoSrc(pose),
+      alt: pose.name,
+      framing,
+      photoPosition: pose.photoPosition,
+      landmarks: pose.landmarks,
+      scrim: false,
+      eager: true
+    })
+  );
+  head.insertBefore(thumb, head.firstChild);
+
+  const divider = document.createElement("div");
+  divider.className = "pose-opt-divider";
+
+  const bodyHost = document.createElement("div");
+  bodyHost.className = "pose-opt-body";
+
+  function showMenu() {
+    const list = document.createElement("div");
+    list.className = "pose-opt-list";
+
+    /**
+     * @param {import("./uiIcons.js").UiIconName} icon
+     * @param {string} title
+     * @param {string} sub
+     * @param {string} cls
+     * @param {() => void} onClick
+     */
+    const addRow = (icon, title, sub, cls, onClick) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `pose-opt-row${cls ? ` ${cls}` : ""}`;
+      const ic = document.createElement("span");
+      ic.className = `pose-opt-ic${cls ? ` ${cls}` : ""}`;
+      ic.appendChild(createUiIcon(icon, icon === "skeletonNodes" ? 18 : 16));
+      const copy = document.createElement("span");
+      copy.className = "pose-opt-copy";
+      copy.appendChild(Object.assign(document.createElement("b"), { textContent: title }));
+      if (sub)
+        copy.appendChild(Object.assign(document.createElement("span"), { textContent: sub }));
+      btn.append(ic, copy);
+      if (cls === "is-coating") {
+        const chev = document.createElement("span");
+        chev.className = "pose-opt-chev";
+        chev.appendChild(createUiIcon("next", 16));
+        btn.appendChild(chev);
+      }
+      btn.addEventListener("click", onClick);
+      list.appendChild(btn);
+    };
+
+    if (isCustom) {
+      addRow("skeletonNodes", "Калибровка", "Кадрирование и линии позы", "is-coating", () => {
+        AudioFX.playTick();
+        Haptics.tick();
+        ctx.close(false);
+        deps.openCalibrationDraft(pose);
+      });
+      addRow("pencil", "Переименовать", "", "", () => {
+        AudioFX.playTick();
+        Haptics.tick();
+        showRenameForm();
+      });
+    }
+    addRow("qr", "Поделиться QR", "Только скелет — без фото", isCustom ? "" : "is-coating", () => {
+      AudioFX.playTick();
+      Haptics.tick();
+      deps.onOpenShareQr?.(pose.id);
+    });
+    if (isCustom) {
+      addRow("trash", "Удалить", "", "is-danger", () => {
+        const res = deps.deleteCustomPose(pose.id);
+        if (!res.ok) return;
+        ctx.close(false);
+        AudioFX.softDismiss();
+        Haptics.tick();
+        deps.onToast?.("Поза удалена");
+      });
+    }
+
+    bodyHost.replaceChildren(list);
+  }
+
+  function showRenameForm() {
+    const form = document.createElement("form");
+    form.className = "pose-rename-form";
+
+    const label = document.createElement("label");
+    label.className = "pose-rename-label";
+    label.htmlFor = "pose-rename-input";
+    label.textContent = "Новое название позы";
+
+    const input = document.createElement("input");
+    input.id = "pose-rename-input";
+    input.type = "text";
+    input.className = "pose-rename-input";
+    input.value = pose.name;
+
+    const errEl = document.createElement("p");
+    errEl.className = "pose-sheet-error";
+    errEl.setAttribute("role", "alert");
+    errEl.hidden = true;
+
+    const actions = document.createElement("div");
+    actions.className = "sheet-actions";
+
+    const cancelBtn = document.createElement("button");
+    cancelBtn.type = "button";
+    cancelBtn.className = "act-btn";
+    cancelBtn.textContent = "Отмена";
+    cancelBtn.addEventListener("click", () => {
+      AudioFX.softDismiss();
+      Haptics.tick();
+      showMenu();
+    });
+
+    const saveBtn = document.createElement("button");
+    saveBtn.type = "submit";
+    saveBtn.className = "act-btn act-btn--pearl";
+    saveBtn.textContent = "Сохранить";
+
+    actions.append(cancelBtn, saveBtn);
+    form.append(label, input, errEl, actions);
+
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const raw = input.value.trim();
+      /** @param {string} msg */
+      const setFormErr = (msg) => {
+        errEl.textContent = msg;
+        errEl.hidden = false;
+      };
+      if (!raw) return setFormErr("Введите название позы.");
+      if (raw.length > CUSTOM_POSE_TITLE_MAX_LENGTH) {
+        return setFormErr(`Название не длиннее ${CUSTOM_POSE_TITLE_MAX_LENGTH} символов.`);
+      }
+      const res = deps.renameCustomPose(pose.id, raw);
+      if (!res.ok) return setFormErr(res.error || "Не удалось переименовать позу.");
+      AudioFX.playTick();
+      Haptics.tick();
+      ctx.close(false);
+    });
+
+    bodyHost.replaceChildren(form);
+    if (typeof requestAnimationFrame === "function") {
+      requestAnimationFrame(() => input.focus());
+    }
+  }
+
+  showMenu();
+  panel.append(head, divider, bodyHost);
+}

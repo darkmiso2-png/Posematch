@@ -18,6 +18,18 @@ import {
   runOrientationSweepFallback
 } from "./imagePreprocessService.js";
 
+const VIDEO_POSE_DETECTION_CONFIDENCE = 0.68;
+const VIDEO_POSE_PRESENCE_CONFIDENCE = 0.68;
+const VIDEO_POSE_TRACKING_CONFIDENCE = 0.65;
+const VIDEO_POSE_OPTIONS = {
+  runningMode: /** @type {const} */ ("VIDEO"),
+  numPoses: VIDEO_MAX_POSES,
+  outputSegmentationMasks: false,
+  minPoseDetectionConfidence: VIDEO_POSE_DETECTION_CONFIDENCE,
+  minPosePresenceConfidence: VIDEO_POSE_PRESENCE_CONFIDENCE,
+  minTrackingConfidence: VIDEO_POSE_TRACKING_CONFIDENCE
+};
+
 /** @type {PoseLandmarker | null} */
 let landmarker = null;
 /** @type {PoseLandmarker | null} */
@@ -82,22 +94,15 @@ export async function initPoseLandmarker(onStatus) {
     const vision = await getVisionFileset();
     try {
       landmarker = await PoseLandmarker.createFromOptions(vision, {
-        baseOptions: { modelAssetPath: MODEL_URL, delegate: "GPU" },
-        runningMode: "VIDEO",
-        numPoses: VIDEO_MAX_POSES,
-        outputSegmentationMasks: false,
-        minPoseDetectionConfidence: 0.5,
-        minPosePresenceConfidence: 0.5,
-        minTrackingConfidence: 0.5
+        ...VIDEO_POSE_OPTIONS,
+        baseOptions: { modelAssetPath: MODEL_URL, delegate: "GPU" }
       });
       onStatus("gpu", "GPU активен • Lite f16");
     } catch (gpuErr) {
       console.warn("GPU delegate fallback to CPU:", gpuErr);
       landmarker = await PoseLandmarker.createFromOptions(vision, {
-        baseOptions: { modelAssetPath: MODEL_URL, delegate: "CPU" },
-        runningMode: "VIDEO",
-        numPoses: VIDEO_MAX_POSES,
-        outputSegmentationMasks: false
+        ...VIDEO_POSE_OPTIONS,
+        baseOptions: { modelAssetPath: MODEL_URL, delegate: "CPU" }
       });
       onStatus("cpu", "CPU режим • Lite f16");
     }
@@ -232,12 +237,7 @@ async function detectWithLiteImage(img) {
     return null;
   } finally {
     try {
-      await landmarker.setOptions({
-        runningMode: "VIDEO",
-        numPoses: VIDEO_MAX_POSES,
-        minPoseDetectionConfidence: 0.5,
-        minPosePresenceConfidence: 0.5
-      });
+      await landmarker.setOptions(VIDEO_POSE_OPTIONS);
     } catch (e) {
       console.warn("Restore VIDEO mode error:", e);
     }

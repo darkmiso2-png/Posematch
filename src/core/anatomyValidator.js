@@ -2,6 +2,7 @@ import {
   MIN_SCALE,
   checkTemporal,
   computeBaseScale,
+  hasPlausiblePoseCoverage,
   isFinitePt,
   suppressGhostLimbs,
   validateStaticAnatomy
@@ -65,7 +66,7 @@ export function createAnatomyValidator(options = {}) {
     const safeAspect = Number.isFinite(aspect) && aspect > 0 ? aspect : 1;
     const { landmarks: cleaned, masked } = suppressGhostLimbs(landmarks);
     const baseScale = computeBaseScale(cleaned, safeAspect);
-    if (!Number.isFinite(baseScale) || baseScale < MIN_SCALE)
+    if (!Number.isFinite(baseScale) || baseScale < MIN_SCALE || !hasPlausiblePoseCoverage(cleaned))
       return rejected(["degenerate_scale"], masked);
     const staticReasons = validateStaticAnatomy(cleaned, baseScale, safeAspect, minAngleDeg);
     if (staticReasons.length > 0) return rejected(staticReasons, masked);

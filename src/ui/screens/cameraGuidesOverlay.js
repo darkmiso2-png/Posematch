@@ -107,6 +107,23 @@ export function createCameraGuidesOverlay({ viewportBox, video }) {
     return { w, h };
   }
 
+  /** @param {string} left @param {string} top @param {string} width @param {string} height */
+  function syncOverlayCropBox(left, top, width, height) {
+    gridEl.style.left = left;
+    gridEl.style.top = top;
+    gridEl.style.width = width;
+    gridEl.style.height = height;
+    const photoOverlayEl = /** @type {HTMLElement | null} */ (
+      viewportBox.querySelector?.("#cam-photo-overlay") || null
+    );
+    if (photoOverlayEl) {
+      photoOverlayEl.style.left = left;
+      photoOverlayEl.style.top = top;
+      photoOverlayEl.style.width = width;
+      photoOverlayEl.style.height = height;
+    }
+  }
+
   function updateGeometry() {
     if (suppressed || currentAspect === "full") {
       maskEl.classList.remove("is-on");
@@ -115,10 +132,7 @@ export function createCameraGuidesOverlay({ viewportBox, video }) {
       barBottom.style.height = "0px";
       barLeft.style.width = "0px";
       barRight.style.width = "0px";
-      gridEl.style.left = "0px";
-      gridEl.style.top = "0px";
-      gridEl.style.width = "100%";
-      gridEl.style.height = "100%";
+      syncOverlayCropBox("0px", "0px", "100%", "100%");
       return;
     }
 
@@ -127,6 +141,7 @@ export function createCameraGuidesOverlay({ viewportBox, video }) {
     if (!crop) {
       maskEl.classList.remove("is-on");
       maskEl.hidden = true;
+      syncOverlayCropBox("0px", "0px", "100%", "100%");
       return;
     }
 
@@ -150,10 +165,12 @@ export function createCameraGuidesOverlay({ viewportBox, video }) {
     barRight.style.bottom = `${bottomPct.toFixed(3)}%`;
     barRight.style.width = `${rightPct.toFixed(3)}%`;
 
-    gridEl.style.left = `${leftPct.toFixed(3)}%`;
-    gridEl.style.top = `${topPct.toFixed(3)}%`;
-    gridEl.style.width = `${widthPct.toFixed(3)}%`;
-    gridEl.style.height = `${heightPct.toFixed(3)}%`;
+    syncOverlayCropBox(
+      `${leftPct.toFixed(3)}%`,
+      `${topPct.toFixed(3)}%`,
+      `${widthPct.toFixed(3)}%`,
+      `${heightPct.toFixed(3)}%`
+    );
   }
 
   /** @param {number | null} secondsLeft */

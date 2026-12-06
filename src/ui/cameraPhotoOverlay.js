@@ -156,7 +156,7 @@ export function createCameraPhotoOverlay(viewportBox, overlayCanvas, options = {
     const mirrored = shouldMirrorReferencePreview(effectiveMirrorRef, effectiveCameraMirror);
     img.classList.toggle("is-mirrored", mirrored);
     img.style.transform = buildPhotoOverlayTransformCss(overlayTransform, mirrored);
-    img.style.objectPosition = ref?.photoPosition || "center 18%";
+    img.style.objectPosition = "center center";
     wrap.hidden = false;
     wrap.classList.add("is-on");
     active = true;

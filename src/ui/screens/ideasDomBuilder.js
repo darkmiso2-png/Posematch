@@ -1,8 +1,9 @@
 import { IDEA_FILTERS } from "../../core/ideaPacksData.js";
 import { getHandleInitial, pluralCollections } from "../../core/ideasScreenLogic.js";
-import { createPoseRefMedia } from "../poseRefMedia.js";
+import { pluralPoses } from "../../core/poseCatalogLogic.js";
 import { createSquircleMascot } from "../squircleMascot.js";
 import { createUiIcon } from "../uiIcons.js";
+import { createIdeaCoverMedia } from "./ideasMediaHelper.js";
 import { buildHeroCard, buildShelfSection } from "./ideasShelfBuilder.js";
 
 /**
@@ -18,19 +19,18 @@ export function formatPackChipLabel(pack, isAdded) {
 /**
  * Создаёт карточку подборки 4:3 для 2-колоночной сетки.
  * @param {import("../../core/ideasTypes.js").IdeaPack} pack
- * @param {number} idx
+ * @param {number} _idx
  * @param {ReadonlySet<string>} addedIds
  * @param {{ showCreatorStyle?: boolean, onOpenPack: (packId: string) => void }} opts
  * @returns {HTMLButtonElement}
  */
-export function buildIdeaGridCard(pack, idx, addedIds, opts) {
+export function buildIdeaGridCard(pack, _idx, addedIds, opts) {
   const isAdded = addedIds.has(pack.id);
   const coverUrl = pack.coverPhotoUrl || pack.poses[0]?.photoUrl || "";
   const btn = document.createElement("button");
   btn.type = "button";
-  btn.className = "idea-pack-card idea-card-reveal glass opal";
+  btn.className = "idea-pack-card glass opal";
   btn.dataset.packId = pack.id;
-  btn.style.animationDelay = `${(idx % 6) * 36}ms`;
   btn.setAttribute("aria-label", `Открыть подборку «${pack.title}»`);
   btn.addEventListener("click", () => opts.onOpenPack(pack.id));
 
@@ -38,12 +38,13 @@ export function buildIdeaGridCard(pack, idx, addedIds, opts) {
   stage.className = `idea-pack-stage${coverUrl ? " has-photo" : ""}`;
   stage.style.background = pack.accentBg;
   stage.appendChild(
-    createPoseRefMedia({
+    createIdeaCoverMedia({
       src: coverUrl,
       alt: pack.title,
       framing: pack.poses[0]?.framing,
       photoPosition: pack.photoPosition || pack.poses[0]?.photoPosition,
-      landmarks: pack.poses[0]?.landmarks
+      landmarks: pack.poses[0]?.landmarks,
+      eager: true
     })
   );
 
@@ -74,17 +75,18 @@ export function buildIdeaGridCard(pack, idx, addedIds, opts) {
 
   const sub = document.createElement("span");
   sub.className = "idea-pack-sub tabnum";
+  const posesCountLabel = pluralPoses(pack.poseCount);
   if (opts.showCreatorStyle && pack.authorStyle) {
-    sub.textContent = `${pack.poseCount} поз · ${pack.authorStyle}`;
+    sub.textContent = `${posesCountLabel} · ${pack.authorStyle}`;
   } else if (pack.authorHandle) {
     const countSpan = document.createElement("span");
-    countSpan.textContent = `${pack.poseCount} поз`;
+    countSpan.textContent = posesCountLabel;
     const pill = document.createElement("span");
     pill.className = "idea-creator-pill";
     pill.textContent = pack.authorHandle;
     sub.append(countSpan, pill);
   } else {
-    sub.textContent = `${pack.poseCount} поз · ${pack.framingSummary}`;
+    sub.textContent = `${posesCountLabel} · ${pack.framingSummary}`;
   }
   meta.append(title, sub);
   btn.append(stage, meta);
@@ -190,7 +192,7 @@ function buildEmptyIdeasFilterState(onReset) {
  *   subscreenClosed: boolean,
  *   addedIds: ReadonlySet<string>,
  *   onOpenPack: (packId: string) => void,
- *   onQuickAddPack: (pack: import("../../core/ideasTypes.js").IdeaPack) => void,
+ *   onQuickAddPack: (pack: import("../../core/ideasTypes.js").IdeaPack) => { ok?: boolean } | void,
  *   onShootPack: (pack: import("../../core/ideasTypes.js").IdeaPack) => void,
  *   onOpenShelf: (shelf: import("../../core/ideasTypes.js").IdeaShelfId) => void,
  *   onSuggestPack: () => void

@@ -127,6 +127,33 @@ export function buildSoftAlphaMask(maskData, maskW, maskH, targetW, targetH, opt
 }
 
 /**
+ * Превращает вырезку в мягкий монохромный полупрозрачный силуэт тела без цветного фото и фона.
+ * @param {Uint8ClampedArray} pixels
+ * @param {Uint8ClampedArray} alpha
+ * @returns {void}
+ */
+export function applyMonochromeGhostSilhouette(pixels, alpha) {
+  const count = Math.min(alpha.length, Math.floor(pixels.length / 4));
+  for (let i = 0; i < count; i++) {
+    const a = alpha[i];
+    const off = i * 4;
+    if (a <= 0) {
+      pixels[off] = 0;
+      pixels[off + 1] = 0;
+      pixels[off + 2] = 0;
+      pixels[off + 3] = 0;
+      continue;
+    }
+    const isRim = a < 235;
+    pixels[off] = isRim ? 248 : 226;
+    pixels[off + 1] = isRim ? 250 : 232;
+    pixels[off + 2] = isRim ? 252 : 240;
+    const baseA = Math.round((pixels[off + 3] * a) / 255);
+    pixels[off + 3] = Math.round(baseA * (isRim ? 0.88 : 0.72));
+  }
+}
+
+/**
  * Короткая детерминированная FNV-1a сигнатура строки для ключа кэша вырезки.
  * @param {string} poseId
  * @param {string} photoSrc
@@ -140,5 +167,5 @@ export function buildCutoutCacheKey(poseId, photoSrc) {
     hash ^= src.charCodeAt(i);
     hash = Math.imul(hash, 0x01000193);
   }
-  return `${safeId}::${(hash >>> 0).toString(36)}_${src.length.toString(36)}`;
+  return `${safeId}::g2_${(hash >>> 0).toString(36)}_${src.length.toString(36)}`;
 }

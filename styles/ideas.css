@@ -66,30 +66,6 @@
   align-items: center;
   gap: 6px;
 }
-.ideas-filter-thumb {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  z-index: 0;
-  border-radius: var(--r-full);
-  background: linear-gradient(135deg, #ffffff 0%, var(--pearl) 68%, #e7edf6 100%);
-  border: 1px solid rgba(255, 255, 255, 0.58);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    0 4px 16px var(--coat-glow-soft),
-    0 4px 12px rgba(0, 0, 0, 0.26);
-  opacity: 0;
-  pointer-events: none;
-  will-change: transform, width;
-  transition:
-    transform 0.36s var(--spring-snappy),
-    width 0.32s var(--spring),
-    opacity 0.2s ease;
-}
-.ideas-filter-thumb.is-visible {
-  opacity: 1;
-}
 .ideas-filter-chip {
   position: relative;
   z-index: 1;
@@ -110,9 +86,10 @@
   white-space: nowrap;
   cursor: pointer;
   transition:
-    color 0.24s ease,
-    background 0.22s ease,
-    border-color 0.22s ease,
+    color 0.2s ease,
+    background 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
     transform 0.18s var(--spring);
 }
 .ideas-filter-chip:hover:not(.is-active) {
@@ -124,9 +101,12 @@
   transform: scale(0.96);
 }
 .ideas-filter-chip.is-active {
-  background: transparent;
-  border-color: transparent;
-  box-shadow: none;
+  background: linear-gradient(135deg, #ffffff 0%, var(--pearl) 68%, #e7edf6 100%);
+  border-color: rgba(255, 255, 255, 0.58);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 4px 16px var(--coat-glow-soft),
+    0 4px 12px rgba(0, 0, 0, 0.26);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
   color: var(--pearl-ink);
@@ -136,7 +116,6 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  animation: ideaCardReveal 0.3s var(--spring) both;
 }
 .ideas-filtered-head {
   margin-top: 2px;
@@ -296,7 +275,6 @@
 @media (prefers-reduced-motion: reduce) {
   .ideas-main-layer,
   .ideas-subscreen,
-  .ideas-filter-thumb,
   .ideas-filter-chip,
   .ideas-hero,
   .ideas-hero-photo {
@@ -306,8 +284,7 @@
   .ideas-main-layer.is-recessed {
     transform: none;
   }
-  .ideas-load-dot,
-  .idea-card-reveal {
+  .ideas-load-dot {
     animation: none;
   }
 }

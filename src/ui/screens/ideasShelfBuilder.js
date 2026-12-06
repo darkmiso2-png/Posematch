@@ -1,7 +1,12 @@
 import { getHandleInitial, getShelfMeta, pluralCollections } from "../../core/ideasScreenLogic.js";
-import { createPoseRefMedia } from "../poseRefMedia.js";
+import { pluralPoses } from "../../core/poseCatalogLogic.js";
 import { createUiIcon } from "../uiIcons.js";
 import { buildIdeaGridCard, formatPackChipLabel } from "./ideasDomBuilder.js";
+import {
+  createIdeaCoverMedia,
+  isIdeaImageLoaded,
+  markIdeaImageLoaded
+} from "./ideasMediaHelper.js";
 
 /**
  * Строит Hero-карточку («Выбор недели») в верхней части режима «Все».
@@ -9,7 +14,7 @@ import { buildIdeaGridCard, formatPackChipLabel } from "./ideasDomBuilder.js";
  * @param {boolean} isAdded
  * @param {{
  *   onOpenPack: (packId: string) => void,
- *   onQuickAddPack: (pack: import("../../core/ideasTypes.js").IdeaPack) => void,
+ *   onQuickAddPack: (pack: import("../../core/ideasTypes.js").IdeaPack) => { ok?: boolean } | void,
  *   onShootPack: (pack: import("../../core/ideasTypes.js").IdeaPack) => void
  * }} handlers
  * @returns {HTMLElement}
@@ -37,7 +42,20 @@ export function buildHeroCard(heroPack, isAdded, handlers) {
     img.className = "ideas-hero-photo";
     img.src = coverUrl;
     img.alt = heroPack.title;
+    img.loading = "eager";
+    img.decoding = "async";
     img.referrerPolicy = "no-referrer";
+    if (isIdeaImageLoaded(coverUrl) || (img.complete && img.naturalWidth > 0)) {
+      markIdeaImageLoaded(coverUrl);
+      img.classList.add("is-loaded");
+    } else {
+      img.classList.add("is-loading");
+      img.addEventListener("load", () => {
+        markIdeaImageLoaded(coverUrl);
+        img.classList.remove("is-loading");
+        img.classList.add("is-loaded");
+      });
+    }
     const scrim = document.createElement("span");
     scrim.className = "ideas-hero-scrim";
     scrim.setAttribute("aria-hidden", "true");
@@ -62,18 +80,32 @@ export function buildHeroCard(heroPack, isAdded, handlers) {
 
   const meta = document.createElement("p");
   meta.className = "ideas-hero-meta tabnum";
-  meta.textContent = `${heroPack.poseCount} поз · ${heroPack.framingSummary}`;
+  meta.textContent = `${pluralPoses(heroPack.poseCount)} · ${heroPack.framingSummary}`;
 
+  let added = isAdded;
   const cta = document.createElement("button");
   cta.type = "button";
-  cta.className = `ideas-hero-cta${isAdded ? " is-added" : ""}`;
   const ctaLabel = document.createElement("span");
-  ctaLabel.textContent = isAdded ? "Снимать подборку →" : "Добавить в Позы";
   cta.appendChild(ctaLabel);
+  const syncCta = () => {
+    cta.className = `ideas-hero-cta${added ? " is-added" : ""}`;
+    cta.setAttribute("aria-pressed", String(added));
+    ctaLabel.textContent = added ? "✓ В Позах" : "Добавить в Позы";
+  };
+  syncCta();
+
+  cta.addEventListener("pointerdown", (e) => e.stopPropagation());
+  cta.addEventListener("keydown", (e) => e.stopPropagation());
   cta.addEventListener("click", (e) => {
     e.stopPropagation();
-    if (isAdded) handlers.onShootPack(heroPack);
-    else handlers.onQuickAddPack(heroPack);
+    if (added) {
+      handlers.onShootPack(heroPack);
+      return;
+    }
+    const res = handlers.onQuickAddPack(heroPack);
+    if (res && res.ok === false) return;
+    added = true;
+    syncCta();
   });
 
   copy.append(badge, title, meta, cta);
@@ -146,12 +178,13 @@ export function buildShelfSection(params) {
     stage.className = `ideas-shelf-stage${coverUrl ? " has-photo" : ""}`;
     stage.style.background = pack.accentBg;
     stage.appendChild(
-      createPoseRefMedia({
+      createIdeaCoverMedia({
         src: coverUrl,
         alt: pack.title,
         framing: pack.poses[0]?.framing,
         photoPosition: pack.photoPosition || pack.poses[0]?.photoPosition,
-        landmarks: pack.poses[0]?.landmarks
+        landmarks: pack.poses[0]?.landmarks,
+        eager: true
       })
     );
 
@@ -183,7 +216,7 @@ export function buildShelfSection(params) {
     cardSub.className = "ideas-shelf-sub tabnum";
     cardSub.textContent = isCreators
       ? pack.authorStyle || pack.framingSummary
-      : `${pack.poseCount} поз · ${pack.framingSummary}`;
+      : `${pluralPoses(pack.poseCount)} · ${pack.framingSummary}`;
     meta.append(cardTitle, cardSub);
     card.append(stage, meta);
     row.appendChild(card);

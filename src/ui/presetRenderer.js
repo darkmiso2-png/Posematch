@@ -101,7 +101,7 @@ export function buildInitialPresets() {
     photoUrl: def.photoUrl,
     bg: def.bg,
     imageDataUrl: renderPresetDataUrl(def),
-    aspect: 480 / 640,
+    aspect: 896 / 1200,
     landmarks: cloneLandmarks(def.landmarks),
     autoLandmarks: cloneLandmarks(def.landmarks),
     autoDetected: true,

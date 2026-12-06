@@ -1,5 +1,6 @@
 import {
   CUTOUT_MAX_DIMENSION,
+  applyMonochromeGhostSilhouette,
   buildCutoutCacheKey,
   buildSoftAlphaMask,
   computeCutoutTargetSize
@@ -87,10 +88,7 @@ async function defaultBuildCutoutBlob(photoSrc, segmentMask) {
     const soft = mask && buildSoftAlphaMask(mask.data, mask.width, mask.height, width, height);
     if (!soft) return null;
     const imageData = ctx.getImageData(0, 0, width, height);
-    const pixels = imageData.data;
-    for (let i = 0; i < soft.alpha.length; i++) {
-      pixels[i * 4 + 3] = Math.round((pixels[i * 4 + 3] * soft.alpha[i]) / 255);
-    }
+    applyMonochromeGhostSilhouette(imageData.data, soft.alpha);
     ctx.putImageData(imageData, 0, 0);
     return await canvasToCutoutBlob(canvas);
   } catch (err) {

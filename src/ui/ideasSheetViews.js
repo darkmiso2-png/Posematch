@@ -2,7 +2,9 @@ import { FRAMING_LABELS } from "../core/constants.js";
 import { IDEA_PACKS } from "../core/ideaPacksData.js";
 import { getAddedIdeaPackIds } from "../core/ideasScreenLogic.js";
 import { pluralPoses } from "../core/poseCatalogLogic.js";
-import { createPoseRefMedia } from "./poseRefMedia.js";
+import { AudioFX } from "../services/audioFx.js";
+import { Haptics } from "../services/hapticsService.js";
+import { createIdeaCoverMedia } from "./screens/ideasMediaHelper.js";
 import { createUiIcon } from "./uiIcons.js";
 
 /**
@@ -98,12 +100,13 @@ function buildPreviewCard(pose, idx, onTap = null) {
   }
 
   stage.appendChild(
-    createPoseRefMedia({
+    createIdeaCoverMedia({
       src: pose.photoUrl,
       alt: pose.name,
       framing: pose.framing,
       photoPosition: pose.photoPosition,
-      landmarks: pose.landmarks
+      landmarks: pose.landmarks,
+      eager: true
     })
   );
 
@@ -142,12 +145,9 @@ export function registerIdeasSheetViews(bottomSheet, deps) {
       return;
     }
 
+    const isPaid = pack.priceRub !== null;
     let isAdded = getAddedIdeaPackIds(deps.getState().myPacks).has(pack.id);
-    const initialBadge = isAdded
-      ? "Уже в Позах"
-      : pack.priceRub !== null
-        ? `${pack.priceRub} ₽`
-        : "Бесплатно";
+    const initialBadge = isAdded ? "В Позах" : isPaid ? `${pack.priceRub} ₽` : "Бесплатно";
 
     const { head, statusBadge } = buildPackSheetHead(
       initialBadge,
@@ -173,51 +173,90 @@ export function registerIdeasSheetViews(bottomSheet, deps) {
     errBox.className = "pose-sheet-error";
     errBox.hidden = true;
 
-    const actionsWrap = document.createElement("div");
-    actionsWrap.className = "pack-sheet-actions";
+    const gateNote = document.createElement("p");
+    gateNote.className = "pack-sheet-gate-note";
+    gateNote.hidden = true;
 
-    const saveBtn = document.createElement("button");
-    saveBtn.type = "button";
-    saveBtn.className = "pack-sheet-save-btn";
+    const footerWrap = document.createElement("div");
+    footerWrap.className = "pack-sheet-actions";
 
-    const syncSaveButton = () => {
-      saveBtn.classList.toggle("is-added", isAdded);
-      saveBtn.setAttribute("aria-pressed", String(isAdded));
-      saveBtn.disabled = isAdded;
-      const label = document.createElement("span");
-      label.textContent = isAdded ? "Уже в Позах" : "+ К себе в Позы";
-      if (isAdded) saveBtn.replaceChildren(createUiIcon("check", 14, 2.3), label);
-      else saveBtn.replaceChildren(label);
-    };
-    syncSaveButton();
+    const renderFooter = () => {
+      if (isAdded) {
+        const split = document.createElement("div");
+        split.className = "pack-sheet-cta-split";
 
-    saveBtn.addEventListener("click", () => {
-      if (isAdded) return;
-      errBox.hidden = true;
-      const res = deps.onAddIdeaPack(pack);
-      if (!res.ok) {
-        errBox.textContent = res.error || "Не удалось сохранить подборку.";
-        errBox.hidden = false;
+        const addedBtn = document.createElement("button");
+        addedBtn.type = "button";
+        addedBtn.className = "pack-sheet-added-btn";
+        addedBtn.setAttribute("aria-label", "Подборка в Позах — закрыть");
+        const addedIc = document.createElement("span");
+        addedIc.className = "pack-sheet-added-ic";
+        addedIc.setAttribute("aria-hidden", "true");
+        addedIc.appendChild(createUiIcon("check", 14, 2.4));
+        const addedLabel = document.createElement("span");
+        addedLabel.textContent = "В Позах";
+        addedBtn.append(addedIc, addedLabel);
+        addedBtn.addEventListener("click", () => ctx.close(true));
+
+        const shootBtn = document.createElement("button");
+        shootBtn.type = "button";
+        shootBtn.className = "btn-pearl pack-sheet-cta pack-sheet-shoot-btn tabnum";
+        const shootSpan = document.createElement("span");
+        shootSpan.textContent = "Снимать подборку";
+        shootBtn.append(createUiIcon("camera", 16, 2), shootSpan);
+        shootBtn.addEventListener("click", () => deps.onShootIdeaPack(pack));
+
+        split.append(addedBtn, shootBtn);
+        footerWrap.replaceChildren(split);
         return;
       }
-      isAdded = true;
-      syncSaveButton();
-      statusBadge.className = "pack-sheet-price pack-sheet-price--added tabnum";
-      const badgeText = document.createElement("span");
-      badgeText.textContent = "Уже в Позах";
-      statusBadge.replaceChildren(createUiIcon("check", 11, 2.4), badgeText);
-    });
 
-    const shootBtn = document.createElement("button");
-    shootBtn.type = "button";
-    shootBtn.className = "btn-pearl pack-sheet-cta pack-sheet-shoot-btn tabnum";
-    const shootSpan = document.createElement("span");
-    shootSpan.textContent = "Снимать подборку";
-    shootBtn.append(createUiIcon("camera", 16, 2), shootSpan);
-    shootBtn.addEventListener("click", () => deps.onShootIdeaPack(pack));
+      if (isPaid) {
+        const payBtn = document.createElement("button");
+        payBtn.type = "button";
+        payBtn.className = "btn-pearl pack-sheet-cta pack-sheet-pay-btn tabnum";
+        const paySpan = document.createElement("span");
+        paySpan.textContent = `Открыть подборку · ${pack.priceRub} ₽`;
+        payBtn.appendChild(paySpan);
+        payBtn.addEventListener("click", () => {
+          AudioFX.playTick();
+          Haptics.tick();
+          errBox.hidden = true;
+          gateNote.textContent =
+            "Оплата авторских подборок откроется совсем скоро — пока доступны бесплатные подборки.";
+          gateNote.hidden = false;
+        });
+        footerWrap.replaceChildren(payBtn);
+        return;
+      }
 
-    actionsWrap.append(saveBtn, shootBtn);
-    panel.append(head, desc, grid, errBox, actionsWrap);
+      const saveBtn = document.createElement("button");
+      saveBtn.type = "button";
+      saveBtn.className = "btn-pearl pack-sheet-cta pack-sheet-save-btn tabnum";
+      const saveSpan = document.createElement("span");
+      saveSpan.textContent = "Добавить в Позы";
+      saveBtn.append(createUiIcon("plus", 16, 2.2), saveSpan);
+      saveBtn.addEventListener("click", () => {
+        errBox.hidden = true;
+        gateNote.hidden = true;
+        const res = deps.onAddIdeaPack(pack);
+        if (!res.ok) {
+          errBox.textContent = res.error || "Не удалось сохранить подборку.";
+          errBox.hidden = false;
+          return;
+        }
+        isAdded = true;
+        statusBadge.className = "pack-sheet-price pack-sheet-price--added tabnum";
+        const badgeText = document.createElement("span");
+        badgeText.textContent = "В Позах";
+        statusBadge.replaceChildren(createUiIcon("check", 11, 2.4), badgeText);
+        renderFooter();
+      });
+      footerWrap.replaceChildren(saveBtn);
+    };
+
+    renderFooter();
+    panel.append(head, desc, grid, errBox, gateNote, footerWrap);
   });
 
   bottomSheet.registerView("userPack", (panel, payload, ctx) => {

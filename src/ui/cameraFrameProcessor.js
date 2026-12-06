@@ -162,14 +162,17 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
       return;
     }
 
+    const photoEl = c.parentElement?.querySelector?.("#cam-photo-overlay") || null;
     const styleOpts = {
       overlayStyle: st.settings.overlayStyle,
       overlayOpacity: st.settings.overlayOpacity,
       hasPhotoLayer: Boolean(cameraView.hasActivePhotoOverlay?.()),
+      hasGhostCutout: Boolean(photoEl?.classList?.contains("is-ghost-cutout")),
       overlayTransform: st.overlayTransform,
       effectiveCameraMirror: mirrorCamera,
       stageWidth: c.clientWidth || c.width,
-      stageHeight: c.clientHeight || c.height
+      stageHeight: c.clientHeight || c.height,
+      aspectRatio: st.settings.aspectRatio
     };
 
     drawStageOverlay(
@@ -188,7 +191,7 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
 
     if (decision.mode === "waiting") {
       gates.resetForWaiting();
-      AudioFX.resetProximityGate();
+      if (decision.shouldResetProximity) AudioFX.resetProximityGate();
       cameraView.updateHud(0, decision.hint, 0, "waiting");
       return;
     }
@@ -237,7 +240,9 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
       st.runtime.holdMs,
       decision.trackingState
     );
-    AudioFX.proximityPing(decision.score, st.settings.threshold, st.settings.parktronic, false);
+    if (decision.shouldPingProximity) {
+      AudioFX.proximityPing(decision.score, st.settings.threshold, st.settings.parktronic, false);
+    }
     const voiceRes = shouldSpeakHint
       ? speakRussianHint(
           resolvedHint.hint,
