@@ -66,8 +66,13 @@
   display: none;
 }
 
-.morph-pane.is-active {
+.morph-pane.is-active,
+.morph-pane.is-closing {
   display: flex;
+}
+
+.morph-pane.is-closing {
+  pointer-events: none;
 }
 
 .seg-track--2 {

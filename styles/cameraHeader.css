@@ -174,11 +174,18 @@
   stroke: rgba(255, 255, 255, 0.2);
 }
 .hud-ring .fg {
+  stroke: #cbd5e1;
   stroke-linecap: round;
   stroke-dasharray: 59.69;
   transition:
     stroke-dashoffset 0.3s var(--spring),
     stroke 0.22s ease;
+}
+.hud-pill.is-hint .hud-ring .fg {
+  stroke: #f59e0b;
+}
+.hud-pill.is-lock .hud-ring .fg {
+  stroke: #34d399;
 }
 .hud-tick {
   transition: opacity 0.2s ease;
@@ -187,11 +194,18 @@
   opacity: 0;
 }
 .hud-pct {
+  color: #f8fafc;
   font-size: 12.5px;
   font-weight: 700;
   line-height: 1;
   letter-spacing: -0.01em;
   transition: color 0.22s ease;
+}
+.hud-pill.is-hint .hud-pct {
+  color: #fcd34d;
+}
+.hud-pill.is-lock .hud-pct {
+  color: #34d399;
 }
 
 .cam-hint-stack {

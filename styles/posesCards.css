@@ -74,6 +74,15 @@
   height: 86%;
   width: auto;
 }
+.pose-cover-fallback {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
 .pose-ref-photo {
   position: relative;
   z-index: 0;
@@ -83,9 +92,18 @@
   object-position: center 26%;
   transform: scale(var(--photo-bleed-scale, 1.035));
   display: block;
+  color: transparent;
   user-select: none;
   -webkit-user-drag: none;
-  transition: transform 0.42s var(--spring);
+  transition:
+    transform 0.42s var(--spring),
+    opacity 0.2s ease;
+}
+.pose-ref-photo.is-loading {
+  opacity: 0;
+}
+.pose-ref-photo.is-loaded {
+  opacity: 1;
 }
 .pose-ref-photo[data-framing="closeup"] {
   object-position: center 36%;
@@ -164,21 +182,54 @@
   z-index: 5;
   width: 30px;
   height: 30px;
+  overflow: visible;
 }
 .fav-dot {
+  position: relative;
   width: 30px;
   height: 30px;
+  padding: 0;
   border-radius: 50%;
-  background: rgba(14, 16, 20, 0.48);
+  background: rgba(10, 12, 17, 0.72);
   border: 1px solid rgba(255, 255, 255, 0.22);
   color: rgba(255, 255, 255, 0.86);
-  display: grid;
-  place-items: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: visible;
   cursor: pointer;
+  transition:
+    transform 0.2s var(--spring),
+    background 0.2s ease,
+    color 0.2s ease,
+    border-color 0.2s ease;
+}
+.fav-heart-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  transform-origin: center center;
+}
+.fav-heart-icon svg {
+  transform: translateY(0.5px);
+}
+.fav-dot:hover {
+  background: rgba(10, 12, 17, 0.86);
+  color: rgba(240, 138, 154, 0.9);
+}
+.fav-dot:active {
+  transform: scale(0.9);
 }
 .fav-dot.is-fav {
-  color: var(--coat-c1);
+  color: #f08a9a;
+  background: rgba(10, 12, 17, 0.76);
   border-color: var(--coat-rim-1);
+}
+.fav-dot.is-fav .fav-heart-icon {
+  filter: drop-shadow(0 0 6px rgba(240, 138, 154, 0.32));
 }
 .pose-meta {
   display: flex;
@@ -209,6 +260,9 @@
   margin-top: 2px;
   font-size: 11px;
   color: var(--ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .pose-more-btn {
   width: 28px;

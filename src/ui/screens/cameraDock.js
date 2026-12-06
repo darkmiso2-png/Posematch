@@ -25,6 +25,20 @@ function getModeDescription(mode, autoThreshold) {
 }
 
 /**
+ * @template {keyof HTMLElementTagNameMap} K
+ * @param {K} tag
+ * @param {string} [cls]
+ * @param {string} [text]
+ * @returns {HTMLElementTagNameMap[K]}
+ */
+function mkEl(tag, cls = "", text = "") {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text) node.textContent = text;
+  return node;
+}
+
+/**
  * Морфинг-док Камеры («Вид» + «Режим съёмки», Clear Glass пилюля -> Lens Coating панель).
  * Переключение режимов, стилей, прозрачности и порога не показывает системных тостов.
  * @param {{
@@ -107,7 +121,7 @@ export function createCameraDock(options = {}) {
   head.append(title, closeBtn);
 
   const segTrack = document.createElement("div");
-  segTrack.className = "seg-track seg-track--3";
+  segTrack.className = "seg-track seg-track--3 morph-mode-track";
   segTrack.setAttribute("role", "radiogroup");
   segTrack.setAttribute("aria-label", "Режим съёмки");
   segTrack.style.setProperty("--seg-count", "3");
@@ -138,44 +152,28 @@ export function createCameraDock(options = {}) {
     segTrack.appendChild(btn);
   }
 
-  const modeDesc = document.createElement("p");
-  modeDesc.className = "mode-desc tabnum";
+  const modeDesc = mkEl("p", "mode-desc tabnum");
   modeDesc.setAttribute("aria-live", "polite");
-  const modeDescText = document.createElement("span");
-  modeDescText.className = "mode-desc-text";
+  const modeDescText = mkEl("span", "mode-desc-text");
   modeDesc.appendChild(modeDescText);
 
-  const threshShell = document.createElement("div");
-  threshShell.className = "thresh-shell";
-  const threshInner = document.createElement("div");
-  threshInner.className = "thresh-inner";
-  const threshRow = document.createElement("div");
-  threshRow.className = "thresh-row";
-
-  const threshHead = document.createElement("div");
-  threshHead.className = "dock-slider-head";
-  const threshLabel = document.createElement("span");
-  threshLabel.className = "thresh-label";
-  threshLabel.textContent = "Порог автозатвора";
-  const threshVal = document.createElement("span");
+  const threshShell = mkEl("div", "thresh-shell");
+  const threshInner = mkEl("div", "thresh-inner");
+  const threshRow = mkEl("div", "thresh-row");
+  const threshHead = mkEl("div", "dock-slider-head");
+  const threshLabel = mkEl("span", "thresh-label", "Порог автозатвора");
+  const threshVal = mkEl("span", "ctl-val tabnum");
   threshVal.id = "dock-threshold-value";
-  threshVal.className = "ctl-val tabnum";
   threshHead.append(threshLabel, threshVal);
 
-  const sliderWrap = document.createElement("div");
-  sliderWrap.className = "thresh-slider-wrap";
-
-  const rangeWrap = document.createElement("div");
-  rangeWrap.className = "set-range-wrap";
-  const rangeTrack = document.createElement("div");
-  rangeTrack.className = "set-range-track";
-  const rangeFill = document.createElement("div");
-  rangeFill.className = "set-range-fill";
+  const sliderWrap = mkEl("div", "thresh-slider-wrap");
+  const rangeWrap = mkEl("div", "set-range-wrap");
+  const rangeTrack = mkEl("div", "set-range-track");
+  const rangeFill = mkEl("div", "set-range-fill");
   rangeTrack.appendChild(rangeFill);
 
-  const slider = document.createElement("input");
+  const slider = mkEl("input", "set-range-input");
   slider.id = "dock-threshold-slider";
-  slider.className = "set-range-input";
   slider.type = "range";
   slider.min = "70";
   slider.max = "95";
@@ -183,8 +181,7 @@ export function createCameraDock(options = {}) {
   slider.setAttribute("aria-label", "Порог автозатвора");
   rangeWrap.append(rangeTrack, slider);
 
-  const ticksRow = document.createElement("div");
-  ticksRow.className = "thresh-ticks";
+  const ticksRow = mkEl("div", "thresh-ticks");
   ticksRow.setAttribute("aria-hidden", "true");
   /** @type {Map<number, HTMLElement>} */
   const tickEls = new Map();
@@ -205,13 +202,41 @@ export function createCameraDock(options = {}) {
   dock.append(triggersShell, bodyShell);
   wrap.appendChild(dock);
 
+  /** @type {ReturnType<typeof setTimeout> | null} */
+  let closeTimer = null;
+
+  function clearClosingState() {
+    if (closeTimer !== null) {
+      clearTimeout(closeTimer);
+      closeTimer = null;
+    }
+    pane.classList.remove("is-closing");
+    viewDock.pane.classList.remove("is-closing");
+  }
+
+  bodyShell.addEventListener("transitionend", (e) => {
+    if (e.target === bodyShell && e.propertyName === "grid-template-rows" && activePane === null) {
+      clearClosingState();
+    }
+  });
+
   /** @param {null | "view" | "mode"} next */
   function setActivePane(next) {
     const resolved = next === "view" && !hasActivePose ? null : next;
     if (activePane === resolved) return;
+    const prevPane = activePane;
     const wasOpen = activePane !== null;
     activePane = resolved;
     const isOpen = activePane !== null;
+    clearClosingState();
+    if (!isOpen && prevPane) {
+      const closingTarget = prevPane === "view" ? viewDock.pane : pane;
+      closingTarget.classList.add("is-closing");
+      closeTimer = setTimeout(() => {
+        closeTimer = null;
+        closingTarget.classList.remove("is-closing");
+      }, 340);
+    }
     wrap.classList.toggle("is-dock-open", isOpen);
     dock.classList.toggle("is-expanded", isOpen);
     pane.classList.toggle("is-active", activePane === "mode");
@@ -249,12 +274,17 @@ export function createCameraDock(options = {}) {
 
   /** @param {import("../../core/types.js").AppState} state */
   function render(state) {
+    hasActivePose = Boolean(state.activeReference);
     const { captureMode, autoThreshold } = state.settings;
+    const visibleModes = hasActivePose
+      ? MODE_OPTIONS
+      : MODE_OPTIONS.filter((m) => m.key !== "auto");
+    const effectiveMode = !hasActivePose && captureMode === "auto" ? "manual" : captureMode;
     const modeIdx = Math.max(
       0,
-      MODE_OPTIONS.findIndex((m) => m.key === captureMode)
+      visibleModes.findIndex((m) => m.key === effectiveMode)
     );
-    const activeOpt = MODE_OPTIONS[modeIdx] || MODE_OPTIONS[1];
+    const activeOpt = visibleModes[modeIdx] || MODE_OPTIONS[0];
 
     if (lastTriggerIcon !== activeOpt.icon) {
       lastTriggerIcon = activeOpt.icon;
@@ -262,22 +292,29 @@ export function createCameraDock(options = {}) {
     }
     triggerLabel.textContent = activeOpt.label;
 
+    const autoBtn = modeButtons.get("auto");
+    if (autoBtn) {
+      autoBtn.hidden = !hasActivePose;
+      autoBtn.disabled = !hasActivePose;
+      autoBtn.setAttribute("aria-disabled", String(!hasActivePose));
+    }
+    segTrack.classList.toggle("is-no-pose", !hasActivePose);
+    segTrack.style.setProperty("--seg-count", String(visibleModes.length));
     segTrack.style.setProperty("--seg-index", String(modeIdx));
     for (const [key, btn] of modeButtons) {
-      const active = key === captureMode;
+      const active = key === effectiveMode;
       btn.classList.toggle("is-active", active);
       btn.setAttribute("aria-checked", String(active));
     }
 
-    modeDescText.textContent = getModeDescription(captureMode, autoThreshold);
-    threshShell.classList.toggle("is-hidden", captureMode === "manual");
+    modeDescText.textContent = getModeDescription(effectiveMode, autoThreshold);
+    threshShell.classList.toggle("is-hidden", effectiveMode === "manual");
     slider.value = String(autoThreshold);
     threshVal.textContent = `${autoThreshold}%`;
     const pct = Math.max(0, Math.min(100, ((autoThreshold - 70) / 25) * 100));
     rangeFill.style.width = `${pct}%`;
     lastThresholdStep = Math.round(autoThreshold / 5);
 
-    hasActivePose = Boolean(state.activeReference);
     viewDock.triggerBtn.hidden = !hasActivePose;
     dock.classList.toggle("has-view-trigger", hasActivePose);
     if (!hasActivePose && activePane === "view") {
@@ -295,11 +332,17 @@ export function createCameraDock(options = {}) {
     render,
     isOpen: () => activePane !== null,
     isAdjustActive: () => activePane === "view" && viewDock.isAdjustActive(),
-    close: () => setActivePane(null),
+    close: () => {
+      setActivePane(null);
+      clearClosingState();
+    },
     /** @param {boolean} hidden */
     setHidden(hidden) {
       wrap.hidden = hidden;
-      if (hidden) setActivePane(null);
+      if (hidden) {
+        setActivePane(null);
+        clearClosingState();
+      }
     }
   };
 }

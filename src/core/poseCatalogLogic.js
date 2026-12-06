@@ -186,6 +186,23 @@ export function normalizeCustomPoseTitle(rawTitle) {
 }
 
 /**
+ * Разрешает имя импортируемой позы: при пустом значении или имени только из цифр
+ * (например MediaStore ID `1000022405` / `1000022405.jpg`) возвращает инкрементальное `Моя поза N`.
+ * @param {string | null | undefined} rawName
+ * @param {readonly import("./types.js").PoseReference[]} poses
+ * @returns {string}
+ */
+export function resolveImportedPoseTitle(rawName, poses) {
+  const raw = typeof rawName === "string" ? rawName.trim() : "";
+  const stem = raw.replace(/\.[a-z0-9]{1,8}$/i, "").trim();
+  if (!stem || /^\d+$/.test(stem)) {
+    return buildNextCustomPoseTitle(poses);
+  }
+  const normalized = normalizeCustomPoseTitle(stem);
+  return normalized.ok ? normalized.title : buildNextCustomPoseTitle(poses);
+}
+
+/**
  * Применяет сохранённые переопределения избранного к встроенным пресетам.
  * @param {readonly import("./types.js").PoseReference[]} presets
  * @param {Readonly<Record<string, boolean>>} overrides

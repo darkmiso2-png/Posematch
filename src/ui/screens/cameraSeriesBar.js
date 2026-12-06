@@ -1,8 +1,10 @@
 import { AudioFX } from "../../services/audioFx.js";
 import { Haptics } from "../../services/hapticsService.js";
 import { getState, setPoseQueueIndex } from "../../state/store.js";
+import { createCameraSeriesPeek } from "./cameraSeriesPeek.js";
 
 const SWIPE_MIN_X = 52;
+const SWIPE_CAPTURE_PX = 8;
 
 /**
  * Безопасный обход предков без опоры на `Element.closest` (совместимость с DOM-моками).
@@ -23,6 +25,8 @@ function isInteractiveControlTarget(target) {
       cls?.contains?.("morph-dock-wrap") ||
       cls?.contains?.("cam-queue-pill-wrap") ||
       cls?.contains?.("cam-denied-overlay") ||
+      cls?.contains?.("cam-nopose-stage") ||
+      cls?.contains?.("cam-nopose-card") ||
       cls?.contains?.("countdown-overlay")
     ) {
       return true;
@@ -33,8 +37,23 @@ function isInteractiveControlTarget(target) {
 }
 
 /**
- * Плашка серий `1 / N` и горизонтальный свайп по видоискателю.
+ * Находит `.app-shell` предка без опоры на `Element.closest` (совместимость с DOM-моками).
+ * @param {HTMLElement | undefined} root
+ * @returns {HTMLElement | null}
+ */
+function resolveAppShell(root) {
+  let cur = /** @type {any} */ (root || null);
+  while (cur && typeof cur === "object") {
+    if (cur.classList?.contains?.("app-shell")) return cur;
+    cur = cur.parentElement || null;
+  }
+  return null;
+}
+
+/**
+ * Плашка серий `1 / N` и горизонтальный свайп по видоискателю с живым превью.
  * @param {{
+ *   screenRoot?: HTMLElement,
  *   viewportBox: HTMLElement,
  *   bottomEl: HTMLElement,
  *   dockEl: HTMLElement,
@@ -44,7 +63,8 @@ function isInteractiveControlTarget(target) {
  * }} options
  */
 export function createCameraSeriesBar(options) {
-  const { viewportBox, bottomEl, dockEl, isDockOpen, onStepPose, onInteraction } = options;
+  const { screenRoot, viewportBox, bottomEl, dockEl, isDockOpen, onStepPose, onInteraction } =
+    options;
 
   const wrap = document.createElement("div");
   wrap.id = "cam-series-bar";
@@ -52,8 +72,9 @@ export function createCameraSeriesBar(options) {
   wrap.hidden = true;
   bottomEl.insertBefore(wrap, dockEl);
 
+  const peek = createCameraSeriesPeek(viewportBox);
   let renderedKey = "";
-  /** @type {{ sx: number, sy: number, dx: number, dy: number, pointerId: number | null } | null} */
+  /** @type {{ sx: number, sy: number, dx: number, dy: number, pointerId: number | null, captured: boolean } | null} */
   let swipeDrag = null;
 
   /** @param {import("../../core/types.js").AppState} [st] */
@@ -94,6 +115,18 @@ export function createCameraSeriesBar(options) {
     return el;
   }
 
+  /** @param {boolean} active */
+  function syncSeriesBarClasses(active) {
+    screenRoot?.classList.toggle("has-series-bar", active);
+    resolveAppShell(screenRoot || viewportBox)?.classList.toggle("has-series-bar", active);
+  }
+
+  /** @param {import("../../core/types.js").AppState} [state] */
+  function syncSwipeable(state = getState()) {
+    const swipeable = canSwipe(state) && !isDockOpen?.();
+    viewportBox.classList.toggle("is-series-swipeable", swipeable);
+  }
+
   /** @param {import("../../core/types.js").AppState} state */
   function render(state) {
     const show = Boolean(
@@ -103,7 +136,10 @@ export function createCameraSeriesBar(options) {
       state.poseQueue.length >= 2
     );
     wrap.hidden = !show;
+    syncSeriesBarClasses(show);
+    syncSwipeable(state);
     if (!show) {
+      peek.reset();
       if (renderedKey) {
         renderedKey = "";
         wrap.replaceChildren();
@@ -179,6 +215,16 @@ export function createCameraSeriesBar(options) {
     wrap.replaceChildren(pill);
   }
 
+  /** @param {number | null} pointerId */
+  function releaseCaptureSafe(pointerId) {
+    if (pointerId === null || typeof viewportBox.releasePointerCapture !== "function") return;
+    try {
+      viewportBox.releasePointerCapture(pointerId);
+    } catch {
+      /* ignore if capture was not active */
+    }
+  }
+
   /** @param {PointerEvent} e */
   function handlePointerDown(e) {
     if (isDockOpen?.() || !canSwipe()) return;
@@ -189,7 +235,8 @@ export function createCameraSeriesBar(options) {
       sy: Number(e.clientY || 0),
       dx: 0,
       dy: 0,
-      pointerId: typeof e.pointerId === "number" ? e.pointerId : null
+      pointerId: typeof e.pointerId === "number" ? e.pointerId : null,
+      captured: false
     };
   }
 
@@ -205,12 +252,40 @@ export function createCameraSeriesBar(options) {
     }
     swipeDrag.dx = Number(e.clientX || 0) - swipeDrag.sx;
     swipeDrag.dy = Number(e.clientY || 0) - swipeDrag.sy;
+    const absX = Math.abs(swipeDrag.dx);
+    const absY = Math.abs(swipeDrag.dy);
+    if (
+      !swipeDrag.captured &&
+      swipeDrag.pointerId !== null &&
+      absX > SWIPE_CAPTURE_PX &&
+      absX > absY &&
+      typeof viewportBox.setPointerCapture === "function"
+    ) {
+      swipeDrag.captured = true;
+      try {
+        viewportBox.setPointerCapture(swipeDrag.pointerId);
+      } catch {
+        /* ignore unsupported pointer capture */
+      }
+    }
+    peek.update(swipeDrag.dx, swipeDrag.dy, getState());
   }
 
-  function handlePointerEnd() {
+  /** @param {PointerEvent} e */
+  function handlePointerUp(e) {
     const cur = swipeDrag;
+    if (!cur) return;
+    if (
+      cur.pointerId !== null &&
+      typeof e?.pointerId === "number" &&
+      e.pointerId !== cur.pointerId
+    ) {
+      return;
+    }
     swipeDrag = null;
-    if (!cur || isDockOpen?.() || !canSwipe()) return;
+    if (cur.captured) releaseCaptureSafe(cur.pointerId);
+    peek.reset();
+    if (isDockOpen?.() || !canSwipe()) return;
     const absX = Math.abs(cur.dx);
     const absY = Math.abs(cur.dy);
     if (absX >= SWIPE_MIN_X && absX > absY * 1.15) {
@@ -219,26 +294,46 @@ export function createCameraSeriesBar(options) {
     }
   }
 
+  /** @param {PointerEvent} e */
+  function handlePointerCancel(e) {
+    const cur = swipeDrag;
+    if (!cur) return;
+    if (
+      cur.pointerId !== null &&
+      typeof e?.pointerId === "number" &&
+      e.pointerId !== cur.pointerId
+    ) {
+      return;
+    }
+    swipeDrag = null;
+    if (cur.captured) releaseCaptureSafe(cur.pointerId);
+    peek.reset();
+  }
+
   viewportBox.addEventListener("pointerdown", handlePointerDown);
   viewportBox.addEventListener("pointermove", handlePointerMove);
-  viewportBox.addEventListener("pointerup", handlePointerEnd);
-  viewportBox.addEventListener("pointercancel", handlePointerEnd);
+  viewportBox.addEventListener("pointerup", handlePointerUp);
+  viewportBox.addEventListener("pointercancel", handlePointerCancel);
 
   return {
     el: wrap,
     render,
     stepQueue,
-    /** @param {boolean} hidden */
-    setToastHidden(hidden) {
-      wrap.classList.toggle("is-toast-hidden", Boolean(hidden));
-      wrap.setAttribute("aria-hidden", String(Boolean(hidden)));
+    syncSwipeable,
+    /** @param {boolean} _hidden - BUG-48: серия остаётся видимой, тост поднимается выше */
+    setToastHidden(_hidden) {
+      wrap.classList.remove("is-toast-hidden");
+      wrap.removeAttribute("aria-hidden");
     },
     cleanup() {
       swipeDrag = null;
+      peek.cleanup();
+      syncSeriesBarClasses(false);
+      viewportBox.classList.remove("is-series-swipeable");
       viewportBox.removeEventListener("pointerdown", handlePointerDown);
       viewportBox.removeEventListener("pointermove", handlePointerMove);
-      viewportBox.removeEventListener("pointerup", handlePointerEnd);
-      viewportBox.removeEventListener("pointercancel", handlePointerEnd);
+      viewportBox.removeEventListener("pointerup", handlePointerUp);
+      viewportBox.removeEventListener("pointercancel", handlePointerCancel);
     }
   };
 }

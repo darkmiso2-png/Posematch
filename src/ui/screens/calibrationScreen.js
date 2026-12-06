@@ -3,11 +3,12 @@ import {
   toggleJointVisibility
 } from "../../core/calibrationLogic.js";
 import {
-  CALIBRATION_FRAMING_OPTIONS,
+  CALIBRATION_FRAMING_SELECTOR_OPTIONS,
   createCalibrationSnapshot,
-  getCalibrationFramingOption,
+  getCalibrationFramingDisplay,
   popCalibrationHistory,
-  pushCalibrationHistory
+  pushCalibrationHistory,
+  resolveCalibrationFraming
 } from "../../core/calibrationLoupeLogic.js";
 import { resolvePoseFraming } from "../../core/poseCatalogLogic.js";
 import { AudioFX } from "../../services/audioFx.js";
@@ -20,16 +21,31 @@ import {
   renderCalibrationStageCanvas,
   updateCalibrationLoupeOverlay
 } from "./calibrationCanvasRenderer.js";
-import { mountCalibrationScreenDom } from "./calibrationDomBuilder.js";
+import { CALIBRATION_LAYER_MODES, mountCalibrationScreenDom } from "./calibrationDomBuilder.js";
 import { bindCalibrationScreenEvents } from "./calibrationScreenBindings.js";
 import { renderHiddenJointChips } from "./calibrationViewHelpers.js";
 
 /**
- * Экран 2: Калибровка позы v1.2 (Lens Coating Liquid Glass).
+ * @typedef {Object} CalibrationScreenCallbacks
+ * @property {(poseId: string) => void} [onOpenShareQr]
+ */
+
+/**
+ * @param {string | undefined} style
+ * @returns {import("./calibrationSilhouetteHelper.js").CalibrationLayerMode}
+ */
+function normalizeInitialLayerMode(style) {
+  if (style === "outline" || style === "skeleton" || style === "ghost") return style;
+  return "skeleton";
+}
+
+/**
+ * Экран 2: Калибровка позы (Lens Coating Liquid Glass).
  * @param {HTMLElement} root
+ * @param {CalibrationScreenCallbacks} [callbacks]
  * @returns {{ render: (state: import("../../core/types.js").AppState) => void }}
  */
-export function createCalibrationScreen(root) {
+export function createCalibrationScreen(root, callbacks = {}) {
   const dom = mountCalibrationScreenDom(root);
   const ctx = dom.canvas.getContext("2d");
   const loupeCtx = dom.loupeCanvas.getContext("2d");
@@ -41,8 +57,10 @@ export function createCalibrationScreen(root) {
   /** @type {import("../../core/types.js").PoseReference | null} */
   let activeDraftObj = null;
   let isMirrored = false;
-  /** @type {import("../../core/types.js").PoseFraming} */
+  /** @type {import("../../core/calibrationLoupeLogic.js").CalibrationFramingSelection} */
   let currentFraming = "full";
+  /** @type {import("./calibrationSilhouetteHelper.js").CalibrationLayerMode} */
+  let currentLayerMode = "skeleton";
   /** @type {import("../../core/calibrationLoupeLogic.js").CalibrationHistoryEntry[]} */
   let historyStack = [];
 
@@ -52,6 +70,15 @@ export function createCalibrationScreen(root) {
 
   function syncUndoButton() {
     dom.undoBtn.disabled = historyStack.length === 0;
+  }
+
+  /** @returns {import("../../core/types.js").PoseFraming} */
+  function getEffectiveFraming() {
+    const draft = getState().draftCalibration;
+    return resolveCalibrationFraming(currentFraming, draft?.landmarks, {
+      aspect: draft?.aspect,
+      worldLandmarks: draft?.worldLandmarks
+    });
   }
 
   /** @param {import("../../core/types.js").PoseReference} draft */
@@ -70,20 +97,38 @@ export function createCalibrationScreen(root) {
   }
 
   function updateFramingUi() {
-    const opt = getCalibrationFramingOption(currentFraming);
-    for (const item of CALIBRATION_FRAMING_OPTIONS) {
+    const resolved = getEffectiveFraming();
+    const display = getCalibrationFramingDisplay(currentFraming, resolved);
+    for (const item of CALIBRATION_FRAMING_SELECTOR_OPTIONS) {
       const btn = dom.framingButtons[item.key];
+      if (!btn) continue;
       const selected = item.key === currentFraming;
       btn.classList.toggle("is-active", selected);
       btn.setAttribute("aria-selected", String(selected));
     }
-    dom.subtitleEl.textContent = `Калибровка · ${opt.label}`;
-    dom.framingHintEl.textContent = opt.hint;
+    dom.canvasSlotEl.classList.toggle("is-closeup-zoom", resolved === "closeup");
+    dom.subtitleEl.textContent = `Калибровка · ${display.label}`;
+    dom.framingHintEl.textContent = display.hint;
     const activeBtn = dom.framingButtons[currentFraming];
     if (activeBtn && activeBtn.offsetWidth > 0) {
       dom.framingThumbEl.style.width = `${activeBtn.offsetWidth}px`;
       dom.framingThumbEl.style.transform = `translate3d(${activeBtn.offsetLeft}px, 0, 0)`;
       dom.framingThumbEl.classList.add("is-ready");
+    }
+  }
+
+  function updateLayerUi() {
+    const activeIdx = Math.max(
+      0,
+      CALIBRATION_LAYER_MODES.findIndex(([key]) => key === currentLayerMode)
+    );
+    dom.layerDockEl.style.setProperty("--layer-idx", String(activeIdx));
+    for (const [key] of CALIBRATION_LAYER_MODES) {
+      const btn = dom.layerButtons[key];
+      if (!btn) continue;
+      const selected = key === currentLayerMode;
+      btn.classList.toggle("is-active", selected);
+      btn.setAttribute("aria-selected", String(selected));
     }
   }
 
@@ -95,6 +140,10 @@ export function createCalibrationScreen(root) {
   function draw() {
     const draft = getState().draftCalibration;
     if (!draft) return;
+    const effectiveFraming = getEffectiveFraming();
+    if (currentFraming === "auto") {
+      updateFramingUi();
+    }
     dom.mirrorBtn.classList.toggle("is-active", isMirrored);
     dom.mirrorBtn.setAttribute("aria-pressed", String(isMirrored));
     syncUndoButton();
@@ -112,7 +161,9 @@ export function createCalibrationScreen(root) {
       landmarks: draft.landmarks,
       activeJointIdx,
       isMirrored,
-      palette
+      palette,
+      framing: effectiveFraming,
+      layerMode: currentLayerMode
     };
     if (ctx) {
       renderCalibrationStageCanvas(ctx, {
@@ -151,6 +202,11 @@ export function createCalibrationScreen(root) {
     setCurrentFraming: (next) => {
       currentFraming = next;
     },
+    getEffectiveFraming,
+    getLayerMode: () => currentLayerMode,
+    setLayerMode: (next) => {
+      currentLayerMode = next;
+    },
     getLoadedImg: () => loadedImg,
     hasHistory: () => historyStack.length > 0,
     pushHistory,
@@ -162,6 +218,7 @@ export function createCalibrationScreen(root) {
     },
     hideLoupe,
     updateFramingUi,
+    updateLayerUi,
     finishToolEdit: (tickPitch = 1) => {
       clearNotice();
       AudioFX.playTick(tickPitch);
@@ -171,7 +228,8 @@ export function createCalibrationScreen(root) {
     draw,
     toggleJoint,
     showNotice,
-    clearNotice
+    clearNotice,
+    onOpenShareQr: callbacks.onOpenShareQr
   });
 
   /**
@@ -195,6 +253,7 @@ export function createCalibrationScreen(root) {
       isMirrored = false;
       historyStack = [];
       currentFraming = resolvePoseFraming(draft);
+      currentLayerMode = normalizeInitialLayerMode(state.settings?.overlayStyle);
       dom.nameInput.value = draft.name || "";
       dom.titleEl.textContent = draft.name || "Калибровка";
       dom.stageEl.style.background = draft.bg || "";
@@ -202,6 +261,7 @@ export function createCalibrationScreen(root) {
       gestures.reset();
       hideLoupe();
       updateFramingUi();
+      updateLayerUi();
     }
 
     const photoSrc = resolvePosePhotoSrc(draft);

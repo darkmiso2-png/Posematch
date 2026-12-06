@@ -1,7 +1,7 @@
 import { resolveCameraTrackingState } from "../../core/poseHints.js";
 import { AudioFX } from "../../services/audioFx.js";
 import { setSpeechUnavailableHandler } from "../../services/audioVoiceService.js";
-import { clearActivePose, getState } from "../../state/store.js";
+import { clearActivePose, getState, navigateTo } from "../../state/store.js";
 import { createCameraOverlayGestures } from "../cameraOverlayGestures.js";
 import { createCameraPhotoOverlay } from "../cameraPhotoOverlay.js";
 import { createScreenNotice } from "../screenNotice.js";
@@ -9,6 +9,7 @@ import { createCameraCaptureFx } from "./cameraCaptureFx.js";
 import { mountCameraDeniedOverlay } from "./cameraDeniedOverlay.js";
 import { createCameraDock } from "./cameraDock.js";
 import { createCameraGuidesOverlay } from "./cameraGuidesOverlay.js";
+import { mountCameraNoPoseCard } from "./cameraNoPoseCard.js";
 import {
   applyCameraScreenHud,
   bindCameraScreenControls,
@@ -34,7 +35,9 @@ const SHUTTER_RING_RADIUS = 33;
  *   onResetSmoothing?: () => void,
  *   onDockOpenChange?: (open: boolean) => void,
  *   onSeriesPoseStep?: (index: number, dir: 1 | -1) => void,
- *   onFlashModeChange?: (mode: import("../../core/types.js").FlashMode) => void
+ *   onFlashModeChange?: (mode: import("../../core/types.js").FlashMode) => void,
+ *   onOpenUploadPhoto?: () => void,
+ *   onCancelToasts?: () => void
  * }} actions
  */
 export function createCameraScreen(root, actions) {
@@ -47,6 +50,8 @@ export function createCameraScreen(root, actions) {
   let resetFocusMode = () => {};
   /** @type {ReturnType<typeof createCameraOverlayGestures> | null} */
   let gestures = null;
+  /** @type {ReturnType<typeof createCameraSeriesBar> | null} */
+  let seriesBar = null;
   const clearCanvasNow = () => {
     const c = viewport.overlayCanvas;
     const ctx = c.getContext?.("2d");
@@ -54,8 +59,13 @@ export function createCameraScreen(root, actions) {
   };
   const dock = createCameraDock({
     onOpenChange: (open) => {
-      if (open) resetFocusMode();
+      if (open) {
+        resetFocusMode();
+        actions.onCancelToasts?.();
+      }
+      root.classList.toggle("has-morph-open", open);
       gestures?.syncHint();
+      seriesBar?.syncSwipeable();
       actions.onDockOpenChange?.(open);
     },
     onAdjustTabChange: () => gestures?.syncHint(),
@@ -66,17 +76,35 @@ export function createCameraScreen(root, actions) {
       photoOverlay.hide();
       clearCanvasNow();
       clearActivePose();
-      updateHud(0, "", 0, "free");
+      lastHudScore = 0;
+      lastHudHint = "";
+      lastHoldMs = 0;
+      lastTrackingState = "free";
+      render(getState());
     }
   });
   const bottom = mountShutterRow(dock.el);
   const denied = mountCameraDeniedOverlay();
+  const noPoseCard = mountCameraNoPoseCard({
+    onChoosePose: () => {
+      clearNotice();
+      dock.close();
+      navigateTo("hub");
+    },
+    onUploadPhoto: () => {
+      clearNotice();
+      dock.close();
+      if (typeof actions.onOpenUploadPhoto === "function") actions.onOpenUploadPhoto();
+      else navigateTo("hub");
+    }
+  });
   const guides = createCameraGuidesOverlay({
     viewportBox: viewport.viewportBox,
     video: viewport.video
   });
-  viewport.viewportBox.append(header.header, denied.overlay, bottom.bottom);
-  const seriesBar = createCameraSeriesBar({
+  viewport.viewportBox.append(header.header, noPoseCard.stage, denied.overlay, bottom.bottom);
+  seriesBar = createCameraSeriesBar({
+    screenRoot: root,
     viewportBox: viewport.viewportBox,
     bottomEl: bottom.bottom,
     dockEl: dock.el,
@@ -186,6 +214,7 @@ export function createCameraScreen(root, actions) {
     header,
     bottom,
     denied,
+    noPoseCard,
     dock,
     photoOverlay,
     guides,
@@ -241,6 +270,7 @@ export function createCameraScreen(root, actions) {
     setScreenFlash(active) {
       guides.setScreenFlash(active);
     },
+    isDockOpen: () => dock.isOpen(),
     isFocusMode: () => captureFx.isFocusMode(),
     hasActivePhotoOverlay: () => photoOverlay.hasActivePhoto(),
     /** @param {boolean} next */
@@ -249,11 +279,13 @@ export function createCameraScreen(root, actions) {
     },
     cleanup() {
       dock.close();
+      root.classList.remove("has-morph-open");
       photoOverlay.hide();
       gestures?.cleanup();
       guides.cleanup();
       seriesBar.cleanup();
       captureFx.cleanup();
+      noPoseCard.cleanup();
       denied.mascot.update({ active: false });
     }
   };

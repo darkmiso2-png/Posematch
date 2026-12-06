@@ -17,9 +17,16 @@ import {
   toggleSeriesPose
 } from "../../state/store.js";
 import { createUiIcon } from "../uiIcons.js";
+import { preloadPoseMediaImages, resolvePosePhotoSrc } from "../poseRefMedia.js";
+import { reconcilePoseGrid } from "./posesCardFx.js";
 import { renderMyPacksShelf } from "./posesMyPacksShelf.js";
 import { createSeriesDockController } from "./posesSeriesDock.js";
-import { buildEmptyFilterState, buildEmptyMineState, buildPoseCard } from "./posesViewHelpers.js";
+import {
+  buildEmptyFilterState,
+  buildEmptyMineState,
+  buildPoseCard,
+  updatePoseCard
+} from "./posesViewHelpers.js";
 
 /** @type {readonly [import("../../core/types.js").HubFilter, string][]} */
 const FILTER_TABS = [
@@ -44,12 +51,25 @@ const FILTER_TABS = [
 export function createPosesScreen(root, actions) {
   /** @type {(() => void) | null} */
   let activeMascotCleanup = null;
+  /** @type {HTMLElement | null} */
+  let currentGrid = null;
+  /** @type {Map<string, HTMLElement>} */
+  const cardMap = new Map();
+  /** @type {string[]} */
+  let renderedIds = [];
+  /** @type {Map<string, number>} */
+  const burstTimers = new Map();
 
   function destroyMascot() {
     if (activeMascotCleanup) {
       activeMascotCleanup();
       activeMascotCleanup = null;
     }
+  }
+
+  function clearBurstTimers() {
+    for (const timerId of burstTimers.values()) clearTimeout(timerId);
+    burstTimers.clear();
   }
 
   const scrollBody = document.createElement("div");
@@ -179,6 +199,7 @@ export function createPosesScreen(root, actions) {
     destroyMascot();
 
     const allPoses = [...state.savedCalibrations, ...state.presets];
+    preloadPoseMediaImages(allPoses.map((p) => resolvePosePhotoSrc(p)).filter(Boolean));
     const customCount = state.savedCalibrations.length;
     const isEmptyMine = state.hubFilter === "mine" && customCount === 0 && !state.hubFavOnly;
     const list = filterPoses(allPoses, state.hubFilter, state.hubFavOnly);
@@ -235,7 +256,43 @@ export function createPosesScreen(root, actions) {
       seriesTriggerBtn.replaceChildren(createUiIcon("layers", 14, 1.9), txt);
     }
 
+    /** @type {import("./posesViewHelpers.js").PoseCardHandlers} */
+    const cardHandlers = {
+      seriesMode: state.seriesMode,
+      seriesIds: state.seriesIds,
+      selectedPoseId: state.activeReference?.id || null,
+      hubFilter: state.hubFilter,
+      onToggleFavorite: (p) => {
+        AudioFX.playTick();
+        Haptics.tick();
+        togglePoseFavorite(p.id);
+      },
+      onPrimaryClick: (p) => {
+        AudioFX.playTick();
+        Haptics.tick();
+        const s = getState();
+        if (s.seriesMode) {
+          toggleSeriesPose(p.id);
+          return;
+        }
+        if (s.activeReference?.id === p.id) {
+          clearActivePose();
+        } else {
+          if (s.poseQueue.length > 0) clearPoseQueue();
+          setActiveReference(p);
+        }
+      },
+      onOpenOptions: (p) => {
+        AudioFX.playTick();
+        Haptics.tick();
+        actions.onOpenPoseOptions(p.id);
+      }
+    };
+
     if (isEmptyMine) {
+      currentGrid = null;
+      renderedIds = [];
+      cardMap.clear();
       const empty = buildEmptyMineState(() => {
         AudioFX.playTick();
         Haptics.tick();
@@ -244,6 +301,9 @@ export function createPosesScreen(root, actions) {
       activeMascotCleanup = empty.destroy;
       contentHost.replaceChildren(empty.el);
     } else if (list.length === 0) {
+      currentGrid = null;
+      renderedIds = [];
+      cardMap.clear();
       const empty = buildEmptyFilterState(state.hubFavOnly, () => {
         AudioFX.playTick();
         Haptics.tick();
@@ -253,46 +313,18 @@ export function createPosesScreen(root, actions) {
       activeMascotCleanup = empty.destroy;
       contentHost.replaceChildren(empty.el);
     } else {
-      const grid = document.createElement("div");
-      grid.className = "pose-grid";
-      const frag = document.createDocumentFragment();
-      for (const pose of list) {
-        frag.appendChild(
-          buildPoseCard(pose, {
-            seriesMode: state.seriesMode,
-            seriesIds: state.seriesIds,
-            selectedPoseId: state.activeReference?.id || null,
-            hubFilter: state.hubFilter,
-            onToggleFavorite: (p) => {
-              AudioFX.playTick();
-              Haptics.tick();
-              togglePoseFavorite(p.id);
-            },
-            onPrimaryClick: (p) => {
-              AudioFX.playTick();
-              Haptics.tick();
-              const s = getState();
-              if (s.seriesMode) {
-                toggleSeriesPose(p.id);
-                return;
-              }
-              if (s.activeReference?.id === p.id) {
-                clearActivePose();
-              } else {
-                if (s.poseQueue.length > 0) clearPoseQueue();
-                setActiveReference(p);
-              }
-            },
-            onOpenOptions: (p) => {
-              AudioFX.playTick();
-              Haptics.tick();
-              actions.onOpenPoseOptions(p.id);
-            }
-          })
-        );
-      }
-      grid.appendChild(frag);
-      contentHost.replaceChildren(grid);
+      const next = reconcilePoseGrid({
+        contentHost,
+        list,
+        cardMap,
+        burstTimers,
+        currentGrid,
+        renderedIds,
+        buildCard: (pose) => buildPoseCard(pose, cardHandlers),
+        updateCard: (card, pose) => updatePoseCard(card, pose, cardHandlers, burstTimers)
+      });
+      currentGrid = next.currentGrid;
+      renderedIds = next.renderedIds;
     }
 
     seriesDock.render(state);
@@ -300,6 +332,9 @@ export function createPosesScreen(root, actions) {
 
   return {
     render,
-    cleanup: destroyMascot
+    cleanup: () => {
+      destroyMascot();
+      clearBurstTimers();
+    }
   };
 }

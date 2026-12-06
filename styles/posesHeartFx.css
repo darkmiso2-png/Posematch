@@ -1,0 +1,130 @@
+/* Poses Heart Burst Animation (BUG-22) — GPU-only transform & opacity, strictly no #34D399 */
+.fav-dot.is-bursting .fav-heart-icon {
+  animation: favHeartPop 320ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes favHeartPop {
+  0% {
+    transform: scale(1);
+  }
+  38% {
+    transform: scale(1.25);
+  }
+  72% {
+    transform: scale(0.94);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.fav-ring {
+  position: absolute;
+  inset: -2px;
+  border-radius: 50%;
+  border: 1.5px solid var(--coat-c1);
+  box-shadow: 0 0 8px var(--coat-glow-soft);
+  pointer-events: none;
+  opacity: 0;
+}
+.fav-dot.is-bursting .fav-ring {
+  animation: favRingBurst 360ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+@keyframes favRingBurst {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.75);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.75);
+  }
+}
+.fav-sparks-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+.fav-sparks {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 52px;
+  height: 52px;
+  transform: translate(-50%, -50%);
+  overflow: visible;
+  pointer-events: none;
+}
+.fav-spark {
+  fill: #ffffff;
+  filter: drop-shadow(0 0 3px var(--coat-c1));
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+}
+.fav-spark--1 {
+  fill: var(--coat-c1);
+  animation: favSpark1 320ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.fav-spark--2 {
+  fill: #ffffff;
+  animation: favSpark2 320ms cubic-bezier(0.22, 1, 0.36, 1) 25ms forwards;
+}
+.fav-spark--3 {
+  fill: var(--coat-c2);
+  animation: favSpark3 320ms cubic-bezier(0.22, 1, 0.36, 1) 40ms forwards;
+}
+@keyframes favSpark1 {
+  0% {
+    opacity: 0;
+    transform: translate(0px, 0px) scale(0.25) rotate(0deg);
+  }
+  32% {
+    opacity: 1;
+    transform: translate(-13px, -13px) scale(0.95) rotate(20deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-18px, -18px) scale(0.18) rotate(42deg);
+  }
+}
+@keyframes favSpark2 {
+  0% {
+    opacity: 0;
+    transform: translate(0px, 0px) scale(0.25) rotate(0deg);
+  }
+  34% {
+    opacity: 1;
+    transform: translate(14px, -10px) scale(0.78) rotate(-18deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(19px, -14px) scale(0.15) rotate(-38deg);
+  }
+}
+@keyframes favSpark3 {
+  0% {
+    opacity: 0;
+    transform: translate(0px, 0px) scale(0.25) rotate(0deg);
+  }
+  36% {
+    opacity: 1;
+    transform: translate(-8px, 14px) scale(0.72) rotate(25deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-12px, 19px) scale(0.14) rotate(50deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fav-dot,
+  .pose-ref-photo {
+    transition: none;
+  }
+  .fav-dot.is-bursting .fav-heart-icon,
+  .fav-dot.is-bursting .fav-ring,
+  .fav-spark--1,
+  .fav-spark--2,
+  .fav-spark--3 {
+    animation: none;
+  }
+}

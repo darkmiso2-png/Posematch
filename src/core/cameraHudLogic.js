@@ -312,3 +312,35 @@ export function inferFacingModeFromDevice(deviceId = "", deviceLabel = "") {
   if (/(?:^|[^a-zа-яё])(front|user|фронт|передн)/i.test(combined)) return "user";
   return null;
 }
+
+/** @typedef {"free" | "waiting" | "search" | "hint" | "lock"} HudVisualTier */
+
+/**
+ * Пороги HUD-кольца точности: 0% -> скрыто («Встань в кадр»),
+ * 1–44% -> поиск, 45..threshold-1 -> подсказка, >= threshold -> фиксация.
+ * @param {{
+ *   trackingState: import("./types.js").CameraTrackingState,
+ *   score: number,
+ *   threshold: number,
+ *   hint: string,
+ *   hasCameraError: boolean
+ * }} input
+ * @returns {{ tier: HudVisualTier, showPill: boolean, showHint: boolean, resolvedHint: string }}
+ */
+export function resolveHudMatchVisual(input) {
+  if (input.hasCameraError || input.trackingState === "free") {
+    return { tier: "free", showPill: false, showHint: false, resolvedHint: "" };
+  }
+  const safeScore = Math.max(0, Math.min(100, Math.round(Number(input.score) || 0)));
+  if (safeScore <= 0 || input.trackingState === "waiting") {
+    return {
+      tier: "waiting",
+      showPill: false,
+      showHint: true,
+      resolvedHint: input.hint || "Встань в кадр"
+    };
+  }
+  const safeThreshold = Math.max(1, Math.min(100, Math.round(Number(input.threshold) || 80)));
+  const tier = safeScore >= safeThreshold ? "lock" : safeScore >= 45 ? "hint" : "search";
+  return { tier, showPill: true, showHint: Boolean(input.hint), resolvedHint: input.hint || "" };
+}

@@ -29,7 +29,8 @@
 - `styles/squircle.css` — стили сквиркла Pozy (`lg/sm/tab/mini`), оптических искр, дыхания во сне, волны и `prefers-reduced-motion`.
 - `styles/layout.css` — Mobile-First каркас (`.app-shell`, `.screen`, `.topbar`, `.app-notice*`, `#calib-canvas`, `.shutter-flash`, глобальный `-webkit-tap-highlight-color: transparent`, `user-select: none` с исключением для ввода/диагностики, снятие `backdrop-filter` со скроллящихся карточек/чипсов, `[hidden]`, 250 строк).
 - `styles/poses.css` — стили экрана «Позы»: шапка, фильтры, служебная строка и пустые состояния со сквирклом.
-- `styles/posesCards.css` — стили 2-колоночной сетки карточек, `PoseRefMedia` с `object-position` и вуалью, жемчужно-опалового выделения.
+- `styles/posesCards.css` — стили 2-колоночной сетки карточек, `PoseRefMedia` с `object-position` и вуалью, жемчужно-опалового выделения и 1-строчного подзаголовка.
+- `styles/posesHeartFx.css` — эталонные GPU-анимации лайка `♡` (`@keyframes favHeartPop`, опаловое кольцо `favRingBurst`, искорки `favSpark1..3`, `prefers-reduced-motion`).
 - `styles/posesSheets.css` — стили шторок «Новая поза из фото», опций `⋮` (`.is-coating` без `#34D399`) и нижней плашки сборщика серии над таб-баром.
 - `styles/poseQrSheet.css` — стили шторки «QR-поза» (белая скруглённая подложка QR, SVG-матрица и кнопка копирования ссылки).
 - `styles/ideas.css` — стили экрана «Идеи» (`#screen-ideas`, слои recessed/subscreen, фильтры со скользящим ползунком, индикатор догрузки и финал, без `#34D399`).
@@ -45,6 +46,7 @@
 - `styles/cameraStyleOverlay.css` — стили фото-слоя (`Фото` / мягкий фоллбек `Призрак`) и контролов панели дока `Вид → Стиль` (`0.5a`).
 - `styles/cameraFx.css` — стили Камеры v1.2 (0.2b): плашка серий `1 / N`, дуга удержания `0.8s`, полёт снимка, прыжок миниатюры и Focus Mode.
 - `styles/cameraGuides.css` — стили оверлеев Камеры (0.9b): сетка `3×3`, маска формата кадра, уровень горизонта `0°` (`#34D399` на `.is-level`), крупный отсчёт таймера и экранная вспышка.
+- `styles/cameraNoPose.css` — стили состояния Камеры «Поза не выбрана» (`.cam-nopose-card` Liquid Glass с маскотом Pozy и кнопками «Выбрать позу» / «Загрузить фото»).
 - `styles/gallery.css` — стили Экрана 4 v1.2 (Lens Coating Liquid Glass): шапка, чипсы `--coat-*`, метаданные, панель действий, безопасная зона тостов `270px` и Empty State с Pozy.
 - `styles/galleryStage.css` — стили сцены просмотра, плёнки миниатюр `56×68px` и «Лучшего дубля» Экрана 4 (вынесено из `gallery.css` в `R3`).
 - `styles/galleryXray.css` — стили оптического X-Ray (скан-линия, виньетка, пилюля точности со сдвигом при PiP) и сравнения PiP / 50/50 Экрана 4 v1.2.
@@ -167,7 +169,8 @@
 - `src/ui/cameraOverlayGestures.js` — контроллер pointer-жестов вкладки `Вид → Подгонка` (1-finger drag с `computeDragOffsetBounds`, 2-finger pinch-to-zoom, re-clamp и подсказка `Тяни кадр`).
 - `src/ui/presetRenderer.js` — генерация PNG Data URL превью для встроенных пресетов.
 - `src/ui/screens/posesScreen.js` — Экран 1 («Позы»): шапка, фильтры, `♡`, полка «Мои подборки», сборщик серий и жизненный цикл сквиркла.
-- `src/ui/screens/posesMyPacksShelf.js` — полка «Мои подборки» со слоёными карточками 4:3 вверху экрана «Позы».
+- `src/ui/screens/posesCardFx.js` — точечное обновление карточек экрана «Позы» без полной перерисовки сетки (`reconcilePoseGrid`, `triggerFavHeartBurst`, `clearFavHeartBurst`).
+- `src/ui/screens/posesMyPacksShelf.js` — полка «Мои подборки» со слоёными карточками 4:3 (`.my-pack-stack`), предзагрузкой обложек и фоллбэком вверху экрана «Позы».
 - `src/ui/screens/ideasDomBuilder.js` — DOM-строители экрана «Идеи» (карточки `4:3`, поток «Все», фильтрованный вид, sentinel, финал, пустое состояние).
 - `src/ui/screens/ideasMediaHelper.js` — предзагрузка обложек «Идей» в кэш сессии и мгновенный SVG-силуэт-фолбэк без мигания чёрных квадратов с `alt`-текстом (`BUG-61`).
 - `src/ui/screens/ideasShelfBuilder.js` — DOM-строители Hero-карточки, горизонтальных полок и подэкрана полки (`renderIdeasSubscreenContent`).
@@ -177,13 +180,17 @@
 - `src/ui/screens/calibrationScreen.js` — Экран 2 v1.2: интерактивная калибровка суставов, капсула кадрирования, лупа `112px`, Undo/Отразить/Сброс и сохранение.
 - `src/ui/screens/calibrationScreenBindings.js` — контроллер событий, кнопок, ввода и жестов Экрана 2 (вынесен из `calibrationScreen.js` в `R3`).
 - `src/ui/screens/calibrationDomBuilder.js` — программная сборка DOM Экрана 2 в чистый контейнер `#screen-calibration`.
-- `src/ui/screens/calibrationCanvasRenderer.js` — рендер холста калибровки и лупы `112px` (чтение `--coat-c1`/`--coat-c2`, активный сустав `#FFFFFF`, фото/силуэт fallback, без `#34D399` и без подписей).
+- `src/ui/screens/calibrationCanvasRenderer.js` — рендер холста калибровки (чтение `--coat-c1`/`--coat-c2`, активный сустав `#FFFFFF`, фото/силуэт fallback, слои `Контур | Скелет | Призрак`, затемнение исключённых точек, без `#34D399` и без подписей).
+- `src/ui/screens/calibrationLoupeOverlay.js` — оптическая лупа `112px` Калибровки со смещением `~88px`, тонким опаловым кольцом `--coat-*` и бесшовным сэмплингом у краёв.
+- `src/ui/screens/calibrationSilhouetteHelper.js` — рендер контура/призрака и исключённых по кадрированию суставов для холста Калибровки.
 - `src/ui/screens/calibrationViewHelpers.js` — Экран 2: запекание отзеркаленного фото, чипсы скрытых точек и контроллер Pointer Events/ПКМ (`bindCalibrationCanvasGestures`).
 - `src/ui/screens/cameraScreen.js` — Экран 3: композиция полноэкранной Камеры v1.2 и публичный API контроллера экрана.
 - `src/ui/screens/cameraScreenBindings.js` — Экран 3: привязки событий, применение HUD/удержания `0.8s` и рендеринг `AppState` в DOM Камеры.
 - `src/ui/screens/cameraCaptureFx.js` — Экран 3: дуга удержания `0.8s`, анимация полёта снимка в миниатюру, прыжок миниатюры и Focus Mode.
 - `src/ui/screens/cameraGuidesOverlay.js` — Экран 3: изолированный слой оверлеев (сетка `3×3` в кропе, маска формата кадра, уровень горизонта `0°`, крупный отсчёт таймера и экранная вспышка).
-- `src/ui/screens/cameraSeriesBar.js` — Экран 3: плашка серий `1 / N` и горизонтальный свайп по видоискателю.
+- `src/ui/screens/cameraSeriesBar.js` — Экран 3: плашка серий `1 / N` и горизонтальный свайп по видоискателю (не скрывается тостом захвата).
+- `src/ui/screens/cameraSeriesPeek.js` — Экран 3: живой предпросмотр соседней позы `.cam-peek-pose` при горизонтальном свайпе серии в Камере.
+- `src/ui/screens/cameraNoPoseCard.js` — Экран 3: центральная стеклянная карточка `.cam-nopose-card` при `activeReference === null` («Выбрать позу» / «Загрузить фото»).
 - `src/ui/screens/cameraTopControls.js` — Экран 3: синхронизация капсул таймера/вспышки, зеркала и переключения камеры.
 - `src/ui/screens/cameraDock.js` — Экран 3: двухпанельный морфинг-док Камеры (`Вид` ↔ `Режим съёмки`) и контекстный ползунок порога `70–95%` (0 тостов).
 - `src/ui/screens/cameraViewDock.js` — Экран 3: панель дока `Вид` с вкладками `Стиль` (`Скелет / Призрак / Фото / Контур`, прозрачность, `Убрать позу`) и `Подгонка`.
@@ -260,6 +267,9 @@
 - `tests/qaRegressionIdeas.test.js` — регрессионные тесты `E4` (`BUG-59` Hero CTA «Добавить в Позы» → «✓ В Позах» в `pozy_my_packs_v1`, `BUG-12` активный чип категорий без смещения пилюли и мерцания сетки, `BUG-60` футер шторки `ideaPack` по `BottomSheet.tsx` с гейтингом платных подборок, `BUG-61` отсутствие дублей обложек/силуэт-фолбэк/склонение поз, `BUG-42` чёткое фото Hero).
 - `tests/qaRegressionEngineVoice.test.js` — регрессионные тесты `E5 + E2` (`BUG-68` профили движка `basic`/`advanced` и Вариант А `AI-04`, `BUG-14` камера по умолчанию «Передняя» без хардкода `environment`, `BUG-44` дебаунс присутствия `400 мс` и мгновенная отмена/пауза TTS при открытии панелей или уходе с Камеры).
 - `tests/qaRegressionPosesP0.test.js` — регрессионные тесты `E3` («Позы» P0: `BUG-09` однострочная шапка без overflow и скрытой зоны избранного, `BUG-23` скрытие таб-бара при `seriesMode`, `BUG-24` полный сброс фильтров в Избранном, `BUG-29` док серии с сохранением в `myPacks`, `BUG-62` 1-й тап выделяет позу и армирует кнопку Pozy без перехода на Камеру).
+- `tests/qaRegressionCameraFlow.test.js` — регрессионные тесты `E2` (Камера P0/P1: `BUG-48`, `BUG-58`, `BUG-63`, `BUG-03`, `BUG-04`, `BUG-31`).
+- `tests/qaRegressionPosesPolish.test.js` — регрессионные тесты `E3` («Позы» P1/P2: `BUG-10`, `BUG-19`, `BUG-22`, `BUG-26`, `BUG-27`, `BUG-21`, `BUG-28`, `BUG-30`).
+- `tests/qaRegressionCalibration.test.js` — регрессионные тесты `E6` (Калибровка: `BUG-55`, `BUG-56`, `BUG-49`, `BUG-50`).
 
 ## Ключевые архитектурные решения (ADR)
 

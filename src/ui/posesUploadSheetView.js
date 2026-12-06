@@ -1,6 +1,6 @@
 import { FRAMING_LABELS } from "../core/constants.js";
 import { MIST_COPY, resolvePhotoReadyText } from "../core/mistLoaderLogic.js";
-import { buildNextCustomPoseTitle } from "../core/poseCatalogLogic.js";
+import { resolveImportedPoseTitle } from "../core/poseCatalogLogic.js";
 import { createDefaultSkeleton } from "../core/poseMath.js";
 import { loadImageFile } from "../services/cameraService.js";
 import { detectPoseOnImage, getWorldLandmarksForPose } from "../services/mediapipeService.js";
@@ -86,9 +86,10 @@ export function renderUploadPhotoSheet(panel, ctx, deps) {
       const landmarks = detected || createDefaultSkeleton();
       const worldLandmarks = detected ? getWorldLandmarksForPose(detected) : null;
       ctx.close(false);
+      // Авто-имя «Моя поза N» независимо от имени файла (в т.ч. пустых или MediaStore ID)
       deps.openCalibrationDraft({
         id: `upload-${Date.now()}`,
-        name: buildNextCustomPoseTitle([...s.presets, ...s.savedCalibrations]),
+        name: resolveImportedPoseTitle("", [...s.presets, ...s.savedCalibrations]),
         source: "upload",
         category: "saved",
         framing: "full",

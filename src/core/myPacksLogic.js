@@ -77,13 +77,14 @@ export function createCustomUserPack(title, poses, now = Date.now()) {
   const cleanTitle = (typeof title === "string" ? title : "").trim();
   const safeTitle = cleanTitle || `Подборка · ${pluralPoses(poses.length)}`;
   const first = poses[0];
+  const coverUrl = first?.photoUrl || first?.imageDataUrl || "";
   return {
     id: `custom-pack-${safeNow}`,
     source: "custom",
     title: safeTitle,
     framingSummary: summarizePackFraming(poses),
     accentBg: CUSTOM_PACK_ACCENT_BG,
-    ...(first?.photoUrl ? { coverPhotoUrl: first.photoUrl } : {}),
+    ...(coverUrl ? { coverPhotoUrl: coverUrl } : {}),
     ...(first?.photoPosition ? { photoPosition: first.photoPosition } : {}),
     poses: poses.map(clonePackPose),
     createdAt: safeNow

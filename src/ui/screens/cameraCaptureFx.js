@@ -43,6 +43,8 @@ function isControlTarget(target) {
       cls?.contains?.("morph-dock-wrap") ||
       cls?.contains?.("cam-queue-pill-wrap") ||
       cls?.contains?.("cam-denied-overlay") ||
+      cls?.contains?.("cam-nopose-stage") ||
+      cls?.contains?.("cam-nopose-card") ||
       cls?.contains?.("countdown-overlay")
     ) {
       return true;

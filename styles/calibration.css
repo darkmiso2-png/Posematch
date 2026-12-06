@@ -1,12 +1,14 @@
-/* Screen 2: Calibration v1.2 — Lens Coating Liquid Glass */
+/* Screen 2: Calibration — Lens Coating Liquid Glass */
 .app-shell.is-calibration-screen .topbar {
   display: none;
 }
 
 #screen-calibration {
   position: relative;
-  min-height: 100%;
-  padding: calc(var(--safe-top, 0px) + 12px) 14px calc(var(--safe-bottom, 0px) + 18px);
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  padding: calc(var(--safe-top, 0px) + 10px) 14px calc(var(--safe-bottom, 0px) + 14px);
 }
 #screen-calibration,
 .calib-wrap,
@@ -18,7 +20,8 @@
   position: relative;
   z-index: 2;
   flex: 1;
-  gap: 10px;
+  min-height: 0;
+  gap: 8px;
 }
 .calib-head,
 .calib-hidden-head,
@@ -26,6 +29,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-shrink: 0;
 }
 .calib-head,
 .calib-hidden-head {
@@ -34,6 +38,7 @@
 
 .calib-pill-nav,
 .calib-framing-btn,
+.calib-layer-btn,
 .calib-tool-btn {
   display: inline-flex;
   align-items: center;
@@ -43,20 +48,17 @@
 }
 .calib-pill-nav {
   height: 36px;
-  padding: 0 12px;
+  padding: 0 11px;
   border-radius: var(--r-full);
   color: var(--ink);
   font-size: 13px;
   font-weight: 500;
   gap: 5px;
+  flex-shrink: 0;
   transition: transform 0.2s var(--spring);
 }
 .calib-pill-nav:active {
   transform: scale(0.96);
-}
-.calib-head-spacer {
-  width: 72px;
-  flex-shrink: 0;
 }
 
 .calib-titles {
@@ -89,8 +91,8 @@
   justify-content: center;
 }
 .calib-stage {
-  flex: 1;
-  min-height: 300px;
+  flex: 1 1 0;
+  min-height: 0;
   border-radius: var(--r-card);
   overflow: hidden;
   background: #131720;
@@ -107,12 +109,20 @@
   z-index: 4;
   width: 100%;
   height: 100%;
-  padding: 50px 8px 34px;
+  min-height: 0;
+  padding: 48px 8px 30px;
+  transform-origin: 50% 24%;
+  transition: transform 250ms var(--spring);
+}
+.calib-canvas-slot.is-closeup-zoom {
+  transform: scale(1.15) translateY(5%);
 }
 #calib-canvas {
   display: block;
   max-width: 100%;
-  max-height: 410px;
+  max-height: 100%;
+  width: auto;
+  height: auto;
   border-radius: 14px;
   touch-action: none;
   cursor: grab;
@@ -120,12 +130,12 @@
 
 .calib-framing-bar {
   position: absolute;
-  top: 12px;
+  top: 10px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 12;
   height: 34px;
-  max-width: calc(100% - 18px);
+  max-width: calc(100% - 16px);
   padding: 3px;
   border-radius: var(--r-full);
   display: inline-flex;
@@ -163,7 +173,7 @@
   position: relative;
   z-index: 2;
   height: 26px;
-  padding: 0 11px;
+  padding: 0 9px;
   border-radius: var(--r-full);
   border: 1px solid transparent;
   background: transparent;
@@ -179,7 +189,7 @@
 }
 .calib-framing-hint {
   position: absolute;
-  inset: auto 14px 10px 14px;
+  inset: auto 14px 8px 14px;
   z-index: 10;
   text-align: center;
   font-size: 11px;

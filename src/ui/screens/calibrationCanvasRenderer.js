@@ -1,11 +1,17 @@
-import { CALIBRATION_LOUPE_SIZE, computeLoupePosition } from "../../core/calibrationLoupeLogic.js";
+import { getExcludedJointsForFraming } from "../../core/calibrationLoupeLogic.js";
 import { BONE_CONNECTIONS, EDITABLE_JOINTS } from "../../core/constants.js";
 import { isJointActive, midpoint } from "../../core/poseMath.js";
+import { renderCalibrationLoupeOverlay } from "./calibrationLoupeOverlay.js";
+import {
+  createCalibrationCoatingStroke,
+  drawCalibrationBackdrop,
+  drawCalibrationSilhouetteLayer,
+  drawFramingCutoffLine
+} from "./calibrationSilhouetteHelper.js";
 
 const DEFAULT_COAT_C1 = "#fbcfe8";
 const DEFAULT_COAT_C2 = "#fde68a";
 const ACTIVE_JOINT_COLOR = "#FFFFFF";
-const LOUPE_ZOOM = 2.6;
 
 /**
  * @typedef {Object} CoatingPalette
@@ -39,111 +45,88 @@ export function readCalibrationCoatingPalette(el = null) {
  * @param {CanvasRenderingContext2D} ctx
  * @param {number} width
  * @param {number} height
- * @param {CoatingPalette} palette
- */
-function createBoneStroke(ctx, width, height, palette) {
-  if (typeof ctx.createLinearGradient !== "function") return palette.c1;
-  const grad = ctx.createLinearGradient(0, 0, width, height);
-  grad.addColorStop(0, palette.c1);
-  grad.addColorStop(1, palette.c2);
-  return grad;
-}
-
-/**
- * @param {CanvasRenderingContext2D} ctx
- * @param {HTMLImageElement | null} img
- * @param {number} width
- * @param {number} height
- * @param {import("../../core/types.js").JointPoint[]} lms
- * @param {boolean} isMirrored
- */
-function drawBackdrop(ctx, img, width, height, lms, isMirrored) {
-  if (img) {
-    ctx.save();
-    if (isMirrored) {
-      ctx.translate(width, 0);
-      ctx.scale(-1, 1);
-    }
-    ctx.drawImage(img, 0, 0, width, height);
-    ctx.restore();
-    ctx.fillStyle = "rgba(8, 10, 16, 0.24)";
-    ctx.fillRect(0, 0, width, height);
-    return;
-  }
-
-  ctx.fillStyle = "#131720";
-  ctx.fillRect(0, 0, width, height);
-  if (
-    isJointActive(lms[11]) &&
-    isJointActive(lms[12]) &&
-    isJointActive(lms[23]) &&
-    isJointActive(lms[24])
-  ) {
-    ctx.save();
-    ctx.fillStyle = "rgba(248, 250, 252, 0.12)";
-    ctx.beginPath();
-    ctx.moveTo(lms[11].x * width, lms[11].y * height);
-    ctx.lineTo(lms[12].x * width, lms[12].y * height);
-    ctx.lineTo(lms[24].x * width, lms[24].y * height);
-    ctx.lineTo(lms[23].x * width, lms[23].y * height);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
-  }
-}
-
-/**
- * @param {CanvasRenderingContext2D} ctx
- * @param {number} width
- * @param {number} height
  * @param {import("../../core/types.js").JointPoint[]} lms
  * @param {number} activeJointIdx
  * @param {CoatingPalette} palette
- * @param {number} [scaleFactor]
+ * @param {import("../../core/types.js").PoseFraming} framing
+ * @param {import("./calibrationSilhouetteHelper.js").CalibrationLayerMode} layerMode
+ * @param {number} scaleFactor
+ * @param {boolean} inLoupe
  */
-function drawSkeletonLayer(ctx, width, height, lms, activeJointIdx, palette, scaleFactor = 1) {
-  const boneStroke = createBoneStroke(ctx, width, height, palette);
+function drawSkeletonAndHandles(
+  ctx,
+  width,
+  height,
+  lms,
+  activeJointIdx,
+  palette,
+  framing,
+  layerMode,
+  scaleFactor,
+  inLoupe
+) {
+  const excluded = getExcludedJointsForFraming(framing);
+  const boneStroke = createCalibrationCoatingStroke(ctx, width, height, palette);
   const inv = 1 / Math.max(0.5, scaleFactor);
 
   ctx.save();
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
 
-  for (const b of BONE_CONNECTIONS) {
-    const a = lms[b.a];
-    const bp = lms[b.b];
-    if (!a || !bp) continue;
-    const active = isJointActive(a) && isJointActive(bp);
-    ctx.setLineDash(active ? [] : [5 * inv, 5 * inv]);
-    ctx.lineWidth = (active ? 3.5 : 1.8) * inv;
-    ctx.strokeStyle = active ? boneStroke : "rgba(162, 171, 188, 0.36)";
-    ctx.beginPath();
-    ctx.moveTo(a.x * width, a.y * height);
-    ctx.lineTo(bp.x * width, bp.y * height);
-    ctx.stroke();
-  }
+  if (layerMode === "skeleton") {
+    for (const b of BONE_CONNECTIONS) {
+      const a = lms[b.a];
+      const bp = lms[b.b];
+      if (!a || !bp) continue;
+      const active = isJointActive(a) && isJointActive(bp);
+      const inZone = !excluded.has(b.a) && !excluded.has(b.b);
+      ctx.globalAlpha = inZone ? (inLoupe ? 0.72 : 1) : 0.16;
+      ctx.setLineDash(active && inZone ? [] : [5 * inv, 5 * inv]);
+      ctx.lineWidth = (active && inZone ? (inLoupe ? 2.4 : 3.5) : 1.6) * inv;
+      ctx.strokeStyle = active && inZone ? boneStroke : "rgba(162, 171, 188, 0.36)";
+      ctx.beginPath();
+      ctx.moveTo(a.x * width, a.y * height);
+      ctx.lineTo(bp.x * width, bp.y * height);
+      ctx.stroke();
+    }
 
-  if (lms[11] && lms[12] && lms[0]) {
-    const headOn = isJointActive(lms[11]) && isJointActive(lms[12]) && isJointActive(lms[0]);
-    const sh = midpoint(lms[11], lms[12]);
-    ctx.setLineDash(headOn ? [] : [5 * inv, 5 * inv]);
-    ctx.lineWidth = (headOn ? 3.5 : 1.8) * inv;
-    ctx.strokeStyle = headOn ? boneStroke : "rgba(162, 171, 188, 0.36)";
-    ctx.beginPath();
-    ctx.moveTo(sh.x * width, sh.y * height);
-    ctx.lineTo(lms[0].x * width, lms[0].y * height);
-    ctx.stroke();
+    if (lms[11] && lms[12] && lms[0]) {
+      const headOn = isJointActive(lms[11]) && isJointActive(lms[12]) && isJointActive(lms[0]);
+      const headInZone = !excluded.has(0) && !excluded.has(11) && !excluded.has(12);
+      const sh = midpoint(lms[11], lms[12]);
+      ctx.globalAlpha = headInZone ? (inLoupe ? 0.72 : 1) : 0.16;
+      ctx.setLineDash(headOn && headInZone ? [] : [5 * inv, 5 * inv]);
+      ctx.lineWidth = (headOn && headInZone ? (inLoupe ? 2.4 : 3.5) : 1.6) * inv;
+      ctx.strokeStyle = headOn && headInZone ? boneStroke : "rgba(162, 171, 188, 0.36)";
+      ctx.beginPath();
+      ctx.moveTo(sh.x * width, sh.y * height);
+      ctx.lineTo(lms[0].x * width, lms[0].y * height);
+      ctx.stroke();
+    }
   }
 
   for (const idx of EDITABLE_JOINTS) {
     const p = lms[idx];
     if (!p) continue;
     const active = isJointActive(p);
+    const inZone = !excluded.has(idx);
     const isSelected = idx === activeJointIdx;
     const jx = p.x * width;
     const jy = p.y * height;
 
-    if (active && isSelected) {
+    if (inLoupe && isSelected) {
+      ctx.globalAlpha = 0.92;
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.arc(jx, jy, 4.5 * inv, 0, Math.PI * 2);
+      ctx.lineWidth = 1.4 * inv;
+      ctx.strokeStyle = palette.c1;
+      ctx.stroke();
+      continue;
+    }
+
+    ctx.globalAlpha = isSelected ? 1 : inZone ? (layerMode === "outline" ? 0.82 : 1) : 0.16;
+    if (!inLoupe && active && isSelected) {
       ctx.setLineDash([]);
       ctx.beginPath();
       ctx.arc(jx, jy, 15 * inv, 0, Math.PI * 2);
@@ -151,9 +134,9 @@ function drawSkeletonLayer(ctx, width, height, lms, activeJointIdx, palette, sca
       ctx.fill();
     }
 
-    ctx.setLineDash(active ? [] : [3 * inv, 3 * inv]);
+    ctx.setLineDash(active && inZone ? [] : [3 * inv, 3 * inv]);
     ctx.beginPath();
-    ctx.arc(jx, jy, (isSelected ? 10 : 7.5) * inv, 0, Math.PI * 2);
+    ctx.arc(jx, jy, (isSelected ? 10 : inLoupe ? 5.5 : 7.5) * inv, 0, Math.PI * 2);
     ctx.fillStyle = active
       ? isSelected
         ? ACTIVE_JOINT_COLOR
@@ -161,7 +144,7 @@ function drawSkeletonLayer(ctx, width, height, lms, activeJointIdx, palette, sca
       : "rgba(18, 21, 28, 0.78)";
     ctx.fill();
 
-    ctx.lineWidth = 2 * inv;
+    ctx.lineWidth = (inLoupe ? 1.4 : 2) * inv;
     ctx.strokeStyle = active
       ? isSelected
         ? palette.c2
@@ -173,7 +156,7 @@ function drawSkeletonLayer(ctx, width, height, lms, activeJointIdx, palette, sca
 }
 
 /**
- * Основной рендер холста калибровки v1.2.
+ * Основной рендер холста калибровки (framing-димминг и слои Контур/Скелет/Призрак).
  * @param {CanvasRenderingContext2D} ctx
  * @param {{
  *   img: HTMLImageElement | null,
@@ -182,60 +165,50 @@ function drawSkeletonLayer(ctx, width, height, lms, activeJointIdx, palette, sca
  *   landmarks: import("../../core/types.js").JointPoint[],
  *   activeJointIdx: number,
  *   isMirrored: boolean,
- *   palette: CoatingPalette
+ *   palette: CoatingPalette,
+ *   framing?: import("../../core/types.js").PoseFraming,
+ *   layerMode?: import("./calibrationSilhouetteHelper.js").CalibrationLayerMode
  * }} params
  */
 export function renderCalibrationStageCanvas(ctx, params) {
-  const { img, width, height, landmarks, activeJointIdx, isMirrored, palette } = params;
-  if (!width || !height) return;
-  ctx.clearRect(0, 0, width, height);
-  drawBackdrop(ctx, img, width, height, landmarks, isMirrored);
-  drawSkeletonLayer(ctx, width, height, landmarks, activeJointIdx, palette, 1);
-}
-
-/**
- * Рендерит увеличенный фрагмент фото + скелета внутри круглой оптической лупы 112px.
- * @param {CanvasRenderingContext2D} loupeCtx
- * @param {{
- *   img: HTMLImageElement | null,
- *   stageWidth: number,
- *   stageHeight: number,
- *   loupeSize: number,
- *   landmarks: import("../../core/types.js").JointPoint[],
- *   activeJointIdx: number,
- *   isMirrored: boolean,
- *   palette: CoatingPalette
- * }} params
- */
-function renderCalibrationLoupeCanvas(loupeCtx, params) {
   const {
     img,
-    stageWidth,
-    stageHeight,
-    loupeSize,
+    width,
+    height,
     landmarks,
     activeJointIdx,
     isMirrored,
-    palette
+    palette,
+    framing = "full",
+    layerMode = "skeleton"
   } = params;
-  if (activeJointIdx < 0 || !landmarks[activeJointIdx] || !stageWidth || !stageHeight) return;
-  const pt = landmarks[activeJointIdx];
-  loupeCtx.clearRect(0, 0, loupeSize, loupeSize);
-  loupeCtx.save();
-  loupeCtx.translate(loupeSize / 2, loupeSize / 2);
-  loupeCtx.scale(LOUPE_ZOOM, LOUPE_ZOOM);
-  loupeCtx.translate(-pt.x * stageWidth, -pt.y * stageHeight);
-  drawBackdrop(loupeCtx, img, stageWidth, stageHeight, landmarks, isMirrored);
-  drawSkeletonLayer(
-    loupeCtx,
-    stageWidth,
-    stageHeight,
+  if (!width || !height) return;
+  ctx.clearRect(0, 0, width, height);
+  drawCalibrationBackdrop(ctx, img, width, height, landmarks, isMirrored, 0);
+  if (layerMode === "outline" || layerMode === "ghost") {
+    drawCalibrationSilhouetteLayer(ctx, {
+      width,
+      height,
+      landmarks,
+      palette,
+      framing,
+      filledGhost: layerMode === "ghost",
+      scaleFactor: 1
+    });
+  }
+  drawSkeletonAndHandles(
+    ctx,
+    width,
+    height,
     landmarks,
     activeJointIdx,
     palette,
-    LOUPE_ZOOM
+    framing,
+    layerMode,
+    1,
+    false
   );
-  loupeCtx.restore();
+  drawFramingCutoffLine(ctx, width, height, landmarks, framing);
 }
 
 /**
@@ -249,59 +222,11 @@ function renderCalibrationLoupeCanvas(loupeCtx, params) {
  *   landmarks: import("../../core/types.js").JointPoint[],
  *   activeJointIdx: number,
  *   isMirrored: boolean,
- *   palette: CoatingPalette
+ *   palette: CoatingPalette,
+ *   framing?: import("../../core/types.js").PoseFraming,
+ *   layerMode?: import("./calibrationSilhouetteHelper.js").CalibrationLayerMode
  * }} opts
  */
 export function updateCalibrationLoupeOverlay(opts) {
-  const {
-    loupeEl,
-    stageEl,
-    canvas,
-    loupeCtx,
-    img,
-    landmarks,
-    activeJointIdx,
-    isMirrored,
-    palette
-  } = opts;
-  if (activeJointIdx < 0 || !landmarks[activeJointIdx]) {
-    loupeEl.hidden = true;
-    stageEl.classList.remove("is-dragging");
-    return;
-  }
-  const pt = landmarks[activeJointIdx];
-  const stageRect = stageEl.getBoundingClientRect();
-  const canvasRect = canvas.getBoundingClientRect();
-  const stageW = stageRect.width || canvas.width || 320;
-  const stageH = stageRect.height || canvas.height || 420;
-  const offsetLeft = canvasRect.width > 0 ? canvasRect.left - stageRect.left : 0;
-  const offsetTop = canvasRect.height > 0 ? canvasRect.top - stageRect.top : 0;
-  const drawW = canvasRect.width || canvas.width || stageW;
-  const drawH = canvasRect.height || canvas.height || stageH;
-
-  const pos = computeLoupePosition(
-    offsetLeft + pt.x * drawW,
-    offsetTop + pt.y * drawH,
-    stageW,
-    stageH
-  );
-  loupeEl.style.left = `${pos.x}px`;
-  loupeEl.style.top = `${pos.y}px`;
-  loupeEl.dataset.verticalSide = pos.verticalSide;
-  loupeEl.dataset.horizontalSide = pos.horizontalSide;
-  loupeEl.hidden = false;
-  stageEl.classList.add("is-dragging");
-
-  if (loupeCtx) {
-    renderCalibrationLoupeCanvas(loupeCtx, {
-      img,
-      stageWidth: canvas.width,
-      stageHeight: canvas.height,
-      loupeSize: CALIBRATION_LOUPE_SIZE,
-      landmarks,
-      activeJointIdx,
-      isMirrored,
-      palette
-    });
-  }
+  renderCalibrationLoupeOverlay({ ...opts, drawSkeletonAndHandles });
 }
