@@ -37,6 +37,14 @@ export function createBottomSheetController(options) {
   /** @type {string | null} */
   let activeKind = null;
 
+  /** @returns {HTMLSpanElement} */
+  function createSheetHandle() {
+    const handle = document.createElement("span");
+    handle.className = "sheet-handle";
+    handle.setAttribute("aria-hidden", "true");
+    return handle;
+  }
+
   container.className = "sheet-bg";
   container.setAttribute("aria-hidden", "true");
 
@@ -44,6 +52,7 @@ export function createBottomSheetController(options) {
   panel.className = "sheet glass glass--strong opal";
   panel.setAttribute("role", "dialog");
   panel.setAttribute("aria-modal", "false");
+  panel.appendChild(createSheetHandle());
   container.replaceChildren(panel);
 
   /**
@@ -74,11 +83,8 @@ export function createBottomSheetController(options) {
     if (!renderer) return false;
 
     onBeforeOpen?.();
-    panel.replaceChildren();
-    const handle = document.createElement("span");
-    handle.className = "sheet-handle";
-    handle.setAttribute("aria-hidden", "true");
-    panel.appendChild(handle);
+    panel.scrollTop = 0;
+    panel.replaceChildren(createSheetHandle());
 
     let closedInRender = false;
     renderer(panel, payload, {

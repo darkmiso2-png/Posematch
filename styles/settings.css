@@ -1,6 +1,7 @@
 /* Screen 5: Настройки (Lens Coating Liquid Glass + Clear Glass) */
 #screen-settings {
-  padding-bottom: calc(106px + var(--safe-bottom));
+  padding-bottom: calc(138px + var(--safe-bottom));
+  scroll-padding-bottom: calc(138px + var(--safe-bottom));
 }
 .settings-scroll {
   display: flex;

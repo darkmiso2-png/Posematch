@@ -82,11 +82,11 @@
   --safe-left: env(safe-area-inset-left, 0px);
   ```
 - **Отступы экранов и фиксированных элементов:**
-  - Обычный `.screen`: `padding: 14px max(14px, var(--safe-right)) calc(98px + var(--safe-bottom)) max(14px, var(--safe-left))` (запас под плавающий таб-бар).
+  - Обычный `.screen`: `padding: calc(14px + var(--safe-top)) max(14px, var(--safe-right)) calc(132px + var(--safe-bottom)) max(14px, var(--safe-left))` (запас под плавающий таб-бар и кнопку Pozy); на экранах «Идеи», «Позы» и «Настройки» — `calc(138px + var(--safe-bottom))`, а в режиме «Собрать серию» на «Позах» дополнительно `+ calc(168px + var(--safe-bottom))`.
   - `#screen-camera` и `#screen-calibration`: `padding-bottom: calc(14px + var(--safe-bottom))` (таб-бар скрыт).
-  - `.topbar`: `padding-top: calc(12px + var(--safe-top))`; `.cam-top`: `top: calc(16px + var(--safe-top))`; `.cam-bottom`: `bottom: calc(20px + var(--safe-bottom))`.
-  - `.tab-wrap`: `bottom: calc(16px + var(--safe-bottom))`; `.sheet`: `max-height: 88dvh; padding-bottom: calc(26px + var(--safe-bottom))`.
-  - Безопасная зона тостов (`.app-toast`): по умолчанию `bottom: calc(96px + var(--safe-bottom))`; в Камере `168px` / `292px` (при открытом доке); в Галерее `270px` (при наличии кадров).
+  - `.topbar`: скрыт (`display: none`); `.cam-top`: `top: calc(16px + var(--safe-top))`; `.cam-bottom`: `bottom: calc(20px + var(--safe-bottom))`.
+  - `.tab-wrap`: `bottom: calc(16px + var(--safe-bottom))`; `.sheet`: `max-height: 88dvh; padding-bottom: calc(26px + var(--safe-bottom))`, непрозрачный фон `#141822` с выездом по `translateY` и верхней ручкой `.sheet-handle` (`38×4px`), затемнение на `.sheet-bg::before` (`0.32s`).
+  - Безопасная зона тостов (`.app-toast`): по умолчанию `bottom: calc(112px + var(--safe-bottom))`; в Камере `168px` / `292px` (при открытом доке); в Галерее `270px` (при наличии кадров).
 - **Тестовые мобильные вьюпорты для превью и ревью:** `390×844` (iPhone 14/15), `375×667` (SE, компактная высота), `430×932` (Pro Max).
 
 ---

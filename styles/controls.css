@@ -248,7 +248,7 @@
 .app-toast {
   position: fixed;
   left: 50%;
-  bottom: calc(96px + var(--safe-bottom));
+  bottom: calc(112px + var(--safe-bottom));
   transform: translate(-50%, 10px) scale(0.95);
   z-index: 48;
   width: max-content;
@@ -268,7 +268,8 @@
   pointer-events: none;
   transition:
     opacity 0.24s ease,
-    transform 0.28s var(--spring);
+    transform 0.28s var(--spring),
+    bottom 0.32s var(--spring);
 }
 .app-toast.is-show {
   opacity: 1;
