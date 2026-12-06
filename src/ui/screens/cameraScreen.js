@@ -1,10 +1,7 @@
 import { resolveCameraTrackingState } from "../../core/poseHints.js";
 import { AudioFX } from "../../services/audioFx.js";
-import {
-  ensureAudioContext,
-  setSpeechUnavailableHandler
-} from "../../services/audioVoiceService.js";
-import { clearActivePose, getState, navigateTo } from "../../state/store.js";
+import { setSpeechUnavailableHandler } from "../../services/audioVoiceService.js";
+import { clearActivePose, getState } from "../../state/store.js";
 import { createCameraOverlayGestures } from "../cameraOverlayGestures.js";
 import { createCameraPhotoOverlay } from "../cameraPhotoOverlay.js";
 import { createScreenNotice } from "../screenNotice.js";
@@ -12,14 +9,14 @@ import { createCameraCaptureFx } from "./cameraCaptureFx.js";
 import { mountCameraDeniedOverlay } from "./cameraDeniedOverlay.js";
 import { createCameraDock } from "./cameraDock.js";
 import { createCameraGuidesOverlay } from "./cameraGuidesOverlay.js";
+import {
+  applyCameraScreenHud,
+  bindCameraScreenControls,
+  renderCameraScreenState
+} from "./cameraScreenBindings.js";
 import { createCameraSeriesBar } from "./cameraSeriesBar.js";
 import { createCameraTopControls } from "./cameraTopControls.js";
-import {
-  mountCameraHeader,
-  mountCameraViewport,
-  mountShutterRow,
-  updateShutterAndHeaderHud
-} from "./cameraViewHelpers.js";
+import { mountCameraHeader, mountCameraViewport, mountShutterRow } from "./cameraViewHelpers.js";
 
 const SHUTTER_RING_RADIUS = 33;
 
@@ -131,73 +128,29 @@ export function createCameraScreen(root, actions) {
   });
 
   function applyHudState() {
-    const st = getState();
-    const hasCameraError = Boolean(st.runtime.cameraError);
-    const trackingState = st.activeReference ? lastTrackingState : "free";
-    updateShutterAndHeaderHud(
-      {
-        hudPill: header.hudPill,
-        fgCircle: header.fgCircle,
-        tickGroup: header.tickGroup,
-        tickBg: header.tickBg,
-        tickFg: header.tickFg,
-        hudScore: header.hudScore,
-        hudHint: header.hudHint,
-        ringProgress: bottom.ringProgress,
-        btnShutter: bottom.btnShutter
-      },
-      {
-        trackingState,
-        score: lastHudScore,
-        hint: lastHudHint,
-        holdMs: 0,
-        threshold: st.settings.threshold,
-        captureMode: st.settings.captureMode,
-        hasCameraError,
-        ringRadius: SHUTTER_RING_RADIUS
-      }
-    );
-    captureFx?.updateHoldArc({
+    applyCameraScreenHud({
+      header,
+      bottom,
+      captureFx,
+      state: getState(),
+      lastTrackingState,
+      score: lastHudScore,
+      hint: lastHudHint,
       holdMs: lastHoldMs,
-      trackingState,
-      captureMode: st.settings.captureMode,
-      hasCameraError
+      ringRadius: SHUTTER_RING_RADIUS
     });
   }
 
-  function openHub() {
-    clearNotice();
-    dock.close();
-    navigateTo("hub");
-  }
-
-  header.btnHub.addEventListener("click", openHub);
-  denied.btnFallbackHub.addEventListener("click", openHub);
-  denied.btnRetryCam.addEventListener("click", () => actions.onRetryCamera());
-  header.btnSettings.addEventListener("click", () => {
-    clearNotice();
-    dock.close();
-    navigateTo("settings");
+  bindCameraScreenControls({
+    header,
+    bottom,
+    denied,
+    viewport,
+    dock,
+    topControls,
+    actions,
+    clearNotice
   });
-  header.btnTimer.addEventListener("click", topControls.cycleTimer);
-  header.btnFlash.addEventListener("click", topControls.cycleFlash);
-  bottom.btnSwitchCam.addEventListener("click", () => {
-    if (!bottom.btnSwitchCam.disabled) actions.onSwitchCamera();
-  });
-  bottom.btnShutter.addEventListener("click", () => {
-    ensureAudioContext();
-    actions.onManualShutter();
-  });
-  bottom.btnGallery.addEventListener("click", () => {
-    clearNotice();
-    dock.close();
-    navigateTo("gallery");
-  });
-  viewport.btnCancelRecord.addEventListener("click", () => actions.onCancelRecordPose());
-
-  topControls.syncSwitchControl();
-  topControls.syncMirrorControl();
-  topControls.syncFlashCapsule();
 
   /**
    * @param {number} score
@@ -228,63 +181,26 @@ export function createCameraScreen(root, actions) {
     );
   }
 
+  const renderDeps = {
+    viewport,
+    header,
+    bottom,
+    denied,
+    dock,
+    photoOverlay,
+    guides,
+    seriesBar,
+    captureFx,
+    topControls,
+    getGestures: () => gestures,
+    getCameraErrorInfo: () => cameraErrorInfo,
+    clearCanvasNow,
+    applyHudState
+  };
+
   /** @param {import("../../core/types.js").AppState} state */
   function render(state) {
-    const r = state.runtime;
-    const hasCameraError = Boolean(r.cameraError);
-    const streamReady = r.cameraReady && !hasCameraError;
-
-    topControls.syncMirrorControl(state);
-    photoOverlay.sync({
-      ref: state.activeReference,
-      overlayStyle: state.settings.overlayStyle,
-      overlayOpacity: state.settings.overlayOpacity,
-      mirrorRef: state.settings.mirrorRef,
-      effectiveCameraMirror: viewport.overlayCanvas.classList.contains("is-mirrored"),
-      hasCameraError,
-      overlayTransform: state.overlayTransform
-    });
-    if (hasCameraError || !state.activeReference) clearCanvasNow();
-    topControls.syncTimerCapsule(state.settings.timer);
-    topControls.syncFlashCapsule();
-    dock.render(state);
-    dock.setHidden(hasCameraError);
-    gestures?.syncHint();
-    seriesBar.render(state);
-    captureFx.syncGalleryThumb(state.shots);
-    if (state.currentScreen !== "camera") dock.close();
-    if (hasCameraError || state.currentScreen !== "camera") captureFx.setFocusMode(false);
-
-    bottom.btnShutter.disabled = !streamReady || r.isRecordingPose;
-    topControls.syncSwitchControl();
-    guides.sync({
-      grid: state.settings.grid,
-      horizonLevel: state.settings.horizonLevel,
-      aspectRatio: state.settings.aspectRatio,
-      hasCameraError,
-      isCameraScreen: state.currentScreen === "camera"
-    });
-
-    denied.overlay.hidden = !hasCameraError;
-    denied.mascot.update({ active: hasCameraError && state.currentScreen === "camera" });
-    viewport.viewportBox.classList.toggle("has-camera-error", hasCameraError);
-    if (hasCameraError) {
-      denied.title.textContent = "Нет доступа к камере";
-      denied.msg.textContent =
-        cameraErrorInfo?.code === "permission"
-          ? "Дай заглянуть в камеру — без неё не поймаю позу"
-          : r.cameraError || "Дай заглянуть в камеру — без неё не поймаю позу";
-      denied.btnRetryCam.hidden = cameraErrorInfo ? !cameraErrorInfo.canRetry : false;
-    }
-
-    header.parkMuted.classList.toggle(
-      "is-show",
-      Boolean(state.activeReference) && !state.settings.parktronic && !hasCameraError
-    );
-    applyHudState();
-
-    viewport.countdownEl.classList.toggle("active", r.isRecordingPose);
-    viewport.countdownNum.textContent = r.countdownSec > 0 ? String(r.countdownSec) : "";
+    renderCameraScreenState(renderDeps, state);
   }
 
   return {
