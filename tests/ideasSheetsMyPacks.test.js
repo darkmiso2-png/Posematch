@@ -80,7 +80,12 @@ describe("0.18b: ideaPack / userPack BottomSheets & полка «Мои подб
     const saveBtn = /** @type {HTMLButtonElement | null} */ (
       container.querySelector(".pack-sheet-save-btn")
     );
-    expect(saveBtn?.innerHTML).toContain("+ К себе в Позы");
+    expect(saveBtn).toBeTruthy();
+    expect(
+      Array.from(saveBtn?.children ?? [])
+        .map((c) => c.textContent)
+        .join("")
+    ).toContain("Добавить в Позы");
 
     // Проверяем ошибку QuotaExceededError при сохранении
     const setItemSpy = vi.spyOn(localStorage, "setItem").mockImplementationOnce(() => {
@@ -94,20 +99,32 @@ describe("0.18b: ideaPack / userPack BottomSheets & полка «Мои подб
     expect(getState().myPacks).toHaveLength(0);
     setItemSpy.mockRestore();
 
-    // Успешное добавление переводит кнопку и бейдж в «Уже в Позах» без дублей
+    // Успешное добавление переводит футер в пару [ В Позах ] [ Снимать подборку ] без дублей
     saveBtn?.click();
     expect(getState().myPacks).toHaveLength(1);
-    expect(saveBtn?.innerHTML).toContain("Уже в Позах");
-    expect(saveBtn?.disabled).toBe(true);
-    expect(container.querySelector(".pack-sheet-price--added")?.innerHTML).toContain("Уже в Позах");
-
-    // Повторное открытие шторки сразу показывает «Уже в Позах», дубль не создаётся
-    bottomSheet.open("ideaPack", { packId: pack.id });
-    const saveBtn2 = /** @type {HTMLButtonElement | null} */ (
-      container.querySelector(".pack-sheet-save-btn")
+    const addedBtn = /** @type {HTMLButtonElement | null} */ (
+      container.querySelector(".pack-sheet-added-btn")
     );
-    expect(saveBtn2?.innerHTML).toContain("Уже в Позах");
-    expect(saveBtn2?.disabled).toBe(true);
+    expect(addedBtn).toBeTruthy();
+    expect(
+      Array.from(addedBtn?.children ?? [])
+        .map((c) => c.textContent)
+        .join("")
+    ).toContain("В Позах");
+    expect(container.querySelector(".pack-sheet-shoot-btn")).toBeTruthy();
+    expect(
+      Array.from(container.querySelector(".pack-sheet-price--added")?.children ?? [])
+        .map((c) => c.textContent)
+        .join("")
+    ).toContain("В Позах");
+
+    // Повторное открытие шторки сразу показывает пару с «В Позах», дубль не создаётся
+    bottomSheet.open("ideaPack", { packId: pack.id });
+    const addedBtn2 = /** @type {HTMLButtonElement | null} */ (
+      container.querySelector(".pack-sheet-added-btn")
+    );
+    expect(addedBtn2).toBeTruthy();
+    expect(container.querySelector(".pack-sheet-save-btn")).toBeNull();
     expect(JSON.parse(String(localStorage.getItem(MY_PACKS_STORAGE_KEY)))).toHaveLength(1);
     bottomSheet.destroy();
   });
@@ -117,6 +134,11 @@ describe("0.18b: ideaPack / userPack BottomSheets & полка «Мои подб
     const pack = IDEA_PACKS[1];
 
     bottomSheet.open("ideaPack", { packId: pack.id });
+    const saveBtn = /** @type {HTMLButtonElement | null} */ (
+      container.querySelector(".pack-sheet-save-btn")
+    );
+    saveBtn?.click();
+
     const shootBtn = /** @type {HTMLButtonElement | null} */ (
       container.querySelector(".pack-sheet-shoot-btn")
     );

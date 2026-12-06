@@ -53,18 +53,32 @@
   grid-template-columns: repeat(2, 1fr);
   gap: 11px;
 }
-.idea-card-reveal {
-  animation: ideaCardReveal 0.38s var(--spring) both;
+.idea-cover-fallback {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
 }
-@keyframes ideaCardReveal {
-  0% {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0);
-  }
+.idea-pack-stage .pose-ref-photo,
+.ideas-shelf-stage .pose-ref-photo,
+.pack-preview-stage .pose-ref-photo {
+  color: transparent;
+  transition:
+    transform 0.42s var(--spring),
+    opacity 0.2s ease;
+}
+.idea-pack-stage .pose-ref-photo.is-loading,
+.ideas-shelf-stage .pose-ref-photo.is-loading,
+.pack-preview-stage .pose-ref-photo.is-loading {
+  opacity: 0;
+}
+.idea-pack-stage .pose-ref-photo.is-loaded,
+.ideas-shelf-stage .pose-ref-photo.is-loaded,
+.pack-preview-stage .pose-ref-photo.is-loaded {
+  opacity: 1;
 }
 .idea-pack-card {
   position: relative;

@@ -45,11 +45,21 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 70% 18%;
+  object-position: 62% 24%;
+  filter: none;
+  color: transparent;
   display: block;
   user-select: none;
   -webkit-user-drag: none;
-  transition: transform 0.5s var(--spring);
+  transition:
+    transform 0.5s var(--spring),
+    opacity 0.22s ease;
+}
+.ideas-hero-photo.is-loading {
+  opacity: 0;
+}
+.ideas-hero-photo.is-loaded {
+  opacity: 1;
 }
 .ideas-hero.has-photo:hover .ideas-hero-photo {
   transform: scale(1.03);
@@ -62,12 +72,12 @@
   background:
     linear-gradient(
       95deg,
-      rgba(10, 12, 18, 0.9) 0%,
-      rgba(10, 12, 18, 0.74) 44%,
-      rgba(10, 12, 18, 0.24) 76%,
-      rgba(10, 12, 18, 0.14) 100%
+      rgba(10, 12, 18, 0.88) 0%,
+      rgba(10, 12, 18, 0.68) 42%,
+      rgba(10, 12, 18, 0.16) 74%,
+      rgba(10, 12, 18, 0.06) 100%
     ),
-    linear-gradient(180deg, rgba(10, 12, 18, 0.18) 0%, transparent 40%, rgba(10, 12, 18, 0.44) 100%);
+    linear-gradient(180deg, rgba(10, 12, 18, 0.14) 0%, transparent 42%, rgba(10, 12, 18, 0.38) 100%);
 }
 .ideas-hero-copy {
   position: relative;

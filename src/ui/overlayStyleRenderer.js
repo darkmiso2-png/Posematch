@@ -148,7 +148,7 @@ function traceTaperedCapsule(ctx, p1, p2, r1, r2) {
 }
 
 /**
- * Отрисовка стиля «Контур» — чистый органический контурный силуэт тела без шума точек-суставов.
+ * Отрисовка стиля «Контур» или мягкого заполненного монохромного силуэта «Призрак».
  * Поддерживает overlayOpacity, янтарную подсветку проблемной зоны и строгий #34D399 в locked.
  * @param {CanvasRenderingContext2D} ctx
  * @param {import("../core/types.js").TargetPointPx[]} targetPts
@@ -157,6 +157,7 @@ function traceTaperedCapsule(ctx, p1, p2, r1, r2) {
  * @param {import("../core/types.js").CameraTrackingState} trackingState
  * @param {import("../core/types.js").PoseHintZone | null} amberZone
  * @param {number} overlayOpacity
+ * @param {boolean} [filledGhost]
  */
 function drawOutlineSilhouette(
   ctx,
@@ -165,7 +166,8 @@ function drawOutlineSilhouette(
   height,
   trackingState,
   amberZone,
-  overlayOpacity
+  overlayOpacity,
+  filledGhost = false
 ) {
   const op = clampOverlayOpacity(overlayOpacity);
   if (op <= 0) return;
@@ -177,15 +179,38 @@ function drawOutlineSilhouette(
   const shSpan =
     shL?.active && shR?.active ? Math.hypot(shR.x - shL.x, shR.y - shL.y) : width * 0.22;
   const unit = clamp(shSpan * 0.14, 6, Math.min(width, height) * 0.06);
+  const ghostFill =
+    trackingState === "locked" ? "rgba(52, 211, 153, 0.28)" : "rgba(226, 232, 240, 0.34)";
+  const ghostStroke =
+    trackingState === "locked" ? "rgba(52, 211, 153, 0.65)" : "rgba(248, 250, 252, 0.42)";
+
+  /** @param {string} segId */
+  const paintCurrentPath = (segId) => {
+    if (filledGhost) {
+      ctx.fillStyle = ghostFill;
+      ctx.strokeStyle = ghostStroke;
+      ctx.shadowColor = "rgba(248, 250, 252, 0.28)";
+      ctx.shadowBlur = 14;
+      ctx.fill();
+      ctx.stroke();
+      return;
+    }
+    const style = resolveSegmentStyle(segId, trackingState, amberZone, true);
+    ctx.strokeStyle = style.stroke;
+    ctx.shadowColor = style.shadow;
+    ctx.shadowBlur = style.stroke === COLOR_AMBER ? 12 : 8;
+    ctx.stroke();
+  };
 
   ctx.save();
-  ctx.globalAlpha = op / 100;
+  ctx.globalAlpha = (op / 100) * (filledGhost ? 0.9 : 1);
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
-  ctx.lineWidth = Math.max(2.5, Math.round(width * 0.0045));
+  ctx.lineWidth = filledGhost
+    ? Math.max(1.5, Math.round(width * 0.003))
+    : Math.max(2.5, Math.round(width * 0.0045));
 
   if (shL?.active && shR?.active && hipL?.active && hipR?.active) {
-    const torsoStyle = resolveSegmentStyle("shoulder_line", trackingState, amberZone, true);
     const shMid = midpoint(shL, shR);
     const hipMid = midpoint(hipL, hipR);
     const waistL = {
@@ -196,9 +221,6 @@ function drawOutlineSilhouette(
       x: shR.x + (hipR.x - shR.x) * 0.58 + (shMid.x - shR.x) * 0.14,
       y: shR.y + (hipR.y - shR.y) * 0.58
     };
-    ctx.strokeStyle = torsoStyle.stroke;
-    ctx.shadowColor = torsoStyle.shadow;
-    ctx.shadowBlur = torsoStyle.stroke === COLOR_AMBER ? 12 : 8;
     ctx.beginPath();
     ctx.moveTo(shL.x, shL.y);
     ctx.quadraticCurveTo(shMid.x, shMid.y - unit * 0.65, shR.x, shR.y);
@@ -206,7 +228,7 @@ function drawOutlineSilhouette(
     ctx.quadraticCurveTo(hipMid.x, hipMid.y + unit * 0.75, hipL.x, hipL.y);
     ctx.quadraticCurveTo(waistL.x, waistL.y, shL.x, shL.y);
     ctx.closePath();
-    ctx.stroke();
+    paintCurrentPath("shoulder_line");
   }
 
   /** @type {readonly [number, number, string, number, number][]} */
@@ -225,20 +247,12 @@ function drawOutlineSilhouette(
     const pa = targetPts[a];
     const pb = targetPts[b];
     if (!pa?.active || !pb?.active) continue;
-    const style = resolveSegmentStyle(segId, trackingState, amberZone, true);
-    ctx.strokeStyle = style.stroke;
-    ctx.shadowColor = style.shadow;
-    ctx.shadowBlur = style.stroke === COLOR_AMBER ? 12 : 8;
     traceTaperedCapsule(ctx, pa, pb, r1, r2);
-    ctx.stroke();
+    paintCurrentPath(segId);
   }
 
   if (targetPts[0]?.active) {
     const head = targetPts[0];
-    const headStyle = resolveSegmentStyle("head_neck", trackingState, amberZone, true);
-    ctx.strokeStyle = headStyle.stroke;
-    ctx.shadowColor = headStyle.shadow;
-    ctx.shadowBlur = headStyle.stroke === COLOR_AMBER ? 12 : 8;
     const rx = unit * 1.32;
     const ry = unit * 1.68;
     ctx.beginPath();
@@ -247,7 +261,7 @@ function drawOutlineSilhouette(
     } else {
       ctx.arc(head.x, head.y, rx, 0, Math.PI * 2);
     }
-    ctx.stroke();
+    paintCurrentPath("head_neck");
   }
   ctx.restore();
 }
@@ -263,7 +277,8 @@ function drawOutlineSilhouette(
  *   amberZone: import("../core/types.js").PoseHintZone | null,
  *   overlayStyle: import("../core/types.js").OverlayStyle,
  *   overlayOpacity: number,
- *   hasPhotoLayer: boolean
+ *   hasPhotoLayer: boolean,
+ *   hasGhostCutout?: boolean
  * }} params
  */
 export function renderStageOverlayStyle(ctx, params) {
@@ -275,7 +290,8 @@ export function renderStageOverlayStyle(ctx, params) {
     amberZone,
     overlayStyle,
     overlayOpacity,
-    hasPhotoLayer
+    hasPhotoLayer,
+    hasGhostCutout
   } = params;
 
   if (overlayStyle === "outline") {
@@ -289,7 +305,8 @@ export function renderStageOverlayStyle(ctx, params) {
     return;
   }
   if (overlayStyle === "ghost") {
-    if (!hasPhotoLayer) {
+    const skipCanvasGhost = hasGhostCutout !== undefined ? hasGhostCutout : hasPhotoLayer;
+    if (!skipCanvasGhost) {
       drawOutlineSilhouette(
         ctx,
         targetPts,
@@ -297,7 +314,8 @@ export function renderStageOverlayStyle(ctx, params) {
         height,
         trackingState,
         amberZone,
-        overlayOpacity
+        overlayOpacity,
+        true
       );
     }
     return;

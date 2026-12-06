@@ -1,6 +1,12 @@
+import { EDITABLE_JOINTS } from "./constants.js";
 import { cloneLandmarks, isJointActive } from "./poseMath.js";
 
-export const MIN_SCALE = 0.02;
+export const MIN_SCALE = 0.075;
+const MIN_BBOX_AREA = 0.012;
+const MIN_BBOX_WIDTH = 0.05;
+const MIN_BBOX_HEIGHT = 0.09;
+const MIN_CORE_MEAN_VIS = 0.55;
+const CORE_ANCHOR_JOINTS = [0, 11, 12, 23, 24];
 
 /** @type {readonly (readonly [number, number, number])[]} */
 const LIMB_CHAINS = [
@@ -109,6 +115,44 @@ export function suppressGhostLimbs(lms) {
   const copy = cloneLandmarks(lms);
   for (const idx of masked) copy[idx] = { ...copy[idx], visibility: 0 };
   return { landmarks: copy, masked };
+}
+
+/**
+ * Проверяет минимальную площадь bbox, число активных суставов и среднюю уверенность ядра позы,
+ * отсекая ложные микро-скелеты и низкодостоверные фантомы на предметах интерьера.
+ * @param {import("./types.js").JointPoint[]} lms
+ * @returns {boolean}
+ */
+export function hasPlausiblePoseCoverage(lms) {
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  let activeCount = 0;
+  for (const idx of EDITABLE_JOINTS) {
+    const pt = lms[idx];
+    if (!isJointActive(pt)) continue;
+    activeCount += 1;
+    if (pt.x < minX) minX = pt.x;
+    if (pt.x > maxX) maxX = pt.x;
+    if (pt.y < minY) minY = pt.y;
+    if (pt.y > maxY) maxY = pt.y;
+  }
+  if (activeCount < 3) return false;
+  const bboxW = maxX - minX;
+  const bboxH = maxY - minY;
+  if (bboxW < MIN_BBOX_WIDTH || bboxH < MIN_BBOX_HEIGHT || bboxW * bboxH < MIN_BBOX_AREA) {
+    return false;
+  }
+  let coreVisSum = 0;
+  let coreCount = 0;
+  for (const idx of CORE_ANCHOR_JOINTS) {
+    const pt = lms[idx];
+    if (!isJointActive(pt)) continue;
+    coreVisSum += vis(pt);
+    coreCount += 1;
+  }
+  return coreCount >= 2 && coreVisSum / coreCount >= MIN_CORE_MEAN_VIS;
 }
 
 /**

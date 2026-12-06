@@ -1,5 +1,9 @@
+import { getAddedIdeaPackIds } from "../core/ideasScreenLogic.js";
 import { AudioFX } from "../services/audioFx.js";
 import { Haptics } from "../services/hapticsService.js";
+
+const PAID_PACK_GATE_MSG =
+  "Оплата авторских подборок откроется совсем скоро — пока доступны бесплатные подборки.";
 
 /**
  * Создаёт обработчики сценариев подборок для `main.js` и тестов.
@@ -16,9 +20,24 @@ import { Haptics } from "../services/hapticsService.js";
 export function createIdeasSheetHandlers(deps) {
   /**
    * @param {import("../core/ideasTypes.js").IdeaPack} pack
+   * @returns {boolean}
+   */
+  function isPaidLocked(pack) {
+    if (pack.priceRub === null) return false;
+    return !getAddedIdeaPackIds(deps.getState().myPacks).has(pack.id);
+  }
+
+  /**
+   * @param {import("../core/ideasTypes.js").IdeaPack} pack
    * @param {boolean} [showToastOnSuccess]
    */
   function handleAddIdeaPack(pack, showToastOnSuccess = false) {
+    if (isPaidLocked(pack)) {
+      AudioFX.softDismiss();
+      Haptics.tick();
+      if (showToastOnSuccess) deps.onToast?.(PAID_PACK_GATE_MSG);
+      return { ok: false, added: false, error: PAID_PACK_GATE_MSG };
+    }
     const res = deps.addIdeaPack(pack);
     if (!res.ok) {
       AudioFX.softDismiss();
@@ -40,6 +59,12 @@ export function createIdeasSheetHandlers(deps) {
   /** @param {import("../core/ideasTypes.js").IdeaPack} pack */
   function handleShootIdeaPack(pack) {
     if (!pack.poses.length) return;
+    if (isPaidLocked(pack)) {
+      AudioFX.softDismiss();
+      Haptics.tick();
+      deps.onToast?.(PAID_PACK_GATE_MSG);
+      return;
+    }
     const res = deps.addIdeaPack(pack);
     if (!res.ok) {
       deps.onToast?.(res.error, { tone: "error" });

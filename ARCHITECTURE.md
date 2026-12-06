@@ -82,6 +82,7 @@
 - `src/core/cutoutMaskLogic.js` — чистая DOM-free математика альфа-маски для режима «Призрак»: `smoothstep`, билинейный ресайз, порог покрытия `>= 2%` и ключ кэша.
 - `src/core/galleryLogic.js` — чистая логика Экрана 4: выбор/удаление дублей, LRU-лимит (`appendShotWithLruLimit`), разрешение `getShotImageSrc`/эталона, санитизация имени JPG и форматирование метаданных.
 - `src/core/galleryV2Logic.js` — чистая DOM-free логика Галереи v1.2: пороги точности (`lock`/`hint`/`neutral`), статусы кадров (`free`/`deleted`/`unrecognized`/`detected`), «Лучший дубль», цикл сравнения `off → pip → split → off` и автосброс оверлеев.
+- `src/core/overlayGeometryLogic.js` — чистая DOM-free геометрия оверлея камеры (`object-fit: cover` → `activeFrameRect` → `object-contain` и маппинг точек скелета/контура под фото-референс).
 - `src/core/overlayTransformLogic.js` — чистая DOM-free математика подгонки оверлея (`0.6a`): `computeDragOffsetBounds`, `clampScalePct`, XOR-зеркало `flipX`, анатомический L/R swap, компенсация знака `offsetX` для `#overlay-canvas` и единая CSS-строка фото-слоя.
 - `src/core/poseMath.js` — чистая математика углов, координат, отзеркаливания, обратного маппинга padded-холста и базовых скелетов.
 - `src/core/poseHints.js` — фильтрация подсказок по `framing` (6 приоритетов), перемаппинг `Back-View`, интеграция 3D-анализа, 4 состояния трекинга, янтарные зоны и реэкспорт `POSE_HINT_DICTIONARY` (168 строк). С `0.11`: `isHintAllowedForMask` и опциональный `visibilityMask` в `selectTopPriorityHint`/`apply3dAnalysisToEvaluation` (подсказки и штраф 3D по замаскированным частям тела отбрасываются).
@@ -138,7 +139,9 @@
 - `src/ui/squircleMascot.js` — нативный компонент сквиркла Pozy (5 выражений, моргание, микро-эмоции, сон и пробуждение).
 - `src/ui/floatingTabBar.js` — 5-слотовый плавающий таб-бар со скользящей капсулой, sparkle-иконкой «Идей», колбэком повторного тапа `onReselectTab` и кнопкой-сквирклом Pozy (Позы, Идеи, Камера, Галерея, Настройки).
 - `src/ui/poseRefMedia.js` — живая фото-карточка `PoseRefMedia` с `object-position`, вуалью `.pose-photo-scrim` и бесшовным fallback на SVG-силуэт.
-- `src/ui/posesSheetViews.js` — шторки экрана «Позы» (`uploadPhoto` и `poseOptions` `⋮` для пресетов и своих поз), регистрируемые через `BottomSheet.registerView`.
+- `src/ui/posesSheetViews.js` — тонкий фасад регистрации шторок экрана «Позы» (`registerPosesSheetViews`), делегирующий в `posesUploadSheetView.js` и `posesOptionsSheetView.js`.
+- `src/ui/posesUploadSheetView.js` — шторка загрузки фото (`uploadPhoto`) экрана «Позы», выделенная из `posesSheetViews.js` (`R2`).
+- `src/ui/posesOptionsSheetView.js` — шторка опций `⋮` (`poseOptions`) для пресетов и своих поз экрана «Позы», выделенная из `posesSheetViews.js` (`R2`).
 - `src/ui/ideasSheetViews.js` — шторки подборок (`ideaPack` и `userPack`), вынесенные из `posesSheetViews.js`.
 - `src/ui/ideasSheetHandlers.js` — обработчики добавления, съёмки и удаления подборок (`createIdeasSheetHandlers`).
 - `src/ui/poseQrSheetView.js` — шторка «QR-поза» (`poseQr` с SVG-QR и копированием ссылки), общий `buildPoseSheetHead` и хелпер стартового импорта `handleStartupQrPoseImport`.
@@ -163,6 +166,7 @@
 - `src/ui/screens/posesScreen.js` — Экран 1 («Позы»): шапка, фильтры, `♡`, полка «Мои подборки», сборщик серий и жизненный цикл сквиркла.
 - `src/ui/screens/posesMyPacksShelf.js` — полка «Мои подборки» со слоёными карточками 4:3 вверху экрана «Позы».
 - `src/ui/screens/ideasDomBuilder.js` — DOM-строители экрана «Идеи» (карточки `4:3`, поток «Все», фильтрованный вид, sentinel, финал, пустое состояние).
+- `src/ui/screens/ideasMediaHelper.js` — предзагрузка обложек «Идей» в кэш сессии и мгновенный SVG-силуэт-фолбэк без мигания чёрных квадратов с `alt`-текстом (`BUG-61`).
 - `src/ui/screens/ideasShelfBuilder.js` — DOM-строители Hero-карточки, горизонтальных полок и подэкрана полки (`renderIdeasSubscreenContent`).
 - `src/ui/screens/ideasScreen.js` — полноценный экран «Идеи» (`#screen-ideas`): фильтры со скользящим ползунком, `IntersectionObserver` по 4, recessed-подэкран полки (`activeShelf`) и полный `cleanup()`.
 - `src/ui/screens/posesViewHelpers.js` — Экран 1: рендер карточек с `PoseRefMedia`, пустых состояний со сквирклом и плашки серии.
@@ -246,6 +250,8 @@
 - `tests/qaRegressionPerf.test.js` — регрессионные тесты пачки `P01` (`BUG-01`, `BUG-06`, `BUG-20`, `BUG-16`, `BUG-66`: запрет `transition: all`, снятие `backdrop-filter` со скроллящихся карточек/чипсов, `-webkit-tap-highlight-color: transparent`, `user-select: none` с сохранением ввода/диагностики, стартовый каркас Mist Loader без FOUC и ровная плотность вуали, `{ willReadFrequently: true }` для `getImageData`, остановка `rAF` при уходе с экрана Камеры).
 - `tests/qaRegressionOverlaysSpacing.test.js` — регрессионные тесты пачки `P04` (`BUG-11`, `BUG-37`, `BUG-17`, `BUG-41`: нижние отступы с `safe-area` на «Идеях», «Позах» с серией и «Настройках», позиция `.app-toast` выше таб-бара и кнопки Pozy, непрозрачная анимация `BottomSheet` по `translateY` с синхронным backdrop и `.sheet-handle`).
 - `tests/qaRegressionAudio.test.js` — регрессионные тесты `E5` (`BUG-45` превью «▸ Пример» играет чистый затвор без мелодии «Поймали» в профилях «Калимба» и «Студия»; `BUG-40` мягкий короткий тик `playDetent` без перекрывающегося чирпа и отчётливо различимые тембры 4 затворов `crystal`/`leica`/`silk`/`drop`).
+- `tests/qaRegressionCameraOverlays.test.js` — регрессионные тесты `E2` (`BUG-18` совпадение координат «Скелета»/«Контура» с `object-contain` прямоугольником фото, `BUG-35` монохромный полупрозрачный силуэт «Призрака», `BUG-36` единый `clip-rect`/`overflow: hidden` по формату кадра без скачков масштаба, `BUG-05` повышенные пороги VIDEO-детектора, bbox-фильтр и дебаунс парктроника).
+- `tests/qaRegressionIdeas.test.js` — регрессионные тесты `E4` (`BUG-59` Hero CTA «Добавить в Позы» → «✓ В Позах» в `pozy_my_packs_v1`, `BUG-12` активный чип категорий без смещения пилюли и мерцания сетки, `BUG-60` футер шторки `ideaPack` по `BottomSheet.tsx` с гейтингом платных подборок, `BUG-61` отсутствие дублей обложек/силуэт-фолбэк/склонение поз, `BUG-42` чёткое фото Hero).
 
 ## Ключевые архитектурные решения (ADR)
 

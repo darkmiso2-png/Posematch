@@ -42,6 +42,7 @@ import { computeVisibilityMask } from "./visibilityMasking.js";
  * @property {number} cooldownMs
  * @property {boolean} shouldShoot
  * @property {boolean} shouldSpeak
+ * @property {boolean} shouldPingProximity
  * @property {boolean} shouldResetProximity
  * @property {import("./types.js").JointPoint[] | null} refLms
  * @property {import("./types.js").PoseEvaluation | null} evaluation
@@ -102,6 +103,9 @@ export function buildCapturedShotRecord(input) {
   };
 }
 
+const PARKTRONIC_MIN_PRESENCE_FRAMES = 4;
+const PARKTRONIC_MIN_PRESENCE_MS = 240;
+
 /**
  * Создаёт DOM-free конвейер обработки кадра камеры:
  * Subject Lock, анатомический валидатор, 3D/Back-View анализ, оценку позы и шаг автозатвора.
@@ -111,6 +115,8 @@ export function createCameraFramePipeline() {
   const anatomyValidator = createAnatomyValidator();
   const pose3dAnalyzer = createPose3dAnalyzer();
   const bodyRatioRetargeter = createBodyRatioRetargeter();
+  let presenceFrames = 0;
+  let presenceMs = 0;
 
   /**
    * Отбирает и валидирует позу основного субъекта; worldLandmarks резолвятся по сырому ключу лока.
@@ -156,6 +162,8 @@ export function createCameraFramePipeline() {
     } = input;
 
     if (!ref) {
+      presenceFrames = 0;
+      presenceMs = 0;
       bodyRatioRetargeter.reset();
       return {
         mode: "free",
@@ -167,6 +175,7 @@ export function createCameraFramePipeline() {
         cooldownMs: Math.max(0, runtime.shutterCooldownMs - dtMs),
         shouldShoot: false,
         shouldSpeak: false,
+        shouldPingProximity: false,
         shouldResetProximity: true,
         refLms: null,
         evaluation: null
@@ -180,6 +189,11 @@ export function createCameraFramePipeline() {
     const refLms = transformReferenceLandmarks(ref.landmarks, effectiveMirrorRef);
 
     if (!userLandmarks) {
+      const hadStablePresence =
+        presenceFrames >= PARKTRONIC_MIN_PRESENCE_FRAMES &&
+        presenceMs >= PARKTRONIC_MIN_PRESENCE_MS;
+      presenceFrames = 0;
+      presenceMs = 0;
       bodyRatioRetargeter.reset();
       const resetStep = stepAutoShutter(
         { holdMs: runtime.holdMs, cooldownMs: runtime.shutterCooldownMs },
@@ -202,11 +216,15 @@ export function createCameraFramePipeline() {
         cooldownMs: resetStep.cooldownMs,
         shouldShoot: false,
         shouldSpeak: false,
-        shouldResetProximity: true,
+        shouldPingProximity: false,
+        shouldResetProximity: hadStablePresence,
         refLms,
         evaluation: null
       };
     }
+
+    presenceFrames += 1;
+    presenceMs += Math.max(0, Math.min(200, Number.isFinite(dtMs) ? dtMs : 0));
 
     const aspectFit = adaptLandmarksToAspect(refLms, ref.aspect, videoAspect);
     const visibilityMask = computeVisibilityMask(aspectFit.landmarks, { framing: ref.framing });
@@ -276,6 +294,9 @@ export function createCameraFramePipeline() {
       : ev.worstHint;
     const shouldSpeak = !locked && !runtime.isRecordingPose && !isTimerRunning && cooldownMs <= 0;
 
+    const shouldPingProximity =
+      presenceFrames >= PARKTRONIC_MIN_PRESENCE_FRAMES && presenceMs >= PARKTRONIC_MIN_PRESENCE_MS;
+
     return {
       mode: "detected",
       trackingState,
@@ -286,6 +307,7 @@ export function createCameraFramePipeline() {
       cooldownMs,
       shouldShoot,
       shouldSpeak,
+      shouldPingProximity,
       shouldResetProximity: false,
       refLms: retargetedRefLms,
       evaluation: ev
@@ -297,6 +319,8 @@ export function createCameraFramePipeline() {
    * @param {boolean} [resetLock]
    */
   function resetDetection(resetLock = true) {
+    presenceFrames = 0;
+    presenceMs = 0;
     pose3dAnalyzer.reset();
     bodyRatioRetargeter.reset();
     if (resetLock) {
@@ -307,6 +331,8 @@ export function createCameraFramePipeline() {
 
   /** Полностью сбрасывает состояние конвейера (при выходе со сцены или перезапуске сессии). */
   function resetAll() {
+    presenceFrames = 0;
+    presenceMs = 0;
     subjectLock.reset();
     anatomyValidator.reset();
     pose3dAnalyzer.reset();

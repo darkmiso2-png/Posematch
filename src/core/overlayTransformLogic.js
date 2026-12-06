@@ -1,3 +1,4 @@
+import { computeVisibleCanvasRect } from "./overlayGeometryLogic.js";
 import { clamp, getMirroredCopy } from "./poseMath.js";
 
 export const OVERLAY_SCALE_MIN = 0.6;
@@ -141,8 +142,9 @@ export function transformTargetPointsPx(
 ) {
   if (!transform || !isOverlayTransformModified({ ...transform, flipX: false })) return targetPts;
   const s = clamp(transform.scale ?? 1, OVERLAY_SCALE_MIN, OVERLAY_SCALE_MAX);
-  const ratioX = stageW > 0 ? canvasW / stageW : 1;
-  const ratioY = stageH > 0 ? canvasH / stageH : 1;
+  const vis = computeVisibleCanvasRect(canvasW, canvasH, stageW, stageH);
+  const ratioX = stageW > 0 && vis.width > 0 ? vis.width / stageW : 1;
+  const ratioY = stageH > 0 && vis.height > 0 ? vis.height / stageH : 1;
   const dx = (effectiveCameraMirror ? -transform.offsetX : transform.offsetX) * ratioX;
   const dy = transform.offsetY * ratioY;
   const cx = canvasW * 0.5;

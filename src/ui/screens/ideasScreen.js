@@ -1,4 +1,4 @@
-import { IDEA_FILTERS } from "../../core/ideaPacksData.js";
+import { IDEA_FILTERS, IDEA_PACKS } from "../../core/ideaPacksData.js";
 import {
   FEED_BATCH_SIZE,
   computeNextVisibleCount,
@@ -12,6 +12,7 @@ import {
 import { AudioFX } from "../../services/audioFx.js";
 import { Haptics } from "../../services/hapticsService.js";
 import { buildIdeasAllFlow, buildIdeasFilteredView } from "./ideasDomBuilder.js";
+import { preloadIdeaCoverImages } from "./ideasMediaHelper.js";
 import { renderIdeasSubscreenContent } from "./ideasShelfBuilder.js";
 
 /**
@@ -20,7 +21,7 @@ import { renderIdeasSubscreenContent } from "./ideasShelfBuilder.js";
  * @param {HTMLElement} root
  * @param {{
  *   onOpenPack: (packId: string) => void,
- *   onQuickAddPack: (pack: import("../../core/ideasTypes.js").IdeaPack) => void,
+ *   onQuickAddPack: (pack: import("../../core/ideasTypes.js").IdeaPack) => { ok?: boolean } | void,
  *   onShootPack: (pack: import("../../core/ideasTypes.js").IdeaPack) => void,
  *   onSuggestPack: () => void
  * }} actions
@@ -38,14 +39,10 @@ export function createIdeasScreen(root, actions) {
 
   /** @type {IntersectionObserver | null} */
   let batchObserver = null;
-  /** @type {ResizeObserver | null} */
-  let filterResizeObserver = null;
   /** @type {number | null} */
   let loadTimerId = null;
   /** @type {number | null} */
   let shelfUnmountTimerId = null;
-  /** @type {number | null} */
-  let thumbRafId = null;
   /** @type {(() => void) | null} */
   let emptyMascotCleanup = null;
 
@@ -53,6 +50,9 @@ export function createIdeasScreen(root, actions) {
   const creatorPacks = getCreatorPacks();
   const freeStartPacks = getFreeStartPacks();
   const allCollectionPacks = getAllCollectionPacks();
+  preloadIdeaCoverImages(
+    IDEA_PACKS.map((pack) => pack.coverPhotoUrl || pack.poses[0]?.photoUrl || "").filter(Boolean)
+  );
 
   const mainLayer = document.createElement("div");
   mainLayer.className = "ideas-scroll-body ideas-main-layer";
@@ -74,10 +74,6 @@ export function createIdeasScreen(root, actions) {
 
   const filterTrack = document.createElement("div");
   filterTrack.className = "ideas-filter-track";
-  const filterThumb = document.createElement("span");
-  filterThumb.className = "ideas-filter-thumb";
-  filterThumb.setAttribute("aria-hidden", "true");
-  filterTrack.appendChild(filterThumb);
 
   /** @type {Map<import("../../core/ideasTypes.js").IdeaFilter, HTMLButtonElement>} */
   const chipBtns = new Map();
@@ -126,38 +122,6 @@ export function createIdeasScreen(root, actions) {
     if (emptyMascotCleanup) {
       emptyMascotCleanup();
       emptyMascotCleanup = null;
-    }
-  }
-
-  function measureThumb() {
-    const activeChip = chipBtns.get(activeFilter);
-    if (!activeChip) return;
-    const left = activeChip.offsetLeft;
-    const width = activeChip.offsetWidth;
-    if (width > 0) {
-      filterThumb.style.width = `${width}px`;
-      filterThumb.style.transform = `translate3d(${left}px, 0, 0)`;
-      filterThumb.classList.add("is-visible");
-    } else {
-      filterThumb.classList.remove("is-visible");
-    }
-  }
-
-  function scheduleThumbMeasure() {
-    measureThumb();
-    if (!filterResizeObserver && typeof ResizeObserver !== "undefined") {
-      filterResizeObserver = new ResizeObserver(measureThumb);
-      filterResizeObserver.observe(filterTrack);
-    }
-    if (thumbRafId !== null && typeof window.cancelAnimationFrame === "function") {
-      window.cancelAnimationFrame(thumbRafId);
-      thumbRafId = null;
-    }
-    if (typeof window.requestAnimationFrame === "function") {
-      thumbRafId = window.requestAnimationFrame(() => {
-        thumbRafId = null;
-        measureThumb();
-      });
     }
   }
 
@@ -228,7 +192,6 @@ export function createIdeasScreen(root, actions) {
       btn.classList.toggle("is-active", isSelected);
       btn.setAttribute("aria-pressed", String(isSelected));
     }
-    scheduleThumbMeasure();
 
     const addedIds = getAddedIdeaPackIds(state.myPacks);
     if (activeFilter === "all") {
@@ -286,15 +249,9 @@ export function createIdeasScreen(root, actions) {
   function cleanup() {
     clearObserver();
     destroyMascot();
-    filterResizeObserver?.disconnect();
-    filterResizeObserver = null;
     if (shelfUnmountTimerId !== null) {
       window.clearTimeout(shelfUnmountTimerId);
       shelfUnmountTimerId = null;
-    }
-    if (thumbRafId !== null && typeof window.cancelAnimationFrame === "function") {
-      window.cancelAnimationFrame(thumbRafId);
-      thumbRafId = null;
     }
     activeShelf = null;
     renderedShelf = null;
