@@ -79,6 +79,7 @@ export function buildIdeaGridCard(pack, _idx, addedIds, opts) {
   if (opts.showCreatorStyle && pack.authorStyle) {
     sub.textContent = `${posesCountLabel} · ${pack.authorStyle}`;
   } else if (pack.authorHandle) {
+    sub.classList.add("has-creator-pill");
     const countSpan = document.createElement("span");
     countSpan.textContent = posesCountLabel;
     const pill = document.createElement("span");

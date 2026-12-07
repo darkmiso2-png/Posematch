@@ -149,9 +149,19 @@ describe("0.3b: Poses screen, PoseRefMedia, sheets & tabBar", () => {
     });
     const navState = createInitialState();
     navState.currentScreen = "gallery";
+    navState.activeReference = custom;
     navState.seriesIds = ["c-1"];
     tabBar.render(navState);
+    expect(tabWrap.querySelector(".tab-cam-btn")?.classList.contains("is-armed")).toBe(false);
+
+    navState.currentScreen = "hub";
+    navState.seriesMode = false;
+    tabBar.render(navState);
     expect(tabWrap.querySelector(".tab-cam-btn")?.classList.contains("is-armed")).toBe(true);
+
+    navState.seriesMode = true;
+    tabBar.render(navState);
+    expect(tabWrap.querySelector(".tab-cam-btn")?.classList.contains("is-armed")).toBe(false);
 
     /** @type {HTMLButtonElement | null} */ (root.querySelector(".series-cta-btn"))?.click();
     expect(getState().poseQueue).toHaveLength(2);

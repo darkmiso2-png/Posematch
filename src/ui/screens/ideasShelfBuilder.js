@@ -1,12 +1,27 @@
 import { getHandleInitial, getShelfMeta, pluralCollections } from "../../core/ideasScreenLogic.js";
 import { pluralPoses } from "../../core/poseCatalogLogic.js";
+import { createPoseRefMedia } from "../poseRefMedia.js";
 import { createUiIcon } from "../uiIcons.js";
 import { buildIdeaGridCard, formatPackChipLabel } from "./ideasDomBuilder.js";
 import {
   createIdeaCoverMedia,
   isIdeaImageLoaded,
-  markIdeaImageLoaded
+  markIdeaImageLoaded,
+  removeDomNode
 } from "./ideasMediaHelper.js";
+
+/**
+ * Создаёт мгновенный силуэт-фолбэк для Hero-карточки.
+ * @param {readonly import("../../core/types.js").JointPoint[] | undefined} landmarks
+ * @returns {HTMLSpanElement}
+ */
+function buildHeroFallback(landmarks) {
+  const wrap = document.createElement("span");
+  wrap.className = "idea-cover-fallback ideas-hero-fallback";
+  wrap.setAttribute("aria-hidden", "true");
+  wrap.appendChild(createPoseRefMedia({ src: "", alt: "", landmarks }));
+  return wrap;
+}
 
 /**
  * Строит Hero-карточку («Выбор недели») в верхней части режима «Все».
@@ -29,13 +44,20 @@ export function buildHeroCard(heroPack, isAdded, handlers) {
   article.setAttribute("aria-label", `Открыть подборку «${heroPack.title}»`);
 
   const openHero = () => handlers.onOpenPack(heroPack.id);
-  article.addEventListener("click", openHero);
+  article.addEventListener("click", (e) => {
+    if (/** @type {Element | null} */ (e.target)?.closest?.(".ideas-hero-cta")) return;
+    openHero();
+  });
   article.addEventListener("keydown", (e) => {
+    if (/** @type {Element | null} */ (e.target)?.closest?.(".ideas-hero-cta")) return;
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
       openHero();
     }
   });
+
+  const copy = document.createElement("div");
+  copy.className = "ideas-hero-copy";
 
   if (coverUrl) {
     const img = document.createElement("img");
@@ -45,15 +67,22 @@ export function buildHeroCard(heroPack, isAdded, handlers) {
     img.loading = "eager";
     img.decoding = "async";
     img.referrerPolicy = "no-referrer";
-    if (isIdeaImageLoaded(coverUrl) || (img.complete && img.naturalWidth > 0)) {
+    const alreadyLoaded = isIdeaImageLoaded(coverUrl) || (img.complete && img.naturalWidth > 0);
+    /** @type {HTMLSpanElement | null} */
+    let fallbackWrap = null;
+    if (alreadyLoaded) {
       markIdeaImageLoaded(coverUrl);
       img.classList.add("is-loaded");
     } else {
+      fallbackWrap = buildHeroFallback(heroPack.poses[0]?.landmarks);
+      article.appendChild(fallbackWrap);
       img.classList.add("is-loading");
       img.addEventListener("load", () => {
         markIdeaImageLoaded(coverUrl);
         img.classList.remove("is-loading");
         img.classList.add("is-loaded");
+        removeDomNode(fallbackWrap);
+        fallbackWrap = null;
       });
     }
     const scrim = document.createElement("span");
@@ -61,14 +90,15 @@ export function buildHeroCard(heroPack, isAdded, handlers) {
     scrim.setAttribute("aria-hidden", "true");
     img.addEventListener("error", () => {
       article.classList.remove("has-photo");
-      img.remove();
-      scrim.remove();
+      removeDomNode(img);
+      removeDomNode(scrim);
+      if (!fallbackWrap) {
+        fallbackWrap = buildHeroFallback(heroPack.poses[0]?.landmarks);
+        article.insertBefore(fallbackWrap, copy);
+      }
     });
     article.append(img, scrim);
   }
-
-  const copy = document.createElement("div");
-  copy.className = "ideas-hero-copy";
 
   const badge = document.createElement("span");
   badge.className = "ideas-hero-badge";

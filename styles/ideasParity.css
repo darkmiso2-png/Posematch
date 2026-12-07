@@ -1,0 +1,106 @@
+/* Ideas Screen Parity (FT-08, FT-09, FT-10, FT-11) — Coating tokens only */
+
+/* FT-08: Prevent #screen-ideas horizontal shift when clicking right filter chips */
+#screen-ideas,
+#screen-ideas .ideas-scroll-body,
+#screen-ideas .ideas-main-layer,
+#screen-ideas .ideas-subscreen {
+  overflow-x: clip;
+}
+
+/* FT-09: Hero CTA direct tap layer & crisp Lens Coating .is-added state */
+.ideas-hero-cta {
+  position: relative;
+  z-index: 4;
+}
+.ideas-hero-cta.is-added {
+  background: linear-gradient(135deg, var(--coat-ambient-1), rgba(18, 22, 32, 0.84));
+  color: #ffffff;
+  border: 1px solid var(--coat-rim-1);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 4px 16px -4px var(--coat-glow-soft);
+}
+
+/* FT-10: Instant SVG silhouette fallback underneath smooth-fading cover images */
+.idea-cover-fallback {
+  z-index: 0;
+}
+.ideas-hero-fallback {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: 18px;
+  pointer-events: none;
+}
+.ideas-hero-fallback svg {
+  height: 84%;
+  width: auto;
+  opacity: 0.9;
+}
+.ideas-hero-photo {
+  z-index: 1;
+}
+.ideas-hero-scrim {
+  z-index: 2;
+}
+.ideas-hero-copy,
+.ideas-hero.has-photo .ideas-hero-copy {
+  z-index: 3;
+}
+.ideas-shelf-stage .pose-ref-photo,
+.idea-pack-stage .pose-ref-photo {
+  z-index: 1;
+}
+.ideas-shelf-stage .pose-photo-scrim,
+.idea-pack-stage .pose-photo-scrim {
+  z-index: 2;
+}
+
+/* FT-11: Grid 2-col minmax(0, 1fr) & clean single-line ellipsis on subtitles/pills */
+.ideas-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.idea-pack-card,
+.idea-pack-meta,
+.ideas-shelf-card,
+.ideas-shelf-meta,
+.ideas-creator-byline,
+.idea-pack-sub,
+.ideas-shelf-sub {
+  min-width: 0;
+}
+.idea-pack-sub {
+  display: block;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.idea-pack-sub.has-creator-pill {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.idea-pack-sub.has-creator-pill > span:first-child {
+  flex-shrink: 0;
+}
+.idea-creator-pill {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ideas-shelf-sub {
+  display: block;
+  max-width: 100%;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

@@ -26,16 +26,19 @@
 - `styles/glass.css` — примитивы Clear Glass, Lens Coating Liquid Glass (`.opal::before`), `.btn-pearl` и фоновое свечение `.ambient-bg`.
 - `styles/controls.css` — общие контролы (жидкие тумблеры `.switch`, скользящие сегменты `.seg-track`, ползунок порога `.set-range-*` и нижний системный тост `.app-toast`).
 - `styles/tabBar.css` — стили плавающего 5-слотового концентрического таб-бара (`Позы`, `Идеи`, `Камера/Pozy`, `Галерея`, `Настройки`), скользящей капсулы и слота Пози (`.is-armed`).
+- `styles/tabBarArmed.css` — стили состояния `isPozyArmed` (`FT-07`: приподнятие `-7px`, `pozyArmedBreath`, `pozyArmedPerk`, подпись `Снять` без изменения высоты таб-бара, `prefers-reduced-motion`, 0 `#34D399`).
 - `styles/squircle.css` — стили сквиркла Pozy (`lg/sm/tab/mini`), оптических искр, дыхания во сне, волны и `prefers-reduced-motion`.
 - `styles/layout.css` — Mobile-First каркас (`.app-shell`, `.screen`, `.topbar`, `.app-notice*`, `#calib-canvas`, `.shutter-flash`, глобальный `-webkit-tap-highlight-color: transparent`, `user-select: none` с исключением для ввода/диагностики, снятие `backdrop-filter` со скроллящихся карточек/чипсов, `[hidden]`, 250 строк).
 - `styles/poses.css` — стили экрана «Позы»: шапка, фильтры, служебная строка и пустые состояния со сквирклом.
 - `styles/posesCards.css` — стили 2-колоночной сетки карточек, `PoseRefMedia` с `object-position` и вуалью, жемчужно-опалового выделения и 1-строчного подзаголовка.
+- `styles/posesParity.css` — стили Wave 1 parity экрана «Позы» (`FT-01`..`FT-06`, `FT-10`: опаловый контур `.is-active-pose`/`.card-rim-sweep`, скрытие `♡` в серии, компактная мета-строка `390px`, правый фейд фильтров, слои фолбэка полок; 0 `#34D399`).
 - `styles/posesHeartFx.css` — эталонные GPU-анимации лайка `♡` (`@keyframes favHeartPop`, опаловое кольцо `favRingBurst`, искорки `favSpark1..3`, `prefers-reduced-motion`).
 - `styles/posesSheets.css` — стили шторок «Новая поза из фото», опций `⋮` (`.is-coating` без `#34D399`) и нижней плашки сборщика серии над таб-баром.
 - `styles/poseQrSheet.css` — стили шторки «QR-поза» (белая скруглённая подложка QR, SVG-матрица и кнопка копирования ссылки).
 - `styles/ideas.css` — стили экрана «Идеи» (`#screen-ideas`, слои recessed/subscreen, фильтры со скользящим ползунком, индикатор догрузки и финал, без `#34D399`).
 - `styles/ideasHeroShelves.css` — стили Hero-карточки и горизонтальных полок «От фотографов» / «Бесплатный старт» (без `#34D399`).
 - `styles/ideasCards.css` — стили 2-колоночной сетки карточек подборок `4:3` (`--ratio-card-pack`) и аватаров авторов (без `#34D399`).
+- `styles/ideasParity.css` — стили Wave 1 parity экрана «Идеи» (`FT-08`–`FT-11`: `overflow-x: clip`, контраст Hero CTA `.is-added`, слои силуэт-фолбэка, ellipsis с `min-width: 0`; 0 `#34D399`).
 - `styles/ideasSheets.css` — стили шторок `ideaPack`/`userPack` (без `#34D399`).
 - `styles/posesMyPacks.css` — стили полки «Мои подборки» со слоёными карточками на экране «Позы» (без `#34D399`).
 - `styles/calibration.css` — стили Экрана 2 v1.2 (Lens Coating Liquid Glass): шапка, холст и базовые поверхности калибровки.
@@ -57,8 +60,8 @@
 - `src/main.js` — инициализация состояния, сервисов, роутера с паузой/запуском камеры и контроллера.
 - `src/core/types.js` — централизованные JSDoc `@typedef` контракты из `SPEC.md` (`ScreenId` включает `"ideas"`, `AppState.myPacks`).
 - `src/core/ideasTypes.js` — DOM-free JSDoc-контракты раздела «Идеи» (`IdeaFilter`, `IdeaShelfId`, `IdeaPack`, `UserPack`, `FindPoseByIdSources`).
-- `src/core/ideaPacksCatalogA.js` — DOM-free спецификации первых 6 подборок `IDEA_PACKS` (локальные фото `./assets/images/pose-*.jpg`).
-- `src/core/ideaPacksCatalogB.js` — DOM-free спецификации подборок 7–12 `IDEA_PACKS` (локальные фото `./assets/images/pose-*.jpg`).
+- `src/core/ideaPacksCatalogA.js` — DOM-free спецификации первых 6 подборок `IDEA_PACKS` (локальные фото `./assets/images/pose-*.webp`).
+- `src/core/ideaPacksCatalogB.js` — DOM-free спецификации подборок 7–12 `IDEA_PACKS` (локальные фото `./assets/images/pose-*.webp`).
 - `src/core/ideaPacksData.js` — сборка 12 подборок `IDEA_PACKS` с синхронным `poseCount`, `IDEA_FILTERS` и `DEMO_REFERENCE_POSES`.
 - `src/core/ideasScreenLogic.js` — чистая DOM-free логика экрана «Идеи» (сортировка Hero/полок/сетки, фильтрация сценариев, батч-счётчик 4, `getAddedIdeaPackIds`, плюрализация).
 - `src/core/myPacksLogic.js` — чистая DOM-free логика `pozy_my_packs_v1` (гидратация `source === "idea"`, защита от дублей, безопасный разбор JSON и валидация поз).
@@ -145,6 +148,7 @@
 - `src/ui/squircleSvg.js` — генерация SVG-сцены сквиркла Pozy (опаловая рамка, глаза и оптические искры).
 - `src/ui/squircleMascot.js` — нативный компонент сквиркла Pozy (5 выражений, моргание, микро-эмоции, сон и пробуждение).
 - `src/ui/floatingTabBar.js` — 5-слотовый плавающий таб-бар со скользящей капсулой, sparkle-иконкой «Идей», колбэком повторного тапа `onReselectTab` и кнопкой-сквирклом Pozy (Позы, Идеи, Камера, Галерея, Настройки).
+- `src/ui/floatingTabBarArmed.js` — контроллер хореографии `isPozyArmed` (`FT-07`: подпись `Снять`, 1150 мс реакция `happy` + `pulse()`, `pulseSeq` и активность Pozy) и таймеров таб-бара.
 - `src/ui/poseRefMedia.js` — живая фото-карточка `PoseRefMedia` с `object-position`, вуалью `.pose-photo-scrim` и бесшовным fallback на SVG-силуэт.
 - `src/ui/posesSheetViews.js` — тонкий фасад регистрации шторок экрана «Позы» (`registerPosesSheetViews`), делегирующий в `posesUploadSheetView.js` и `posesOptionsSheetView.js`.
 - `src/ui/posesUploadSheetView.js` — шторка загрузки фото (`uploadPhoto`) экрана «Позы», выделенная из `posesSheetViews.js` (`R2`).
@@ -178,6 +182,7 @@
 - `src/ui/screens/ideasShelfBuilder.js` — DOM-строители Hero-карточки, горизонтальных полок и подэкрана полки (`renderIdeasSubscreenContent`).
 - `src/ui/screens/ideasScreen.js` — полноценный экран «Идеи» (`#screen-ideas`): фильтры со скользящим ползунком, `IntersectionObserver` по 4, recessed-подэкран полки (`activeShelf`) и полный `cleanup()`.
 - `src/ui/screens/posesSeriesDock.js` — док сборки серии и inline-сохранения подборки в `pozy_my_packs_v1` (вынесен из `posesViewHelpers.js`, `BUG-29`).
+- `src/ui/screens/posesShelfHelpers.js` — вспомогательные строители шапки/фильтров/пустых состояний экрана «Позы» и WeakMap-мемоизация полки «Мои подборки» (`FT-02`).
 - `src/ui/screens/posesViewHelpers.js` — Экран 1: рендер карточек с `PoseRefMedia` и пустых состояний со сквирклом.
 - `src/ui/screens/calibrationScreen.js` — Экран 2 v1.2: интерактивная калибровка суставов, капсула кадрирования, лупа `112px`, Undo/Отразить/Сброс и сохранение.
 - `src/ui/screens/calibrationScreenBindings.js` — контроллер событий, кнопок, ввода и жестов Экрана 2 (вынесен из `calibrationScreen.js` в `R3`).
@@ -276,6 +281,9 @@
 - `tests/qaRegressionCameraPolish.test.js` — регрессионные тесты `E2` (Камера P2 полиш: `BUG-08`, `BUG-32`, `BUG-46`, `BUG-47`, `BUG-53`, `BUG-54`).
 - `tests/qaRegressionSettingsThemes.test.js` — регрессионные тесты `E5 + E4` (Настройки, темы `opal`, объёмные 2-слойные линзы, EN-голос, экспорт/импорт `.json`, пасхалка «Диагностики», щит без `#34D399`: `BUG-15`, `BUG-64`, `BUG-39`, `BUG-67`, `BUG-38`, `BUG-33`).
 - `tests/qaRegressionGallery.test.js` — регрессионные тесты `E6` (Галерея: тост `320px`, префикс `pozy-`, формат/камера в метаданных, сплит 50/50, отступ `.gal-strip`, X-Ray сканер и кнопка «Скелет»: `BUG-51`, `BUG-57`, `BUG-43`, `BUG-52`).
+- `tests/ftPosesParity.test.js` — тесты Wave 1 (`FT-01`–`FT-06`, `FT-10` полка «Мои подборки»): опаловое выделение и `.card-rim-sweep`, стабильность DOM/img подборок, скрытие `♡` и дубля `Отмена` в серии, `.sheet-handle` в `userPack`.
+- `tests/ftIdeasParity.test.js` — тесты Wave 1 (`FT-08`–`FT-11`): `overflow-x: clip` и ручной скролл трека фильтров без сдвига `#screen-ideas`, Hero CTA `.is-added`, силуэт-фолбэк и 24 `.webp` обложки, ellipsis с `min-width: 0`.
+- `tests/ftTabBarArmed.test.js` — тесты Wave 1 (`FT-07`): хореография `isPozyArmed`, подпись `Снять` (`position: absolute`), эмоция `happy` с 2 искрами, волна `.pozy-squircle-wave`, 1150 мс таймер без утечек и `prefers-reduced-motion`.
 
 ## Ключевые архитектурные решения (ADR)
 

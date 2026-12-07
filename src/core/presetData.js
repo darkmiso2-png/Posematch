@@ -12,7 +12,7 @@ export const PRESET_DEFINITIONS = [
     framingLabel: FRAMING_LABELS.full,
     favorite: true,
     bg: "radial-gradient(circle at 72% 20%, rgba(199,210,254,0.22), transparent 45%), radial-gradient(circle at 22% 78%, rgba(153,246,228,0.16), transparent 52%), linear-gradient(160deg,#202633,#10131A)",
-    photoUrl: "./assets/images/pose-stand-straight.jpg",
+    photoUrl: "./assets/images/pose-stand-straight.webp",
     accent: "#99f6e4",
     landmarks: buildFullPose({
       0: [0.5, 0.125, 1],
@@ -39,7 +39,7 @@ export const PRESET_DEFINITIONS = [
     framingLabel: FRAMING_LABELS.full,
     favorite: true,
     bg: "radial-gradient(circle at 26% 22%, rgba(199,210,254,0.24), transparent 46%), radial-gradient(circle at 78% 74%, rgba(253,230,138,0.11), transparent 50%), linear-gradient(164deg,#222735,#11141B)",
-    photoUrl: "./assets/images/pose-half-turn.jpg",
+    photoUrl: "./assets/images/pose-half-turn.webp",
     accent: "#c7d2fe",
     landmarks: buildFullPose({
       0: [0.5, 0.14, 1],
@@ -66,7 +66,7 @@ export const PRESET_DEFINITIONS = [
     framingLabel: FRAMING_LABELS.full,
     favorite: true,
     bg: "radial-gradient(circle at 74% 22%, rgba(153,246,228,0.20), transparent 44%), radial-gradient(circle at 22% 76%, rgba(199,210,254,0.20), transparent 50%), linear-gradient(156deg,#1F2634,#10131A)",
-    photoUrl: "./assets/images/pose-wall-lean.jpg",
+    photoUrl: "./assets/images/pose-wall-lean.webp",
     accent: "#99f6e4",
     landmarks: buildFullPose({
       0: [0.52, 0.14, 1],
@@ -93,7 +93,7 @@ export const PRESET_DEFINITIONS = [
     framingLabel: FRAMING_LABELS.waist,
     favorite: false,
     bg: "radial-gradient(circle at 30% 24%, rgba(153,246,228,0.20), transparent 46%), radial-gradient(circle at 74% 80%, rgba(199,210,254,0.18), transparent 50%), linear-gradient(158deg,#1E2632,#101319)",
-    photoUrl: "./assets/images/pose-chair-sit.jpg",
+    photoUrl: "./assets/images/pose-chair-sit.webp",
     accent: "#fde68a",
     landmarks: buildFullPose({
       0: [0.49, 0.17, 1],
@@ -120,7 +120,7 @@ export const PRESET_DEFINITIONS = [
     framingLabel: FRAMING_LABELS.full,
     favorite: false,
     bg: "radial-gradient(circle at 28% 20%, rgba(199,210,254,0.22), transparent 46%), radial-gradient(circle at 76% 74%, rgba(153,246,228,0.18), transparent 52%), linear-gradient(160deg,#232836,#11141B)",
-    photoUrl: "./assets/images/pose-in-motion.jpg",
+    photoUrl: "./assets/images/pose-in-motion.webp",
     accent: "#c7d2fe",
     landmarks: buildFullPose({
       0: [0.49, 0.13, 1],
@@ -147,7 +147,7 @@ export const PRESET_DEFINITIONS = [
     framingLabel: FRAMING_LABELS.closeup,
     favorite: false,
     bg: "radial-gradient(circle at 70% 24%, rgba(199,210,254,0.24), transparent 46%), radial-gradient(circle at 24% 80%, rgba(153,246,228,0.18), transparent 50%), linear-gradient(155deg,#232938,#11141B)",
-    photoUrl: "./assets/images/pose-closeup-portrait.jpg",
+    photoUrl: "./assets/images/pose-closeup-portrait.webp",
     accent: "#fda4af",
     landmarks: buildFullPose({
       0: [0.5, 0.24, 1],

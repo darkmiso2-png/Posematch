@@ -101,9 +101,9 @@ describe("E3 QA Regressions: Poses P1/P2 (BUG-10, 19, 21, 22, 26, 27, 28, 30)", 
     );
 
     const chair = getState().presets.find((p) => p.id === "chair-sit");
-    expect(chair?.photoUrl).toBe("./assets/images/pose-chair-sit.jpg");
-    expect(PRECACHE_URLS).toContain("./assets/images/pose-chair-sit.jpg");
-    expect(existsSync(resolve(ROOT, "assets/images/pose-chair-sit.jpg"))).toBe(true);
+    expect(chair?.photoUrl).toBe("./assets/images/pose-chair-sit.webp");
+    expect(PRECACHE_URLS).toContain("./assets/images/pose-chair-sit.webp");
+    expect(existsSync(resolve(ROOT, "assets/images/pose-chair-sit.webp"))).toBe(true);
 
     addIdeaPack(IDEA_PACKS[0]);
     const customPack = createCustomUserPack("Из своей", [makeCustomPose("cp-1", "Моя поза 1")]);
@@ -117,7 +117,7 @@ describe("E3 QA Regressions: Poses P1/P2 (BUG-10, 19, 21, 22, 26, 27, 28, 30)", 
     screen.render(getState());
 
     expect(preloadedSrcs.length).toBeGreaterThan(0);
-    expect(preloadedSrcs).toContain("./assets/images/pose-chair-sit.jpg");
+    expect(preloadedSrcs).toContain("./assets/images/pose-chair-sit.webp");
     expect(preloadedSrcs).toContain(IDEA_PACKS[0].coverPhotoUrl);
 
     const chairCard = root.querySelector('.pose-card[data-pose-id="chair-sit"]');

@@ -245,7 +245,7 @@ describe("QA Wave 2 — Экран «Идеи» (BUG-59, BUG-12, BUG-60, BUG-61,
   it("BUG-42: Hero «Кино 90-х · Улица» использует чёткое широкоформатное фото высокого разрешения без размытия", () => {
     const hero = getHeroPack();
     expect(hero.id).toBe("pack-cinema-90s");
-    expect(hero.coverPhotoUrl).toBe("./assets/images/pose-idea-cinema-90s.jpg");
+    expect(hero.coverPhotoUrl).toBe("./assets/images/pose-idea-cinema-90s.webp");
     expect(hero.coverPhotoUrl).toBe(hero.poses[0]?.photoUrl);
     expect(existsSync(resolve(ROOT, String(hero.coverPhotoUrl).replace(/^\.\//, "")))).toBe(true);
 
@@ -263,7 +263,7 @@ describe("QA Wave 2 — Экран «Идеи» (BUG-59, BUG-12, BUG-60, BUG-61,
     const heroImg = /** @type {HTMLImageElement | null} */ (
       root.querySelector(".ideas-hero-photo")
     );
-    expect(heroImg?.src).toContain("pose-idea-cinema-90s.jpg");
+    expect(heroImg?.src).toContain("pose-idea-cinema-90s.webp");
     expect(heroImg?.loading).toBe("eager");
     screen.cleanup();
   });

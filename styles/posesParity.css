@@ -1,0 +1,145 @@
+/* Poses Screen Parity (FT-01, FT-03, FT-04, FT-06, FT-10) — Coating tokens only, no blur on cards */
+
+/* FT-01: Opal hover, 1px optical rim sweep & pearl-opal active/series selection */
+.pose-card:hover.opal::before {
+  opacity: 0.72;
+}
+
+.card-rim-sweep {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: linear-gradient(
+    calc(var(--opal-angle) + 32deg),
+    transparent 6%,
+    rgba(255, 255, 255, 0.96) 36%,
+    var(--coat-c1) 52%,
+    var(--coat-c2) 66%,
+    transparent 92%
+  );
+  background-size: 220% 220%;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+  animation: cardRimSweep 360ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes cardRimSweep {
+  0% {
+    opacity: 0;
+    background-position: 0% 0%;
+  }
+  26% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+    background-position: 100% 100%;
+  }
+}
+
+.pose-card.is-series-selected,
+.pose-card.is-active-pose {
+  border-color: rgba(255, 255, 255, 0.38);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    0 0 0 1px var(--coat-pearl-ring),
+    0 12px 28px var(--coat-glow-soft);
+}
+
+.pose-card.is-series-selected.opal::before,
+.pose-card.is-active-pose.opal::before {
+  padding: 1.25px;
+  opacity: 1;
+}
+
+.pose-card.is-active-pose .pose-stage::after,
+.pose-card.is-series-selected .pose-stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    circle at 50% 52%,
+    var(--coat-glow-soft) 0%,
+    var(--coat-glow-sec) 36%,
+    transparent 70%
+  );
+  pointer-events: none;
+  z-index: 1;
+}
+
+.pose-card.is-active-pose .pose-stage-btn > svg,
+.pose-card.is-series-selected .pose-stage-btn > svg {
+  position: relative;
+  z-index: 2;
+  filter: drop-shadow(0 0 10px var(--coat-glow-soft));
+}
+
+.pose-card.is-active-pose .pose-stage.has-photo::after,
+.pose-card.is-series-selected .pose-stage.has-photo::after {
+  background: linear-gradient(180deg, transparent 48%, var(--coat-ambient-1) 100%);
+  box-shadow: inset 0 0 0 1.5px var(--coat-rim-1);
+  z-index: 2;
+}
+
+.pose-active-badge {
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 4px 12px var(--coat-glow-soft);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-rim-sweep {
+    animation: none;
+  }
+}
+
+/* FT-03: Hide card favorite dot while in series mode */
+.poses-scroll-body.is-series-mode .fav-dot-anchor {
+  display: none;
+}
+
+/* FT-04: Compact card meta at 390px so "Полный рост · Своя" fits cleanly */
+.pose-meta {
+  gap: 2px;
+  padding: 9px 6px 10px 10px;
+}
+
+.pose-sub {
+  font-size: 10.5px;
+  letter-spacing: -0.015em;
+}
+
+.pose-more-btn {
+  width: 24px;
+  height: 28px;
+  margin-right: -2px;
+}
+
+/* FT-06: Right fade mask on Poses filter row */
+#screen-hub .filter-row {
+  -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 34px), transparent 100%);
+  mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 34px), transparent 100%);
+}
+
+/* FT-10: Layering for My Packs shelf silhouette fallback */
+.my-pack-stage .pose-cover-fallback {
+  z-index: 0;
+}
+
+.my-pack-stage .pose-ref-photo {
+  position: relative;
+  z-index: 1;
+}
+
+.my-pack-stage .pose-photo-scrim {
+  z-index: 2;
+}
