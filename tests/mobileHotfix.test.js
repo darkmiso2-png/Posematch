@@ -61,7 +61,7 @@ describe("BUG-M2 cameraService sensor release and facingMode fallback", () => {
     expect(inferFacingModeFromDevice("abc-123", "USB Webcam")).toBeNull();
   });
 
-  it("stops previous stream tracks, clears srcObject, removes ended listener and waits ~150ms", async () => {
+  it("stops previous stream tracks, clears srcObject, removes ended listener and waits ~250ms", async () => {
     const first = createFakeStream({ deviceId: "front-1", facingMode: "user" });
     const second = createFakeStream({
       deviceId: "back-1",
@@ -85,7 +85,7 @@ describe("BUG-M2 cameraService sensor release and facingMode fallback", () => {
     const onTrackEnded = vi.fn();
 
     const p1 = startCameraStream(video, "front-1", onTrackEnded);
-    await vi.advanceTimersByTimeAsync(150);
+    await vi.advanceTimersByTimeAsync(250);
     const r1 = await p1;
     expect(r1.ok).toBe(true);
     expect(video.srcObject).toBe(first.stream);
@@ -97,7 +97,7 @@ describe("BUG-M2 cameraService sensor release and facingMode fallback", () => {
     expect(video.srcObject).toBeNull();
     expect(getUserMedia).toHaveBeenCalledTimes(1);
 
-    await vi.advanceTimersByTimeAsync(150);
+    await vi.advanceTimersByTimeAsync(250);
     const r2 = await p2;
     expect(r2.ok).toBe(true);
     expect(getUserMedia).toHaveBeenCalledTimes(2);
@@ -121,6 +121,7 @@ describe("BUG-M2 cameraService sensor release and facingMode fallback", () => {
     const getUserMedia = vi
       .fn()
       .mockRejectedValueOnce(notReadableErr)
+      .mockRejectedValueOnce(notReadableErr)
       .mockResolvedValueOnce(rearStream.stream)
       .mockRejectedValueOnce(overconstrainedErr)
       .mockResolvedValueOnce(rearStream.stream);
@@ -138,10 +139,10 @@ describe("BUG-M2 cameraService sensor release and facingMode fallback", () => {
 
     const video = createFakeVideo();
     const p1 = startCameraStream(video, "id-rear");
-    await vi.advanceTimersByTimeAsync(150);
+    await vi.advanceTimersByTimeAsync(500);
     const r1 = await p1;
     expect(r1.ok).toBe(true);
-    expect(getUserMedia.mock.calls[1][0]).toEqual({
+    expect(getUserMedia.mock.calls[2][0]).toEqual({
       audio: false,
       video: {
         width: { ideal: 1280 },
@@ -151,16 +152,16 @@ describe("BUG-M2 cameraService sensor release and facingMode fallback", () => {
     });
 
     const p2 = startCameraStream(video, "id-front");
-    await vi.advanceTimersByTimeAsync(150);
+    await vi.advanceTimersByTimeAsync(250);
     const r2 = await p2;
     expect(r2.ok).toBe(true);
-    expect(getUserMedia.mock.calls[3][0]).toEqual({
+    expect(getUserMedia.mock.calls[4][0]).toEqual({
       audio: false,
       video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: { ideal: "user" } }
     });
   });
 
-  it("aborts stale request during 150ms sensor release pause", async () => {
+  it("aborts stale request during 250ms sensor release pause", async () => {
     const stream = createFakeStream();
     const getUserMedia = vi.fn().mockResolvedValue(stream.stream);
     vi.stubGlobal("window", { isSecureContext: true });
@@ -171,7 +172,7 @@ describe("BUG-M2 cameraService sensor release and facingMode fallback", () => {
     const video = createFakeVideo();
     const pending = startCameraStream(video, "front-1");
     stopCameraStream(video);
-    await vi.advanceTimersByTimeAsync(150);
+    await vi.advanceTimersByTimeAsync(250);
     const res = await pending;
     expect(res.ok).toBe(false);
     expect(res.aborted).toBe(true);

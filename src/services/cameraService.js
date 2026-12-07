@@ -1,5 +1,17 @@
-import { classifyCameraError, inferFacingModeFromDevice } from "../core/cameraHudLogic.js";
-import { CAMERA_RELEASE_DELAY_MS } from "../core/constants.js";
+import {
+  CAMERA_HAL_RELEASE_DELAY_MS,
+  CAMERA_START_TIMEOUT_MS,
+  createTimedCameraRequester,
+  isConstraintError,
+  isRetryableCameraError,
+  isTimeoutError,
+  requestFrontCameraCascade,
+  resolveDeviceFallbackConstraints,
+  resolveRemainingTimeoutMs,
+  waitCameraDelay,
+  withCameraTimeout
+} from "../core/cameraConstraintsLogic.js";
+import { classifyCameraError } from "../core/cameraHudLogic.js";
 import { turnOffTorchSafe } from "./cameraFlashService.js";
 import { requestVideoStreamWithHdFallback } from "./cameraHardwareService.js";
 
@@ -11,29 +23,35 @@ let streamRequestId = 0;
 /** @type {Map<string, string>} */
 const deviceLabels = new Map();
 
-/**
- * Остановка всех треков переданного MediaStream.
- * @param {MediaStream | null | undefined} stream
- * @returns {void}
- */
+/** @param {MediaStream | null | undefined} stream */
 export function stopStreamTracks(stream) {
-  if (!stream) return;
-  stream.getTracks().forEach((t) => t.stop());
+  stream?.getTracks().forEach((t) => t.stop());
 }
 
-/**
- * Асинхронная пауза.
- * @param {number} ms
- * @returns {Promise<void>}
- */
-function delay(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+/** @param {HTMLVideoElement | null | undefined} videoEl */
+function safeResetVideoElement(videoEl) {
+  if (!videoEl) return;
+  if (typeof videoEl.pause === "function") videoEl.pause();
+  videoEl.srcObject = null;
+  if (typeof videoEl.load === "function") {
+    try {
+      videoEl.load();
+    } catch {
+      // Безопасный no-op в средах без реализации HTMLMediaElement.load
+    }
+  }
 }
 
-/**
- * Получение списка доступных видеокамер.
- * @returns {Promise<MediaDeviceInfo[]>}
- */
+/** @param {HTMLVideoElement} videoEl @param {MediaStream} stream */
+function cleanupAttachedStream(videoEl, stream) {
+  activeTrackCleanup?.();
+  activeTrackCleanup = null;
+  stopStreamTracks(stream);
+  if (activeStream === stream) activeStream = null;
+  safeResetVideoElement(videoEl);
+}
+
+/** @returns {Promise<MediaDeviceInfo[]>} */
 export async function listVideoDevices() {
   if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return [];
   const devices = await navigator.mediaDevices.enumerateDevices();
@@ -44,37 +62,17 @@ export async function listVideoDevices() {
   return videos;
 }
 
-/**
- * @param {string} deviceId
- * @returns {Promise<string>}
- */
-async function resolveDeviceLabel(deviceId) {
-  if (!deviceId) return "";
-  const cached = deviceLabels.get(deviceId);
-  if (cached) return cached;
-  const videos = await listVideoDevices().catch(() => /** @type {MediaDeviceInfo[]} */ ([]));
-  return videos.find((d) => d.deviceId === deviceId)?.label || "";
-}
-
-/**
- * Возвращает активный видеотрек текущего потока (для аппаратного torch).
- * @returns {MediaStreamTrack | null}
- */
-export function getActiveVideoTrack() {
-  return activeStream?.getVideoTracks?.()[0] || null;
-}
+/** @returns {MediaStreamTrack | null} */
+export const getActiveVideoTrack = () => activeStream?.getVideoTracks?.()[0] || null;
 
 /**
  * Остановка текущего видеопотока с инвалидацией незавершенных асинхронных запусков.
  * @param {HTMLVideoElement | null} [videoEl]
- * @returns {void}
  */
 export function stopCameraStream(videoEl = null) {
   streamRequestId += 1;
-  if (activeTrackCleanup) {
-    activeTrackCleanup();
-    activeTrackCleanup = null;
-  }
+  activeTrackCleanup?.();
+  activeTrackCleanup = null;
   const prevStream = activeStream;
   void turnOffTorchSafe(prevStream?.getVideoTracks?.()[0]);
   stopStreamTracks(prevStream);
@@ -89,43 +87,82 @@ export function stopCameraStream(videoEl = null) {
     ) {
       stopStreamTracks(/** @type {MediaStream} */ (attached));
     }
-    videoEl.pause();
-    videoEl.srcObject = null;
+    safeResetVideoElement(videoEl);
   }
 }
 
 /**
- * @typedef {Object} StartCameraResult
- * @property {boolean} ok
- * @property {boolean} [aborted]
- * @property {string} deviceId
- * @property {string} facingMode
- * @property {string} deviceLabel
- * @property {string | null} error
- * @property {import("../core/cameraHudLogic.js").CameraErrorInfo | null} [errorInfo]
+ * @param {HTMLVideoElement} videoEl
+ * @param {MediaStream} stream
+ * @param {number} timeoutMs
+ * @returns {Promise<void>}
  */
-
-/** @returns {StartCameraResult} */
-function createAbortedResult() {
-  return {
-    ok: false,
-    aborted: true,
-    deviceId: "",
-    facingMode: "",
-    deviceLabel: "",
-    error: null,
-    errorInfo: null
+function attachAndPlayVideo(videoEl, stream, timeoutMs) {
+  videoEl.srcObject = stream;
+  let cleanup = () => {};
+  const waitMetadata = () => {
+    if (
+      typeof videoEl.readyState !== "number" ||
+      videoEl.readyState >= 1 ||
+      typeof videoEl.addEventListener !== "function"
+    ) {
+      return Promise.resolve();
+    }
+    return new Promise((/** @type {(value?: void) => void} */ resolve, reject) => {
+      const onReady = () => (cleanup(), resolve());
+      const onErr = () => (cleanup(), reject(new Error("Video metadata error")));
+      cleanup = () => {
+        videoEl.removeEventListener?.("loadedmetadata", onReady);
+        videoEl.removeEventListener?.("error", onErr);
+      };
+      videoEl.addEventListener("loadedmetadata", onReady, { once: true });
+      videoEl.addEventListener("error", onErr, { once: true });
+      if (videoEl.readyState >= 1) onReady();
+    });
   };
+  const playPromise =
+    typeof videoEl.play === "function" ? Promise.resolve(videoEl.play()) : Promise.resolve();
+  return withCameraTimeout(Promise.all([waitMetadata(), playPromise]), timeoutMs, "video_ready")
+    .then(() => undefined)
+    .finally(() => cleanup());
 }
 
+/** @returns {import("../core/cameraConstraintsLogic.js").StartCameraResult} */
+const createAbortedResult = () => ({
+  ok: false,
+  aborted: true,
+  deviceId: "",
+  facingMode: "",
+  deviceLabel: "",
+  error: null,
+  errorInfo: null
+});
+
 /**
- * Запуск камеры с освобождением предыдущего потока, паузой сенсора, HD-constraints и fallback.
+ * @param {import("../core/cameraHudLogic.js").CameraErrorInfo} info
+ * @param {boolean} [timedOut]
+ * @param {unknown} [rawError]
+ * @returns {import("../core/cameraConstraintsLogic.js").StartCameraResult}
+ */
+const createFailedResult = (info, timedOut = false, rawError = undefined) => ({
+  ok: false,
+  timedOut,
+  rawError,
+  deviceId: "",
+  facingMode: "",
+  deviceLabel: "",
+  error: info.message,
+  errorInfo: info
+});
+
+/**
+ * Запуск камеры с освобождением HAL, таймаутом 6000ms и каскадом для передней камеры.
  * @param {HTMLVideoElement} videoEl
  * @param {string} [deviceId]
  * @param {() => void} [onTrackEnded]
  * @param {"user" | "environment" | ""} [preferredFacingMode]
  * @param {{ hdQuality?: boolean }} [options]
- * @returns {Promise<StartCameraResult>}
+ * @returns {Promise<import("../core/cameraConstraintsLogic.js").StartCameraResult>}
  */
 export async function startCameraStream(
   videoEl,
@@ -136,75 +173,65 @@ export async function startCameraStream(
 ) {
   stopCameraStream(videoEl);
   const reqId = ++streamRequestId;
+  const isAborted = () => reqId !== streamRequestId;
   const targetFacing = preferredFacingMode || (deviceId ? "" : "user");
-
   const isSecure = typeof window === "undefined" ? true : window.isSecureContext !== false;
   const hasMediaDevices = Boolean(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
   if (!isSecure || !hasMediaDevices) {
-    const info = classifyCameraError(null, hasMediaDevices, isSecure);
-    return {
-      ok: false,
-      deviceId: "",
-      facingMode: "",
-      deviceLabel: "",
-      error: info.message,
-      errorInfo: info
-    };
+    return createFailedResult(classifyCameraError(null, hasMediaDevices, isSecure));
   }
 
-  await delay(CAMERA_RELEASE_DELAY_MS);
-  if (reqId !== streamRequestId) return createAbortedResult();
+  await waitCameraDelay(CAMERA_HAL_RELEASE_DELAY_MS);
+  if (isAborted()) return createAbortedResult();
 
-  /** @param {MediaTrackConstraints} videoConstraints */
-  async function requestStream(videoConstraints) {
-    return navigator.mediaDevices.getUserMedia({ audio: false, video: videoConstraints });
-  }
+  const deadline = Date.now() + CAMERA_START_TIMEOUT_MS;
+  const requestWithRetry = createTimedCameraRequester(
+    (c) => navigator.mediaDevices.getUserMedia({ audio: false, video: c }),
+    deadline,
+    isAborted,
+    stopStreamTracks
+  );
 
-  try {
-    /** @type {MediaStream} */
-    let stream;
+  /** @returns {Promise<MediaStream>} */
+  async function requestDeviceOrRearStream() {
     try {
-      stream = await requestVideoStreamWithHdFallback(requestStream, {
+      return await requestVideoStreamWithHdFallback(requestWithRetry, {
         deviceId,
         preferredFacingMode: targetFacing,
         hdQuality: Boolean(options?.hdQuality)
       });
     } catch (firstErr) {
-      if (reqId !== streamRequestId) return createAbortedResult();
-      const firstName = /** @type {{ name?: string }} */ (firstErr)?.name || "";
-      const isConstraintErr =
-        firstName === "OverconstrainedError" ||
-        firstName === "NotFoundError" ||
-        firstName === "ConstraintNotSatisfiedError";
-      const isReadableErr = firstName === "NotReadableError";
-
-      if (deviceId && (isReadableErr || isConstraintErr)) {
-        const label = await resolveDeviceLabel(deviceId);
-        if (reqId !== streamRequestId) return createAbortedResult();
-        const inferredFacing = inferFacingModeFromDevice(deviceId, label) || targetFacing || null;
-        if (inferredFacing) {
-          stream = await requestStream({
-            width: { ideal: 1280 },
-            height: { ideal: 720 },
-            facingMode: { ideal: inferredFacing }
-          });
-        } else if (isConstraintErr) {
-          stream = await requestStream({
-            width: { ideal: 1280 },
-            height: { ideal: 720 },
-            facingMode: "user"
-          });
-        } else {
-          throw firstErr;
-        }
-      } else if (!deviceId && targetFacing && isConstraintErr) {
-        stream = await requestStream({ width: { ideal: 1280 }, height: { ideal: 720 } });
-      } else {
-        throw firstErr;
+      if (isAborted()) throw firstErr;
+      let label = deviceId ? deviceLabels.get(deviceId) || "" : "";
+      if (deviceId && !label) {
+        const videos = await listVideoDevices().catch(() => /** @type {MediaDeviceInfo[]} */ ([]));
+        label = videos.find((d) => d.deviceId === deviceId)?.label || "";
       }
+      if (isAborted()) throw firstErr;
+      const fallback = resolveDeviceFallbackConstraints(
+        deviceId,
+        label,
+        targetFacing,
+        isConstraintError(firstErr),
+        isRetryableCameraError(firstErr)
+      );
+      if (fallback) return requestWithRetry(fallback);
+      throw firstErr;
     }
+  }
 
-    if (reqId !== streamRequestId) {
+  try {
+    const stream =
+      targetFacing === "user"
+        ? await requestFrontCameraCascade(
+            requestWithRetry,
+            listVideoDevices,
+            stopStreamTracks,
+            deviceId,
+            isAborted
+          )
+        : await requestDeviceOrRearStream();
+    if (isAborted()) {
       stopStreamTracks(stream);
       return createAbortedResult();
     }
@@ -220,7 +247,7 @@ export async function startCameraStream(
 
     if (track && onTrackEnded) {
       const handleEnded = () => {
-        if (reqId !== streamRequestId || activeStream !== stream) return;
+        if (isAborted() || activeStream !== stream) return;
         activeTrackCleanup = null;
         activeStream = null;
         onTrackEnded();
@@ -232,37 +259,30 @@ export async function startCameraStream(
       };
     }
 
-    videoEl.srcObject = stream;
-    await videoEl.play();
-    if (reqId !== streamRequestId) {
-      if (activeTrackCleanup) {
-        activeTrackCleanup();
-        activeTrackCleanup = null;
-      }
-      stopStreamTracks(stream);
-      if (activeStream === stream) activeStream = null;
-      videoEl.srcObject = null;
+    const videoTimeout = resolveRemainingTimeoutMs(
+      deadline,
+      Date.now(),
+      CAMERA_START_TIMEOUT_MS,
+      "video_ready"
+    );
+    try {
+      await attachAndPlayVideo(videoEl, stream, videoTimeout);
+    } catch (videoErr) {
+      cleanupAttachedStream(videoEl, stream);
+      throw videoErr;
+    }
+    if (isAborted()) {
+      cleanupAttachedStream(videoEl, stream);
       return createAbortedResult();
     }
-    return {
-      ok: true,
-      deviceId: actualId,
-      facingMode,
-      deviceLabel,
-      error: null,
-      errorInfo: null
-    };
+    return { ok: true, deviceId: actualId, facingMode, deviceLabel, error: null, errorInfo: null };
   } catch (err) {
-    if (reqId !== streamRequestId) return createAbortedResult();
-    const info = classifyCameraError(err, hasMediaDevices, isSecure);
-    return {
-      ok: false,
-      deviceId: "",
-      facingMode: "",
-      deviceLabel: "",
-      error: info.message,
-      errorInfo: info
-    };
+    if (isAborted()) return createAbortedResult();
+    return createFailedResult(
+      classifyCameraError(err, hasMediaDevices, isSecure),
+      isTimeoutError(err),
+      err
+    );
   }
 }
 
@@ -283,13 +303,11 @@ export function captureVideoFrame(
   const vw = videoEl.videoWidth;
   const vh = videoEl.videoHeight;
   if (!vw || !vh) return null;
-
   const off = document.createElement("canvas");
   off.width = vw;
   off.height = vh;
   const ctx = off.getContext("2d");
   if (!ctx) return null;
-
   if (mirrored) {
     ctx.translate(vw, 0);
     ctx.scale(-1, 1);
@@ -311,15 +329,12 @@ export function loadImageFile(fileOrBlob) {
       URL.revokeObjectURL(url);
       const iw = img.naturalWidth || img.width || 480;
       const ih = img.naturalHeight || img.height || 640;
-      const maxDim = 960;
-      const scale = Math.min(1, maxDim / Math.max(iw, ih));
+      const scale = Math.min(1, 960 / Math.max(iw, ih));
       const c = document.createElement("canvas");
       c.width = Math.round(iw * scale);
       c.height = Math.round(ih * scale);
-      const ctx = c.getContext("2d");
-      if (ctx) ctx.drawImage(img, 0, 0, c.width, c.height);
-      const dataUrl = c.toDataURL("image/jpeg", 0.86);
-      resolve({ img, dataUrl, aspect: iw / ih });
+      c.getContext("2d")?.drawImage(img, 0, 0, c.width, c.height);
+      resolve({ img, dataUrl: c.toDataURL("image/jpeg", 0.86), aspect: iw / ih });
     };
     img.onerror = () => {
       URL.revokeObjectURL(url);

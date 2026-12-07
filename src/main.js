@@ -161,6 +161,7 @@ if (bottomSheet) {
 camController = createCameraController(cameraView, {
   onShotSaved: (info) => toast?.showCaptureToast(info),
   onCancelToasts: () => toast?.dismiss(),
+  onToast: (text, opts) => toast?.show(text, opts),
   mistLoader
 });
 const posesView = createPosesScreen(screens.hub, {

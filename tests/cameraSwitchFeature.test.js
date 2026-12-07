@@ -140,7 +140,7 @@ describe("cameraService preferredFacingMode fallback", () => {
       })
     );
     const p = startCameraStream(video, "opaque-id-2", undefined, "environment");
-    await vi.advanceTimersByTimeAsync(150);
+    await vi.advanceTimersByTimeAsync(250);
     const res = await p;
 
     expect(res.ok).toBe(true);
@@ -284,6 +284,14 @@ describe("cameraController switchCamera, double-click lock, sync and error clean
           message: "Камера занята",
           canRetry: true
         }
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        deviceId: "front-id",
+        facingMode: "user",
+        deviceLabel: "Передняя",
+        error: null,
+        errorInfo: null
       })
       .mockImplementationOnce(
         () =>

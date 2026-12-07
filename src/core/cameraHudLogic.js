@@ -111,6 +111,15 @@ export function classifyCameraError(err, hasMediaDevices = true, isSecureContext
     };
   }
 
+  if (name === "CameraStartTimeoutError") {
+    return {
+      code: "busy",
+      title: "Камера не отвечает",
+      message: "Камера не успела запуститься. Попробуйте ещё раз.",
+      canRetry: true
+    };
+  }
+
   if (name === "NotReadableError" || name === "TrackStartError" || name === "AbortError") {
     return {
       code: "busy",
@@ -207,10 +216,7 @@ export function computeThresholdTickCoords(threshold) {
   };
 }
 
-/**
- * Начальное состояние стейт-машины обратного отсчета 3-2-1.
- * @returns {CountdownState}
- */
+/** @returns {CountdownState} */
 export function createIdleCountdown() {
   return { status: "idle", remainingMs: 0, displaySec: 0, durationMs: 0 };
 }
@@ -223,12 +229,7 @@ export function createIdleCountdown() {
 export function startCountdown(seconds = POSE_RECORD_SECONDS) {
   const safeSec = Math.max(1, Math.round(seconds));
   const durationMs = safeSec * 1000;
-  return {
-    status: "running",
-    remainingMs: durationMs,
-    displaySec: safeSec,
-    durationMs
-  };
+  return { status: "running", remainingMs: durationMs, displaySec: safeSec, durationMs };
 }
 
 /**
@@ -238,20 +239,13 @@ export function startCountdown(seconds = POSE_RECORD_SECONDS) {
  * @returns {{ state: CountdownState, tickChanged: boolean, finished: boolean }}
  */
 export function stepCountdown(state, dtMs) {
-  if (state.status !== "running") {
-    return { state, tickChanged: false, finished: false };
-  }
+  if (state.status !== "running") return { state, tickChanged: false, finished: false };
 
   const dt = Math.max(0, dtMs);
   const nextRemaining = state.remainingMs - dt;
   if (nextRemaining <= 0) {
     return {
-      state: {
-        status: "completed",
-        remainingMs: 0,
-        displaySec: 0,
-        durationMs: state.durationMs
-      },
+      state: { status: "completed", remainingMs: 0, displaySec: 0, durationMs: state.durationMs },
       tickChanged: false,
       finished: true
     };

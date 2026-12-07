@@ -28,8 +28,8 @@ export const MIST_EYE_CHOREOGRAPHY = Object.freeze([
 /** @type {Readonly<Record<string, string>>} */
 export const MIST_COPY = Object.freeze({
   cameraConnect: "Настраиваю камеру...",
-  cameraSwitchFront: "Переключаю на переднюю...",
-  cameraSwitchRear: "Переключаю на заднюю...",
+  cameraSwitchFront: "Передняя камера...",
+  cameraSwitchRear: "Задняя камера...",
   cameraSwitchGeneric: "Переключаю камеру...",
   cameraReady: "Готово · Можно снимать",
   photoAnalyze: "Ищу линии позы...",

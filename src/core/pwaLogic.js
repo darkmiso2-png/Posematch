@@ -88,6 +88,7 @@ export const PRECACHE_URLS = [
   "./src/core/anatomyValidator.js",
   "./src/core/blinkBlurGateLogic.js",
   "./src/core/bodyRatioRetargeting.js",
+  "./src/core/cameraConstraintsLogic.js",
   "./src/core/cameraFramePipeline.js",
   "./src/core/engineProfileLogic.js",
   "./src/core/engineTypes.js",
