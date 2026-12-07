@@ -1,11 +1,10 @@
-import { AudioFX, playKalimbaNote } from "../services/audioFx.js";
+import { AudioFX } from "../services/audioFx.js";
 import { Haptics } from "../services/hapticsService.js";
+import { createTabBarArmedController, createTabPozyActivity } from "./floatingTabBarArmed.js";
 import { createSquircleMascot } from "./squircleMascot.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const TAB_SCREENS = new Set(["hub", "ideas", "gallery", "settings"]);
-/** @type {Record<string, number>} */
-const GLANCE_SHIFTS = { hub: -1.85, ideas: -1.35, gallery: 1.35, settings: 1.85 };
 
 /** @type {Record<string, readonly Record<string, string>[]>} */
 const TAB_ICON_SPECS = {
@@ -78,21 +77,9 @@ export function createFloatingTabBar(options) {
 
   let currentScreen = /** @type {import("../core/types.js").ScreenId} */ ("camera");
   let isArmed = false;
-  let wasArmed = false;
-  /** @type {string | null} */
-  let lastArmedRefId = null;
-  let isSleeping = false;
   let isLaunching = false;
-  let lastGlanceAt = 0;
-
-  /** @type {number | null} */
-  let sleepTimerId = null;
-  /** @type {number | null} */
-  let glanceTimerId = null;
   /** @type {number | null} */
   let launchTimerId = null;
-  /** @type {number | null} */
-  let reactTimerId = null;
   /** @type {number | null} */
   let pillRafId = null;
 
@@ -143,53 +130,20 @@ export function createFloatingTabBar(options) {
   camBtn.className = "tab-cam-btn";
   camBtn.setAttribute("aria-label", "Открыть камеру");
   camBtn.appendChild(pozy.el);
-  camSlot.append(camBtn);
+  const camLabel = document.createElement("span");
+  camLabel.className = "tab-cam-label";
+  camLabel.setAttribute("aria-hidden", "true");
+  camLabel.textContent = "Снять";
+  camSlot.append(camBtn, camLabel);
 
-  /** @param {number | null} id */
-  const dropTimer = (id) => {
-    if (id !== null) window.clearTimeout(id);
-    return null;
-  };
-
-  function clearSleepTimer() {
-    sleepTimerId = dropTimer(sleepTimerId);
-  }
-
-  function scheduleSleepTimer() {
-    clearSleepTimer();
-    const delayMs = 35000 + Math.floor(Math.random() * 5000);
-    sleepTimerId = window.setTimeout(() => {
-      sleepTimerId = null;
-      isSleeping = true;
-      pozy.update({ sleeping: isArmed ? false : true, eyeShiftX: 0 });
-    }, delayMs);
-  }
-
-  function registerActivity() {
-    const wasSleeping = isSleeping;
-    if (wasSleeping) {
-      isSleeping = false;
-      pozy.update({ sleeping: false });
-      pozy.triggerWakeBlink();
-    }
-    scheduleSleepTimer();
-    return wasSleeping;
-  }
-
-  /** @param {string} tabId */
-  function triggerGlance(tabId) {
-    const shift = GLANCE_SHIFTS[tabId] || 0;
-    if (!shift) return;
-    const now = Date.now();
-    if (now - lastGlanceAt < 1500) return;
-    lastGlanceAt = now;
-    glanceTimerId = dropTimer(glanceTimerId);
-    pozy.update({ eyeShiftX: shift });
-    glanceTimerId = window.setTimeout(() => {
-      glanceTimerId = null;
-      pozy.update({ eyeShiftX: 0 });
-    }, 700);
-  }
+  const armedCtrl = createTabBarArmedController({
+    camSlot,
+    camBtn,
+    camLabel,
+    pozy,
+    isLaunching: () => isLaunching
+  });
+  const activity = createTabPozyActivity({ pozy, isArmed: () => isArmed });
 
   function updatePill() {
     const activeBtn = tabBtns[currentScreen];
@@ -208,11 +162,11 @@ export function createFloatingTabBar(options) {
 
   /** @param {import("../core/types.js").ScreenId} target */
   function handleTabClick(target) {
-    const wasSleeping = registerActivity();
+    const wasSleeping = activity.registerActivity();
     if (currentScreen !== target) {
       AudioFX.tabClick();
       Haptics.tick();
-      if (!wasSleeping) triggerGlance(target);
+      if (!wasSleeping) activity.triggerGlance(target);
       onNavigate(target);
     } else {
       onReselectTab?.(target);
@@ -224,10 +178,10 @@ export function createFloatingTabBar(options) {
   const galleryBtn = makeTabBtn("gallery", "gallery", "Галерея", () => handleTabClick("gallery"));
   const settingsBtn = makeTabBtn("settings", "settings", "Настройки", () => {
     if (onOpenSettings) {
-      const wasSleeping = registerActivity();
+      const wasSleeping = activity.registerActivity();
       AudioFX.tabClick();
       Haptics.tick();
-      if (!wasSleeping) triggerGlance("settings");
+      if (!wasSleeping) activity.triggerGlance("settings");
       onOpenSettings();
     } else {
       handleTabClick("settings");
@@ -237,15 +191,14 @@ export function createFloatingTabBar(options) {
   camBtn.addEventListener("click", () => {
     if (isLaunching) return;
     isLaunching = true;
-    playKalimbaNote();
+    armedCtrl.cancelReaction();
+    activity.playLaunchNote();
     Haptics.tap();
-    clearSleepTimer();
-    isSleeping = false;
-    glanceTimerId = dropTimer(glanceTimerId);
+    activity.resetForLaunch();
     camBtn.classList.add("is-flashing");
     pozy.update({ sleeping: false, fixedExpression: "happy", eyeShiftX: 0 });
     pozy.pulse();
-    launchTimerId = dropTimer(launchTimerId);
+    if (launchTimerId !== null) window.clearTimeout(launchTimerId);
     launchTimerId = window.setTimeout(() => {
       launchTimerId = null;
       isLaunching = false;
@@ -274,29 +227,9 @@ export function createFloatingTabBar(options) {
     container.setAttribute("aria-hidden", String(!visible));
     scrimEl?.classList.toggle("is-visible", visible);
 
-    const activeRefId = state.activeReference?.id || null;
-    isArmed =
-      Boolean(state.activeReference) || state.seriesIds.length > 0 || state.poseQueue.length > 0;
-    camSlot.classList.toggle("is-armed", isArmed);
-    camBtn.classList.toggle("is-armed", isArmed);
-    camBtn.setAttribute("aria-label", isArmed ? "Снимать выбранную позу" : "Открыть камеру");
-
-    const armedChanged =
-      isArmed && (!wasArmed || (activeRefId !== null && activeRefId !== lastArmedRefId));
-    if (visible && armedChanged) {
-      camBtn.classList.remove("is-reacting");
-      camBtn.classList.add("is-reacting");
-      reactTimerId = dropTimer(reactTimerId);
-      reactTimerId = window.setTimeout(() => {
-        reactTimerId = null;
-        camBtn.classList.remove("is-reacting");
-      }, 520);
-    } else if (!isArmed) {
-      reactTimerId = dropTimer(reactTimerId);
-      camBtn.classList.remove("is-reacting");
-    }
-    wasArmed = isArmed;
-    lastArmedRefId = activeRefId;
+    const armed = armedCtrl.sync(state, visible);
+    isArmed = armed.isArmed;
+    if (armed.isReacting) activity.setAwake();
 
     for (const [id, btn] of Object.entries(tabBtns)) {
       const isActive = id === currentScreen;
@@ -307,10 +240,10 @@ export function createFloatingTabBar(options) {
 
     pozy.update({
       active: visible,
-      sleeping: isArmed ? false : isSleeping
+      sleeping: isArmed ? false : activity.getSleeping()
     });
     if (visible) {
-      scheduleSleepTimer();
+      activity.scheduleSleepTimer();
       updatePill();
       if (pillRafId !== null) window.cancelAnimationFrame?.(pillRafId);
       pillRafId = window.requestAnimationFrame(() => {
@@ -318,7 +251,7 @@ export function createFloatingTabBar(options) {
         updatePill();
       });
     } else {
-      clearSleepTimer();
+      activity.clearSleepTimer();
       if (pillRafId !== null) {
         window.cancelAnimationFrame?.(pillRafId);
         pillRafId = null;
@@ -329,15 +262,14 @@ export function createFloatingTabBar(options) {
 
   return {
     render,
-    triggerSleepForTest() {
-      isSleeping = true;
-      pozy.update({ sleeping: isArmed ? false : true });
-    },
+    triggerSleepForTest: activity.triggerSleepForTest,
     destroy() {
-      clearSleepTimer();
-      glanceTimerId = dropTimer(glanceTimerId);
-      launchTimerId = dropTimer(launchTimerId);
-      reactTimerId = dropTimer(reactTimerId);
+      armedCtrl.destroy();
+      activity.destroy();
+      if (launchTimerId !== null) {
+        window.clearTimeout(launchTimerId);
+        launchTimerId = null;
+      }
       if (pillRafId !== null) {
         window.cancelAnimationFrame?.(pillRafId);
         pillRafId = null;

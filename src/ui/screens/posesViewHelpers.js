@@ -4,9 +4,13 @@ import {
   resolvePoseFraming
 } from "../../core/poseCatalogLogic.js";
 import { createPoseRefMedia, resolvePosePhotoSrc } from "../poseRefMedia.js";
-import { createSquircleMascot } from "../squircleMascot.js";
 import { createUiIcon } from "../uiIcons.js";
-import { clearFavHeartBurst, removeDomNode, triggerFavHeartBurst } from "./posesCardFx.js";
+import {
+  clearFavHeartBurst,
+  removeDomNode,
+  triggerCardRimSweep,
+  triggerFavHeartBurst
+} from "./posesCardFx.js";
 
 /**
  * @typedef {Object} PoseCardHandlers
@@ -14,6 +18,7 @@ import { clearFavHeartBurst, removeDomNode, triggerFavHeartBurst } from "./poses
  * @property {readonly string[]} seriesIds
  * @property {string | null} selectedPoseId
  * @property {import("../../core/types.js").HubFilter} hubFilter
+ * @property {Map<string, number>} [sweepTimers]
  * @property {(pose: import("../../core/types.js").PoseReference) => void} onToggleFavorite
  * @property {(pose: import("../../core/types.js").PoseReference) => void} onPrimaryClick
  * @property {(pose: import("../../core/types.js").PoseReference) => void} onOpenOptions
@@ -38,6 +43,20 @@ function formatPoseSub(pose, hubFilter) {
   const framingLabel = pose.framingLabel || getFramingLabel(resolvePoseFraming(pose));
   if (hubFilter === "mine") return framingLabel;
   return pose.isCustom ? `${framingLabel} · Своя` : framingLabel;
+}
+
+/**
+ * Вешает обработчик основного тапа карточки с запуском rim-sweep.
+ * @param {HTMLButtonElement} btn
+ * @param {HTMLElement} card
+ */
+function bindPrimaryTap(btn, card) {
+  btn.addEventListener("click", () => {
+    const curPose = /** @type {any} */ (card)._poseRef;
+    const curHandlers = /** @type {PoseCardHandlers} */ (/** @type {any} */ (card)._handlersRef);
+    triggerCardRimSweep(card, curPose.id, curHandlers.sweepTimers);
+    curHandlers.onPrimaryClick(curPose);
+  });
 }
 
 /**
@@ -125,9 +144,11 @@ export function buildPoseCard(pose, handlers) {
 
   const favAnchor = document.createElement("div");
   favAnchor.className = "fav-dot-anchor";
+  favAnchor.hidden = seriesMode;
   const favBtn = document.createElement("button");
   favBtn.type = "button";
   favBtn.className = `fav-dot${pose.favorite ? " is-fav" : ""}`;
+  favBtn.tabIndex = seriesMode ? -1 : 0;
   favBtn.setAttribute("aria-label", favAria(pose.name, Boolean(pose.favorite)));
   favBtn.setAttribute("aria-pressed", String(Boolean(pose.favorite)));
   const heartWrap = document.createElement("span");
@@ -164,11 +185,7 @@ export function buildPoseCard(pose, handlers) {
       instantFallback: true
     })
   );
-  stageBtn.addEventListener("click", () => {
-    const curPose = /** @type {any} */ (card)._poseRef;
-    const curHandlers = /** @type {PoseCardHandlers} */ (/** @type {any} */ (card)._handlersRef);
-    curHandlers.onPrimaryClick(curPose);
-  });
+  bindPrimaryTap(stageBtn, card);
   stage.appendChild(stageBtn);
 
   const meta = document.createElement("div");
@@ -177,11 +194,7 @@ export function buildPoseCard(pose, handlers) {
   const metaBtn = document.createElement("button");
   metaBtn.type = "button";
   metaBtn.className = "pose-meta-text";
-  metaBtn.addEventListener("click", () => {
-    const curPose = /** @type {any} */ (card)._poseRef;
-    const curHandlers = /** @type {PoseCardHandlers} */ (/** @type {any} */ (card)._handlersRef);
-    curHandlers.onPrimaryClick(curPose);
-  });
+  bindPrimaryTap(metaBtn, card);
 
   const titleEl = document.createElement("span");
   titleEl.className = "pose-title";
@@ -224,8 +237,12 @@ export function updatePoseCard(card, pose, handlers, burstTimers) {
   const stage = /** @type {HTMLElement | null} */ (card.querySelector(".pose-stage"));
   if (stage) syncStageBadge(stage, seriesMode, orderNum, isPicked, isActivePose);
 
-  const favBtn = /** @type {HTMLElement | null} */ (card.querySelector(".fav-dot"));
+  const favAnchor = /** @type {HTMLElement | null} */ (card.querySelector(".fav-dot-anchor"));
+  if (favAnchor) favAnchor.hidden = seriesMode;
+
+  const favBtn = /** @type {HTMLButtonElement | null} */ (card.querySelector(".fav-dot"));
   if (favBtn) {
+    favBtn.tabIndex = seriesMode ? -1 : 0;
     const wasFav = favBtn.classList.contains("is-fav");
     const nextFav = Boolean(pose.favorite);
     favBtn.classList.toggle("is-fav", nextFav);
@@ -264,71 +281,4 @@ export function updatePoseCard(card, pose, handlers, burstTimers) {
       existingMore.setAttribute("aria-label", `Опции позы «${pose.name}»`);
     }
   }
-}
-
-/**
- * Пустое состояние для «Мои (0)» со сквирклом Pozy.
- * @param {() => void} onUploadPhoto
- * @returns {{ el: HTMLElement, destroy: () => void }}
- */
-export function buildEmptyMineState(onUploadPhoto) {
-  const box = document.createElement("div");
-  box.className = "mine-empty";
-
-  const mascot = createSquircleMascot({
-    size: "sm",
-    active: true,
-    enableMicroEmotions: true,
-    fixedExpression: "idle"
-  });
-
-  const title = document.createElement("h2");
-  title.className = "mine-empty-title";
-  title.textContent = "Своих поз пока нет";
-
-  const sub = document.createElement("p");
-  sub.className = "mine-empty-sub";
-  sub.textContent = "Загрузи любой кадр для вдохновения — повторим вместе";
-
-  const cta = document.createElement("button");
-  cta.type = "button";
-  cta.className = "btn-pearl mine-empty-cta";
-  cta.appendChild(createUiIcon("plus", 15, 2.3));
-  const label = document.createElement("span");
-  label.textContent = "Загрузить фото";
-  cta.appendChild(label);
-  cta.addEventListener("click", onUploadPhoto);
-
-  box.append(mascot.el, title, sub, cta);
-  return { el: box, destroy: () => mascot.destroy() };
-}
-
-/**
- * Пустое состояние для фильтра или «Избранного» со сквирклом Pozy.
- * @param {boolean} favOnly
- * @param {() => void} onResetFilters
- * @returns {{ el: HTMLElement, destroy: () => void }}
- */
-export function buildEmptyFilterState(favOnly, onResetFilters) {
-  const box = document.createElement("div");
-  box.className = "empty-box glass";
-
-  const mascot = createSquircleMascot({
-    size: "sm",
-    active: true,
-    enableMicroEmotions: false,
-    fixedExpression: "puzzled"
-  });
-
-  const text = document.createElement("span");
-  text.textContent = favOnly ? "В избранном пока нет поз" : "По выбранному фильтру поз нет";
-
-  const resetBtn = document.createElement("button");
-  resetBtn.type = "button";
-  resetBtn.className = "empty-reset-btn clear-glass";
-  resetBtn.textContent = "Сбросить фильтры";
-  resetBtn.addEventListener("click", onResetFilters);
-
-  box.append(mascot.el, text, resetBtn);
-  return { el: box, destroy: () => mascot.destroy() };
 }

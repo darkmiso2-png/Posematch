@@ -93,7 +93,16 @@ export function createIdeasScreen(root, actions) {
         if (key === "all") visibleCount = FEED_BATCH_SIZE;
         if (lastState) render(lastState);
       }
-      chip.scrollIntoView?.({ behavior: "smooth", block: "nearest", inline: "center" });
+      const chipCenter =
+        (chip.offsetLeft || 0) + (filterTrack.offsetLeft || 0) + (chip.offsetWidth || 0) / 2;
+      const rowWidth = filterRow.clientWidth || 0;
+      const maxLeft = Math.max(0, (filterRow.scrollWidth || 0) - rowWidth);
+      const targetLeft = Math.max(0, Math.min(maxLeft, chipCenter - rowWidth / 2));
+      if (typeof filterRow.scrollTo === "function") {
+        filterRow.scrollTo({ left: targetLeft, behavior: "smooth" });
+      } else {
+        filterRow.scrollLeft = targetLeft;
+      }
     });
     chipBtns.set(key, chip);
     filterTrack.appendChild(chip);

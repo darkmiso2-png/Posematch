@@ -1,27 +1,16 @@
 import { pluralPoses } from "../../core/poseCatalogLogic.js";
+import { createPoseRefMedia, preloadPoseMediaImages } from "../poseRefMedia.js";
 import {
-  createPoseRefMedia,
-  preloadPoseMediaImages,
-  resolvePosePhotoSrc
-} from "../poseRefMedia.js";
-
-/**
- * Выбирает лучшую обложку для карточки подборки «Мои подборки».
- * @param {import("../../core/ideasTypes.js").UserPack} pack
- */
-function resolvePackCover(pack) {
-  const primary = pack.poses[0];
-  const fallbackPose =
-    (primary && resolvePosePhotoSrc(primary)
-      ? primary
-      : pack.poses.find((p) => Boolean(resolvePosePhotoSrc(p)))) || primary;
-  const coverUrl = pack.coverPhotoUrl || (fallbackPose ? resolvePosePhotoSrc(fallbackPose) : "");
-  return { coverPose: primary, fallbackPose, coverUrl };
-}
+  buildMyPacksSignature,
+  getMyPacksShelfCache,
+  resolvePackCover,
+  setMyPacksShelfCache
+} from "./posesShelfHelpers.js";
 
 /**
  * Рендерит полку «Мои подборки» вверху экрана «Позы», если `myPacks.length > 0`
  * (в режиме фильтра «Все», без «Избранного» и вне режима сборки серии).
+ * Мемоизирует DOM по сигнатуре, чтобы тапы по карточкам не вызывали мерцания обложек.
  * @param {HTMLElement} host
  * @param {{
  *   visible: boolean,
@@ -31,13 +20,27 @@ function resolvePackCover(pack) {
  */
 export function renderMyPacksShelf(host, params) {
   const { visible, myPacks, onOpenMyPack } = params;
+  const cached = getMyPacksShelfCache(host);
+
   if (!visible || myPacks.length === 0) {
     host.hidden = true;
-    host.replaceChildren();
+    if (cached?.populated || host.children.length > 0) {
+      host.replaceChildren();
+    }
+    setMyPacksShelfCache(host, { sig: "", populated: false, onOpenMyPack });
     return;
   }
 
-  preloadPoseMediaImages(myPacks.map((pack) => resolvePackCover(pack).coverUrl).filter(Boolean));
+  const resolved = myPacks.map((pack) => ({ pack, ...resolvePackCover(pack) }));
+  const sig = buildMyPacksSignature(visible, resolved);
+  if (cached && cached.populated && cached.sig === sig && host.children.length > 0) {
+    cached.onOpenMyPack = onOpenMyPack;
+    host.hidden = false;
+    return;
+  }
+
+  preloadPoseMediaImages(resolved.map((item) => item.coverUrl).filter(Boolean));
+  setMyPacksShelfCache(host, { sig, populated: true, onOpenMyPack });
 
   host.hidden = false;
   const section = document.createElement("div");
@@ -61,9 +64,7 @@ export function renderMyPacksShelf(host, params) {
   row.className = "my-packs-row";
   row.setAttribute("role", "list");
 
-  for (const pack of myPacks) {
-    const { coverPose, fallbackPose, coverUrl } = resolvePackCover(pack);
-
+  for (const { pack, coverPose, fallbackPose, coverUrl } of resolved) {
     const stack = document.createElement("div");
     stack.className = "my-pack-stack";
     stack.setAttribute("role", "listitem");
@@ -76,7 +77,9 @@ export function renderMyPacksShelf(host, params) {
       "aria-label",
       `Открыть подборку «${pack.title}» (${pluralPoses(pack.poses.length)})`
     );
-    card.addEventListener("click", () => onOpenMyPack(pack.id));
+    card.addEventListener("click", () => {
+      getMyPacksShelfCache(host)?.onOpenMyPack(pack.id);
+    });
 
     const stage = document.createElement("div");
     stage.className = `my-pack-stage${coverUrl ? " has-photo" : ""}`;
@@ -96,7 +99,7 @@ export function renderMyPacksShelf(host, params) {
         framing: fallbackPose?.framing || coverPose?.framing,
         photoPosition:
           pack.photoPosition || fallbackPose?.photoPosition || coverPose?.photoPosition,
-        landmarks: coverPose?.landmarks,
+        landmarks: coverPose?.landmarks?.length ? coverPose.landmarks : fallbackPose?.landmarks,
         eager: true,
         instantFallback: true
       })

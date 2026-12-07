@@ -86,6 +86,40 @@ export function triggerFavHeartBurst(favBtn, poseId, burstTimers) {
 }
 
 /**
+ * Снимает активный rim-sweep блик с карточки позы.
+ * @param {HTMLElement} card
+ * @param {string} poseId
+ * @param {Map<string, number>} [sweepTimers]
+ */
+function clearCardRimSweep(card, poseId, sweepTimers) {
+  const prevTimer = sweepTimers?.get(poseId);
+  if (prevTimer !== undefined) {
+    clearTimeout(prevTimer);
+    sweepTimers?.delete(poseId);
+  }
+  removeDomNode(card.querySelector(".card-rim-sweep"));
+}
+
+/**
+ * Запускает 1px опаловый rim-sweep блик по внешнему контуру карточки на 380мс.
+ * @param {HTMLElement} card
+ * @param {string} poseId
+ * @param {Map<string, number>} [sweepTimers]
+ */
+export function triggerCardRimSweep(card, poseId, sweepTimers) {
+  clearCardRimSweep(card, poseId, sweepTimers);
+  const sweep = document.createElement("span");
+  sweep.className = "card-rim-sweep";
+  sweep.setAttribute("aria-hidden", "true");
+  card.insertBefore(sweep, card.firstChild ?? card.children?.[0] ?? null);
+  const timerId = setTimeout(() => {
+    removeDomNode(sweep);
+    sweepTimers?.delete(poseId);
+  }, 380);
+  sweepTimers?.set(poseId, /** @type {number} */ (/** @type {unknown} */ (timerId)));
+}
+
+/**
  * Проверяет, является ли `nextIds` подпоследовательностью `prevIds` в том же порядке.
  * @param {readonly string[]} nextIds
  * @param {readonly string[]} prevIds

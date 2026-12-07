@@ -50,6 +50,24 @@ export function isIdeaImageLoaded(url) {
 }
 
 /**
+ * Безопасно удаляет DOM-узел (включая упрощённый DOM-мок в тестах без `.remove()`).
+ * @param {Element | null | undefined} node
+ */
+export function removeDomNode(node) {
+  if (!node) return;
+  if (typeof node.remove === "function") {
+    node.remove();
+    return;
+  }
+  const parent = /** @type {{ children?: Element[] } | null} */ (node.parentElement);
+  if (parent && Array.isArray(parent.children)) {
+    const idx = parent.children.indexOf(node);
+    if (idx >= 0) parent.children.splice(idx, 1);
+    /** @type {any} */ (node).parentElement = null;
+  }
+}
+
+/**
  * Создаёт обложку карточки подборки с мгновенным силуэтом-фолбэком
  * и защитой от мигания чёрных квадратов с голым `alt`-текстом.
  * @param {{
@@ -93,7 +111,8 @@ export function createIdeaCoverMedia(options) {
   }
 
   // Пока изображение декодируется, показываем мгновенный силуэт поверх градиента
-  const fallbackWrap = document.createElement("span");
+  /** @type {HTMLSpanElement | null} */
+  let fallbackWrap = document.createElement("span");
   fallbackWrap.className = "idea-cover-fallback";
   fallbackWrap.setAttribute("aria-hidden", "true");
   fallbackWrap.appendChild(createPoseRefMedia({ src: "", alt: "", landmarks }));
@@ -105,7 +124,15 @@ export function createIdeaCoverMedia(options) {
     loadedCoverUrls.add(src);
     img.classList.remove("is-loading");
     img.classList.add("is-loaded");
-    fallbackWrap.remove();
+    removeDomNode(fallbackWrap);
+    fallbackWrap = null;
+  });
+
+  img.addEventListener("error", () => {
+    loadedCoverUrls.delete(src);
+    preloadedImages.delete(src);
+    img.classList.remove("is-loading");
+    fallbackWrap = null;
   });
 
   return frag;

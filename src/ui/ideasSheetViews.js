@@ -308,6 +308,12 @@ export function registerIdeasSheetViews(bottomSheet, deps) {
     removeBtn.addEventListener("click", () => deps.onRemoveUserPack(pack.id));
     secRow.appendChild(removeBtn);
 
+    if (!panel.querySelector(".sheet-handle")) {
+      const handle = document.createElement("span");
+      handle.className = "sheet-handle";
+      handle.setAttribute("aria-hidden", "true");
+      panel.insertBefore(handle, panel.firstChild ?? panel.children?.[0] ?? null);
+    }
     panel.append(head, desc, grid, shootBtn, secRow);
   });
 }

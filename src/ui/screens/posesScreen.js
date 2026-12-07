@@ -24,9 +24,11 @@ import { createSeriesDockController } from "./posesSeriesDock.js";
 import {
   buildEmptyFilterState,
   buildEmptyMineState,
-  buildPoseCard,
-  updatePoseCard
-} from "./posesViewHelpers.js";
+  buildPosesFilterRow,
+  buildPosesHeader,
+  clearTimerMap
+} from "./posesShelfHelpers.js";
+import { buildPoseCard, updatePoseCard } from "./posesViewHelpers.js";
 
 /** @type {readonly [import("../../core/types.js").HubFilter, string][]} */
 const FILTER_TABS = [
@@ -59,6 +61,8 @@ export function createPosesScreen(root, actions) {
   let renderedIds = [];
   /** @type {Map<string, number>} */
   const burstTimers = new Map();
+  /** @type {Map<string, number>} */
+  const sweepTimers = new Map();
 
   function destroyMascot() {
     if (activeMascotCleanup) {
@@ -67,86 +71,27 @@ export function createPosesScreen(root, actions) {
     }
   }
 
-  function clearBurstTimers() {
-    for (const timerId of burstTimers.values()) clearTimeout(timerId);
-    burstTimers.clear();
-  }
-
   const scrollBody = document.createElement("div");
   scrollBody.className = "poses-scroll-body";
 
-  const headerBlock = document.createElement("div");
-  headerBlock.className = "hub-header-block";
-
-  const head = document.createElement("div");
-  head.className = "hub-head";
-
-  const titleEl = document.createElement("h1");
-  titleEl.className = "hub-title";
-  titleEl.textContent = "Позы";
-
-  const headActions = document.createElement("div");
-  headActions.className = "hub-head-actions";
-
-  const uploadBtn = document.createElement("button");
-  uploadBtn.type = "button";
-  uploadBtn.id = "poses-btn-upload";
-  uploadBtn.className = "btn-pearl upload-pill-btn";
-  uploadBtn.appendChild(createUiIcon("plus", 14, 2.3));
-  const uploadSpan = document.createElement("span");
-  uploadSpan.textContent = "Загрузить фото";
-  uploadBtn.appendChild(uploadSpan);
-  uploadBtn.addEventListener("click", () => {
-    AudioFX.playTick();
-    Haptics.tick();
-    actions.onOpenUploadPhoto();
-  });
-
-  const favFilterBtn = document.createElement("button");
-  favFilterBtn.type = "button";
-  favFilterBtn.id = "poses-btn-fav";
-  favFilterBtn.className = "circle-btn fav-filter-btn glass opal";
-  favFilterBtn.setAttribute("aria-label", "Только избранное");
-  favFilterBtn.setAttribute("aria-pressed", "false");
-  favFilterBtn.appendChild(createUiIcon("heart", 16, 1.65, "none"));
-  favFilterBtn.addEventListener("click", () => {
-    AudioFX.playTick();
-    Haptics.tick();
-    setHubFavOnly(!getState().hubFavOnly);
-  });
-
-  headActions.append(uploadBtn, favFilterBtn);
-  head.append(titleEl, headActions);
-
-  const subtitle = document.createElement("p");
-  subtitle.className = "hub-subtitle";
-  subtitle.textContent = "Твоя коллекция · хранится только у тебя";
-
-  headerBlock.append(head, subtitle);
-
-  const filterRow = document.createElement("div");
-  filterRow.className = "filter-row";
-  filterRow.setAttribute("role", "group");
-  filterRow.setAttribute("aria-label", "Фильтр поз");
-
-  /** @type {Map<import("../../core/types.js").HubFilter, HTMLButtonElement>} */
-  const filterBtns = new Map();
-  for (const [key, label] of FILTER_TABS) {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "pill-chip tabnum";
-    btn.dataset.filter = key;
-    const span = document.createElement("span");
-    span.textContent = label;
-    btn.appendChild(span);
-    btn.addEventListener("click", () => {
+  const { headerBlock, uploadBtn, favFilterBtn } = buildPosesHeader(
+    () => {
       AudioFX.playTick();
       Haptics.tick();
-      setHubFilter(key);
-    });
-    filterBtns.set(key, btn);
-    filterRow.appendChild(btn);
-  }
+      actions.onOpenUploadPhoto();
+    },
+    () => {
+      AudioFX.playTick();
+      Haptics.tick();
+      setHubFavOnly(!getState().hubFavOnly);
+    }
+  );
+
+  const { filterRow, filterBtns } = buildPosesFilterRow(FILTER_TABS, (key) => {
+    AudioFX.playTick();
+    Haptics.tick();
+    setHubFilter(key);
+  });
 
   const subbar = document.createElement("div");
   subbar.className = "hub-subbar";
@@ -158,6 +103,9 @@ export function createPosesScreen(root, actions) {
   seriesTriggerBtn.type = "button";
   seriesTriggerBtn.id = "poses-btn-series";
   seriesTriggerBtn.className = "series-trigger-btn";
+  const seriesTriggerTxt = document.createElement("span");
+  seriesTriggerTxt.textContent = "Собрать серию";
+  seriesTriggerBtn.append(createUiIcon("layers", 14, 1.9), seriesTriggerTxt);
   seriesTriggerBtn.addEventListener("click", () => {
     AudioFX.playTick();
     Haptics.tick();
@@ -242,19 +190,10 @@ export function createPosesScreen(root, actions) {
       }
     });
 
-    const canBuildSeries = state.seriesMode || list.length >= 2;
+    const canBuildSeries = !state.seriesMode && list.length >= 2;
     seriesTriggerBtn.hidden = !canBuildSeries;
     seriesTriggerBtn.classList.toggle("is-done", state.seriesMode);
     seriesTriggerBtn.setAttribute("aria-pressed", String(state.seriesMode));
-    if (state.seriesMode) {
-      const txt = document.createElement("span");
-      txt.textContent = "Отмена";
-      seriesTriggerBtn.replaceChildren(txt);
-    } else {
-      const txt = document.createElement("span");
-      txt.textContent = "Собрать серию";
-      seriesTriggerBtn.replaceChildren(createUiIcon("layers", 14, 1.9), txt);
-    }
 
     /** @type {import("./posesViewHelpers.js").PoseCardHandlers} */
     const cardHandlers = {
@@ -262,6 +201,7 @@ export function createPosesScreen(root, actions) {
       seriesIds: state.seriesIds,
       selectedPoseId: state.activeReference?.id || null,
       hubFilter: state.hubFilter,
+      sweepTimers,
       onToggleFavorite: (p) => {
         AudioFX.playTick();
         Haptics.tick();
@@ -334,7 +274,8 @@ export function createPosesScreen(root, actions) {
     render,
     cleanup: () => {
       destroyMascot();
-      clearBurstTimers();
+      clearTimerMap(burstTimers);
+      clearTimerMap(sweepTimers);
     }
   };
 }

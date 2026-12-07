@@ -281,7 +281,7 @@ describe("0.3a: 6 базовых поз и локальные фото-рефе�
       expect(imported?.poses[3].framing).toBe("waist");
       expect(imported?.poses[3].framingLabel).toBe("По пояс");
       expect(imported?.poses[0].favorite).toBe(true);
-      expect(imported?.poses[0].photoUrl).toBe("./assets/images/pose-stand-straight.jpg");
+      expect(imported?.poses[0].photoUrl).toBe("./assets/images/pose-stand-straight.webp");
     });
   });
 
