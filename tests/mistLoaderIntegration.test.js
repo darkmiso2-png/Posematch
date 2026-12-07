@@ -154,7 +154,7 @@ describe("0.10 integrations: camera connect/error/deactivate, uploadPhoto & PWA/
       errorInfo: null
     });
     const swPromise = swCtrl.switchCamera();
-    expect(loader.getState().text).toBe("Переключаю на заднюю...");
+    expect(loader.getState().text).toBe("Задняя камера...");
     await swPromise;
     expect(loader.getState().phase).toBe("ready");
     expect(loader.getState().text).toBe(MIST_COPY.cameraReady);

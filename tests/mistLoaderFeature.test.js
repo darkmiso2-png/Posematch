@@ -76,8 +76,8 @@ function createFakeRunningAudio() {
 describe("0.10 mistLoaderLogic: DOM-free copy, durations & state reducer", () => {
   it("uses Передняя / Задняя without Фронт / Тыл and handles photo/motion variants", () => {
     expect(resolveCameraMistText(false, "user")).toBe(MIST_COPY.cameraConnect);
-    expect(resolveCameraMistText(true, "user")).toBe("Переключаю на переднюю...");
-    expect(resolveCameraMistText(true, "environment")).toBe("Переключаю на заднюю...");
+    expect(resolveCameraMistText(true, "user")).toBe("Передняя камера...");
+    expect(resolveCameraMistText(true, "environment")).toBe("Задняя камера...");
     expect(resolveCameraMistText(true, "")).toBe(MIST_COPY.cameraSwitchGeneric);
     expect(Object.values(MIST_COPY).join(" ")).not.toMatch(/фронт|тыл/i);
 

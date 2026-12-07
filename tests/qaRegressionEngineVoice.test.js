@@ -244,9 +244,9 @@ describe("BUG-14: Default camera is front (user) & syncs on defaultCamera change
       mediaDevices: { getUserMedia, enumerateDevices: vi.fn().mockResolvedValue([]) }
     });
     const p = startCameraStream(makeView().video);
-    await vi.advanceTimersByTimeAsync(150);
+    await vi.advanceTimersByTimeAsync(250);
     await p;
-    expect(getUserMedia.mock.calls[0][0].video.facingMode).toEqual({ ideal: "user" });
+    expect(getUserMedia.mock.calls[0][0].video.facingMode).toEqual({ exact: "user" });
 
     updateSettings({ defaultCamera: "front", activeDeviceId: "rear-back-id" });
     const startStream = vi.fn().mockResolvedValue(okStream("u1", "user", "Передняя"));

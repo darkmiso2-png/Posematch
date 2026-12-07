@@ -29,6 +29,7 @@ import { createCameraTimerRunner } from "./cameraTimerRunner.js";
  *   stopStream?: typeof stopCameraStream,
  *   onShotSaved?: (info: { mode: import("../core/types.js").CaptureMode, score: number, burstCount?: number }) => void,
  *   onCancelToasts?: () => void,
+ *   onToast?: (text: string, opts?: { tone?: "default" | "error", durationMs?: number }) => void,
  *   mistLoader?: import("../core/types.js").MistLoaderController | null
  * }} [deps]
  */
@@ -102,6 +103,7 @@ export function createCameraController(cameraView, deps = {}) {
     },
     onStreamReady: (info) =>
       syncFlashDiagnostics(getActiveVideoTrack(), info.facingMode, flashMode),
+    onToast: deps.onToast,
     mistLoader: deps.mistLoader
   });
 
