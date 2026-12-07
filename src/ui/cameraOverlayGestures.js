@@ -49,6 +49,7 @@ export function createCameraOverlayGestures(options) {
 
   /** @type {Map<number, { x: number, y: number }>} */
   const pointers = new Map();
+  let listenersBound = false;
   let isDragging = false;
   let hasDragged = false;
   let startX = 0;
@@ -69,6 +70,7 @@ export function createCameraOverlayGestures(options) {
   function syncHint() {
     const st = getState();
     const on = Boolean(isAdjustActive() && st.activeReference && !st.runtime.cameraError);
+    if (on && !listenersBound) bindListeners();
     hintEl.classList.toggle("is-show", on && !isDragging && !hasDragged);
     viewportBox.classList.toggle("is-adjust-active", on);
   }
@@ -91,6 +93,11 @@ export function createCameraOverlayGestures(options) {
     if (!isAdjustActive() || !getState().activeReference || getState().runtime.cameraError) return;
     if ((typeof e.button === "number" && e.button > 0) || isControlTarget(e.target)) return;
     const pid = typeof e.pointerId === "number" ? e.pointerId : 1;
+    try {
+      viewportBox.setPointerCapture?.(pid);
+    } catch {
+      // Синтетические pointer-события в jsdom/тестовых моках могут не иметь активного pointerId
+    }
     const x = Number(e.clientX || 0);
     const y = Number(e.clientY || 0);
     pointers.set(pid, { x, y });
@@ -141,7 +148,15 @@ export function createCameraOverlayGestures(options) {
 
   /** @param {PointerEvent} e */
   function onUp(e) {
-    pointers.delete(typeof e.pointerId === "number" ? e.pointerId : 1);
+    const pid = typeof e.pointerId === "number" ? e.pointerId : 1;
+    try {
+      if (viewportBox.hasPointerCapture?.(pid)) {
+        viewportBox.releasePointerCapture?.(pid);
+      }
+    } catch {
+      // Игнорируем ошибку releasePointerCapture на синтетических событиях
+    }
+    pointers.delete(pid);
     if (pointers.size < 2) pinchDist = 0;
     if (pointers.size === 1) {
       const [rem] = Array.from(pointers.values());
@@ -156,10 +171,16 @@ export function createCameraOverlayGestures(options) {
     syncHint();
   }
 
-  viewportBox.addEventListener("pointerdown", onDown);
-  viewportBox.addEventListener("pointermove", onMove);
-  viewportBox.addEventListener("pointerup", onUp);
-  viewportBox.addEventListener("pointercancel", onUp);
+  function bindListeners() {
+    if (listenersBound) return;
+    listenersBound = true;
+    viewportBox.addEventListener("pointerdown", onDown);
+    viewportBox.addEventListener("pointermove", onMove);
+    viewportBox.addEventListener("pointerup", onUp);
+    viewportBox.addEventListener("pointercancel", onUp);
+  }
+
+  bindListeners();
 
   return {
     el: hintEl,
@@ -167,15 +188,28 @@ export function createCameraOverlayGestures(options) {
     applyScaleWithReclamp,
     resetDragHint,
     cleanup() {
+      for (const pid of pointers.keys()) {
+        try {
+          if (viewportBox.hasPointerCapture?.(pid)) {
+            viewportBox.releasePointerCapture?.(pid);
+          }
+        } catch {
+          // noop
+        }
+      }
       pointers.clear();
       isDragging = false;
+      hasDragged = false;
       pinchDist = 0;
       hintEl.classList.remove("is-show");
       viewportBox.classList.remove("is-adjust-active");
-      viewportBox.removeEventListener("pointerdown", onDown);
-      viewportBox.removeEventListener("pointermove", onMove);
-      viewportBox.removeEventListener("pointerup", onUp);
-      viewportBox.removeEventListener("pointercancel", onUp);
+      if (listenersBound) {
+        listenersBound = false;
+        viewportBox.removeEventListener("pointerdown", onDown);
+        viewportBox.removeEventListener("pointermove", onMove);
+        viewportBox.removeEventListener("pointerup", onUp);
+        viewportBox.removeEventListener("pointercancel", onUp);
+      }
     }
   };
 }

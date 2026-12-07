@@ -1,5 +1,6 @@
 import { FRAMING_LABELS, TOTAL_LANDMARKS } from "./constants.js";
 import { IDEA_PACKS } from "./ideaPacksData.js";
+import { normalizeLegacyAssetPhotoUrl } from "./legacyMigrationLogic.js";
 import { pluralPoses } from "./poseCatalogLogic.js";
 import { clamp, cloneLandmarks } from "./poseMath.js";
 import { PRESET_DEFINITIONS } from "./presetData.js";
@@ -183,10 +184,11 @@ function sanitizePackPose(raw, knownPhotoMap) {
     typeof obj.framingLabel === "string" && obj.framingLabel.trim()
       ? obj.framingLabel.trim()
       : FRAMING_LABELS[framing];
-  const photoUrl =
+  const rawPhotoUrl =
     typeof obj.photoUrl === "string" && obj.photoUrl.trim()
       ? obj.photoUrl.trim()
       : knownPhotoMap.get(id);
+  const photoUrl = rawPhotoUrl ? normalizeLegacyAssetPhotoUrl(rawPhotoUrl) : undefined;
   const photoPosition =
     typeof obj.photoPosition === "string" && obj.photoPosition.trim()
       ? obj.photoPosition.trim()
@@ -288,6 +290,13 @@ export function parseMyPacksJson(rawJson, ideaPacks = IDEA_PACKS, knownPoses = P
     seenIds.add(id);
     const cleanTitle = candidate.title.trim() || `Подборка · ${pluralPoses(cleanPoses.length)}`;
     const first = cleanPoses[0];
+    const rawCoverPhotoUrl =
+      typeof candidate.coverPhotoUrl === "string" && candidate.coverPhotoUrl.trim()
+        ? candidate.coverPhotoUrl.trim()
+        : first?.photoUrl;
+    const coverPhotoUrl = rawCoverPhotoUrl
+      ? normalizeLegacyAssetPhotoUrl(rawCoverPhotoUrl)
+      : undefined;
     valid.push({
       id,
       source: candidate.source,
@@ -306,11 +315,7 @@ export function parseMyPacksJson(rawJson, ideaPacks = IDEA_PACKS, knownPoses = P
         typeof candidate.accentBg === "string" && candidate.accentBg.trim()
           ? candidate.accentBg.trim()
           : CUSTOM_PACK_ACCENT_BG,
-      ...(typeof candidate.coverPhotoUrl === "string" && candidate.coverPhotoUrl.trim()
-        ? { coverPhotoUrl: candidate.coverPhotoUrl.trim() }
-        : first?.photoUrl
-          ? { coverPhotoUrl: first.photoUrl }
-          : {}),
+      ...(coverPhotoUrl ? { coverPhotoUrl } : {}),
       ...(typeof candidate.photoPosition === "string" && candidate.photoPosition.trim()
         ? { photoPosition: candidate.photoPosition.trim() }
         : first?.photoPosition

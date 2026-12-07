@@ -71,6 +71,8 @@ describe("settingsLogic (AppSettings contract)", () => {
     expect(res.coating).toBe("mint");
     expect(res.soundProfile).toBe("studio");
     expect(res.shutterSoundId).toBe("leica");
+    expect(res.lang).toBe("RU");
+    expect(res.hintLang).toBe("EN");
   });
 
   it("falls back to safe defaults for invalid enum/range values", () => {

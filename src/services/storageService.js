@@ -1,4 +1,5 @@
 import { DEFAULT_SETTINGS, FRAMING_LABELS, TOTAL_LANDMARKS } from "../core/constants.js";
+import { normalizeLegacyAssetPhotoUrl } from "../core/legacyMigrationLogic.js";
 import { clamp, cloneLandmarks } from "../core/poseMath.js";
 import { normalizeSettings } from "../core/settingsLogic.js";
 
@@ -84,8 +85,9 @@ function sanitizeCalibrationItem(raw) {
       ? obj.createdAt
       : Date.now();
 
-  const photoUrl =
+  const rawPhotoUrl =
     typeof obj.photoUrl === "string" && obj.photoUrl.trim() ? obj.photoUrl.trim() : undefined;
+  const photoUrl = rawPhotoUrl ? normalizeLegacyAssetPhotoUrl(rawPhotoUrl) : undefined;
   const photoPosition =
     typeof obj.photoPosition === "string" && obj.photoPosition.trim()
       ? obj.photoPosition.trim()
@@ -174,10 +176,20 @@ export function loadSavedCalibrations() {
     if (!Array.isArray(parsed)) return [];
     /** @type {import("../core/types.js").PoseReference[]} */
     const valid = [];
+    let migrated = false;
     for (const item of parsed) {
       const clean = sanitizeCalibrationItem(item);
-      if (clean) valid.push(clean);
+      if (!clean) continue;
+      const rawPhoto =
+        item && typeof item === "object" && !Array.isArray(item)
+          ? /** @type {Record<string, unknown>} */ (item).photoUrl
+          : undefined;
+      if (typeof rawPhoto === "string" && rawPhoto.trim() && clean.photoUrl !== rawPhoto.trim()) {
+        migrated = true;
+      }
+      valid.push(clean);
     }
+    if (migrated) saveCalibrationsList(valid);
     return valid;
   } catch (err) {
     console.warn("Failed to load calibrations:", err);
@@ -228,7 +240,19 @@ export function loadSettings() {
   try {
     const raw = storage.getItem(SETTINGS_KEY);
     if (!raw) return { ...DEFAULT_SETTINGS };
-    return normalizeSettings(JSON.parse(raw));
+    const parsed = /** @type {unknown} */ (JSON.parse(raw));
+    const normalized = normalizeSettings(parsed);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      const obj = /** @type {Record<string, unknown>} */ (parsed);
+      const rawUiLang = obj.lang ?? obj.uiLang;
+      if (
+        (typeof rawUiLang === "string" && rawUiLang !== normalized.lang) ||
+        (obj.uiLang !== undefined && obj.lang === undefined)
+      ) {
+        saveSettings(normalized);
+      }
+    }
+    return normalized;
   } catch {
     return { ...DEFAULT_SETTINGS };
   }

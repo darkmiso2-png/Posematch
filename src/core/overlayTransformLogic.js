@@ -61,8 +61,13 @@ export function computeDragOffsetBounds(stageW, stageH, baseBox) {
     return { minX: 0, maxX: 0, minY: 0, maxY: 0 };
   }
   const visW = Math.max(1, baseBox.right - baseBox.left);
-  const minY = Math.min(0, Math.round(Math.round(stageH * 0.11) - baseBox.top));
-  const maxY = Math.max(0, Math.round(Math.round(stageH) - baseBox.bottom));
+  const visH = Math.max(1, baseBox.bottom - baseBox.top);
+  const specMinY = Math.round(Math.round(stageH * 0.11) - baseBox.top);
+  const specMaxY = Math.round(Math.round(stageH) - baseBox.bottom);
+  const minInFrameH = Math.min(stageH * 0.65, 0.4 * visH);
+  const overflowY = specMinY >= 0 || specMaxY <= 0;
+  const minY = overflowY ? Math.min(0, Math.round(minInFrameH - baseBox.bottom)) : specMinY;
+  const maxY = overflowY ? Math.max(0, Math.round(stageH - minInFrameH - baseBox.top)) : specMaxY;
   const minInFrameW = Math.min(stageW * 0.65, 0.4 * visW);
   const minX = Math.min(0, Math.round(minInFrameW - baseBox.right));
   const maxX = Math.max(0, Math.round(stageW - minInFrameW - baseBox.left));

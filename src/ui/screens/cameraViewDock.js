@@ -225,6 +225,9 @@ export function createCameraViewDock(callbacks) {
 
   /** @param {import("../../core/types.js").AppState} state */
   function render(state) {
+    if (!state.activeReference && activeTab !== "style") {
+      setActiveTab("style");
+    }
     const { overlayStyle, overlayOpacity } = state.settings;
     const styleIdx = Math.max(
       0,

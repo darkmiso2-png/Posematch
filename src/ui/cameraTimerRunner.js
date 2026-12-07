@@ -1,3 +1,4 @@
+import { resolveEffectiveVoiceLang } from "../core/legacyMigrationLogic.js";
 import { TIMER_HINT_DICTIONARY, resolveVoiceHintText } from "../core/voiceHintsCatalog.js";
 import { AudioFX } from "../services/audioFx.js";
 import { speakRussianHint } from "../services/audioVoiceService.js";
@@ -61,9 +62,11 @@ export function createCameraTimerRunner(deps) {
 
     const voiceEntry = COUNTDOWN_VOICE[sec];
     if (voiceEntry) {
-      const s = getState().settings;
-      const fallbackLang = s.hintLang === "auto" ? s.lang : s.hintLang;
-      const voiceLang = deps.getVoiceLang ? deps.getVoiceLang() : fallbackLang;
+      const rawLang = deps.getVoiceLang
+        ? deps.getVoiceLang()
+        : resolveEffectiveVoiceLang(getState().settings);
+      const voiceLang =
+        typeof rawLang === "string" && rawLang.trim().toUpperCase() === "EN" ? "EN" : "RU";
       if (voiceLang === "EN") {
         const enText = resolveVoiceHintText(voiceEntry.hintId, "", "EN") || voiceEntry.text;
         speakHint(enText, deps.isVoiceEnabled(), Date.now(), 0, voiceEntry.hintId, true, "EN");

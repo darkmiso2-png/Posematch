@@ -1,4 +1,5 @@
 import { IDEA_PACKS } from "../core/ideaPacksData.js";
+import { normalizeLegacyAssetPhotoUrl } from "../core/legacyMigrationLogic.js";
 import { MY_PACKS_STORAGE_KEY, parseMyPacksJson } from "../core/myPacksLogic.js";
 
 /**
@@ -14,7 +15,46 @@ function getStorage() {
 }
 
 /**
+ * Проверяет, содержит ли сырой JSON устаревшие пути `.jpg`/`.jpeg` в `assets/images/`.
+ * @param {string | null} rawJson
+ * @returns {boolean}
+ */
+function hasLegacyPackPhotoPaths(rawJson) {
+  if (typeof rawJson !== "string" || !rawJson.trim()) return false;
+  try {
+    const parsed = /** @type {unknown} */ (JSON.parse(rawJson));
+    if (!Array.isArray(parsed)) return false;
+    for (const item of parsed) {
+      if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+      const rec = /** @type {Record<string, unknown>} */ (item);
+      if (
+        typeof rec.coverPhotoUrl === "string" &&
+        normalizeLegacyAssetPhotoUrl(rec.coverPhotoUrl.trim()) !== rec.coverPhotoUrl.trim()
+      ) {
+        return true;
+      }
+      if (Array.isArray(rec.poses)) {
+        for (const pose of rec.poses) {
+          if (!pose || typeof pose !== "object" || Array.isArray(pose)) continue;
+          const p = /** @type {Record<string, unknown>} */ (pose);
+          if (
+            typeof p.photoUrl === "string" &&
+            normalizeLegacyAssetPhotoUrl(p.photoUrl.trim()) !== p.photoUrl.trim()
+          ) {
+            return true;
+          }
+        }
+      }
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
+
+/**
  * Загружает сохранённые подборки из `pozy_my_packs_v1` с гидратацией идей и защитой от битого JSON.
+ * При обнаружении устаревших `.jpg`/`.jpeg` путей в `assets/images/` обновляет запись в localStorage.
  * @param {readonly import("../core/ideasTypes.js").IdeaPack[]} [ideaPacks]
  * @returns {import("../core/ideasTypes.js").UserPack[]}
  */
@@ -22,7 +62,12 @@ export function loadMyPacks(ideaPacks = IDEA_PACKS) {
   const storage = getStorage();
   if (!storage) return [];
   try {
-    return parseMyPacksJson(storage.getItem(MY_PACKS_STORAGE_KEY), ideaPacks);
+    const raw = storage.getItem(MY_PACKS_STORAGE_KEY);
+    const packs = parseMyPacksJson(raw, ideaPacks);
+    if (packs.length > 0 && hasLegacyPackPhotoPaths(raw)) {
+      saveMyPacks(packs);
+    }
+    return packs;
   } catch {
     return [];
   }
