@@ -95,6 +95,11 @@ export function createCameraAdjustDock(callbacks = {}) {
     } else {
       setOverlayTransform({ scale: nextScale });
     }
+    syncFromState();
+  }
+
+  function syncFromState() {
+    render(getState());
   }
 
   minusBtn.addEventListener("click", () => {
@@ -115,7 +120,7 @@ export function createCameraAdjustDock(callbacks = {}) {
     commitScale(nextScale);
   });
 
-  slider.addEventListener("input", () => {
+  function applySliderScale() {
     const nextScale = clampScalePct(Number(slider.value));
     const nextStep = Math.round(nextScale * 10);
     if (nextStep !== lastScaleStep) {
@@ -125,13 +130,17 @@ export function createCameraAdjustDock(callbacks = {}) {
       Haptics.tick();
     }
     commitScale(nextScale);
-  });
+  }
+
+  slider.addEventListener("input", applySliderScale);
+  slider.addEventListener("change", applySliderScale);
 
   flipBtn.addEventListener("click", () => {
     AudioFX.playTick();
     Haptics.tick();
     const cur = Boolean(getState().overlayTransform?.flipX);
     setOverlayTransform({ flipX: !cur });
+    syncFromState();
   });
 
   resetBtn.addEventListener("click", () => {
@@ -141,6 +150,7 @@ export function createCameraAdjustDock(callbacks = {}) {
     Haptics.tick();
     resetOverlayTransform();
     callbacks.onResetTransform?.();
+    syncFromState();
   });
 
   /** @param {import("../../core/types.js").AppState} state */

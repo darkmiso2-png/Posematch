@@ -188,7 +188,7 @@ describe("QA Wave 4 Regression: Camera Flow (BUG-48, BUG-58, BUG-63, BUG-03, BUG
     btnChoose?.click();
     expect(getState().currentScreen).toBe("hub");
 
-    // Убрать позу в «Вид» сразу возвращает карточку .cam-nopose-card
+    // Убрать позу в «Вид» переводит в свободную съёмку (+ Выбрать позу) без возврата карточки
     navigateTo("camera");
     setActiveReference(makeRef("pose-clear-test"));
     view.render(getState());
@@ -197,7 +197,10 @@ describe("QA Wave 4 Regression: Camera Flow (BUG-48, BUG-58, BUG-63, BUG-03, BUG
     root.querySelector("#btn-morph-view")?.dispatchEvent(/** @type {any} */ ({ type: "click" }));
     root.querySelector("#btn-clear-pose")?.dispatchEvent(/** @type {any} */ ({ type: "click" }));
     expect(getState().activeReference).toBeNull();
-    expect(root.querySelector("#cam-nopose-stage")?.hasAttribute("hidden")).toBe(false);
+    expect(root.querySelector("#cam-nopose-stage")?.hasAttribute("hidden")).toBe(true);
+    expect(
+      root.querySelector("#btn-cam-freepose-choose")?.parentElement?.hasAttribute("hidden")
+    ).toBe(false);
     view.cleanup();
 
     // Без onOpenUploadPhoto кнопка «Загрузить фото» переводит в «hub»

@@ -50,6 +50,7 @@
 - `styles/cameraFx.css` — стили Камеры v1.2 (0.2b): плашка серий `1 / N`, дуга удержания `0.8s`, полёт снимка, прыжок миниатюры и Focus Mode.
 - `styles/cameraGuides.css` — стили оверлеев Камеры (0.9b): сетка `3×3`, маска формата кадра, уровень горизонта `0°` (`#34D399` на `.is-level`), крупный отсчёт таймера и экранная вспышка.
 - `styles/cameraNoPose.css` — стили состояния Камеры «Поза не выбрана» (`.cam-nopose-card` Liquid Glass с маскотом Pozy и кнопками «Выбрать позу» / «Загрузить фото»).
+- `styles/cameraParity.css` — стили Wave 2 parity Камеры (`FT-15`, `FT-13`, `FT-17`: кнопка «Снимать без позы», компактная пилюля `+ Выбрать позу` без `backdrop-filter`, `touch-action: none` в «Подгонке» и скрытие белого системного спиннера `<video>` до `is-stream-ready`).
 - `styles/gallery.css` — стили Экрана 4 v1.2 (Lens Coating Liquid Glass): шапка, чипсы `--coat-*`, метаданные, панель действий, безопасная зона тостов `270px` и Empty State с Pozy.
 - `styles/galleryStage.css` — стили сцены просмотра, плёнки миниатюр `56×68px` и «Лучшего дубля» Экрана 4 (вынесено из `gallery.css` в `R3`).
 - `styles/galleryXray.css` — стили оптического X-Ray (скан-линия, виньетка, пилюля точности со сдвигом при PiP) и сравнения PiP / 50/50 Экрана 4 v1.2.
@@ -85,6 +86,7 @@
 - `src/core/calibrationLogic.js` — чистая DOM-free логика калибровки (296 строк): координаты с защитой от `NaN`/`Infinity`, расчёт размеров холста, hit-test, иммутабельный `moveJoint`, видимость, L/R зеркало, валидация скелета и жесты.
 - `src/core/calibrationLoupeLogic.js` — чистая DOM-free логика Калибровки v1.2: опции капсулы кадрирования (`Полный`/`По пояс`/`Портрет`), умное позиционирование лупы `112px` у краёв и Undo-стек.
 - `src/core/cameraConstraintsLogic.js` — чистая DOM-free логика ограничений и таймаутов камеры (`CAMERA_HAL_RELEASE_DELAY_MS = 250`, `CAMERA_START_TIMEOUT_MS = 6000`, `CameraStartTimeoutError`, каскад `facingMode: "user"` без молчаливого отката на заднюю камеру и тосты отката).
+- `src/core/cameraFreeShotLogic.js` — чистая DOM-free логика видимости дока, карточки «Поза не выбрана» и пилюли `+ Выбрать позу` в режиме свободной съёмки (`FT-15`, `FT-21`).
 - `src/core/cameraHudLogic.js` — чистая логика Экрана 3: автозатвор 800 ms, SVG-кольцо, отсчет 3-2-1, классификатор ошибок камеры, определение направления по deviceId/label и стартовый эталон.
 - `src/core/cameraMirrorLogic.js` — чистая логика «Честной передней камеры»: разрешение эффективного зеркалирования (Передняя / Задняя / вебкамера без label), тексты тумблера, XOR-синхронизация миниатюры и трансформация скелета для захвата кадра.
 - `src/core/cameraSwitchLogic.js` — чистая логика переключения камер «Передняя / Задняя»: выбор целевого устройства с приоритетом основного заднего модуля на multi-cam Android, фолбэк при пустых label и тексты доступности/ошибок.
@@ -107,6 +109,7 @@
 - `src/core/qrReedSolomon.js` — таблицы ISO/IEC 18004 (версии 1..18, EC `L`/`M`), математика GF(256) Reed-Solomon, многогрупповое чередование блоков и BCH Format/Version Info.
 - `src/core/qrMatrixGenerator.js` — офлайн-генератор QR-матрицы (0 CDN, byte-mode, 8 масок, 18-битная Version Info, `quietZone = 4`).
 - `src/core/settingsLogic.js` — чистая валидация, нормализация и синхронизация полного контракта `AppSettings`.
+- `src/core/legacyMigrationLogic.js` — чистая DOM-free миграция legacy-настроек (`EN → RU` авто-фоллбэк языка интерфейса и резолвер языка озвучки) и локальных путей `assets/images/*.jpg|jpeg → .webp`.
 - `src/core/subjectLock.js` — чистый DOM-free модуль фиксации и удержания основного субъекта в кадре (IoU, центроид/масштаб торса, EMA-сглаживание, grace period 1000 мс и защита `closeup`).
 - `src/core/presetData.js` — данные и позы встроенных пресетов с категориями фильтрации.
 - `src/core/mistLoaderLogic.js` — чистая DOM-free логика, тайминги, хореография глаз и копирайт Deep Evening Ambient Mist Loader.
@@ -197,7 +200,8 @@
 - `src/ui/screens/cameraGuidesOverlay.js` — Экран 3: изолированный слой оверлеев (сетка `3×3` в кропе, маска формата кадра, уровень горизонта `0°`, крупный отсчёт таймера и экранная вспышка).
 - `src/ui/screens/cameraSeriesBar.js` — Экран 3: плашка серий `1 / N` и горизонтальный свайп по видоискателю (не скрывается тостом захвата).
 - `src/ui/screens/cameraSeriesPeek.js` — Экран 3: живой предпросмотр соседней позы `.cam-peek-pose` при горизонтальном свайпе серии в Камере.
-- `src/ui/screens/cameraNoPoseCard.js` — Экран 3: центральная стеклянная карточка `.cam-nopose-card` при `activeReference === null` («Выбрать позу» / «Загрузить фото»).
+- `src/ui/screens/cameraNoPoseCard.js` — Экран 3: центральная стеклянная карточка `.cam-nopose-card` при `activeReference === null` («Выбрать позу» / «Загрузить фото» / «Снимать без позы»).
+- `src/ui/screens/cameraFreeShotView.js` — Экран 3: компактная пилюля `+ Выбрать позу` над строкой затвора в режиме свободной съёмки (`FT-15`).
 - `src/ui/screens/cameraTopControls.js` — Экран 3: синхронизация капсул таймера/вспышки, зеркала и переключения камеры.
 - `src/ui/screens/cameraDock.js` — Экран 3: двухпанельный морфинг-док Камеры (`Вид` ↔ `Режим съёмки`) и контекстный ползунок порога `70–95%` (0 тостов).
 - `src/ui/screens/cameraViewDock.js` — Экран 3: панель дока `Вид` с вкладками `Стиль` (`Скелет / Призрак / Фото / Контур`, прозрачность, `Убрать позу`) и `Подгонка`.
@@ -284,6 +288,9 @@
 - `tests/ftPosesParity.test.js` — тесты Wave 1 (`FT-01`–`FT-06`, `FT-10` полка «Мои подборки»): опаловое выделение и `.card-rim-sweep`, стабильность DOM/img подборок, скрытие `♡` и дубля `Отмена` в серии, `.sheet-handle` в `userPack`.
 - `tests/ftIdeasParity.test.js` — тесты Wave 1 (`FT-08`–`FT-11`): `overflow-x: clip` и ручной скролл трека фильтров без сдвига `#screen-ideas`, Hero CTA `.is-added`, силуэт-фолбэк и 24 `.webp` обложки, ellipsis с `min-width: 0`.
 - `tests/ftTabBarArmed.test.js` — тесты Wave 1 (`FT-07`): хореография `isPozyArmed`, подпись `Снять` (`position: absolute`), эмоция `happy` с 2 искрами, волна `.pozy-squircle-wave`, 1150 мс таймер без утечек и `prefers-reduced-motion`.
+- `tests/ftCameraFlow.test.js` — тесты Wave 2 Камеры (`FT-15`, `FT-21`, `FT-13`, `FT-17`): свободная съёмка, скрытие карточки до 1-го тика таймера, фикс «Подгонки» и мгновенный Mist Loader.
+- `tests/ftGalleryParity.test.js` — тесты Wave 2 Галереи (`FT-18`, `FT-19`, `FT-22`): 2-строчные метаданные, стабильная высота `.gal-subhint` и защита PiP после удержания X-Ray.
+- `tests/ftSettingsVoiceFallback.test.js` — тесты Wave 2 Настроек/TTS (`FT-16`, `FT-20`, Правило 7): авто-фоллбэк `EN → RU` в `localStorage`, русская озвучка таймера 3-2-1 и миграция `.jpg → .webp`.
 
 ## Ключевые архитектурные решения (ADR)
 

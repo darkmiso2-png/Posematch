@@ -134,7 +134,14 @@ export function resolveGalleryShotView(shot, presets, savedCalibrations, myPacks
  * @returns {string}
  */
 export function getGallerySubhint(view, compareMode) {
-  if (!view || !view.canCompareRef) return "";
+  if (!view) return "";
+  if (view.status === "free") {
+    return "Свободный кадр · свайп для листания";
+  }
+  if (view.status === "deleted") {
+    return "Поза удалена · свайп для листания";
+  }
+  if (!view.canCompareRef) return "";
   if (view.isUnrecognized) {
     return "Поза в кадре не распознана · сравни с эталоном";
   }

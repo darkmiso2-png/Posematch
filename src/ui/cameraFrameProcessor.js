@@ -1,6 +1,7 @@
 import { createCameraFramePipeline } from "../core/cameraFramePipeline.js";
 import { AUTO_SHUTTER_HOLD_MS, VOICE_COOLDOWN_MS } from "../core/constants.js";
 import { normalizeEngineProfile } from "../core/engineProfileLogic.js";
+import { resolveEffectiveVoiceLang } from "../core/legacyMigrationLogic.js";
 import { createSmoothingState } from "../core/poseAlignment.js";
 import { unrotateVideoPoses } from "../core/videoPreRotateLogic.js";
 import { AudioFX } from "../services/audioFx.js";
@@ -318,7 +319,7 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
             VOICE_COOLDOWN_MS,
             resolvedHint.hintId || undefined,
             false,
-            st.settings.hintLang === "auto" ? st.settings.lang : st.settings.hintLang
+            resolveEffectiveVoiceLang({ lang: st.settings.lang, hintLang: st.settings.hintLang })
           )
         : null;
     if (voiceRes?.reason === "no_russian_voice") cameraView.notifyMissingRuVoice();

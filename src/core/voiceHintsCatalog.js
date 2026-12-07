@@ -184,7 +184,9 @@ export const VOICE_HINTS_CATALOG = Object.freeze({
  * @returns {string}
  */
 export function resolveVoiceHintText(hintId, fallbackText = "", voiceLang = "RU") {
-  if (voiceLang === "EN") {
+  const normLang =
+    typeof voiceLang === "string" && voiceLang.trim().toUpperCase() === "EN" ? "EN" : "RU";
+  if (normLang === "EN") {
     if (hintId && Object.prototype.hasOwnProperty.call(VOICE_HINTS_CATALOG_EN, hintId)) {
       return VOICE_HINTS_CATALOG_EN[hintId];
     }
@@ -192,6 +194,9 @@ export function resolveVoiceHintText(hintId, fallbackText = "", voiceLang = "RU"
       return fallbackText;
     }
     return "";
+  }
+  if (hintId && Object.prototype.hasOwnProperty.call(TIMER_HINT_DICTIONARY, hintId)) {
+    return TIMER_HINT_DICTIONARY[/** @type {import("./types.js").TimerHintId} */ (hintId)];
   }
   if (typeof fallbackText === "string" && fallbackText.length > 0) {
     return fallbackText;

@@ -1,17 +1,31 @@
 import { DEFAULT_SETTINGS } from "./constants.js";
+import { resolveAvailableUiLang, resolveEffectiveVoiceLang } from "./legacyMigrationLogic.js";
 import { clamp } from "./poseMath.js";
+
+export { resolveEffectiveVoiceLang };
 
 const VALID_COATINGS = new Set(["sakura", "opal", "mint"]);
 const VALID_SOUND_PROFILES = new Set(["kalimba", "studio"]);
 const VALID_SHUTTER_SOUNDS = new Set(["crystal", "leica", "silk", "drop"]);
-const VALID_HINT_LANGS = new Set(["auto", "RU", "EN"]);
-const VALID_UI_LANGS = new Set(["RU", "EN"]);
 const VALID_ASPECT_RATIOS = new Set(["4:3", "16:9", "1:1", "full"]);
 const VALID_TIMERS = new Set([0, 3, 5, 10]);
 const VALID_DEFAULT_CAMERAS = new Set(["rear", "front"]);
 const VALID_CAPTURE_MODES = new Set(["manual", "auto", "burst"]);
 const VALID_OVERLAY_STYLES = new Set(["skeleton", "ghost", "photo", "outline"]);
 const VALID_ENGINE_PROFILES = new Set(["basic", "advanced"]);
+
+/**
+ * Нормализует язык голосовых подсказок без учёта регистра (`"auto" | "RU" | "EN"`).
+ * @param {unknown} val
+ * @returns {import("./types.js").HintLang}
+ */
+function normalizeHintLang(val) {
+  if (typeof val !== "string") return DEFAULT_SETTINGS.hintLang;
+  const upper = val.trim().toUpperCase();
+  if (upper === "AUTO") return "auto";
+  if (upper === "RU" || upper === "EN") return upper;
+  return DEFAULT_SETTINGS.hintLang;
+}
 
 /**
  * @template {string} T
@@ -112,13 +126,13 @@ export function normalizeSettings(raw) {
     parktronic: typeof obj.parktronic === "boolean" ? obj.parktronic : DEFAULT_SETTINGS.parktronic,
     voice,
     voiceHints,
-    hintLang: pickEnum(obj.hintLang, VALID_HINT_LANGS, DEFAULT_SETTINGS.hintLang),
+    hintLang: normalizeHintLang(obj.hintLang),
     captureMode,
     overlayStyle,
     overlayOpacity,
     threshold,
     autoThreshold,
-    lang: pickEnum(obj.lang, VALID_UI_LANGS, DEFAULT_SETTINGS.lang),
+    lang: resolveAvailableUiLang(obj.lang ?? obj.uiLang),
     aspectRatio: pickEnum(obj.aspectRatio, VALID_ASPECT_RATIOS, DEFAULT_SETTINGS.aspectRatio),
     timer,
     defaultCamera: pickEnum(

@@ -1,4 +1,5 @@
 import { FRAMING_LABELS, TOTAL_LANDMARKS } from "./constants.js";
+import { normalizeLegacyAssetPhotoUrl } from "./legacyMigrationLogic.js";
 import { autoTagPose } from "./poseAutoTagger.js";
 import { clamp, cloneLandmarks, createDefaultSkeleton } from "./poseMath.js";
 
@@ -183,10 +184,11 @@ export function parseImportedPosesJson(raw, catalog) {
         typeof item.imageDataUrl === "string" && item.imageDataUrl.startsWith("data:image/")
           ? item.imageDataUrl
           : existing?.imageDataUrl || tpl?.imageDataUrl || "";
-      const photoUrl =
+      const rawPhotoUrl =
         typeof item.photoUrl === "string" && item.photoUrl.trim()
           ? item.photoUrl.trim()
           : existing?.photoUrl;
+      const photoUrl = rawPhotoUrl ? normalizeLegacyAssetPhotoUrl(rawPhotoUrl) : undefined;
       const photoPosition =
         typeof item.photoPosition === "string" && item.photoPosition.trim()
           ? item.photoPosition.trim()

@@ -70,11 +70,12 @@ export function setSpeechUnavailableHandler(handler) {
 }
 
 /**
- * @param {import("../core/types.js").HintLang | import("../core/types.js").UiLang} [voiceLang]
+ * Нормализует язык озвучки без учёта регистра: `"en"`/`"EN"` -> `"EN"`, всё остальное -> `"RU"`.
+ * @param {import("../core/types.js").HintLang | import("../core/types.js").UiLang | string} [voiceLang]
  * @returns {import("../core/types.js").UiLang}
  */
-function normalizeVoiceLang(voiceLang) {
-  return voiceLang === "EN" ? "EN" : "RU";
+export function normalizeVoiceLang(voiceLang) {
+  return typeof voiceLang === "string" && voiceLang.trim().toUpperCase() === "EN" ? "EN" : "RU";
 }
 
 /**

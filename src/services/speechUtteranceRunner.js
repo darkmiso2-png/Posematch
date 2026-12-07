@@ -44,8 +44,10 @@ export function getActiveUtterance() {
  */
 export function findVoiceForLang(synth, voiceLang = "RU") {
   const voices = typeof synth.getVoices === "function" ? synth.getVoices() : [];
-  const prefix = voiceLang === "EN" ? "en" : "ru";
-  const preferred = voiceLang === "EN" ? "en-us" : "ru-ru";
+  const normalizedLang =
+    typeof voiceLang === "string" && voiceLang.trim().toUpperCase() === "EN" ? "EN" : "RU";
+  const prefix = normalizedLang === "EN" ? "en" : "ru";
+  const preferred = normalizedLang === "EN" ? "en-us" : "ru-ru";
   const matching = voices.filter((v) => {
     const lang = v.lang ? v.lang.trim().toLowerCase().replace("_", "-") : "";
     return lang === prefix || lang.startsWith(`${prefix}-`);
@@ -104,7 +106,8 @@ export function dispatchSpeechUtterance(
   utt.volume = 1;
   utt.rate = rate;
   utt.pitch = 1;
-  utt.lang = voice?.lang || defaultLang;
+  const voiceLangTag = voice?.lang && voice.lang.trim() ? voice.lang.trim().replace(/_/g, "-") : "";
+  utt.lang = voiceLangTag || defaultLang;
   if (voice) utt.voice = voice;
   activeUtterance = utt;
 

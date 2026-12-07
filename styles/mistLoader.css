@@ -27,7 +27,7 @@
   visibility: visible;
   pointer-events: auto;
   transition:
-    opacity 280ms ease,
+    opacity 0ms linear,
     visibility 0s linear 0s;
 }
 .deep-mist-overlay.is-active,

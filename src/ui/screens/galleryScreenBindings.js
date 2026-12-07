@@ -157,6 +157,13 @@ export function bindGalleryStageControls(dom, ctx) {
       ctx.setXrayHold(false);
       ctx.syncStageView();
     },
+    onTap: () => {
+      if (ctx.getCompareMode() !== "pip") return;
+      AudioFX.tabClick();
+      Haptics.tick();
+      ctx.setCompareMode("off");
+      ctx.syncStageView();
+    },
     onStepShot: (delta) => {
       const state = ctx.getLastState();
       const current = ctx.getCurrentShot();
@@ -171,6 +178,7 @@ export function bindGalleryStageControls(dom, ctx) {
   });
 
   dom.stageTools.addEventListener("pointerdown", (e) => e.stopPropagation());
+  dom.stageTools.addEventListener("click", (e) => e.stopPropagation());
 
   dom.btnCompare.addEventListener("click", (e) => {
     e.stopPropagation();

@@ -1,5 +1,5 @@
 import { ensureAudioContext } from "../../services/audioVoiceService.js";
-import { navigateTo } from "../../state/store.js";
+import { getState, navigateTo } from "../../state/store.js";
 import { updateShutterAndHeaderHud } from "./cameraViewHelpers.js";
 
 /**
@@ -17,7 +17,8 @@ import { updateShutterAndHeaderHud } from "./cameraViewHelpers.js";
  *     onManualShutter: () => void,
  *     onCancelRecordPose: () => void
  *   },
- *   clearNotice: () => void
+ *   clearNotice: () => void,
+ *   onBeforeShutterNoPose?: () => void
  * }} deps
  */
 export function bindCameraScreenControls(deps) {
@@ -44,6 +45,9 @@ export function bindCameraScreenControls(deps) {
   });
   bottom.btnShutter.addEventListener("click", () => {
     ensureAudioContext();
+    if (!getState().activeReference) {
+      deps.onBeforeShutterNoPose?.();
+    }
     actions.onManualShutter();
   });
   bottom.btnGallery.addEventListener("click", () => {
@@ -113,13 +117,13 @@ export function applyCameraScreenHud(p) {
  *   header: ReturnType<import("./cameraViewHelpers.js").mountCameraHeader>,
  *   bottom: ReturnType<import("./cameraViewHelpers.js").mountShutterRow>,
  *   denied: ReturnType<import("./cameraDeniedOverlay.js").mountCameraDeniedOverlay>,
- *   noPoseCard: ReturnType<import("./cameraNoPoseCard.js").mountCameraNoPoseCard>,
  *   dock: ReturnType<import("./cameraDock.js").createCameraDock>,
  *   photoOverlay: ReturnType<import("../cameraPhotoOverlay.js").createCameraPhotoOverlay>,
  *   guides: ReturnType<import("./cameraGuidesOverlay.js").createCameraGuidesOverlay>,
  *   seriesBar: ReturnType<import("./cameraSeriesBar.js").createCameraSeriesBar>,
  *   captureFx: ReturnType<import("./cameraCaptureFx.js").createCameraCaptureFx>,
  *   topControls: ReturnType<import("./cameraTopControls.js").createCameraTopControls>,
+ *   syncNoPoseUi: (state: import("../../core/types.js").AppState) => import("../../core/cameraFreeShotLogic.js").CameraNoPoseUiState,
  *   getGestures: () => ReturnType<import("../cameraOverlayGestures.js").createCameraOverlayGestures> | null,
  *   getCameraErrorInfo: () => import("../../core/cameraHudLogic.js").CameraErrorInfo | null,
  *   clearCanvasNow: () => void,
@@ -133,13 +137,13 @@ export function renderCameraScreenState(deps, state) {
     header,
     bottom,
     denied,
-    noPoseCard,
     dock,
     photoOverlay,
     guides,
     seriesBar,
     captureFx,
     topControls,
+    syncNoPoseUi,
     getGestures,
     getCameraErrorInfo,
     clearCanvasNow,
@@ -164,7 +168,8 @@ export function renderCameraScreenState(deps, state) {
   topControls.syncTimerCapsule(state.settings.timer);
   topControls.syncFlashCapsule();
   dock.render(state);
-  dock.setHidden(hasCameraError);
+  const noPoseUi = syncNoPoseUi(state);
+  dock.setHidden(!noPoseUi.showDock);
   getGestures()?.syncHint();
   seriesBar.render(state);
   captureFx.syncGalleryThumb(state.shots);
@@ -183,11 +188,7 @@ export function renderCameraScreenState(deps, state) {
 
   denied.overlay.hidden = !hasCameraError;
   denied.mascot.update({ active: hasCameraError && state.currentScreen === "camera" });
-  noPoseCard.sync({
-    show: !state.activeReference && !hasCameraError,
-    isRecording: r.isRecordingPose,
-    isCameraScreen: state.currentScreen === "camera"
-  });
+  viewport.viewportBox.classList.toggle("is-stream-ready", streamReady);
   viewport.viewportBox.classList.toggle("has-camera-error", hasCameraError);
   if (hasCameraError) {
     denied.title.textContent = "Нет доступа к камере";

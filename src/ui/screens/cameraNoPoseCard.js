@@ -1,3 +1,5 @@
+import { AudioFX } from "../../services/audioFx.js";
+import { Haptics } from "../../services/hapticsService.js";
 import { createSquircleMascot } from "../squircleMascot.js";
 import { createUiIcon } from "../uiIcons.js";
 
@@ -5,7 +7,8 @@ import { createUiIcon } from "../uiIcons.js";
  * Центрированная карточка состояния «Поза не выбрана» (Lens Coating Liquid Glass).
  * @param {{
  *   onChoosePose: () => void,
- *   onUploadPhoto: () => void
+ *   onUploadPhoto: () => void,
+ *   onDismissNoPose?: () => void
  * }} callbacks
  */
 export function mountCameraNoPoseCard(callbacks) {
@@ -58,7 +61,18 @@ export function mountCameraNoPoseCard(callbacks) {
   btnUpload.append(createUiIcon("upload", 15, 2), uploadLbl);
   btnUpload.addEventListener("click", () => callbacks.onUploadPhoto());
 
-  actions.append(btnChoose, btnUpload);
+  const btnDismiss = document.createElement("button");
+  btnDismiss.type = "button";
+  btnDismiss.id = "btn-nopose-dismiss";
+  btnDismiss.className = "cam-nopose-dismiss";
+  btnDismiss.textContent = "Снимать без позы";
+  btnDismiss.addEventListener("click", () => {
+    AudioFX.softDismiss();
+    Haptics.tick();
+    callbacks.onDismissNoPose?.();
+  });
+
+  actions.append(btnChoose, btnUpload, btnDismiss);
   card.append(squircleWrap, title, sub, actions);
   stage.appendChild(card);
 
@@ -77,5 +91,5 @@ export function mountCameraNoPoseCard(callbacks) {
     mascot.update({ active: false });
   }
 
-  return { stage, card, mascot, btnChoose, btnUpload, sync, cleanup };
+  return { stage, card, mascot, btnChoose, btnUpload, btnDismiss, sync, cleanup };
 }

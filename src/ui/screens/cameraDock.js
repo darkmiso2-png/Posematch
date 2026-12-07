@@ -222,7 +222,7 @@ export function createCameraDock(options = {}) {
 
   /** @param {null | "view" | "mode"} next */
   function setActivePane(next) {
-    const resolved = next === "view" && !hasActivePose ? null : next;
+    const resolved = !hasActivePose ? null : next;
     if (activePane === resolved) return;
     const prevPane = activePane;
     const wasOpen = activePane !== null;
@@ -246,6 +246,7 @@ export function createCameraDock(options = {}) {
   }
 
   triggerBtn.addEventListener("click", () => {
+    if (!hasActivePose) return;
     AudioFX.playTick();
     Haptics.tick();
     setActivePane(activePane === "mode" ? null : "mode");
@@ -317,7 +318,7 @@ export function createCameraDock(options = {}) {
 
     viewDock.triggerBtn.hidden = !hasActivePose;
     dock.classList.toggle("has-view-trigger", hasActivePose);
-    if (!hasActivePose && activePane === "view") {
+    if (!hasActivePose && activePane !== null) {
       setActivePane(null);
     }
     viewDock.render(state);
