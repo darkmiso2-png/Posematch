@@ -3,7 +3,8 @@ import {
   applyMonochromeGhostSilhouette,
   buildCutoutCacheKey,
   buildSoftAlphaMask,
-  computeCutoutTargetSize
+  computeCutoutTargetSize,
+  featherAlphaMask
 } from "../core/cutoutMaskLogic.js";
 import { createCutoutIdbStore } from "./cutoutIdbStore.js";
 import { segmentPersonMaskOnImage } from "./mediapipeService.js";
@@ -87,8 +88,9 @@ async function defaultBuildCutoutBlob(photoSrc, segmentMask) {
     const mask = await segmentMask(canvas);
     const soft = mask && buildSoftAlphaMask(mask.data, mask.width, mask.height, width, height);
     if (!soft) return null;
+    const featheredAlpha = featherAlphaMask(soft.alpha, width, height, 1.25);
     const imageData = ctx.getImageData(0, 0, width, height);
-    applyMonochromeGhostSilhouette(imageData.data, soft.alpha);
+    applyMonochromeGhostSilhouette(imageData.data, featheredAlpha);
     ctx.putImageData(imageData, 0, 0);
     return await canvasToCutoutBlob(canvas);
   } catch (err) {

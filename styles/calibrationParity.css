@@ -1,0 +1,90 @@
+/* Screen 2: Calibration Parity Polish (FT-26, FT-27, FT-28, FT-29) */
+#screen-calibration,
+.calib-wrap {
+  overflow-x: clip;
+}
+
+/* FT-26: 390px compact header & framing pills without truncation */
+.calib-head {
+  gap: 6px;
+}
+.calib-pill-nav {
+  height: 34px;
+  padding: 0 10px;
+  font-size: 12px;
+  gap: 4px;
+}
+.calib-framing-btn {
+  padding: 0 8px;
+  font-size: 11px;
+}
+
+/* FT-27: Toast sits in lower photo preview area above layer dock & hidden box */
+.app-shell.is-calibration-screen .app-toast {
+  bottom: calc(240px + var(--safe-bottom));
+}
+
+/* FT-28: 1-row scrollable hidden chips + smooth collapse */
+.calib-hidden-box {
+  max-height: 92px;
+  opacity: 1;
+  overflow: hidden;
+  transition:
+    max-height 240ms var(--spring),
+    opacity 200ms ease,
+    padding-top 240ms var(--spring),
+    padding-bottom 240ms var(--spring),
+    margin-bottom 240ms var(--spring),
+    border-color 200ms ease;
+}
+.calib-hidden-box.is-collapsed {
+  max-height: 0;
+  opacity: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  margin-bottom: -8px;
+  border-color: transparent;
+  pointer-events: none;
+}
+.calib-hidden-chips {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 5px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  padding-right: 14px;
+  -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 calc(100% - 18px), transparent 100%);
+  mask-image: linear-gradient(90deg, #000 0%, #000 calc(100% - 18px), transparent 100%);
+}
+.calib-hidden-chips::-webkit-scrollbar {
+  display: none;
+}
+
+/* FT-29: Scrim under framing hint so text stays crisp on bright photos */
+.calib-stage::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 54px;
+  z-index: 8;
+  pointer-events: none;
+  background: linear-gradient(
+    to top,
+    rgba(10, 12, 18, 0.88) 0%,
+    rgba(10, 12, 18, 0.56) 55%,
+    transparent 100%
+  );
+}
+.calib-framing-hint {
+  inset: auto 0 0 0;
+  padding: 10px 14px 9px;
+  color: rgba(248, 250, 252, 0.92);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.72);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .calib-hidden-box {
+    transition: none;
+  }
+}

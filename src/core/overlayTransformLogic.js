@@ -3,6 +3,8 @@ import { clamp, getMirroredCopy } from "./poseMath.js";
 
 export const OVERLAY_SCALE_MIN = 0.6;
 export const OVERLAY_SCALE_MAX = 1.5;
+export const OVERLAY_TRANSFORM_ORIGIN_X = 0.5;
+export const OVERLAY_TRANSFORM_ORIGIN_Y = 0.25;
 
 /** @returns {import("./types.js").OverlayTransform} */
 export function createDefaultOverlayTransform() {
@@ -127,6 +129,7 @@ export function transformReferenceLandmarks(refLms, effectiveMirrorRef) {
 
 /**
  * Масштаб и смещение экранных точек скелета/контура с компенсацией зеркала #overlay-canvas.
+ * Опорная точка масштабирования совпадает с CSS `transform-origin: 50% 25%` внутри `frameRect`.
  * @param {import("./types.js").TargetPointPx[]} targetPts
  * @param {number} canvasW
  * @param {number} canvasH
@@ -134,6 +137,7 @@ export function transformReferenceLandmarks(refLms, effectiveMirrorRef) {
  * @param {boolean} [effectiveCameraMirror]
  * @param {number} [stageW]
  * @param {number} [stageH]
+ * @param {import("./overlayGeometryLogic.js").RectPx | null} [frameRect]
  * @returns {import("./types.js").TargetPointPx[]}
  */
 export function transformTargetPointsPx(
@@ -143,7 +147,8 @@ export function transformTargetPointsPx(
   transform,
   effectiveCameraMirror = false,
   stageW = canvasW,
-  stageH = canvasH
+  stageH = canvasH,
+  frameRect = null
 ) {
   if (!transform || !isOverlayTransformModified({ ...transform, flipX: false })) return targetPts;
   const s = clamp(transform.scale ?? 1, OVERLAY_SCALE_MIN, OVERLAY_SCALE_MAX);
@@ -152,8 +157,12 @@ export function transformTargetPointsPx(
   const ratioY = stageH > 0 && vis.height > 0 ? vis.height / stageH : 1;
   const dx = (effectiveCameraMirror ? -transform.offsetX : transform.offsetX) * ratioX;
   const dy = transform.offsetY * ratioY;
-  const cx = canvasW * 0.5;
-  const cy = canvasH * 0.5;
+  const originRect =
+    frameRect && frameRect.width > 0 && frameRect.height > 0
+      ? frameRect
+      : { x: 0, y: 0, width: canvasW, height: canvasH };
+  const cx = originRect.x + originRect.width * OVERLAY_TRANSFORM_ORIGIN_X;
+  const cy = originRect.y + originRect.height * OVERLAY_TRANSFORM_ORIGIN_Y;
   return targetPts.map((pt) => ({
     x: cx + (pt.x - cx) * s + dx,
     y: cy + (pt.y - cy) * s + dy,

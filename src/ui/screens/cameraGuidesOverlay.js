@@ -220,38 +220,63 @@ export function createCameraGuidesOverlay({ viewportBox, video }) {
       orientation.stop();
       resetHorizonVisual();
       if (currentTimerSec !== null) setTimerCountdown(null);
-    } else if (horizonEnabled) {
-      if (!orientation.isActive()) {
-        void requestOrientationPermission();
-        orientation.start();
-      }
     } else {
-      orientation.stop();
-      resetHorizonVisual();
+      attachObservers();
+      if (horizonEnabled) {
+        if (!orientation.isActive()) {
+          void requestOrientationPermission();
+          orientation.start();
+        }
+      } else {
+        orientation.stop();
+        resetHorizonVisual();
+      }
     }
 
     updateGeometry();
   }
 
   const handleResize = () => updateGeometry();
-  if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
-    window.addEventListener("resize", handleResize, { passive: true });
-  }
-  if (typeof video.addEventListener === "function") {
-    video.addEventListener("loadedmetadata", handleResize);
+  /** @type {ResizeObserver | null} */
+  let resizeObserver = null;
+  let observersAttached = false;
+
+  function attachObservers() {
+    if (observersAttached) return;
+    observersAttached = true;
+    if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+      window.addEventListener("resize", handleResize, { passive: true });
+    }
+    if (typeof video.addEventListener === "function") {
+      video.addEventListener("loadedmetadata", handleResize);
+    }
+    if (typeof ResizeObserver !== "undefined") {
+      resizeObserver = new ResizeObserver(handleResize);
+      resizeObserver.observe(viewportBox);
+    }
   }
 
-  function cleanup() {
-    orientation.stop();
-    resetHorizonVisual();
-    setTimerCountdown(null);
-    setScreenFlash(false);
+  function detachObservers() {
+    if (!observersAttached) return;
+    observersAttached = false;
+    resizeObserver?.disconnect();
+    resizeObserver = null;
     if (typeof window !== "undefined" && typeof window.removeEventListener === "function") {
       window.removeEventListener("resize", handleResize);
     }
     if (typeof video.removeEventListener === "function") {
       video.removeEventListener("loadedmetadata", handleResize);
     }
+  }
+
+  attachObservers();
+
+  function cleanup() {
+    orientation.stop();
+    resetHorizonVisual();
+    setTimerCountdown(null);
+    setScreenFlash(false);
+    detachObservers();
   }
 
   return { sync, updateGeometry, setTimerCountdown, setScreenFlash, cleanup };

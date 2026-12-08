@@ -127,6 +127,64 @@ export function buildSoftAlphaMask(maskData, maskW, maskH, targetW, targetH, opt
 }
 
 /**
+ * Мягкое сепарабельное размытие края альфа-маски (1–1.5 px) без DOM.
+ * @param {Uint8ClampedArray} alpha
+ * @param {number} width
+ * @param {number} height
+ * @param {number} [radiusPx]
+ * @returns {Uint8ClampedArray}
+ */
+export function featherAlphaMask(alpha, width, height, radiusPx = 1.25) {
+  const total = width * height;
+  if (!alpha || width <= 0 || height <= 0 || alpha.length < total) {
+    return new Uint8ClampedArray(0);
+  }
+  const r = Number.isFinite(radiusPx) ? Math.max(0, Math.min(6, radiusPx)) : 0;
+  if (r <= 0) return new Uint8ClampedArray(alpha.subarray(0, total));
+
+  const full = Math.floor(r);
+  const frac = r - full;
+  const reach = Math.ceil(r);
+  /** @type {number[]} */
+  const weights = [];
+  let weightSum = 0;
+  for (let d = -reach; d <= reach; d++) {
+    const absD = Math.abs(d);
+    const w = absD <= full ? 1 : frac;
+    weights.push(w);
+    weightSum += w;
+  }
+  const invSum = weightSum > 0 ? 1 / weightSum : 1;
+
+  const horiz = new Float32Array(total);
+  for (let y = 0; y < height; y++) {
+    const row = y * width;
+    for (let x = 0; x < width; x++) {
+      let acc = 0;
+      for (let k = -reach; k <= reach; k++) {
+        const sx = Math.max(0, Math.min(width - 1, x + k));
+        acc += alpha[row + sx] * weights[k + reach];
+      }
+      horiz[row + x] = acc * invSum;
+    }
+  }
+
+  const out = new Uint8ClampedArray(total);
+  for (let y = 0; y < height; y++) {
+    const row = y * width;
+    for (let x = 0; x < width; x++) {
+      let acc = 0;
+      for (let k = -reach; k <= reach; k++) {
+        const sy = Math.max(0, Math.min(height - 1, y + k));
+        acc += horiz[sy * width + x] * weights[k + reach];
+      }
+      out[row + x] = Math.round(Math.max(0, Math.min(255, acc * invSum)));
+    }
+  }
+  return out;
+}
+
+/**
  * Превращает вырезку в мягкий монохромный полупрозрачный силуэт тела без цветного фото и фона.
  * @param {Uint8ClampedArray} pixels
  * @param {Uint8ClampedArray} alpha
@@ -149,7 +207,7 @@ export function applyMonochromeGhostSilhouette(pixels, alpha) {
     pixels[off + 1] = isRim ? 250 : 232;
     pixels[off + 2] = isRim ? 252 : 240;
     const baseA = Math.round((pixels[off + 3] * a) / 255);
-    pixels[off + 3] = Math.round(baseA * (isRim ? 0.88 : 0.72));
+    pixels[off + 3] = Math.round(baseA * (isRim ? 0.62 : 0.48));
   }
 }
 
@@ -167,5 +225,5 @@ export function buildCutoutCacheKey(poseId, photoSrc) {
     hash ^= src.charCodeAt(i);
     hash = Math.imul(hash, 0x01000193);
   }
-  return `${safeId}::g2_${(hash >>> 0).toString(36)}_${src.length.toString(36)}`;
+  return `${safeId}::g3_${(hash >>> 0).toString(36)}_${src.length.toString(36)}`;
 }

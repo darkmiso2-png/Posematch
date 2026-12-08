@@ -1,4 +1,8 @@
 import {
+  computePortraitZoomOrigin,
+  formatCalibrationHeaderSubtitle
+} from "../../core/calibrationFramingLogic.js";
+import {
   computeCalibrationCanvasSize,
   toggleJointVisibility
 } from "../../core/calibrationLogic.js";
@@ -14,6 +18,7 @@ import { resolvePoseFraming } from "../../core/poseCatalogLogic.js";
 import { AudioFX } from "../../services/audioFx.js";
 import { Haptics } from "../../services/hapticsService.js";
 import { getState } from "../../state/store.js";
+import { clearGhostSilhouetteCache } from "../ghostSilhouetteRenderer.js";
 import { resolvePosePhotoSrc } from "../poseRefMedia.js";
 import { createScreenNotice } from "../screenNotice.js";
 import {
@@ -43,7 +48,7 @@ function normalizeInitialLayerMode(style) {
  * Экран 2: Калибровка позы (Lens Coating Liquid Glass).
  * @param {HTMLElement} root
  * @param {CalibrationScreenCallbacks} [callbacks]
- * @returns {{ render: (state: import("../../core/types.js").AppState) => void }}
+ * @returns {{ render: (state: import("../../core/types.js").AppState) => void, cleanup: () => void }}
  */
 export function createCalibrationScreen(root, callbacks = {}) {
   const dom = mountCalibrationScreenDom(root);
@@ -90,6 +95,12 @@ export function createCalibrationScreen(root, callbacks = {}) {
     syncUndoButton();
   }
 
+  /** @param {import("../../core/calibrationLoupeLogic.js").CalibrationHistoryEntry} entry */
+  function commitHistorySnapshot(entry) {
+    historyStack = pushCalibrationHistory(historyStack, entry);
+    syncUndoButton();
+  }
+
   function popHistory() {
     const popped = popCalibrationHistory(historyStack);
     historyStack = popped.stack;
@@ -99,6 +110,7 @@ export function createCalibrationScreen(root, callbacks = {}) {
   function updateFramingUi() {
     const resolved = getEffectiveFraming();
     const display = getCalibrationFramingDisplay(currentFraming, resolved);
+    const draft = getState().draftCalibration;
     for (const item of CALIBRATION_FRAMING_SELECTOR_OPTIONS) {
       const btn = dom.framingButtons[item.key];
       if (!btn) continue;
@@ -106,8 +118,15 @@ export function createCalibrationScreen(root, callbacks = {}) {
       btn.classList.toggle("is-active", selected);
       btn.setAttribute("aria-selected", String(selected));
     }
-    dom.canvasSlotEl.classList.toggle("is-closeup-zoom", resolved === "closeup");
-    dom.subtitleEl.textContent = `Калибровка · ${display.label}`;
+    const isCloseup = resolved === "closeup";
+    dom.canvasSlotEl.classList.toggle("is-closeup-zoom", isCloseup);
+    if (isCloseup) {
+      const origin = computePortraitZoomOrigin(draft?.landmarks);
+      dom.canvasSlotEl.style.transformOrigin = `${origin.xPct}% ${origin.yPct}%`;
+    } else {
+      dom.canvasSlotEl.style.transformOrigin = "";
+    }
+    dom.subtitleEl.textContent = formatCalibrationHeaderSubtitle(currentFraming, resolved);
     dom.framingHintEl.textContent = display.hint;
     const activeBtn = dom.framingButtons[currentFraming];
     if (activeBtn && activeBtn.offsetWidth > 0) {
@@ -140,21 +159,29 @@ export function createCalibrationScreen(root, callbacks = {}) {
   function draw() {
     const draft = getState().draftCalibration;
     if (!draft) return;
+    const activeJointIdx = gestures.getDraggedJointIndex();
     const effectiveFraming = getEffectiveFraming();
-    if (currentFraming === "auto") {
+    if (currentFraming === "auto" && activeJointIdx < 0) {
       updateFramingUi();
     }
     dom.mirrorBtn.classList.toggle("is-active", isMirrored);
     dom.mirrorBtn.setAttribute("aria-pressed", String(isMirrored));
     syncUndoButton();
-    dom.hiddenBoxEl.hidden =
-      renderHiddenJointChips(
-        dom.hiddenChipsEl,
-        dom.hiddenCountEl,
-        dom.restoreAllBtn,
-        draft.landmarks
-      ) === 0;
-    const activeJointIdx = gestures.getDraggedJointIndex();
+    const hiddenCount = renderHiddenJointChips(
+      dom.hiddenChipsEl,
+      dom.hiddenCountEl,
+      dom.restoreAllBtn,
+      draft.landmarks,
+      effectiveFraming
+    );
+    const isCollapsed = hiddenCount === 0;
+    dom.hiddenBoxEl.hidden = false;
+    dom.hiddenBoxEl.classList.toggle("is-collapsed", isCollapsed);
+    dom.hiddenBoxEl.setAttribute("aria-hidden", String(isCollapsed));
+    if (effectiveFraming === "closeup" && activeJointIdx < 0) {
+      const origin = computePortraitZoomOrigin(draft.landmarks);
+      dom.canvasSlotEl.style.transformOrigin = `${origin.xPct}% ${origin.yPct}%`;
+    }
     const palette = readCalibrationCoatingPalette(root);
     const shared = {
       img: loadedImg,
@@ -185,8 +212,9 @@ export function createCalibrationScreen(root, callbacks = {}) {
   function toggleJoint(idx) {
     const draft = getState().draftCalibration;
     if (!draft || idx < 0) return;
-    pushHistory(draft);
+    const snap = createCalibrationSnapshot(draft.landmarks, isMirrored);
     if (toggleJointVisibility(draft.landmarks, idx) === null) return;
+    commitHistorySnapshot(snap);
     clearNotice();
     draw();
   }
@@ -210,6 +238,7 @@ export function createCalibrationScreen(root, callbacks = {}) {
     getLoadedImg: () => loadedImg,
     hasHistory: () => historyStack.length > 0,
     pushHistory,
+    commitHistorySnapshot,
     popHistory,
     resetEditorSession: () => {
       isMirrored = false;
@@ -250,6 +279,7 @@ export function createCalibrationScreen(root, callbacks = {}) {
 
     if (draft !== activeDraftObj) {
       activeDraftObj = draft;
+      clearGhostSilhouetteCache();
       isMirrored = false;
       historyStack = [];
       currentFraming = resolvePoseFraming(draft);
@@ -258,7 +288,7 @@ export function createCalibrationScreen(root, callbacks = {}) {
       dom.titleEl.textContent = draft.name || "Калибровка";
       dom.stageEl.style.background = draft.bg || "";
       clearNotice();
-      gestures.reset();
+      gestures.reset(draft);
       hideLoupe();
       updateFramingUi();
       updateLayerUi();
@@ -292,5 +322,11 @@ export function createCalibrationScreen(root, callbacks = {}) {
     draw();
   }
 
-  return { render };
+  function cleanup() {
+    gestures.cleanup();
+    hideLoupe();
+    clearGhostSilhouetteCache();
+  }
+
+  return { render, cleanup };
 }

@@ -4,6 +4,7 @@ import {
   resolveEffectiveMirrorRef
 } from "../core/overlayTransformLogic.js";
 import { getOrCreateCutoutUrl } from "../services/cutoutCacheService.js";
+import { clearGhostSilhouetteCache, computeGhostLayerAlpha } from "./ghostSilhouetteRenderer.js";
 import { clampOverlayOpacity } from "./overlayStyleRenderer.js";
 import { resolvePosePhotoSrc } from "./poseRefMedia.js";
 
@@ -59,7 +60,7 @@ export function createCameraPhotoOverlay(viewportBox, overlayCanvas, options = {
     activeCutoutUrl = "";
     wrap.classList.remove("is-ghost-cutout");
     wrap.classList.add("is-ghost-fallback");
-    wrap.style.opacity = String((lastOpacity / 100) * 0.78);
+    wrap.style.opacity = String(computeGhostLayerAlpha(lastOpacity, 1));
     if (photoSrc && img.getAttribute("src") !== photoSrc) {
       img.src = photoSrc;
     }
@@ -92,13 +93,16 @@ export function createCameraPhotoOverlay(viewportBox, overlayCanvas, options = {
   });
 
   function hide() {
+    const shouldClearGhostCache = active || activeStyle === "ghost";
     requestToken++;
     active = false;
     activeStyle = "";
     requestedCutoutKey = "";
     showingCutout = false;
+    wrap.style.opacity = "0";
     wrap.hidden = true;
     wrap.classList.remove("is-on", "is-ghost-fallback", "is-ghost-cutout");
+    if (shouldClearGhostCache) clearGhostSilhouetteCache();
   }
 
   /**
@@ -134,6 +138,7 @@ export function createCameraPhotoOverlay(viewportBox, overlayCanvas, options = {
       requestedCutoutKey = "";
       showingCutout = false;
       failedCutoutKey = "";
+      clearGhostSilhouetteCache();
       if (nextPhotoSrc !== failedPhotoSrc) failedPhotoSrc = "";
       if (!nextPhotoSrc) img.removeAttribute("src");
     }
@@ -180,7 +185,7 @@ export function createCameraPhotoOverlay(viewportBox, overlayCanvas, options = {
     if (showingCutout && activeCutoutUrl) {
       wrap.classList.remove("is-ghost-fallback");
       wrap.classList.add("is-ghost-cutout");
-      wrap.style.opacity = String(op / 100);
+      wrap.style.opacity = String(computeGhostLayerAlpha(op, 1));
       return true;
     }
 
@@ -211,7 +216,7 @@ export function createCameraPhotoOverlay(viewportBox, overlayCanvas, options = {
           img.src = cutoutUrl;
           wrap.classList.remove("is-ghost-fallback");
           wrap.classList.add("is-ghost-cutout");
-          wrap.style.opacity = String(lastOpacity / 100);
+          wrap.style.opacity = String(computeGhostLayerAlpha(lastOpacity, 1));
         })
         .catch(() => {
           if (token === requestToken) failedCutoutKey = cutoutKey;

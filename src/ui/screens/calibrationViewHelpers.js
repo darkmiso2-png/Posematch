@@ -1,3 +1,4 @@
+import { filterHiddenJointsForFraming } from "../../core/calibrationFramingLogic.js";
 import {
   canvasToNormalized,
   findNearestJoint,
@@ -56,15 +57,22 @@ function getCanvasPointerPos(canvas, e) {
 }
 
 /**
- * Безопасный DOM-рендер блока скрытых точек через textContent.
+ * Безопасный DOM-рендер блока скрытых точек через textContent с учётом кадрирования.
  * @param {HTMLElement} chipsContainer
  * @param {HTMLElement} countEl
  * @param {HTMLButtonElement} restoreAllBtn
  * @param {import("../../core/types.js").JointPoint[]} landmarks
- * @returns {number} Количество скрытых точек
+ * @param {import("../../core/types.js").PoseFraming} [framing]
+ * @returns {number} Количество скрытых точек в текущем кадрировании
  */
-export function renderHiddenJointChips(chipsContainer, countEl, restoreAllBtn, landmarks) {
-  const hidden = getHiddenJoints(landmarks);
+export function renderHiddenJointChips(
+  chipsContainer,
+  countEl,
+  restoreAllBtn,
+  landmarks,
+  framing = "full"
+) {
+  const hidden = filterHiddenJointsForFraming(getHiddenJoints(landmarks), framing);
   countEl.textContent = String(hidden.length);
   restoreAllBtn.hidden = hidden.length === 0;
   chipsContainer.replaceChildren();
