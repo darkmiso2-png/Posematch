@@ -100,6 +100,18 @@ async function defaultBuildCutoutBlob(photoSrc, segmentMask) {
 }
 
 /**
+ * Безопасное чтение global indexedDB (в restricted/private-режимах геттер может бросить SecurityError).
+ * @returns {IDBFactory | null}
+ */
+function getSafeIdbFactory() {
+  try {
+    return typeof indexedDB !== "undefined" ? indexedDB : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Создаёт двухуровневый (Memory LRU + IndexedDB) сервис кэширования вырезок.
  * @param {CutoutCacheDeps} [deps]
  */
@@ -117,12 +129,7 @@ export function createCutoutCacheService(deps = {}) {
     ((url) => {
       if (typeof URL !== "undefined" && URL.revokeObjectURL) URL.revokeObjectURL(url);
     });
-  const idbFactory =
-    deps.idbFactory !== undefined
-      ? deps.idbFactory
-      : typeof indexedDB !== "undefined"
-        ? indexedDB
-        : null;
+  const idbFactory = deps.idbFactory !== undefined ? deps.idbFactory : getSafeIdbFactory();
 
   /** @type {Map<string, { url: string, poseId: string }>} */
   const memoryCache = new Map();

@@ -6,7 +6,8 @@
 
 ## Задачи QA-полировки и перфоманса (Epic E1 / E2 / E4 / E5 / T01 / R1 / R2 / R3)
 
-- [x] **Reliability Hardening (Срезы #1 и #2 — 8 дефектов: 3 Blocker, 5 Major, Swarm):**
+- [x] **Reliability Hardening (Срезы #1, #2 и микро-фикс Blocker-ов #3):**
+  - **Срез #3 (Blocker-ы хранилищ):** в `storageService.js:sanitizeCalibrationItem()` разрешён пустой `imageDataUrl` (`undefined`/`""` → `""`) для сохранения QR-поз после перезагрузки с валидацией непустых `data:image/`; в `cutoutCacheService.js` добавлен `getSafeIdbFactory()` с `try/catch` на геттере `indexedDB` (защита от `SecurityError`). Тесты: `tests/hardeningStorageBlockers.test.js`.
   - **Срез #1 (UI Lifecycle и навигация):** идемпотентный биндер `cameraPointerBinder.js` для перепривязки pointer-слушателей в `cameraSeriesBar.js` (с освобождением capture) и `cameraCaptureFx.js` + `cameraScreenBindings.js`; `cancelLaunch()` и `canLaunchCamera` в `floatingTabBar.js` + закрытие `bottomSheet?.close(false)` при смене экрана в `main.js`. Тесты: `tests/hardeningLifecycle.test.js`.
   - **Срез #2 (HAL, MediaPipe WASM, захват/burst и GPU-память «Призрака»):** отменяемый `cameraVideoAttach.js` и строгие проверки `stream` в `cameraService.js`; сериализующая очередь `mediapipeOpQueue.js` и защита `detectPosesOnVideo()`/`initPoseLandmarker()` в `mediapipeService.js`; повторная проверка `isStreamReady` + отзыв `blob:` в `cameraShotCapture.js` и `finally` обнуление canvas в `shotMediaService.js`; последовательный `cameraBurstRunner.js` в `cameraController.js`; пул переиспользования `SurfaceHolder` в `ghostSilhouetteRenderer.js` (синхронизировано в `ftCameraOverlays.test.js`) и `clearGhostSilhouetteCache()` в `cameraFrameProcessor.js:resetForSession()`. Тесты: `tests/hardeningCameraMlRaces.test.js`, `tests/hardeningCaptureMemory.test.js`.
 

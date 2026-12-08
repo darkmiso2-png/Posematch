@@ -57,11 +57,10 @@ function sanitizeCalibrationItem(raw) {
   const nameRes = validateCalibrationName(typeof obj.name === "string" ? obj.name : "");
   if (!nameRes.ok) return null;
 
-  const imageDataUrl =
-    typeof obj.imageDataUrl === "string" && obj.imageDataUrl.startsWith("data:image/")
-      ? obj.imageDataUrl
-      : "";
-  if (!imageDataUrl) return null;
+  const rawImg = obj.imageDataUrl;
+  const validImg = typeof rawImg === "string" && rawImg.startsWith("data:image/");
+  if (rawImg !== undefined && rawImg !== "" && !validImg) return null;
+  const imageDataUrl = typeof rawImg === "string" ? rawImg : "";
 
   const landmarks = sanitizeLandmarks(obj.landmarks);
   if (!landmarks) return null;
