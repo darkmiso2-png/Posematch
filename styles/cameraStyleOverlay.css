@@ -23,7 +23,6 @@
   height: 100%;
   object-fit: contain;
   object-position: center center;
-  transform-origin: center center;
   will-change: transform;
   pointer-events: none;
   user-select: none;
@@ -34,13 +33,11 @@
   opacity: 0;
 }
 
-/* Прозрачная монохромная cut-out вырезка человека для режима «Призрак» (0.5b) */
+/* Прозрачная монохромная cut-out вырезка человека для режима «Призрак» (0.5b, без live CSS filter) */
 .cam-photo-overlay.is-ghost-cutout .cam-photo-overlay-img {
   opacity: 1;
   -webkit-mask-image: none;
   mask-image: none;
-  filter: grayscale(1) brightness(1.06) drop-shadow(0 0 10px rgba(248, 250, 252, 0.32));
-  transition: filter 0.22s ease;
 }
 
 /* Двухкнопочный свёрнутый триггер дока при активной позе («Вид» + «Режим») */
@@ -249,7 +246,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .cam-photo-overlay,
-  .cam-photo-overlay.is-ghost-cutout .cam-photo-overlay-img,
   .adj-chip,
   .ov-clear-pose-btn {
     transition: none;

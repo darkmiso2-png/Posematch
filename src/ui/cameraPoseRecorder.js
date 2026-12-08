@@ -8,9 +8,10 @@ import { transformShotLandmarksForCapture } from "../core/cameraMirrorLogic.js";
 import { POSE_RECORD_SECONDS } from "../core/constants.js";
 import { mirrorWorldLandmarks } from "../core/pose3dAnalyzer.js";
 import { cloneLandmarks } from "../core/poseMath.js";
+import { generateNextCustomPoseName } from "../core/poseNamingLogic.js";
 import { playCountdownTick, playShutterSound } from "../services/audioVoiceService.js";
 import { captureVideoFrame } from "../services/cameraService.js";
-import { openCalibrationDraft, updateRuntime } from "../state/store.js";
+import { getState, openCalibrationDraft, updateRuntime } from "../state/store.js";
 
 /**
  * Контроллер 3-секундной записи эталонной позы с камеры.
@@ -77,7 +78,7 @@ export function createPoseRecorder(deps) {
       : null;
     openCalibrationDraft({
       id: `rec-${Date.now()}`,
-      name: "Моя поза",
+      name: generateNextCustomPoseName(getState().savedCalibrations),
       source: "recorded",
       category: "saved",
       imageDataUrl: dataUrl,

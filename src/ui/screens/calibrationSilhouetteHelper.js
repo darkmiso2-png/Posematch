@@ -1,8 +1,10 @@
+import { isJointDimmedForFraming } from "../../core/calibrationFramingLogic.js";
 import {
   getExcludedJointsForFraming,
   getFramingCutoffY
 } from "../../core/calibrationLoupeLogic.js";
 import { clamp, isJointActive, midpoint } from "../../core/poseMath.js";
+import { drawGhostSilhouette } from "../ghostSilhouetteRenderer.js";
 
 /** @typedef {"outline" | "skeleton" | "ghost"} CalibrationLayerMode */
 
@@ -97,16 +99,28 @@ export function drawCalibrationSilhouetteLayer(ctx, params) {
   const unit = clamp(shSpan * 0.14, 5, Math.min(width, height) * 0.055);
   const strokeGrad = createCalibrationCoatingStroke(ctx, width, height, palette);
 
+  if (filledGhost) {
+    const targetPts = landmarks.map((p) => ({
+      x: (p?.x ?? 0) * width,
+      y: (p?.y ?? 0) * height,
+      active: isJointActive(p)
+    }));
+    drawGhostSilhouette(ctx, {
+      width,
+      height,
+      targetPts,
+      overlayOpacity: 85,
+      fillColor: "rgba(241, 245, 249, 1)",
+      excludedJoints: excluded,
+      dimmedAlpha: 0.16,
+      edgeFeatherPx: 1.25
+    });
+    return;
+  }
+
   /** @param {boolean} inZone */
   const paintPath = (inZone) => {
-    ctx.globalAlpha = inZone ? (filledGhost ? 0.92 : 0.94) : 0.16;
-    if (filledGhost) {
-      ctx.fillStyle = "rgba(226, 232, 240, 0.24)";
-      ctx.strokeStyle = strokeGrad;
-      ctx.fill();
-      ctx.stroke();
-      return;
-    }
+    ctx.globalAlpha = inZone ? 0.94 : 0.16;
     ctx.strokeStyle = strokeGrad;
     ctx.stroke();
   };
@@ -114,7 +128,7 @@ export function drawCalibrationSilhouetteLayer(ctx, params) {
   ctx.save();
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
-  ctx.lineWidth = (filledGhost ? 1.8 : 2.6) * inv;
+  ctx.lineWidth = 2.6 * inv;
 
   if (isJointActive(shL) && isJointActive(shR) && isJointActive(hipL) && isJointActive(hipR)) {
     const pShL = ptPx(11);
@@ -138,7 +152,7 @@ export function drawCalibrationSilhouetteLayer(ctx, params) {
     ctx.quadraticCurveTo(hipMid.x, hipMid.y + unit * 0.75, pHipL.x, pHipL.y);
     ctx.quadraticCurveTo(waistL.x, waistL.y, pShL.x, pShL.y);
     ctx.closePath();
-    paintPath(!excluded.has(23) && !excluded.has(24));
+    paintPath(!isJointDimmedForFraming(23, framing) && !isJointDimmedForFraming(24, framing));
   }
 
   /** @type {readonly [number, number, number, number][]} */
@@ -156,7 +170,7 @@ export function drawCalibrationSilhouetteLayer(ctx, params) {
   for (const [a, b, r1, r2] of limbs) {
     if (!isJointActive(landmarks[a]) || !isJointActive(landmarks[b])) continue;
     traceCapsule(ctx, ptPx(a), ptPx(b), r1, r2);
-    paintPath(!excluded.has(a) && !excluded.has(b));
+    paintPath(!isJointDimmedForFraming(a, framing) && !isJointDimmedForFraming(b, framing));
   }
 
   if (isJointActive(landmarks[0])) {
@@ -169,7 +183,7 @@ export function drawCalibrationSilhouetteLayer(ctx, params) {
     } else {
       ctx.arc(head.x, head.y, rx, 0, Math.PI * 2);
     }
-    paintPath(!excluded.has(0));
+    paintPath(!isJointDimmedForFraming(0, framing));
   }
   ctx.restore();
 }

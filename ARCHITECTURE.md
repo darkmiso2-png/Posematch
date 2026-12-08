@@ -43,6 +43,7 @@
 - `styles/posesMyPacks.css` — стили полки «Мои подборки» со слоёными карточками на экране «Позы» (без `#34D399`).
 - `styles/calibration.css` — стили Экрана 2 v1.2 (Lens Coating Liquid Glass): шапка, холст и базовые поверхности калибровки.
 - `styles/calibrationTools.css` — стили инструментов Экрана 2: Clear Glass капсула кадрирования, круглая оптическая лупа `112px`, док инструментов и жемчужная кнопка `.btn-pearl` (вынесено из `calibration.css` в `R3`).
+- `styles/calibrationParity.css` — стили Wave 3 parity Калибровки (`FT-26`–`FT-29`: компактная шапка `390px`, позиция тоста `.app-toast`, 1-строчный скролл/скрытие «Скрытых точек», градиент-скрим под подсказкой; 0 `#34D399`).
 - `styles/camera.css` — стили полноэкранной Камеры v1.2: виньетки, строка затвора, экран «Нет доступа к камере», скрытие `.topbar` и безопасная зона тостов (`168px`/`292px`).
 - `styles/cameraHeader.css` — стили однострочной шапки Камеры (`⊞ · ◯ % · [⏱|⚡|⚙]`), `#hud-pill` и парящей подсказки `.cam-hint`.
 - `styles/cameraDock.css` — стили морфинг-дока Камеры (`Clear Glass` -> `Lens Coating`) и контекстного ползунка порога `70–95%`.
@@ -51,6 +52,7 @@
 - `styles/cameraGuides.css` — стили оверлеев Камеры (0.9b): сетка `3×3`, маска формата кадра, уровень горизонта `0°` (`#34D399` на `.is-level`), крупный отсчёт таймера и экранная вспышка.
 - `styles/cameraNoPose.css` — стили состояния Камеры «Поза не выбрана» (`.cam-nopose-card` Liquid Glass с маскотом Pozy и кнопками «Выбрать позу» / «Загрузить фото»).
 - `styles/cameraParity.css` — стили Wave 2 parity Камеры (`FT-15`, `FT-13`, `FT-17`: кнопка «Снимать без позы», компактная пилюля `+ Выбрать позу` без `backdrop-filter`, `touch-action: none` в «Подгонке» и скрытие белого системного спиннера `<video>` до `is-stream-ready`).
+- `styles/cameraOverlays.css` — стили Wave 3 оверлеев Камеры (`FT-12`, `FT-14`: единый `transform-origin: 50% 25%` и выравнивание `#cam-photo-overlay` и `#overlay-canvas`).
 - `styles/gallery.css` — стили Экрана 4 v1.2 (Lens Coating Liquid Glass): шапка, чипсы `--coat-*`, метаданные, панель действий, безопасная зона тостов `270px` и Empty State с Pozy.
 - `styles/galleryStage.css` — стили сцены просмотра, плёнки миниатюр `56×68px` и «Лучшего дубля» Экрана 4 (вынесено из `gallery.css` в `R3`).
 - `styles/galleryXray.css` — стили оптического X-Ray (скан-линия, виньетка, пилюля точности со сдвигом при PiP) и сравнения PiP / 50/50 Экрана 4 v1.2.
@@ -85,6 +87,7 @@
 - `src/core/cameraFramePipeline.js` — чистый DOM-free конвейер обработки кадра камеры (`selectValidatedPose`, `evaluateFrame` для `free`/`waiting`/`detected`, сброс лока/валидатора/3D и `buildCapturedShotRecord`). С `0.11` строит `VisibilityMask` из `adaptLandmarksToAspect` (`AI-37`), с `AI-01` адаптирует пропорции `refLms` под пользователя через `bodyRatioRetargeting.js` и передаёт `effectiveFraming` в оценку, 3D-анализ и подсказки.
 - `src/core/calibrationLogic.js` — чистая DOM-free логика калибровки (296 строк): координаты с защитой от `NaN`/`Infinity`, расчёт размеров холста, hit-test, иммутабельный `moveJoint`, видимость, L/R зеркало, валидация скелета и жесты.
 - `src/core/calibrationLoupeLogic.js` — чистая DOM-free логика Калибровки v1.2: опции капсулы кадрирования (`Полный`/`По пояс`/`Портрет`), умное позиционирование лупы `112px` у краёв и Undo-стек.
+- `src/core/calibrationFramingLogic.js` — чистая DOM-free логика Wave 3 Калибровки (`FT-24`, `FT-26`, `FT-29`, `FT-30`, `FT-32`): подписи шапки, динамический `transform-origin` зума «Портрет», фильтрация скрытых точек и приглушение ног по кадрированию.
 - `src/core/cameraConstraintsLogic.js` — чистая DOM-free логика ограничений и таймаутов камеры (`CAMERA_HAL_RELEASE_DELAY_MS = 250`, `CAMERA_START_TIMEOUT_MS = 6000`, `CameraStartTimeoutError`, каскад `facingMode: "user"` без молчаливого отката на заднюю камеру и тосты отката).
 - `src/core/cameraFreeShotLogic.js` — чистая DOM-free логика видимости дока, карточки «Поза не выбрана» и пилюли `+ Выбрать позу` в режиме свободной съёмки (`FT-15`, `FT-21`).
 - `src/core/cameraHudLogic.js` — чистая логика Экрана 3: автозатвор 800 ms, SVG-кольцо, отсчет 3-2-1, классификатор ошибок камеры, определение направления по deviceId/label и стартовый эталон.
@@ -103,6 +106,7 @@
 - `src/core/poseEvaluator.js` — оценка совпадения позы по углам сегментов и генерация подсказок из словаря 24 подсказок с `hintId` и `amberZone`. С `0.11` итог — взвешенная перенормировка только по активным сегментам `VisibilityMask` (7-й опциональный параметр) с безопасным fallback без `NaN`.
 - `src/core/poseAlignment.js` — расчет целевого скелета на экране (режим «К телу» и сглаживание).
 - `src/core/poseCatalogLogic.js` — чистая логика каталога «Позы», фильтрация, серии, очередь, автоименование `Моя поза N` и единый поиск `findPoseById`.
+- `src/core/poseNamingLogic.js` — чистая DOM-free логика уникального авто-нейминга пользовательских поз `Моя поза N` и отсева сырых имён файлов Android/камеры (`FT-31`).
 - `src/core/poseTransferLogic.js` — чистая логика Экспорта/Импорта коллекции поз (`"Pozy"`/`"PoseMatch"`, сохранение `photoUrl`/`photoPosition`, `framing`, `favorite`, `bg`).
 - `src/core/poseQrCodec.js` — чистый DOM-free бинарный кодек `QR-поза` (`v1.<base64url>` поверх `Uint8Array`, 33 точки без фото, валидация и URL-хелперы).
 - `src/core/diagnosticsLogic.js` — чистая DOM-free логика кольцевого буфера последних 5 ошибок и форматирования диагностического отчёта (включая статус `torch` и метод вспышки).
@@ -173,6 +177,7 @@
 - `src/ui/cameraPoseRecorder.js` — контроллер 3-секундного отсчета и записи эталонной позы с камеры.
 - `src/ui/cameraTimerRunner.js` — таймер обратного отсчёта `1000ms` с озвучкой `t3`/`t2`/`t1`, тиком `AudioFX`/`Haptics` и гарантированной отменой.
 - `src/ui/overlayRenderer.js` — фасад отрисовки оверлея камеры, статичного скелета и холста калибровки на `<canvas>`.
+- `src/ui/ghostSilhouetteRenderer.js` — единый рендерер воздушного силуэта «Призрак» с линейной прозрачностью, `1.25px` сглаживанием краёв и LRU-кэшем offscreen-canvas для Камеры (`FT-12`) и Калибровки (`FT-23`).
 - `src/ui/overlayStyleRenderer.js` — рендер стилей наложения на `<canvas>` (`Скелет`, органический `Контур`, фоллбеки `Фото` и `Призрак` с изоляцией `ctx.globalAlpha`).
 - `src/ui/cameraPhotoOverlay.js` — изолированный DOM-слой фото-референса под `#overlay-canvas` с `onerror`-фоллбеком и зеркалированием по `shouldMirrorReferencePreview`.
 - `src/ui/cameraOverlayGestures.js` — контроллер pointer-жестов вкладки `Вид → Подгонка` (1-finger drag с `computeDragOffsetBounds`, 2-finger pinch-to-zoom, re-clamp и подсказка `Тяни кадр`).

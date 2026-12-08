@@ -1,9 +1,10 @@
-import {
-  CUSTOM_POSE_DEFAULT_PREFIX,
-  CUSTOM_POSE_TITLE_MAX_LENGTH,
-  FRAMING_LABELS
-} from "./constants.js";
+import { FRAMING_LABELS } from "./constants.js";
 import { DEMO_REFERENCE_POSES, IDEA_PACKS } from "./ideaPacksData.js";
+import {
+  generateNextCustomPoseName,
+  normalizePoseTitleText,
+  resolveUploadedPoseName
+} from "./poseNamingLogic.js";
 
 /**
  * Определяет крупность плана позы с обратной совместимостью по category.
@@ -148,18 +149,7 @@ export function resolvePoseDeletionState(input) {
  * @returns {string}
  */
 export function buildNextCustomPoseTitle(poses) {
-  let maxNum = 0;
-  const rx = new RegExp(`^${CUSTOM_POSE_DEFAULT_PREFIX}\\s+(\\d+)$`, "i");
-  for (const pose of poses) {
-    const match = (pose.name || "").trim().match(rx);
-    if (match) {
-      const n = Number.parseInt(match[1], 10);
-      if (Number.isFinite(n) && n > maxNum) {
-        maxNum = n;
-      }
-    }
-  }
-  return `${CUSTOM_POSE_DEFAULT_PREFIX} ${maxNum + 1}`;
+  return generateNextCustomPoseName(poses);
 }
 
 /**
@@ -168,11 +158,7 @@ export function buildNextCustomPoseTitle(poses) {
  * @returns {{ ok: true, title: string } | { ok: false, title: string, error: string }}
  */
 export function normalizeCustomPoseTitle(rawTitle) {
-  const normalized = (typeof rawTitle === "string" ? rawTitle : "")
-    .trim()
-    .replace(/\s+/g, " ")
-    .slice(0, CUSTOM_POSE_TITLE_MAX_LENGTH)
-    .trim();
+  const normalized = normalizePoseTitleText(rawTitle);
 
   if (!normalized) {
     return {
@@ -186,20 +172,14 @@ export function normalizeCustomPoseTitle(rawTitle) {
 }
 
 /**
- * Разрешает имя импортируемой позы: при пустом значении или имени только из цифр
- * (например MediaStore ID `1000022405` / `1000022405.jpg`) возвращает инкрементальное `Моя поза N`.
+ * Разрешает имя импортируемой позы: при пустом значении или сыром имени файла
+ * (например MediaStore ID `1000022405` / `1000022405.jpg`, `IMG_...`) возвращает инкрементальное `Моя поза N`.
  * @param {string | null | undefined} rawName
  * @param {readonly import("./types.js").PoseReference[]} poses
  * @returns {string}
  */
 export function resolveImportedPoseTitle(rawName, poses) {
-  const raw = typeof rawName === "string" ? rawName.trim() : "";
-  const stem = raw.replace(/\.[a-z0-9]{1,8}$/i, "").trim();
-  if (!stem || /^\d+$/.test(stem)) {
-    return buildNextCustomPoseTitle(poses);
-  }
-  const normalized = normalizeCustomPoseTitle(stem);
-  return normalized.ok ? normalized.title : buildNextCustomPoseTitle(poses);
+  return resolveUploadedPoseName(rawName, poses);
 }
 
 /**

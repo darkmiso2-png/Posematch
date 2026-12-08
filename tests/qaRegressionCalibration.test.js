@@ -128,7 +128,7 @@ describe("QA Wave 4 Calibration regressions (BUG-55, BUG-56, BUG-49, BUG-50)", (
     expect(cssMain).toMatch(/\.calib-stage\s*\{[^}]*flex:\s*1\s+1\s+0;\s*min-height:\s*0;/s);
     expect(cssMain).toMatch(/#calib-canvas\s*\{[^}]*max-height:\s*100%;/s);
     expect(cssTools).toMatch(
-      /\.calib-hidden-chips\s*\{[^}]*max-height:\s*64px;\s*overflow-y:\s*auto;/s
+      /\.calib-hidden-chips\s*\{[^}]*flex-wrap:\s*nowrap;[^}]*overflow-x:\s*auto;/s
     );
 
     const screen = createCalibrationScreen(root);

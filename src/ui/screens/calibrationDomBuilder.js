@@ -163,7 +163,7 @@ export function mountCalibrationScreenDom(root) {
   titleEl.textContent = "Калибровка";
   const subtitleEl = document.createElement("span");
   subtitleEl.id = "calib-subtitle";
-  subtitleEl.textContent = "Калибровка · Полный";
+  subtitleEl.textContent = "Полный рост";
   titles.append(titleEl, subtitleEl);
 
   const qrBtn = document.createElement("button");
@@ -222,8 +222,9 @@ export function mountCalibrationScreenDom(root) {
   stageEl.append(framingBarEl, canvasSlotEl, framingHintEl, loupeEl);
 
   const hiddenBoxEl = document.createElement("div");
-  hiddenBoxEl.className = "calib-hidden-box clear-glass";
-  hiddenBoxEl.hidden = true;
+  hiddenBoxEl.className = "calib-hidden-box clear-glass is-collapsed";
+  hiddenBoxEl.hidden = false;
+  hiddenBoxEl.setAttribute("aria-hidden", "true");
   const hiddenHead = document.createElement("div");
   hiddenHead.className = "calib-hidden-head";
   const hiddenTitle = document.createElement("span");

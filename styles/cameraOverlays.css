@@ -1,0 +1,14 @@
+/* Единая система координат и выравнивание кропа оверлеев Камеры (FT-12, FT-14) */
+
+#cam-photo-overlay .cam-photo-overlay-img {
+  transform-origin: 50% 25%;
+}
+
+#screen-camera .viewport-box #overlay-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}

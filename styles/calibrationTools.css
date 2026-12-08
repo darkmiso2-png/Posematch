@@ -108,10 +108,11 @@
 }
 .calib-hidden-chips {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 5px;
-  max-height: 64px;
-  overflow-y: auto;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
 }
 .calib-chip-btn {
   border: 1px solid rgba(255, 255, 255, 0.16);

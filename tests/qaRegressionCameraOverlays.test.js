@@ -132,7 +132,7 @@ describe("BUG-35: Ghost mode renders soft monochrome silhouette without colored 
     const fb = css.indexOf(".cam-photo-overlay.is-ghost-fallback .cam-photo-overlay-img");
     expect(css.slice(fb, css.indexOf("}", fb))).toContain("opacity: 0;");
     const cut = css.indexOf(".cam-photo-overlay.is-ghost-cutout .cam-photo-overlay-img");
-    expect(css.slice(cut, css.indexOf("}", cut))).toContain("grayscale(1)");
+    expect(css.slice(cut, css.indexOf("}", cut))).not.toMatch(/filter\s*:/i);
   });
 
   it("draws filled soft monochrome ghost silhouette on canvas until cutout is ready", () => {

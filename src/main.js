@@ -26,6 +26,7 @@ import {
 import { createBottomSheetController } from "./ui/bottomSheet.js";
 import { createCameraController } from "./ui/cameraController.js";
 import { createFloatingTabBar } from "./ui/floatingTabBar.js";
+import { clearGhostSilhouetteCache } from "./ui/ghostSilhouetteRenderer.js";
 import { createIdeasSheetHandlers } from "./ui/ideasSheetHandlers.js";
 import { registerIdeasSheetViews } from "./ui/ideasSheetViews.js";
 import { createDeepEveningMistLoader } from "./ui/mistLoader.js";
@@ -239,7 +240,10 @@ const routeToScreen = createScreenRouter(screens, {
       appShell?.classList.remove("has-morph-open");
       camController?.deactivate();
     },
-    calibration: () => mistLoader?.hideImmediate(),
+    calibration: () => {
+      calibView.cleanup?.();
+      mistLoader?.hideImmediate();
+    },
     gallery: () => galleryView.cleanup()
   }
 });
@@ -320,6 +324,7 @@ window.addEventListener("pagehide", (event) => {
   if (!event.persisted) {
     clearShots();
     clearCutoutMemoryCache();
+    clearGhostSilhouetteCache();
   }
 });
 
@@ -328,6 +333,7 @@ window.addEventListener("beforeunload", () => {
   camController?.deactivate();
   clearShots();
   clearCutoutMemoryCache();
+  clearGhostSilhouetteCache();
 });
 
 initPoseLandmarker((mpStatus, mpMessage) => {

@@ -68,7 +68,8 @@ export function drawStageOverlay(
     styleOptions.overlayTransform,
     Boolean(styleOptions.effectiveCameraMirror),
     stageW,
-    stageH
+    stageH,
+    frameRect
   );
   const trackingState = resolveCameraTrackingState({
     hasPose: true,
@@ -93,6 +94,8 @@ export function drawStageOverlay(
     renderStageOverlayStyle(ctx, {
       width: containRect.width || width,
       height: containRect.height || height,
+      canvasWidth: width,
+      canvasHeight: height,
       targetPts,
       trackingState,
       amberZone: evalResult?.amberZone || null,

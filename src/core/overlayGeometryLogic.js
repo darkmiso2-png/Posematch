@@ -1,5 +1,5 @@
 import { computeAspectCrop } from "./aspectCropLogic.js";
-import { isJointActive } from "./poseMath.js";
+import { isJointActive, midpoint } from "./poseMath.js";
 
 /**
  * @typedef {{ x: number, y: number, width: number, height: number }} RectPx
@@ -99,4 +99,148 @@ export function mapLandmarksToContainRect(refLms, containRect) {
     y: containRect.y + p.y * containRect.height,
     active: isJointActive(p)
   }));
+}
+
+/** @type {readonly [number, number, string, number, number][]} */
+export const SILHOUETTE_LIMB_SPECS = [
+  [11, 13, "left_upper_arm", 0.78, 0.62],
+  [13, 15, "left_forearm", 0.6, 0.44],
+  [12, 14, "right_upper_arm", 0.78, 0.62],
+  [14, 16, "right_forearm", 0.6, 0.44],
+  [23, 25, "left_thigh", 1.05, 0.72],
+  [25, 27, "left_shin", 0.7, 0.46],
+  [24, 26, "right_thigh", 1.05, 0.72],
+  [26, 28, "right_shin", 0.7, 0.46]
+];
+
+/**
+ * @param {{ x: number, y: number }} shL
+ * @param {{ x: number, y: number }} shR
+ * @param {{ x: number, y: number }} hipL
+ * @param {{ x: number, y: number }} hipR
+ * @param {number} unit
+ */
+export function computeTorsoCurvePoints(shL, shR, hipL, hipR, unit) {
+  const shMid = midpoint(shL, shR);
+  const hipMid = midpoint(hipL, hipR);
+  return {
+    shTop: { x: shMid.x, y: shMid.y - unit * 0.65 },
+    hipBot: { x: hipMid.x, y: hipMid.y + unit * 0.75 },
+    waistL: {
+      x: shL.x + (hipL.x - shL.x) * 0.58 + (shMid.x - shL.x) * 0.14,
+      y: shL.y + (hipL.y - shL.y) * 0.58
+    },
+    waistR: {
+      x: shR.x + (hipR.x - shR.x) * 0.58 + (shMid.x - shR.x) * 0.14,
+      y: shR.y + (hipR.y - shR.y) * 0.58
+    }
+  };
+}
+
+/**
+ * @param {{ x: number, y: number }} p1
+ * @param {{ x: number, y: number }} p2
+ * @param {number} r1
+ * @param {number} r2
+ */
+export function computeCapsuleContour(p1, p2, r1, r2) {
+  const dx = p2.x - p1.x;
+  const dy = p2.y - p1.y;
+  const d = Math.hypot(dx, dy);
+  if (d < 1) return null;
+  const ux = dx / d;
+  const uy = dy / d;
+  const nx = -uy;
+  const ny = ux;
+  return {
+    a1x: p1.x + nx * r1,
+    a1y: p1.y + ny * r1,
+    a2x: p2.x + nx * r2,
+    a2y: p2.y + ny * r2,
+    b2x: p2.x - nx * r2,
+    b2y: p2.y - ny * r2,
+    b1x: p1.x - nx * r1,
+    b1y: p1.y - ny * r1,
+    uxr1: ux * r1,
+    uyr1: uy * r1,
+    uxr2: ux * r2,
+    uyr2: uy * r2
+  };
+}
+
+const GHOST_KEY_JOINTS = [0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28];
+
+/**
+ * Детерминированный ключ LRU-кэша силуэта Призрака по геометрии и параметрам стиля.
+ * @param {{ w: number, h: number, targetPts: import("./types.js").TargetPointPx[], featherPx: number, paintKey: string, excluded?: ReadonlySet<number>, dimmedAlpha: number, cacheKey?: string }} p
+ * @returns {string}
+ */
+export function buildGhostSilhouetteKey(p) {
+  const ptsKey = GHOST_KEY_JOINTS.map((i) =>
+    p.targetPts[i]?.active
+      ? `${i}:${Math.round(p.targetPts[i].x * 2)},${Math.round(p.targetPts[i].y * 2)}`
+      : ""
+  ).join(";");
+  const exclKey = p.excluded?.size ? [...p.excluded].sort((a, b) => a - b).join(",") : "";
+  return `${p.cacheKey || ""}|${p.w}x${p.h}|${p.featherPx}|${p.paintKey}|${exclKey}|${p.dimmedAlpha}|${ptsKey}`;
+}
+
+/**
+ * Генерирует плоские кривые замкнутой капсулы конечности (чистая геометрия без Canvas API).
+ * @param {{ x: number, y: number }} p1
+ * @param {{ x: number, y: number }} p2
+ * @param {number} r1
+ * @param {number} r2
+ * @returns {{ circle: [number, number, number] } | { move: [number, number], line1: [number, number], q1: [number, number, number, number], q2: [number, number, number, number], line2: [number, number], q3: [number, number, number, number], q4: [number, number, number, number] }}
+ */
+function buildCapsulePathOps(p1, p2, r1, r2) {
+  const c = computeCapsuleContour(p1, p2, r1, r2);
+  if (!c) return { circle: [p1.x, p1.y, Math.max(r1, r2)] };
+  return {
+    move: [c.a1x, c.a1y],
+    line1: [c.a2x, c.a2y],
+    q1: [c.a2x + c.uxr2, c.a2y + c.uyr2, p2.x + c.uxr2, p2.y + c.uyr2],
+    q2: [c.b2x + c.uxr2, c.b2y + c.uyr2, c.b2x, c.b2y],
+    line2: [c.b1x, c.b1y],
+    q3: [c.b1x - c.uxr1, c.b1y - c.uyr1, p1.x - c.uxr1, p1.y - c.uyr1],
+    q4: [c.a1x - c.uxr1, c.a1y - c.uyr1, c.a1x, c.a1y]
+  };
+}
+
+/**
+ * Собирает геометрические команды частей силуэта тела для активного или затемнённого слоя.
+ * @param {import("./types.js").TargetPointPx[]} pts
+ * @param {number} unit
+ * @param {ReadonlySet<number> | undefined} excl
+ * @param {boolean} dimmedOnly
+ */
+export function buildSilhouetteDrawOps(pts, unit, excl, dimmedOnly) {
+  const [shL, shR, hipL, hipR] = [pts[11], pts[12], pts[23], pts[24]];
+  const torsoDim = Boolean(excl && [11, 12, 23, 24].some((j) => excl.has(j)));
+  let torso = null;
+  if (shL?.active && shR?.active && hipL?.active && hipR?.active && torsoDim === dimmedOnly) {
+    const t = computeTorsoCurvePoints(shL, shR, hipL, hipR, unit);
+    torso = {
+      move: /** @type {[number, number]} */ ([shL.x, shL.y]),
+      quads: /** @type {[number, number, number, number][]} */ ([
+        [t.shTop.x, t.shTop.y, shR.x, shR.y],
+        [t.waistR.x, t.waistR.y, hipR.x, hipR.y],
+        [t.hipBot.x, t.hipBot.y, hipL.x, hipL.y],
+        [t.waistL.x, t.waistL.y, shL.x, shL.y]
+      ])
+    };
+  }
+  const capsules = [];
+  for (const [a, b, , r1Mul, r2Mul] of SILHOUETTE_LIMB_SPECS) {
+    const [pa, pb] = [pts[a], pts[b]];
+    if (!pa?.active || !pb?.active) continue;
+    if (Boolean(excl && (excl.has(a) || excl.has(b))) !== dimmedOnly) continue;
+    capsules.push(buildCapsulePathOps(pa, pb, unit * r1Mul, unit * r2Mul));
+  }
+  const h = pts[0];
+  const head =
+    h?.active && Boolean(excl?.has(0)) === dimmedOnly
+      ? /** @type {[number, number, number, number]} */ ([h.x, h.y, unit * 1.32, unit * 1.68])
+      : null;
+  return { torso, capsules, head };
 }
