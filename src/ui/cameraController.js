@@ -1,4 +1,4 @@
-import { BURST_INTERVAL_MS, BURST_SHOT_COUNT, SHUTTER_COOLDOWN_MS } from "../core/constants.js";
+import { SHUTTER_COOLDOWN_MS } from "../core/constants.js";
 import { POSE_HINT_DICTIONARY } from "../core/poseHints.js";
 import { setSpeechPaused } from "../services/audioVoiceService.js";
 import { syncFlashDiagnostics, turnOffTorchSafe } from "../services/cameraFlashService.js";
@@ -11,6 +11,7 @@ import {
 import { createFrameLightSamplerService } from "../services/frameLightSamplerService.js";
 import { setVideoEngineProfile } from "../services/mediapipeService.js";
 import { getState, resetCameraRuntime } from "../state/store.js";
+import { createCameraBurstRunner } from "./cameraBurstRunner.js";
 import {
   createCameraFrameProcessor,
   isCameraPanelOpen,
@@ -44,10 +45,6 @@ export function createCameraController(cameraView, deps = {}) {
   let isActive = false;
   let rafId = 0;
   let sessionToken = 0;
-  let isBursting = false;
-  let burstToken = 0;
-  /** @type {ReturnType<typeof setTimeout>[]} */
-  const burstTimers = [];
   /** @type {import("../core/types.js").FlashMode} */
   let flashMode = "off";
   let lastEngineProfile = getState().settings.engineProfile;
@@ -56,21 +53,21 @@ export function createCameraController(cameraView, deps = {}) {
   let cleanupPanelWatch = null;
   const lightSampler = createFrameLightSamplerService();
 
+  const isCameraViewActive = () => isActive && getState().currentScreen === "camera";
+
   const syncSpeechPanelState = () =>
-    setSpeechPaused(
-      !isActive || getState().currentScreen !== "camera" || isCameraPanelOpen(cameraView)
-    );
+    setSpeechPaused(!isCameraViewActive() || isCameraPanelOpen(cameraView));
 
   function resetFlashHardware() {
     cameraView.setScreenFlash?.(false);
     void turnOffTorchSafe(getActiveVideoTrack(), true);
   }
 
+  /** @type {ReturnType<typeof createCameraBurstRunner> | null} */
+  let burstRunner = null;
+
   function cancelBurst() {
-    const hadBurst = isBursting || burstTimers.length > 0;
-    burstToken += 1;
-    isBursting = false;
-    burstTimers.splice(0).forEach((id) => clearTimeout(id));
+    const hadBurst = Boolean(burstRunner?.cancel());
     resetFlashHardware();
     if (hadBurst) deps.onCancelToasts?.();
   }
@@ -142,10 +139,11 @@ export function createCameraController(cameraView, deps = {}) {
    * @returns {Promise<boolean>}
    */
   async function triggerCapture(score, mirrorCamera, fromGesture) {
-    if (!isVideoStreamReady() || isBursting) return false;
+    if (!isVideoStreamReady() || burstRunner?.isBursting()) return false;
     const st = getState();
     st.runtime.holdMs = 0;
     st.runtime.shutterCooldownMs = SHUTTER_COOLDOWN_MS;
+    /** @param {number} s @param {boolean} m @param {boolean} g @param {boolean} skip */
     const capture = (s, m, g, skip) => frameProcessor.takeShot(s, m, g, buildFlashContext(skip));
 
     if (st.settings.captureMode !== "burst") {
@@ -159,48 +157,30 @@ export function createCameraController(cameraView, deps = {}) {
       return saved;
     }
 
-    isBursting = true;
-    const myBurst = ++burstToken;
-    const firstSaved = await capture(score, mirrorCamera, fromGesture, false);
-    if (!firstSaved || myBurst !== burstToken || !isVideoStreamReady()) {
-      if (myBurst === burstToken) isBursting = false;
-      return firstSaved;
-    }
-
-    for (let i = 1; i < BURST_SHOT_COUNT; i += 1) {
-      const isLast = i === BURST_SHOT_COUNT - 1;
-      const timerId = setTimeout(() => {
-        const idx = burstTimers.indexOf(timerId);
-        if (idx >= 0) burstTimers.splice(idx, 1);
-        if (myBurst !== burstToken || !isVideoStreamReady()) {
-          if (myBurst === burstToken) isBursting = false;
-          return;
-        }
-        const curScore = frameProcessor.getLastScore();
-        void capture(curScore, streamActions.getEffectiveMirrorCamera(), false, true).finally(
-          () => {
-            if (myBurst !== burstToken || !isLast) return;
-            isBursting = false;
-            const cur = getState();
-            cur.runtime.holdMs = 0;
-            cur.runtime.shutterCooldownMs = SHUTTER_COOLDOWN_MS;
-            if (cur.activeReference) cameraView.updateHud(curScore, "Снимок сохранён!", 0);
-            if (!cameraView.isDockOpen?.()) {
-              deps.onShotSaved?.({ mode: "burst", score: curScore, burstCount: BURST_SHOT_COUNT });
-            }
-          }
-        );
-      }, BURST_INTERVAL_MS * i);
-      burstTimers.push(timerId);
-    }
-
-    return true;
+    return Boolean(await burstRunner?.start(score, mirrorCamera, fromGesture));
   }
+
+  burstRunner = createCameraBurstRunner({
+    capture: (s, m, g, skip) => frameProcessor.takeShot(s, m, g, buildFlashContext(skip)),
+    isStreamReady: isVideoStreamReady,
+    isCameraViewActive,
+    getLastScore: frameProcessor.getLastScore,
+    getMirror: streamActions.getEffectiveMirrorCamera,
+    onFinish: (savedCount, lastBurstScore) => {
+      const cur = getState();
+      cur.runtime.holdMs = 0;
+      cur.runtime.shutterCooldownMs = SHUTTER_COOLDOWN_MS;
+      if (cur.activeReference) cameraView.updateHud(lastBurstScore, "Снимок сохранён!", 0);
+      if (!cameraView.isDockOpen?.()) {
+        deps.onShotSaved?.({ mode: "burst", score: lastBurstScore, burstCount: savedCount });
+      }
+    }
+  });
 
   timerRunner = createCameraTimerRunner({
     getTimerSeconds: () => getState().settings.timer,
     isVoiceEnabled: () => Boolean(getState().settings.voiceHints || getState().settings.voice),
-    isReady: () => isVideoStreamReady() && !isBursting,
+    isReady: () => isVideoStreamReady() && !burstRunner?.isBursting(),
     onCountdownTick: (secondsLeft) => cameraView.setTimerCountdown?.(secondsLeft),
     onComplete: () =>
       triggerCapture(frameProcessor.getLastScore(), streamActions.getEffectiveMirrorCamera(), false)
@@ -320,7 +300,7 @@ export function createCameraController(cameraView, deps = {}) {
       timerRunner.cancel();
       return;
     }
-    if (!isVideoStreamReady() || isBursting) return;
+    if (!isVideoStreamReady() || burstRunner?.isBursting()) return;
     if (getState().settings.timer > 0) {
       timerRunner.trigger();
       return;

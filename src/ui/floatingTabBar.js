@@ -65,6 +65,7 @@ function createTabIcon(kind) {
  * @property {(screen: import("../core/types.js").ScreenId) => void} onNavigate
  * @property {(screen: import("../core/types.js").ScreenId) => void} [onReselectTab]
  * @property {() => void} [onOpenSettings]
+ * @property {() => boolean} [canLaunchCamera]
  */
 
 /**
@@ -73,7 +74,14 @@ function createTabIcon(kind) {
  * @param {FloatingTabBarOptions} options
  */
 export function createFloatingTabBar(options) {
-  const { container, scrimEl = null, onNavigate, onReselectTab, onOpenSettings } = options;
+  const {
+    container,
+    scrimEl = null,
+    onNavigate,
+    onReselectTab,
+    onOpenSettings,
+    canLaunchCamera
+  } = options;
 
   let currentScreen = /** @type {import("../core/types.js").ScreenId} */ ("camera");
   let isArmed = false;
@@ -160,8 +168,21 @@ export function createFloatingTabBar(options) {
     }
   }
 
+  function cancelLaunch() {
+    if (launchTimerId !== null) {
+      window.clearTimeout(launchTimerId);
+      launchTimerId = null;
+    }
+    if (isLaunching) {
+      isLaunching = false;
+      camBtn.classList.remove("is-flashing");
+      pozy.update({ fixedExpression: "idle" });
+    }
+  }
+
   /** @param {import("../core/types.js").ScreenId} target */
   function handleTabClick(target) {
+    cancelLaunch();
     const wasSleeping = activity.registerActivity();
     if (currentScreen !== target) {
       AudioFX.tabClick();
@@ -177,6 +198,7 @@ export function createFloatingTabBar(options) {
   const ideasBtn = makeTabBtn("ideas", "sparkle", "Идеи", () => handleTabClick("ideas"));
   const galleryBtn = makeTabBtn("gallery", "gallery", "Галерея", () => handleTabClick("gallery"));
   const settingsBtn = makeTabBtn("settings", "settings", "Настройки", () => {
+    cancelLaunch();
     if (onOpenSettings) {
       const wasSleeping = activity.registerActivity();
       AudioFX.tabClick();
@@ -204,6 +226,7 @@ export function createFloatingTabBar(options) {
       isLaunching = false;
       camBtn.classList.remove("is-flashing");
       pozy.update({ fixedExpression: "idle" });
+      if (canLaunchCamera && !canLaunchCamera()) return;
       onNavigate("camera");
     }, 185);
   });
@@ -220,9 +243,12 @@ export function createFloatingTabBar(options) {
 
   /** @param {import("../core/types.js").AppState} state */
   function render(state) {
-    currentScreen = state.currentScreen;
     const visible =
-      TAB_SCREENS.has(currentScreen) && !(currentScreen === "hub" && state.seriesMode);
+      TAB_SCREENS.has(state.currentScreen) && !(state.currentScreen === "hub" && state.seriesMode);
+    if (!visible || state.currentScreen !== currentScreen) {
+      cancelLaunch();
+    }
+    currentScreen = state.currentScreen;
     container.classList.toggle("is-hidden", !visible);
     container.setAttribute("aria-hidden", String(!visible));
     scrimEl?.classList.toggle("is-visible", visible);
@@ -262,14 +288,12 @@ export function createFloatingTabBar(options) {
 
   return {
     render,
+    cancelLaunch,
     triggerSleepForTest: activity.triggerSleepForTest,
     destroy() {
       armedCtrl.destroy();
       activity.destroy();
-      if (launchTimerId !== null) {
-        window.clearTimeout(launchTimerId);
-        launchTimerId = null;
-      }
+      cancelLaunch();
       if (pillRafId !== null) {
         window.cancelAnimationFrame?.(pillRafId);
         pillRafId = null;

@@ -48,12 +48,15 @@ describe("0.9a aspectCropLogic & shotMediaService crop", () => {
     const drawImage = vi.fn();
     const translate = vi.fn();
     const scale = vi.fn();
+    const encodedSizes = /** @type {Array<{ width: number, height: number }>} */ ([]);
     const fakeCanvas = {
       width: 0,
       height: 0,
       getContext: () => ({ drawImage, translate, scale }),
-      toBlob: (/** @type {(b: Blob | null) => void} */ cb) =>
-        cb(new Blob(["jpg"], { type: "image/jpeg" }))
+      toBlob: (/** @type {(b: Blob | null) => void} */ cb) => {
+        encodedSizes.push({ width: fakeCanvas.width, height: fakeCanvas.height });
+        cb(new Blob(["jpg"], { type: "image/jpeg" }));
+      }
     };
     vi.stubGlobal("document", { createElement: () => fakeCanvas });
     vi.stubGlobal("URL", {
@@ -67,8 +70,9 @@ describe("0.9a aspectCropLogic & shotMediaService crop", () => {
 
     const resNormal = await captureVideoFrameBlob(video, false, "image/jpeg", 0.92, "1:1");
     expect(resNormal?.imageUrl).toBe("blob:cropped");
-    expect(fakeCanvas.width).toBe(1080);
-    expect(fakeCanvas.height).toBe(1080);
+    expect(encodedSizes[0]).toEqual({ width: 1080, height: 1080 });
+    expect(fakeCanvas.width).toBe(0);
+    expect(fakeCanvas.height).toBe(0);
     expect(translate).not.toHaveBeenCalled();
     expect(drawImage).toHaveBeenLastCalledWith(video, 420, 0, 1080, 1080, 0, 0, 1080, 1080);
 

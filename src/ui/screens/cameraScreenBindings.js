@@ -173,6 +173,7 @@ export function renderCameraScreenState(deps, state) {
   getGestures()?.syncHint();
   seriesBar.render(state);
   captureFx.syncGalleryThumb(state.shots);
+  if (state.currentScreen === "camera") captureFx.ensureListeners?.();
   if (state.currentScreen !== "camera") dock.close();
   if (hasCameraError || state.currentScreen !== "camera") captureFx.setFocusMode(false);
 

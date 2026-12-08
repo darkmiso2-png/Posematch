@@ -1,6 +1,7 @@
 import { AudioFX } from "../../services/audioFx.js";
 import { Haptics } from "../../services/hapticsService.js";
 import { getState, setPoseQueueIndex } from "../../state/store.js";
+import { createViewportPointerBinder } from "./cameraPointerBinder.js";
 import { createCameraSeriesPeek } from "./cameraSeriesPeek.js";
 
 const SWIPE_MIN_X = 52;
@@ -125,6 +126,7 @@ export function createCameraSeriesBar(options) {
 
   /** @param {import("../../core/types.js").AppState} [state] */
   function syncSwipeable(state = getState()) {
+    pointerBinder.setBound(true);
     const swipeable = canSwipe(state) && !isDockOpen?.();
     viewportBox.classList.toggle("is-series-swipeable", swipeable);
   }
@@ -312,10 +314,13 @@ export function createCameraSeriesBar(options) {
     peek.reset();
   }
 
-  viewportBox.addEventListener("pointerdown", handlePointerDown);
-  viewportBox.addEventListener("pointermove", handlePointerMove);
-  viewportBox.addEventListener("pointerup", handlePointerUp);
-  viewportBox.addEventListener("pointercancel", handlePointerCancel);
+  const pointerBinder = createViewportPointerBinder(viewportBox, [
+    ["pointerdown", handlePointerDown],
+    ["pointermove", handlePointerMove],
+    ["pointerup", handlePointerUp],
+    ["pointercancel", handlePointerCancel]
+  ]);
+  pointerBinder.setBound(true);
 
   return {
     el: wrap,
@@ -328,14 +333,12 @@ export function createCameraSeriesBar(options) {
       wrap.removeAttribute("aria-hidden");
     },
     cleanup() {
+      if (swipeDrag?.captured) releaseCaptureSafe(swipeDrag.pointerId);
       swipeDrag = null;
       peek.cleanup();
       syncSeriesBarClasses(false);
       viewportBox.classList.remove("is-series-swipeable");
-      viewportBox.removeEventListener("pointerdown", handlePointerDown);
-      viewportBox.removeEventListener("pointermove", handlePointerMove);
-      viewportBox.removeEventListener("pointerup", handlePointerUp);
-      viewportBox.removeEventListener("pointercancel", handlePointerCancel);
+      pointerBinder.setBound(false);
     }
   };
 }

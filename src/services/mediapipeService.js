@@ -17,25 +17,20 @@ import {
   releaseCanvas,
   runOrientationSweepFallback
 } from "./imagePreprocessService.js";
+import { createMediapipeVideoState, getImagePoseOptions } from "./mediapipeOpQueue.js";
 
 const VIDEO_POSE_DETECTION_CONFIDENCE = 0.68;
 const VIDEO_POSE_PRESENCE_CONFIDENCE = 0.68;
 
-const VIDEO_POSE_OPTIONS_BASE = {
-  runningMode: /** @type {const} */ ("VIDEO"),
-  outputSegmentationMasks: false,
+const videoState = createMediapipeVideoState({
   minPoseDetectionConfidence: VIDEO_POSE_DETECTION_CONFIDENCE,
-  minPosePresenceConfidence: VIDEO_POSE_PRESENCE_CONFIDENCE,
-  minTrackingConfidence: 0.65
-};
-let currentVideoNumPoses = getVideoNumPoses("basic");
-const getVideoPoseOptions = () => ({ ...VIDEO_POSE_OPTIONS_BASE, numPoses: currentVideoNumPoses });
+  minPosePresenceConfidence: VIDEO_POSE_PRESENCE_CONFIDENCE
+});
 
 /** @type {PoseLandmarker | null} */
 let landmarker = null;
 /** @type {Promise<Awaited<ReturnType<typeof FilesetResolver.forVisionTasks>>> | null} */
 let visionFilesetPromise = null;
-let isAnalyzingImage = false;
 /** @type {WeakMap<import("../core/types.js").JointPoint[], import("../core/types.js").JointPoint[]>} */
 const poseWorldMap = new WeakMap();
 
@@ -75,21 +70,51 @@ function getVisionFileset() {
   return visionFilesetPromise;
 }
 
-export async function setVideoEngineProfile(engineProfile) {
-  const nextNumPoses = getVideoNumPoses(engineProfile);
-  if (nextNumPoses === currentVideoNumPoses) return;
-  currentVideoNumPoses = nextNumPoses;
-  if (landmarker && !isAnalyzingImage) {
-    try {
-      await landmarker.setOptions(getVideoPoseOptions());
-    } catch (err) {
-      console.warn("Update VIDEO numPoses error:", err);
-    }
+/**
+ * Создаёт PoseLandmarker с GPU -> CPU fallback.
+ * @param {Awaited<ReturnType<typeof FilesetResolver.forVisionTasks>>} vision
+ * @param {Omit<Parameters<typeof PoseLandmarker.createFromOptions>[1], "baseOptions">} options
+ * @param {string} modelAssetPath
+ * @param {string} warnPrefix
+ * @returns {Promise<{ instance: PoseLandmarker, delegate: "gpu" | "cpu" }>}
+ */
+async function createLandmarkerWithDelegateFallback(vision, options, modelAssetPath, warnPrefix) {
+  const create = (/** @type {"GPU" | "CPU"} */ delegate) =>
+    PoseLandmarker.createFromOptions(vision, {
+      ...options,
+      baseOptions: { modelAssetPath, delegate }
+    });
+  try {
+    return { instance: await create("GPU"), delegate: "gpu" };
+  } catch (gpuErr) {
+    console.warn(warnPrefix, gpuErr);
+    return { instance: await create("CPU"), delegate: "cpu" };
   }
 }
 
+/**
+ * Устанавливает профиль VIDEO-детектора и сериализованно применяет numPoses на PoseLandmarker.
+ * @param {import("../core/types.js").EngineProfile | unknown} engineProfile
+ * @returns {Promise<void>}
+ */
+export async function setVideoEngineProfile(engineProfile) {
+  const nextNumPoses = getVideoNumPoses(engineProfile);
+  if (
+    nextNumPoses === videoState.getDesiredNumPoses() &&
+    (!landmarker || videoState.getAppliedNumPoses() === nextNumPoses)
+  ) {
+    return;
+  }
+  videoState.setDesiredNumPoses(nextNumPoses);
+  if (!landmarker) return;
+  await videoState.enqueueOp(async () => {
+    if (!landmarker) return;
+    videoState.setAppliedNumPoses(await videoState.syncDesiredNumPoses(landmarker));
+  });
+}
+
 export function getVideoEngineNumPoses() {
-  return currentVideoNumPoses;
+  return videoState.getDesiredNumPoses();
 }
 
 /**
@@ -102,28 +127,24 @@ export async function initPoseLandmarker(onStatus) {
   onStatus("loading", "Загрузка ИИ...");
   try {
     const vision = await getVisionFileset();
-    const initNumPoses = currentVideoNumPoses;
-    try {
-      landmarker = await PoseLandmarker.createFromOptions(vision, {
-        ...getVideoPoseOptions(),
-        baseOptions: { modelAssetPath: MODEL_URL, delegate: "GPU" }
-      });
-      onStatus("gpu", "GPU активен • Lite f16");
-    } catch (gpuErr) {
-      console.warn("GPU delegate fallback to CPU:", gpuErr);
-      landmarker = await PoseLandmarker.createFromOptions(vision, {
-        ...getVideoPoseOptions(),
-        baseOptions: { modelAssetPath: MODEL_URL, delegate: "CPU" }
-      });
-      onStatus("cpu", "CPU режим • Lite f16");
-    }
-    if (landmarker && currentVideoNumPoses !== initNumPoses) {
-      await landmarker.setOptions(getVideoPoseOptions());
-    }
+    const initNumPoses = videoState.getDesiredNumPoses();
+    const { instance: created, delegate } = await createLandmarkerWithDelegateFallback(
+      vision,
+      videoState.getVideoPoseOptions(initNumPoses),
+      MODEL_URL,
+      "GPU delegate fallback to CPU:"
+    );
+    const applied = await videoState.enqueueOp(() =>
+      videoState.syncDesiredNumPoses(created, initNumPoses)
+    );
+    videoState.setAppliedNumPoses(applied);
+    landmarker = created;
+    onStatus(delegate, delegate === "gpu" ? "GPU активен • Lite f16" : "CPU режим • Lite f16");
     return landmarker;
   } catch (err) {
     console.error("MediaPipe init error:", err);
     landmarker = null;
+    videoState.setAppliedNumPoses(null);
     onStatus("error", "Ошибка загрузки модели");
     return null;
   }
@@ -136,29 +157,17 @@ export async function initPoseLandmarker(onStatus) {
  * @returns {Promise<PoseLandmarker | null>}
  */
 async function createImageLandmarker(modelAssetPath, outputSegmentationMasks) {
-  const vision = await getVisionFileset();
-  const base = {
-    runningMode: /** @type {const} */ ("IMAGE"),
-    numPoses: 1,
-    outputSegmentationMasks,
-    minPoseDetectionConfidence: IMAGE_POSE_CONFIDENCE,
-    minPosePresenceConfidence: IMAGE_POSE_CONFIDENCE
-  };
-  try {
-    return await PoseLandmarker.createFromOptions(vision, {
-      ...base,
-      baseOptions: { modelAssetPath, delegate: "GPU" }
-    });
-  } catch (gpuErr) {
-    console.warn("Image GPU delegate fallback to CPU:", gpuErr);
-    return await PoseLandmarker.createFromOptions(vision, {
-      ...base,
-      baseOptions: { modelAssetPath, delegate: "CPU" }
-    });
-  }
+  const { instance } = await createLandmarkerWithDelegateFallback(
+    await getVisionFileset(),
+    getImagePoseOptions(IMAGE_POSE_CONFIDENCE, outputSegmentationMasks),
+    modelAssetPath,
+    "Image GPU delegate fallback to CPU:"
+  );
+  return instance;
 }
 
-/** @type {{ heavy: { inst: PoseLandmarker | null, promise: Promise<PoseLandmarker | null> | null, url: string, seg: boolean }, cutout: { inst: PoseLandmarker | null, promise: Promise<PoseLandmarker | null> | null, url: string, seg: boolean } }} */
+/** @typedef {{ inst: PoseLandmarker | null, promise: Promise<PoseLandmarker | null> | null, url: string, seg: boolean }} ImageSlot */
+/** @type {{ heavy: ImageSlot, cutout: ImageSlot }} */
 const IMAGE_SLOTS = {
   heavy: { inst: null, promise: null, url: HEAVY_MODEL_URL, seg: false },
   cutout: { inst: null, promise: null, url: MODEL_URL, seg: true }
@@ -203,15 +212,13 @@ export async function segmentPersonMaskOnImage(imageSource) {
       const coverage = computeMaskCoverage(data);
       return coverage >= CUTOUT_MIN_COVERAGE ? { width, height, data, coverage } : null;
     } finally {
-      if (Array.isArray(masks))
-        masks.forEach((m) => {
-          try {
-            m?.close?.();
-          } catch {}
-        });
-      try {
-        res?.close?.();
-      } catch {}
+      const safeClose = (/** @type {{ close?: () => void } | null | undefined} */ x) => {
+        try {
+          x?.close?.();
+        } catch {}
+      };
+      if (Array.isArray(masks)) masks.forEach(safeClose);
+      safeClose(res);
     }
   } catch (err) {
     console.warn("Cutout segmentation error:", err);
@@ -222,29 +229,22 @@ export async function segmentPersonMaskOnImage(imageSource) {
 /** @param {HTMLImageElement | HTMLCanvasElement} img @returns {Promise<import("../core/types.js").JointPoint[] | null>} */
 async function detectWithLiteImage(img) {
   if (!landmarker) return null;
-  isAnalyzingImage = true;
-  try {
-    await landmarker.setOptions({
-      runningMode: "IMAGE",
-      numPoses: 1,
-      minPoseDetectionConfidence: IMAGE_POSE_CONFIDENCE,
-      minPosePresenceConfidence: IMAGE_POSE_CONFIDENCE
-    });
-    const res = landmarker.detect(img);
-    return res?.landmarks?.length
-      ? attachWorldLandmarks(cloneLandmarks(res.landmarks[0]), res.worldLandmarks?.[0])
-      : null;
-  } catch (err) {
-    console.warn("Lite image pose detection error:", err);
-    return null;
-  } finally {
+  return videoState.enqueueOp(async () => {
+    const active = landmarker;
+    if (!active) return null;
     try {
-      await landmarker.setOptions(getVideoPoseOptions());
-    } catch (e) {
-      console.warn("Restore VIDEO mode error:", e);
+      await active.setOptions(getImagePoseOptions(IMAGE_POSE_CONFIDENCE));
+      const res = active.detect(img);
+      return res?.landmarks?.length
+        ? attachWorldLandmarks(cloneLandmarks(res.landmarks[0]), res.worldLandmarks?.[0])
+        : null;
+    } catch (err) {
+      console.warn("Lite image pose detection error:", err);
+      return null;
+    } finally {
+      await videoState.restoreVideoMode(active);
     }
-    isAnalyzingImage = false;
-  }
+  });
 }
 
 /**
@@ -331,7 +331,7 @@ export async function detectPoseOnImage(img) {
  * @returns {import("../core/types.js").JointPoint[][]}
  */
 export function detectPosesOnVideo(video, timestampMs) {
-  if (!landmarker || isAnalyzingImage || video.readyState < 2 || !video.videoWidth) return [];
+  if (!landmarker || videoState.isBusy() || video.readyState < 2 || !video.videoWidth) return [];
   try {
     const res = landmarker.detectForVideo(video, timestampMs);
     if (res && Array.isArray(res.landmarks) && res.landmarks.length > 0) {
