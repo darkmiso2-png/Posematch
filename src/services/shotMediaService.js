@@ -35,7 +35,7 @@ function dataUrlToBlob(dataUrl) {
 
 /**
  * Освобождает ObjectURL (только blob:), привязанный к снимку.
- * @param {import("../core/types.js").CapturedShot | null | undefined} shot
+ * @param {import("../core/types.js").CapturedShot | { imageUrl?: string } | null | undefined} shot
  * @returns {void}
  */
 export function revokeShotObjectUrl(shot) {
@@ -98,47 +98,52 @@ export async function captureVideoFrameBlob(
   if (!crop) return null;
 
   const off = document.createElement("canvas");
-  off.width = crop.targetWidth;
-  off.height = crop.targetHeight;
-  const ctx = off.getContext("2d");
-  if (!ctx) return null;
+  try {
+    off.width = crop.targetWidth;
+    off.height = crop.targetHeight;
+    const ctx = off.getContext("2d");
+    if (!ctx) return null;
 
-  if (mirrored) {
-    ctx.translate(crop.targetWidth, 0);
-    ctx.scale(-1, 1);
-  }
-  ctx.drawImage(
-    videoEl,
-    crop.sx,
-    crop.sy,
-    crop.sw,
-    crop.sh,
-    0,
-    0,
-    crop.targetWidth,
-    crop.targetHeight
-  );
+    if (mirrored) {
+      ctx.translate(crop.targetWidth, 0);
+      ctx.scale(-1, 1);
+    }
+    ctx.drawImage(
+      videoEl,
+      crop.sx,
+      crop.sy,
+      crop.sw,
+      crop.sh,
+      0,
+      0,
+      crop.targetWidth,
+      crop.targetHeight
+    );
 
-  const blob = await canvasToBlob(off, mimeType, quality);
-  if (blob && typeof URL !== "undefined" && typeof URL.createObjectURL === "function") {
-    return {
-      imageBlob: blob,
-      imageUrl: URL.createObjectURL(blob)
-    };
-  }
-
-  if (typeof off.toDataURL === "function") {
-    const dataUrl = off.toDataURL(mimeType, quality);
-    if (dataUrl) {
+    const blob = await canvasToBlob(off, mimeType, quality);
+    if (blob && typeof URL !== "undefined" && typeof URL.createObjectURL === "function") {
       return {
         imageBlob: blob,
-        imageUrl: "",
-        imageDataUrl: dataUrl
+        imageUrl: URL.createObjectURL(blob)
       };
     }
-  }
 
-  return null;
+    if (typeof off.toDataURL === "function") {
+      const dataUrl = off.toDataURL(mimeType, quality);
+      if (dataUrl) {
+        return {
+          imageBlob: blob,
+          imageUrl: "",
+          imageDataUrl: dataUrl
+        };
+      }
+    }
+
+    return null;
+  } finally {
+    off.width = 0;
+    off.height = 0;
+  }
 }
 
 /**

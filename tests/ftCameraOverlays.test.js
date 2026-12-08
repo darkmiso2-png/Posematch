@@ -151,11 +151,11 @@ describe("FT-12: Linear Ghost opacity, offscreen feathering, LRU cache & raster 
       });
     }
     const entries = created.filter((c) => c.filters.length > 0);
-    expect(entries).toHaveLength(10);
+    expect(entries).toHaveLength(8);
     expect(entries[0].filters).toContain("blur(1.25px)");
-    expect(entries[0].width).toBe(0);
-    expect(entries[1].width).toBe(0);
-    expect(entries[9].width).toBe(400);
+    expect(entries[0].filters.length).toBeGreaterThanOrEqual(2);
+    expect(entries[0].width).toBe(400);
+    expect(entries[7].width).toBe(400);
     expect(target.drawImages).toHaveLength(10);
     expect(target.drawImages[0].globalAlpha).toBeCloseTo(0.27, 5);
 

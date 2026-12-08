@@ -12,7 +12,7 @@ const MAX_CACHE_ENTRIES = 8;
 /** @typedef {OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D} SurfaceCtx */
 /** @typedef {{ canvas: CachedSurface, ctx: SurfaceCtx }} SurfaceHolder */
 
-/** @type {Map<string, CachedSurface>} */
+/** @type {Map<string, SurfaceHolder>} */
 const silhouetteCache = new Map();
 /** @type {SurfaceHolder | null} */
 let scratchSurface = null;
@@ -50,7 +50,7 @@ function releaseCanvas(c) {
 
 /** Clears and releases cached offscreen canvases (zero memory leak). */
 export function clearGhostSilhouetteCache() {
-  for (const canvas of silhouetteCache.values()) releaseCanvas(canvas);
+  for (const holder of silhouetteCache.values()) releaseCanvas(holder.canvas);
   silhouetteCache.clear();
   releaseCanvas(scratchSurface?.canvas);
   releaseCanvas(dimmedSurface?.canvas);
@@ -62,6 +62,8 @@ function acquireSurface(w, h, reuse = null) {
   if (reuse) {
     if (reuse.canvas.width !== w) reuse.canvas.width = w;
     if (reuse.canvas.height !== h) reuse.canvas.height = h;
+    if ("filter" in reuse.ctx) reuse.ctx.filter = "none";
+    reuse.ctx.clearRect(0, 0, w, h);
     return reuse;
   }
   try {
@@ -143,11 +145,23 @@ function getOrBuildCachedSurface(cfg) {
   if (hit) {
     silhouetteCache.delete(key);
     silhouetteCache.set(key, hit);
-    return hit;
+    return hit.canvas;
   }
-  const entry = acquireSurface(cfg.w, cfg.h);
+  /** @type {SurfaceHolder | null} */
+  let evicted = null;
+  if (silhouetteCache.size >= MAX_CACHE_ENTRIES) {
+    const oldest = silhouetteCache.entries().next().value;
+    if (oldest) {
+      silhouetteCache.delete(oldest[0]);
+      evicted = oldest[1];
+    }
+  }
+  const entry = acquireSurface(cfg.w, cfg.h, evicted);
   scratchSurface = acquireSurface(cfg.w, cfg.h, scratchSurface);
-  if (!entry || !scratchSurface) return null;
+  if (!entry || !scratchSurface) {
+    releaseCanvas(evicted?.canvas);
+    return null;
+  }
   const hasAct = renderFeatheredLayer(entry.ctx, scratchSurface, cfg, false);
   if (cfg.excluded?.size && cfg.dimmedAlpha > 0) {
     dimmedSurface = acquireSurface(cfg.w, cfg.h, dimmedSurface);
@@ -159,13 +173,7 @@ function getOrBuildCachedSurface(cfg) {
       entry.ctx.restore();
     }
   }
-  while (silhouetteCache.size >= MAX_CACHE_ENTRIES) {
-    const oldestKey = silhouetteCache.keys().next().value;
-    if (oldestKey === undefined) break;
-    releaseCanvas(silhouetteCache.get(oldestKey));
-    silhouetteCache.delete(oldestKey);
-  }
-  silhouetteCache.set(key, entry.canvas);
+  silhouetteCache.set(key, entry);
   return entry.canvas;
 }
 

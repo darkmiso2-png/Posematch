@@ -5,6 +5,7 @@ import { AudioFX } from "../../services/audioFx.js";
 import { Haptics } from "../../services/hapticsService.js";
 import { getState } from "../../state/store.js";
 import { createUiIcon } from "../uiIcons.js";
+import { createViewportPointerBinder } from "./cameraPointerBinder.js";
 
 const SHUTTER_RING_RADIUS = 33;
 const MAX_ACTIVE_FLIGHTS = 3;
@@ -317,16 +318,20 @@ export function createCameraCaptureFx(options) {
     tapStart = null;
   }
 
-  viewportBox.addEventListener("pointerdown", handlePointerDown);
-  viewportBox.addEventListener("pointermove", handlePointerMove);
-  viewportBox.addEventListener("pointerup", handlePointerUp);
-  viewportBox.addEventListener("pointercancel", handlePointerCancel);
+  const pointerBinder = createViewportPointerBinder(viewportBox, [
+    ["pointerdown", handlePointerDown],
+    ["pointermove", handlePointerMove],
+    ["pointerup", handlePointerUp],
+    ["pointercancel", handlePointerCancel]
+  ]);
+  pointerBinder.setBound(true);
 
   return {
     updateHoldArc,
     syncGalleryThumb,
     triggerShotFlight,
     setFocusMode,
+    ensureListeners: () => pointerBinder.setBound(true),
     isFocusMode: () => focusMode,
     getActiveFlyCount: () => activeFlyNodes.length,
     cleanup() {
@@ -339,10 +344,7 @@ export function createCameraCaptureFx(options) {
         captureMode: "manual",
         hasCameraError: false
       });
-      viewportBox.removeEventListener("pointerdown", handlePointerDown);
-      viewportBox.removeEventListener("pointermove", handlePointerMove);
-      viewportBox.removeEventListener("pointerup", handlePointerUp);
-      viewportBox.removeEventListener("pointercancel", handlePointerCancel);
+      pointerBinder.setBound(false);
     }
   };
 }

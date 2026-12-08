@@ -15,6 +15,7 @@ import { createVideoPreRotateService } from "../services/videoPreRotateService.j
 import { getState } from "../state/store.js";
 import { createCameraFrameGates } from "./cameraFrameGates.js";
 import { createCameraShotCapture } from "./cameraShotCapture.js";
+import { clearGhostSilhouetteCache } from "./ghostSilhouetteRenderer.js";
 import { drawStageOverlay } from "./overlayRenderer.js";
 
 /** @param {ReturnType<import("./screens/cameraScreen.js").createCameraScreen>} view */
@@ -133,6 +134,7 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
     pipeline.resetAll();
     gates.resetForSession();
     preRotator.dispose();
+    clearGhostSilhouetteCache();
     AudioFX.resetProximityGate();
   }
 
@@ -339,6 +341,7 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
       lastPreparedSource = null;
       gates.dispose();
       preRotator.dispose();
+      clearGhostSilhouetteCache();
     }
   };
 }

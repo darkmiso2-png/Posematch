@@ -8,17 +8,19 @@ import {
   requestFrontCameraCascade,
   resolveDeviceFallbackConstraints,
   resolveRemainingTimeoutMs,
-  waitCameraDelay,
-  withCameraTimeout
+  waitCameraDelay
 } from "../core/cameraConstraintsLogic.js";
 import { classifyCameraError } from "../core/cameraHudLogic.js";
 import { turnOffTorchSafe } from "./cameraFlashService.js";
 import { requestVideoStreamWithHdFallback } from "./cameraHardwareService.js";
+import { createAbortableVideoAttach, safeResetVideoElement } from "./cameraVideoAttach.js";
 
 /** @type {MediaStream | null} */
 let activeStream = null;
 /** @type {(() => void) | null} */
 let activeTrackCleanup = null;
+/** @type {(() => void) | null} */
+let activeAttachAbort = null;
 let streamRequestId = 0;
 /** @type {Map<string, string>} */
 const deviceLabels = new Map();
@@ -28,27 +30,17 @@ export function stopStreamTracks(stream) {
   stream?.getTracks().forEach((t) => t.stop());
 }
 
-/** @param {HTMLVideoElement | null | undefined} videoEl */
-function safeResetVideoElement(videoEl) {
-  if (!videoEl) return;
-  if (typeof videoEl.pause === "function") videoEl.pause();
-  videoEl.srcObject = null;
-  if (typeof videoEl.load === "function") {
-    try {
-      videoEl.load();
-    } catch {
-      // Безопасный no-op в средах без реализации HTMLMediaElement.load
-    }
-  }
-}
-
 /** @param {HTMLVideoElement} videoEl @param {MediaStream} stream */
 function cleanupAttachedStream(videoEl, stream) {
-  activeTrackCleanup?.();
-  activeTrackCleanup = null;
+  if (activeStream === stream) {
+    activeTrackCleanup?.();
+    activeTrackCleanup = null;
+    activeStream = null;
+  }
   stopStreamTracks(stream);
-  if (activeStream === stream) activeStream = null;
-  safeResetVideoElement(videoEl);
+  if (videoEl && videoEl.srcObject === stream) {
+    safeResetVideoElement(videoEl);
+  }
 }
 
 /** @returns {Promise<MediaDeviceInfo[]>} */
@@ -71,6 +63,8 @@ export const getActiveVideoTrack = () => activeStream?.getVideoTracks?.()[0] || 
  */
 export function stopCameraStream(videoEl = null) {
   streamRequestId += 1;
+  activeAttachAbort?.();
+  activeAttachAbort = null;
   activeTrackCleanup?.();
   activeTrackCleanup = null;
   const prevStream = activeStream;
@@ -89,42 +83,6 @@ export function stopCameraStream(videoEl = null) {
     }
     safeResetVideoElement(videoEl);
   }
-}
-
-/**
- * @param {HTMLVideoElement} videoEl
- * @param {MediaStream} stream
- * @param {number} timeoutMs
- * @returns {Promise<void>}
- */
-function attachAndPlayVideo(videoEl, stream, timeoutMs) {
-  videoEl.srcObject = stream;
-  let cleanup = () => {};
-  const waitMetadata = () => {
-    if (
-      typeof videoEl.readyState !== "number" ||
-      videoEl.readyState >= 1 ||
-      typeof videoEl.addEventListener !== "function"
-    ) {
-      return Promise.resolve();
-    }
-    return new Promise((/** @type {(value?: void) => void} */ resolve, reject) => {
-      const onReady = () => (cleanup(), resolve());
-      const onErr = () => (cleanup(), reject(new Error("Video metadata error")));
-      cleanup = () => {
-        videoEl.removeEventListener?.("loadedmetadata", onReady);
-        videoEl.removeEventListener?.("error", onErr);
-      };
-      videoEl.addEventListener("loadedmetadata", onReady, { once: true });
-      videoEl.addEventListener("error", onErr, { once: true });
-      if (videoEl.readyState >= 1) onReady();
-    });
-  };
-  const playPromise =
-    typeof videoEl.play === "function" ? Promise.resolve(videoEl.play()) : Promise.resolve();
-  return withCameraTimeout(Promise.all([waitMetadata(), playPromise]), timeoutMs, "video_ready")
-    .then(() => undefined)
-    .finally(() => cleanup());
 }
 
 /** @returns {import("../core/cameraConstraintsLogic.js").StartCameraResult} */
@@ -265,11 +223,15 @@ export async function startCameraStream(
       CAMERA_START_TIMEOUT_MS,
       "video_ready"
     );
+    const attach = createAbortableVideoAttach(videoEl, stream, videoTimeout);
+    activeAttachAbort = attach.abort;
     try {
-      await attachAndPlayVideo(videoEl, stream, videoTimeout);
+      await attach.promise;
     } catch (videoErr) {
       cleanupAttachedStream(videoEl, stream);
       throw videoErr;
+    } finally {
+      if (activeAttachAbort === attach.abort) activeAttachAbort = null;
     }
     if (isAborted()) {
       cleanupAttachedStream(videoEl, stream);

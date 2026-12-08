@@ -128,7 +128,9 @@
 - `src/services/pwaService.js` — безопасная неблокирующая регистрация `./sw.js` после загрузки страницы.
 - `src/services/shotMediaService.js` — захват чистого кадра видео в JPEG `Blob` + `ObjectURL` (`canvas.toBlob`), изолированный URL скачивания и безопасное освобождение `URL.revokeObjectURL`.
 - `src/services/imagePreprocessService.js` — canvas-препроцессинг для статичных фото: авто-кроп чёрных рамок (`prepareBorderCroppedSource`), padded-холст 15%, повороты `0°/90°/180°/270°`, мягкий Shadow Boost и ленивый fallback `runOrientationSweepFallback` с очисткой canvas в `finally`.
+- `src/services/mediapipeOpQueue.js` — сериализующая очередь операций `PoseLandmarker` (`landmarkerOpChain`, `landmarkerBusyCount`, синхронизация `desiredVideoNumPoses`/`appliedVideoNumPoses` с откатом при ошибке `setOptions`).
 - `src/services/mediapipeService.js` — загрузка и вызов MediaPipe PoseLandmarker (VIDEO Lite 0.5 до 3 субъектов `detectPosesOnVideo`, каскад IMAGE с авто-кропом рамок `AI-35` и ленивым fallback `AI-33`, проброс `worldLandmarks` через `WeakMap` и `getWorldLandmarksForPose`).
+- `src/services/cameraVideoAttach.js` — `safeResetVideoElement` и отменяемая привязка `<video>` (`createAbortableVideoAttach` со снятием `loadedmetadata`/`error`, очисткой таймаута и `AbortError` при отмене).
 - `src/services/cameraService.js` — доступ к камерам, строгое освобождение HAL (`stop()` → `srcObject = null` → `load()` → `250ms`), таймаут `6000ms` на `getUserMedia` и готовность `<video>` (`readyState >= 1` + `loadedmetadata` + `play()`), каскад для передней камеры, 1-ретрай при `NotReadableError`/`AbortError`, `getActiveVideoTrack` и захват чистого JPEG кадра.
 - `src/services/cameraHardwareService.js` — сборка HD/базовых video-constraints с fallback при `OverconstrainedError`.
 - `src/services/cameraFlashService.js` — управление вспышкой при съёмке: импульсный аппаратный `torch` на задней камере с паузой ~180 мс и гарантированным выключением в `finally`, экранный fallback, проверка темноты для `auto` и снимок диагностики (`0.17b`).
@@ -169,6 +171,7 @@
 - `src/ui/bottomSheetViews.js` — шаблоны содержимого нижних шторок приватности, языка интерфейса и импорта поз.
 - `src/ui/screenNotice.js` — идемпотентный контроллер и DOM-рендерер баннера уведомлений `.app-notice` для всех 4 экранов.
 - `src/ui/mistLoader.js` — полноэкранный Deep Evening Ambient Mist Loader (3 GPU-слоя тумана, `.mist-pill`, хореография глаз мини-Pozy и полный cleanup таймеров/RAF).
+- `src/ui/cameraBurstRunner.js` — последовательный контроллер серии `burst` (отменяемые задержки, `try/finally` для `isBursting` и фактический счётчик сохранённых кадров).
 - `src/ui/cameraController.js` — жизненный цикл видеопотока, пауза/возобновление камеры, защита от гонок, проброс контекста вспышки/`lightSampler`/`getFacingMode` и координация записи позы.
 - `src/ui/cameraStreamActions.js` — фабрика управления видеопотоком, подключения и переключения камер (`connectCamera`, `selectCamera`, `switchCamera`, `resetSession`), логирование сбоев в Диагностику, откат на рабочую камеру с тостом при ошибке/таймауте переключения и повторный опрос `enumerateDevices` + `devicechange` для кнопки переворота `↺`.
 - `src/ui/cameraFrameGates.js` — координатор гейтов и сигналов кадра Камеры (`AI-25` прохожие, `2.3 + AI-11` мимика, `AI-04` анти-моргание/смаз, `2.1 + AI-08` свет и приоритет подсказок).
@@ -200,6 +203,7 @@
 - `src/ui/screens/calibrationSilhouetteHelper.js` — рендер контура/призрака и исключённых по кадрированию суставов для холста Калибровки.
 - `src/ui/screens/calibrationViewHelpers.js` — Экран 2: запекание отзеркаленного фото, чипсы скрытых точек и контроллер Pointer Events/ПКМ (`bindCalibrationCanvasGestures`).
 - `src/ui/screens/cameraScreen.js` — Экран 3: композиция полноэкранной Камеры v1.2 и публичный API контроллера экрана.
+- `src/ui/screens/cameraPointerBinder.js` — идемпотентный биндер pointer-слушателей видоискателя с сохранением `options` при `addEventListener`/`removeEventListener`.
 - `src/ui/screens/cameraScreenBindings.js` — Экран 3: привязки событий, применение HUD/удержания `0.8s` и рендеринг `AppState` в DOM Камеры.
 - `src/ui/screens/cameraCaptureFx.js` — Экран 3: дуга удержания `0.8s`, анимация полёта снимка в миниатюру, прыжок миниатюры и Focus Mode.
 - `src/ui/screens/cameraGuidesOverlay.js` — Экран 3: изолированный слой оверлеев (сетка `3×3` в кропе, маска формата кадра, уровень горизонта `0°`, крупный отсчёт таймера и экранная вспышка).

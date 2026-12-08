@@ -1,7 +1,7 @@
 import { buildCapturedShotRecord } from "../core/cameraFramePipeline.js";
 import { AudioFX } from "../services/audioFx.js";
 import { withCaptureFlash } from "../services/cameraFlashService.js";
-import { captureVideoFrameBlob } from "../services/shotMediaService.js";
+import { captureVideoFrameBlob, revokeShotObjectUrl } from "../services/shotMediaService.js";
 import { addCapturedShot, getState } from "../state/store.js";
 
 /**
@@ -61,8 +61,11 @@ export function createCameraShotCapture(cameraView, getUserLandmarks, options = 
     const isStreamReady = flashCtx?.isStreamReady ?? options.isStreamReady;
 
     isCapturing = true;
+    let saved = false;
+    /** @type {Awaited<ReturnType<typeof captureVideoFrameBlob>>} */
+    let frame = null;
     try {
-      const frame = await withCaptureFlash(
+      frame = await withCaptureFlash(
         {
           flashMode,
           facingMode,
@@ -85,6 +88,10 @@ export function createCameraShotCapture(cameraView, getUserLandmarks, options = 
         }
       );
       if (!frame) return false;
+      if (isStreamReady && !isStreamReady()) {
+        revokeShotObjectUrl(frame);
+        return false;
+      }
 
       AudioFX.shutter(fromGesture);
       cameraView.triggerFlash();
@@ -99,9 +106,11 @@ export function createCameraShotCapture(cameraView, getUserLandmarks, options = 
         frame
       });
       addCapturedShot(shot);
+      saved = true;
       cameraView.onShotCaptured?.(shot, getState().shots);
       return true;
     } catch (err) {
+      if (!saved && frame) revokeShotObjectUrl(frame);
       console.warn("Failed to capture video frame:", err);
       return false;
     } finally {

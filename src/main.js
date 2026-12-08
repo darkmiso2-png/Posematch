@@ -89,7 +89,7 @@ bottomSheet = sheetEl
   ? createBottomSheetController({
       container: sheetEl,
       getUiLang: () => getState().settings.lang,
-      onBeforeOpen: () => toast?.dismiss(),
+      onBeforeOpen: () => (toast?.dismiss(), tabBar?.cancelLaunch()),
       onSelectUiLang: (lang) => {
         AudioFX.playTick();
         Haptics.tick();
@@ -218,6 +218,7 @@ const tabBar = tabBarWrap
   ? createFloatingTabBar({
       container: tabBarWrap,
       scrimEl: tabScrim,
+      canLaunchCamera: () => !bottomSheet?.isOpen(),
       onNavigate: (target) => navigateTo(target),
       onReselectTab: (target) => {
         if (target === "ideas" && ideasView.hasOpenShelf()) {
@@ -256,6 +257,7 @@ function syncUI(state) {
   if (state.currentScreen !== lastSyncedScreen) {
     const prevScreen = lastSyncedScreen;
     lastSyncedScreen = state.currentScreen;
+    bottomSheet?.close(false);
     if (prevScreen !== "hub" || state.currentScreen !== "calibration") {
       mistLoader?.hideImmediate();
     }
