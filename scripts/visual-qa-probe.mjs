@@ -49,7 +49,10 @@ export async function resetImageObserver(page) {
                 selector: desc(img),
                 ts,
                 complete: img.complete,
-                naturalWidth: img.naturalWidth
+                naturalWidth: img.naturalWidth,
+                insideSheet: Boolean(
+                  img.closest(".sheet-bg, .bottom-sheet, #bottom-sheet, [role='dialog']")
+                )
               });
             }
           });
@@ -274,7 +277,7 @@ export async function collectDomSnapshot(page, screen) {
 
     const brokenImages = [];
     for (const img of Array.from(document.querySelectorAll(".app-shell img"))) {
-      if (!isVisible(img)) continue;
+      if (!(img instanceof HTMLImageElement) || !isVisible(img)) continue;
       const src = img.currentSrc || img.getAttribute("src") || img.src || "";
       if (src && (!img.complete || img.naturalWidth === 0)) {
         brokenImages.push({

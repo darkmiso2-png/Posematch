@@ -6,6 +6,11 @@
 
 ## Задачи QA-полировки и перфоманса (Epic E1 / E2 / E4 / E5 / T01 / R1 / R2 / R3)
 
+- [x] **Локальный контур Visual & DOM QA — Уровень 2 (`REF | ACTUAL`, динамика, Web Audio, Toast & CLS, 0 новых npm-пакетов):**
+  - Добавлены closure-free браузерные датчики (`scripts/visual-qa-audio-probe.mjs`, `scripts/visual-qa-dynamics-probe.mjs`) и DOM-free анализаторы (`scripts/visual-qa-dynamics.mjs`): `audioScore` (`gainPeak`/`freqStartHz→freqEndHz` по всем методам `AudioParam`, фильтр 1-sample prime, TTS), `motionInventory`, `tabBarDeltaPx` (`0px`), чистый `clsScore` (`!hadRecentInput` + справочный `rawLayoutShift`), `toastHygiene` (`allowToast: false`) и классификация `INFO (coldSheetMount)` без ложных `WARN` на шторках (`visual-qa-probe.mjs`, `visual-qa-checks.mjs`).
+  - Добавлен Read-Only эталонный контур `pozy-moc` (`scripts/visual-qa-ref-server.mjs`, `scripts/visual-qa-ref-scenarios.mjs`, `scripts/visual-qa-ref.mjs`): `--capture-ref` в `C:\Antigravity-ref\pozy-moc-baseline\` через `ts.transpileModule` и кэш React 19 ESM `_runtime/` (`8000ms` таймаут), а также склейка коллажей `REF | ACTUAL` (`*-compare.png`) на единой `about:blank` странице с обнулением `<canvas>`.
+  - Откалиброваны `.agents/qa-auditor-prompt.md` и `.agents/skills/visual-qa/SKILL.md` (реестр `Intentional Deltas`: `FT-07`, `v1.3`; правило экономии vision-контекста — только `*-compare.png` при наличии коллажа) и добавлены unit-тесты `tests/visualQaDynamics.test.js` и `tests/visualQaRef.test.js`. Код приложения (`src/`, `styles/`, `index.html`, `sw.js`, `PRECACHE_URLS`) и эталон `C:\Antigravity-ref\pozy-moc\` не изменялись.
+
 - [x] **Локальный контур Visual & DOM QA (`npm run qa:visual`, `390×844 @2x`, 0 новых npm-пакетов):**
   - Добавлены модули `scripts/visual-qa.mjs`, `scripts/visual-qa-checks.mjs`, `scripts/visual-qa-probe.mjs`, `scripts/visual-qa-scenarios.mjs` (офлайн-герметичный Playwright, изолированные контексты с `serviceWorkers: "block"`, честный burst-тайминг `actualDtMs`, `MutationObserver` для `<img>` и объективная DOM-телеметрия → `.agents/handoff/VISUAL_QA_PACKET.md`), промпт стерильного судьи `.agents/qa-auditor-prompt.md`, скилл `.agents/skills/visual-qa/SKILL.md` и unit-тесты `tests/visualQaChecks.test.js`, `tests/visualQaPacket.test.js`. Код приложения (`src/`, `styles/`, `index.html`, `sw.js`, `PRECACHE_URLS`) не изменялся.
 

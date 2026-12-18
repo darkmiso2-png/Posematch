@@ -1,4 +1,5 @@
 /** Pure CLI parsing, DOM-telemetry analyzers, and Markdown packet builder for Visual QA. */
+import { classifyColdSheetMounts } from "./visual-qa-dynamics.mjs";
 
 export const VALID_SCREENS = /** @type {const} */ ([
   "poses",
@@ -14,11 +15,11 @@ export const VALID_SCREENS = /** @type {const} */ ([
 /** @typedef {{ selector: string, label: string, containerKey: string, insideRepeatingItem?: boolean }} ActionNodeSnapshot */
 /** @typedef {{ selector: string, zone: string, styles: Record<string, string | undefined> }} StyleNodeSnapshot */
 /** @typedef {{ selector: string, left: number, right: number, insideHorizontalScroller?: boolean }} OverflowNodeSnapshot */
-/** @typedef {{ kind: "added" | "removed" | "attr", src: string, selector: string, ts: number, complete?: boolean, naturalWidth?: number }} ImageMutationEvent */
+/** @typedef {{ kind: "added" | "removed" | "attr", src: string, selector: string, ts: number, complete?: boolean, naturalWidth?: number, insideSheet?: boolean }} ImageMutationEvent */
 /** @typedef {{ selector: string, src: string, complete: boolean, naturalWidth: number }} BrokenImageSnapshot */
 /** @typedef {{ screen: string, viewportWidth: number, docScrollWidth: number, sheetOpen?: boolean, sheetHasHandle?: boolean, textNodes: TextNodeSnapshot[], actionNodes: ActionNodeSnapshot[], styleNodes: StyleNodeSnapshot[], overflowNodes: OverflowNodeSnapshot[], imgMutations: ImageMutationEvent[], brokenImages: BrokenImageSnapshot[] }} DomTelemetrySnapshot */
-/** @typedef {{ textTruncation: Array<{ kind: string, selector: string, text: string, scrollWidth: number, clientWidth: number, lineCount: number }>, duplicateActions: Array<{ containerKey: string, label: string, count: number, selectors: string[] }>, sacredEmeraldLeak: Array<{ selector: string, zone: string, property: string, value: string }>, imageRemounts: { removedCount: number, addedCount: number, srcChangeCount: number, resetToEmptyCount: number, sameSrcRemounts: Array<{ src: string, removed: number, added: number }>, brokenImages: BrokenImageSnapshot[], hasIssues: boolean }, horizontalOverflow: { documentOverflow: boolean, docScrollWidth: number, viewportWidth: number, overflowingElements: Array<{ selector: string, left: number, right: number }> }, runtimeErrors: string[], sheetHandleMissing: boolean, totalIssues: number }} StepTelemetrySummary */
-/** @typedef {{ id: string, label: string, filePath: string | null, targetDtMs: number | null, actualDtMs: number | null, skipped?: boolean, note?: string, telemetry: StepTelemetrySummary | null }} CapturedStepRecord */
+/** @typedef {{ textTruncation: Array<{ kind: string, selector: string, text: string, scrollWidth: number, clientWidth: number, lineCount: number }>, duplicateActions: Array<{ containerKey: string, label: string, count: number, selectors: string[] }>, sacredEmeraldLeak: Array<{ selector: string, zone: string, property: string, value: string }>, imageRemounts: { removedCount: number, addedCount: number, srcChangeCount: number, resetToEmptyCount: number, sameSrcRemounts: Array<{ src: string, removed: number, added: number }>, brokenImages: BrokenImageSnapshot[], coldSheetMount?: boolean, coldMountCount?: number, hasIssues: boolean }, horizontalOverflow: { documentOverflow: boolean, docScrollWidth: number, viewportWidth: number, overflowingElements: Array<{ selector: string, left: number, right: number }> }, runtimeErrors: string[], sheetHandleMissing: boolean, totalIssues: number }} StepTelemetrySummary */
+/** @typedef {{ id: string, label: string, filePath: string | null, targetDtMs: number | null, actualDtMs: number | null, skipped?: boolean, note?: string, telemetry: StepTelemetrySummary | null, dynamics?: import("./visual-qa-dynamics.mjs").StepDynamicsSummary | null, refCompare?: import("./visual-qa-dynamics.mjs").StepRefComparison | null }} CapturedStepRecord */
 /** @typedef {{ screen: ScreenName, steps: CapturedStepRecord[], runtimeErrors: string[] }} ScreenRunReport */
 /** @typedef {{ generatedAt: string, viewport: string, options: VisualQaCliOptions, screens: ScreenRunReport[] }} VisualQaRunReport */
 
@@ -178,7 +179,15 @@ export function evaluateStepTelemetry(snapshot, runtimeErrors = []) {
   const textTruncation = analyzeTextTruncation(snapshot.textNodes);
   const duplicateActions = analyzeDuplicateActions(snapshot.actionNodes);
   const sacredEmeraldLeak = analyzeSacredEmeraldLeak(snapshot.styleNodes, snapshot.screen);
-  const imageRemounts = summarizeImageRemounts(snapshot.imgMutations, snapshot.brokenImages);
+  const rawImg = summarizeImageRemounts(snapshot.imgMutations, snapshot.brokenImages);
+  const cold = classifyColdSheetMounts(
+    snapshot.imgMutations,
+    snapshot.brokenImages,
+    Boolean(snapshot.sheetOpen)
+  );
+  const imageRemounts = cold.isColdSheetMount
+    ? { ...rawImg, coldSheetMount: true, coldMountCount: cold.coldMountCount, hasIssues: false }
+    : rawImg;
   const horizontalOverflow = analyzeHorizontalOverflow(
     snapshot.docScrollWidth,
     snapshot.viewportWidth,
@@ -186,10 +195,8 @@ export function evaluateStepTelemetry(snapshot, runtimeErrors = []) {
   );
   const sheetHandleMissing = Boolean(snapshot.sheetOpen && !snapshot.sheetHasHandle);
   const ov = +horizontalOverflow.documentOverflow + horizontalOverflow.overflowingElements.length;
-  const img =
-    imageRemounts.sameSrcRemounts.length +
-    imageRemounts.brokenImages.length +
-    imageRemounts.resetToEmptyCount;
+  const { sameSrcRemounts, brokenImages, resetToEmptyCount, coldSheetMount } = imageRemounts;
+  const img = coldSheetMount ? 0 : sameSrcRemounts.length + brokenImages.length + resetToEmptyCount;
   const totalIssues =
     textTruncation.length +
     duplicateActions.length +
@@ -256,7 +263,8 @@ function formatScreenDetails(scr) {
         (o) => `${p} horizontalOverflow (el):** \`${o.selector}\` [${o.left}..${o.right}px]`
       )
     );
-    if (im.resetToEmptyCount > 0) out.push(`${p} imageRemounts (reset):** ${im.resetToEmptyCount}`);
+    if (im.resetToEmptyCount > 0 && !im.coldSheetMount)
+      out.push(`${p} imageRemounts (reset):** ${im.resetToEmptyCount}`);
     if (h.documentOverflow)
       out.push(`${p} horizontalOverflow (doc):** ${h.docScrollWidth}px > ${h.viewportWidth}px`);
     if (t.sheetHandleMissing) out.push(`${p} sheetHandle:** отсутствует \`.sheet-handle\``);
@@ -276,7 +284,9 @@ function formatTelemetryRow(s) {
   const im = t.imageRemounts;
   const img = im.hasIssues
     ? `WARN (same=${im.sameSrcRemounts.length}, broken=${im.brokenImages.length}, rst=${im.resetToEmptyCount})`
-    : `0 issues (rem=${im.removedCount}/add=${im.addedCount})`;
+    : im.coldSheetMount
+      ? `INFO (coldSheetMount=${im.coldMountCount})`
+      : `0 issues (rem=${im.removedCount}/add=${im.addedCount})`;
   const err = t.runtimeErrors.length ? `ERR (${t.runtimeErrors.length})` : "0 issues";
   return `| ${s.label} | ${c(t.textTruncation.length)} | ${c(t.duplicateActions.length)} | ${c(t.sacredEmeraldLeak.length)} | ${img} | ${c(ov)} | ${err} | ${t.sheetHandleMissing ? "MISSING" : "ok"} |`;
 }
