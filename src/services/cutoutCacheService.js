@@ -11,6 +11,8 @@ import { segmentPersonMaskOnImage } from "./mediapipeService.js";
 
 const MEMORY_MAX_ENTRIES = 16;
 const IDB_MAX_ENTRIES = 24;
+const DEFAULT_IMAGE_LOAD_TIMEOUT_MS = 10_000;
+const UNSAFE_CUTOUT_SRC_RE = /^\s*(?:javascript:|vbscript:|data:(?:text\/html|image\/svg\+xml))/i;
 
 /**
  * @typedef {{ width: number, height: number, data: Float32Array, coverage: number }} SegmentedMask
@@ -18,6 +20,8 @@ const IDB_MAX_ENTRIES = 24;
  * @typedef {{
  *   maxMemoryEntries?: number,
  *   maxIdbEntries?: number,
+ *   imageLoadTimeoutMs?: number,
+ *   idbTimeoutMs?: number,
  *   segmentMask?: (src: HTMLImageElement | HTMLCanvasElement) => Promise<SegmentedMask | null>,
  *   buildBlob?: (photoSrc: string, segmentMask: (src: HTMLImageElement | HTMLCanvasElement) => Promise<SegmentedMask | null>) => Promise<Blob | null>,
  *   createObjectUrl?: (blob: Blob) => string,
@@ -36,15 +40,44 @@ function safeRevoke(url, revoke) {
   }
 }
 
-/** @param {string} photoSrc @returns {Promise<HTMLImageElement | null>} */
-function loadImageForCutout(photoSrc) {
-  if (typeof Image === "undefined" || !photoSrc) return Promise.resolve(null);
+/** @param {string} photoSrc @param {number} [timeoutMs] @returns {Promise<HTMLImageElement | null>} */
+function loadImageForCutout(photoSrc, timeoutMs = DEFAULT_IMAGE_LOAD_TIMEOUT_MS) {
+  if (typeof Image === "undefined" || !photoSrc || UNSAFE_CUTOUT_SRC_RE.test(photoSrc)) {
+    return Promise.resolve(null);
+  }
   return new Promise((resolve) => {
     const img = new Image();
+    let settled = false;
+    /** @type {ReturnType<typeof setTimeout> | null} */
+    let timer = null;
+
+    const cleanup = () => {
+      if (timer !== null) {
+        clearTimeout(timer);
+        timer = null;
+      }
+      img.onload = null;
+      img.onerror = null;
+    };
+
+    const fail = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      img.src = "";
+      resolve(null);
+    };
+
     img.decoding = "async";
     if (/^https?:\/\//i.test(photoSrc)) img.crossOrigin = "anonymous";
-    img.onload = () => resolve(img);
-    img.onerror = () => resolve(null);
+    img.onload = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve(img);
+    };
+    img.onerror = fail;
+    if (timeoutMs > 0) timer = setTimeout(fail, timeoutMs);
     img.src = photoSrc;
   });
 }
@@ -67,11 +100,16 @@ async function canvasToCutoutBlob(canvas) {
 /**
  * @param {string} photoSrc
  * @param {(src: HTMLImageElement | HTMLCanvasElement) => Promise<SegmentedMask | null>} segmentMask
+ * @param {number} [imageLoadTimeoutMs]
  * @returns {Promise<Blob | null>}
  */
-async function defaultBuildCutoutBlob(photoSrc, segmentMask) {
+async function defaultBuildCutoutBlob(
+  photoSrc,
+  segmentMask,
+  imageLoadTimeoutMs = DEFAULT_IMAGE_LOAD_TIMEOUT_MS
+) {
   if (typeof document === "undefined") return null;
-  const img = await loadImageForCutout(photoSrc);
+  const img = await loadImageForCutout(photoSrc, imageLoadTimeoutMs);
   const srcW = img?.naturalWidth || img?.width || 0;
   const srcH = img?.naturalHeight || img?.height || 0;
   if (!img || !srcW || !srcH) return null;
@@ -81,7 +119,11 @@ async function defaultBuildCutoutBlob(photoSrc, segmentMask) {
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  if (!ctx) return null;
+  if (!ctx) {
+    canvas.width = 0;
+    canvas.height = 0;
+    return null;
+  }
 
   try {
     ctx.drawImage(img, 0, 0, width, height);
@@ -96,6 +138,9 @@ async function defaultBuildCutoutBlob(photoSrc, segmentMask) {
   } catch (err) {
     console.warn("Cutout canvas raster error:", err);
     return null;
+  } finally {
+    canvas.width = 0;
+    canvas.height = 0;
   }
 }
 
@@ -112,14 +157,17 @@ function getSafeIdbFactory() {
 }
 
 /**
- * Создаёт двухуровневый (Memory LRU + IndexedDB) сервис кэширования вырезок.
+ * Создаёт двухуровневый (Memory LRU + IndexedDB) сервис кэширования вырезок
+ * с post-await epoch guard и очисткой `inFlight` при инвалидации.
  * @param {CutoutCacheDeps} [deps]
  */
 export function createCutoutCacheService(deps = {}) {
   const maxMemoryEntries = deps.maxMemoryEntries ?? MEMORY_MAX_ENTRIES;
   const maxIdbEntries = deps.maxIdbEntries ?? IDB_MAX_ENTRIES;
+  const imageLoadTimeoutMs = deps.imageLoadTimeoutMs ?? DEFAULT_IMAGE_LOAD_TIMEOUT_MS;
   const segmentMask = deps.segmentMask ?? segmentPersonMaskOnImage;
-  const buildBlob = deps.buildBlob ?? defaultBuildCutoutBlob;
+  const buildBlob =
+    deps.buildBlob ?? ((src, seg) => defaultBuildCutoutBlob(src, seg, imageLoadTimeoutMs));
   const createUrl =
     deps.createObjectUrl ??
     ((blob) =>
@@ -133,12 +181,14 @@ export function createCutoutCacheService(deps = {}) {
 
   /** @type {Map<string, { url: string, poseId: string }>} */
   const memoryCache = new Map();
-  /** @type {Map<string, Promise<string | null>>} */
+  /** @type {Map<string, { promise: Promise<string | null>, poseId: string }>} */
   const inFlight = new Map();
   /** @type {Map<string, number>} */
-  const poseVersions = new Map();
-  let globalVersion = 0;
-  const idb = createCutoutIdbStore(idbFactory, maxIdbEntries);
+  const poseEpochs = new Map();
+  let globalEpoch = 0;
+  const idb = createCutoutIdbStore(idbFactory, maxIdbEntries, {
+    opTimeoutMs: deps.idbTimeoutMs
+  });
 
   /** @param {string} key @param {string} poseId @param {string} url */
   function putMemoryLru(key, poseId, url) {
@@ -159,7 +209,7 @@ export function createCutoutCacheService(deps = {}) {
 
   /** @param {string} poseId @param {string} photoSrc @returns {Promise<string | null>} */
   function getOrCreateCutoutUrl(poseId, photoSrc) {
-    if (!poseId || !photoSrc) return Promise.resolve(null);
+    if (!poseId || !photoSrc || UNSAFE_CUTOUT_SRC_RE.test(photoSrc)) return Promise.resolve(null);
     const key = buildCutoutCacheKey(poseId, photoSrc);
     const memHit = memoryCache.get(key);
     if (memHit) {
@@ -168,12 +218,12 @@ export function createCutoutCacheService(deps = {}) {
       return Promise.resolve(memHit.url);
     }
     const pending = inFlight.get(key);
-    if (pending) return pending;
+    if (pending) return pending.promise;
 
-    const startPoseVer = poseVersions.get(poseId) || 0;
-    const startGlobalVer = globalVersion;
+    const startPoseEpoch = poseEpochs.get(poseId) || 0;
+    const startGlobalEpoch = globalEpoch;
     const isStale = () =>
-      (poseVersions.get(poseId) || 0) !== startPoseVer || globalVersion !== startGlobalVer;
+      (poseEpochs.get(poseId) || 0) !== startPoseEpoch || globalEpoch !== startGlobalEpoch;
 
     /** @type {Promise<string | null>} */
     const job = (async () => {
@@ -186,6 +236,7 @@ export function createCutoutCacheService(deps = {}) {
           if (!blob || isStale()) return null;
         }
         if (!fromIdb) {
+          if (isStale()) return null;
           await idb.writeRecord({ key, poseId, blob, updatedAt: Date.now() });
           if (isStale()) return null;
         }
@@ -203,9 +254,9 @@ export function createCutoutCacheService(deps = {}) {
       }
     })();
 
-    inFlight.set(key, job);
+    inFlight.set(key, { promise: job, poseId });
     void job.finally(() => {
-      if (inFlight.get(key) === job) inFlight.delete(key);
+      if (inFlight.get(key)?.promise === job) inFlight.delete(key);
     });
     return job;
   }
@@ -213,7 +264,10 @@ export function createCutoutCacheService(deps = {}) {
   /** @param {string} poseId */
   function invalidateCutout(poseId) {
     if (!poseId) return;
-    poseVersions.set(poseId, (poseVersions.get(poseId) || 0) + 1);
+    poseEpochs.set(poseId, (poseEpochs.get(poseId) || 0) + 1);
+    for (const [key, entry] of [...inFlight.entries()]) {
+      if (entry.poseId === poseId) inFlight.delete(key);
+    }
     for (const [key, entry] of [...memoryCache.entries()]) {
       if (entry.poseId === poseId) {
         memoryCache.delete(key);
@@ -224,7 +278,8 @@ export function createCutoutCacheService(deps = {}) {
   }
 
   function clearCutoutMemoryCache() {
-    globalVersion++;
+    globalEpoch += 1;
+    inFlight.clear();
     for (const entry of memoryCache.values()) safeRevoke(entry.url, revokeUrl);
     memoryCache.clear();
   }

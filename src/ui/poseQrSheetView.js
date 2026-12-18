@@ -106,6 +106,27 @@ export function registerPoseQrSheetView(bottomSheet, deps) {
       return;
     }
 
+    const baseUrl =
+      deps.getShareBaseUrl?.() ||
+      (typeof window !== "undefined" && window.location?.href
+        ? window.location.href
+        : "https://pozy.app/");
+
+    /** @type {string} */
+    let shareUrl;
+    /** @type {SVGSVGElement} */
+    let qrSvg;
+    try {
+      shareUrl = buildPoseShareUrl(pose, baseUrl, {
+        mirrored: Boolean(state.settings.mirrorRef)
+      });
+      qrSvg = createQrSvgElement(shareUrl);
+    } catch {
+      ctx.close(false);
+      deps.onToast?.("Не удалось создать QR-код позы", { tone: "error" });
+      return;
+    }
+
     const framing = resolvePoseFraming(pose);
     const framingLabel = pose.framingLabel || FRAMING_LABELS[framing];
     const head = buildPoseSheetHead(
@@ -118,21 +139,12 @@ export function registerPoseQrSheetView(bottomSheet, deps) {
     const divider = document.createElement("div");
     divider.className = "pose-opt-divider";
 
-    const baseUrl =
-      deps.getShareBaseUrl?.() ||
-      (typeof window !== "undefined" && window.location?.href
-        ? window.location.href
-        : "https://pozy.app/");
-    const shareUrl = buildPoseShareUrl(pose, baseUrl, {
-      mirrored: Boolean(state.settings.mirrorRef)
-    });
-
     const body = document.createElement("div");
     body.className = "pose-qr-body";
 
     const card = document.createElement("div");
     card.className = "pose-qr-card";
-    card.appendChild(createQrSvgElement(shareUrl));
+    card.appendChild(qrSvg);
 
     const note = document.createElement("p");
     note.className = "pose-qr-note";
@@ -164,7 +176,8 @@ export function registerPoseQrSheetView(bottomSheet, deps) {
 }
 
 /**
- * Импортирует позу из URL при старте приложения и очищает параметр через `replaceUrl`.
+ * Импортирует позу из URL при старте приложения и очищает параметр `#pose=...` через `replaceUrl`
+ * строго ПОСЛЕ подтверждённого успеха сохранения (или при неисправимо битом payload).
  * @param {{
  *   locationHref: string,
  *   replaceUrl: (nextUrl: string) => void,
@@ -179,14 +192,17 @@ export function handleStartupQrPoseImport(opts) {
   if (rawPayload === null) return { handled: false };
 
   const cleanUrl = stripPoseParamFromUrl(opts.locationHref);
-  try {
-    opts.replaceUrl(cleanUrl);
-  } catch {
-    // игнорируем ограничения history.replaceState в изолированных окружениях
-  }
+  const safeStripUrl = () => {
+    try {
+      opts.replaceUrl(cleanUrl);
+    } catch {
+      // игнорируем ограничения history.replaceState в изолированных окружениях
+    }
+  };
 
   const decoded = decodePoseFromQrPayload(rawPayload);
   if (!decoded.ok) {
+    safeStripUrl();
     opts.onToast?.(decoded.error || "Не удалось открыть ссылку позы", { tone: "error" });
     return { handled: true, ok: false, error: decoded.error };
   }
@@ -197,6 +213,7 @@ export function handleStartupQrPoseImport(opts) {
     return { handled: true, ok: false, error: saved.error };
   }
 
+  safeStripUrl();
   if (decoded.mirrored) {
     opts.setMirrorRef?.(true);
   }

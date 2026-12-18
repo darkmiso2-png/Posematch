@@ -118,8 +118,10 @@
 - `src/core/poseAlignment.js` — расчет целевого скелета на экране (режим «К телу» и сглаживание).
 - `src/core/poseCatalogLogic.js` — чистая логика каталога «Позы», фильтрация, серии, очередь, автоименование `Моя поза N` и единый поиск `findPoseById`.
 - `src/core/poseNamingLogic.js` — чистая DOM-free логика уникального авто-нейминга пользовательских поз `Моя поза N` и отсева сырых имён файлов Android/камеры (`FT-31`).
-- `src/core/poseTransferLogic.js` — чистая логика Экспорта/Импорта коллекции поз (`"Pozy"`/`"PoseMatch"`, сохранение `photoUrl`/`photoPosition`, `framing`, `favorite`, `bg`).
-- `src/core/poseQrCodec.js` — чистый DOM-free бинарный кодек `QR-поза` (`v1.<base64url>` поверх `Uint8Array`, 33 точки без фото, валидация и URL-хелперы).
+- `src/core/poseTransferLogic.js` — чистая логика Экспорта/Импорта коллекции поз (`"Pozy"`/`"PoseMatch"`, санитизация через `poseSanitizer.js`, отказ от подмены битых `landmarks`).
+- `src/core/poseSanitizer.js` — единый DOM-free санитайзер недоверенного ввода (локальные ассеты и растровые base64, CSS `bg`/`accentBg`/`photoPosition`, координаты `[-20, 20]`/`[-10, 10]`, control/bidi, прототипные ключи и `sanitizeCalibrationItem`).
+- `src/core/poseQrBinary.js` — DOM-free бинарный слой QR v1 (`base64url`, bounded UTF-8 name, квантизация 33 точек в `[0, 1]` и лимиты длины `224..564`).
+- `src/core/poseQrCodec.js` — чистый DOM-free кодек `QR-поза` (`v1.<base64url>` поверх `poseQrBinary.js`, `>= 2` активных сегментов, URL-хелперы без утечки query).
 - `src/core/diagnosticsLogic.js` — чистая DOM-free логика кольцевого буфера последних 5 ошибок и форматирования диагностического отчёта (включая статус `torch` и метод вспышки).
 - `src/core/qrReedSolomon.js` — таблицы ISO/IEC 18004 (версии 1..18, EC `L`/`M`), математика GF(256) Reed-Solomon, многогрупповое чередование блоков и BCH Format/Version Info.
 - `src/core/qrMatrixGenerator.js` — офлайн-генератор QR-матрицы (0 CDN, byte-mode, 8 масок, 18-битная Version Info, `quietZone = 4`).
@@ -129,7 +131,7 @@
 - `src/core/presetData.js` — данные и позы встроенных пресетов с категориями фильтрации.
 - `src/core/mistLoaderLogic.js` — чистая DOM-free логика, тайминги, хореография глаз и копирайт Deep Evening Ambient Mist Loader.
 - `src/core/pwaLogic.js` — чистая логика PWA (`posematch-shell-v3`, реэкспорт `PRECACHE_URLS` из `pwaPrecacheList.js`, классификация запросов SW, фильтрация устаревших кэшей и проверка условий регистрации).
-- `src/core/pwaPrecacheList.js` — полный декларативный список всех статических рантайм-ресурсов оболочки PWA (`238` записей: `./`, `index.html`, `manifest.webmanifest`, иконки, `styles/*.css`, `assets/images/*.webp` и все `src/**/*.js`).
+- `src/core/pwaPrecacheList.js` — полный декларативный список всех статических рантайм-ресурсов оболочки PWA (`240` записей: `./`, `index.html`, `manifest.webmanifest`, иконки, `styles/*.css`, `assets/images/*.webp` и все `src/**/*.js`).
 - `src/services/shutterQualityGateService.js` — ленивый сервис гейта `AI-04` на едином мини-canvas `96×96` (создаётся только при `score >= 85%`, троттлинг резкости `130 мс`, `dispose()` с обнулением canvas).
 - `src/services/faceLandmarkerService.js` — ленивый сервис MediaPipe `FaceLandmarker` (`2.3 + AI-11`) в режиме `VIDEO` (`outputFaceBlendshapes: true`) с переиспользованием `FilesetResolver`, GPU -> CPU fallback, защитой гонок и очисткой `.close()` в `dispose()`.
 - `src/services/frameLightSamplerService.js` — сервис сэмплирования освещённости на едином переиспользуемом мини-canvas `64×64` с троттлингом `450 мс` и очисткой в `dispose()`.
@@ -306,12 +308,10 @@
 - `tests/qaRegressionCameraPolish.test.js` — регрессионные тесты `E2` (Камера P2 полиш: `BUG-08`, `BUG-32`, `BUG-46`, `BUG-47`, `BUG-53`, `BUG-54`).
 - `tests/qaRegressionSettingsThemes.test.js` — регрессионные тесты `E5 + E4` (Настройки, темы `opal`, объёмные 2-слойные линзы, EN-голос, экспорт/импорт `.json`, пасхалка «Диагностики», щит без `#34D399`: `BUG-15`, `BUG-64`, `BUG-39`, `BUG-67`, `BUG-38`, `BUG-33`).
 - `tests/qaRegressionGallery.test.js` — регрессионные тесты `E6` (Галерея: тост `320px`, префикс `pozy-`, формат/камера в метаданных, сплит 50/50, отступ `.gal-strip`, X-Ray сканер и кнопка «Скелет»: `BUG-51`, `BUG-57`, `BUG-43`, `BUG-52`).
-- `tests/ftPosesParity.test.js` — тесты Wave 1 (`FT-01`–`FT-06`, `FT-10` полка «Мои подборки»): опаловое выделение и `.card-rim-sweep`, стабильность DOM/img подборок, скрытие `♡` и дубля `Отмена` в серии, `.sheet-handle` в `userPack`.
-- `tests/ftIdeasParity.test.js` — тесты Wave 1 (`FT-08`–`FT-11`): `overflow-x: clip` и ручной скролл трека фильтров без сдвига `#screen-ideas`, Hero CTA `.is-added`, силуэт-фолбэк и 24 `.webp` обложки, ellipsis с `min-width: 0`.
-- `tests/ftTabBarArmed.test.js` — тесты Wave 1 (`FT-07`): хореография `isPozyArmed`, подпись `Снять` (`position: absolute`), эмоция `happy` с 2 искрами, волна `.pozy-squircle-wave`, 1150 мс таймер без утечек и `prefers-reduced-motion`.
-- `tests/ftCameraFlow.test.js` — тесты Wave 2 Камеры (`FT-15`, `FT-21`, `FT-13`, `FT-17`): свободная съёмка, скрытие карточки до 1-го тика таймера, фикс «Подгонки» и мгновенный Mist Loader.
-- `tests/ftGalleryParity.test.js` — тесты Wave 2 Галереи (`FT-18`, `FT-19`, `FT-22`): 2-строчные метаданные, стабильная высота `.gal-subhint` и защита PiP после удержания X-Ray.
-- `tests/ftSettingsVoiceFallback.test.js` — тесты Wave 2 Настроек/TTS (`FT-16`, `FT-20`, Правило 7): авто-фоллбэк `EN → RU` в `localStorage`, русская озвучка таймера 3-2-1 и миграция `.jpg → .webp`.
+- `tests/ftPosesParity.test.js` / `tests/ftIdeasParity.test.js` — тесты Wave 1 (`FT-01`–`FT-11`: опаловое выделение, полка «Мои подборки», `overflow-x: clip`, Hero CTA `.is-added`, 24 `.webp` обложки).
+- `tests/ftTabBarArmed.test.js` / `tests/ftCameraFlow.test.js` — тесты `FT-07` (`isPozyArmed`, `1150 мс`) и Wave 2 Камеры (`FT-15`, `FT-21`, `FT-13`, `FT-17`).
+- `tests/ftGalleryParity.test.js` / `tests/ftSettingsVoiceFallback.test.js` — тесты Wave 2 Галереи (`FT-18`/`19`/`22`) и Настроек/TTS (`FT-16`, `FT-20`, `.jpg → .webp` миграция).
+- `tests/hardeningStorageBlockers.test.js` / `tests/hardeningSlice3Sanitizer.test.js` / `tests/hardeningSlice3IdbQr.test.js` / `tests/slice3ReviewFixes.test.js` — тесты Среза 3 (санитизация URL/SVG/CSS/прототипов/координат `[-20, 20]`, lossless-миграция, `cutoutIdbStore`/`cutoutCacheService` гонки и epoch-guard, QR-целостность и регрессы `M1`–`M3`).
 - `tests/visualQaChecks.test.js` / `tests/visualQaPacket.test.js` — юнит-тесты контура Visual QA (`visual-qa-checks.mjs`, сид 33 точек, скоупинг probe, CLI, `--strict`, пакет `VISUAL_QA_PACKET.md`).
 - `tests/posesVisualParity.test.js` / `tests/ideasSettingsParity.test.js` — тесты паритета `poses`/`ideas`/`settings`/`calibration` (`userPack` CTA, `Своя`, `scrollTop`, `Портрет`, контраст disabled-контролов, guard красной зоны).
 - `tests/repoGuardrails.test.js` — вечный автотест Vitest для 4 детекторов `npm run guardrails` (боевой прогон всего репозитория + негативные фикстуры на поломки `PRECACHE_URLS`, `src/core/` AST/`globalThis`, бюджетов строк и `.only`/`.skip`/`.env`/ключей).

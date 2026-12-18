@@ -1,6 +1,7 @@
 import { IDEA_PACKS } from "../core/ideaPacksData.js";
 import { normalizeLegacyAssetPhotoUrl } from "../core/legacyMigrationLogic.js";
 import { MY_PACKS_STORAGE_KEY, parseMyPacksJson } from "../core/myPacksLogic.js";
+import { sanitizeSafeId } from "../core/poseSanitizer.js";
 
 /**
  * Безопасный доступ к localStorage (не падает в Node/Vitest и private mode).
@@ -15,46 +16,53 @@ function getStorage() {
 }
 
 /**
- * Проверяет, содержит ли сырой JSON устаревшие пути `.jpg`/`.jpeg` в `assets/images/`.
- * @param {string | null} rawJson
+ * Проверяет, содержит ли распарсенный массив подборок устаревшие пути `.jpg`/`.jpeg` в `assets/images/`
+ * среди выживших записей (lossless-проверка: не допускает перезаписи при потере записей).
+ * @param {readonly unknown[]} rawList
+ * @param {readonly import("../core/ideasTypes.js").UserPack[]} validPacks
  * @returns {boolean}
  */
-function hasLegacyPackPhotoPaths(rawJson) {
-  if (typeof rawJson !== "string" || !rawJson.trim()) return false;
-  try {
-    const parsed = /** @type {unknown} */ (JSON.parse(rawJson));
-    if (!Array.isArray(parsed)) return false;
-    for (const item of parsed) {
-      if (!item || typeof item !== "object" || Array.isArray(item)) continue;
-      const rec = /** @type {Record<string, unknown>} */ (item);
-      if (
-        typeof rec.coverPhotoUrl === "string" &&
-        normalizeLegacyAssetPhotoUrl(rec.coverPhotoUrl.trim()) !== rec.coverPhotoUrl.trim()
-      ) {
-        return true;
+function shouldPersistLegacyPackMigration(rawList, validPacks) {
+  if (validPacks.length === 0 || validPacks.length !== rawList.length) return false;
+  const validById = new Map(validPacks.map((p) => [p.id, p]));
+  let hasLegacy = false;
+
+  for (const item of rawList) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return false;
+    const rec = /** @type {Record<string, unknown>} */ (item);
+    const id = sanitizeSafeId(rec.id);
+    const validPack = id ? validById.get(id) : undefined;
+    if (!validPack) return false;
+
+    if (
+      typeof rec.coverPhotoUrl === "string" &&
+      normalizeLegacyAssetPhotoUrl(rec.coverPhotoUrl.trim()) !== rec.coverPhotoUrl.trim()
+    ) {
+      hasLegacy = true;
+    }
+    if (Array.isArray(rec.poses)) {
+      if (validPack.source === "custom" && validPack.poses.length !== rec.poses.length) {
+        return false;
       }
-      if (Array.isArray(rec.poses)) {
-        for (const pose of rec.poses) {
-          if (!pose || typeof pose !== "object" || Array.isArray(pose)) continue;
-          const p = /** @type {Record<string, unknown>} */ (pose);
-          if (
-            typeof p.photoUrl === "string" &&
-            normalizeLegacyAssetPhotoUrl(p.photoUrl.trim()) !== p.photoUrl.trim()
-          ) {
-            return true;
-          }
+      for (const pose of rec.poses) {
+        if (!pose || typeof pose !== "object" || Array.isArray(pose)) continue;
+        const p = /** @type {Record<string, unknown>} */ (pose);
+        if (
+          typeof p.photoUrl === "string" &&
+          normalizeLegacyAssetPhotoUrl(p.photoUrl.trim()) !== p.photoUrl.trim()
+        ) {
+          hasLegacy = true;
         }
       }
     }
-  } catch {
-    return false;
   }
-  return false;
+  return hasLegacy;
 }
 
 /**
  * Загружает сохранённые подборки из `pozy_my_packs_v1` с гидратацией идей и защитой от битого JSON.
- * При обнаружении устаревших `.jpg`/`.jpeg` путей в `assets/images/` обновляет запись в localStorage.
+ * При обнаружении устаревших `.jpg`/`.jpeg` путей в `assets/images/` обновляет запись в localStorage
+ * только если миграция прошла без потерь записей.
  * @param {readonly import("../core/ideasTypes.js").IdeaPack[]} [ideaPacks]
  * @returns {import("../core/ideasTypes.js").UserPack[]}
  */
@@ -63,8 +71,11 @@ export function loadMyPacks(ideaPacks = IDEA_PACKS) {
   if (!storage) return [];
   try {
     const raw = storage.getItem(MY_PACKS_STORAGE_KEY);
+    if (typeof raw !== "string" || !raw.trim()) return [];
+    const parsed = /** @type {unknown} */ (JSON.parse(raw));
+    if (!Array.isArray(parsed)) return [];
     const packs = parseMyPacksJson(raw, ideaPacks);
-    if (packs.length > 0 && hasLegacyPackPhotoPaths(raw)) {
+    if (shouldPersistLegacyPackMigration(parsed, packs)) {
       saveMyPacks(packs);
     }
     return packs;

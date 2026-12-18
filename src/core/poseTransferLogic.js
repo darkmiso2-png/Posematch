@@ -1,11 +1,22 @@
-import { FRAMING_LABELS, TOTAL_LANDMARKS } from "./constants.js";
-import { normalizeLegacyAssetPhotoUrl } from "./legacyMigrationLogic.js";
+import { FRAMING_LABELS } from "./constants.js";
 import { autoTagPose } from "./poseAutoTagger.js";
 import { clamp, cloneLandmarks, createDefaultSkeleton } from "./poseMath.js";
+import {
+  CALIBRATION_NAME_MAX_LENGTH,
+  MAX_POSE_LABEL_LENGTH,
+  VALID_POSE_CATEGORIES,
+  VALID_POSE_FRAMINGS,
+  isSafeRasterDataUrl,
+  sanitizeCssBackground,
+  sanitizeCssPhotoPosition,
+  sanitizeImageDataUrl,
+  sanitizePhotoUrl,
+  sanitizePoseLandmarks,
+  sanitizeSafeId,
+  sanitizeUserText
+} from "./poseSanitizer.js";
 
 const VALID_APPS = new Set(["Pozy", "PoseMatch"]);
-const VALID_CATS = new Set(["all", "portrait", "fullbody", "dynamic", "saved"]);
-const VALID_FRAMINGS = new Set(["full", "waist", "closeup"]);
 const FRAMING_CAT = /** @type {const} */ ({
   full: "fullbody",
   waist: "portrait",
@@ -38,7 +49,7 @@ export function buildPosesExportFilename(date = new Date()) {
 /**
  * Сериализует коллекцию поз в JSON-строку формата Pozy.
  * По умолчанию (`includeDataUrls: false`) вырезает тяжёлые `data:` base64 URL для буфера обмена,
- * а при `includeDataUrls: true` сохраняет все фото без потерь для экспорта в `.json` файл.
+ * а при `includeDataUrls: true` сохраняет безопасные растровые фото для экспорта в `.json` файл.
  * @param {readonly import("./types.js").PoseReference[]} poses
  * @param {{ includeDataUrls?: boolean }} [options]
  * @returns {string}
@@ -49,19 +60,28 @@ export function serializePosesCollection(poses, options = {}) {
     app: "Pozy",
     poses: poses.map((pose) => {
       const framing =
-        pose.framing && VALID_FRAMINGS.has(pose.framing)
+        pose.framing && VALID_POSE_FRAMINGS.has(pose.framing)
           ? pose.framing
           : pose.category === "portrait"
             ? "waist"
             : "full";
+      const rawPhotoUrl =
+        typeof pose.photoUrl === "string" && pose.photoUrl.trim()
+          ? pose.photoUrl.trim()
+          : undefined;
+      const sanitizedPhoto = rawPhotoUrl ? sanitizePhotoUrl(rawPhotoUrl) : undefined;
       const safePhotoUrl =
-        pose.photoUrl && (includeDataUrls || !pose.photoUrl.startsWith("data:"))
-          ? pose.photoUrl
+        sanitizedPhoto && (includeDataUrls || !sanitizedPhoto.startsWith("data:"))
+          ? rawPhotoUrl && !rawPhotoUrl.startsWith("data:")
+            ? rawPhotoUrl
+            : sanitizedPhoto
           : undefined;
       const safeImageDataUrl =
-        includeDataUrls && pose.imageDataUrl && pose.imageDataUrl.startsWith("data:")
-          ? pose.imageDataUrl
+        includeDataUrls && isSafeRasterDataUrl(pose.imageDataUrl)
+          ? pose.imageDataUrl.trim()
           : undefined;
+      const safeBg = sanitizeCssBackground(pose.bg);
+      const safePhotoPos = sanitizeCssPhotoPosition(pose.photoPosition);
       return {
         id: pose.id,
         title: pose.name,
@@ -71,11 +91,11 @@ export function serializePosesCollection(poses, options = {}) {
         framingLabel: pose.framingLabel || FRAMING_LABELS[framing],
         favorite: Boolean(pose.favorite),
         ...(pose.isCustom ? { isCustom: true } : {}),
-        ...(pose.bg ? { bg: pose.bg } : {}),
+        ...(safeBg ? { bg: safeBg } : {}),
         aspect: pose.aspect,
         ...(safeImageDataUrl ? { imageDataUrl: safeImageDataUrl } : {}),
         ...(safePhotoUrl ? { photoUrl: safePhotoUrl } : {}),
-        ...(pose.photoPosition ? { photoPosition: pose.photoPosition } : {}),
+        ...(safePhotoPos ? { photoPosition: safePhotoPos } : {}),
         landmarks: pose.landmarks,
         ...(pose.worldLandmarks ? { worldLandmarks: pose.worldLandmarks } : {})
       };
@@ -84,41 +104,12 @@ export function serializePosesCollection(poses, options = {}) {
 }
 
 /**
- * @param {unknown} raw
- * @param {boolean} [clampUnit2d]
- * @returns {import("./types.js").JointPoint[] | null}
- */
-function sanitizeLandmarks(raw, clampUnit2d = true) {
-  if (!Array.isArray(raw) || raw.length !== TOTAL_LANDMARKS) return null;
-  /** @type {import("./types.js").JointPoint[]} */
-  const clean = [];
-  for (const pt of raw) {
-    if (!pt || typeof pt !== "object") return null;
-    const r = /** @type {Record<string, unknown>} */ (pt);
-    if (typeof r.x !== "number" || !Number.isFinite(r.x)) return null;
-    if (typeof r.y !== "number" || !Number.isFinite(r.y)) return null;
-    const z = typeof r.z === "number" && Number.isFinite(r.z) ? r.z : 0;
-    const vis =
-      typeof r.visibility === "number" && Number.isFinite(r.visibility)
-        ? clamp(r.visibility, 0, 1)
-        : 1;
-    clean.push({
-      x: clampUnit2d ? clamp(r.x, 0, 1) : r.x,
-      y: clampUnit2d ? clamp(r.y, 0, 1) : r.y,
-      z,
-      visibility: vis
-    });
-  }
-  return clean;
-}
-
-/**
  * @param {Record<string, unknown>} item
  * @param {import("./types.js").PoseReference | undefined} existing
  * @returns {import("./types.js").PresetCategory}
  */
 function resolveCategory(item, existing) {
-  if (typeof item.category === "string" && VALID_CATS.has(item.category)) {
+  if (typeof item.category === "string" && VALID_POSE_CATEGORIES.has(item.category)) {
     return /** @type {import("./types.js").PresetCategory} */ (item.category);
   }
   if (item.framing === "full" || item.framing === "waist" || item.framing === "closeup") {
@@ -128,8 +119,9 @@ function resolveCategory(item, existing) {
 }
 
 /**
- * Парсит JSON коллекции поз ("Pozy" или "PoseMatch").
+ * Парсит JSON коллекции поз ("Pozy" или "PoseMatch") со строгой санитизацией недоверенного ввода.
  * Сохраняет photoUrl и photoPosition из существующей позы каталога, если в импорте они не заданы.
+ * При явно переданных битых landmarks/joints отклоняет запись вместо подмены на `catalog[0]`.
  * @param {string} raw
  * @param {readonly import("./types.js").PoseReference[]} catalog
  * @returns {{ poses: import("./types.js").PoseReference[], importedCount: number } | null}
@@ -153,7 +145,6 @@ export function parseImportedPosesJson(raw, catalog) {
     }
     if (!list || list.length === 0) return null;
 
-    const tpl = catalog[0];
     /** @type {import("./types.js").PoseReference[]} */
     const hydrated = [];
 
@@ -161,45 +152,44 @@ export function parseImportedPosesJson(raw, catalog) {
       const entry = list[i];
       if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
       const item = /** @type {Record<string, unknown>} */ (entry);
-      const title =
+      const rawTitle =
         typeof item.title === "string"
-          ? item.title.trim()
+          ? item.title
           : typeof item.name === "string"
-            ? item.name.trim()
+            ? item.name
             : "";
+      const title = sanitizeUserText(rawTitle, CALIBRATION_NAME_MAX_LENGTH);
       if (!title) continue;
 
-      const id =
-        typeof item.id === "string" && item.id.trim() ? item.id.trim() : `imported-pose-${i + 1}`;
+      const id = sanitizeSafeId(item.id) || `imported-pose-${i + 1}`;
       const existing = catalog.find((p) => p.id === id);
-      const lm = sanitizeLandmarks(item.landmarks ?? item.joints);
+
+      const rawLm = item.landmarks !== undefined ? item.landmarks : item.joints;
+      const hasExplicitLm = rawLm !== undefined;
+      const lm = hasExplicitLm ? sanitizePoseLandmarks(rawLm) : null;
+      if (hasExplicitLm && !lm) continue;
+
       const landmarks =
-        lm ||
-        (existing ? cloneLandmarks(existing.landmarks) : null) ||
-        (tpl ? cloneLandmarks(tpl.landmarks) : createDefaultSkeleton());
+        lm || (existing ? cloneLandmarks(existing.landmarks) : createDefaultSkeleton());
       const worldLandmarks =
-        sanitizeLandmarks(item.worldLandmarks, false) ||
+        sanitizePoseLandmarks(item.worldLandmarks, { isWorld: true }) ||
         (existing?.worldLandmarks ? cloneLandmarks(existing.worldLandmarks) : undefined);
-      const imageDataUrl =
-        typeof item.imageDataUrl === "string" && item.imageDataUrl.startsWith("data:image/")
-          ? item.imageDataUrl
-          : existing?.imageDataUrl || tpl?.imageDataUrl || "";
-      const rawPhotoUrl =
-        typeof item.photoUrl === "string" && item.photoUrl.trim()
-          ? item.photoUrl.trim()
-          : existing?.photoUrl;
-      const photoUrl = rawPhotoUrl ? normalizeLegacyAssetPhotoUrl(rawPhotoUrl) : undefined;
+
+      const cleanImportedImg = sanitizeImageDataUrl(item.imageDataUrl);
+      const fallbackExistingImg = sanitizeImageDataUrl(existing?.imageDataUrl) || "";
+      const imageDataUrl = cleanImportedImg || fallbackExistingImg;
+
+      const photoUrl = sanitizePhotoUrl(item.photoUrl) || sanitizePhotoUrl(existing?.photoUrl);
       const photoPosition =
-        typeof item.photoPosition === "string" && item.photoPosition.trim()
-          ? item.photoPosition.trim()
-          : existing?.photoPosition;
+        sanitizeCssPhotoPosition(item.photoPosition) ||
+        sanitizeCssPhotoPosition(existing?.photoPosition);
       const aspect =
         typeof item.aspect === "number" && Number.isFinite(item.aspect) && item.aspect > 0
           ? clamp(item.aspect, 0.2, 5)
-          : existing?.aspect || tpl?.aspect || 0.75;
+          : existing?.aspect || 0.75;
 
       const framing =
-        typeof item.framing === "string" && VALID_FRAMINGS.has(item.framing)
+        typeof item.framing === "string" && VALID_POSE_FRAMINGS.has(item.framing)
           ? /** @type {import("./types.js").PoseFraming} */ (item.framing)
           : existing?.framing ||
             (lm
@@ -208,17 +198,17 @@ export function parseImportedPosesJson(raw, catalog) {
                 ? "waist"
                 : "full");
       const framingLabel =
-        typeof item.framingLabel === "string" && item.framingLabel.trim()
-          ? item.framingLabel.trim()
-          : existing?.framingLabel || FRAMING_LABELS[framing];
+        sanitizeUserText(item.framingLabel, MAX_POSE_LABEL_LENGTH) ||
+        existing?.framingLabel ||
+        FRAMING_LABELS[framing];
       const favorite =
         typeof item.favorite === "boolean" ? item.favorite : Boolean(existing?.favorite);
       const isCustom = existing ? Boolean(existing.isCustom) : item.isCustom !== false;
-      const bg = typeof item.bg === "string" && item.bg.trim() ? item.bg.trim() : existing?.bg;
+      const bg = sanitizeCssBackground(item.bg) || sanitizeCssBackground(existing?.bg);
 
       hydrated.push({
         id,
-        name: title.slice(0, 40),
+        name: title,
         source: existing?.source === "preset" ? "preset" : "custom",
         category: resolveCategory(item, existing),
         framing,

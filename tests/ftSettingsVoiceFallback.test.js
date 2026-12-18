@@ -276,7 +276,7 @@ describe("FT-16, FT-20 & Rule 7: Settings Lang Fallback, Timer Voice & .jpg -> .
         {
           id: "cal-2",
           name: "Поза 2",
-          imageDataUrl: "data:image/png;base64,BBB",
+          imageDataUrl: "data:image/jpeg;base64,BBB",
           photoUrl: "https://cdn.example.com/assets/images/pose-2.jpg",
           landmarks: lm,
           createdAt: 2000
@@ -285,12 +285,11 @@ describe("FT-16, FT-20 & Rule 7: Settings Lang Fallback, Timer Voice & .jpg -> .
     );
 
     const cals = loadSavedCalibrations();
-    expect(cals.map((c) => c.photoUrl)).toEqual([
-      "./assets/images/pose-1.webp",
-      "https://cdn.example.com/assets/images/pose-2.jpg"
-    ]);
+    expect(cals.map((c) => c.photoUrl)).toEqual(["./assets/images/pose-1.webp", undefined]);
+    expect(cals[1].imageDataUrl).toBe("data:image/jpeg;base64,BBB");
     const storedCals = JSON.parse(/** @type {string} */ (localStorage.getItem(CALIBRATIONS_KEY)));
     expect(storedCals[0].photoUrl).toBe("./assets/images/pose-1.webp");
+    expect(storedCals[1].photoUrl).toBeUndefined();
 
     localStorage.setItem(
       MY_PACKS_STORAGE_KEY,
