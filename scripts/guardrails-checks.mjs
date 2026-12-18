@@ -21,7 +21,7 @@ const AMBIENT_KEY_RE = new RegExp(
   "g"
 );
 const ROOT_BUDGET_FILES =
-  "sw.js,index.html,SCOPE_NOTES.md,GEMINI.md,DESIGN_SYSTEM.md,ARCHITECTURE.md,STATE.md,RUNBOOK.md,SPEC.md".split(
+  "sw.js,index.html,ROADMAP_V13.md,SCOPE_NOTES.md,GEMINI.md,DESIGN_SYSTEM.md,ARCHITECTURE.md,STATE.md,RUNBOOK.md,SPEC.md".split(
     ","
   );
 const toDot = (/** @type {string} */ root, /** @type {string} */ f) => `./${toRel(root, f)}`;

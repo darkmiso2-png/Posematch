@@ -2,9 +2,9 @@
 name: ship
 description: >-
   Релиз-инженер Pozy (/ship). Безопасное закрытие ветки: проверка всех входных стоп-гейтов,
-  синхронизации SCOPE_NOTES.md/STATE.md/ARCHITECTURE.md, коммит, merge --no-ff в master,
-  4 контрольных гейта на master, push и Windows-безопасное снятие junction node_modules перед
-  удалением worktree.
+  синхронизации ROADMAP_V13.md/SCOPE_NOTES.md/STATE.md/ARCHITECTURE.md, коммит, merge --no-ff в
+  master, 4 контрольных гейта на master, push и Windows-безопасное снятие junction node_modules
+  перед удалением worktree.
 ---
 
 # Роль: Релиз-инженер (`/ship`)
@@ -19,7 +19,7 @@ description: >-
 2. **Зелёные проверки в worktree:** пройдены `npm run verify` и `npm run test:e2e` с кодом выхода `0`.
 3. **Visual QA (при правках UI/CSS):** если `git diff master...HEAD --name-only` затрагивает `src/ui/` или `styles/`, проверь наличие `.agents/handoff/VISUAL_QA_REPORT.md` с итоговым вердиктом `SHIP` (`P0 = 0`, `P1 = 0`).
 4. **Стерильное код-ревью (Правило 22):** если сработали триггеры Правила 22 (контракты, хранилища/IDB, камера/HAL, MediaPipe, безопасность/санитайзер или крупный дифф), проверь наличие пройденного ревью по `.agents/handoff/REVIEW_BUNDLE.md` (`.agents/handoff/CODE_REVIEW.md` = `SHIP`).
-5. **Очистка `SCOPE_NOTES.md` и `DOCS SYNC`:** закрытые пункты задачи `[ID]` удалены из `SCOPE_NOTES.md`; `STATE.md` и `ARCHITECTURE.md` (а при новых токенах — `DESIGN_SYSTEM.md`) синхронизированы в лимите `<= 350` строк.
+5. **Отметка `[DONE]` в `ROADMAP_V13.md`, очистка `SCOPE_NOTES.md` и `DOCS SYNC`:** закрытый `[ID]` помечен `[DONE]` у заголовка задачи в `ROADMAP_V13.md`, его закрытые пункты удалены из `SCOPE_NOTES.md`, а `STATE.md` и `ARCHITECTURE.md` (при новых токенах — `DESIGN_SYSTEM.md`) синхронизированы в лимите `<= 350` строк.
 6. **Чистота staging:** проверь `git status -sb` и `git diff --cached --stat` — строго целевые файлы ветки, **0** файлов из `.agents/handoff/`, `test-results/`, `.env*` и `node_modules`.
 
 ## 2. Коммит, мерж в `master` и 4 контрольных гейта
@@ -75,4 +75,4 @@ description: >-
 
 - Хэш merge-коммита на `master` и статус `git push origin master`.
 - Результаты 4 гейтов на `master` (`guardrails`, `vitest`, `deadcode`, `test:e2e`).
-- Подтверждение очистки `SCOPE_NOTES.md`, целостности `C:\Antigravity\node_modules` и вывод `git worktree list`.
+- Подтверждение отметки `[DONE]` в `ROADMAP_V13.md`, очистки `SCOPE_NOTES.md`, целостности `C:\Antigravity\node_modules` и вывод `git worktree list`.

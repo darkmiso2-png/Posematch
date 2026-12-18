@@ -6,6 +6,7 @@
 
 ## Задачи QA-полировки и перфоманса (Epic E1 / E2 / E4 / E5 / T01 / R1 / R2 / R3)
 
+- [x] **Интеграция продуктового роадмапа `ROADMAP_V13.md` (`integrate_roadmap_v13`, 0 правок рантайма):** добавлен `ROADMAP_V13.md` в корень и `ROOT_BUDGET_FILES` (`scripts/guardrails-checks.mjs`, `tests/repoGuardrails.test.js`), подключён к `/architect` (контракт/зависимости `[ID]` + метка `[DONE]`) и `/ship` (стоп-гейт `[DONE]`), синхронизированы `GEMINI.md` и `ARCHITECTURE.md` (`<= 330` строк).
 - [x] **Локальный контур Архитектора и `/ship` (`architect_pipeline_setup`, 0 правок рантайма):**
   - Созданы burn-down буфер прицепов `v1.3` (`SCOPE_NOTES.md`, 8 секций), концентрат доменных инвариантов Срезов 1–4 (`.agents/invariants.md`), скилл Техлида `.agents/skills/architect/SKILL.md` (с обязательным изолированным Read-Only `plan-breaker` и циклом `PLAN_REVIEW.md`) и скилл закрытия ветки `.agents/skills/ship/SKILL.md` (входные стоп-гейты, 4 гейта на `master`, Windows-безопасное снятие junction `node_modules`).
   - Детектор 3 в `scripts/guardrails-checks.mjs` расширен на `SCOPE_NOTES.md` и нерекурсивные `.agents/*.md` (без `.agents/handoff/` и дублей), покрыт тестами в `tests/repoGuardrails.test.js`; синхронизированы `GEMINI.md` и `ARCHITECTURE.md` (`<= 331` строки). Боевой рантайм (`src/`, `styles/`, `sw.js`, `index.html`, `package.json`, `PRECACHE_URLS`) не затрагивался.
