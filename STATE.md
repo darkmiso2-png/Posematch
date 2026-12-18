@@ -6,6 +6,10 @@
 
 ## Задачи QA-полировки и перфоманса (Epic E1 / E2 / E4 / E5 / T01 / R1 / R2 / R3)
 
+- [x] **Срез 3 (`fix/slice3-persistence-hardening` — Persistence, IndexedDB, QR & Untrusted Input):**
+  - Выполнен чистый `pre-extract` DOM-free `src/core/poseSanitizer.js` и `src/core/poseQrBinary.js` (зарегистрированы в `src/core/pwaPrecacheList.js`, `240` путей, `SHELL_CACHE_NAME = "posematch-shell-v3"`), разгружены `storageService.js`, `poseQrCodec.js` и `myPacksLogic.js` ниже жёлтой зоны (`< 321`).
+  - Закрыты `F1`–`F15` и `M1`–`M3`: устойчивость `cutoutIdbStore.js` (`onblocked`/`onversionchange`/`onclose`/`onabort` + ownership guard и защита позднего `req.onerror`) и post-await epoch guard в `cutoutCacheService.js`; строгий санитайзер URL/SVG/CSS/control-bidi/прототипов/координат `[-20, 20]` в `storageService.js`, `myPacksLogic.js` (раздельный fallback обложки), `poseTransferLogic.js`; lossless-миграция `.jpg → .webp` и `StorageWriteResult` (`QuotaExceededError`); O(1) лимит длины QR, отсев `< 2` сегментов и перенос очистки `#pose=...` строго после `saved.ok` в `poseQrSheetView.js`. Тесты: `tests/hardeningSlice3Sanitizer.test.js`, `tests/hardeningSlice3IdbQr.test.js`, `tests/slice3ReviewFixes.test.js`.
+
 - [x] **Контур `npm run guardrails` и закрытие Среза 4 (`PRECACHE_URLS` + `posematch-shell-v3`, 0 новых пакетов):**
   - Полный список рантайм-ассетов PWA (`238` записей, включая 95 ранее пропущенных модулей `src/**/*.js` и сам список) вынесен в `src/core/pwaPrecacheList.js` с реэкспортом `PRECACHE_URLS` из `src/core/pwaLogic.js` и bump `SHELL_CACHE_NAME = "posematch-shell-v3"` (синхронизирован `tests/pwaFeature.test.js`).
   - Добавлен детерминированный контур `scripts/guardrails-ast.mjs` / `scripts/guardrails-checks.mjs` / `scripts/guardrails.mjs` (двусторонняя целостность `PRECACHE_URLS`, AST-чистота `src/core/` вкл. `globalThis` и dynamic import, двухуровневые бюджеты строк `<=350`/`<=500`, `.only`/`.skip` цепи, `.env*` и `Zero Ambient Keys`), встроен в `package.json` (`guardrails` + `verify`), `GEMINI.md` и покрыт автотестом `tests/repoGuardrails.test.js`.
