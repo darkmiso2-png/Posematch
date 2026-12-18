@@ -181,8 +181,15 @@
     filter 0.24s ease;
 }
 .set-voice-subrow.is-disabled {
-  opacity: 0.34;
+  opacity: 0.78;
   filter: saturate(0.45);
+}
+.set-voice-subrow.is-disabled .set-subrow-meta,
+.set-voice-subrow.is-disabled .seg-item:not(.is-active) {
+  color: rgba(248, 250, 252, 0.84);
+}
+.set-voice-subrow.is-disabled .seg-sliding-thumb {
+  opacity: 0.68;
 }
 .set-voice-subrow.is-disabled .seg-track,
 .set-voice-subrow.is-disabled .set-combo-btn {

@@ -121,7 +121,7 @@ export const IDEA_PACK_SPECS_B = [
   {
     id: "pack-editorial-closeup",
     title: "Кинопортрет",
-    framingSummary: "Крупный план",
+    framingSummary: "Портрет",
     description:
       "Выразительные крупные планы для аватара и портретной серии: мягкая пластика кистей, наклон головы и чистые линии шеи.",
     author: "Редакция Pozy",

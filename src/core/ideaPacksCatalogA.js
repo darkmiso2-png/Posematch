@@ -120,7 +120,7 @@ export const IDEA_PACK_SPECS_A = [
   {
     id: "pack-business-portrait",
     title: "Деловой портрет",
-    framingSummary: "Крупный план",
+    framingSummary: "Портрет",
     description:
       "Собранные ракурсы для личного бренда, интервью и профиля: чёткая линия плеч, лёгкий разворот 3/4 и спокойный взгляд.",
     author: "от @m.sokolov",
