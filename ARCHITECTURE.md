@@ -15,12 +15,18 @@
 - `playwright.config.mjs` — конфигурация мобильного E2E smoke-теста Playwright (`390×844`, Chromium, локальный `webServer`).
 - `e2e/static-server.mjs` — лёгкий локальный Node HTTP-сервер с MIME-типами для Playwright E2E.
 - `e2e/mobile-smoke.spec.js` — мобильный smoke-тест Playwright `390×844` (0 ошибок консоли, скрытый `.topbar`, стабильная высота `.tab-bar` на 4 вкладках, отсутствие горизонтального overflow).
-- `scripts/visual-qa.mjs` — локальный CLI-раннер Visual & DOM QA на базе `@playwright/test` (`390×844 @2x`, встроенный `127.0.0.1:0` сервер, изолированные контексты и офлайн-маршрутизация).
-- `scripts/visual-qa-checks.mjs` — чистые DOM-free анализаторы телеметрии (`textTruncation`, `duplicateActions`, `sacredEmeraldLeak`, `imageRemounts`, `horizontalOverflow`), CLI-парсер и генератор `VISUAL_QA_PACKET.md`.
-- `scripts/visual-qa-probe.mjs` — автономный браузерный `MutationObserver` и сборщик сериализуемого DTO видимого DOM внутри Chromium.
-- `scripts/visual-qa-scenarios.mjs` — предсид `localStorage` и сценарии съёмки экранов `poses` (включая burst и шторки `⋮`/`userPack`), `ideas`, `settings`, `gallery` и `calibration`.
-- `.agents/qa-auditor-prompt.md` — эталонный чек-лист стерильного визуального судьи Pozy (`390×844`, Lens Coating Liquid Glass, `#34D399`, `P0 / P1 / P2 / Косметика`).
-- `.agents/skills/visual-qa/SKILL.md` — скилл 2-шагового локального визуального аудита (`qa:visual` → стерильный `/review` → `VISUAL_QA_REPORT.md`).
+- `scripts/visual-qa.mjs` — локальный CLI-раннер Visual & DOM QA Уровня 2 на базе `@playwright/test` (`390×844 @2x`, `--capture-ref`, встроенный `127.0.0.1:0` сервер, `--autoplay-policy=no-user-gesture-required` и офлайн-маршрутизация).
+- `scripts/visual-qa-checks.mjs` — чистые DOM-free анализаторы телеметрии (`textTruncation`, `duplicateActions`, `sacredEmeraldLeak`, `imageRemounts`/`coldSheetMount`, `horizontalOverflow`), CLI-парсер и генератор `VISUAL_QA_PACKET.md`.
+- `scripts/visual-qa-probe.mjs` — автономный браузерный `MutationObserver` (с флагом `insideSheet`) и сборщик сериализуемого DTO видимого DOM внутри Chromium.
+- `scripts/visual-qa-scenarios.mjs` — предсид `localStorage` и сценарии съёмки `poses` (включая burst, шторки и `08-fav-and-filter`), `ideas`, `settings` (включая `03-toggles-and-segments`), `gallery` и `calibration` с замером динамики.
+- `scripts/visual-qa-audio-probe.mjs` — closure-free `addInitScript`-сенсор Web Audio (`AudioParam`, `gainPeak`, `freqStartHz→freqEndHz`, фильтр 1-sample prime) и TTS (`speechSynthesis`).
+- `scripts/visual-qa-dynamics-probe.mjs` — closure-free `addInitScript`-сенсор анимаций (`animationstart`/`transitionrun`/`getAnimations`), высоты `.tab-bar`, `toastHygiene` (`MutationObserver`) и чистого `CLS` (`!hadRecentInput`).
+- `scripts/visual-qa-dynamics.mjs` — чистые DOM-free анализаторы Уровня 2 (`classifyColdSheetMounts`, `evaluateStepDynamics`, `countDynamicsIssues`) и генератор секций динамики/референсов в `VISUAL_QA_PACKET.md`.
+- `scripts/visual-qa-ref-server.mjs` — строго Read-Only HTTP/TSX-сервер `pozy-moc` (`ts.transpileModule`, вырезка `@import "tailwindcss";`, файловый кэш React 19 ESM `_runtime/` с таймаутом `8000ms`).
+- `scripts/visual-qa-ref-scenarios.mjs` — Playwright-сценарии 5 экранов эталона `pozy-moc`, синхронизированные по шагам с `visual-qa-scenarios.mjs` и схемой `pozy_my_packs_v1`.
+- `scripts/visual-qa-ref.mjs` — `--capture-ref` в `C:\Antigravity-ref\pozy-moc-baseline\`, склейка парных коллажей `REF | ACTUAL` (`*-compare.png`) на переиспользуемой `about:blank` странице с обнулением `<canvas>` и дифф динамики.
+- `.agents/qa-auditor-prompt.md` — эталонный чек-лист стерильного визуального судьи Pozy Уровня 2 (реестр `Intentional Deltas`, правило экономии vision-контекста, коллажи `REF | ACTUAL`, динамика, `#34D399`, `P0 / P1 / P2 / Косметика`).
+- `.agents/skills/visual-qa/SKILL.md` — скилл локального визуального аудита Уровня 2 (`--capture-ref` → `qa:visual` → стерильный `/review` → `VISUAL_QA_REPORT.md`).
 - `knip.json` — поиск мертвого кода и неиспользуемых экспортов.
 - `.prettierrc` — правила форматирования кода.
 - `.geminiignore` — список игнорируемых директорий и артефактов.

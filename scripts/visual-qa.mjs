@@ -4,6 +4,13 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
 import { buildVisualQaPacket, countReportIssues, parseVisualQaArgs } from "./visual-qa-checks.mjs";
+import { appendLevel2PacketSections, countDynamicsIssues } from "./visual-qa-dynamics.mjs";
+import { installDynamicsMonitor } from "./visual-qa-dynamics-probe.mjs";
+import {
+  attachRefComparisons,
+  captureReferenceBaseline,
+  parseRefCliArgs
+} from "./visual-qa-ref.mjs";
 import { buildScreenStorageSeed, runScreenScenario } from "./visual-qa-scenarios.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -135,7 +142,8 @@ async function installHermeticRoutes(page, baseUrl) {
 }
 
 async function main() {
-  const options = parseVisualQaArgs(process.argv.slice(2));
+  const refOpts = parseRefCliArgs(process.argv.slice(2));
+  const options = parseVisualQaArgs(refOpts.passthroughArgv);
   fs.mkdirSync(MEDIA_DIR, { recursive: true });
 
   /** @type {http.Server | null} */
@@ -144,9 +152,27 @@ async function main() {
   let browser = null;
 
   try {
+    browser = await chromium.launch({
+      headless: true,
+      args: ["--autoplay-policy=no-user-gesture-required"]
+    });
+
+    if (refOpts.captureRef) {
+      await captureReferenceBaseline({
+        browser,
+        screens: options.screens,
+        burst: options.burst,
+        baselineDir: refOpts.baselineDir,
+        refUrl: refOpts.refUrl
+      });
+      console.log(
+        `Reference baseline captured: screens=[${options.screens.join(",")}] dir=${refOpts.baselineDir}`
+      );
+      return;
+    }
+
     const started = await startStaticServer(ROOT_DIR);
     server = started.server;
-    browser = await chromium.launch({ headless: true });
 
     /** @type {import("./visual-qa-checks.mjs").ScreenRunReport[]} */
     const screenReports = [];
@@ -164,6 +190,7 @@ async function main() {
         serviceWorkers: "block"
       });
       try {
+        await installDynamicsMonitor(context);
         const seed = buildScreenStorageSeed(screen);
         if (Object.keys(seed).length > 0) {
           await context.addInitScript((entries) => {
@@ -196,17 +223,27 @@ async function main() {
       }
     }
 
+    await attachRefComparisons({
+      browser,
+      screens: screenReports,
+      mediaDir: MEDIA_DIR,
+      baselineDir: refOpts.baselineDir
+    });
+
     const runReport = {
       generatedAt: new Date().toISOString(),
       viewport: `${VIEWPORT.width}x${VIEWPORT.height} @2x (mobile Chromium)`,
       options,
       screens: screenReports
     };
-    fs.writeFileSync(PACKET_PATH, buildVisualQaPacket(runReport), "utf8");
+    const packetMd = appendLevel2PacketSections(buildVisualQaPacket(runReport), screenReports);
+    fs.writeFileSync(PACKET_PATH, packetMd, "utf8");
 
-    const totalIssues = countReportIssues(runReport);
+    const domIssues = countReportIssues(runReport);
+    const dynamicsIssues = countDynamicsIssues(screenReports);
+    const totalIssues = domIssues + dynamicsIssues;
     console.log(
-      `Visual QA complete: screens=[${options.screens.join(",")}] issues=${totalIssues} packet=.agents/handoff/VISUAL_QA_PACKET.md`
+      `Visual QA complete: screens=[${options.screens.join(",")}] domIssues=${domIssues} dynamicsIssues=${dynamicsIssues} totalIssues=${totalIssues} packet=.agents/handoff/VISUAL_QA_PACKET.md`
     );
     if (options.strict && totalIssues > 0) {
       process.exitCode = 1;

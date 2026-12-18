@@ -1,6 +1,8 @@
 import path from "node:path";
 import { performance } from "node:perf_hooks";
 import { evaluateStepTelemetry } from "./visual-qa-checks.mjs";
+import { evaluateStepDynamics } from "./visual-qa-dynamics.mjs";
+import { collectDynamicsSnapshot, markDynamicsStep } from "./visual-qa-dynamics-probe.mjs";
 import { collectDomSnapshot, resetImageObserver, waitUiSettled } from "./visual-qa-probe.mjs";
 
 /** @param {number} ms */
@@ -100,13 +102,18 @@ export async function runScreenScenario(ctx) {
   /**
    * @param {string} id
    * @param {string} label
-   * @param {{ targetDtMs?: number | null, actualDtMs?: number | null, note?: string }} [meta]
+   * @param {{ targetDtMs?: number | null, actualDtMs?: number | null, note?: string, allowToast?: boolean, keepBuffer?: boolean, burstIntermediate?: boolean }} [meta]
    */
   const snap = async (id, label, meta = {}) => {
     const fileName = `${id}.png`;
     await page.screenshot({ path: path.join(outDir, fileName), animations: "allow" });
     const dto = await collectDomSnapshot(page, screen);
     const telemetry = evaluateStepTelemetry(dto, runtimeErrors);
+    const rawDyn = await collectDynamicsSnapshot(page, { keepBuffer: Boolean(meta.keepBuffer) });
+    const dynamics = evaluateStepDynamics(rawDyn, {
+      allowToast: Boolean(meta.allowToast),
+      burstIntermediate: Boolean(meta.burstIntermediate)
+    });
     steps.push({
       id,
       label,
@@ -114,7 +121,8 @@ export async function runScreenScenario(ctx) {
       targetDtMs: meta.targetDtMs ?? null,
       actualDtMs: meta.actualDtMs ?? null,
       note: meta.note || "ok",
-      telemetry
+      telemetry,
+      dynamics
     });
   };
 
@@ -135,17 +143,26 @@ export async function runScreenScenario(ctx) {
   if (screen === "poses") {
     await openTabScreen(page, baseUrl, "hub");
     await resetImageObserver(page);
+    await markDynamicsStep(page);
     await snap("01-initial", "01 Initial");
 
     await resetImageObserver(page);
+    await markDynamicsStep(page);
     await page.locator(".pose-card .pose-stage-btn").nth(1).click();
     const tTap = performance.now();
     if (burst) {
-      await snap("02-tap-t0", "02 Tap t0", { targetDtMs: 0, actualDtMs: performance.now() - tTap });
+      await snap("02-tap-t0", "02 Tap t0", {
+        targetDtMs: 0,
+        actualDtMs: performance.now() - tTap,
+        keepBuffer: true,
+        burstIntermediate: true
+      });
       await sleep(Math.max(0, 60 - (performance.now() - tTap)));
       await snap("03-tap-t60ms", "03 Tap +60ms", {
         targetDtMs: 60,
-        actualDtMs: performance.now() - tTap
+        actualDtMs: performance.now() - tTap,
+        keepBuffer: true,
+        burstIntermediate: true
       });
       await sleep(Math.max(0, 250 - (performance.now() - tTap)));
       await snap("04-tap-t250ms", "04 Tap +250ms", {
@@ -162,6 +179,7 @@ export async function runScreenScenario(ctx) {
     }
 
     await resetImageObserver(page);
+    await markDynamicsStep(page);
     await page.locator("#poses-btn-series").click();
     await page.locator(".pose-card .pose-stage-btn").nth(0).click();
     await page.locator(".pose-card .pose-stage-btn").nth(1).click();
@@ -172,6 +190,7 @@ export async function runScreenScenario(ctx) {
     await sleep(280);
 
     await resetImageObserver(page);
+    await markDynamicsStep(page);
     const moreBtn = page.locator(".pose-more-btn").first();
     if ((await moreBtn.count()) > 0 && (await moreBtn.isVisible())) {
       await moreBtn.click();
@@ -185,6 +204,7 @@ export async function runScreenScenario(ctx) {
     }
 
     await resetImageObserver(page);
+    await markDynamicsStep(page);
     const packCard = page.locator(".my-pack-card").first();
     if ((await packCard.count()) > 0 && (await packCard.isVisible())) {
       await packCard.click();
@@ -192,15 +212,28 @@ export async function runScreenScenario(ctx) {
       await sleep(360);
       await waitUiSettled(page);
       await snap("07-user-pack-sheet", "07 User pack sheet");
+      await page.keyboard.press("Escape");
+      await sleep(360);
     } else {
       skip("07-user-pack-sheet", "07 User pack sheet", "Полка «Мои подборки» не найдена");
     }
+
+    await resetImageObserver(page);
+    await markDynamicsStep(page);
+    await page.locator(".pose-card .fav-dot").first().click();
+    await sleep(120);
+    await page.locator(".filter-row .pill-chip").nth(2).click();
+    await sleep(240);
+    await snap("08-fav-and-filter", "08 Fav + filter", { allowToast: false });
   } else if (screen === "ideas") {
     await openTabScreen(page, baseUrl, "ideas");
     await resetImageObserver(page);
+    await markDynamicsStep(page);
     await snap("01-initial", "01 Initial");
+    await markDynamicsStep(page);
     await page.locator(".ideas-filter-chip").nth(1).click();
     await sleep(220);
+    await resetImageObserver(page);
     await page.locator(".idea-pack-card, .ideas-hero").first().click();
     await page.locator("#bottom-sheet-root.is-open .sheet").waitFor({ state: "visible" });
     await sleep(360);
@@ -209,16 +242,31 @@ export async function runScreenScenario(ctx) {
   } else if (screen === "settings") {
     await openTabScreen(page, baseUrl, "settings");
     await resetImageObserver(page);
+    await markDynamicsStep(page);
     await snap("01-initial", "01 Initial");
+    await markDynamicsStep(page);
     await page.locator('.coating-lens-btn[data-coating="sakura"]').click();
     await sleep(320);
     await page.locator(".privacy-badge").click();
     await page.locator("#bottom-sheet-root.is-open .sheet").waitFor({ state: "visible" });
     await sleep(360);
     await snap("02-privacy-sheet", "02 Coating sakura + privacy sheet");
+    await page.keyboard.press("Escape");
+    await sleep(360);
+    await resetImageObserver(page);
+    await markDynamicsStep(page);
+    await page.locator('#screen-settings button[role="switch"]').first().click();
+    await sleep(160);
+    await page
+      .locator('#screen-settings .seg-track button[role="radio"]:not([disabled])')
+      .nth(1)
+      .click();
+    await sleep(240);
+    await snap("03-toggles-and-segments", "03 Toggles + segments", { allowToast: false });
   } else if (screen === "gallery") {
     await openTabScreen(page, baseUrl, "gallery");
     await resetImageObserver(page);
+    await markDynamicsStep(page);
     await snap("01-initial", "01 Initial");
   } else if (screen === "calibration") {
     await openTabScreen(page, baseUrl, "hub");
@@ -228,7 +276,9 @@ export async function runScreenScenario(ctx) {
     await sleep(300);
     await waitUiSettled(page);
     await resetImageObserver(page);
+    await markDynamicsStep(page);
     await snap("01-initial", "01 Initial");
+    await markDynamicsStep(page);
     await page.locator('.calib-layer-btn[data-layer="ghost"]').click();
     await sleep(220);
     await snap("02-layer-ghost", "02 Ghost layer");
