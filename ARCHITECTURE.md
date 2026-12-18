@@ -15,6 +15,12 @@
 - `playwright.config.mjs` — конфигурация мобильного E2E smoke-теста Playwright (`390×844`, Chromium, локальный `webServer`).
 - `e2e/static-server.mjs` — лёгкий локальный Node HTTP-сервер с MIME-типами для Playwright E2E.
 - `e2e/mobile-smoke.spec.js` — мобильный smoke-тест Playwright `390×844` (0 ошибок консоли, скрытый `.topbar`, стабильная высота `.tab-bar` на 4 вкладках, отсутствие горизонтального overflow).
+- `scripts/visual-qa.mjs` — локальный CLI-раннер Visual & DOM QA на базе `@playwright/test` (`390×844 @2x`, встроенный `127.0.0.1:0` сервер, изолированные контексты и офлайн-маршрутизация).
+- `scripts/visual-qa-checks.mjs` — чистые DOM-free анализаторы телеметрии (`textTruncation`, `duplicateActions`, `sacredEmeraldLeak`, `imageRemounts`, `horizontalOverflow`), CLI-парсер и генератор `VISUAL_QA_PACKET.md`.
+- `scripts/visual-qa-probe.mjs` — автономный браузерный `MutationObserver` и сборщик сериализуемого DTO видимого DOM внутри Chromium.
+- `scripts/visual-qa-scenarios.mjs` — предсид `localStorage` и сценарии съёмки экранов `poses` (включая burst и шторки `⋮`/`userPack`), `ideas`, `settings`, `gallery` и `calibration`.
+- `.agents/qa-auditor-prompt.md` — эталонный чек-лист стерильного визуального судьи Pozy (`390×844`, Lens Coating Liquid Glass, `#34D399`, `P0 / P1 / P2 / Косметика`).
+- `.agents/skills/visual-qa/SKILL.md` — скилл 2-шагового локального визуального аудита (`qa:visual` → стерильный `/review` → `VISUAL_QA_REPORT.md`).
 - `knip.json` — поиск мертвого кода и неиспользуемых экспортов.
 - `.prettierrc` — правила форматирования кода.
 - `.geminiignore` — список игнорируемых директорий и артефактов.
@@ -300,6 +306,8 @@
 - `tests/ftCameraFlow.test.js` — тесты Wave 2 Камеры (`FT-15`, `FT-21`, `FT-13`, `FT-17`): свободная съёмка, скрытие карточки до 1-го тика таймера, фикс «Подгонки» и мгновенный Mist Loader.
 - `tests/ftGalleryParity.test.js` — тесты Wave 2 Галереи (`FT-18`, `FT-19`, `FT-22`): 2-строчные метаданные, стабильная высота `.gal-subhint` и защита PiP после удержания X-Ray.
 - `tests/ftSettingsVoiceFallback.test.js` — тесты Wave 2 Настроек/TTS (`FT-16`, `FT-20`, Правило 7): авто-фоллбэк `EN → RU` в `localStorage`, русская озвучка таймера 3-2-1 и миграция `.jpg → .webp`.
+- `tests/visualQaChecks.test.js` — юнит-тесты локального контура Visual QA (`scripts/visual-qa-checks.mjs`: CLI-флаги и детекторы DOM-телеметрии).
+- `tests/visualQaPacket.test.js` — юнит-тесты локального контура Visual QA (`scripts/visual-qa-checks.mjs`: агрегация предупреждений, `--strict` и генерация `VISUAL_QA_PACKET.md`).
 
 ## Ключевые архитектурные решения (ADR)
 

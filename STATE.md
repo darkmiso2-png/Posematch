@@ -6,6 +6,9 @@
 
 ## Задачи QA-полировки и перфоманса (Epic E1 / E2 / E4 / E5 / T01 / R1 / R2 / R3)
 
+- [x] **Локальный контур Visual & DOM QA (`npm run qa:visual`, `390×844 @2x`, 0 новых npm-пакетов):**
+  - Добавлены модули `scripts/visual-qa.mjs`, `scripts/visual-qa-checks.mjs`, `scripts/visual-qa-probe.mjs`, `scripts/visual-qa-scenarios.mjs` (офлайн-герметичный Playwright, изолированные контексты с `serviceWorkers: "block"`, честный burst-тайминг `actualDtMs`, `MutationObserver` для `<img>` и объективная DOM-телеметрия → `.agents/handoff/VISUAL_QA_PACKET.md`), промпт стерильного судьи `.agents/qa-auditor-prompt.md`, скилл `.agents/skills/visual-qa/SKILL.md` и unit-тесты `tests/visualQaChecks.test.js`, `tests/visualQaPacket.test.js`. Код приложения (`src/`, `styles/`, `index.html`, `sw.js`, `PRECACHE_URLS`) не изменялся.
+
 - [x] **Reliability Hardening (Срезы #1, #2 и микро-фикс Blocker-ов #3):**
   - **Срез #3 (Blocker-ы хранилищ):** в `storageService.js:sanitizeCalibrationItem()` разрешён пустой `imageDataUrl` (`undefined`/`""` → `""`) для сохранения QR-поз после перезагрузки с валидацией непустых `data:image/`; в `cutoutCacheService.js` добавлен `getSafeIdbFactory()` с `try/catch` на геттере `indexedDB` (защита от `SecurityError`). Тесты: `tests/hardeningStorageBlockers.test.js`.
   - **Срез #1 (UI Lifecycle и навигация):** идемпотентный биндер `cameraPointerBinder.js` для перепривязки pointer-слушателей в `cameraSeriesBar.js` (с освобождением capture) и `cameraCaptureFx.js` + `cameraScreenBindings.js`; `cancelLaunch()` и `canLaunchCamera` в `floatingTabBar.js` + закрытие `bottomSheet?.close(false)` при смене экрана в `main.js`. Тесты: `tests/hardeningLifecycle.test.js`.
