@@ -3,11 +3,8 @@
 - `index.html` — точка входа, PWA-мета-теги, `<script type="importmap">` для `@mediapipe/tasks-vision`, Mobile-First каркас (включая `#screen-ideas`, стартовый `is-camera-screen` и boot-оверлей `#deep-mist-loader`).
 - `manifest.webmanifest` — Web App Manifest с относительными `./` путями, режимом `standalone` и иконками.
 - `sw.js` — Service Worker с версионируемым кэшем (`posematch-shell-v3`, `posematch-cdn-v1`), `Network-First` для приложения и `Cache-First` для MediaPipe CDN.
-- `icons/icon.svg` — векторная иконка и favicon PoseMatch.
-- `icons/icon-192.png` — бинарная PNG-иконка 192×192 (`purpose: "any"`).
-- `icons/icon-512.png` — бинарная PNG-иконка 512×512 (`purpose: "any"`).
-- `icons/icon-maskable-512.png` — бинарная PNG-иконка 512×512 с безопасной зоной (`purpose: "maskable"`).
-- `icons/apple-touch-icon.png` — непрозрачная PNG-иконка 180×180 для iOS Home Screen.
+- `icons/icon.svg` / `icons/icon-192.png` / `icons/icon-512.png` — векторная favicon и бинарные PNG-иконки 192×192 и 512×512 (`purpose: "any"`).
+- `icons/icon-maskable-512.png` / `icons/apple-touch-icon.png` — maskable PNG 512×512 и непрозрачная PNG-иконка 180×180 для iOS Home Screen.
 - `package.json` — зависимости разработки, `@mediapipe/tasks-vision` (типы) и конвейер `npm run verify` (включая `npm run guardrails`).
 - `tsconfig.json` — проверка JSDoc-типов через `tsc --noEmit --allowJs --checkJs`.
 - `eslint.config.js` — правила линтинга для браузерных ES-модулей и тестов Vitest.
@@ -25,13 +22,16 @@
 - `scripts/visual-qa-ref.mjs` — `--capture-ref` в `C:\Antigravity-ref\pozy-moc-baseline\`, склейка парных коллажей `REF | ACTUAL` (`*-compare.png`) на переиспользуемой `about:blank` странице с обнулением `<canvas>` и дифф динамики.
 - `scripts/guardrails.mjs` / `scripts/guardrails-checks.mjs` / `scripts/guardrails-ast.mjs` — детерминированный CLI-контур `npm run guardrails` (0 доп. пакетов): двусторонний `PRECACHE_URLS` (1-hop AST), чистота `src/core/` (вкл. `globalThis`/dynamic import), бюджеты строк (`<=350`/`<=500`) и гигиена тестов/ключей.
 - `.agents/qa-auditor-prompt.md` — эталонный чек-лист стерильного визуального судьи Pozy Уровня 2 (реестр `Intentional Deltas`, правило экономии vision-контекста, коллажи `REF | ACTUAL`, динамика, `#34D399`, `P0 / P1 / P2 / Косметика`).
+- `.agents/invariants.md` — неизменяемые доменные инварианты Pozy (Срезы 1–4: lifecycle, MediaPipe/HAL/GPU, санитайзер/IDB, PWA/`#34D399`/тосты/терминология).
 - `.agents/skills/visual-qa/SKILL.md` — скилл локального визуального аудита Уровня 2 (`--capture-ref` → `qa:visual` → стерильный `/review` → `VISUAL_QA_REPORT.md`).
+- `.agents/skills/architect/SKILL.md` / `.agents/skills/ship/SKILL.md` — локальный Техлид (`/architect` с изолированным `plan-breaker`) и безопасное закрытие ветки (`/ship` с 4 гейтами и Windows-уборкой worktree).
 - `knip.json` — поиск мертвого кода и неиспользуемых экспортов.
 - `.prettierrc` — правила форматирования кода.
 - `.geminiignore` — список игнорируемых директорий и артефактов.
 - `GEMINI.md` — конституция проекта, стек и инженерные ограничения.
 - `SPEC.md` — требования 4 экранов, жесткие контракты данных и Edge Cases.
 - `STATE.md` — текущий этап пайплайна, статус задач и бэклог.
+- `SCOPE_NOTES.md` — burn-down буфер прицепов задач `v1.3` по шифрам (включается в `TASK_PLAN.md` на старте и удаляется при закрытии в `/ship`).
 - `RUNBOOK.md` — инструкция Day-2 Ops (86 строк): локальный запуск, `npm run verify`, деплой/откат GitHub Pages, сброс кэша SW и чек-лист полевого QA.
 - `styles/tokens.css` — CSS-переменные, `@property --coat-*`, 3 палитры `data-coating` (`sakura`, `opal`, `mint`), радиусы, шрифты и safe-area.
 - `styles/glass.css` — примитивы Clear Glass, Lens Coating Liquid Glass (`.opal::before`), `.btn-pearl` и фоновое свечение `.ambient-bg`.
@@ -320,9 +320,7 @@
 
 1. **Vanilla JS (ES2022+) без сборщика (No-Bundler):** код запускается напрямую через `<script type="module">` и `<script type="importmap">` (`@mediapipe/tasks-vision@0.10.14`). Это убирает шаг сборки, ускоряет локальную отладку и делает статический деплой на GitHub Pages тривиальным.
 2. **DOM-free ядро `src/core/`:** вся математика углов, кадрирования, калибровки, оверлеев, галереи, Subject Lock, анатомической валидации, QR-кодека и PWA-правил изолирована от `document`/`window`/`navigator`/`localStorage`. Это обеспечивает быстрые и детерминированные юнит-тесты в Node/Vitest.
-3. **MediaPipe VIDEO Lite + 3-шаговый каскад IMAGE + ленивый Cut-out:**
-   - В реальном времени используется модель `Lite` в режиме `VIDEO` (`numPoses: 3` + `Subject Lock` с удержанием и grace period `1000 мс`).
-   - Для статичных фото применяется 3-шаговый каскад (`Lite 0.2 → Heavy 0.2 → Heavy + padded canvas 15%`).
+3. **MediaPipe VIDEO Lite + 3-шаговый каскад IMAGE + ленивый Cut-out:** в реальном времени используется `Lite` (`VIDEO`, `numPoses: 3` + `Subject Lock`, grace `1000 мс`); для статичных фото — 3-шаговый каскад (`Lite 0.2 → Heavy 0.2 → Heavy + padded canvas 15%`).
    - Сегментация для стиля «Призрак» выполняется лениво в режиме `IMAGE` (не в `VIDEO`), с обязательным вызовом `mask.close()` для освобождения WebGL/WASM-памяти и двухуровневым кэшем (Memory LRU `ObjectURL` + IndexedDB `Blob`).
 4. **Память Галереи (`Blob` + `ObjectURL` + LRU 30):** снимки захватываются через `canvas.toBlob` в JPEG `Blob`, отображаются по `ObjectURL` и ограничиваются LRU-лимитом `30` кадров с гарантированным `URL.revokeObjectURL` при удалении, вытеснении и выгрузке страницы.
 5. **Офлайн-обмен `QR-поза` без фото:** поза сериализуется в компактный бинарный URL `#pose=v1.<base64url>` (только 33 нормализованные точки без изображений), а QR-матрица генерируется полностью офлайн (`qrReedSolomon.js` + `qrMatrixGenerator.js`, 0 CDN).

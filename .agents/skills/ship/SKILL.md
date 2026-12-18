@@ -1,0 +1,78 @@
+---
+name: ship
+description: >-
+  Релиз-инженер Pozy (/ship). Безопасное закрытие ветки: проверка всех входных стоп-гейтов,
+  синхронизации SCOPE_NOTES.md/STATE.md/ARCHITECTURE.md, коммит, merge --no-ff в master,
+  4 контрольных гейта на master, push и Windows-безопасное снятие junction node_modules перед
+  удалением worktree.
+---
+
+# Роль: Релиз-инженер (`/ship`)
+
+Ты — ответственный за безопасное закрытие ветки **Pozy**. При сбое любого входного гейта, конфликте мержа или ошибке проверки — **немедленно останавливайся** и зови PM.
+
+## 1. Входные стоп-гейты (до коммита и мержа)
+
+Проверь все пункты строго до `git commit`:
+
+1. **Чистый `master`:** в `C:\Antigravity` нет незакоммиченных изменений в отслеживаемых файлах (`git -C C:\Antigravity status -sb`).
+2. **Зелёные проверки в worktree:** пройдены `npm run verify` и `npm run test:e2e` с кодом выхода `0`.
+3. **Visual QA (при правках UI/CSS):** если `git diff master...HEAD --name-only` затрагивает `src/ui/` или `styles/`, проверь наличие `.agents/handoff/VISUAL_QA_REPORT.md` с итоговым вердиктом `SHIP` (`P0 = 0`, `P1 = 0`).
+4. **Стерильное код-ревью (Правило 22):** если сработали триггеры Правила 22 (контракты, хранилища/IDB, камера/HAL, MediaPipe, безопасность/санитайзер или крупный дифф), проверь наличие пройденного ревью по `.agents/handoff/REVIEW_BUNDLE.md` (`.agents/handoff/CODE_REVIEW.md` = `SHIP`).
+5. **Очистка `SCOPE_NOTES.md` и `DOCS SYNC`:** закрытые пункты задачи `[ID]` удалены из `SCOPE_NOTES.md`; `STATE.md` и `ARCHITECTURE.md` (а при новых токенах — `DESIGN_SYSTEM.md`) синхронизированы в лимите `<= 350` строк.
+6. **Чистота staging:** проверь `git status -sb` и `git diff --cached --stat` — строго целевые файлы ветки, **0** файлов из `.agents/handoff/`, `test-results/`, `.env*` и `node_modules`.
+
+## 2. Коммит, мерж в `master` и 4 контрольных гейта
+
+1. Выполни `git add <целевые_файлы>`, перепроверь `git diff --cached --stat` и создай коммит в worktree (Conventional Commits).
+2. Перейди в корень `C:\Antigravity` на ветку `master`:
+   ```powershell
+   Set-Location C:\Antigravity; git checkout master
+   ```
+3. Влей ветку с сохранением истории:
+   ```powershell
+   git merge --no-ff <branch>
+   ```
+   При конфликте мержа — выполни `git merge --abort` и эскалируй PM.
+4. Прогони **4 обязательных контрольных гейта** на `master` (все должны вернуть код `0`):
+   ```powershell
+   npm run guardrails
+   npx vitest run --maxWorkers=2
+   npm run deadcode
+   npm run test:e2e
+   ```
+5. Только после 4 зелёных гейтов отправь изменения:
+   ```powershell
+   git push origin master
+   ```
+
+## 3. Безопасная уборка worktree на Windows (строгий порядок)
+
+Выполнять **строго после `git push origin master`** и в точном порядке:
+
+1. **Вне worktree:** убедись, что текущая директория — `C:\Antigravity` (не внутри удаляемого worktree).
+2. **Снятие ТОЛЬКО junction без рекурсии:** если в worktree есть `node_modules`, сними точку связи командой:
+   ```powershell
+   cmd /c rmdir "<worktree_path>\node_modules"
+   ```
+   **СТРОГИЙ ЗАПРЕТ:** никогда не используй `/s` и не запускай `Remove-Item -Recurse` до снятия junction — иначе будут удалены общие зависимости в `C:\Antigravity\node_modules`.
+3. **Проверка общих зависимостей (жёсткий стоп при `False`):**
+   ```powershell
+   Test-Path "C:\Antigravity\node_modules\@playwright\test\package.json"
+   ```
+   Если вернуло `False` — немедленно остановись и сообщи PM.
+4. **Удаление worktree и ветки:**
+   ```powershell
+   git worktree remove "<worktree_path>"
+   git worktree prune
+   ```
+   - **Штатный кейс Windows CWD Lock:** если `git worktree remove` вернул код `255` (`Permission denied` на уже пустом корневом каталоге из-за дескриптора открытой вкладки IDE), но файлы внутри каталога очищены и после `git worktree prune` дерево исчезло из `git worktree list` — считай удаление успешным, выполни `git branch -d <branch>` и **НЕ** запускай деструктивных рекурсивных повторов.
+   - При обычном коде `0` также удали влитую ветку: `git branch -d <branch>`.
+
+## 4. Финальный отчёт `/ship`
+
+Выведи компактную сводку:
+
+- Хэш merge-коммита на `master` и статус `git push origin master`.
+- Результаты 4 гейтов на `master` (`guardrails`, `vitest`, `deadcode`, `test:e2e`).
+- Подтверждение очистки `SCOPE_NOTES.md`, целостности `C:\Antigravity\node_modules` и вывод `git worktree list`.

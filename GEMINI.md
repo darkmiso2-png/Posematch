@@ -41,13 +41,15 @@
 
 ## 6. Пайплайн команд-ролей (`.agents/skills/`)
 
-В проекте настроены 4 роли с обменом артефактами через `.agents/handoff/` (папка в `.gitignore`):
+В проекте настроены роли с обменом артефактами через `.agents/handoff/` (папка в `.gitignore`):
 
 - `/design` — UI/UX-дизайнер → `.agents/handoff/UI_SPEC.md` + `.agents/handoff/ui-preview.html`.
-- `/plan` — Архитектор → `.agents/handoff/TASK_PLAN.md`.
+- `/architect` — Локальный Техлид (`guardrails`-радар, `SCOPE_NOTES.md`, `.agents/invariants.md`, топология и изолированный `plan-breaker`) → `.agents/handoff/TASK_PLAN.md` + `.agents/handoff/PLAN_REVIEW.md`.
+- `/plan` — лёгкий планировщик точечных правок → `.agents/handoff/TASK_PLAN.md`.
 - `/review plan` — Контролёр плана → `.agents/handoff/PLAN_REVIEW.md` (`APPROVE` / `CHANGES_REQUIRED`).
 - `/code` — Разработчик → реализация по плану, `npm run verify`, проверка в браузере, синхронизация документации.
 - `/review code` — Контролёр кода → `.agents/handoff/CODE_REVIEW.md` (`SHIP` / `FIX`).
+- `/ship` — Релиз-инженер → входные стоп-гейты, очистка `SCOPE_NOTES.md`, `merge --no-ff` в `master`, 4 контрольных гейта, `push` и Windows-безопасная уборка worktree.
 
 По завершении крупной задачи выводи краткий блок **HANDOFF**: список изменённых/созданных файлов, результат `npm run verify`, обновления контрактов данных и следующий шаг по `STATE.md`.
 
@@ -65,4 +67,5 @@
 - `SPEC.md` — функциональные требования экранов, жёсткие контракты данных и Edge Cases.
 - `ARCHITECTURE.md` — плоская карта файлов проекта и ADR.
 - `STATE.md` — текущий этап, выполненные задачи и бэклог.
+- `SCOPE_NOTES.md` / `.agents/invariants.md` — burn-down буфер прицепов задач `v1.3` и доменные инварианты Срезов 1–4.
 - `RUNBOOK.md` — локальный запуск, деплой/откат GitHub Pages, сброс кэша SW и чек-лист полевого QA.
