@@ -227,6 +227,36 @@ describe("Detector 3: Two-tier line budgets with CRLF normalization", () => {
     ]);
     expect(res.exemptions).toEqual([{ file: "SPEC.md", lines: 460 }]);
   });
+
+  it("checks SCOPE_NOTES.md, top-level .agents/*.md, and skills without scanning .agents/handoff or duplicating files", () => {
+    const makeLines = (/** @type {number} */ n) =>
+      Array.from({ length: n }, (_, i) => `line ${i + 1}`).join("\n") + "\n";
+    const dir = makeFixture({
+      "SCOPE_NOTES.md": makeLines(353),
+      ".agents/invariants.md": makeLines(352),
+      ".agents/skills/architect/SKILL.md": makeLines(351),
+      ".agents/qa-auditor-prompt.md": makeLines(330),
+      ".agents/handoff/VISUAL_QA_PACKET.md": makeLines(420)
+    });
+    const res = checkLineBudgets(dir);
+    expect(res.ok).toBe(false);
+    expect(res.checkedFiles).toBe(4);
+    expect(res.redZone.map((r) => `${r.file}:${r.lines}/${r.limit}`)).toEqual([
+      "SCOPE_NOTES.md:353/350",
+      ".agents/invariants.md:352/350",
+      ".agents/skills/architect/SKILL.md:351/350"
+    ]);
+    expect(res.yellowZone.map((y) => `${y.file}:${y.lines}/${y.limit}`)).toEqual([
+      ".agents/qa-auditor-prompt.md:330/350"
+    ]);
+  });
+
+  it("handles minimal fixtures without .agents or SCOPE_NOTES.md without ENOENT", () => {
+    const dir = makeFixture({ "src/core/tiny.js": "export const ok = true;\n" });
+    const res = checkLineBudgets(dir);
+    expect(res.ok).toBe(true);
+    expect(res.checkedFiles).toBe(1);
+  });
 });
 
 describe("Detector 4: Test hygiene (.only/.skip chains), tracked .env, and Zero Ambient Keys", () => {

@@ -6,6 +6,10 @@
 
 ## Задачи QA-полировки и перфоманса (Epic E1 / E2 / E4 / E5 / T01 / R1 / R2 / R3)
 
+- [x] **Локальный контур Архитектора и `/ship` (`architect_pipeline_setup`, 0 правок рантайма):**
+  - Созданы burn-down буфер прицепов `v1.3` (`SCOPE_NOTES.md`, 8 секций), концентрат доменных инвариантов Срезов 1–4 (`.agents/invariants.md`), скилл Техлида `.agents/skills/architect/SKILL.md` (с обязательным изолированным Read-Only `plan-breaker` и циклом `PLAN_REVIEW.md`) и скилл закрытия ветки `.agents/skills/ship/SKILL.md` (входные стоп-гейты, 4 гейта на `master`, Windows-безопасное снятие junction `node_modules`).
+  - Детектор 3 в `scripts/guardrails-checks.mjs` расширен на `SCOPE_NOTES.md` и нерекурсивные `.agents/*.md` (без `.agents/handoff/` и дублей), покрыт тестами в `tests/repoGuardrails.test.js`; синхронизированы `GEMINI.md` и `ARCHITECTURE.md` (`<= 331` строки). Боевой рантайм (`src/`, `styles/`, `sw.js`, `index.html`, `package.json`, `PRECACHE_URLS`) не затрагивался.
+
 - [x] **Срез 3 (`fix/slice3-persistence-hardening` — Persistence, IndexedDB, QR & Untrusted Input):**
   - Выполнен чистый `pre-extract` DOM-free `src/core/poseSanitizer.js` и `src/core/poseQrBinary.js` (зарегистрированы в `src/core/pwaPrecacheList.js`, `240` путей, `SHELL_CACHE_NAME = "posematch-shell-v3"`), разгружены `storageService.js`, `poseQrCodec.js` и `myPacksLogic.js` ниже жёлтой зоны (`< 321`).
   - Закрыты `F1`–`F15` и `M1`–`M3`: устойчивость `cutoutIdbStore.js` (`onblocked`/`onversionchange`/`onclose`/`onabort` + ownership guard и защита позднего `req.onerror`) и post-await epoch guard в `cutoutCacheService.js`; строгий санитайзер URL/SVG/CSS/control-bidi/прототипов/координат `[-20, 20]` в `storageService.js`, `myPacksLogic.js` (раздельный fallback обложки), `poseTransferLogic.js`; lossless-миграция `.jpg → .webp` и `StorageWriteResult` (`QuotaExceededError`); O(1) лимит длины QR, отсев `< 2` сегментов и перенос очистки `#pose=...` строго после `saved.ok` в `poseQrSheetView.js`. Тесты: `tests/hardeningSlice3Sanitizer.test.js`, `tests/hardeningSlice3IdbQr.test.js`, `tests/slice3ReviewFixes.test.js`.

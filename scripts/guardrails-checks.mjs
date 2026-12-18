@@ -21,10 +21,19 @@ const AMBIENT_KEY_RE = new RegExp(
   "g"
 );
 const ROOT_BUDGET_FILES =
-  "sw.js,index.html,.agents/qa-auditor-prompt.md,GEMINI.md,DESIGN_SYSTEM.md,ARCHITECTURE.md,STATE.md,RUNBOOK.md,SPEC.md".split(
+  "sw.js,index.html,SCOPE_NOTES.md,GEMINI.md,DESIGN_SYSTEM.md,ARCHITECTURE.md,STATE.md,RUNBOOK.md,SPEC.md".split(
     ","
   );
 const toDot = (/** @type {string} */ root, /** @type {string} */ f) => `./${toRel(root, f)}`;
+
+/** Lists non-recursive top-level `.md` files in `dir` without descending into subdirs. @param {string} dir @returns {string[]} */
+function listTopLevelMd(dir) {
+  if (!fs.existsSync(dir)) return [];
+  return fs
+    .readdirSync(dir, { withFileTypes: true })
+    .filter((e) => e.isFile() && e.name.endsWith(".md"))
+    .map((e) => path.join(dir, e.name));
+}
 
 /** @param {string} text @returns {number} */
 function countLines(text) {
@@ -104,6 +113,7 @@ export function checkLineBudgets(rootDir) {
     ...walkFiles(path.join(rootDir, "src")),
     ...walkFiles(path.join(rootDir, "styles")),
     ...walkFiles(path.join(rootDir, "scripts")),
+    ...listTopLevelMd(path.join(rootDir, ".agents")),
     ...walkFiles(path.join(rootDir, ".agents", "skills"), "SKILL.md"),
     ...ROOT_BUDGET_FILES.map((r) => path.join(rootDir, r))
   ].filter((f) => fs.existsSync(f));
