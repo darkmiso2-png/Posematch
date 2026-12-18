@@ -2,13 +2,13 @@
 
 - `index.html` — точка входа, PWA-мета-теги, `<script type="importmap">` для `@mediapipe/tasks-vision`, Mobile-First каркас (включая `#screen-ideas`, стартовый `is-camera-screen` и boot-оверлей `#deep-mist-loader`).
 - `manifest.webmanifest` — Web App Manifest с относительными `./` путями, режимом `standalone` и иконками.
-- `sw.js` — Service Worker с версионируемым кэшем (`posematch-shell-v2`, `posematch-cdn-v1`), `Network-First` для приложения и `Cache-First` для MediaPipe CDN.
+- `sw.js` — Service Worker с версионируемым кэшем (`posematch-shell-v3`, `posematch-cdn-v1`), `Network-First` для приложения и `Cache-First` для MediaPipe CDN.
 - `icons/icon.svg` — векторная иконка и favicon PoseMatch.
 - `icons/icon-192.png` — бинарная PNG-иконка 192×192 (`purpose: "any"`).
 - `icons/icon-512.png` — бинарная PNG-иконка 512×512 (`purpose: "any"`).
 - `icons/icon-maskable-512.png` — бинарная PNG-иконка 512×512 с безопасной зоной (`purpose: "maskable"`).
 - `icons/apple-touch-icon.png` — непрозрачная PNG-иконка 180×180 для iOS Home Screen.
-- `package.json` — зависимости разработки, `@mediapipe/tasks-vision` (типы) и конвейер `npm run verify`.
+- `package.json` — зависимости разработки, `@mediapipe/tasks-vision` (типы) и конвейер `npm run verify` (включая `npm run guardrails`).
 - `tsconfig.json` — проверка JSDoc-типов через `tsc --noEmit --allowJs --checkJs`.
 - `eslint.config.js` — правила линтинга для браузерных ES-модулей и тестов Vitest.
 - `vitest.config.js` — конфигурация юнит-тестов `tests/**/*.test.js`.
@@ -19,12 +19,11 @@
 - `scripts/visual-qa-checks.mjs` — чистые DOM-free анализаторы телеметрии (`textTruncation`, `duplicateActions`, `sacredEmeraldLeak`, `imageRemounts`/`coldSheetMount`, `horizontalOverflow`), CLI-парсер и генератор `VISUAL_QA_PACKET.md`.
 - `scripts/visual-qa-probe.mjs` — автономный браузерный `MutationObserver` (с флагом `insideSheet`) и сборщик сериализуемого DTO видимого DOM внутри Chromium.
 - `scripts/visual-qa-scenarios.mjs` — предсид `localStorage` и сценарии съёмки `poses` (включая burst, шторки и `08-fav-and-filter`), `ideas`, `settings` (включая `03-toggles-and-segments`), `gallery` и `calibration` с замером динамики.
-- `scripts/visual-qa-audio-probe.mjs` — closure-free `addInitScript`-сенсор Web Audio (`AudioParam`, `gainPeak`, `freqStartHz→freqEndHz`, фильтр 1-sample prime) и TTS (`speechSynthesis`).
-- `scripts/visual-qa-dynamics-probe.mjs` — closure-free `addInitScript`-сенсор анимаций (`animationstart`/`transitionrun`/`getAnimations`), высоты `.tab-bar`, `toastHygiene` (`MutationObserver`) и чистого `CLS` (`!hadRecentInput`).
+- `scripts/visual-qa-audio-probe.mjs` / `scripts/visual-qa-dynamics-probe.mjs` — closure-free `addInitScript`-сенсоры Web Audio/TTS, анимаций, `.tab-bar`, `toastHygiene` и чистого `CLS`.
 - `scripts/visual-qa-dynamics.mjs` — чистые DOM-free анализаторы Уровня 2 (`classifyColdSheetMounts`, `evaluateStepDynamics`, `countDynamicsIssues`) и генератор секций динамики/референсов в `VISUAL_QA_PACKET.md`.
-- `scripts/visual-qa-ref-server.mjs` — строго Read-Only HTTP/TSX-сервер `pozy-moc` (`ts.transpileModule`, вырезка `@import "tailwindcss";`, файловый кэш React 19 ESM `_runtime/` с таймаутом `8000ms`).
-- `scripts/visual-qa-ref-scenarios.mjs` — Playwright-сценарии 5 экранов эталона `pozy-moc`, синхронизированные по шагам с `visual-qa-scenarios.mjs` и схемой `pozy_my_packs_v1`.
+- `scripts/visual-qa-ref-server.mjs` / `scripts/visual-qa-ref-scenarios.mjs` — Read-Only HTTP/TSX-сервер `pozy-moc` (`ts.transpileModule`, кэш `_runtime/`) и Playwright-сценарии 5 эталонных экранов.
 - `scripts/visual-qa-ref.mjs` — `--capture-ref` в `C:\Antigravity-ref\pozy-moc-baseline\`, склейка парных коллажей `REF | ACTUAL` (`*-compare.png`) на переиспользуемой `about:blank` странице с обнулением `<canvas>` и дифф динамики.
+- `scripts/guardrails.mjs` / `scripts/guardrails-checks.mjs` / `scripts/guardrails-ast.mjs` — детерминированный CLI-контур `npm run guardrails` (0 доп. пакетов): двусторонний `PRECACHE_URLS` (1-hop AST), чистота `src/core/` (вкл. `globalThis`/dynamic import), бюджеты строк (`<=350`/`<=500`) и гигиена тестов/ключей.
 - `.agents/qa-auditor-prompt.md` — эталонный чек-лист стерильного визуального судьи Pozy Уровня 2 (реестр `Intentional Deltas`, правило экономии vision-контекста, коллажи `REF | ACTUAL`, динамика, `#34D399`, `P0 / P1 / P2 / Косметика`).
 - `.agents/skills/visual-qa/SKILL.md` — скилл локального визуального аудита Уровня 2 (`--capture-ref` → `qa:visual` → стерильный `/review` → `VISUAL_QA_REPORT.md`).
 - `knip.json` — поиск мертвого кода и неиспользуемых экспортов.
@@ -129,7 +128,8 @@
 - `src/core/subjectLock.js` — чистый DOM-free модуль фиксации и удержания основного субъекта в кадре (IoU, центроид/масштаб торса, EMA-сглаживание, grace period 1000 мс и защита `closeup`).
 - `src/core/presetData.js` — данные и позы встроенных пресетов с категориями фильтрации.
 - `src/core/mistLoaderLogic.js` — чистая DOM-free логика, тайминги, хореография глаз и копирайт Deep Evening Ambient Mist Loader.
-- `src/core/pwaLogic.js` — чистая логика PWA (`posematch-shell-v2`, `PRECACHE_URLS` включая все модули `core/`, `services/`, `state/`, `ui/`, в том числе `voiceHintsEn.js` и `settingsDataHelpers.js`, классификация запросов SW, фильтрация устаревших кэшей и проверка условий регистрации).
+- `src/core/pwaLogic.js` — чистая логика PWA (`posematch-shell-v3`, реэкспорт `PRECACHE_URLS` из `pwaPrecacheList.js`, классификация запросов SW, фильтрация устаревших кэшей и проверка условий регистрации).
+- `src/core/pwaPrecacheList.js` — полный декларативный список всех статических рантайм-ресурсов оболочки PWA (`238` записей: `./`, `index.html`, `manifest.webmanifest`, иконки, `styles/*.css`, `assets/images/*.webp` и все `src/**/*.js`).
 - `src/services/shutterQualityGateService.js` — ленивый сервис гейта `AI-04` на едином мини-canvas `96×96` (создаётся только при `score >= 85%`, троттлинг резкости `130 мс`, `dispose()` с обнулением canvas).
 - `src/services/faceLandmarkerService.js` — ленивый сервис MediaPipe `FaceLandmarker` (`2.3 + AI-11`) в режиме `VIDEO` (`outputFaceBlendshapes: true`) с переиспользованием `FilesetResolver`, GPU -> CPU fallback, защитой гонок и очисткой `.close()` в `dispose()`.
 - `src/services/frameLightSamplerService.js` — сервис сэмплирования освещённости на едином переиспользуемом мини-canvas `64×64` с троттлингом `450 мс` и очисткой в `dispose()`.
@@ -313,8 +313,8 @@
 - `tests/ftGalleryParity.test.js` — тесты Wave 2 Галереи (`FT-18`, `FT-19`, `FT-22`): 2-строчные метаданные, стабильная высота `.gal-subhint` и защита PiP после удержания X-Ray.
 - `tests/ftSettingsVoiceFallback.test.js` — тесты Wave 2 Настроек/TTS (`FT-16`, `FT-20`, Правило 7): авто-фоллбэк `EN → RU` в `localStorage`, русская озвучка таймера 3-2-1 и миграция `.jpg → .webp`.
 - `tests/visualQaChecks.test.js` / `tests/visualQaPacket.test.js` — юнит-тесты контура Visual QA (`visual-qa-checks.mjs`, сид 33 точек, скоупинг probe, CLI, `--strict`, пакет `VISUAL_QA_PACKET.md`).
-- `tests/posesVisualParity.test.js` — тесты паритета `poses`/шторок (`userPack` CTA и `.act-btn.act-btn--danger`, копирайтинг `Своя`, сброс `scrollTop` при цикле `seriesMode`).
-- `tests/ideasSettingsParity.test.js` — тесты паритета `ideas`/`settings`/`calibration` (`Портрет` в каталоге, `.idea-pack-sub`, контраст disabled-контролов, guard красной зоны).
+- `tests/posesVisualParity.test.js` / `tests/ideasSettingsParity.test.js` — тесты паритета `poses`/`ideas`/`settings`/`calibration` (`userPack` CTA, `Своя`, `scrollTop`, `Портрет`, контраст disabled-контролов, guard красной зоны).
+- `tests/repoGuardrails.test.js` — вечный автотест Vitest для 4 детекторов `npm run guardrails` (боевой прогон всего репозитория + негативные фикстуры на поломки `PRECACHE_URLS`, `src/core/` AST/`globalThis`, бюджетов строк и `.only`/`.skip`/`.env`/ключей).
 
 ## Ключевые архитектурные решения (ADR)
 
@@ -326,4 +326,4 @@
    - Сегментация для стиля «Призрак» выполняется лениво в режиме `IMAGE` (не в `VIDEO`), с обязательным вызовом `mask.close()` для освобождения WebGL/WASM-памяти и двухуровневым кэшем (Memory LRU `ObjectURL` + IndexedDB `Blob`).
 4. **Память Галереи (`Blob` + `ObjectURL` + LRU 30):** снимки захватываются через `canvas.toBlob` в JPEG `Blob`, отображаются по `ObjectURL` и ограничиваются LRU-лимитом `30` кадров с гарантированным `URL.revokeObjectURL` при удалении, вытеснении и выгрузке страницы.
 5. **Офлайн-обмен `QR-поза` без фото:** поза сериализуется в компактный бинарный URL `#pose=v1.<base64url>` (только 33 нормализованные точки без изображений), а QR-матрица генерируется полностью офлайн (`qrReedSolomon.js` + `qrMatrixGenerator.js`, 0 CDN).
-6. **Лимит `<= 350` строк и Network-First SW:** каждый файл кода ограничен `350` строками и проверяется конвейером `npm run verify` (Prettier + ESLint + `tsc --noEmit` + Vitest + Knip); Service Worker использует `Network-First` для оболочки (`SHELL_CACHE_NAME`) и `Cache-First` для тяжёлых ресурсов MediaPipe CDN (`CDN_CACHE_NAME`).
+6. **Лимит `<= 350` строк и Network-First SW:** каждый файл кода ограничен `350` строками (`tests/`/`e2e/` — `<= 500`) и проверяется конвейером `npm run verify` (Prettier + ESLint + `tsc --noEmit` + Vitest + Knip + `npm run guardrails`); Service Worker использует `Network-First` для оболочки (`SHELL_CACHE_NAME`) и `Cache-First` для тяжёлых ресурсов MediaPipe CDN (`CDN_CACHE_NAME`).
