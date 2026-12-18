@@ -63,6 +63,7 @@ export function createPosesScreen(root, actions) {
   const burstTimers = new Map();
   /** @type {Map<string, number>} */
   const sweepTimers = new Map();
+  let prevSeriesMode = false;
 
   function destroyMascot() {
     if (activeMascotCleanup) {
@@ -151,6 +152,12 @@ export function createPosesScreen(root, actions) {
     const customCount = state.savedCalibrations.length;
     const isEmptyMine = state.hubFilter === "mine" && customCount === 0 && !state.hubFavOnly;
     const list = filterPoses(allPoses, state.hubFilter, state.hubFavOnly);
+
+    const nextSeriesMode = Boolean(state.seriesMode);
+    if (!prevSeriesMode && nextSeriesMode) {
+      root.scrollTop = 0;
+    }
+    prevSeriesMode = nextSeriesMode;
 
     scrollBody.classList.toggle("is-series-mode", state.seriesMode);
     scrollBody.classList.toggle("is-empty-mine", isEmptyMine);
@@ -273,6 +280,7 @@ export function createPosesScreen(root, actions) {
   return {
     render,
     cleanup: () => {
+      prevSeriesMode = false;
       destroyMascot();
       clearTimerMap(burstTimers);
       clearTimerMap(sweepTimers);

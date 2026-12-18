@@ -312,8 +312,9 @@
 - `tests/ftCameraFlow.test.js` — тесты Wave 2 Камеры (`FT-15`, `FT-21`, `FT-13`, `FT-17`): свободная съёмка, скрытие карточки до 1-го тика таймера, фикс «Подгонки» и мгновенный Mist Loader.
 - `tests/ftGalleryParity.test.js` — тесты Wave 2 Галереи (`FT-18`, `FT-19`, `FT-22`): 2-строчные метаданные, стабильная высота `.gal-subhint` и защита PiP после удержания X-Ray.
 - `tests/ftSettingsVoiceFallback.test.js` — тесты Wave 2 Настроек/TTS (`FT-16`, `FT-20`, Правило 7): авто-фоллбэк `EN → RU` в `localStorage`, русская озвучка таймера 3-2-1 и миграция `.jpg → .webp`.
-- `tests/visualQaChecks.test.js` — юнит-тесты локального контура Visual QA (`scripts/visual-qa-checks.mjs`: CLI-флаги и детекторы DOM-телеметрии).
-- `tests/visualQaPacket.test.js` — юнит-тесты локального контура Visual QA (`scripts/visual-qa-checks.mjs`: агрегация предупреждений, `--strict` и генерация `VISUAL_QA_PACKET.md`).
+- `tests/visualQaChecks.test.js` / `tests/visualQaPacket.test.js` — юнит-тесты контура Visual QA (`visual-qa-checks.mjs`, сид 33 точек, скоупинг probe, CLI, `--strict`, пакет `VISUAL_QA_PACKET.md`).
+- `tests/posesVisualParity.test.js` — тесты паритета `poses`/шторок (`userPack` CTA и `.act-btn.act-btn--danger`, копирайтинг `Своя`, сброс `scrollTop` при цикле `seriesMode`).
+- `tests/ideasSettingsParity.test.js` — тесты паритета `ideas`/`settings`/`calibration` (`Портрет` в каталоге, `.idea-pack-sub`, контраст disabled-контролов, guard красной зоны).
 
 ## Ключевые архитектурные решения (ADR)
 

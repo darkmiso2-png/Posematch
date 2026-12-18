@@ -180,7 +180,8 @@
   gap: 5px;
 }
 .calib-tool-btn:disabled {
-  opacity: 0.38;
+  opacity: 0.62;
+  color: rgba(203, 213, 225, 0.86);
   cursor: not-allowed;
 }
 .calib-tool-btn.is-active {

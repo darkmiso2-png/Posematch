@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   VALID_SCREENS,
   analyzeDuplicateActions,
@@ -9,6 +9,8 @@ import {
   parseVisualQaArgs,
   summarizeImageRemounts
 } from "../scripts/visual-qa-checks.mjs";
+import { collectDomSnapshot } from "../scripts/visual-qa-probe.mjs";
+import { buildSeedLandmarks } from "../scripts/visual-qa-scenarios.mjs";
 
 describe("visual-qa-checks: CLI argument parsing", () => {
   it("uses sensible defaults (poses, burst=true, strict=false)", () => {
@@ -275,5 +277,67 @@ describe("visual-qa-checks: image remounts and horizontal overflow", () => {
     expect(res.overflowingElements).toEqual([
       { selector: "div.bad-banner", left: 0, right: 412.2 }
     ]);
+  });
+});
+
+describe("visual-qa probes & seed landmarks", () => {
+  it("buildSeedLandmarks emits anatomical 33-point stand-straight skeleton", () => {
+    const lms = buildSeedLandmarks();
+    expect(lms).toHaveLength(33);
+    expect(lms.filter((p) => p.visibility === 1)).toHaveLength(13);
+    expect(lms.filter((p) => p.visibility === 0)).toHaveLength(20);
+    expect(lms[0].y < lms[11].y && lms[11].y < lms[23].y).toBe(true);
+    expect(lms[23].y < lms[25].y && lms[25].y < lms[27].y).toBe(true);
+    expect(lms[11].x < lms[12].x && lms[23].x < lms[24].x).toBe(true);
+  });
+
+  it("collectDomSnapshot scopes to open sheet and marks .ideas-shelf buttons repeating", async () => {
+    const mk = (tag, cls, textContent, match = (/** @type {string} */ _s) => false, kids = {}) => ({
+      tagName: tag,
+      className: cls,
+      textContent,
+      parentElement: null,
+      classList: { contains: (c) => cls.split(/\s+/).includes(c) },
+      closest: (s) => (match(s) ? { tagName: tag } : null),
+      getAttribute: () => "",
+      getBoundingClientRect: () => ({ left: 0, right: 100, width: 100, height: 24 }),
+      querySelectorAll: (s) => kids[s] || [],
+      querySelector: (s) => (kids[s] || [])[0] || null
+    });
+    const btnSel = "button,[role='button'],a[href]";
+    const inShelf = (s) => s.includes(".ideas-shelf");
+    const run = async (open) => {
+      const sBtn = mk("BUTTON", "sheet-ok", "Готово", (s) => s.includes(".sheet-bg"));
+      const sheet = open ? mk("DIV", "sheet", "", () => true, { [btnSel]: [sBtn] }) : null;
+      const shelfBtns = [mk("BUTTON", "a", "Все 6", inShelf), mk("BUTTON", "a", "Все 6", inShelf)];
+      const body = mk("BODY", "", "", () => false, {
+        [btnSel]: open ? [mk("BUTTON", "outside", "Снаружи")] : shelfBtns
+      });
+      const st = { display: "block", visibility: "visible", overflowX: "visible" };
+      const doc = {
+        body,
+        documentElement: { scrollWidth: 390 },
+        querySelectorAll: () => [],
+        querySelector: (s) => (s.includes(".sheet") ? sheet : null)
+      };
+      vi.stubGlobal("Element", Object);
+      vi.stubGlobal("HTMLElement", Object);
+      vi.stubGlobal("HTMLImageElement", class {});
+      vi.stubGlobal("NodeFilter", { SHOW_TEXT: 4 });
+      vi.stubGlobal("document", doc);
+      vi.stubGlobal("window", { innerWidth: 390 });
+      vi.stubGlobal("getComputedStyle", () => st);
+      try {
+        return await collectDomSnapshot(/** @type {any} */ ({ evaluate: (f, a) => f(a) }), "ideas");
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    };
+    const shelfSnap = await run(false);
+    expect(shelfSnap.actionNodes.every((n) => n.insideRepeatingItem)).toBe(true);
+    expect(analyzeDuplicateActions(shelfSnap.actionNodes)).toEqual([]);
+    const sheetSnap = await run(true);
+    expect([sheetSnap.sheetOpen, sheetSnap.docScrollWidth]).toEqual([true, 390]);
+    expect(sheetSnap.actionNodes.map((n) => n.label)).toEqual(["Готово"]);
   });
 });

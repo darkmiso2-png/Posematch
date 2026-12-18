@@ -291,10 +291,8 @@ export function registerIdeasSheetViews(bottomSheet, deps) {
 
     const shootBtn = document.createElement("button");
     shootBtn.type = "button";
-    shootBtn.className = "btn-pearl pack-sheet-cta pack-sheet-shoot-btn tabnum";
-    const shootLabel = document.createElement("span");
-    shootLabel.textContent = "Снимать подборку";
-    shootBtn.append(createUiIcon("camera", 16, 2), shootLabel);
+    shootBtn.className = "btn-pearl pack-sheet-cta user-pack-shoot-cta tabnum";
+    shootBtn.textContent = `Снимать всю подборку (${pack.poses.length}) →`;
     shootBtn.addEventListener("click", () => deps.onShootUserPack(pack));
 
     const secRow = document.createElement("div");

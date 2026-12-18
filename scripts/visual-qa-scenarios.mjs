@@ -8,12 +8,33 @@ import { collectDomSnapshot, resetImageObserver, waitUiSettled } from "./visual-
 /** @param {number} ms */
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Builds a valid 33-point normalized skeleton for localStorage custom-pose seeding. */
-function buildSeedLandmarks() {
+/** @type {Record<number, [number, number]>} */
+const SEED_ACTIVE_JOINTS = {
+  0: [0.515, 0.275],
+  11: [0.445, 0.345],
+  12: [0.585, 0.345],
+  13: [0.405, 0.455],
+  14: [0.605, 0.455],
+  15: [0.39, 0.565],
+  16: [0.57, 0.475],
+  23: [0.46, 0.545],
+  24: [0.56, 0.54],
+  25: [0.45, 0.725],
+  26: [0.555, 0.72],
+  27: [0.415, 0.895],
+  28: [0.545, 0.885]
+};
+
+/**
+ * Builds the 33-point BlazePose stand-straight skeleton for localStorage custom-pose seeding.
+ * @returns {Array<{ x: number, y: number, z: number, visibility: number }>}
+ */
+export function buildSeedLandmarks() {
   return Array.from({ length: 33 }, (_, i) => {
-    const row = Math.floor(i / 4);
-    const col = i % 4;
-    return { x: 0.35 + col * 0.1, y: 0.14 + row * 0.09, z: 0, visibility: 0.98 };
+    const pt = SEED_ACTIVE_JOINTS[i];
+    return pt
+      ? { x: pt[0], y: pt[1], z: 0, visibility: 1 }
+      : { x: 0.5, y: 0.5, z: 0, visibility: 0 };
   });
 }
 
@@ -61,6 +82,32 @@ export function buildScreenStorageSeed(screen) {
 }
 
 /**
+ * Waits for finite animations on the floating tab bar and sliding pill.
+ * @param {import("@playwright/test").Page} page
+ */
+async function waitTabBarAnimations(page) {
+  await waitUiSettled(page);
+  await page.evaluate(async () => {
+    const anims = ["#floating-tab-bar", "#floating-tab-bar .tab-sliding-pill"]
+      .map((sel) => document.querySelector(sel))
+      .flatMap((el) => (el ? el.getAnimations() : []))
+      .filter((a) => a.effect?.getComputedTiming?.().iterations !== Infinity);
+    if (anims.length > 0) {
+      /** @type {ReturnType<typeof setTimeout> | undefined} */
+      let timer;
+      await Promise.race([
+        Promise.all(anims.map((a) => a.finished.catch(() => {}))),
+        new Promise((res) => {
+          timer = setTimeout(res, 500);
+        })
+      ]);
+      clearTimeout(timer);
+    }
+    await new Promise((res) => requestAnimationFrame(res));
+  });
+}
+
+/**
  * Navigates from initial camera fallback overlay to the requested tab screen.
  * @param {import("@playwright/test").Page} page
  * @param {string} baseUrl
@@ -71,12 +118,11 @@ async function openTabScreen(page, baseUrl, tabId) {
   await page.locator("#btn-fallback-hub").waitFor({ state: "visible", timeout: 10_000 });
   await page.locator("#btn-fallback-hub").click();
   await page.locator("#screen-hub").waitFor({ state: "visible", timeout: 5_000 });
-  await page.locator("#floating-tab-bar").evaluate(async (el) => {
-    await Promise.all(el.getAnimations().map((a) => a.finished.catch(() => {})));
-  });
+  await waitTabBarAnimations(page);
   if (tabId !== "hub") {
     await page.locator(`button.tab-btn[data-tab="${tabId}"]`).click();
     await page.locator(`#screen-${tabId}`).waitFor({ state: "visible", timeout: 5_000 });
+    await waitTabBarAnimations(page);
   }
   await waitUiSettled(page);
 }
@@ -181,7 +227,9 @@ export async function runScreenScenario(ctx) {
     await resetImageObserver(page);
     await markDynamicsStep(page);
     await page.locator("#poses-btn-series").click();
+    await sleep(260);
     await page.locator(".pose-card .pose-stage-btn").nth(0).click();
+    await sleep(260);
     await page.locator(".pose-card .pose-stage-btn").nth(1).click();
     await sleep(220);
     await snap("05-series-mode", "05 Series mode");

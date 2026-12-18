@@ -184,10 +184,15 @@ export async function collectDomSnapshot(page, screen) {
       return Math.max(1, ys.length);
     };
 
+    const openSheet = document.querySelector(
+      '.sheet-bg.is-open .sheet, .sheet-bg.is-open [role="dialog"], .bottom-sheet.is-open'
+    );
+    const scopeRoot = openSheet || document.body;
+
     const textSel =
       ".pose-title,.pose-sub,.my-pack-title,.my-pack-sub,.btn-pearl,.filter-chip,.ideas-filter-chip,.pose-opt-row b,.pose-opt-row span,.hub-count,.series-trigger-btn,.tab-lbl,.set-title,.seg-item,.calib-layer-btn,.calib-framing-btn,.calib-tool-btn,.ideas-hero-cta,.ideas-hero-title,.idea-pack-title,.idea-pack-sub,.gal-meta-title,.gal-stage-chip";
     const textNodes = [];
-    for (const el of Array.from(document.querySelectorAll(textSel))) {
+    for (const el of Array.from(scopeRoot.querySelectorAll(textSel))) {
       if (!isVisible(el)) continue;
       const isBtnPearl = el.classList.contains("btn-pearl");
       textNodes.push({
@@ -201,9 +206,9 @@ export async function collectDomSnapshot(page, screen) {
     }
 
     const repeatSel =
-      ".pose-card,.my-pack-stack,.idea-pack-card,.ideas-shelf-card,.ideas-shelf-head,.pack-pose-tile,.gal-thumb,[role='listitem']";
+      ".pose-card,.my-pack-stack,.idea-pack-card,.ideas-shelf,.ideas-shelf-card,.ideas-shelf-head,.pack-pose-tile,.gal-thumb,[role='listitem']";
     const actionNodes = [];
-    for (const el of Array.from(document.querySelectorAll("button,[role='button'],a[href]"))) {
+    for (const el of Array.from(scopeRoot.querySelectorAll("button,[role='button'],a[href]"))) {
       if (!isVisible(el)) continue;
       const role = el.getAttribute("role") || "";
       if (role === "radio" || role === "switch" || role === "tab") continue;
@@ -231,8 +236,10 @@ export async function collectDomSnapshot(page, screen) {
       ".filter-row,.ideas-filter-row,.my-packs-row,.ideas-shelf-row,.series-chips,.gal-strip,.calib-hidden-chips";
     const styleNodes = [];
     const overflowNodes = [];
-
-    for (const el of Array.from(document.querySelectorAll(".app-shell *"))) {
+    const scopedAll = openSheet
+      ? [openSheet, ...Array.from(openSheet.querySelectorAll("*"))]
+      : Array.from(document.querySelectorAll(".app-shell *"));
+    for (const el of scopedAll) {
       if (!isVisible(el)) continue;
       const st = getComputedStyle(el);
       /** @type {Record<string, string>} */
@@ -276,7 +283,10 @@ export async function collectDomSnapshot(page, screen) {
     }
 
     const brokenImages = [];
-    for (const img of Array.from(document.querySelectorAll(".app-shell img"))) {
+    const scopedImgs = openSheet
+      ? Array.from(openSheet.querySelectorAll("img"))
+      : Array.from(document.querySelectorAll(".app-shell img"));
+    for (const img of scopedImgs) {
       if (!(img instanceof HTMLImageElement) || !isVisible(img)) continue;
       const src = img.currentSrc || img.getAttribute("src") || img.src || "";
       if (src && (!img.complete || img.naturalWidth === 0)) {
@@ -289,7 +299,6 @@ export async function collectDomSnapshot(page, screen) {
       }
     }
 
-    const openSheet = document.querySelector(".sheet-bg.is-open .sheet");
     const handle = openSheet ? openSheet.querySelector(".sheet-handle") : null;
     const hRect = handle ? handle.getBoundingClientRect() : null;
     const hSt = handle ? getComputedStyle(handle) : null;

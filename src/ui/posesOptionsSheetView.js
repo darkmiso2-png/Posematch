@@ -25,7 +25,7 @@ export function renderPoseOptionsSheet(panel, poseId, ctx, deps) {
   const framing = resolvePoseFraming(pose);
   const head = buildPoseSheetHead(
     pose.name,
-    `${pose.framingLabel || FRAMING_LABELS[framing]} · ${isCustom ? "Локально" : "Встроенная"}`,
+    `${pose.framingLabel || FRAMING_LABELS[framing]} · ${isCustom ? "Своя" : "Встроенная"}`,
     () => ctx.close(true),
     "Закрыть опции"
   );
