@@ -251,6 +251,23 @@ describe("Detector 3: Two-tier line budgets with CRLF normalization", () => {
     ]);
   });
 
+  it("enforces <=350 line budget on ROADMAP_V13.md", () => {
+    const makeLines = (/** @type {number} */ n) =>
+      Array.from({ length: n }, (_, i) => `line ${i + 1}`).join("\n") + "\n";
+    const redDir = makeFixture({ "ROADMAP_V13.md": makeLines(351) });
+    const redRes = checkLineBudgets(redDir);
+    expect(redRes.ok).toBe(false);
+    expect(redRes.checkedFiles).toBe(1);
+    expect(redRes.redZone.map((r) => `${r.file}:${r.lines}/${r.limit}`)).toEqual([
+      "ROADMAP_V13.md:351/350"
+    ]);
+
+    const okDir = makeFixture({ "ROADMAP_V13.md": makeLines(120) });
+    const okRes = checkLineBudgets(okDir);
+    expect(okRes.ok).toBe(true);
+    expect(okRes.checkedFiles).toBe(1);
+  });
+
   it("handles minimal fixtures without .agents or SCOPE_NOTES.md without ENOENT", () => {
     const dir = makeFixture({ "src/core/tiny.js": "export const ok = true;\n" });
     const res = checkLineBudgets(dir);
