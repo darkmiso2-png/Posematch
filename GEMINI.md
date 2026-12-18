@@ -11,7 +11,7 @@
 - **Компьютерное зрение:** `@mediapipe/tasks-vision@0.10.14` через `<script type="importmap">` и CDN `jsdelivr`.
 - **Графика, медиа и сенсоры:** HTML5 `<canvas>`, `navigator.mediaDevices.getUserMedia`, Web Audio API, Web Speech API (`speechSynthesis`), `DeviceOrientationEvent`.
 - **Хранение:** `localStorage` для калибровок и настроек; `Blob` + `ObjectURL` (LRU `30` кадров) в памяти для снимков сессии; IndexedDB для кэша вырезок «Призрак».
-- **Качество и тесты (devDependencies):** Vitest (`npm run test`), Prettier, ESLint, TypeScript JSDoc-проверка (`tsc --noEmit --allowJs --checkJs`), Knip, `npm audit`. Единый конвейер: `npm run verify`.
+- **Качество и тесты (devDependencies):** Vitest (`npm run test`), Prettier, ESLint, TypeScript JSDoc-проверка (`tsc --noEmit --allowJs --checkJs`), Knip, детерминированные рельсы (`npm run guardrails`), `npm audit`. Единый конвейер: `npm run verify`.
 
 ## 3. Копирайтинг UI
 
@@ -33,7 +33,7 @@
 3. **БЮДЖЕТ СТРОК:** один модуль не более **350 строк** (`src/**`, `styles/**`, `tests/**`, `index.html`). Если файл приближается к 300 строкам — декомпозируй на узкие модули.
 4. **BLAST RADIUS:** одна изолированная задача за раз; не смешивай новую фичу и рефакторинг старого кода в одной задаче.
 5. **GOLDEN EXAMPLES:** перед написанием кода изучи похожий эталонный модуль в проекте и следуй его паттернам.
-6. **VERIFICATION LOOP:** после правок обязательно прогоняй Vitest (`npm run verify`, все тесты зелёные, код выхода `0`) и проверяй UI в браузере на мобильном вьюпорте без ошибок в консоли.
+6. **VERIFICATION LOOP:** после правок обязательно прогоняй Vitest и рельсы (`npm run verify`, включая `npm run guardrails`, все тесты зелёные, код выхода `0`) и проверяй UI в браузере на мобильном вьюпорте без ошибок в консоли.
 7. **RULE OF TWO:** если одна и та же ошибка падает **2 раза подряд** — остановись, честно опиши причину и позови пользователя (для обсуждения или отката `git checkout .`).
 8. **YAGNI:** без лишних абстракций, библиотек, незапланированных фич и закомментированного мёртвого кода.
 9. **DOCS SYNC:** в конце каждой задачи обновляй `STATE.md` и `ARCHITECTURE.md` (а при добавлении новых CSS-токенов/компонентов — и `DESIGN_SYSTEM.md`).
