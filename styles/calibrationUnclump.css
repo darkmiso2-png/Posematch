@@ -1,0 +1,172 @@
+/* Screen 2: Calibration [AI-45] — 4-Button Toolbar, L/R Swap Colors & Quiet Unclump Pill */
+.calib-dock.calib-dock--4 {
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.78fr) minmax(0, 1.14fr) minmax(0, 0.96fr);
+  gap: 3px;
+}
+.calib-dock.calib-dock--2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+.calib-dock.calib-dock--4 .calib-tool-btn {
+  min-width: 0;
+  padding: 0 6px;
+  font-size: 11.5px;
+  gap: 4px;
+  color: rgba(241, 245, 249, 0.88);
+}
+.calib-dock .calib-tool-btn {
+  transition:
+    color 180ms ease,
+    background 200ms ease,
+    border-color 200ms ease,
+    transform 160ms var(--spring);
+}
+.calib-dock .calib-tool-btn svg {
+  flex-shrink: 0;
+}
+.calib-dock .calib-tool-btn:active:not(:disabled) {
+  transform: scale(0.96);
+}
+.calib-dock .calib-tool-btn:disabled {
+  opacity: 1;
+  color: var(--calib-tool-disabled);
+  cursor: not-allowed;
+}
+
+.calib-lr-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.calib-lr-l {
+  color: var(--coat-c1);
+}
+.calib-lr-arrow {
+  color: rgba(248, 250, 252, 0.72);
+  font-weight: 500;
+}
+.calib-lr-r {
+  color: var(--coat-c2);
+}
+.calib-tool-btn.is-active .calib-lr-arrow {
+  color: var(--ink);
+}
+.calib-tool-btn:disabled .calib-lr-l,
+.calib-tool-btn:disabled .calib-lr-arrow,
+.calib-tool-btn:disabled .calib-lr-r {
+  color: var(--calib-tool-disabled);
+}
+
+/* Built-in quiet unclump pill inside .calib-stage (0 .app-toast, 0px CLS) */
+.calib-unclump-pill {
+  position: absolute;
+  left: 50%;
+  bottom: 34px;
+  transform: translateX(-50%);
+  z-index: 11;
+  height: 30px;
+  max-width: calc(100% - 20px);
+  padding: 0 5px 0 6px;
+  border-radius: var(--r-full);
+  background: rgba(14, 17, 24, 0.88);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--coat-rim-1);
+  box-shadow:
+    0 6px 18px rgba(0, 0, 0, 0.44),
+    0 0 14px var(--coat-glow-soft);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--ink);
+  white-space: nowrap;
+  animation: calibUnclumpRise 240ms var(--spring) both;
+}
+.calib-unclump-pill[hidden],
+.pozy-squircle--inline[hidden] {
+  display: none;
+}
+.calib-unclump-text,
+.calib-framing-hint-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.calib-unclump-close {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(248, 250, 252, 0.72);
+  font-size: 12px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background 160ms ease,
+    color 160ms ease,
+    transform 160ms var(--spring);
+}
+.calib-unclump-close:active {
+  transform: scale(0.92);
+  background: rgba(255, 255, 255, 0.16);
+  color: var(--ink);
+}
+
+/* Fixed-height framing hint line (0px CLS) with inline 18px Pozy squircle */
+.calib-framing-hint {
+  inset: auto 12px 0 12px;
+  height: 34px;
+  min-height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.pozy-squircle--inline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+.pozy-squircle--inline > .pozy-squircle--mini {
+  width: 18px;
+  height: 18px;
+  border-radius: 6px;
+}
+.pozy-squircle--inline > .pozy-squircle--mini .pozy-squircle-svg {
+  width: 100%;
+  height: 100%;
+}
+
+@keyframes calibUnclumpRise {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 6px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .calib-unclump-pill {
+    animation: none;
+  }
+  .calib-dock .calib-tool-btn,
+  .calib-unclump-close {
+    transition: none;
+  }
+}

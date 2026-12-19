@@ -71,6 +71,7 @@ export const CALIBRATION_FRAMING_SELECTOR_OPTIONS = [
  * @typedef {Object} CalibrationHistoryEntry
  * @property {import("./types.js").JointPoint[]} landmarks
  * @property {boolean} isMirrored
+ * @property {boolean} [isSwappedLr]
  */
 
 /**
@@ -251,12 +252,14 @@ export function computeLoupeSampleViewport(
  * Создаёт иммутабельный снимок состояния скелета для Undo-стека.
  * @param {import("./types.js").JointPoint[]} landmarks
  * @param {boolean} isMirrored
+ * @param {boolean} [isSwappedLr]
  * @returns {CalibrationHistoryEntry}
  */
-export function createCalibrationSnapshot(landmarks, isMirrored) {
+export function createCalibrationSnapshot(landmarks, isMirrored, isSwappedLr = false) {
   return {
     landmarks: cloneLandmarks(landmarks),
-    isMirrored: Boolean(isMirrored)
+    isMirrored: Boolean(isMirrored),
+    isSwappedLr: Boolean(isSwappedLr)
   };
 }
 

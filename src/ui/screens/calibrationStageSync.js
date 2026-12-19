@@ -8,6 +8,7 @@ import {
   CALIBRATION_FRAMING_SELECTOR_OPTIONS,
   getCalibrationFramingDisplay
 } from "../../core/calibrationLoupeLogic.js";
+import { hasSwappablePairedJoints } from "../../core/calibrationUnclumpLogic.js";
 import { DEFAULT_SILHOUETTE_OPACITY } from "../../core/trackingModeLogic.js";
 import {
   readCalibrationCoatingPalette,
@@ -21,7 +22,6 @@ import { renderHiddenJointChips } from "./calibrationViewHelpers.js";
 const MIN_SKELETON_SEGMENTS = 2;
 
 /**
- * Формирует лаконичную подсказку под сценой без склеек через `·`.
  * @param {{
  *   trackingMode: import("../../core/types.js").TrackingMode,
  *   currentFraming: import("../../core/calibrationLoupeLogic.js").CalibrationFramingSelection,
@@ -29,19 +29,29 @@ const MIN_SKELETON_SEGMENTS = 2;
  *   currentLayerMode: import("./calibrationSilhouetteHelper.js").CalibrationLayerMode,
  *   silOpacity: number,
  *   isSparse: boolean,
- *   autoDetected: boolean
+ *   autoDetected: boolean,
+ *   showSwapHint: boolean
  * }} p
- * @returns {string}
+ * @returns {{ text: string, showPozy: boolean }}
  */
 function resolveCalibrationStageHint(p) {
   if (p.trackingMode === "silhouette") {
-    if (p.silOpacity <= 0) return "Силуэт скрыт — сдвинь ползунок вправо";
-    if (!p.autoDetected) return "Можно снимать по силуэту или расставить точки вручную";
-    return "Повторяй позу по мягкому силуэту";
+    if (p.silOpacity <= 0)
+      return { text: "Силуэт скрыт — сдвинь ползунок вправо", showPozy: false };
+    if (!p.autoDetected) {
+      return { text: "Можно снимать по силуэту или расставить точки вручную", showPozy: false };
+    }
+    return { text: "Повторяй позу по мягкому силуэту", showPozy: false };
   }
-  if (p.isSparse) return "Верни точки или перейди в режим «Силуэт»";
-  if (p.currentLayerMode === "ghost") return "Полупрозрачный силуэт поверх кадра";
-  return getCalibrationFramingDisplay(p.currentFraming, p.resolvedFraming).hint;
+  if (p.isSparse) return { text: "Верни точки или перейди в режим «Силуэт»", showPozy: false };
+  if (p.currentLayerMode === "ghost") {
+    return { text: "Полупрозрачный силуэт поверх кадра", showPozy: false };
+  }
+  if (p.showSwapHint) return { text: "Поменял лево и право местами", showPozy: true };
+  return {
+    text: getCalibrationFramingDisplay(p.currentFraming, p.resolvedFraming).hint,
+    showPozy: false
+  };
 }
 
 /**
@@ -110,8 +120,6 @@ export function syncCalibrationLayerUi(dom, currentLayerMode) {
 }
 
 /**
- * Синхронизирует весь UI режимов `Скелет | Силуэт`, Zero-CLS панель `88px`,
- * статус-чип Pozy, карточку `< 2` сегментов, состояние QR / Reset / CTA и подсказку.
  * @param {{
  *   dom: import("./calibrationDomBuilder.js").CalibrationDomRefs,
  *   draft: import("../../core/types.js").PoseReference | null,
@@ -120,28 +128,20 @@ export function syncCalibrationLayerUi(dom, currentLayerMode) {
  *   resolvedFraming: import("../../core/types.js").PoseFraming,
  *   currentLayerMode: import("./calibrationSilhouetteHelper.js").CalibrationLayerMode,
  *   isMirrored: boolean,
+ *   isSwappedLr: boolean,
+ *   unclumpPillVisible: boolean,
+ *   showSwapHint: boolean,
  *   silOpacity: number,
  *   cutoutStatus: import("./calibrationCutoutLoader.js").CutoutLoadStatus
- * }} params
+ * }} p
  */
-function syncCalibrationModeUi(params) {
-  const {
-    dom,
-    draft,
-    trackingMode,
-    currentFraming,
-    resolvedFraming,
-    currentLayerMode,
-    isMirrored,
-    silOpacity,
-    cutoutStatus
-  } = params;
+function syncCalibrationModeUi(p) {
+  const { dom, draft, trackingMode, isMirrored, isSwappedLr, silOpacity, cutoutStatus } = p;
   const isSilhouette = trackingMode === "silhouette";
-  const activeSegments = draft ? countActiveSegments(draft.landmarks) : 0;
-  const isSparse = !isSilhouette && activeSegments < MIN_SKELETON_SEGMENTS;
-  const modeIdx = isSilhouette ? 1 : 0;
+  const isSparse =
+    !isSilhouette && (draft ? countActiveSegments(draft.landmarks) : 0) < MIN_SKELETON_SEGMENTS;
 
-  dom.modeUi.modeTrackEl.style.setProperty("--seg-index", String(modeIdx));
+  dom.modeUi.modeTrackEl.style.setProperty("--seg-index", isSilhouette ? "1" : "0");
   for (const [key] of CALIBRATION_TRACKING_MODES) {
     const btn = dom.modeUi.modeButtons[key];
     if (!btn) continue;
@@ -166,10 +166,21 @@ function syncCalibrationModeUi(params) {
   }
 
   dom.modeUi.sparseCardEl.hidden = !isSparse;
+  dom.modeUi.setUnclumpPill(!isSilhouette && !isSparse && p.unclumpPillVisible);
+
   dom.layerDockEl.hidden = isSilhouette;
   dom.modeUi.silOpacityBarEl.hidden = !isSilhouette;
   dom.undoBtn.hidden = isSilhouette;
+  dom.swapLrBtn.hidden = isSilhouette;
+  dom.dockEl.classList.toggle("calib-dock--4", !isSilhouette);
   dom.dockEl.classList.toggle("calib-dock--2", isSilhouette);
+
+  const canSwapLr = !isSilhouette && Boolean(draft && hasSwappablePairedJoints(draft.landmarks));
+  dom.swapLrBtn.disabled = !canSwapLr;
+  dom.swapLrBtn.setAttribute("aria-disabled", String(!canSwapLr));
+  const swapActive = canSwapLr && isSwappedLr;
+  dom.swapLrBtn.classList.toggle("is-active", swapActive);
+  dom.swapLrBtn.setAttribute("aria-pressed", String(swapActive));
 
   dom.modeUi.silOpacityInput.value = String(silOpacity);
   dom.modeUi.silOpacityFillEl.style.setProperty("--range-pct", `${silOpacity}%`);
@@ -180,23 +191,30 @@ function syncCalibrationModeUi(params) {
   dom.confirmBtn.disabled = isSparse;
   dom.confirmBtn.setAttribute("aria-disabled", String(isSparse));
 
-  const hasResettableChange = isSilhouette
+  const hasResettable = isSilhouette
     ? isMirrored || silOpacity !== DEFAULT_SILHOUETTE_OPACITY
-    : Boolean(draft && (haveLandmarksChanged(draft.landmarks, draft.autoLandmarks) || isMirrored));
-  dom.resetBtn.disabled = !hasResettableChange;
+    : Boolean(
+        draft &&
+        (haveLandmarksChanged(draft.landmarks, draft.autoLandmarks) || isMirrored || isSwappedLr)
+      );
+  dom.resetBtn.disabled = !hasResettable;
 
   dom.subtitleEl.textContent = isSilhouette
     ? "По силуэту"
-    : formatCalibrationHeaderSubtitle(currentFraming, resolvedFraming);
-  dom.framingHintEl.textContent = resolveCalibrationStageHint({
+    : formatCalibrationHeaderSubtitle(p.currentFraming, p.resolvedFraming);
+
+  const hint = resolveCalibrationStageHint({
     trackingMode,
-    currentFraming,
-    resolvedFraming,
-    currentLayerMode,
+    currentFraming: p.currentFraming,
+    resolvedFraming: p.resolvedFraming,
+    currentLayerMode: p.currentLayerMode,
     silOpacity,
     isSparse,
-    autoDetected: draft ? draft.autoDetected !== false : true
+    autoDetected: draft ? draft.autoDetected !== false : true,
+    showSwapHint: p.showSwapHint
   });
+  dom.framingHintTextEl.textContent = hint.text;
+  dom.modeUi.hintPozyEl.hidden = !hint.showPozy;
 }
 
 /**
@@ -212,6 +230,10 @@ function syncCalibrationModeUi(params) {
  *   effectiveFraming: import("../../core/types.js").PoseFraming,
  *   currentLayerMode: import("./calibrationSilhouetteHelper.js").CalibrationLayerMode,
  *   isMirrored: boolean,
+ *   isSwappedLr?: boolean,
+ *   unclumpPillVisible?: boolean,
+ *   unclumpedJointIndices?: readonly number[],
+ *   showSwapHint?: boolean,
  *   silOpacity: number,
  *   activeJointIdx: number,
  *   loadedImg: HTMLImageElement | null,
@@ -256,18 +278,20 @@ export function renderCalibrationFrame(p) {
     resolvedFraming: effectiveFraming,
     currentLayerMode: p.currentLayerMode,
     isMirrored,
+    isSwappedLr: Boolean(p.isSwappedLr),
+    unclumpPillVisible: Boolean(p.unclumpPillVisible),
+    showSwapHint: Boolean(p.showSwapHint),
     silOpacity,
     cutoutStatus: p.cutoutStatus
   });
 
-  const palette = readCalibrationCoatingPalette(p.root);
   const shared = {
     img: p.loadedImg,
     cutoutImg: p.cutoutImg,
     landmarks: draft.landmarks,
     activeJointIdx,
     isMirrored,
-    palette,
+    palette: readCalibrationCoatingPalette(p.root),
     framing: effectiveFraming,
     layerMode: p.currentLayerMode,
     trackingMode,
@@ -277,7 +301,8 @@ export function renderCalibrationFrame(p) {
     renderCalibrationStageCanvas(p.ctx, {
       ...shared,
       width: dom.canvas.width,
-      height: dom.canvas.height
+      height: dom.canvas.height,
+      unclumpedJointIndices: p.unclumpedJointIndices || []
     });
   }
   updateCalibrationLoupeOverlay({
