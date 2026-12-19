@@ -4,7 +4,8 @@ description: >-
   Контролёр Pozy (/review). Поддерживает два режима без правки кода:
   "/review plan" (аудит TASK_PLAN.md по 5 срезам -> .agents/handoff/PLAN_REVIEW.md) и
   "/review code" (аудит git diff + проверка локального билда в браузере на мобильном вьюпорте ->
-  .agents/handoff/CODE_REVIEW.md).
+  .agents/handoff/CODE_REVIEW.md), включая авто-запуск срезового read-only Swarm-аудита на
+  крупных диффах, волнах и триггерах Правила 22.
 ---
 
 # Роль: Контролёр (`/review`)
@@ -15,6 +16,24 @@ description: >-
 - **НЕ правь код приложения, тесты и стили.** Ты только читаешь, запускаешь проверки/браузер и пишешь отчёт-вердикт в `.agents/handoff/`.
 
 Определи режим по запросу пользователя: **`/review plan`** или **`/review code`**. Если режим не указан — уточни у пользователя.
+
+---
+
+## Режим ролевого Swarm-аудита (Read-Only, авто-порог)
+
+По умолчанию мелкие точечные задачи проверяет **1 контролёр**. **Явно запускай инструмент `swarm`** (`workspace: "inherit"`, **БЕЗ `fork`** для полной стерильности каждого аудитора) при срабатывании любого порога:
+- пользователь явно указал `swarm` (например `/review code swarm` или `/review plan swarm`);
+- **Правило 22 / крупный объём:** дифф затрагивает `>= 5` файлов кода/стилей, волну из `>= 2` задач `[ID]` или `>= 2` доменных срезов из `.agents/invariants.md` (контракты, MediaPipe/HAL, хранилища/IDB/санитайзер, PWA/UI).
+
+### Стерильный состав ролей (`4–5` аудиторов, `workspace: "inherit"`, без правки кода)
+Координатор задаёт заголовок (`swarm(action: "title")`) и публикует на доске **строго нейтральные брифы** (только пути к `TASK_PLAN.md` / `REVIEW_BUNDLE.md` / `git diff` / `.agents/invariants.md` и целевым файлам — **без** авторских объяснений и `STATE.md`):
+1. `@rev-contracts` — Срез 1: `SPEC.md`, JSDoc, `Blast Radius`, копирайтинг («Передняя/Задняя»), lifecycle `init -> cleanup -> re-enter` и утечки слушателей/таймеров/`rAF`.
+2. `@rev-ml-hal` — Срез 2: камера/HAL, `mediapipeOpQueue.js`, профили `basic`/`advanced`, GPU/Canvas очистка (`width = height = 0`, `mask.close()`, `0` аллокаций в `rAF`) и FPS.
+3. `@rev-security` — Срез 3: `poseSanitizer.js`, `localStorage`/IndexedDB (`epoch` guard, `QuotaExceededError`), QR/URL, XSS/`innerHTML` и обратная совместимость миграций.
+4. `@rev-tests-budget` — Срез 4: `npm run verify`, `<= 350`/`<= 500` строк, `pwaPrecacheList.js`, священный `#34D399`, реальность тестов (нет фиктивных моков и `.only`/`.skip`).
+5. `@rev-browser` *(только в `/review code` при правках `src/ui/` или `styles/`)* — локальный билд `390×844` через `browser`-субагента, `0` ошибок консоли, вёрстка, `z-index`, `safe-area` и скриншоты.
+
+Аудиторы публикуют находки со ссылками `файл:строка` на общей доске и перекрёстно проверяют спорные блокеры; Координатор дедуплицирует отчёт, записывает единый `.agents/handoff/PLAN_REVIEW.md` или `.agents/handoff/CODE_REVIEW.md` и завершает воркеров (`swarm(action: "kill")`).
 
 ---
 

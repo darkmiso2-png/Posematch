@@ -43,12 +43,12 @@
 
 В проекте настроены роли с обменом артефактами через `.agents/handoff/` (папка в `.gitignore`):
 
-- `/design` — UI/UX-дизайнер → `.agents/handoff/UI_SPEC.md` + `.agents/handoff/ui-preview.html`.
-- `/architect` — Локальный Техлид (`guardrails`-радар, `ROADMAP_V13.md`, `SCOPE_NOTES.md`, `.agents/invariants.md`, топология и изолированный `plan-breaker`) → `.agents/handoff/TASK_PLAN.md` + `.agents/handoff/PLAN_REVIEW.md`.
+- `/design` — UI/UX-дизайнер → `.agents/handoff/UI_SPEC.md` + `.agents/handoff/ui-preview.html` (авто-порог Design Swarm на `>= 2` экранах или концептах с `@ux-critic`).
+- `/architect` — Локальный Техлид (`guardrails`-радар, `ROADMAP_V13.md`, `SCOPE_NOTES.md`, `.agents/invariants.md`, ролевая топология `/swarm` без потолка в 3 воркера + `Plan Swarm` и изолированный `plan-breaker`) → `.agents/handoff/TASK_PLAN.md` + `.agents/handoff/PLAN_REVIEW.md`.
 - `/plan` — лёгкий планировщик точечных правок → `.agents/handoff/TASK_PLAN.md`.
-- `/review plan` — Контролёр плана → `.agents/handoff/PLAN_REVIEW.md` (`APPROVE` / `CHANGES_REQUIRED`).
+- `/review plan` / `/review code` — Контролёр плана и кода → `.agents/handoff/PLAN_REVIEW.md` / `.agents/handoff/CODE_REVIEW.md` (авто-порог стерильного срезового read-only Swarm из 4–5 ролей на Правиле 22 / волнах).
 - `/code` — Разработчик → реализация по плану, `npm run verify`, проверка в браузере, синхронизация документации.
-- `/review code` — Контролёр кода → `.agents/handoff/CODE_REVIEW.md` (`SHIP` / `FIX`).
+- `/visual-qa` — Локальный Visual & DOM QA Уровня 2 → `.agents/handoff/VISUAL_QA_REPORT.md` (авто-порог мультиэкранного стерильного Swarm-суда на `>= 2` экранах / `--screen=all`).
 - `/ship` — Релиз-инженер → входные стоп-гейты, отметка `[DONE]` в `ROADMAP_V13.md`, очистка `SCOPE_NOTES.md`, `merge --no-ff` в `master`, 4 контрольных гейта, `push` и Windows-безопасная уборка worktree.
 
 По завершении крупной задачи выводи краткий блок **HANDOFF**: список изменённых/созданных файлов, результат `npm run verify`, обновления контрактов данных и следующий шаг по `STATE.md`.
