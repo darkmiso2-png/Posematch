@@ -89,13 +89,13 @@ export async function runPosesWaveASteps({ page, baseUrl, snap }) {
   await snap("v13-share-target-receive", "v1.3 Share target receive");
 
   // 3) [0.12] Pre-Crop в режиме «Обрезка» (прямой переход по CTA «Продолжить»)
-  await resetImageObserver(page);
   await markDynamicsStep(page);
   await page.locator("#share-btn-go").click();
   await page.locator("#precrop-screen:not([hidden])").waitFor({ state: "visible", timeout: 5_000 });
   await page.locator("#precrop-photo").waitFor({ state: "visible", timeout: 5_000 });
   await sleep(360);
   await waitUiSettled(page);
+  await resetImageObserver(page);
   await snap("v13-precrop-crop", "v1.3 Pre-Crop crop");
 
   // 4) [0.12] Pre-Crop в режиме «Коллаж» (AI-35, 3 из 4 активных кадра)
@@ -163,9 +163,10 @@ export async function runPosesWaveASteps({ page, baseUrl, snap }) {
  */
 export async function runCalibrationWaveASteps({ page, snap }) {
   const clumpedLandmarks = buildSeedLandmarks();
-  // Сближаем правое запястье (16) и правое бедро (24) ближе 0.045, чтобы сработала живая авто-раздвижка
-  clumpedLandmarks[16] = { x: 0.556, y: 0.546, z: 0, visibility: 1 };
-  clumpedLandmarks[24] = { x: 0.552, y: 0.558, z: 0, visibility: 1 };
+  // Сближаем левое запястье (15) и левое бедро (23) ближе 0.045, чтобы сработала живая авто-раздвижка
+  const hip23 = clumpedLandmarks[23];
+  clumpedLandmarks[15] = { x: hip23.x + 0.008, y: hip23.y - 0.012, z: 0, visibility: 0.99 };
+  clumpedLandmarks[23] = { ...hip23, visibility: 1 };
 
   await page.evaluate(
     async ({ photoUrl, landmarks }) => {

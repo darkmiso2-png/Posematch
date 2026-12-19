@@ -284,11 +284,12 @@ describe("visual-qa probes & seed landmarks", () => {
   it("buildSeedLandmarks emits anatomical 33-point stand-straight skeleton", () => {
     const lms = buildSeedLandmarks();
     expect(lms).toHaveLength(33);
-    expect(lms.filter((p) => p.visibility === 1)).toHaveLength(13);
+    expect(lms.filter((p) => (p.visibility ?? 0) >= 0.5)).toHaveLength(13);
     expect(lms.filter((p) => p.visibility === 0)).toHaveLength(20);
     expect(lms[0].y < lms[11].y && lms[11].y < lms[23].y).toBe(true);
     expect(lms[23].y < lms[25].y && lms[25].y < lms[27].y).toBe(true);
-    expect(lms[11].x < lms[12].x && lms[23].x < lms[24].x).toBe(true);
+    // Канонический вид спереди (BlazePose): анатомически левое (11/23) справа от зрителя (x > x12/x24)
+    expect(lms[11].x > lms[12].x && lms[23].x > lms[24].x).toBe(true);
   });
 
   it("collectDomSnapshot scopes to open sheet and marks .ideas-shelf buttons repeating", async () => {

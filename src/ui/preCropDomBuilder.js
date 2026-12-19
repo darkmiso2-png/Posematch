@@ -278,28 +278,44 @@ export function syncPreCropSplitterDom(dom, v) {
     v.layout === "1x2"
       ? "1fr"
       : `${(v.seamY * 100).toFixed(2)}% ${(100 - v.seamY * 100).toFixed(2)}%`;
-  dom.splitterGrid.replaceChildren();
-  for (const cell of v.cells) {
+  const sig = `${v.layout}|${v.seamX.toFixed(3)}|${v.seamY.toFixed(3)}|${v.photoSrc.length}|${v.photoSrc.slice(-48)}`;
+  const rebuild =
+    dom.splitterGrid.dataset.cellsSig !== sig ||
+    dom.splitterGrid.children.length !== v.cells.length;
+  if (rebuild) {
+    dom.splitterGrid.dataset.cellsSig = sig;
+    dom.splitterGrid.replaceChildren();
+  }
+  v.cells.forEach((cell, i) => {
     const excl = v.excluded.has(cell.num);
-    const btn = mk("button", `precrop-cell${excl ? " is-excluded" : ""}`);
-    btn.dataset.cellNum = String(cell.num);
+    let btn = /** @type {HTMLButtonElement | undefined} */ (
+      rebuild ? undefined : dom.splitterGrid.children[i]
+    );
+    if (!btn) {
+      btn = mk("button", "precrop-cell");
+      btn.dataset.cellNum = String(cell.num);
+      const img = mk("img", "precrop-cell-img");
+      img.src = v.photoSrc;
+      img.alt = `Кадр коллажа ${cell.num}`;
+      img.style.width = `${(100 / cell.w).toFixed(3)}%`;
+      img.style.height = `${(100 / cell.h).toFixed(3)}%`;
+      img.style.left = `${((-cell.x / cell.w) * 100).toFixed(3)}%`;
+      img.style.top = `${((-cell.y / cell.h) * 100).toFixed(3)}%`;
+      const skip = mk("span", "precrop-cell-skip", "Убран");
+      skip.hidden = true;
+      btn.append(img, mk("span", "precrop-cell-num tabnum", String(cell.num)), skip);
+      btn.addEventListener("click", () => v.onToggleCell(cell.num));
+      dom.splitterGrid.appendChild(btn);
+    }
+    btn.classList.toggle("is-excluded", excl);
     btn.setAttribute("aria-pressed", String(!excl));
     btn.setAttribute(
       "aria-label",
       `Кадр ${cell.num}: ${excl ? "убран, нажми чтобы вернуть" : "выбран, нажми чтобы убрать"}`
     );
-    const img = mk("img", "precrop-cell-img");
-    img.src = v.photoSrc;
-    img.alt = `Кадр коллажа ${cell.num}`;
-    img.style.width = `${(100 / cell.w).toFixed(3)}%`;
-    img.style.height = `${(100 / cell.h).toFixed(3)}%`;
-    img.style.left = `${((-cell.x / cell.w) * 100).toFixed(3)}%`;
-    img.style.top = `${((-cell.y / cell.h) * 100).toFixed(3)}%`;
-    btn.append(img, mk("span", "precrop-cell-num tabnum", String(cell.num)));
-    if (excl) btn.appendChild(mk("span", "precrop-cell-skip", "Убран"));
-    btn.addEventListener("click", () => v.onToggleCell(cell.num));
-    dom.splitterGrid.appendChild(btn);
-  }
+    const skipEl = /** @type {HTMLElement | null} */ (btn.querySelector(".precrop-cell-skip"));
+    if (skipEl) skipEl.hidden = !excl;
+  });
   dom.inlineErr.hidden = !v.errMsg;
   if (v.errMsg) dom.inlineErr.textContent = v.errMsg;
   dom.hintEl.className = active === 0 ? "precrop-hint is-warn" : "precrop-hint";

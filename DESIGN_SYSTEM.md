@@ -119,6 +119,7 @@
 | `40` | `.tab-wrap` (плавающий концентрический таб-бар) | `styles/tabBar.css` |
 | `45` | `.cam-screen-flash` (экранная вспышка передней камеры) | `styles/cameraGuides.css` |
 | `48` | `.app-toast` (системный тост, не рисуется поверх шторок) | `styles/controls.css` |
+| `54` | `.precrop-screen` (полноэкранный darkroom Pre-Crop / сплиттер коллажей `AI-35`) | `styles/preCrop.css` |
 | `60` | `.sheet-bg` (нижние шторки `BottomSheet`, верхний модальный слой) | `styles/sheet.css` |
 | `62` | `.deep-mist-overlay` (Deep Evening Ambient Mist Loader) | `styles/mistLoader.css` |
 
@@ -213,3 +214,8 @@
 - **2-вкладочный сегмент `.calib-mode-track.seg-track.seg-track--2.glass.opal`:** в вертикальном flex-контейнере обязательно переопределяет `flex: 0 0 auto; width: 100%; height: 38px;` (`.seg-item` `28px`, 0 `#34D399`).
 - **Zero-CLS док `.calib-mode-controls` (`height: 88px`):** в `Скелет` содержит `.calib-layer-dock` (`38px`) + `.calib-dock` (`42px`), в `Силуэт` — `.calib-sil-opacity-bar` (`38px`, ползунок «Видимость 62%») + `.calib-dock.calib-dock--2` (`42px`, `Отразить | Сброс`), давая `0px` сдвига высоты `.calib-stage`.
 - **Живые пилюли Pozy (`.calib-status-chip`, `bottom: 36px`, `z-index: 11`):** без верхнего бейджа над фото; `.calib-canvas-slot.is-no-framing-bar` сокращает `padding-top` до `12px`, обёртка `.pozy-squircle--chip` (`22×22px`, `border-radius: 7.5px`) оборачивает `createSquircleMascot({ size: "mini", interactive: false, active: false })`, карточка спасения `< 2` сегментов `.calib-sparse-card` (`bottom: 36px`, `z-index: 11`) плавает над `--vig-bottom`, а загрузка вырезки использует штатный Deep Mist Loader (`styles/mistLoader.css`) без CSS-шиммеров.
+
+### Компонент 6: Волна A — Pre-Crop (`[0.12]`), Import/Share (`[0.15]`) и Калибровка `[AI-45]`
+- **Pre-Crop / AI-35 Collage Splitter (`styles/preCrop.css`, `z-index: 54`):** полноэкранный darkroom-этап с рамкой `0..100%`, 4 опаловыми L-уголками (`44×44px`), сеткой третей, панелью `Свободно | 3:4 | 4:3 | 1:1`, сетками коллажа `2×2 | 1×2 | 2×1 | 3` (снятие кадра до `opacity: 0.35` без сдвига и пересоздания `<img>`) и 1 Pearl CTA.
+- **Шторки импорта и Web Share Target (`styles/importSheets.css`):** карточки ошибок `.upload-alert-card--danger` / `--warn` (`Мало места для новых поз` + `Открыть «Мои»`), чистое 4:3 превью `shareTarget` (`1..4` фото без сырых имён/МБ), 0 `#34D399`.
+- **Калибровка `[AI-45]` (`styles/calibrationUnclump.css`):** 4-кнопочный тулбар `.calib-dock--4` (`Отменить | Л ↔ П | Отразить | Сброс`) с выровненным disabled-контрастом (`--calib-tool-disabled`), цветовая кодировка сторон `--coat-c1`/`--coat-c2` + плечевые бейджи `Л`/`П`, тихая встроенная пилюля `.calib-unclump-pill` (`.pozy-squircle--chip`, `bottom: 34px`, 0 `.app-toast`) и фиксированная строка подсказки `.calib-framing-hint` (`height: 34px`, `.pozy-squircle--inline`).
