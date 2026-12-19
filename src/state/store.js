@@ -3,7 +3,7 @@ import {
   normalizeOverlayTransform
 } from "../core/overlayTransformLogic.js";
 import { findPoseById } from "../core/poseCatalogLogic.js";
-import { parseImportedPosesJson } from "../core/poseTransferLogic.js";
+import { parseImportedPosesJsonWithReason } from "../core/poseTransferLogic.js";
 import { mergeSettingsPatch } from "../core/settingsLogic.js";
 import {
   saveCalibrationsList,
@@ -14,7 +14,12 @@ import { createCalibrationActions } from "./calibrationActions.js";
 import { createMyPacksActions } from "./myPacksActions.js";
 import { createPoseCatalogActions } from "./poseCatalogActions.js";
 import { createShotActions } from "./shotActions.js";
-import { cloneReference, createInitialState, mergeImportedPoses } from "./storeHelpers.js";
+import {
+  cloneReference,
+  createInitialState,
+  enrichPoseWithAutoTags,
+  mergeImportedPoses
+} from "./storeHelpers.js";
 
 /** @type {Set<(state: import("../core/types.js").AppState) => void>} */
 const listeners = new Set();
@@ -117,13 +122,13 @@ export function updateSettings(patch) {
 /**
  * Импорт коллекции поз из JSON ("Pozy" / "PoseMatch") с сохранением пользовательских поз.
  * @param {string} rawJson
- * @returns {{ ok: true, importedCount: number } | { ok: false, error: string }}
+ * @returns {import("../core/shareTargetLogic.js").ImportPosesJsonResult}
  */
 export function importPosesCollection(rawJson) {
   const catalog = [...state.presets, ...state.savedCalibrations];
-  const parsed = parseImportedPosesJson(rawJson, catalog);
-  if (!parsed) {
-    return { ok: false, error: "Не удалось прочитать коллекцию." };
+  const parsed = parseImportedPosesJsonWithReason(rawJson, catalog);
+  if (!parsed.ok) {
+    return { ok: false, error: parsed.error };
   }
   const { nextPresets, nextSaved } = mergeImportedPoses(
     state.presets,
@@ -132,12 +137,59 @@ export function importPosesCollection(rawJson) {
   );
   if (nextSaved.length > 0) {
     const res = saveCalibrationsList(nextSaved);
-    if (!res.ok) return { ok: false, error: res.error };
+    if (!res.ok) {
+      return { ok: false, error: res.error, quotaExceeded: res.quotaExceeded };
+    }
   }
   state.presets = nextPresets;
   state.savedCalibrations = nextSaved;
   notify();
   return { ok: true, importedCount: parsed.importedCount };
+}
+
+/**
+ * Атомарно сохраняет пачку (`2..4`) поз из коллажа / Web Share Target в «Мои» (`0` частичных записей при `quotaExceeded`).
+ * @param {readonly import("../core/types.js").PoseReference[]} poses
+ * @returns {
+ *   | { ok: true, savedCount: number, poses: import("../core/types.js").PoseReference[] }
+ *   | { ok: false, error: string, quotaExceeded?: boolean }
+ * }
+ */
+export function saveImportedPoseBatch(poses) {
+  if (!Array.isArray(poses) || poses.length === 0) {
+    return { ok: false, error: "Нет поз для сохранения." };
+  }
+  /** @type {import("../core/types.js").PoseReference[]} */
+  const prepared = [];
+  for (const raw of poses) {
+    const cloned = cloneReference(raw);
+    if (!cloned) continue;
+    const enriched = enrichPoseWithAutoTags(cloned, { overrideUploadDefault: true });
+    prepared.push({
+      ...enriched,
+      source: "custom",
+      category: "saved",
+      isCustom: true
+    });
+  }
+  if (prepared.length === 0) {
+    return { ok: false, error: "Нет поз для сохранения." };
+  }
+  const incomingIds = new Set(prepared.map((p) => p.id));
+  const nextSaved = [
+    ...prepared,
+    ...state.savedCalibrations.filter((item) => !incomingIds.has(item.id))
+  ];
+  const res = saveCalibrationsList(nextSaved);
+  if (!res.ok) {
+    return { ok: false, error: res.error, quotaExceeded: res.quotaExceeded };
+  }
+  state.savedCalibrations = nextSaved;
+  state.hubFilter = "mine";
+  state.hubFavOnly = false;
+  state.currentScreen = "hub";
+  notify();
+  return { ok: true, savedCount: prepared.length, poses: prepared };
 }
 
 /**

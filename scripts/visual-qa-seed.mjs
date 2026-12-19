@@ -1,36 +1,17 @@
 import { buildCutoutCacheKey } from "../src/core/cutoutMaskLogic.js";
-
-/** @type {Record<number, [number, number]>} */
-const SEED_ACTIVE_JOINTS = {
-  0: [0.51, 0.258],
-  11: [0.422, 0.342],
-  12: [0.596, 0.342],
-  13: [0.398, 0.458],
-  14: [0.635, 0.454],
-  15: [0.382, 0.578],
-  16: [0.558, 0.48],
-  23: [0.466, 0.558],
-  24: [0.552, 0.558],
-  25: [0.422, 0.728],
-  26: [0.546, 0.728],
-  27: [0.364, 0.892],
-  28: [0.526, 0.888]
-};
+import { EDITABLE_JOINTS } from "../src/core/constants.js";
+import { decodeStockPhotoLandmarks, getStockPhotoAspect } from "../src/core/stockPhotoCatalog.js";
 
 export const QA_CUSTOM_POSE_ID = "qa-custom-pose-1";
 export const QA_CUSTOM_POSE_PHOTO = "./assets/images/pose-stand-straight.webp";
 
 /**
- * Builds the 33-point BlazePose stand-straight skeleton for localStorage custom-pose seeding.
- * @returns {Array<{ x: number, y: number, z: number, visibility: number }>}
+ * Builds the canonical Heavy-calibrated 33-point stand-straight skeleton (`11/23` viewer-right `Л`,
+ * `12/24` viewer-left `П`) for localStorage custom-pose seeding.
+ * @returns {import("../src/core/types.js").JointPoint[]}
  */
 export function buildSeedLandmarks() {
-  return Array.from({ length: 33 }, (_, i) => {
-    const pt = SEED_ACTIVE_JOINTS[i];
-    return pt
-      ? { x: pt[0], y: pt[1], z: 0, visibility: 1 }
-      : { x: 0.5, y: 0.5, z: 0, visibility: 0 };
-  });
+  return decodeStockPhotoLandmarks(QA_CUSTOM_POSE_PHOTO, "full");
 }
 
 /**
@@ -53,7 +34,7 @@ export function buildScreenStorageSeed(screen) {
     isCustom: true,
     imageDataUrl: "",
     photoUrl: QA_CUSTOM_POSE_PHOTO,
-    aspect: 0.75,
+    aspect: getStockPhotoAspect(QA_CUSTOM_POSE_PHOTO),
     landmarks: lms,
     autoLandmarks: lms,
     autoDetected: true,
@@ -85,6 +66,9 @@ export function buildScreenStorageSeed(screen) {
  */
 export async function seedCalibrationCutoutInPage(page) {
   const key = buildCutoutCacheKey(QA_CUSTOM_POSE_ID, QA_CUSTOM_POSE_PHOTO);
+  const lms = buildSeedLandmarks();
+  /** @type {Record<number, [number, number]>} */
+  const seedJoints = Object.fromEntries(EDITABLE_JOINTS.map((i) => [i, [lms[i].x, lms[i].y]]));
   await page.evaluate(
     async ({ recordKey, poseId, joints }) => {
       const w = 360;
@@ -108,10 +92,12 @@ export async function seedCalibrationCutoutInPage(page) {
           x: joints[idx][0] * w,
           y: joints[idx][1] * h
         });
-        const shL = pt(11);
-        const shR = pt(12);
-        const hipL = pt(23);
-        const hipR = pt(24);
+        const sh11 = pt(11);
+        const sh12 = pt(12);
+        const hip23 = pt(23);
+        const hip24 = pt(24);
+        const [shL, shR] = sh11.x <= sh12.x ? [sh11, sh12] : [sh12, sh11];
+        const [hipL, hipR] = hip23.x <= hip24.x ? [hip23, hip24] : [hip24, hip23];
         const head = pt(0);
         const shSpan = Math.hypot(shR.x - shL.x, shR.y - shL.y);
         const u = Math.max(8, shSpan * 0.24);
@@ -142,9 +128,23 @@ export async function seedCalibrationCutoutInPage(page) {
         mctx.beginPath();
         mctx.moveTo(outL.x, outL.y);
         mctx.quadraticCurveTo(shMid.x, shMid.y - u * 0.65, outR.x, outR.y);
-        mctx.bezierCurveTo(outR.x + u * 0.12, waistR.y - u * 0.4, waistR.x, waistR.y, flareR.x, flareR.y);
+        mctx.bezierCurveTo(
+          outR.x + u * 0.12,
+          waistR.y - u * 0.4,
+          waistR.x,
+          waistR.y,
+          flareR.x,
+          flareR.y
+        );
         mctx.quadraticCurveTo((hipL.x + hipR.x) * 0.5, hipL.y + u * 1.35, flareL.x, flareL.y);
-        mctx.bezierCurveTo(waistL.x, waistL.y, outL.x - u * 0.12, waistL.y - u * 0.4, outL.x, outL.y);
+        mctx.bezierCurveTo(
+          waistL.x,
+          waistL.y,
+          outL.x - u * 0.12,
+          waistL.y - u * 0.4,
+          outL.x,
+          outL.y
+        );
         mctx.closePath();
         mctx.fill();
 
@@ -247,6 +247,6 @@ export async function seedCalibrationCutoutInPage(page) {
         outCanvas.width = outCanvas.height = 0;
       }
     },
-    { recordKey: key, poseId: QA_CUSTOM_POSE_ID, joints: SEED_ACTIVE_JOINTS }
+    { recordKey: key, poseId: QA_CUSTOM_POSE_ID, joints: seedJoints }
   );
 }

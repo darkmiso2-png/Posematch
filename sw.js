@@ -1,11 +1,20 @@
+import { validatePhotoUploadEntry } from "./src/core/preCropLogic.js";
 import {
   ACTIVE_CACHE_NAMES,
   PRECACHE_URLS,
+  SHARE_TARGET_CACHE_NAME,
   SHELL_CACHE_NAME,
   classifyFetchRequest,
   getObsoleteCacheNames,
-  isCacheableResponse
+  isCacheableResponse,
+  isShareTargetPostRequest
 } from "./src/core/pwaLogic.js";
+import {
+  SHARE_FILE_CACHE_PREFIX,
+  SHARE_META_CACHE_PATH,
+  SHARE_TARGET_MAX_FILES,
+  buildShareTargetRedirectPath
+} from "./src/core/shareTargetLogic.js";
 
 /**
  * Безопасно сохраняет ответ в кэш без проброса ошибок квоты.
@@ -91,6 +100,107 @@ async function handleCacheFirst(request, cacheName) {
   return networkResponse;
 }
 
+/**
+ * Формирует `303` редирект в корень PWA с параметрами Web Share Target.
+ * @param {import("./src/core/shareTargetLogic.js").ShareTargetErrorCode | null} [errorCode]
+ * @returns {Response}
+ */
+function buildShareRedirect(errorCode = null) {
+  const scope = self.registration?.scope || new URL("./", self.location.href).href;
+  const targetUrl = new URL(buildShareTargetRedirectPath(errorCode), scope).href;
+  return Response.redirect(targetUrl, 303);
+}
+
+/**
+ * Перехват `POST ./?share-target=1`: валидация MIME (без SVG) и `<= 20 МБ`,
+ * очистка старого батча, запись `1..4` фото в `posematch-share-target-v1` и 303 редирект.
+ * @param {Request} request
+ * @returns {Promise<Response>}
+ */
+async function handleShareTargetPost(request) {
+  const scope = self.registration?.scope || new URL("./", self.location.href).href;
+  /** @type {Blob[]} */
+  const rawFiles = [];
+  try {
+    const formData = await request.formData();
+    const named = formData.getAll("photos");
+    for (const entry of named) {
+      if (entry && typeof entry === "object" && typeof entry.arrayBuffer === "function") {
+        rawFiles.push(entry);
+      }
+    }
+    if (rawFiles.length === 0) {
+      for (const entry of formData.values()) {
+        if (entry && typeof entry === "object" && typeof entry.arrayBuffer === "function") {
+          rawFiles.push(entry);
+        }
+      }
+    }
+  } catch (err) {
+    console.warn("SW share_target formData parse failed:", err);
+    return buildShareRedirect("empty");
+  }
+
+  if (rawFiles.length === 0) {
+    return buildShareRedirect("empty");
+  }
+
+  /** @type {Array<{ file: Blob, mime: string }>} */
+  const accepted = [];
+  /** @type {import("./src/core/shareTargetLogic.js").ShareTargetErrorCode | null} */
+  let firstErr = null;
+  for (const file of rawFiles) {
+    if (accepted.length >= SHARE_TARGET_MAX_FILES) break;
+    const check = validatePhotoUploadEntry(file);
+    if (check.ok) {
+      accepted.push({ file, mime: check.mime });
+    } else if (!firstErr) {
+      firstErr = check.reason;
+    }
+  }
+
+  if (accepted.length === 0) {
+    return buildShareRedirect(firstErr || "empty");
+  }
+
+  try {
+    await caches.delete(SHARE_TARGET_CACHE_NAME);
+    const cache = await caches.open(SHARE_TARGET_CACHE_NAME);
+    /** @type {Array<{ url: string, type: string }>} */
+    const metaItems = [];
+    for (let i = 0; i < accepted.length; i += 1) {
+      const { file, mime } = accepted[i];
+      const itemUrl = new URL(`.${SHARE_FILE_CACHE_PREFIX}${i}`, scope).href;
+      const resp = new Response(file, {
+        status: 200,
+        headers: { "Content-Type": mime }
+      });
+      await cache.put(itemUrl, resp);
+      metaItems.push({ url: itemUrl, type: mime });
+    }
+    const metaUrl = new URL(`.${SHARE_META_CACHE_PATH}`, scope).href;
+    await cache.put(
+      metaUrl,
+      new Response(
+        JSON.stringify({ count: metaItems.length, createdAt: Date.now(), items: metaItems }),
+        {
+          status: 200,
+          headers: { "Content-Type": "application/json" }
+        }
+      )
+    );
+    return buildShareRedirect(null);
+  } catch (err) {
+    console.warn("SW share_target cache write failed:", err);
+    try {
+      await caches.delete(SHARE_TARGET_CACHE_NAME);
+    } catch {
+      // игнорируем ошибку очистки при переполнении квоты
+    }
+    return buildShareRedirect("quota");
+  }
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {
@@ -112,6 +222,16 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("fetch", (event) => {
+  if (
+    isShareTargetPostRequest({
+      method: event.request.method,
+      url: event.request.url,
+      appOrigin: self.location.origin
+    })
+  ) {
+    event.respondWith(handleShareTargetPost(event.request));
+    return;
+  }
   const { strategy, cacheName } = classifyFetchRequest({
     method: event.request.method,
     url: event.request.url,

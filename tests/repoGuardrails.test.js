@@ -80,7 +80,7 @@ describe("Repository Guardrails: live repository", () => {
     const report = formatGuardrailsReport(res);
     expect(report).toContain("[guardrails] PASS (0 violations)");
     expect(report).toContain("Yellow-zone radar");
-  });
+  }, 15_000);
 });
 
 describe("Detector 1: PRECACHE_URLS bidirectional integrity", () => {

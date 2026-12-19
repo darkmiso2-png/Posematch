@@ -14,17 +14,19 @@ import {
  * @property {HTMLElement} container
  * @property {() => import("../core/types.js").UiLang} getUiLang
  * @property {(lang: import("../core/types.js").UiLang) => void} onSelectUiLang
- * @property {(rawJson: string) => boolean} onImportPosesJson
+ * @property {(rawJson: string) => boolean | import("../core/shareTargetLogic.js").ImportPosesJsonResult} onImportPosesJson
+ * @property {() => void} [onOpenMyPoses]
  * @property {() => void} [onBeforeOpen]
  */
 
 /**
  * Единый расширяемый контроллер нижних шторок (BottomSheet).
- * Поддерживает встроенные шторки (privacy, uiLang, importPoses) и регистрацию новых (0.3 / 0.6b).
+ * Поддерживает встроенные шторки (privacy, uiLang, importPoses) и регистрацию новых (0.3 / 0.6b / 0.15).
  * @param {BottomSheetOptions} options
  */
 export function createBottomSheetController(options) {
-  const { container, getUiLang, onSelectUiLang, onImportPosesJson, onBeforeOpen } = options;
+  const { container, getUiLang, onSelectUiLang, onImportPosesJson, onOpenMyPoses, onBeforeOpen } =
+    options;
 
   /** @type {Map<string, SheetViewRenderer>} */
   const registry = new Map([
@@ -36,6 +38,27 @@ export function createBottomSheetController(options) {
   let openState = false;
   /** @type {string | null} */
   let activeKind = null;
+  /** @type {Array<() => void>} */
+  let activeCleanups = [];
+
+  /** Реентрантно-безопасный запуск всех зарегистрированных cleanup-обработчиков текущей шторки. */
+  function runActiveCleanups() {
+    if (activeCleanups.length === 0) return;
+    const pending = activeCleanups;
+    activeCleanups = [];
+    for (const fn of pending) {
+      try {
+        fn();
+      } catch {
+        // изолируем сбой отдельного cleanup
+      }
+    }
+  }
+
+  /** @param {() => void} fn */
+  function registerCleanup(fn) {
+    if (typeof fn === "function") activeCleanups.push(fn);
+  }
 
   /** @returns {HTMLSpanElement} */
   function createSheetHandle() {
@@ -60,6 +83,7 @@ export function createBottomSheetController(options) {
    * @param {boolean} [explicit]
    */
   function close(explicit = false) {
+    runActiveCleanups();
     if (!openState) return;
     if (explicit) {
       AudioFX.softDismiss();
@@ -82,6 +106,7 @@ export function createBottomSheetController(options) {
     const renderer = registry.get(kind);
     if (!renderer) return false;
 
+    runActiveCleanups();
     onBeforeOpen?.();
     panel.scrollTop = 0;
     panel.replaceChildren(createSheetHandle());
@@ -94,10 +119,13 @@ export function createBottomSheetController(options) {
       },
       uiLang: getUiLang(),
       onSelectUiLang,
-      onImportPosesJson
+      onImportPosesJson,
+      ...(onOpenMyPoses ? { onOpenMyPoses } : {}),
+      registerCleanup
     });
 
     if (closedInRender) {
+      runActiveCleanups();
       openState = false;
       activeKind = null;
       container.classList.remove("is-open");
@@ -149,6 +177,7 @@ export function createBottomSheetController(options) {
       return activeKind;
     },
     destroy() {
+      runActiveCleanups();
       container.removeEventListener("click", handleBackdropClick);
       document.removeEventListener("keydown", handleKeyDown);
     }

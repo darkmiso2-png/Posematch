@@ -18,9 +18,10 @@ description: >-
 1. **Чистый `master`:** в `C:\Antigravity` нет незакоммиченных изменений в отслеживаемых файлах (`git -C C:\Antigravity status -sb`).
 2. **Зелёные проверки в worktree:** пройдены `npm run verify` и `npm run test:e2e` с кодом выхода `0`.
 3. **Visual QA (при правках UI/CSS):** если `git diff master...HEAD --name-only` затрагивает `src/ui/` или `styles/`, проверь наличие `.agents/handoff/VISUAL_QA_REPORT.md` с итоговым вердиктом `SHIP` (`P0 = 0`, `P1 = 0`).
-4. **Стерильное код-ревью (Правило 22):** если сработали триггеры Правила 22 (контракты, хранилища/IDB, камера/HAL, MediaPipe, безопасность/санитайзер или крупный дифф), проверь наличие пройденного ревью по `.agents/handoff/REVIEW_BUNDLE.md` (`.agents/handoff/CODE_REVIEW.md` = `SHIP`).
-5. **Отметка `[DONE]` в `ROADMAP_V13.md`, очистка `SCOPE_NOTES.md` и `DOCS SYNC`:** закрытый `[ID]` помечен `[DONE]` у заголовка задачи в `ROADMAP_V13.md`, его закрытые пункты удалены из `SCOPE_NOTES.md`, а `STATE.md` и `ARCHITECTURE.md` (при новых токенах — `DESIGN_SYSTEM.md`) синхронизированы в лимите `<= 350` строк.
-6. **Чистота staging:** проверь `git status -sb` и `git diff --cached --stat` — строго целевые файлы ветки, **0** файлов из `.agents/handoff/`, `test-results/`, `.env*` и `node_modules`.
+4. **Гейт стоковых поз (`npm run qa:presets`):** если `git diff master...HEAD --name-only` затрагивает `assets/images/pose-*.webp`, `src/core/presetData.js`, `src/core/stockPhotoCatalog.js` или `src/core/ideaPacksCatalog*.js`, обязательно проверь зелёный прогон `npm run qa:presets` (`exit 0`, актуальный `.agents/handoff/qa-media/presets/presets-contact-sheet.png`).
+5. **Стерильное код-ревью (Правило 22):** если сработали триггеры Правила 22 (контракты, хранилища/IDB, камера/HAL, MediaPipe, безопасность/санитайзер или крупный дифф), проверь наличие пройденного ревью по `.agents/handoff/REVIEW_BUNDLE.md` (`.agents/handoff/CODE_REVIEW.md` = `SHIP`).
+6. **Отметка `[DONE]` в `ROADMAP_V13.md`, очистка `SCOPE_NOTES.md` и `DOCS SYNC`:** закрытый `[ID]` помечен `[DONE]` у заголовка задачи в `ROADMAP_V13.md`, его закрытые пункты удалены из `SCOPE_NOTES.md`, а `STATE.md` и `ARCHITECTURE.md` (при новых токенах — `DESIGN_SYSTEM.md`) синхронизированы в лимите `<= 350` строк.
+7. **Чистота staging:** проверь `git status -sb` и `git diff --cached --stat` — строго целевые файлы ветки, **0** файлов из `.agents/handoff/`, `test-results/`, `.env*` и `node_modules`.
 
 ## 2. Коммит, мерж в `master` и 4 контрольных гейта
 

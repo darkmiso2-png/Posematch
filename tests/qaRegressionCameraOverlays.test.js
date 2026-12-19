@@ -100,7 +100,7 @@ describe("BUG-18: Skeleton & Outline strictly match Photo object-contain rect", 
       box.appendChild(canvas);
       const ov = createCameraPhotoOverlay(box, canvas);
       const presets = buildInitialPresets();
-      expect(presets[0].aspect).toBeCloseTo(896 / 1200, 3);
+      expect(presets[0].aspect).toBeCloseTo(538 / 720, 3);
       ov.sync({
         ref: presets[0],
         overlayStyle: "photo",
