@@ -7,15 +7,15 @@ import {
   selectBestSweepCandidate
 } from "../core/orientationSweepLogic.js";
 
+export const ALPHA_RESCUE_BG = "#9E9E9E";
+const ALPHA_RESCUE_GRAY = 158;
+const ALPHA_OPAQUE_THR = 250;
 const MAX_PREPROCESS_DIM = 1024;
 const BORDER_PROBE_MAX_DIM = 160;
 const EARLY_ACCEPT_MIN_VISIBILITY = 0.65;
 const EARLY_ACCEPT_MIN_JOINTS = 7;
 
-/**
- * Безопасно освобождает буфер временного canvas для предотвращения утечек памяти.
- * @param {HTMLCanvasElement | null | undefined} canvas
- */
+/** @param {HTMLCanvasElement | null | undefined} canvas */
 export function releaseCanvas(canvas) {
   if (!canvas) return;
   try {
@@ -24,11 +24,7 @@ export function releaseCanvas(canvas) {
   } catch {}
 }
 
-/**
- * Вычисляет масштабированные размеры изображения и исходное соотношение сторон.
- * @param {HTMLImageElement | HTMLCanvasElement} img
- * @returns {{ imgW: number, imgH: number, aspect: number }}
- */
+/** @param {HTMLImageElement | HTMLCanvasElement} img */
 function resolveImageMetrics(img) {
   const htmlImg = /** @type {HTMLImageElement} */ (img);
   const srcW = htmlImg.naturalWidth || img.width || 480;
@@ -42,87 +38,131 @@ function resolveImageMetrics(img) {
 }
 
 /**
- * Детектирует и обрезает однотонные чёрные поля (letterbox/pillarbox) перед подачей в MediaPipe.
- * При отсутствии рамок возвращает исходный элемент без создания кроп-холста и без лишних расходов.
+ * Выделяет временный canvas (с опциональной заливкой #9E9E9E) и освобождает его при ошибке drawFn.
+ * @param {number} w @param {number} h @param {boolean} willRead @param {boolean} fillBg
+ * @param {(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement) => boolean | void} drawFn
+ * @returns {HTMLCanvasElement | null}
+ */
+function buildCanvasSafe(w, h, willRead, fillBg, drawFn) {
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = willRead
+    ? canvas.getContext("2d", { willReadFrequently: true }) || canvas.getContext("2d")
+    : canvas.getContext("2d");
+  if (!ctx) {
+    releaseCanvas(canvas);
+    return null;
+  }
+  try {
+    if (fillBg) {
+      ctx.fillStyle = ALPHA_RESCUE_BG;
+      ctx.fillRect(0, 0, w, h);
+    }
+    if (drawFn(ctx, canvas) === false) {
+      releaseCanvas(canvas);
+      return null;
+    }
+    return canvas;
+  } catch {
+    releaseCanvas(canvas);
+    return null;
+  }
+}
+
+/** @param {Uint8ClampedArray | Uint8Array | number[]} rgba */
+function compositeProbeIfTransparent(rgba) {
+  let transparent = false;
+  for (let i = 3; i < rgba.length; i += 4) {
+    if (rgba[i] < ALPHA_OPAQUE_THR) {
+      transparent = true;
+      break;
+    }
+  }
+  if (!transparent) return false;
+  for (let i = 0; i + 3 < rgba.length; i += 4) {
+    const a = rgba[i + 3];
+    if (a >= 255) continue;
+    const inv = 255 - a;
+    for (let c = 0; c < 3; c += 1)
+      rgba[i + c] = Math.round((rgba[i + c] * a + ALPHA_RESCUE_GRAY * inv) / 255);
+    rgba[i + 3] = 255;
+  }
+  return true;
+}
+
+/**
+ * Подготавливает фото: однократная проба <= 160px проверяет прозрачность (AI-44 -> #9E9E9E)
+ * и чёрные поля (AI-35). Непрозрачные кадры без рамок проходят без лишнего canvas.
  * @param {HTMLImageElement | HTMLCanvasElement} img
  * @param {import("../core/engineTypes.js").BorderCropOptions} [options]
- * @returns {{
- *   source: HTMLImageElement | HTMLCanvasElement,
- *   aspect: number,
- *   crop: import("../core/engineTypes.js").BorderCropRect | null,
- *   cleanup: () => void
- * }}
+ * @returns {{ source: HTMLImageElement | HTMLCanvasElement, aspect: number, crop: import("../core/engineTypes.js").BorderCropRect | null, cleanup: () => void }}
  */
 export function prepareBorderCroppedSource(img, options = {}) {
   const htmlImg = /** @type {HTMLImageElement} */ (img);
   const srcW = htmlImg?.naturalWidth || img?.width || 0;
   const srcH = htmlImg?.naturalHeight || img?.height || 0;
-  const baseAspect = srcW > 0 && srcH > 0 ? srcW / srcH : 0.75;
-  const passthrough = { source: img, aspect: baseAspect, crop: null, cleanup: () => {} };
+  const passthrough = {
+    source: img,
+    aspect: srcW > 0 && srcH > 0 ? srcW / srcH : 0.75,
+    crop: null,
+    cleanup: () => {}
+  };
   if (typeof document === "undefined" || !img || srcW < 4 || srcH < 4) return passthrough;
 
   const probeScale = Math.min(1, BORDER_PROBE_MAX_DIM / Math.max(srcW, srcH));
   const probeW = Math.max(4, Math.round(srcW * probeScale));
   const probeH = Math.max(4, Math.round(srcH * probeScale));
-  const probeCanvas = document.createElement("canvas");
-  probeCanvas.width = probeW;
-  probeCanvas.height = probeH;
-  /** @type {import("../core/engineTypes.js").BorderCropRect | null} */
-  let detected = null;
-  try {
-    const pCtx =
-      probeCanvas.getContext("2d", { willReadFrequently: true }) || probeCanvas.getContext("2d");
-    if (!pCtx) return passthrough;
+  /** @type {{ detected: import("../core/engineTypes.js").BorderCropRect | null, hasTransparency: boolean }} */
+  const probeRes = { detected: null, hasTransparency: false };
+  const probeCanvas = buildCanvasSafe(probeW, probeH, true, false, (pCtx) => {
     pCtx.drawImage(img, 0, 0, probeW, probeH);
     const imageData = pCtx.getImageData(0, 0, probeW, probeH);
-    detected = detectBlackBorderCrop(imageData.data, probeW, probeH, options);
-  } catch {
-    return passthrough;
-  } finally {
-    releaseCanvas(probeCanvas);
-  }
+    probeRes.hasTransparency = compositeProbeIfTransparent(imageData.data);
+    probeRes.detected = detectBlackBorderCrop(imageData.data, probeW, probeH, options);
+  });
+  releaseCanvas(probeCanvas);
+  if (!probeCanvas) return passthrough;
 
-  if (!detected?.hasBorders) return passthrough;
-
-  const sx = Math.max(0, Math.min(srcW - 1, Math.round(detected.normX * srcW)));
-  const sy = Math.max(0, Math.min(srcH - 1, Math.round(detected.normY * srcH)));
-  const sw = Math.max(1, Math.min(srcW - sx, Math.round(detected.normW * srcW)));
-  const sh = Math.max(1, Math.min(srcH - sy, Math.round(detected.normH * srcH)));
-  /** @type {import("../core/engineTypes.js").BorderCropRect} */
-  const crop = {
-    hasBorders: true,
-    sx,
-    sy,
-    sw,
-    sh,
-    normX: sx / srcW,
-    normY: sy / srcH,
-    normW: sw / srcW,
-    normH: sh / srcH
-  };
-
+  const det = probeRes.detected;
+  const hasBorders = Boolean(det?.hasBorders);
+  if (!probeRes.hasTransparency && !hasBorders) return passthrough;
+  const sx = hasBorders && det ? Math.max(0, Math.min(srcW - 1, Math.round(det.normX * srcW))) : 0;
+  const sy = hasBorders && det ? Math.max(0, Math.min(srcH - 1, Math.round(det.normY * srcH))) : 0;
+  const sw =
+    hasBorders && det ? Math.max(1, Math.min(srcW - sx, Math.round(det.normW * srcW))) : srcW;
+  const sh =
+    hasBorders && det ? Math.max(1, Math.min(srcH - sy, Math.round(det.normH * srcH))) : srcH;
+  const crop = hasBorders
+    ? {
+        hasBorders: true,
+        sx,
+        sy,
+        sw,
+        sh,
+        normX: sx / srcW,
+        normY: sy / srcH,
+        normW: sw / srcW,
+        normH: sh / srcH
+      }
+    : null;
   const outScale = Math.min(1, MAX_PREPROCESS_DIM / Math.max(sw, sh));
   const outW = Math.max(1, Math.round(sw * outScale));
   const outH = Math.max(1, Math.round(sh * outScale));
-  const cropCanvas = document.createElement("canvas");
-  cropCanvas.width = outW;
-  cropCanvas.height = outH;
-  const cCtx = cropCanvas.getContext("2d");
-  if (!cCtx) {
-    releaseCanvas(cropCanvas);
-    return passthrough;
-  }
-  cCtx.drawImage(img, sx, sy, sw, sh, 0, 0, outW, outH);
+  const outCanvas = buildCanvasSafe(outW, outH, false, true, (ctx) => {
+    ctx.drawImage(img, sx, sy, sw, sh, 0, 0, outW, outH);
+  });
+  if (!outCanvas) return passthrough;
   return {
-    source: cropCanvas,
+    source: outCanvas,
     aspect: sw / Math.max(1, sh),
     crop,
-    cleanup: () => releaseCanvas(cropCanvas)
+    cleanup: () => releaseCanvas(outCanvas)
   };
 }
 
 /**
- * Рисует копию изображения на сером фоне с отступами 15% и мягким фильтром.
+ * Рисует копию изображения на нейтрально-сером фоне #9E9E9E с отступами 15% и мягким фильтром.
  * @param {HTMLImageElement | HTMLCanvasElement} img
  * @param {number} [padRatio]
  * @returns {{ canvas: HTMLCanvasElement, layout: import("../core/poseMath.js").PaddedCanvasLayout } | null}
@@ -134,27 +174,19 @@ export function buildPreprocessedPaddedCanvas(img, padRatio = IMAGE_PREPROCESS_P
   const padY = Math.round(imgH * padRatio);
   const canvasW = imgW + padX * 2;
   const canvasH = imgH + padY * 2;
-
-  const canvas = document.createElement("canvas");
-  canvas.width = canvasW;
-  canvas.height = canvasH;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) {
-    releaseCanvas(canvas);
-    return null;
-  }
-
-  ctx.fillStyle = "#808080";
-  ctx.fillRect(0, 0, canvasW, canvasH);
-  ctx.save();
-  ctx.filter = "contrast(1.18) brightness(1.15) blur(1px)";
-  ctx.drawImage(img, padX, padY, imgW, imgH);
-  ctx.restore();
-  return { canvas, layout: { imgX: padX, imgY: padY, imgW, imgH, canvasW, canvasH } };
+  const canvas = buildCanvasSafe(canvasW, canvasH, false, true, (ctx) => {
+    ctx.save();
+    ctx.filter = "contrast(1.18) brightness(1.15) blur(1px)";
+    ctx.drawImage(img, padX, padY, imgW, imgH);
+    ctx.restore();
+  });
+  return canvas
+    ? { canvas, layout: { imgX: padX, imgY: padY, imgW, imgH, canvasW, canvasH } }
+    : null;
 }
 
 /**
- * Строит повёрнутый на 0/90/180/270° холст с опциональным Shadow Boost.
+ * Строит повёрнутый на 0/90/180/270° холст на фоне #9E9E9E с опциональным Shadow Boost.
  * @param {HTMLImageElement | HTMLCanvasElement} img
  * @param {import("../core/engineTypes.js").SweepAngleDeg} angleDeg
  * @param {{ shadowBoost?: boolean, shadowBoostOptions?: import("../core/engineTypes.js").ShadowBoostOptions }} [options]
@@ -163,48 +195,54 @@ export function buildPreprocessedPaddedCanvas(img, padRatio = IMAGE_PREPROCESS_P
 export function buildRotatedPreprocessedCanvas(img, angleDeg, options = {}) {
   if (typeof document === "undefined" || !img) return null;
   const { imgW, imgH } = resolveImageMetrics(img);
-  const swapAxes = angleDeg === 90 || angleDeg === 270;
-  const canvasW = swapAxes ? imgH : imgW;
-  const canvasH = swapAxes ? imgW : imgH;
-
-  const canvas = document.createElement("canvas");
-  canvas.width = canvasW;
-  canvas.height = canvasH;
-  const ctx = canvas.getContext("2d", { willReadFrequently: true }) || canvas.getContext("2d");
-  if (!ctx) {
-    releaseCanvas(canvas);
-    return null;
-  }
-
-  ctx.save();
-  if (angleDeg === 90) {
-    ctx.translate(canvasW, 0);
-    ctx.rotate(Math.PI / 2);
-  } else if (angleDeg === 180) {
-    ctx.translate(canvasW, canvasH);
-    ctx.rotate(Math.PI);
-  } else if (angleDeg === 270) {
-    ctx.translate(0, canvasH);
-    ctx.rotate(-Math.PI / 2);
-  }
-  ctx.drawImage(img, 0, 0, imgW, imgH);
-  ctx.restore();
-
-  if (options.shadowBoost) {
-    try {
-      const imageData = ctx.getImageData(0, 0, canvasW, canvasH);
-      applyShadowBoostToRgba(imageData.data, options.shadowBoostOptions);
-      ctx.putImageData(imageData, 0, 0);
-    } catch {
-      // Tainted canvas или неполный 2D-контекст в моках: продолжаем с базовым поворотом
+  const swap = angleDeg === 90 || angleDeg === 270;
+  const [canvasW, canvasH] = swap ? [imgH, imgW] : [imgW, imgH];
+  return buildCanvasSafe(canvasW, canvasH, true, true, (ctx) => {
+    ctx.save();
+    if (angleDeg === 90) {
+      ctx.translate(canvasW, 0);
+      ctx.rotate(Math.PI / 2);
+    } else if (angleDeg === 180) {
+      ctx.translate(canvasW, canvasH);
+      ctx.rotate(Math.PI);
+    } else if (angleDeg === 270) {
+      ctx.translate(0, canvasH);
+      ctx.rotate(-Math.PI / 2);
     }
-  }
-  return canvas;
+    ctx.drawImage(img, 0, 0, imgW, imgH);
+    ctx.restore();
+    if (options.shadowBoost) {
+      try {
+        const imageData = ctx.getImageData(0, 0, canvasW, canvasH);
+        applyShadowBoostToRgba(imageData.data, options.shadowBoostOptions);
+        ctx.putImageData(imageData, 0, 0);
+      } catch {
+        // Tainted canvas или неполный 2D-контекст в моках: продолжаем с базовым поворотом
+      }
+    }
+  });
+}
+
+/**
+ * Строит зеркально отражённый по горизонтали холст на фоне #9E9E9E для Flip TTA (AI-43).
+ * @param {HTMLImageElement | HTMLCanvasElement} img
+ * @returns {HTMLCanvasElement | null}
+ */
+export function buildHorizontallyFlippedCanvas(img) {
+  if (typeof document === "undefined" || !img) return null;
+  const { imgW, imgH } = resolveImageMetrics(img);
+  return buildCanvasSafe(imgW, imgH, false, true, (ctx) => {
+    if (typeof ctx.scale !== "function") return false;
+    ctx.save();
+    ctx.translate(imgW, 0);
+    ctx.scale(-1, 1);
+    ctx.drawImage(img, 0, 0, imgW, imgH);
+    ctx.restore();
+  });
 }
 
 /**
  * Ленивый fallback-конвейер AI-33: Shadow Boost (0°) -> Orientation Sweep (90°/270°/180°) -> Sweep + Shadow Boost.
- * Гарантированно освобождает все временные canvas и возвращает координаты в исходную систему [0..1].
  * @param {HTMLImageElement | HTMLCanvasElement} img
  * @param {(canvas: HTMLCanvasElement) => { landmarks?: import("../core/types.js").JointPoint[][], worldLandmarks?: import("../core/types.js").JointPoint[][] } | null | undefined} detectOnCanvas
  * @param {import("../core/engineTypes.js").SweepCandidateInput | null} [baseCandidate]
@@ -214,26 +252,21 @@ export function runOrientationSweepFallback(img, detectOnCanvas, baseCandidate =
   if (!img || typeof detectOnCanvas !== "function") return null;
   const { aspect } = resolveImageMetrics(img);
   /** @type {(import("../core/engineTypes.js").SweepCandidateInput | import("../core/engineTypes.js").ScoredSweepCandidate)[]} */
-  const candidates = [];
-  if (baseCandidate) candidates.push(baseCandidate);
+  const candidates = baseCandidate ? [baseCandidate] : [];
 
-  /**
-   * @param {import("../core/engineTypes.js").SweepAngleDeg} angleDeg
-   * @param {boolean} shadowBoost
-   * @returns {import("../core/engineTypes.js").ScoredSweepCandidate | null}
-   */
+  /** @param {import("../core/engineTypes.js").SweepAngleDeg} angleDeg @param {boolean} shadowBoost */
   const tryAttempt = (angleDeg, shadowBoost) => {
     const canvas = buildRotatedPreprocessedCanvas(img, angleDeg, { shadowBoost });
     if (!canvas) return null;
     try {
       const res = detectOnCanvas(canvas);
-      const rawLandmarks = res?.landmarks?.[0];
-      if (!Array.isArray(rawLandmarks) || rawLandmarks.length === 0) return null;
+      const landmarks = res?.landmarks?.[0];
+      if (!Array.isArray(landmarks) || landmarks.length === 0) return null;
       const scored = scoreSweepCandidate(
         {
           angleDeg,
           shadowBoosted: shadowBoost,
-          landmarks: rawLandmarks,
+          landmarks,
           worldLandmarks: res?.worldLandmarks?.[0] || null
         },
         aspect
@@ -247,18 +280,15 @@ export function runOrientationSweepFallback(img, detectOnCanvas, baseCandidate =
 
   const boostedZero = tryAttempt(0, true);
   if (
-    boostedZero &&
-    boostedZero.anatomyValid &&
+    boostedZero?.anatomyValid &&
     boostedZero.meanVisibility >= EARLY_ACCEPT_MIN_VISIBILITY &&
     boostedZero.activeJoints >= EARLY_ACCEPT_MIN_JOINTS
   ) {
     return boostedZero;
   }
-
   for (const angle of SWEEP_FALLBACK_ANGLES) tryAttempt(angle, false);
   const validUnboosted = selectBestSweepCandidate(candidates, aspect);
   if (validUnboosted?.anatomyValid) return validUnboosted;
-
   for (const angle of SWEEP_FALLBACK_ANGLES) tryAttempt(angle, true);
   return selectBestSweepCandidate(candidates, aspect);
 }
