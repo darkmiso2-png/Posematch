@@ -13,6 +13,10 @@ export const CALIBRATION_TRACKING_MODES = [
  * @property {Record<import("../../core/types.js").TrackingMode, HTMLButtonElement>} modeButtons
  * @property {HTMLElement} statusChipEl
  * @property {(visible: boolean, expression?: "idle" | "puzzled", text?: string) => void} setStatusChip
+ * @property {HTMLElement} unclumpPillEl
+ * @property {HTMLButtonElement} unclumpCloseBtn
+ * @property {(visible: boolean) => void} setUnclumpPill
+ * @property {HTMLElement} hintPozyEl
  * @property {HTMLElement} sparseCardEl
  * @property {HTMLButtonElement} sparseSwitchBtn
  * @property {HTMLElement} controlsEl
@@ -24,8 +28,61 @@ export const CALIBRATION_TRACKING_MODES = [
  */
 
 /**
+ * Создаёт встроенную тихую пилюлю авто-раздвижки `.calib-unclump-pill` (0 `.app-toast`).
+ * @returns {{
+ *   unclumpPillEl: HTMLElement,
+ *   unclumpCloseBtn: HTMLButtonElement,
+ *   setUnclumpPill: (visible: boolean) => void,
+ *   destroyMascot: () => void
+ * }}
+ */
+function createUnclumpPillDom() {
+  const unclumpPillEl = document.createElement("div");
+  unclumpPillEl.id = "calib-unclump-pill";
+  unclumpPillEl.className = "calib-unclump-pill";
+  unclumpPillEl.setAttribute("role", "status");
+  unclumpPillEl.setAttribute("aria-live", "polite");
+  unclumpPillEl.hidden = true;
+
+  const mascotWrap = document.createElement("span");
+  mascotWrap.className = "pozy-squircle--chip";
+  mascotWrap.setAttribute("aria-hidden", "true");
+  const unclumpMascot = createSquircleMascot({
+    size: "mini",
+    interactive: false,
+    active: false,
+    fixedExpression: "happy"
+  });
+  mascotWrap.appendChild(unclumpMascot.el);
+
+  const textEl = document.createElement("span");
+  textEl.className = "calib-unclump-text";
+  textEl.textContent = "Развёл близкие точки";
+
+  const unclumpCloseBtn = document.createElement("button");
+  unclumpCloseBtn.id = "calib-unclump-close";
+  unclumpCloseBtn.type = "button";
+  unclumpCloseBtn.className = "calib-unclump-close";
+  unclumpCloseBtn.setAttribute("aria-label", "Скрыть уведомление");
+  unclumpCloseBtn.textContent = "×";
+
+  unclumpPillEl.append(mascotWrap, textEl, unclumpCloseBtn);
+
+  return {
+    unclumpPillEl,
+    unclumpCloseBtn,
+    setUnclumpPill: (visible) => {
+      unclumpPillEl.hidden = !visible;
+    },
+    destroyMascot: () => {
+      unclumpMascot.destroy();
+    }
+  };
+}
+
+/**
  * Создаёт DOM-элементы переключения режимов трекинга (`Скелет | Силуэт`),
- * статус-чипа с мини-сквирклом Pozy, карточки спасения `< 2` сегментов и Zero-CLS бара видимости.
+ * статус-чипа и пилюли раздвижки с мини-сквирклом Pozy, карточки `< 2` сегментов и бара видимости.
  * @param {HTMLElement} layerDockEl
  * @param {HTMLElement} dockEl
  * @returns {CalibrationModeDomRefs}
@@ -103,6 +160,21 @@ export function createCalibrationModeDom(layerDockEl, dockEl) {
     }
   }
 
+  const unclumpDom = createUnclumpPillDom();
+
+  const hintPozyEl = document.createElement("span");
+  hintPozyEl.id = "calib-hint-pozy";
+  hintPozyEl.className = "pozy-squircle--inline";
+  hintPozyEl.setAttribute("aria-hidden", "true");
+  hintPozyEl.hidden = true;
+  const hintMascot = createSquircleMascot({
+    size: "mini",
+    interactive: false,
+    active: false,
+    fixedExpression: "idle"
+  });
+  hintPozyEl.appendChild(hintMascot.el);
+
   const sparseCardEl = document.createElement("div");
   sparseCardEl.id = "calib-sparse-card";
   sparseCardEl.className = "calib-sparse-card clear-glass";
@@ -166,6 +238,10 @@ export function createCalibrationModeDom(layerDockEl, dockEl) {
       ),
     statusChipEl,
     setStatusChip,
+    unclumpPillEl: unclumpDom.unclumpPillEl,
+    unclumpCloseBtn: unclumpDom.unclumpCloseBtn,
+    setUnclumpPill: unclumpDom.setUnclumpPill,
+    hintPozyEl,
     sparseCardEl,
     sparseSwitchBtn,
     controlsEl,
@@ -175,6 +251,8 @@ export function createCalibrationModeDom(layerDockEl, dockEl) {
     silOpacityValEl,
     destroy: () => {
       mascot.destroy();
+      unclumpDom.destroyMascot();
+      hintMascot.destroy();
     }
   };
 }
