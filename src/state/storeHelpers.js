@@ -7,6 +7,7 @@ import {
 } from "../core/poseAutoTagger.js";
 import { applyFavoriteOverrides, resolvePoseFraming } from "../core/poseCatalogLogic.js";
 import { cloneLandmarks } from "../core/poseMath.js";
+import { isSilhouetteTrackingMode, resolvePoseTrackingMode } from "../core/trackingModeLogic.js";
 import { buildInitialPresets } from "../ui/presetRenderer.js";
 import { loadMyPacks } from "../services/myPacksService.js";
 import {
@@ -100,6 +101,7 @@ export function buildCommittedCalibration(confirmedRef, cleanName, saveToLibrary
     framingLabel: FRAMING_LABELS[framing] || confirmedRef.framingLabel || FRAMING_LABELS.full,
     favorite: Boolean(confirmedRef.favorite),
     isCustom: saveToLibrary ? true : Boolean(confirmedRef.isCustom),
+    trackingMode: resolvePoseTrackingMode(confirmedRef),
     landmarks: cloneLandmarks(confirmedRef.landmarks),
     autoLandmarks: cloneLandmarks(confirmedRef.autoLandmarks),
     ...(confirmedRef.worldLandmarks
@@ -156,6 +158,11 @@ export function mergeImportedPoses(presets, savedCalibrations, importedPoses) {
  * @returns {import("../core/types.js").PoseReference}
  */
 export function enrichPoseWithAutoTags(pose, options = {}) {
+  if (isSilhouetteTrackingMode(pose)) {
+    const framing = pose.framing || "full";
+    const framingLabel = pose.framingLabel || FRAMING_LABELS[framing] || FRAMING_LABELS.full;
+    return { ...pose, trackingMode: "silhouette", framing, framingLabel };
+  }
   const auto = autoTagPose(pose.landmarks, {
     aspect: pose.aspect,
     worldLandmarks: pose.worldLandmarks

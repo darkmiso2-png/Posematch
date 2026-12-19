@@ -78,6 +78,9 @@
 .seg-item:disabled {
   cursor: not-allowed;
 }
+.seg-item:disabled:not(.is-active) {
+  color: var(--calib-tool-disabled);
+}
 .switch {
   position: relative;
   width: 46px;

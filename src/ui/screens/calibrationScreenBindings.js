@@ -6,24 +6,27 @@ import {
   mirrorCalibrationLandmarks,
   moveJoint,
   resetCalibrationLandmarks,
-  setJointVisibility,
-  validateCalibrationSkeleton
+  setJointVisibility
 } from "../../core/calibrationLogic.js";
 import {
   CALIBRATION_FRAMING_SELECTOR_OPTIONS,
   createCalibrationSnapshot
 } from "../../core/calibrationLoupeLogic.js";
 import { FRAMING_LABELS } from "../../core/constants.js";
+import {
+  DEFAULT_SILHOUETTE_OPACITY,
+  validateCalibrationForMode
+} from "../../core/trackingModeLogic.js";
 import { AudioFX } from "../../services/audioFx.js";
 import { Haptics } from "../../services/hapticsService.js";
 import {
   cancelCalibrationDraft,
   commitCalibrationDraft,
-  getState,
-  renameSavedCalibration,
   updateSettings
 } from "../../state/store.js";
 import { CALIBRATION_LAYER_MODES } from "./calibrationDomBuilder.js";
+import { CALIBRATION_TRACKING_MODES } from "./calibrationModeDom.js";
+import { createCalibrationNameSync } from "./calibrationNameSync.js";
 import {
   bakeMirroredImageDataUrl,
   bindCalibrationCanvasGestures
@@ -40,6 +43,11 @@ import {
  * @property {() => import("../../core/types.js").PoseFraming} getEffectiveFraming
  * @property {() => import("./calibrationSilhouetteHelper.js").CalibrationLayerMode} getLayerMode
  * @property {(next: import("./calibrationSilhouetteHelper.js").CalibrationLayerMode) => void} setLayerMode
+ * @property {() => import("../../core/types.js").TrackingMode} getTrackingMode
+ * @property {(next: import("../../core/types.js").TrackingMode) => void} setTrackingMode
+ * @property {() => number} getSilOpacity
+ * @property {(next: number) => void} setSilOpacity
+ * @property {() => void} ensureCutoutLoaded
  * @property {() => HTMLImageElement | null} getLoadedImg
  * @property {() => boolean} hasHistory
  * @property {(draft: import("../../core/types.js").PoseReference) => void} pushHistory
@@ -58,7 +66,7 @@ import {
  */
 
 /**
- * Подключает жесты холста, слои, тулбар, кадрирование, QR и сохранение на экране Калибровки.
+ * Подключает жесты холста, режимы `Скелет | Силуэт`, слои, тулбар, кадрирование, QR и сохранение.
  * @param {CalibrationBindingsContext} ctx
  * @returns {{
  *   reset: (draft?: import("../../core/types.js").PoseReference | null) => void,
@@ -70,51 +78,16 @@ export function bindCalibrationScreenEvents(ctx) {
   const { dom } = ctx;
   /** @type {import("../../core/calibrationLoupeLogic.js").CalibrationHistoryEntry | null} */
   let pendingDragSnapshot = null;
-  let lastValidName = "Моя поза";
-  /** @type {ReturnType<typeof setTimeout> | null} */
-  let nameSaveTimer = null;
-  let pendingSaveDraftId = "";
-  let pendingSaveName = "";
-
-  function clearNameSaveTimer() {
-    if (nameSaveTimer !== null) clearTimeout(nameSaveTimer);
-    nameSaveTimer = null;
-    pendingSaveDraftId = pendingSaveName = "";
-  }
-
-  /** @param {string} id @param {string} name */
-  function persistSavedName(id, name) {
-    const saved = id && name ? getState().savedCalibrations.find((c) => c.id === id) : null;
-    if (saved && saved.name !== name) renameSavedCalibration(id, name);
-  }
-
-  function flushPendingNameTimer() {
-    if (nameSaveTimer === null) return;
-    const [id, name] = [pendingSaveDraftId, pendingSaveName];
-    clearNameSaveTimer();
-    persistSavedName(id, name);
-  }
-
-  /** @param {import("../../core/types.js").PoseReference | null | undefined} draft */
-  function initNameState(draft) {
-    flushPendingNameTimer();
-    lastValidName = draft?.name?.trim() || "Моя поза";
-  }
-
-  /** @param {boolean} [restoreEmptyInput] */
-  function flushNameSync(restoreEmptyInput = true) {
-    const draft = ctx.getDraft();
-    if (!draft) return flushPendingNameTimer();
-    clearNameSaveTimer();
-    const trimmed = dom.nameInput.value.trim();
-    const nextName = trimmed || lastValidName || draft.name?.trim() || "Моя поза";
-    lastValidName = draft.name = dom.titleEl.textContent = nextName;
-    if (!trimmed && restoreEmptyInput) dom.nameInput.value = nextName;
-    persistSavedName(draft.id, nextName);
-  }
+  let lastDetentBucket = Math.round(DEFAULT_SILHOUETTE_OPACITY / 5);
+  const { initNameState, flushNameSync } = createCalibrationNameSync({
+    nameInput: dom.nameInput,
+    titleEl: dom.titleEl,
+    getDraft: ctx.getDraft
+  });
 
   const gestures = bindCalibrationCanvasGestures(dom.canvas, {
     getLandmarks: () => ctx.getDraft()?.landmarks || null,
+    isDisabled: () => ctx.getTrackingMode() === "silhouette",
     onDragStart: () => {
       const draft = ctx.getDraft();
       pendingDragSnapshot = draft
@@ -148,9 +121,51 @@ export function bindCalibrationScreenEvents(ctx) {
     onRedraw: ctx.draw
   });
 
+  /** @param {import("../../core/types.js").TrackingMode} nextMode */
+  function switchTrackingMode(nextMode) {
+    if (ctx.getTrackingMode() === nextMode) return;
+    ctx.setTrackingMode(nextMode);
+    if (nextMode === "silhouette") {
+      pendingDragSnapshot = null;
+      gestures.reset();
+      ctx.hideLoupe();
+    }
+    ctx.ensureCutoutLoaded();
+    ctx.clearNotice();
+    AudioFX.tabClick(1.04);
+    Haptics.tick();
+    ctx.updateFramingUi();
+    ctx.draw();
+  }
+
+  for (const [modeKey] of CALIBRATION_TRACKING_MODES) {
+    dom.modeUi.modeButtons[modeKey]?.addEventListener("click", () => {
+      switchTrackingMode(modeKey);
+    });
+  }
+
+  dom.modeUi.sparseSwitchBtn.addEventListener("click", () => {
+    switchTrackingMode("silhouette");
+  });
+
+  dom.modeUi.silOpacityInput.addEventListener("input", () => {
+    const prev = ctx.getSilOpacity();
+    const raw = Number(dom.modeUi.silOpacityInput.value);
+    const next = Number.isFinite(raw) ? Math.max(0, Math.min(100, Math.round(raw))) : prev;
+    ctx.setSilOpacity(next);
+    const bucket = Math.round(next / 5);
+    if (bucket !== lastDetentBucket) {
+      const dir = next >= prev ? 1 : -1;
+      lastDetentBucket = bucket;
+      AudioFX.playDetent(next / 100, dir);
+      Haptics.tick();
+    }
+    ctx.draw();
+  });
+
   for (const opt of CALIBRATION_FRAMING_SELECTOR_OPTIONS) {
     dom.framingButtons[opt.key]?.addEventListener("click", () => {
-      if (ctx.getCurrentFraming() === opt.key) return;
+      if (ctx.getTrackingMode() === "silhouette" || ctx.getCurrentFraming() === opt.key) return;
       ctx.setCurrentFraming(opt.key);
       const effectiveFraming = ctx.getEffectiveFraming();
       const draft = ctx.getDraft();
@@ -169,45 +184,16 @@ export function bindCalibrationScreenEvents(ctx) {
     dom.layerButtons[layerKey]?.addEventListener("click", () => {
       if (ctx.getLayerMode() === layerKey) return;
       ctx.setLayerMode(layerKey);
-      AudioFX.tabClick();
+      ctx.ensureCutoutLoaded();
+      AudioFX.tabClick(1.04);
       Haptics.tick();
       ctx.updateLayerUi();
       ctx.draw();
     });
   }
 
-  dom.nameInput.addEventListener("input", () => {
-    const draft = ctx.getDraft();
-    if (!draft) return;
-    const trimmed = dom.nameInput.value.trim();
-    clearNameSaveTimer();
-    if (!trimmed) {
-      draft.name = dom.titleEl.textContent = lastValidName || draft.name?.trim() || "Моя поза";
-      return;
-    }
-    lastValidName = draft.name = dom.titleEl.textContent = trimmed;
-    if (getState().savedCalibrations.some((c) => c.id === draft.id)) {
-      pendingSaveDraftId = draft.id;
-      pendingSaveName = trimmed;
-      nameSaveTimer = setTimeout(() => {
-        clearNameSaveTimer();
-        const latest = ctx.getDraft();
-        if (latest && latest.id === draft.id && latest.name.trim()) {
-          renameSavedCalibration(latest.id, latest.name);
-        }
-      }, 250);
-    }
-  });
-
-  dom.nameInput.addEventListener("blur", () => flushNameSync(true));
-  dom.nameInput.addEventListener("keydown", (e) => {
-    if (e.key !== "Enter") return;
-    e.preventDefault();
-    flushNameSync(true);
-    dom.nameInput.blur?.();
-  });
-
   dom.qrBtn.addEventListener("click", () => {
+    if (dom.qrBtn.disabled || ctx.getTrackingMode() === "silhouette") return;
     const draft = ctx.getDraft();
     if (!draft?.id) return;
     flushNameSync(true);
@@ -219,7 +205,7 @@ export function bindCalibrationScreenEvents(ctx) {
   dom.hiddenChipsEl.addEventListener("click", (e) => {
     const chip = /** @type {HTMLElement | null} */ (e.target)?.closest("[data-joint-index]");
     const draft = ctx.getDraft();
-    if (!chip || !draft) return;
+    if (!chip || !draft || ctx.getTrackingMode() === "silhouette") return;
     const snap = createCalibrationSnapshot(draft.landmarks, ctx.getIsMirrored());
     const idx = Number(/** @type {HTMLElement} */ (chip).dataset.jointIndex);
     if (setJointVisibility(draft.landmarks, idx, true)) {
@@ -233,7 +219,7 @@ export function bindCalibrationScreenEvents(ctx) {
 
   dom.restoreAllBtn.addEventListener("click", () => {
     const draft = ctx.getDraft();
-    if (!draft) return;
+    if (!draft || ctx.getTrackingMode() === "silhouette") return;
     const indices = getRestorableJointIndicesForFraming(draft.landmarks, ctx.getEffectiveFraming());
     if (indices.length === 0) return;
     ctx.pushHistory(draft);
@@ -244,21 +230,28 @@ export function bindCalibrationScreenEvents(ctx) {
     ctx.draw();
   });
 
+  const finishSoftDismiss = () => {
+    ctx.clearNotice();
+    AudioFX.softDismiss();
+    Haptics.tick();
+    ctx.draw();
+  };
+
   dom.undoBtn.addEventListener("click", () => {
     const draft = ctx.getDraft();
-    if (!draft || !ctx.hasHistory()) return;
+    if (!draft || !ctx.hasHistory() || ctx.getTrackingMode() === "silhouette") return;
     const entry = ctx.popHistory();
     if (entry) {
       draft.landmarks = entry.landmarks;
       ctx.setIsMirrored(entry.isMirrored);
     }
-    ctx.finishToolEdit(0.95);
+    finishSoftDismiss();
   });
 
   dom.mirrorBtn.addEventListener("click", () => {
     const draft = ctx.getDraft();
     if (!draft) return;
-    ctx.pushHistory(draft);
+    if (ctx.getTrackingMode() !== "silhouette") ctx.pushHistory(draft);
     ctx.setIsMirrored(!ctx.getIsMirrored());
     draft.landmarks = mirrorCalibrationLandmarks(draft.landmarks);
     ctx.finishToolEdit(1);
@@ -267,13 +260,20 @@ export function bindCalibrationScreenEvents(ctx) {
   dom.resetBtn.addEventListener("click", () => {
     const draft = ctx.getDraft();
     if (!draft) return;
-    if (!haveLandmarksChanged(draft.landmarks, draft.autoLandmarks) && !ctx.getIsMirrored()) {
+    if (ctx.getTrackingMode() === "silhouette") {
+      if (!ctx.getIsMirrored() && ctx.getSilOpacity() === DEFAULT_SILHOUETTE_OPACITY) return;
+      if (ctx.getIsMirrored()) draft.landmarks = mirrorCalibrationLandmarks(draft.landmarks);
+      ctx.setIsMirrored(false);
+      ctx.setSilOpacity(DEFAULT_SILHOUETTE_OPACITY);
+      lastDetentBucket = Math.round(DEFAULT_SILHOUETTE_OPACITY / 5);
+      finishSoftDismiss();
       return;
     }
+    if (!haveLandmarksChanged(draft.landmarks, draft.autoLandmarks) && !ctx.getIsMirrored()) return;
     ctx.pushHistory(draft);
     draft.landmarks = resetCalibrationLandmarks(draft.autoLandmarks);
     ctx.setIsMirrored(false);
-    ctx.finishToolEdit(0.9);
+    finishSoftDismiss();
   });
 
   dom.backBtn.addEventListener("click", () => {
@@ -289,7 +289,8 @@ export function bindCalibrationScreenEvents(ctx) {
     const draft = ctx.getDraft();
     if (!draft) return;
     flushNameSync(true);
-    const skelCheck = validateCalibrationSkeleton(draft.landmarks);
+    const trackingMode = ctx.getTrackingMode();
+    const skelCheck = validateCalibrationForMode(draft.landmarks, trackingMode);
     if (!skelCheck.ok) {
       ctx.showNotice(skelCheck.error, "error");
       return;
@@ -297,15 +298,19 @@ export function bindCalibrationScreenEvents(ctx) {
     const mirrored = ctx.getIsMirrored();
     const framing = ctx.getEffectiveFraming();
     const loadedImg = ctx.getLoadedImg();
+    const bakedUrl =
+      mirrored && loadedImg
+        ? bakeMirroredImageDataUrl(loadedImg, dom.canvas.width, dom.canvas.height)
+        : null;
+    const isDataUrl = Boolean(bakedUrl && bakedUrl.startsWith("data:image/"));
     const payload = {
       ...draft,
       name: draft.name,
+      trackingMode,
       framing,
       framingLabel: FRAMING_LABELS[framing],
-      imageDataUrl:
-        mirrored && loadedImg
-          ? bakeMirroredImageDataUrl(loadedImg, dom.canvas.width, dom.canvas.height)
-          : draft.imageDataUrl,
+      imageDataUrl: bakedUrl || draft.imageDataUrl,
+      ...(isDataUrl && bakedUrl ? { photoUrl: bakedUrl } : {}),
       autoLandmarks: mirrored
         ? mirrorCalibrationLandmarks(draft.autoLandmarks)
         : draft.autoLandmarks
@@ -316,7 +321,11 @@ export function bindCalibrationScreenEvents(ctx) {
       if (res.error.toLowerCase().includes("название")) dom.nameInput.focus();
       return;
     }
-    updateSettings({ overlayStyle: ctx.getLayerMode() });
+    if (trackingMode === "silhouette") {
+      updateSettings({ overlayStyle: "ghost", overlayOpacity: ctx.getSilOpacity() });
+    } else {
+      updateSettings({ overlayStyle: ctx.getLayerMode() });
+    }
     pendingDragSnapshot = null;
     gestures.reset();
     ctx.hideLoupe();
@@ -327,6 +336,7 @@ export function bindCalibrationScreenEvents(ctx) {
   return {
     reset: (nextDraft = null) => {
       pendingDragSnapshot = null;
+      lastDetentBucket = Math.round(ctx.getSilOpacity() / 5);
       initNameState(nextDraft || ctx.getDraft());
       gestures.reset();
     },

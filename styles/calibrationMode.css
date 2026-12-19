@@ -1,0 +1,204 @@
+/* Screen 2: Calibration Tracking Mode (v1.3 [0.13] — Skeleton | Silhouette, Zero-CLS 88px) */
+.calib-mode-track.seg-track.seg-track--2 {
+  flex: 0 0 auto;
+  width: 100%;
+  height: 38px;
+  box-sizing: border-box;
+  background: var(--glass-bg);
+  border: var(--glass-border);
+  box-shadow: var(--glass-shadow);
+}
+.calib-mode-track .seg-item {
+  height: 28px;
+  font-size: 12.5px;
+}
+
+.calib-canvas-slot {
+  transition:
+    transform 250ms var(--spring),
+    padding-top 220ms var(--spring);
+}
+.calib-canvas-slot.is-no-framing-bar {
+  padding-top: 12px;
+}
+
+.calib-framing-bar {
+  transition: opacity 180ms ease;
+}
+.calib-framing-bar.is-hidden-mode {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.calib-status-chip {
+  position: absolute;
+  left: 50%;
+  bottom: 36px;
+  transform: translateX(-50%);
+  z-index: 11;
+  max-width: calc(100% - 24px);
+  height: 32px;
+  padding: 0 11px 0 6px;
+  border-radius: var(--r-full);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: rgba(14, 17, 24, 0.88);
+  border: 1px solid var(--coat-rim-1);
+  box-shadow:
+    0 6px 18px rgba(0, 0, 0, 0.44),
+    0 0 14px var(--coat-glow-soft);
+  color: var(--ink);
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.calib-status-chip[hidden] {
+  display: none;
+}
+.calib-status-chip-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pozy-squircle--chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+}
+.pozy-squircle--chip > .pozy-squircle--mini {
+  width: 22px;
+  height: 22px;
+  border-radius: 7.5px;
+}
+.pozy-squircle--chip > .pozy-squircle--mini .pozy-squircle-svg {
+  width: 100%;
+  height: 100%;
+}
+
+.calib-sparse-card {
+  position: absolute;
+  left: 50%;
+  bottom: 36px;
+  transform: translateX(-50%);
+  z-index: 11;
+  max-width: calc(100% - 24px);
+  min-height: 34px;
+  padding: 4px 5px 4px 12px;
+  border-radius: var(--r-full);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(14, 17, 24, 0.88);
+  border: 1px solid rgba(245, 158, 11, 0.36);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.44);
+  color: var(--ink);
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.calib-sparse-card[hidden] {
+  display: none;
+}
+.calib-sparse-btn {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: var(--r-full);
+  border: 1px solid var(--coat-rim-1);
+  background: color-mix(in srgb, var(--coat-c1) 18%, rgba(255, 255, 255, 0.08));
+  color: var(--ink);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.18s var(--spring);
+}
+.calib-sparse-btn:active {
+  transform: scale(0.96);
+}
+
+.calib-stage.is-silhouette-mode #calib-canvas {
+  cursor: default;
+}
+
+.calib-mode-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex-shrink: 0;
+  height: 88px;
+  box-sizing: border-box;
+}
+.calib-layer-dock[hidden],
+.calib-sil-opacity-bar[hidden],
+.calib-tool-btn[hidden] {
+  display: none;
+}
+
+.calib-sil-opacity-bar {
+  box-sizing: border-box;
+  height: 38px;
+  padding: 0 14px;
+  border-radius: var(--r-seg-out);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+.calib-sil-opacity-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-2);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.calib-sil-range-wrap {
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+}
+.calib-sil-opacity-val {
+  min-width: 34px;
+  text-align: right;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--pearl);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.calib-dock.calib-dock--2 {
+  grid-template-columns: repeat(2, 1fr);
+}
+.calib-dock .calib-tool-btn:disabled {
+  opacity: 1;
+  color: var(--calib-tool-disabled);
+  cursor: not-allowed;
+}
+
+.calib-qr-btn:disabled {
+  opacity: 1;
+  color: var(--calib-tool-disabled);
+  cursor: not-allowed;
+}
+.calib-qr-btn:disabled:active {
+  transform: none;
+}
+.calib-save-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .calib-canvas-slot,
+  .calib-framing-bar,
+  .calib-sparse-btn {
+    transition: none;
+  }
+}

@@ -3,6 +3,10 @@ import { AUTO_SHUTTER_HOLD_MS, VOICE_COOLDOWN_MS } from "../core/constants.js";
 import { normalizeEngineProfile } from "../core/engineProfileLogic.js";
 import { resolveEffectiveVoiceLang } from "../core/legacyMigrationLogic.js";
 import { createSmoothingState } from "../core/poseAlignment.js";
+import {
+  isSilhouetteTrackingMode,
+  resolveEffectiveCameraOverlayStyle
+} from "../core/trackingModeLogic.js";
 import { unrotateVideoPoses } from "../core/videoPreRotateLogic.js";
 import { AudioFX } from "../services/audioFx.js";
 import { cancelSpeech, speakRussianHint } from "../services/audioVoiceService.js";
@@ -14,55 +18,12 @@ import {
 import { createVideoPreRotateService } from "../services/videoPreRotateService.js";
 import { getState } from "../state/store.js";
 import { createCameraFrameGates } from "./cameraFrameGates.js";
+import { isCameraPanelOpen, watchCameraPanels } from "./cameraPanelWatch.js";
 import { createCameraShotCapture } from "./cameraShotCapture.js";
 import { clearGhostSilhouetteCache } from "./ghostSilhouetteRenderer.js";
 import { drawStageOverlay } from "./overlayRenderer.js";
 
-/** @param {ReturnType<import("./screens/cameraScreen.js").createCameraScreen>} view */
-export function isCameraPanelOpen(view) {
-  const vAny = /** @type {{ isDockOpen?: () => boolean }} */ (/** @type {unknown} */ (view));
-  if (typeof vAny.isDockOpen === "function" && vAny.isDockOpen()) return true;
-  const container =
-    view.overlayCanvas?.parentElement?.parentElement || view.overlayCanvas?.parentElement || null;
-  if (
-    container &&
-    typeof container.querySelector === "function" &&
-    container.querySelector(
-      "#morph-dock.is-expanded, .morph-dock.is-expanded, .morph-dock-wrap.is-dock-open"
-    )
-  ) {
-    return true;
-  }
-  if (typeof document !== "undefined" && typeof document.querySelector === "function") {
-    return Boolean(
-      document.querySelector(
-        ".app-shell.has-morph-open, #morph-dock.is-expanded, .morph-dock-wrap.is-dock-open"
-      )
-    );
-  }
-  return false;
-}
-
-/**
- * Подписывается на изменения состояния панелей Камеры («Вид», «Режим съёмки»).
- * @param {ReturnType<import("./screens/cameraScreen.js").createCameraScreen>} view
- * @param {() => void} onChange
- * @returns {() => void}
- */
-export function watchCameraPanels(view, onChange) {
-  const box = view.overlayCanvas?.parentElement;
-  if (!box || typeof box.addEventListener !== "function") return () => {};
-  box.addEventListener("click", onChange);
-  const observer =
-    typeof MutationObserver !== "undefined" && typeof Node !== "undefined" && box instanceof Node
-      ? new MutationObserver(onChange)
-      : null;
-  observer?.observe(box, { attributes: true, attributeFilter: ["class"], subtree: true });
-  return () => {
-    box.removeEventListener("click", onChange);
-    observer?.disconnect();
-  };
-}
+export { isCameraPanelOpen, watchCameraPanels };
 
 /**
  * Процессор покадрового анализа позы, автозатвора (800 ms) и захвата снимка.
@@ -95,6 +56,7 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
   let lastVideoTime = -1;
   let lastTimestamp = 0;
   let lastScore = 0;
+  let wasSkippingDetection = false;
   let activeEngineProfile = normalizeEngineProfile(getState().settings.engineProfile);
 
   const shotCapture = createCameraShotCapture(cameraView, () => userLandmarks);
@@ -116,6 +78,7 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
     userWorldLandmarks = null;
     lastPreparedSource = null;
     lastVideoTime = -1;
+    wasSkippingDetection = false;
     pipeline.resetDetection(resetLock);
     gates.clearDetection(resetLock);
     if (resetLock) preRotator.reset();
@@ -130,6 +93,7 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
     lastPreparedSource = null;
     lastVideoTime = -1;
     lastScore = 0;
+    wasSkippingDetection = false;
     smoothing.initialized = false;
     pipeline.resetAll();
     gates.resetForSession();
@@ -162,39 +126,50 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
       c.height = v.videoHeight;
     }
 
+    const ref = st.activeReference;
+    const skipPoseDetection = isSilhouetteTrackingMode(ref) && !st.runtime.isRecordingPose;
     const videoAspect = v.videoHeight > 0 ? v.videoWidth / v.videoHeight : 1;
-    if (v.videoWidth > 0 && v.readyState >= 2 && v.currentTime !== lastVideoTime) {
-      lastVideoTime = v.currentTime;
-      lastTimestamp = Math.max(lastTimestamp + 1, Math.round(now));
-      const prepared = preRotator.prepareFrame(v, {
-        facingMode: options.getFacingMode?.() || ""
-      });
-      lastPreparedSource = prepared.source;
-      const rawCandidates = detectPosesOnVideo(
-        /** @type {HTMLVideoElement} */ (prepared.source),
-        lastTimestamp
-      );
-      const { poses: candidates, resolveWorldLandmarks } = unrotateVideoPoses(
-        rawCandidates,
-        prepared.angleDeg,
-        getWorldLandmarksForPose
-      );
-      const selected = pipeline.selectValidatedPose(
-        candidates,
-        lastTimestamp,
-        videoAspect,
-        resolveWorldLandmarks,
-        activeEngineProfile
-      );
-      lastCandidates = candidates;
-      userLandmarks = selected.userLandmarks;
-      userWorldLandmarks = selected.userWorldLandmarks;
+    if (skipPoseDetection) {
+      if (!wasSkippingDetection) cancelSpeech();
+      wasSkippingDetection = true;
+      lastCandidates = [];
+      userLandmarks = null;
+      userWorldLandmarks = null;
+      lastPreparedSource = null;
+    } else {
+      wasSkippingDetection = false;
+      if (v.videoWidth > 0 && v.readyState >= 2 && v.currentTime !== lastVideoTime) {
+        lastVideoTime = v.currentTime;
+        lastTimestamp = Math.max(lastTimestamp + 1, Math.round(now));
+        const prepared = preRotator.prepareFrame(v, {
+          facingMode: options.getFacingMode?.() || ""
+        });
+        lastPreparedSource = prepared.source;
+        const rawCandidates = detectPosesOnVideo(
+          /** @type {HTMLVideoElement} */ (prepared.source),
+          lastTimestamp
+        );
+        const { poses: candidates, resolveWorldLandmarks } = unrotateVideoPoses(
+          rawCandidates,
+          prepared.angleDeg,
+          getWorldLandmarksForPose
+        );
+        const selected = pipeline.selectValidatedPose(
+          candidates,
+          lastTimestamp,
+          videoAspect,
+          resolveWorldLandmarks,
+          activeEngineProfile
+        );
+        lastCandidates = candidates;
+        userLandmarks = selected.userLandmarks;
+        userWorldLandmarks = selected.userWorldLandmarks;
+      }
     }
 
     const ctx = c.getContext("2d");
     if (!ctx || !streamReady) return;
 
-    const ref = st.activeReference;
     const isTimerRunning = Boolean(options.isTimerRunning?.());
     const prevCooldownMs = st.runtime.shutterCooldownMs;
     const decision = pipeline.evaluateFrame({
@@ -226,10 +201,14 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
     }
 
     const photoEl = c.parentElement?.querySelector?.("#cam-photo-overlay") || null;
+    const hasPhotoLayer = Boolean(cameraView.hasActivePhotoOverlay?.());
+    const rawOverlayStyle = resolveEffectiveCameraOverlayStyle(ref, st.settings.overlayStyle);
+    const effectiveOverlayStyle =
+      decision.mode === "silhouette" && !hasPhotoLayer ? "ghost" : rawOverlayStyle;
     const styleOpts = {
-      overlayStyle: st.settings.overlayStyle,
+      overlayStyle: effectiveOverlayStyle,
       overlayOpacity: st.settings.overlayOpacity,
-      hasPhotoLayer: Boolean(cameraView.hasActivePhotoOverlay?.()),
+      hasPhotoLayer,
       hasGhostCutout: Boolean(photoEl?.classList?.contains("is-ghost-cutout")),
       overlayTransform: st.overlayTransform,
       effectiveCameraMirror: mirrorCamera,
@@ -251,6 +230,13 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
       st.settings.threshold,
       styleOpts
     );
+
+    if (decision.mode === "silhouette") {
+      gates.resetForFree();
+      if (decision.shouldResetProximity) AudioFX.resetProximityGate();
+      cameraView.updateHud(0, "", 0, "free");
+      return;
+    }
 
     if (decision.mode === "waiting") {
       gates.resetForWaiting();

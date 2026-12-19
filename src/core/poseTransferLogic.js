@@ -15,6 +15,7 @@ import {
   sanitizeSafeId,
   sanitizeUserText
 } from "./poseSanitizer.js";
+import { normalizeTrackingMode, resolvePoseTrackingMode } from "./trackingModeLogic.js";
 
 const VALID_APPS = new Set(["Pozy", "PoseMatch"]);
 const FRAMING_CAT = /** @type {const} */ ({
@@ -96,6 +97,7 @@ export function serializePosesCollection(poses, options = {}) {
         ...(safeImageDataUrl ? { imageDataUrl: safeImageDataUrl } : {}),
         ...(safePhotoUrl ? { photoUrl: safePhotoUrl } : {}),
         ...(safePhotoPos ? { photoPosition: safePhotoPos } : {}),
+        trackingMode: resolvePoseTrackingMode(pose),
         landmarks: pose.landmarks,
         ...(pose.worldLandmarks ? { worldLandmarks: pose.worldLandmarks } : {})
       };
@@ -205,6 +207,11 @@ export function parseImportedPosesJson(raw, catalog) {
         typeof item.favorite === "boolean" ? item.favorite : Boolean(existing?.favorite);
       const isCustom = existing ? Boolean(existing.isCustom) : item.isCustom !== false;
       const bg = sanitizeCssBackground(item.bg) || sanitizeCssBackground(existing?.bg);
+      const rawTrackingMode =
+        item.trackingMode === "skeleton" || item.trackingMode === "silhouette"
+          ? item.trackingMode
+          : existing?.trackingMode;
+      const trackingMode = normalizeTrackingMode(rawTrackingMode);
 
       hydrated.push({
         id,
@@ -224,6 +231,7 @@ export function parseImportedPosesJson(raw, catalog) {
         autoLandmarks: cloneLandmarks(landmarks),
         ...(worldLandmarks ? { worldLandmarks } : {}),
         autoDetected: existing ? existing.autoDetected : Boolean(lm),
+        trackingMode,
         createdAt: existing?.createdAt || Date.now()
       });
     }

@@ -1,6 +1,7 @@
 import { FRAMING_LABELS, TOTAL_LANDMARKS } from "./constants.js";
 import { normalizeLegacyAssetPhotoUrl } from "./legacyMigrationLogic.js";
 import { clamp, cloneLandmarks } from "./poseMath.js";
+import { normalizeTrackingMode } from "./trackingModeLogic.js";
 
 export const CALIBRATION_NAME_MAX_LENGTH = 40;
 export const MAX_POSE_LABEL_LENGTH = 64;
@@ -273,6 +274,7 @@ export function sanitizeCalibrationItem(raw) {
     autoLandmarks,
     ...(worldLandmarks ? { worldLandmarks } : {}),
     autoDetected: Boolean(obj.autoDetected),
+    trackingMode: normalizeTrackingMode(obj.trackingMode),
     createdAt: sanitizeTimestampMs(obj.createdAt, Date.now())
   };
 }

@@ -1,5 +1,5 @@
-import { validateCalibrationSkeleton } from "../core/calibrationLogic.js";
 import { createDefaultOverlayTransform } from "../core/overlayTransformLogic.js";
+import { validateCalibrationForMode } from "../core/trackingModeLogic.js";
 import { invalidateCutout } from "../services/cutoutCacheService.js";
 import {
   saveCalibrationsList,
@@ -62,7 +62,7 @@ export function createCalibrationActions(state, notify) {
       return { ok: false, error: nameCheck.error };
     }
 
-    const skelCheck = validateCalibrationSkeleton(confirmedRef.landmarks);
+    const skelCheck = validateCalibrationForMode(confirmedRef.landmarks, confirmedRef.trackingMode);
     if (!skelCheck.ok) {
       return { ok: false, error: skelCheck.error };
     }

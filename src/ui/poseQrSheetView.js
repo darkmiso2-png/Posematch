@@ -7,6 +7,7 @@ import {
   stripPoseParamFromUrl
 } from "../core/poseQrCodec.js";
 import { generateQrMatrix } from "../core/qrMatrixGenerator.js";
+import { isSilhouetteTrackingMode } from "../core/trackingModeLogic.js";
 import { AudioFX } from "../services/audioFx.js";
 import { copyTextSafe } from "../services/clipboardService.js";
 import { Haptics } from "../services/hapticsService.js";
@@ -103,6 +104,11 @@ export function registerPoseQrSheetView(bottomSheet, deps) {
         : findPoseById(poseId, state);
     if (!pose) {
       ctx.close(false);
+      return;
+    }
+    if (isSilhouetteTrackingMode(pose)) {
+      ctx.close(false);
+      deps.onToast?.("QR-код доступен только для поз в режиме «Скелет»", { tone: "error" });
       return;
     }
 

@@ -1,3 +1,7 @@
+import {
+  isSilhouetteTrackingMode,
+  resolveEffectiveCameraOverlayStyle
+} from "../../core/trackingModeLogic.js";
 import { ensureAudioContext } from "../../services/audioVoiceService.js";
 import { getState, navigateTo } from "../../state/store.js";
 import { updateShutterAndHeaderHud } from "./cameraViewHelpers.js";
@@ -78,7 +82,8 @@ export function bindCameraScreenControls(deps) {
  */
 export function applyCameraScreenHud(p) {
   const hasCameraError = Boolean(p.state.runtime.cameraError);
-  const trackingState = p.state.activeReference ? p.lastTrackingState : "free";
+  const isSilhouette = isSilhouetteTrackingMode(p.state.activeReference);
+  const trackingState = p.state.activeReference && !isSilhouette ? p.lastTrackingState : "free";
   updateShutterAndHeaderHud(
     {
       hudPill: p.header.hudPill,
@@ -93,8 +98,8 @@ export function applyCameraScreenHud(p) {
     },
     {
       trackingState,
-      score: p.score,
-      hint: p.hint,
+      score: isSilhouette ? 0 : p.score,
+      hint: isSilhouette ? "" : p.hint,
       holdMs: 0,
       threshold: p.state.settings.threshold,
       captureMode: p.state.settings.captureMode,
@@ -103,7 +108,7 @@ export function applyCameraScreenHud(p) {
     }
   );
   p.captureFx?.updateHoldArc({
-    holdMs: p.holdMs,
+    holdMs: isSilhouette ? 0 : p.holdMs,
     trackingState,
     captureMode: p.state.settings.captureMode,
     hasCameraError
@@ -154,10 +159,14 @@ export function renderCameraScreenState(deps, state) {
   const streamReady = r.cameraReady && !hasCameraError;
   const cameraErrorInfo = getCameraErrorInfo();
 
+  const isSilhouette = isSilhouetteTrackingMode(state.activeReference);
   topControls.syncMirrorControl(state);
   photoOverlay.sync({
     ref: state.activeReference,
-    overlayStyle: state.settings.overlayStyle,
+    overlayStyle: resolveEffectiveCameraOverlayStyle(
+      state.activeReference,
+      state.settings.overlayStyle
+    ),
     overlayOpacity: state.settings.overlayOpacity,
     mirrorRef: state.settings.mirrorRef,
     effectiveCameraMirror: viewport.overlayCanvas.classList.contains("is-mirrored"),
@@ -202,7 +211,7 @@ export function renderCameraScreenState(deps, state) {
 
   header.parkMuted.classList.toggle(
     "is-show",
-    Boolean(state.activeReference) && !state.settings.parktronic && !hasCameraError
+    Boolean(state.activeReference) && !isSilhouette && !state.settings.parktronic && !hasCameraError
   );
   applyHudState();
 

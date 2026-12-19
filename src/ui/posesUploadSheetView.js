@@ -2,6 +2,7 @@ import { FRAMING_LABELS } from "../core/constants.js";
 import { MIST_COPY, resolvePhotoReadyText } from "../core/mistLoaderLogic.js";
 import { resolveUploadedPoseName } from "../core/poseNamingLogic.js";
 import { createDefaultSkeleton } from "../core/poseMath.js";
+import { ALLOWED_PHOTO_ACCEPT, validateUploadPhotoMime } from "../core/trackingModeLogic.js";
 import { loadImageFile } from "../services/cameraService.js";
 import { detectPoseOnImage, getWorldLandmarksForPose } from "../services/mediapipeService.js";
 import { buildPoseSheetHead } from "./poseQrSheetView.js";
@@ -27,7 +28,7 @@ export function renderUploadPhotoSheet(panel, ctx, deps) {
 
   const fileInput = Object.assign(document.createElement("input"), {
     type: "file",
-    accept: "image/*",
+    accept: ALLOWED_PHOTO_ACCEPT,
     hidden: true
   });
   const errorEl = Object.assign(document.createElement("p"), {
@@ -60,8 +61,9 @@ export function renderUploadPhotoSheet(panel, ctx, deps) {
   /** @param {File | Blob | null | undefined} file */
   async function processFile(file) {
     if (!file || processing) return;
-    if (file.type && !file.type.startsWith("image/")) {
-      showErr("Выбранный файл не является изображением. Нужен JPG, PNG или WebP.");
+    const mimeCheck = validateUploadPhotoMime(file);
+    if (!mimeCheck.ok) {
+      showErr(mimeCheck.error);
       fileInput.value = "";
       return;
     }
@@ -103,6 +105,7 @@ export function renderUploadPhotoSheet(panel, ctx, deps) {
         autoLandmarks: landmarks,
         ...(worldLandmarks ? { worldLandmarks } : {}),
         autoDetected: Boolean(detected),
+        trackingMode: detected ? "skeleton" : "silhouette",
         createdAt: Date.now()
       });
       if (mistToken !== undefined) {

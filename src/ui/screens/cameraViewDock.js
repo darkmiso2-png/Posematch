@@ -1,3 +1,7 @@
+import {
+  isSilhouetteTrackingMode,
+  resolveEffectiveCameraOverlayStyle
+} from "../../core/trackingModeLogic.js";
 import { AudioFX } from "../../services/audioFx.js";
 import { Haptics } from "../../services/hapticsService.js";
 import { getState, updateSettings } from "../../state/store.js";
@@ -119,6 +123,7 @@ export function createCameraViewDock(callbacks) {
     btn.setAttribute("aria-checked", "false");
     btn.textContent = opt.label;
     btn.addEventListener("click", () => {
+      if (btn.disabled) return;
       AudioFX.playTick();
       Haptics.tick();
       updateSettings({ overlayStyle: opt.key });
@@ -229,13 +234,18 @@ export function createCameraViewDock(callbacks) {
       setActiveTab("style");
     }
     const { overlayStyle, overlayOpacity } = state.settings;
+    const isSilhouette = isSilhouetteTrackingMode(state.activeReference);
+    const effectiveStyle = resolveEffectiveCameraOverlayStyle(state.activeReference, overlayStyle);
     const styleIdx = Math.max(
       0,
-      STYLE_OPTIONS.findIndex((s) => s.key === overlayStyle)
+      STYLE_OPTIONS.findIndex((s) => s.key === effectiveStyle)
     );
     segTrack.style.setProperty("--seg-index", String(styleIdx));
     for (const [key, btn] of styleButtons) {
-      const active = key === overlayStyle;
+      const isDisabled = isSilhouette && (key === "skeleton" || key === "outline");
+      btn.disabled = isDisabled;
+      btn.setAttribute("aria-disabled", String(isDisabled));
+      const active = !isDisabled && key === effectiveStyle;
       btn.classList.toggle("is-active", active);
       btn.setAttribute("aria-checked", String(active));
     }

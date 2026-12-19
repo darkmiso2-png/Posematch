@@ -3,6 +3,7 @@ import {
   CALIBRATION_LOUPE_SIZE
 } from "../../core/calibrationLoupeLogic.js";
 import { createUiIcon } from "../uiIcons.js";
+import { createCalibrationModeDom } from "./calibrationModeDom.js";
 
 /** @type {readonly [import("./calibrationSilhouetteHelper.js").CalibrationLayerMode, string][]} */
 export const CALIBRATION_LAYER_MODES = [
@@ -33,11 +34,13 @@ export const CALIBRATION_LAYER_MODES = [
  * @property {HTMLElement} hiddenChipsEl
  * @property {HTMLElement} layerDockEl
  * @property {Record<import("./calibrationSilhouetteHelper.js").CalibrationLayerMode, HTMLButtonElement>} layerButtons
+ * @property {HTMLElement} dockEl
  * @property {HTMLButtonElement} undoBtn
  * @property {HTMLButtonElement} mirrorBtn
  * @property {HTMLButtonElement} resetBtn
  * @property {HTMLInputElement} nameInput
  * @property {HTMLButtonElement} confirmBtn
+ * @property {import("./calibrationModeDom.js").CalibrationModeDomRefs} modeUi
  */
 
 /**
@@ -216,10 +219,9 @@ export function mountCalibrationScreenDom(root) {
   framingHintEl.id = "calib-info-label";
   framingHintEl.className = "calib-framing-hint";
   framingHintEl.setAttribute("aria-live", "polite");
-  framingHintEl.textContent = "Перетяни сустав или сделай 2×тап, чтобы скрыть точку";
+  framingHintEl.textContent = "Потяни точку или нажми дважды, чтобы скрыть";
 
   const { loupeEl, loupeCanvas } = createLoupeDom();
-  stageEl.append(framingBarEl, canvasSlotEl, framingHintEl, loupeEl);
 
   const hiddenBoxEl = document.createElement("div");
   hiddenBoxEl.className = "calib-hidden-box clear-glass is-collapsed";
@@ -250,13 +252,23 @@ export function mountCalibrationScreenDom(root) {
 
   const { layerDockEl, layerButtons } = createLayerDock();
 
-  const dock = document.createElement("div");
-  dock.className = "calib-dock glass opal";
+  const dockEl = document.createElement("div");
+  dockEl.className = "calib-dock glass opal";
   const undoBtn = createToolButton("calib-btn-undo", "undo", "Отменить");
   undoBtn.disabled = true;
   const mirrorBtn = createToolButton("calib-btn-mirror", "flip", "Отразить");
   const resetBtn = createToolButton("calib-btn-reset", "reset", "Сброс");
-  dock.append(undoBtn, mirrorBtn, resetBtn);
+  dockEl.append(undoBtn, mirrorBtn, resetBtn);
+
+  const modeUi = createCalibrationModeDom(layerDockEl, dockEl);
+  stageEl.append(
+    framingBarEl,
+    modeUi.statusChipEl,
+    canvasSlotEl,
+    modeUi.sparseCardEl,
+    framingHintEl,
+    loupeEl
+  );
 
   const actions = document.createElement("div");
   actions.className = "calib-actions";
@@ -277,7 +289,7 @@ export function mountCalibrationScreenDom(root) {
   confirmBtn.append(createUiIcon("camera", 16, 1.9), confirmLabel);
   actions.append(nameInput, confirmBtn);
 
-  wrap.append(noticeEl, head, stageEl, hiddenBoxEl, layerDockEl, dock, actions);
+  wrap.append(noticeEl, head, modeUi.modeTrackEl, stageEl, hiddenBoxEl, modeUi.controlsEl, actions);
   root.replaceChildren(wrap);
 
   return {
@@ -304,10 +316,12 @@ export function mountCalibrationScreenDom(root) {
     hiddenChipsEl,
     layerDockEl,
     layerButtons,
+    dockEl,
     undoBtn,
     mirrorBtn,
     resetBtn,
     nameInput,
-    confirmBtn
+    confirmBtn,
+    modeUi
   };
 }

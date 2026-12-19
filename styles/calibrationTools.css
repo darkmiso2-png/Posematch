@@ -121,6 +121,8 @@
 
 .calib-layer-dock {
   position: relative;
+  box-sizing: border-box;
+  height: 38px;
   padding: var(--p-seg);
   border-radius: var(--r-seg-out);
   display: grid;
@@ -145,7 +147,7 @@
 .calib-layer-btn {
   position: relative;
   z-index: 2;
-  height: 30px;
+  height: 28px;
   padding: 0 6px;
   border-radius: var(--r-seg-in);
   border: 1px solid transparent;
@@ -161,6 +163,8 @@
 }
 
 .calib-dock {
+  box-sizing: border-box;
+  height: 42px;
   padding: var(--p-seg);
   border-radius: var(--r-seg-out);
   display: grid;
@@ -169,12 +173,12 @@
   flex-shrink: 0;
 }
 .calib-tool-btn {
-  height: 34px;
+  height: 32px;
   padding: 0 8px;
   border-radius: var(--r-seg-in);
   border: 1px solid transparent;
   background: transparent;
-  color: var(--ink-2);
+  color: rgba(241, 245, 249, 0.86);
   font-size: 12px;
   font-weight: 500;
   gap: 5px;

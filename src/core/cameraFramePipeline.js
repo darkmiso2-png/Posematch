@@ -1,7 +1,6 @@
 import { createAnatomyValidator } from "./anatomyValidator.js";
 import { createBodyRatioRetargeter } from "./bodyRatioRetargeting.js";
 import { stepAutoShutter } from "./cameraHudLogic.js";
-import { transformShotLandmarksForCapture } from "./cameraMirrorLogic.js";
 import {
   buildFreeFrameDecision,
   buildWaitingFrameDecision,
@@ -18,12 +17,14 @@ import {
   POSE_HINT_DICTIONARY,
   resolveCameraTrackingState
 } from "./poseHints.js";
-import { cloneLandmarks } from "./poseMath.js";
 import { createSubjectLock } from "./subjectLock.js";
+import { buildSilhouetteFrameDecision, isSilhouetteTrackingMode } from "./trackingModeLogic.js";
 import { computeVisibilityMask } from "./visibilityMasking.js";
 
+export { buildCapturedShotRecord } from "./shotRecordLogic.js";
+
 /**
- * @typedef {"free" | "waiting" | "detected"} FramePipelineMode
+ * @typedef {"free" | "waiting" | "detected" | "silhouette"} FramePipelineMode
  *
  * @typedef {Object} FrameEvaluationInput
  * @property {import("./types.js").PoseReference | null} ref
@@ -54,62 +55,7 @@ import { computeVisibilityMask } from "./visibilityMasking.js";
  * @property {boolean} shouldResetProximity
  * @property {import("./types.js").JointPoint[] | null} refLms
  * @property {import("./types.js").PoseEvaluation | null} evaluation
- *
- * @typedef {Object} ShotRecordInput
- * @property {import("./types.js").PoseReference | null} activeRef
- * @property {boolean} mirrorRefSetting
- * @property {boolean | undefined} overlayFlipX
- * @property {import("./types.js").JointPoint[] | null} userLandmarks
- * @property {boolean} mirrorCamera
- * @property {number} score
- * @property {{ imageBlob: Blob | null, imageUrl: string, imageDataUrl?: string }} frame
- * @property {number} [now]
- * @property {string} [randomSuffix]
  */
-
-/**
- * Собирает объект CapturedShot из захваченного кадра и снимка состояния позы.
- * Поддерживает свободную съёмку без активного эталона (`referenceId: ""`, `score: 0`).
- * @param {ShotRecordInput} input
- * @returns {import("./types.js").CapturedShot}
- */
-export function buildCapturedShotRecord(input) {
-  const {
-    activeRef,
-    mirrorRefSetting,
-    overlayFlipX,
-    userLandmarks,
-    mirrorCamera,
-    score,
-    frame,
-    now = Date.now(),
-    randomSuffix = Math.random().toString(36).slice(2, 6)
-  } = input;
-
-  const mirrorRef = Boolean(
-    activeRef && resolveEffectiveMirrorRef(mirrorRefSetting, Boolean(overlayFlipX))
-  );
-  const refLms = activeRef
-    ? cloneLandmarks(transformReferenceLandmarks(activeRef.landmarks, mirrorRef))
-    : null;
-  const capturedUserLms = transformShotLandmarksForCapture(userLandmarks, mirrorCamera);
-
-  return {
-    id: `shot-${now}-${randomSuffix}`,
-    referenceId: activeRef ? activeRef.id : "",
-    referenceName: activeRef ? activeRef.name : "Свободный кадр",
-    referenceImageDataUrl: activeRef ? activeRef.imageDataUrl : "",
-    refMirrored: mirrorRef,
-    cameraMirrored: mirrorCamera,
-    imageBlob: frame.imageBlob,
-    imageUrl: frame.imageUrl,
-    ...(frame.imageDataUrl ? { imageDataUrl: frame.imageDataUrl } : {}),
-    score: activeRef ? score : 0,
-    userLandmarks: capturedUserLms,
-    refLandmarks: refLms,
-    createdAt: now
-  };
-}
 
 const PARKTRONIC_MIN_PRESENCE_FRAMES = 4;
 const PARKTRONIC_MIN_PRESENCE_MS = 240;
@@ -193,6 +139,12 @@ export function createCameraFramePipeline() {
       Boolean(overlayTransform?.flipX)
     );
     const refLms = transformReferenceLandmarks(ref.landmarks, effectiveMirrorRef);
+
+    if (isSilhouetteTrackingMode(ref)) {
+      presence.reset();
+      bodyRatioRetargeter.reset();
+      return buildSilhouetteFrameDecision(runtime.shutterCooldownMs, dtMs, refLms);
+    }
 
     if (!userLandmarks) {
       const hadStablePresence = presence.wasStable();
