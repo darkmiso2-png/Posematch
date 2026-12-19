@@ -4,7 +4,8 @@ description: >-
   Локальный бесплатный Visual & DOM QA Pozy (/visual-qa, Уровень 2). Двухшаговый протокол
   без внешних API: 1) съём эталона pozy-moc (--capture-ref) + сбор PNG, коллажей REF | ACTUAL,
   burst-раскадровки, DOM-телеметрии и датчиков динамики/Web Audio/toast/CLS -> VISUAL_QA_PACKET.md;
-  2) стерильный /review (с экономией vision-контекста) -> .agents/handoff/VISUAL_QA_REPORT.md.
+  2) стерильный /review (одиночный судья на 1 экран или параллельный Swarm-суд на >= 2 экранов /
+  --screen=all) -> .agents/handoff/VISUAL_QA_REPORT.md.
 ---
 
 # Скилл: Локальный визуальный аудит (`/visual-qa`, Уровень 2)
@@ -55,7 +56,9 @@ npm run qa:visual -- --screen=poses
 
 ## Шаг 2 — Стерильный визуальный `/review` (с экономией vision-контекста)
 
-Запусти отдельного **стерильного субагента** (желательно другой моделью, чем модель разработки) со следующей инструкцией:
+### Вариант А — 1 экран (одиночный стерильный субагент)
+
+При аудите **одного** экрана запусти отдельного **стерильного субагента** (`invoke_subagent`, желательно другой моделью, чем модель разработки) со следующей инструкцией:
 
 1. Прочитай **только**:
    - `.agents/qa-auditor-prompt.md` (содержит реестр `Intentional Deltas`: `FT-07` `bottom: 5px` на «Снять» при `tabBarDeltaPx = 0`, элементы `v1.3`)
@@ -66,6 +69,16 @@ npm run qa:visual -- --screen=poses
 2. **Не читай** `TASK_PLAN.md`, `STATE.md`, исходники `src/`/`styles/` и историю изменений.
 3. Проверь каждый кадр/коллаж и телеметрию Уровня 2 по чек-листу из `.agents/qa-auditor-prompt.md`.
 4. Запиши структурированный отчёт с классификацией `P0 / P1 / P2 / Косметика` и вердиктом `SHIP` или `FIX` в `.agents/handoff/VISUAL_QA_REPORT.md`.
+
+### Вариант Б — Мультиэкранный Swarm-суд (авто-порог: `>= 2` экранов или `--screen=all`)
+
+Если в пакете `>= 2` экранов, запущен `--screen=all` или пользователь указал `/visual-qa swarm`, **явно запускай инструмент `swarm`** (`workspace: "inherit"`, **БЕЗ `fork`**, чтобы каждый судья стартовал полностью стерильно):
+
+1. Координатор задаёт заголовок (`swarm(action: "title")`) и поднимает **до 6 стерильных ролей**:
+   - по одному судье на каждый проверяемый экран: `@qa-poses`, `@qa-ideas`, `@qa-calib`, `@qa-gallery`, `@qa-settings` (каждому в бриф передаются **только** медиа его экрана по правилу экономии vision-контекста);
+   - отдельный `@qa-dynamics` — аудит числовой телеметрии Уровня 2 из `.agents/handoff/VISUAL_QA_PACKET.md` (`audioScore`, `motionInventory`, `tabBarDeltaPx`, `clsScore`, `toastHygiene`, `runtimeErrors`).
+2. **Жёсткая стерильность доски:** в брифах на доске разрешены ТОЛЬКО пути к `.agents/qa-auditor-prompt.md`, `.agents/handoff/VISUAL_QA_PACKET.md` и целевым PNG/коллажам; **ЗАПРЕЩЕНО** публиковать `TASK_PLAN.md`, `STATE.md`, `src/`, `styles/`, `git diff` и авторские объяснения.
+3. После получения вердиктов от всех судей Координатор сводит единый `.agents/handoff/VISUAL_QA_REPORT.md` (`P0 / P1 / P2 / Косметика`, итоговый `SHIP` / `FIX`) и закрывает воркеров (`swarm(action: "kill")`).
 
 ## Чек-лист аудита живых `.mp4` скринкастов (Android 390×844)
 

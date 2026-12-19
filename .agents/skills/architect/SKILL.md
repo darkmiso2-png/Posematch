@@ -3,9 +3,9 @@ name: architect
 description: >-
   Локальный Техлид Pozy (/architect). Используй для проектирования задач v1.3 до написания кода:
   запуск guardrails-радара, сверка продуктового контракта в ROADMAP_V13.md и прицепов в
-  SCOPE_NOTES.md, проверка .agents/invariants.md и SPEC.md, выбор топологии (pre-extract, /design,
-  /swarm) и обязательный аудит плана через изолированного Read-Only субагента plan-breaker ->
-  TASK_PLAN.md + PLAN_REVIEW.md.
+  SCOPE_NOTES.md, проверка .agents/invariants.md и SPEC.md, выбор ролевой топологии (pre-extract,
+  /design, ролевой /swarm без потолка в 3 воркера) и обязательный стерильный аудит плана через
+  plan-breaker -> TASK_PLAN.md + PLAN_REVIEW.md.
 ---
 
 # Роль: Локальный Техлид (`/architect`)
@@ -36,10 +36,19 @@ description: >-
 1. **Порог `pre-extract`:** если любой целевой файл уже превышает `320` строк (или после правок превысит `350`), заложи предварительный чистый `pre-extract` до реализации фичи.
 2. **Прекэш и CSS (обязательно):** любой план с `pre-extract` или новым файлом в `src/` / `styles/` обязан включать обновление `src/core/pwaPrecacheList.js` (а для нового CSS — также `<link>` в `index.html`).
 3. **Новый UI `v1.3` вне `pozy-moc`:** зафиксируй обязательный входной `/design` с опорой на `.agents/skills/design/v13-patterns.md` и `.agents/skills/design/audio-spec.md` (`.agents/handoff/UI_SPEC.md` + `ui-preview.html?step=<stepId>`), снятие PNG-эталона из `ui-preview.html?step=<stepId>` (`qa:visual --capture-preview-ref` / `--capture-ref`) во внешнюю папку до уборки worktree в `/ship`, регистрацию шагов в `V13_ONLY_STEPS` (`scripts/visual-qa-ref.mjs`), запись в `Intentional Deltas` (`.agents/qa-auditor-prompt.md`) и выходной `/visual-qa` до вердикта `SHIP`.
-4. **Одиночный worktree vs `/swarm`:**
-   - при `< 3` потоков и `< 5` файлов — одиночный worktree;
-   - при `>= 3` независимых потоках или `>= 5` непересекающихся файлов — режим `/swarm` с записью контракта интерфейсов и границ владения в `.agents/handoff/SWARM_CONTRACT.md`;
-   - **правило владения в `/swarm`:** файлы `ROADMAP_V13.md`, `SCOPE_NOTES.md` и `.agents/invariants.md` редактирует **только Координатор**.
+4. **Одиночный worktree vs ролевой `/swarm` (без искусственного потолка в 3 воркера):**
+   - при `1–2` связных потоках и `< 5` файлов — одиночный worktree;
+   - при `>= 2` независимых потоках реализации или `>= 5` непересекающихся файлов — режим `/swarm` с записью контракта интерфейсов, состава ролей и границ владения в `.agents/handoff/SWARM_CONTRACT.md`;
+   - **ролевой состав (не ограничивайся `3` шаблонными `@worker-1..3`):**
+     - **Пишущие треки (`workspace: "share"`):** столько именованных ролей (например `@pre-crop`, `@import-fix`, `@calib-swap`, `@tests-import`), сколько реально независимых веток в эшелоне (`2–6`, без потолка `3`); запрещены безликие имена `@worker-1..N`;
+     - **Обязательный `@verifier` (`workspace: "inherit"`):** минимум `1` независимый верификатор на каждые `2–4` пишущих воркера — проверяет диффы, прогоняет `npm run verify` / `npm run test:e2e`, сверяет `.agents/invariants.md` и лимит `<= 350` строк до слияния;
+     - **Опциональный `@qa-runner` (`workspace: "inherit"`):** при UI-волнах собирает пакет `npm run qa:visual` (финальный стерильный визуальный суд идёт отдельно в `/visual-qa`, вне доски с объяснениями авторов);
+   - **эксклюзивное владение Координатора (анти-конфликт при `> 3` пишущих):** общие «узкие» файлы (`src/core/pwaPrecacheList.js`, `index.html`, `ROADMAP_V13.md`, `SCOPE_NOTES.md`, `STATE.md`, `ARCHITECTURE.md`, `.agents/invariants.md`) редактирует **только Координатор** при интеграции треков;
+   - **модели:** по умолчанию воркеры наследуют модель Координатора; если PM просит экономить квоту, сверь `swarm(action: "models")` и закрепи старшую модель за Координатором / `@verifier`, а лёгкую — за типовыми треками.
+5. **Plan Swarm для волн (`>= 2` задач `ROADMAP_V13.md` одновременно):**
+   - При проектировании волны из `>= 2` независимых задач `[ID]` разрешено и рекомендовано запустить read-only `swarm` (`workspace: "inherit"`, без правки кода): по одному именованному разведчику на задачу (`@plan-<id>`, например `@plan-012`, `@plan-bug69`, `@plan-ai45`) для снятия фактических строк, контрактов и зависимостей эшелонов;
+   - Координатор сводит их разведку в `.agents/handoff/TASK_PLAN.md` и `SWARM_CONTRACT.md`;
+   - **Стерильность `plan-breaker`:** `@plan-breaker` **НИКОГДА** не запускается на общей доске с авторами/планировщиками (чтобы не видел их рассуждений) — он всегда вызывается изолированно на Шаге 3.
 
 ## Шаг 3 — Черновик `TASK_PLAN.md` и изолированный `plan-breaker`
 
