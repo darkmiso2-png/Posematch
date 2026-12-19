@@ -8,6 +8,8 @@ import { renderUploadPhotoSheet } from "./posesUploadSheetView.js";
  * @property {(id: string, title: string) => { ok: boolean, error?: string }} renameCustomPose
  * @property {(id: string) => { ok: boolean, error?: string }} deleteCustomPose
  * @property {(poseId: string) => void} [onOpenShareQr]
+ * @property {(fileOrLoaded: File | Blob | import("../services/imageFileService.js").LoadedImageResult) => Promise<void> | void} [openPreCrop]
+ * @property {() => void} [onOpenMyPoses]
  * @property {(text: string) => void} [onToast]
  * @property {import("../core/types.js").MistLoaderController | null} [mistLoader]
  */
@@ -18,8 +20,8 @@ import { renderUploadPhotoSheet } from "./posesUploadSheetView.js";
  * @param {PosesSheetDeps} deps
  */
 export function registerPosesSheetViews(bottomSheet, deps) {
-  bottomSheet.registerView("uploadPhoto", (panel, _payload, ctx) =>
-    renderUploadPhotoSheet(panel, ctx, deps)
+  bottomSheet.registerView("uploadPhoto", (panel, payload, ctx) =>
+    renderUploadPhotoSheet(panel, ctx, deps, payload)
   );
   bottomSheet.registerView("poseOptions", (panel, payload, ctx) =>
     renderPoseOptionsSheet(

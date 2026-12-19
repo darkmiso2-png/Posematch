@@ -11,10 +11,11 @@ import {
   waitCameraDelay
 } from "../core/cameraConstraintsLogic.js";
 import { classifyCameraError } from "../core/cameraHudLogic.js";
-import { validateUploadPhotoMime } from "../core/trackingModeLogic.js";
 import { turnOffTorchSafe } from "./cameraFlashService.js";
 import { requestVideoStreamWithHdFallback } from "./cameraHardwareService.js";
 import { createAbortableVideoAttach, safeResetVideoElement } from "./cameraVideoAttach.js";
+
+export { captureVideoFrame, loadImageFile } from "./imageFileService.js";
 
 /** @type {MediaStream | null} */
 let activeStream = null;
@@ -247,77 +248,4 @@ export async function startCameraStream(
       err
     );
   }
-}
-
-/**
- * Захват чистого кадра видео без HUD и наложений.
- * @param {HTMLVideoElement} videoEl
- * @param {boolean} [mirrored]
- * @param {string} [mimeType]
- * @param {number} [quality]
- * @returns {string | null}
- */
-export function captureVideoFrame(
-  videoEl,
-  mirrored = true,
-  mimeType = "image/jpeg",
-  quality = 0.92
-) {
-  const vw = videoEl.videoWidth;
-  const vh = videoEl.videoHeight;
-  if (!vw || !vh) return null;
-  const off = document.createElement("canvas");
-  off.width = vw;
-  off.height = vh;
-  const ctx = off.getContext("2d");
-  if (!ctx) return null;
-  if (mirrored) {
-    ctx.translate(vw, 0);
-    ctx.scale(-1, 1);
-  }
-  ctx.drawImage(videoEl, 0, 0, vw, vh);
-  return off.toDataURL(mimeType, quality);
-}
-
-/**
- * Загрузка HTMLImageElement и генерация компактного Data URL для хранения.
- * @param {Blob | File} fileOrBlob
- * @returns {Promise<{ img: HTMLImageElement, dataUrl: string, aspect: number }>}
- */
-export function loadImageFile(fileOrBlob) {
-  const mimeCheck = validateUploadPhotoMime(fileOrBlob);
-  if (!mimeCheck.ok) {
-    return Promise.reject(new Error(mimeCheck.error));
-  }
-  return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(fileOrBlob);
-    const img = new Image();
-    img.onload = () => {
-      img.onload = null;
-      img.onerror = null;
-      URL.revokeObjectURL(url);
-      const iw = img.naturalWidth || img.width || 480;
-      const ih = img.naturalHeight || img.height || 640;
-      const scale = Math.min(1, 960 / Math.max(iw, ih));
-      const c = document.createElement("canvas");
-      c.width = Math.round(iw * scale);
-      c.height = Math.round(ih * scale);
-      let dataUrl = "";
-      try {
-        c.getContext("2d")?.drawImage(img, 0, 0, c.width, c.height);
-        dataUrl = c.toDataURL("image/jpeg", 0.86);
-      } finally {
-        c.width = 0;
-        c.height = 0;
-      }
-      resolve({ img, dataUrl, aspect: iw / ih });
-    };
-    img.onerror = () => {
-      img.onload = null;
-      img.onerror = null;
-      URL.revokeObjectURL(url);
-      reject(new Error("Не удалось прочитать изображение"));
-    };
-    img.src = url;
-  });
 }

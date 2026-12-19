@@ -1,0 +1,337 @@
+/* [0.12] Pre-Crop & AI-35 Collage Splitter — Full-Bleed Darkroom, Lens Coating tokens only */
+.precrop-screen {
+  position: absolute;
+  inset: 0;
+  z-index: 54;
+  background: var(--bg-app);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: calc(var(--safe-top, 0px) + 10px) 14px calc(var(--safe-bottom, 0px) + 14px);
+  overflow: hidden;
+}
+.precrop-screen[hidden] {
+  display: none !important;
+}
+.precrop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-shrink: 0;
+  z-index: 4;
+}
+.precrop-head .calib-pill-nav:disabled {
+  color: var(--calib-tool-disabled);
+  opacity: 1;
+  cursor: not-allowed;
+}
+.precrop-stage {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  border-radius: var(--r-card);
+  overflow: hidden;
+  background: #0a0c10;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: var(--glass-shadow);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+  touch-action: none;
+}
+.precrop-stage::before,
+.precrop-stage::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 8;
+  pointer-events: none;
+  height: 56px;
+}
+.precrop-stage::before {
+  top: 0;
+  background: var(--vig-top);
+}
+.precrop-stage::after {
+  bottom: 0;
+  background: var(--vig-bottom);
+}
+.precrop-top-bar {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 12;
+  height: 32px;
+  max-width: calc(100% - 16px);
+  padding: 3px;
+  border-radius: var(--r-full);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.precrop-chip {
+  height: 24px;
+  padding: 0 9px;
+  border-radius: var(--r-full);
+  border: 1px solid transparent;
+  background: transparent;
+  color: rgba(244, 246, 250, 0.78);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background 0.18s ease,
+    color 0.18s ease;
+}
+.precrop-chip.is-active {
+  background: linear-gradient(
+    var(--opal-angle),
+    rgba(255, 255, 255, 0.24),
+    color-mix(in srgb, var(--coat-c1) 26%, transparent)
+  );
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+  font-weight: 600;
+}
+.precrop-media-box,
+.precrop-photo-clip,
+.precrop-photo,
+.precrop-collage-grid,
+.precrop-cell {
+  width: 100%;
+  height: 100%;
+}
+.precrop-media-box,
+.precrop-photo-frame {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.precrop-media-box {
+  padding: 50px 16px 38px;
+}
+.precrop-media-box--split {
+  padding-inline: 12px;
+}
+.precrop-photo-frame {
+  flex: 0 0 auto;
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 10px;
+  overflow: visible;
+}
+.precrop-photo-frame--split,
+.precrop-photo-clip {
+  position: relative;
+  border-radius: 10px;
+  background: #0a0c10;
+  overflow: hidden;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+.precrop-photo {
+  object-fit: fill;
+  display: block;
+}
+.precrop-rect,
+.precrop-rect-handles,
+.precrop-thirds-h1,
+.precrop-thirds-h2,
+.precrop-thirds-v1,
+.precrop-thirds-v2 {
+  position: absolute;
+  pointer-events: none;
+}
+.precrop-rect {
+  z-index: 6;
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  box-shadow:
+    0 0 0 9999px rgba(6, 8, 13, 0.58),
+    inset 0 0 0 1px rgba(14, 16, 20, 0.34);
+}
+.precrop-rect-handles {
+  z-index: 14;
+}
+.precrop-rect-handles .precrop-handle {
+  pointer-events: auto;
+}
+.precrop-thirds-h1,
+.precrop-thirds-h2,
+.precrop-thirds-v1,
+.precrop-thirds-v2 {
+  background: rgba(255, 255, 255, 0.32);
+  box-shadow: 0 0 1px rgba(14, 16, 20, 0.44);
+}
+.precrop-thirds-h1 {
+  inset: 33.33% 0 auto 0;
+  height: 1px;
+}
+.precrop-thirds-h2 {
+  inset: 66.66% 0 auto 0;
+  height: 1px;
+}
+.precrop-thirds-v1 {
+  inset: 0 auto 0 33.33%;
+  width: 1px;
+}
+.precrop-thirds-v2 {
+  inset: 0 auto 0 66.66%;
+  width: 1px;
+}
+.precrop-handle,
+.precrop-cell-img,
+.precrop-cell-num,
+.precrop-cell-skip {
+  position: absolute;
+}
+.precrop-handle,
+.precrop-cell {
+  padding: 0;
+  border: none;
+}
+.precrop-handle {
+  width: 44px;
+  height: 44px;
+  background: transparent;
+  cursor: grab;
+  z-index: 14;
+  touch-action: none;
+}
+.precrop-handle:active,
+.precrop-handle.is-active {
+  cursor: grabbing;
+}
+.precrop-handle::before,
+.precrop-handle::after {
+  content: "";
+  position: absolute;
+  top: 20px;
+  left: 20px;
+  border-radius: 3px;
+  background: linear-gradient(var(--opal-angle), #ffffff, var(--coat-c1) 48%, var(--coat-c2));
+  box-shadow:
+    0 1px 6px rgba(0, 0, 0, 0.52),
+    0 0 10px var(--coat-glow-soft);
+}
+.precrop-handle::before {
+  width: 22px;
+  height: 3.5px;
+}
+.precrop-handle::after {
+  width: 3.5px;
+  height: 22px;
+}
+.precrop-handle--tl {
+  top: -22px;
+  left: -22px;
+}
+.precrop-handle--tr {
+  top: -22px;
+  right: -22px;
+  transform: scaleX(-1);
+}
+.precrop-handle--bl {
+  bottom: -22px;
+  left: -22px;
+  transform: scaleY(-1);
+}
+.precrop-handle--br {
+  bottom: -22px;
+  right: -22px;
+  transform: scale(-1);
+}
+.precrop-collage-grid {
+  position: relative;
+  display: grid;
+  gap: 1px;
+  background: rgba(255, 255, 255, 0.44);
+}
+.precrop-collage-grid.layout-3 .precrop-cell:first-child {
+  grid-row: 1 / span 2;
+}
+.precrop-cell {
+  position: relative;
+  background: #0e1014;
+  overflow: hidden;
+  cursor: pointer;
+  transition: opacity 220ms var(--spring);
+}
+.precrop-cell:focus-visible,
+.precrop-chip:focus-visible {
+  outline: 2px solid var(--coat-c1);
+  outline-offset: -2px;
+}
+.precrop-cell-img {
+  max-width: none;
+  display: block;
+  pointer-events: none;
+}
+.precrop-cell::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 0 1.5px var(--coat-rim-1);
+  pointer-events: none;
+  transition:
+    background 200ms ease,
+    box-shadow 200ms ease;
+}
+.precrop-cell.is-excluded {
+  opacity: 0.35;
+}
+.precrop-cell.is-excluded::after {
+  background: rgba(8, 10, 16, 0.48);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+}
+.precrop-cell-num,
+.precrop-cell-skip {
+  z-index: 4;
+  border-radius: var(--r-full);
+}
+.precrop-cell-num {
+  top: 10px;
+  left: 10px;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: #f8fafc;
+  background: rgba(14, 16, 20, 0.56);
+  -webkit-backdrop-filter: var(--clear-blur);
+  backdrop-filter: var(--clear-blur);
+  border: 1px solid var(--coat-rim-1);
+  box-shadow:
+    0 3px 10px rgba(0, 0, 0, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+.precrop-cell.is-excluded .precrop-cell-num {
+  border-color: rgba(255, 255, 255, 0.18);
+  color: rgba(248, 250, 252, 0.65);
+  text-decoration: line-through;
+}
+.precrop-cell-skip {
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  padding: 4px 10px;
+  background: rgba(10, 12, 18, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(248, 250, 252, 0.86);
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) {
+  .precrop-chip,
+  .precrop-cell,
+  .precrop-cell::after {
+    transition: none;
+  }
+}

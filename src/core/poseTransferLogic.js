@@ -15,6 +15,11 @@ import {
   sanitizeSafeId,
   sanitizeUserText
 } from "./poseSanitizer.js";
+import {
+  IMPORT_JSON_MAX_BYTES,
+  IMPORT_JSON_MAX_POSES,
+  getUtf8ByteLength
+} from "./shareTargetLogic.js";
 import { normalizeTrackingMode, resolvePoseTrackingMode } from "./trackingModeLogic.js";
 
 const VALID_APPS = new Set(["Pozy", "PoseMatch"]);
@@ -121,18 +126,35 @@ function resolveCategory(item, existing) {
 }
 
 /**
- * Парсит JSON коллекции поз ("Pozy" или "PoseMatch") со строгой санитизацией недоверенного ввода.
- * Сохраняет photoUrl и photoPosition из существующей позы каталога, если в импорте они не заданы.
- * При явно переданных битых landmarks/joints отклоняет запись вместо подмены на `catalog[0]`.
+ * Парсит JSON коллекции поз ("Pozy" или "PoseMatch") с проверкой лимитов (`<= 5 МБ` UTF-8, `<= 200` поз)
+ * и возвращает структурированную причину отказа при нарушении формата или лимитов.
  * @param {string} raw
  * @param {readonly import("./types.js").PoseReference[]} catalog
- * @returns {{ poses: import("./types.js").PoseReference[], importedCount: number } | null}
+ * @returns {
+ *   | { ok: true, poses: import("./types.js").PoseReference[], importedCount: number }
+ *   | { ok: false, reason: "empty" | "size" | "limit" | "invalid", error: string }
+ * }
  */
-export function parseImportedPosesJson(raw, catalog) {
-  if (typeof raw !== "string" || !raw.trim()) return null;
+export function parseImportedPosesJsonWithReason(raw, catalog) {
+  if (typeof raw !== "string" || !raw.trim()) {
+    return {
+      ok: false,
+      reason: "empty",
+      error: "Не удалось прочитать коллекцию."
+    };
+  }
+  if (getUtf8ByteLength(raw) > IMPORT_JSON_MAX_BYTES) {
+    return {
+      ok: false,
+      reason: "size",
+      error: "Коллекция слишком большая — за раз поместится до 200 поз (файл до 5 МБ)."
+    };
+  }
   try {
     const parsed = /** @type {unknown} */ (JSON.parse(raw));
-    if (!parsed || typeof parsed !== "object") return null;
+    if (!parsed || typeof parsed !== "object") {
+      return { ok: false, reason: "invalid", error: "Не удалось прочитать коллекцию." };
+    }
 
     /** @type {unknown[] | null} */
     let list = null;
@@ -141,11 +163,20 @@ export function parseImportedPosesJson(raw, catalog) {
     } else {
       const obj = /** @type {Record<string, unknown>} */ (parsed);
       if (obj.app !== undefined && (typeof obj.app !== "string" || !VALID_APPS.has(obj.app))) {
-        return null;
+        return { ok: false, reason: "invalid", error: "Не удалось прочитать коллекцию." };
       }
       if (Array.isArray(obj.poses)) list = obj.poses;
     }
-    if (!list || list.length === 0) return null;
+    if (!list || list.length === 0) {
+      return { ok: false, reason: "invalid", error: "Не удалось прочитать коллекцию." };
+    }
+    if (list.length > IMPORT_JSON_MAX_POSES) {
+      return {
+        ok: false,
+        reason: "limit",
+        error: "Коллекция слишком большая — за раз поместится до 200 поз (файл до 5 МБ)."
+      };
+    }
 
     /** @type {import("./types.js").PoseReference[]} */
     const hydrated = [];
@@ -236,8 +267,21 @@ export function parseImportedPosesJson(raw, catalog) {
       });
     }
 
-    return hydrated.length > 0 ? { poses: hydrated, importedCount: hydrated.length } : null;
+    return hydrated.length > 0
+      ? { ok: true, poses: hydrated, importedCount: hydrated.length }
+      : { ok: false, reason: "invalid", error: "Не удалось прочитать коллекцию." };
   } catch {
-    return null;
+    return { ok: false, reason: "invalid", error: "Не удалось прочитать коллекцию." };
   }
+}
+
+/**
+ * Совместимая обёртка для парсинга JSON коллекции поз ("Pozy" / "PoseMatch").
+ * @param {string} raw
+ * @param {readonly import("./types.js").PoseReference[]} catalog
+ * @returns {{ poses: import("./types.js").PoseReference[], importedCount: number } | null}
+ */
+export function parseImportedPosesJson(raw, catalog) {
+  const res = parseImportedPosesJsonWithReason(raw, catalog);
+  return res.ok ? { poses: res.poses, importedCount: res.importedCount } : null;
 }
