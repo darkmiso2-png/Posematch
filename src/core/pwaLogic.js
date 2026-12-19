@@ -1,9 +1,12 @@
+import { SHARE_TARGET_CACHE_NAME, SHARE_TARGET_PARAM } from "./shareTargetLogic.js";
+
 const CACHE_PREFIX = "posematch-";
 export const SHELL_CACHE_NAME = "posematch-shell-v3";
 export const CDN_CACHE_NAME = "posematch-cdn-v1";
+export { SHARE_TARGET_CACHE_NAME };
 
 /** @type {readonly string[]} */
-export const ACTIVE_CACHE_NAMES = [SHELL_CACHE_NAME, CDN_CACHE_NAME];
+export const ACTIVE_CACHE_NAMES = [SHELL_CACHE_NAME, CDN_CACHE_NAME, SHARE_TARGET_CACHE_NAME];
 
 export { PRECACHE_URLS } from "./pwaPrecacheList.js";
 
@@ -108,4 +111,22 @@ export function canRegisterServiceWorker(env) {
     return env.hostname === "localhost" || env.hostname === "127.0.0.1" || env.hostname === "[::1]";
   }
   return false;
+}
+
+/**
+ * Определяет входящий `POST`-запрос PWA Web Share Target (`./?share-target=1`) того же origin.
+ * @param {{ method: string, url: string, appOrigin: string }} input
+ * @returns {boolean}
+ */
+export function isShareTargetPostRequest({ method, url, appOrigin }) {
+  if (!method || method.toUpperCase() !== "POST" || !url) {
+    return false;
+  }
+  try {
+    const parsed = new URL(url, appOrigin);
+    if (parsed.origin !== appOrigin) return false;
+    return parsed.searchParams.get(SHARE_TARGET_PARAM) === "1";
+  } catch {
+    return false;
+  }
 }
