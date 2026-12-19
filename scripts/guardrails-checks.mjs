@@ -114,7 +114,7 @@ export function checkLineBudgets(rootDir) {
     ...walkFiles(path.join(rootDir, "styles")),
     ...walkFiles(path.join(rootDir, "scripts")),
     ...listTopLevelMd(path.join(rootDir, ".agents")),
-    ...walkFiles(path.join(rootDir, ".agents", "skills"), "SKILL.md"),
+    ...walkFiles(path.join(rootDir, ".agents", "skills"), ".md"),
     ...ROOT_BUDGET_FILES.map((r) => path.join(rootDir, r))
   ].filter((f) => fs.existsSync(f));
   const testFiles = [
