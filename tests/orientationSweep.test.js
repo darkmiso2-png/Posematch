@@ -76,10 +76,13 @@ function installCanvasDomMock() {
           restore: () => {},
           translate: () => {},
           rotate: () => {},
+          scale: () => {},
           drawImage: () => {},
           getImageData: (_x, _y, w, h) => {
             getImageDataCalls.push({ w, h });
-            return { data: new Uint8ClampedArray(w * h * 4).fill(32) };
+            const data = new Uint8ClampedArray(w * h * 4).fill(32);
+            for (let i = 3; i < data.length; i += 4) data[i] = 255;
+            return { data };
           },
           putImageData: (imgData) => {
             putImageDataCalls.push(imgData);
