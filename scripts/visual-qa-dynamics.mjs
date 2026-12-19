@@ -6,7 +6,7 @@
 /** @typedef {{ dtMs: number, text: string, selector: string }} ToastEventRecord */
 /** @typedef {{ audioEvents: AudioEventRecord[], ttsEvents: TtsEventRecord[], motionEvents: MotionEventRecord[], toastEvents: ToastEventRecord[], tabBarHeightBeforePx: number | null, tabBarHeightAfterPx: number | null, clsScore: number, rawLayoutShift: number }} RawDynamicsSnapshot */
 /** @typedef {{ audioScore: { count: number, oscCount: number, noiseCount: number, ttsCount: number, summary: string, events: AudioEventRecord[], ttsEvents: TtsEventRecord[] }, motionInventory: { count: number, names: string[], summary: string, events: MotionEventRecord[] }, tabBarDeltaPx: number | null, tabBarIssue: boolean, clsScore: number, rawLayoutShift: number, clsIssue: boolean, toastHygiene: { allowToast: boolean, count: number, texts: string[], violated: boolean }, burstIntermediate?: boolean, issues: string[], totalIssues: number }} StepDynamicsSummary */
-/** @typedef {{ status: "compared" | "missing" | "v1.3-only" | "burst", comparePath: string | null, refPath: string | null, diffSummary: string }} StepRefComparison */
+/** @typedef {{ status: "compared" | "compared-preview" | "missing" | "v1.3-only" | "burst", comparePath: string | null, refPath: string | null, diffSummary: string }} StepRefComparison */
 
 const r1 = (/** @type {number} */ v) => Math.round(v * 10) / 10;
 const r3 = (/** @type {number} */ v) => Math.round(v * 1000) / 1000;

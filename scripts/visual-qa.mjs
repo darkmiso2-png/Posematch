@@ -7,6 +7,14 @@ import { buildVisualQaPacket, countReportIssues, parseVisualQaArgs } from "./vis
 import { appendLevel2PacketSections, countDynamicsIssues } from "./visual-qa-dynamics.mjs";
 import { installDynamicsMonitor } from "./visual-qa-dynamics-probe.mjs";
 import {
+  DEFAULT_PREVIEW_REL_PATH,
+  PREVIEW_SUBDIR,
+  capturePreviewRefBaselines,
+  resolvePreviewCaptureTargets,
+  resolvePreviewFile
+} from "./visual-qa-preview-ref.mjs";
+import {
+  V13_ONLY_STEPS,
   attachRefComparisons,
   captureReferenceBaseline,
   parseRefCliArgs
@@ -157,6 +165,45 @@ async function main() {
       args: ["--autoplay-policy=no-user-gesture-required"]
     });
 
+    /** @param {boolean} requirePreview */
+    const runPreviewCapture = async (requirePreview) => {
+      const preview = resolvePreviewFile(ROOT_DIR, refOpts.previewFile || DEFAULT_PREVIEW_REL_PATH);
+      if (!preview.exists) {
+        if (requirePreview) throw new Error(`Preview HTML не найден: ${preview.absPath}`);
+        return;
+      }
+      const targets = resolvePreviewCaptureTargets(
+        options.screens,
+        V13_ONLY_STEPS,
+        refOpts.previewSteps
+      );
+      if (targets.length === 0) {
+        if (requirePreview) {
+          throw new Error(
+            `Нет шагов v1.3 для экранов [${options.screens.join(",")}]. Добавь <screen>:<stepId> в V13_ONLY_STEPS или передай --step=<stepId>.`
+          );
+        }
+        return;
+      }
+      const started = await startStaticServer(ROOT_DIR);
+      server = started.server;
+      const saved = await capturePreviewRefBaselines({
+        browser,
+        baseUrl: started.baseUrl,
+        previewUrlPath: preview.urlPath,
+        targets,
+        baselineDir: refOpts.baselineDir
+      });
+      console.log(
+        `Preview reference baseline captured: steps=[${saved.map((s) => `${s.screen}:${s.stepId}`).join(",")}] dir=${path.join(refOpts.baselineDir, PREVIEW_SUBDIR)}`
+      );
+    };
+
+    if (refOpts.capturePreviewRef) {
+      await runPreviewCapture(true);
+      return;
+    }
+
     if (refOpts.captureRef) {
       await captureReferenceBaseline({
         browser,
@@ -168,6 +215,7 @@ async function main() {
       console.log(
         `Reference baseline captured: screens=[${options.screens.join(",")}] dir=${refOpts.baselineDir}`
       );
+      await runPreviewCapture(false);
       return;
     }
 

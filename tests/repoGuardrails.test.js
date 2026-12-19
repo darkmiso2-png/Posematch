@@ -251,6 +251,27 @@ describe("Detector 3: Two-tier line budgets with CRLF normalization", () => {
     ]);
   });
 
+  it("enforces <=350 line budget on all .md handbooks under .agents/skills/ (not only SKILL.md)", () => {
+    const makeLines = (/** @type {number} */ n) =>
+      Array.from({ length: n }, (_, i) => `line ${i + 1}`).join("\n") + "\n";
+    const dir = makeFixture({
+      ".agents/skills/design/SKILL.md": makeLines(80),
+      ".agents/skills/design/v13-patterns.md": makeLines(351),
+      ".agents/skills/design/audio-spec.md": makeLines(45),
+      ".agents/skills/design/nested/guide.md": makeLines(330),
+      ".agents/handoff/UI_SPEC.md": makeLines(420)
+    });
+    const res = checkLineBudgets(dir);
+    expect(res.ok).toBe(false);
+    expect(res.checkedFiles).toBe(4);
+    expect(res.redZone.map((r) => `${r.file}:${r.lines}/${r.limit}`)).toEqual([
+      ".agents/skills/design/v13-patterns.md:351/350"
+    ]);
+    expect(res.yellowZone.map((y) => `${y.file}:${y.lines}/${y.limit}`)).toEqual([
+      ".agents/skills/design/nested/guide.md:330/350"
+    ]);
+  });
+
   it("enforces <=350 line budget on ROADMAP_V13.md", () => {
     const makeLines = (/** @type {number} */ n) =>
       Array.from({ length: n }, (_, i) => `line ${i + 1}`).join("\n") + "\n";

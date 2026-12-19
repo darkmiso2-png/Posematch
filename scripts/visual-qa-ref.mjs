@@ -2,42 +2,20 @@
 import fs from "node:fs";
 import path from "node:path";
 import { installDynamicsMonitor } from "./visual-qa-dynamics-probe.mjs";
+import {
+  DEFAULT_BASELINE_DIR,
+  parseRefCliArgs,
+  resolveStepRefLookup
+} from "./visual-qa-preview-ref.mjs";
 import { buildRefStorageSeed, runRefScreenScenario } from "./visual-qa-ref-scenarios.mjs";
 import { startPozyMocRefServer } from "./visual-qa-ref-server.mjs";
 
+export { DEFAULT_BASELINE_DIR, parseRefCliArgs };
 export const DEFAULT_REF_SRC_DIR = "C:\\Antigravity-ref\\pozy-moc\\src";
-export const DEFAULT_BASELINE_DIR = "C:\\Antigravity-ref\\pozy-moc-baseline";
 /** Steps exclusive to Pozy PWA v1.3+ that have no direct 1:1 counterpart in pozy-moc. */
 export const V13_ONLY_STEPS = new Set(["settings:v13-engine-profile"]);
 
 const VIEWPORT = { width: 390, height: 844 };
-
-/**
- * Extracts Level-2 reference CLI flags while preserving strict `parseVisualQaArgs` compatibility.
- * @param {readonly string[]} argv
- * @returns {{ captureRef: boolean, refUrl: string | null, baselineDir: string, passthroughArgv: string[] }}
- */
-export function parseRefCliArgs(argv) {
-  let captureRef = false;
-  /** @type {string | null} */
-  let refUrl = null;
-  let baselineDir = DEFAULT_BASELINE_DIR;
-  /** @type {string[]} */
-  const passthroughArgv = [];
-  for (let i = 0; i < argv.length; i += 1) {
-    const t = argv[i];
-    if (t === "--capture-ref") captureRef = true;
-    else if (t === "--ref-url" || t.startsWith("--ref-url=")) {
-      refUrl = (t === "--ref-url" ? argv[++i] || "" : t.slice(10)).trim() || null;
-    } else if (t === "--baseline-dir" || t.startsWith("--baseline-dir=")) {
-      baselineDir =
-        (t === "--baseline-dir" ? argv[++i] || "" : t.slice(15)).trim() || DEFAULT_BASELINE_DIR;
-    } else {
-      passthroughArgv.push(t);
-    }
-  }
-  return { captureRef, refUrl, baselineDir, passthroughArgv };
-}
 
 /**
  * Classifies reference comparison status for a given screen step.
@@ -45,10 +23,19 @@ export function parseRefCliArgs(argv) {
  * @param {string} stepId
  * @param {boolean} hasBaselinePng
  * @param {ReadonlySet<string>} [v13OnlySet]
- * @returns {"compared" | "missing" | "v1.3-only"}
+ * @param {boolean} [hasPreviewRef]
+ * @returns {"compared" | "compared-preview" | "missing" | "v1.3-only"}
  */
-export function resolveRefStepStatus(screen, stepId, hasBaselinePng, v13OnlySet = V13_ONLY_STEPS) {
-  if (v13OnlySet.has(`${screen}:${stepId}`)) return "v1.3-only";
+export function resolveRefStepStatus(
+  screen,
+  stepId,
+  hasBaselinePng,
+  v13OnlySet = V13_ONLY_STEPS,
+  hasPreviewRef = false
+) {
+  if (v13OnlySet.has(`${screen}:${stepId}`)) {
+    return hasPreviewRef ? "compared-preview" : "v1.3-only";
+  }
   return hasBaselinePng ? "compared" : "missing";
 }
 
@@ -80,7 +67,7 @@ export function buildRefCompareDiff(refDyn, actDyn) {
 /**
  * Stitches `REF | ACTUAL` compare collages reusing ONE `about:blank` page with strict canvas cleanup.
  * @param {import("@playwright/test").Browser} browser
- * @param {ReadonlyArray<{ refPngPath: string, actualPngPath: string, outPngPath: string, title: string }>} jobs
+ * @param {ReadonlyArray<{ refPngPath: string, actualPngPath: string, outPngPath: string, title: string, refLabel?: string }>} jobs
  */
 export async function stitchCompareCollage(browser, jobs) {
   if (!jobs.length) return;
@@ -91,7 +78,7 @@ export async function stitchCompareCollage(browser, jobs) {
       const refDataUrl = `data:image/png;base64,${fs.readFileSync(job.refPngPath).toString("base64")}`;
       const actDataUrl = `data:image/png;base64,${fs.readFileSync(job.actualPngPath).toString("base64")}`;
       const mergedDataUrl = await page.evaluate(
-        async ({ refSrc, actSrc, label }) => {
+        async ({ refSrc, actSrc, label, refSource }) => {
           /** @param {string} src */
           const loadImg = (src) =>
             new Promise((resolve, reject) => {
@@ -132,7 +119,7 @@ export async function stitchCompareCollage(browser, jobs) {
             ctx.fillStyle = "#e2e8f0";
             ctx.font = "600 22px system-ui, -apple-system, sans-serif";
             ctx.textBaseline = "middle";
-            ctx.fillText(`REF · pozy-moc  (${label})`, 20, headerH / 2);
+            ctx.fillText(`REF · ${refSource}  (${label})`, 20, headerH / 2);
             ctx.fillText(`ACTUAL · Pozy PWA  (${label})`, refW + gap + 20, headerH / 2);
             ctx.drawImage(refImg, 0, headerH);
             ctx.drawImage(actImg, refW + gap, headerH);
@@ -143,7 +130,12 @@ export async function stitchCompareCollage(browser, jobs) {
             canvas.remove();
           }
         },
-        { refSrc: refDataUrl, actSrc: actDataUrl, label: job.title }
+        {
+          refSrc: refDataUrl,
+          actSrc: actDataUrl,
+          label: job.title,
+          refSource: job.refLabel || "pozy-moc"
+        }
       );
       const base64 = mergedDataUrl.replace(/^data:image\/png;base64,/, "");
       fs.writeFileSync(job.outPngPath, Buffer.from(base64, "base64"));
@@ -256,7 +248,7 @@ export async function attachRefComparisons({
   mediaDir,
   baselineDir = DEFAULT_BASELINE_DIR
 }) {
-  /** @type {Array<{ refPngPath: string, actualPngPath: string, outPngPath: string, title: string }>} */
+  /** @type {Array<{ refPngPath: string, actualPngPath: string, outPngPath: string, title: string, refLabel?: string }>} */
   const jobs = [];
   for (const scr of screens) {
     const refDir = path.join(baselineDir, scr.screen);
@@ -284,28 +276,40 @@ export async function attachRefComparisons({
         };
         continue;
       }
-      const refPngPath = path.join(refDir, `${step.id}.png`);
-      const hasRef = fs.existsSync(refPngPath);
-      const status = resolveRefStepStatus(scr.screen, step.id, hasRef);
-      if (status !== "compared") {
-        step.refCompare = {
-          status,
-          comparePath: null,
-          refPath: null,
-          diffSummary:
-            status === "v1.3-only" ? "только в Pozy PWA v1.3" : "нет эталона (--capture-ref)"
-        };
+      const lookup = resolveStepRefLookup(baselineDir, scr.screen, step.id, V13_ONLY_STEPS);
+      const status = resolveRefStepStatus(
+        scr.screen,
+        step.id,
+        lookup.hasBaselinePng,
+        V13_ONLY_STEPS,
+        lookup.hasPreviewRef
+      );
+      if (status !== "compared" && status !== "compared-preview") {
+        const diffSummary =
+          status === "v1.3-only"
+            ? "только в Pozy PWA v1.3 (--capture-preview-ref)"
+            : "нет эталона (--capture-ref)";
+        step.refCompare = { status, comparePath: null, refPath: null, diffSummary };
         continue;
       }
+      const isPreview = status === "compared-preview";
       const outFileName = `${step.id}-compare.png`;
       const actualPngPath = path.join(mediaDir, scr.screen, `${step.id}.png`);
       const outPngPath = path.join(mediaDir, scr.screen, outFileName);
-      jobs.push({ refPngPath, actualPngPath, outPngPath, title: `${scr.screen}/${step.id}` });
+      jobs.push({
+        refPngPath: lookup.refPngPath,
+        actualPngPath,
+        outPngPath,
+        title: `${scr.screen}/${step.id}`,
+        refLabel: isPreview ? "ui-preview" : "pozy-moc"
+      });
       step.refCompare = {
-        status: "compared",
+        status,
         comparePath: `.agents/handoff/qa-media/${scr.screen}/${outFileName}`,
-        refPath: refPngPath,
-        diffSummary: buildRefCompareDiff(refProfile?.steps?.[step.id]?.dynamics, step.dynamics)
+        refPath: lookup.refPngPath,
+        diffSummary: isPreview
+          ? "REF · ui-preview (v1.3)"
+          : buildRefCompareDiff(refProfile?.steps?.[step.id]?.dynamics, step.dynamics)
       };
     }
   }

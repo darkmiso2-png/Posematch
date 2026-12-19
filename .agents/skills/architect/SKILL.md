@@ -35,7 +35,7 @@ description: >-
 
 1. **Порог `pre-extract`:** если любой целевой файл уже превышает `320` строк (или после правок превысит `350`), заложи предварительный чистый `pre-extract` до реализации фичи.
 2. **Прекэш и CSS (обязательно):** любой план с `pre-extract` или новым файлом в `src/` / `styles/` обязан включать обновление `src/core/pwaPrecacheList.js` (а для нового CSS — также `<link>` в `index.html`).
-3. **Новый UI `v1.3` вне `pozy-moc`:** зафиксируй обязательный входной `/design` (`.agents/handoff/UI_SPEC.md`), регистрацию новых шагов в `V13_ONLY_STEPS` (`scripts/visual-qa-ref.mjs`), запись в `Intentional Deltas` (`.agents/qa-auditor-prompt.md`) и выходной `/visual-qa` до вердикта `SHIP`.
+3. **Новый UI `v1.3` вне `pozy-moc`:** зафиксируй обязательный входной `/design` с опорой на `.agents/skills/design/v13-patterns.md` и `.agents/skills/design/audio-spec.md` (`.agents/handoff/UI_SPEC.md` + `ui-preview.html?step=<stepId>`), снятие PNG-эталона из `ui-preview.html?step=<stepId>` (`qa:visual --capture-preview-ref` / `--capture-ref`) во внешнюю папку до уборки worktree в `/ship`, регистрацию шагов в `V13_ONLY_STEPS` (`scripts/visual-qa-ref.mjs`), запись в `Intentional Deltas` (`.agents/qa-auditor-prompt.md`) и выходной `/visual-qa` до вердикта `SHIP`.
 4. **Одиночный worktree vs `/swarm`:**
    - при `< 3` потоков и `< 5` файлов — одиночный worktree;
    - при `>= 3` независимых потоках или `>= 5` непересекающихся файлов — режим `/swarm` с записью контракта интерфейсов и границ владения в `.agents/handoff/SWARM_CONTRACT.md`;

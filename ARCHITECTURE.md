@@ -19,14 +19,15 @@
 - `scripts/visual-qa-audio-probe.mjs` / `scripts/visual-qa-dynamics-probe.mjs` — closure-free `addInitScript`-сенсоры Web Audio/TTS, анимаций, `.tab-bar`, `toastHygiene` и чистого `CLS`.
 - `scripts/visual-qa-dynamics.mjs` — чистые DOM-free анализаторы Уровня 2 (`classifyColdSheetMounts`, `evaluateStepDynamics`, `countDynamicsIssues`) и генератор секций динамики/референсов в `VISUAL_QA_PACKET.md`.
 - `scripts/visual-qa-ref-server.mjs` / `scripts/visual-qa-ref-scenarios.mjs` — Read-Only HTTP/TSX-сервер `pozy-moc` (`ts.transpileModule`, кэш `_runtime/`) и Playwright-сценарии 5 эталонных экранов.
-- `scripts/visual-qa-ref.mjs` — `--capture-ref` в `C:\Antigravity-ref\pozy-moc-baseline\`, склейка парных коллажей `REF | ACTUAL` (`*-compare.png`) на переиспользуемой `about:blank` странице с обнулением `<canvas>` и дифф динамики.
+- `scripts/visual-qa-ref.mjs` / `scripts/visual-qa-preview-ref.mjs` — `--capture-ref` (`pozy-moc`), `--capture-preview-ref` (`v1.3` `ui-preview.html?step=<stepId>` → `_v13-preview/`), склейка `REF | ACTUAL` (`*-compare.png`, `compared-preview`) на `about:blank` с обнулением `<canvas>` и дифф динамики.
 - `scripts/guardrails.mjs` / `scripts/guardrails-checks.mjs` / `scripts/guardrails-ast.mjs` — детерминированный CLI-контур `npm run guardrails` (0 доп. пакетов): двусторонний `PRECACHE_URLS` (1-hop AST), чистота `src/core/` (вкл. `globalThis`/dynamic import), бюджеты строк (`<=350`/`<=500`) и гигиена тестов/ключей.
 - `.agents/qa-auditor-prompt.md` — эталонный чек-лист стерильного визуального судьи Pozy Уровня 2 (реестр `Intentional Deltas`, правило экономии vision-контекста, коллажи `REF | ACTUAL`, динамика, `#34D399`, `P0 / P1 / P2 / Косметика`).
 - `.agents/invariants.md` — неизменяемые доменные инварианты Pozy (Срезы 1–4: lifecycle, MediaPipe/HAL/GPU, санитайзер/IDB, PWA/`#34D399`/тосты/терминология).
-- `.agents/skills/visual-qa/SKILL.md` — скилл локального визуального аудита Уровня 2 (`--capture-ref` → `qa:visual` → стерильный `/review` → `VISUAL_QA_REPORT.md`).
+- `.agents/skills/visual-qa/SKILL.md` — скилл локального визуального аудита Уровня 2 (`--capture-ref`/`--capture-preview-ref` → `qa:visual` → стерильный `/review` → `VISUAL_QA_REPORT.md` + чек-лист аудита живых `.mp4`).
 - `.agents/skills/architect/SKILL.md` / `.agents/skills/ship/SKILL.md` — локальный Техлид (`/architect` с изолированным `plan-breaker`) и безопасное закрытие ветки (`/ship` с 4 гейтами и Windows-уборкой worktree).
+- `.agents/skills/design/SKILL.md` / `v13-patterns.md` / `audio-spec.md` — UI/UX-контур `/design` (Lens Coating Liquid Glass, `?step=<stepId>` через `e2e/static-server.mjs`, паттерны экранов `v1.3` и акустический контракт `AudioFX`).
 - `knip.json` — поиск мертвого кода и неиспользуемых экспортов.
-- `.prettierrc` — правила форматирования кода.
+- `.prettierrc` / `.gitattributes` — правила форматирования и фиксация `* text=auto eol=lf` (+ `binary` для медиа/аудио/WASM) для Windows worktree.
 - `.geminiignore` — список игнорируемых директорий и артефактов.
 - `GEMINI.md` — конституция проекта, стек и инженерные ограничения.
 - `SPEC.md` — требования 4 экранов, жесткие контракты данных и Edge Cases.
