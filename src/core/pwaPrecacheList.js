@@ -141,6 +141,7 @@ export const PRECACHE_URLS = [
   "./src/main.js",
   "./src/services/audioEngine.js",
   "./src/services/audioFx.js",
+  "./src/services/audioFxV13.js",
   "./src/services/audioProfiles.js",
   "./src/services/audioVoiceService.js",
   "./src/services/cameraFlashService.js",
