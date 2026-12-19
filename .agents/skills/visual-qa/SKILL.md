@@ -81,7 +81,20 @@ npm run qa:visual -- --screen=poses
 8. **Аудио и переходы (сверка с `audio-spec.md`):** проверь живой звук **сразу после закрытия нативного пикера файлов** (`AudioContext.resume()`), отсутствие треска/double-fire на слайдерах и Target Pitch, чистоту затворов (без примеси калимбы), русский TTS таймера (`Три, два, один`) и отсутствие системного спиннера перед mist-лоадером.
 9. **Покрытия и медиа:** проверь смену `opal / sakura / mint`, отсутствие мигания обложек «Моих подборок» и совпадение масштаба/вертикали между `Фото` и `Скелет/Призрак/Контур`.
 
+## Гейт сверки стоковых поз (`npm run qa:presets`)
+
+Обязателен при любых правках `assets/images/pose-*.webp`, `src/core/presetData.js`, `src/core/stockPhotoCatalog.js` или `src/core/ideaPacksCatalog*.js`:
+
+```powershell
+npm run qa:presets
+```
+
+- Запускает офлайн-герметичную проверку всех 24 стоковых фото через реальный каскад MediaPipe Heavy + Flip TTA (кэш `C:\Antigravity-ref\pozy-moc-baseline\_mp-cache\`).
+- Генерирует единый Contact Sheet `.agents/handoff/qa-media/presets/presets-contact-sheet.png` (фото + скелет, контур и метки плеч `Л`/`П`) и падает с `exit != 0` при дрейфе координат выше порога или инверсии `Л`/`П`.
+- При обновлении стоковых фото сначала перегенерируй каталог командой `node scripts/calibrate-presets.mjs`, затем прогони `npm run qa:presets` и приложи Contact Sheet PNG стерильному визуальному ревьюеру.
+
 ## Критерий завершения
 - Заполнены `.agents/handoff/VISUAL_QA_PACKET.md` и медиа `.agents/handoff/qa-media/<screen>/` (`*-compare.png` + необходимые одиночные PNG).
+- При правках стоковых фото/каталогов пройден `npm run qa:presets` (`exit 0`) и проверен `.agents/handoff/qa-media/presets/presets-contact-sheet.png`.
 - Стерильный ревьюер сформировал `.agents/handoff/VISUAL_QA_REPORT.md` с явным вердиктом `SHIP` / `FIX`.
 - При вердикте `FIX` — верни список `P0`/`P1` на исправление через стандартный цикл `/plan` → `/code`.
