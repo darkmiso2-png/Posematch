@@ -1,38 +1,17 @@
-import { formatExportToastText, serializePosesCollection } from "./core/poseTransferLogic.js";
 import { AudioFX } from "./services/audioFx.js";
 import { installAudioUnlockListener } from "./services/audioVoiceService.js";
-import { copyTextSafe } from "./services/clipboardService.js";
 import { clearCutoutMemoryCache } from "./services/cutoutCacheService.js";
 import { installGlobalErrorCapture, recordDiagnosticError } from "./services/diagnosticsService.js";
 import { Haptics } from "./services/hapticsService.js";
 import { initPoseLandmarker } from "./services/mediapipeService.js";
 import { registerPwaServiceWorker } from "./services/pwaService.js";
-import {
-  addIdeaPack,
-  clearShots,
-  deleteCustomPose,
-  getState,
-  importPosesCollection,
-  importSharedPose,
-  navigateTo,
-  openCalibrationDraft,
-  removeUserPack,
-  renameCustomPose,
-  startPoseQueue,
-  subscribe,
-  updateRuntime,
-  updateSettings
-} from "./state/store.js";
-import { createBottomSheetController } from "./ui/bottomSheet.js";
+import { clearShots, getState, navigateTo, subscribe, updateRuntime } from "./state/store.js";
+import { createAppSheetsWiring } from "./ui/appSheetsWiring.js";
 import { createCameraController } from "./ui/cameraController.js";
 import { createFloatingTabBar } from "./ui/floatingTabBar.js";
 import { clearGhostSilhouetteCache } from "./ui/ghostSilhouetteRenderer.js";
-import { createIdeasSheetHandlers } from "./ui/ideasSheetHandlers.js";
-import { registerIdeasSheetViews } from "./ui/ideasSheetViews.js";
 import { createDeepEveningMistLoader } from "./ui/mistLoader.js";
 import { installOpalGlint } from "./ui/opalGlint.js";
-import { handleStartupQrPoseImport, registerPoseQrSheetView } from "./ui/poseQrSheetView.js";
-import { registerPosesSheetViews } from "./ui/posesSheetViews.js";
 import { createScreenRouter } from "./ui/router.js";
 import { createCalibrationScreen } from "./ui/screens/calibrationScreen.js";
 import { createCameraScreen } from "./ui/screens/cameraScreen.js";
@@ -48,6 +27,7 @@ const mpText = /** @type {HTMLElement} */ (document.querySelector("#mp-status-te
 const tabBarWrap = /** @type {HTMLElement | null} */ (document.querySelector("#floating-tab-bar"));
 const tabScrim = /** @type {HTMLElement | null} */ (document.querySelector("#tab-bottom-scrim"));
 const toastEl = /** @type {HTMLElement | null} */ (document.querySelector("#app-toast"));
+const preCropEl = /** @type {HTMLElement | null} */ (document.querySelector("#precrop-root"));
 const sheetEl = /** @type {HTMLElement | null} */ (document.querySelector("#bottom-sheet-root"));
 const mistLoaderEl = /** @type {HTMLElement | null} */ (
   document.querySelector("#deep-mist-loader")
@@ -65,15 +45,20 @@ const screens = {
 
 /** @type {ReturnType<typeof createCameraController> | null} */
 let camController = null;
-/** @type {ReturnType<typeof createBottomSheetController> | null} */
-let bottomSheet = null;
+/** @type {ReturnType<typeof createAppSheetsWiring> | null} */
+let sheets = null;
 /** @type {import("./core/types.js").MistLoaderController | null} */
 let mistLoader = null;
 
 const toast = toastEl
   ? createToastController(toastEl, {
       isBlocked: () =>
-        Boolean(bottomSheet?.isOpen() || mistLoader?.isActive() || cameraView?.isDockOpen?.())
+        Boolean(
+          sheets?.bottomSheet?.isOpen() ||
+          sheets?.importFlow?.isPreCropOpen() ||
+          mistLoader?.isActive() ||
+          cameraView?.isDockOpen?.()
+        )
     })
   : null;
 
@@ -85,28 +70,19 @@ mistLoader = mistLoaderEl
     })
   : null;
 
-bottomSheet = sheetEl
-  ? createBottomSheetController({
-      container: sheetEl,
-      getUiLang: () => getState().settings.lang,
-      onBeforeOpen: () => (toast?.dismiss(), tabBar?.cancelLaunch()),
-      onSelectUiLang: (lang) => {
-        AudioFX.playTick();
-        Haptics.tick();
-        updateSettings({ lang });
-        bottomSheet?.close(false);
-      },
-      onImportPosesJson: (rawJson) => {
-        const res = importPosesCollection(rawJson);
-        if (!res.ok) return false;
-        AudioFX.opticalDroplet(true);
-        Haptics.tap();
-        bottomSheet?.close(false);
-        toast?.show(`Импортировано поз: ${res.importedCount}`, { star: true });
-        return true;
-      }
-    })
-  : null;
+sheets = createAppSheetsWiring({
+  sheetEl,
+  preCropEl,
+  mistLoader,
+  onBeforeOpenSheet: () => {
+    toast?.dismiss();
+    tabBar?.cancelLaunch();
+  },
+  onToast: (text, opts) => toast?.show(text, opts)
+});
+
+const { bottomSheet, importFlow, ideasSheetHandlers, exportPosesToClipboard, runStartupImports } =
+  sheets;
 
 const cameraView = createCameraScreen(screens.camera, {
   onSelectCamera: (id) => camController?.selectCamera(id),
@@ -125,39 +101,6 @@ const cameraView = createCameraScreen(screens.camera, {
   onOpenUploadPhoto: () => bottomSheet?.open("uploadPhoto"),
   onCancelToasts: () => toast?.dismiss()
 });
-
-const ideasSheetHandlers = createIdeasSheetHandlers({
-  getState,
-  addIdeaPack,
-  removeUserPack,
-  startPoseQueue,
-  navigateTo,
-  closeSheet: () => bottomSheet?.close(false),
-  onToast: (text, opts) => toast?.show(text, opts)
-});
-
-if (bottomSheet) {
-  registerPosesSheetViews(bottomSheet, {
-    getState,
-    openCalibrationDraft,
-    renameCustomPose,
-    deleteCustomPose,
-    onOpenShareQr: (poseId) => bottomSheet?.open("poseQr", { poseId }),
-    onToast: (text) => toast?.show(text),
-    mistLoader
-  });
-  registerPoseQrSheetView(bottomSheet, {
-    getState,
-    onToast: (text, opts) => toast?.show(text, opts)
-  });
-  registerIdeasSheetViews(bottomSheet, {
-    getState,
-    onAddIdeaPack: (pack) => ideasSheetHandlers.handleAddIdeaPack(pack, false),
-    onShootIdeaPack: ideasSheetHandlers.handleShootIdeaPack,
-    onShootUserPack: ideasSheetHandlers.handleShootUserPack,
-    onRemoveUserPack: ideasSheetHandlers.handleRemoveUserPack
-  });
-}
 
 camController = createCameraController(cameraView, {
   onShotSaved: (info) => toast?.showCaptureToast(info),
@@ -199,27 +142,14 @@ const settingsView = createSettingsScreen(screens.settings, {
   onApplyCoating: (coating) => {
     if (appShell) appShell.dataset.coating = coating;
   },
-  onExportPoses: () => {
-    const s = getState();
-    const collection = [...s.presets, ...s.savedCalibrations];
-    const json = serializePosesCollection(collection);
-    void copyTextSafe(json).then((ok) => {
-      if (ok) {
-        AudioFX.opticalDroplet(true);
-        Haptics.tick();
-        toast?.show(formatExportToastText(collection.length), { star: true });
-      } else {
-        toast?.show("Не удалось скопировать коллекцию в буфер обмена", { tone: "error" });
-      }
-    });
-  }
+  onExportPoses: exportPosesToClipboard
 });
 
 const tabBar = tabBarWrap
   ? createFloatingTabBar({
       container: tabBarWrap,
       scrimEl: tabScrim,
-      canLaunchCamera: () => !bottomSheet?.isOpen(),
+      canLaunchCamera: () => !bottomSheet?.isOpen() && !importFlow?.isPreCropOpen(),
       onNavigate: (target) => navigateTo(target),
       onReselectTab: (target) => {
         if (target === "ideas" && ideasView.hasOpenShelf()) {
@@ -301,13 +231,7 @@ function syncUI(state) {
 
 subscribe(syncUI);
 syncUI(getState());
-handleStartupQrPoseImport({
-  locationHref: window.location.href,
-  replaceUrl: (nextUrl) => window.history.replaceState(null, "", nextUrl),
-  importSharedPose,
-  setMirrorRef: (mirrored) => updateSettings({ mirrorRef: mirrored }),
-  onToast: (text, opts) => toast?.show(text, opts)
-});
+runStartupImports();
 installOpalGlint(appShell);
 installAudioUnlockListener();
 installGlobalErrorCapture();
@@ -325,6 +249,7 @@ window.addEventListener("pagehide", (event) => {
   mistLoader?.hideImmediate();
   camController?.deactivate();
   if (!event.persisted) {
+    importFlow?.cleanup();
     clearShots();
     clearCutoutMemoryCache();
     clearGhostSilhouetteCache();
@@ -334,6 +259,7 @@ window.addEventListener("pagehide", (event) => {
 window.addEventListener("beforeunload", () => {
   mistLoader?.hideImmediate();
   camController?.deactivate();
+  importFlow?.cleanup();
   clearShots();
   clearCutoutMemoryCache();
   clearGhostSilhouetteCache();

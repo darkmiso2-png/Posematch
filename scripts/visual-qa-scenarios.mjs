@@ -5,6 +5,7 @@ import { evaluateStepDynamics } from "./visual-qa-dynamics.mjs";
 import { collectDynamicsSnapshot, markDynamicsStep } from "./visual-qa-dynamics-probe.mjs";
 import { collectDomSnapshot, resetImageObserver, waitUiSettled } from "./visual-qa-probe.mjs";
 import { seedCalibrationCutoutInPage } from "./visual-qa-seed.mjs";
+import { runCalibrationWaveASteps, runPosesWaveASteps } from "./visual-qa-wave-a.mjs";
 export { buildScreenStorageSeed, buildSeedLandmarks } from "./visual-qa-seed.mjs";
 
 /** @param {number} ms */
@@ -202,6 +203,7 @@ export async function runScreenScenario(ctx) {
     await page.locator(".filter-row .pill-chip").nth(2).click();
     await sleep(240);
     await snap("08-fav-and-filter", "08 Fav + filter", { allowToast: false });
+    await runPosesWaveASteps({ page, baseUrl, snap });
   } else if (screen === "ideas") {
     await openTabScreen(page, baseUrl, "ideas");
     await resetImageObserver(page);
@@ -270,6 +272,7 @@ export async function runScreenScenario(ctx) {
     await sleep(320);
     await waitUiSettled(page);
     await snap("v13-calib-mode-silhouette", "v1.3 Mode silhouette");
+    await runCalibrationWaveASteps({ page, snap });
   }
 
   return { screen, steps, runtimeErrors: [...runtimeErrors] };

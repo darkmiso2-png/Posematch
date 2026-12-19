@@ -270,6 +270,7 @@ export function createImportFlowController(deps) {
     } catch {
       // игнорируем ограничения history.replaceState
     }
+    deps.navigateTo("hub");
     const consumed = await consumePendingSharedPhotos({
       cacheStorage: opts.cacheStorage,
       baseUrl: opts.locationHref

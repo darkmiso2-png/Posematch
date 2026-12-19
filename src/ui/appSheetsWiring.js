@@ -1,0 +1,157 @@
+import { formatExportToastText, serializePosesCollection } from "../core/poseTransferLogic.js";
+import { AudioFX } from "../services/audioFx.js";
+import { copyTextSafe } from "../services/clipboardService.js";
+import { Haptics } from "../services/hapticsService.js";
+import {
+  addIdeaPack,
+  deleteCustomPose,
+  getState,
+  importPosesCollection,
+  importSharedPose,
+  navigateTo,
+  openCalibrationDraft,
+  removeUserPack,
+  renameCustomPose,
+  saveImportedPoseBatch,
+  setHubFavOnly,
+  setHubFilter,
+  startPoseQueue,
+  updateSettings
+} from "../state/store.js";
+import { createBottomSheetController } from "./bottomSheet.js";
+import { createIdeasSheetHandlers } from "./ideasSheetHandlers.js";
+import { registerIdeasSheetViews } from "./ideasSheetViews.js";
+import { createImportFlowController } from "./importFlowController.js";
+import { handleStartupQrPoseImport, registerPoseQrSheetView } from "./poseQrSheetView.js";
+import { registerPosesSheetViews } from "./posesSheetViews.js";
+import { registerShareTargetSheetView } from "./shareTargetSheetView.js";
+
+/**
+ * Монтирует единый `BottomSheet`, контроллер импорта (`[0.12]`/`[0.15]`) и все шторки приложения.
+ * Вынесено из `src/main.js` для удержания бюджета строк и чистоты точки входа.
+ * @param {{
+ *   sheetEl: HTMLElement | null,
+ *   preCropEl: HTMLElement | null,
+ *   mistLoader: import("../core/types.js").MistLoaderController | null,
+ *   onBeforeOpenSheet: () => void,
+ *   onToast: (text: string, opts?: { tone?: "default" | "error", star?: boolean }) => void
+ * }} deps
+ */
+export function createAppSheetsWiring(deps) {
+  /** @type {ReturnType<typeof createBottomSheetController> | null} */
+  let bottomSheet = null;
+  /** @type {ReturnType<typeof createImportFlowController> | null} */
+  let importFlow = null;
+
+  bottomSheet = deps.sheetEl
+    ? createBottomSheetController({
+        container: deps.sheetEl,
+        getUiLang: () => getState().settings.lang,
+        onBeforeOpen: deps.onBeforeOpenSheet,
+        onSelectUiLang: (lang) => {
+          AudioFX.playTick();
+          Haptics.tick();
+          updateSettings({ lang });
+          bottomSheet?.close(false);
+        },
+        onImportPosesJson: (rawJson) =>
+          importFlow?.handleImportPosesJson(rawJson) ?? {
+            ok: false,
+            error: "Импорт недоступен."
+          },
+        onOpenMyPoses: () => importFlow?.handleOpenMyPoses()
+      })
+    : null;
+
+  importFlow = createImportFlowController({
+    preCropContainer: deps.preCropEl,
+    getState,
+    importPosesCollection,
+    openCalibrationDraft,
+    saveImportedPoseBatch,
+    setHubFilter,
+    setHubFavOnly,
+    navigateTo,
+    closeSheet: (explicit) => bottomSheet?.close(explicit),
+    openSheet: (kind, payload) => Boolean(bottomSheet?.open(kind, payload)),
+    isSheetOpen: () => Boolean(bottomSheet?.isOpen()),
+    onToast: deps.onToast,
+    mistLoader: deps.mistLoader
+  });
+
+  const ideasSheetHandlers = createIdeasSheetHandlers({
+    getState,
+    addIdeaPack,
+    removeUserPack,
+    startPoseQueue,
+    navigateTo,
+    closeSheet: () => bottomSheet?.close(false),
+    onToast: deps.onToast
+  });
+
+  if (bottomSheet) {
+    registerPosesSheetViews(bottomSheet, {
+      getState,
+      openCalibrationDraft,
+      renameCustomPose,
+      deleteCustomPose,
+      openPreCrop: importFlow.openPreCrop,
+      onOpenMyPoses: importFlow.handleOpenMyPoses,
+      onOpenShareQr: (poseId) => bottomSheet?.open("poseQr", { poseId }),
+      onToast: (text) => deps.onToast(text),
+      mistLoader: deps.mistLoader
+    });
+    registerShareTargetSheetView(bottomSheet, {
+      onConfirmFiles: importFlow.handleShareTargetConfirm,
+      onOpenUploadSheet: () => bottomSheet?.open("uploadPhoto")
+    });
+    registerPoseQrSheetView(bottomSheet, {
+      getState,
+      onToast: deps.onToast
+    });
+    registerIdeasSheetViews(bottomSheet, {
+      getState,
+      onAddIdeaPack: (pack) => ideasSheetHandlers.handleAddIdeaPack(pack, false),
+      onShootIdeaPack: ideasSheetHandlers.handleShootIdeaPack,
+      onShootUserPack: ideasSheetHandlers.handleShootUserPack,
+      onRemoveUserPack: ideasSheetHandlers.handleRemoveUserPack
+    });
+  }
+
+  function exportPosesToClipboard() {
+    const s = getState();
+    const collection = [...s.presets, ...s.savedCalibrations];
+    const json = serializePosesCollection(collection);
+    void copyTextSafe(json).then((ok) => {
+      if (ok) {
+        AudioFX.opticalDroplet(true);
+        Haptics.tick();
+        deps.onToast(formatExportToastText(collection.length), { star: true });
+      } else {
+        deps.onToast("Не удалось скопировать коллекцию в буфер обмена", { tone: "error" });
+      }
+    });
+  }
+
+  function runStartupImports() {
+    handleStartupQrPoseImport({
+      locationHref: window.location.href,
+      replaceUrl: (nextUrl) => window.history.replaceState(null, "", nextUrl),
+      importSharedPose,
+      setMirrorRef: (mirrored) => updateSettings({ mirrorRef: mirrored }),
+      onToast: deps.onToast
+    });
+    void importFlow?.handleStartupShareTarget({
+      locationHref: window.location.href,
+      replaceUrl: (nextUrl) => window.history.replaceState(null, "", nextUrl)
+    });
+  }
+
+  return {
+    bottomSheet,
+    importFlow,
+    ideasSheetHandlers,
+    exportPosesToClipboard,
+    runStartupImports
+  };
+}
