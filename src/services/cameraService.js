@@ -11,6 +11,7 @@ import {
   waitCameraDelay
 } from "../core/cameraConstraintsLogic.js";
 import { classifyCameraError } from "../core/cameraHudLogic.js";
+import { validateUploadPhotoMime } from "../core/trackingModeLogic.js";
 import { turnOffTorchSafe } from "./cameraFlashService.js";
 import { requestVideoStreamWithHdFallback } from "./cameraHardwareService.js";
 import { createAbortableVideoAttach, safeResetVideoElement } from "./cameraVideoAttach.js";
@@ -284,10 +285,16 @@ export function captureVideoFrame(
  * @returns {Promise<{ img: HTMLImageElement, dataUrl: string, aspect: number }>}
  */
 export function loadImageFile(fileOrBlob) {
+  const mimeCheck = validateUploadPhotoMime(fileOrBlob);
+  if (!mimeCheck.ok) {
+    return Promise.reject(new Error(mimeCheck.error));
+  }
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(fileOrBlob);
     const img = new Image();
     img.onload = () => {
+      img.onload = null;
+      img.onerror = null;
       URL.revokeObjectURL(url);
       const iw = img.naturalWidth || img.width || 480;
       const ih = img.naturalHeight || img.height || 640;
@@ -295,10 +302,19 @@ export function loadImageFile(fileOrBlob) {
       const c = document.createElement("canvas");
       c.width = Math.round(iw * scale);
       c.height = Math.round(ih * scale);
-      c.getContext("2d")?.drawImage(img, 0, 0, c.width, c.height);
-      resolve({ img, dataUrl: c.toDataURL("image/jpeg", 0.86), aspect: iw / ih });
+      let dataUrl = "";
+      try {
+        c.getContext("2d")?.drawImage(img, 0, 0, c.width, c.height);
+        dataUrl = c.toDataURL("image/jpeg", 0.86);
+      } finally {
+        c.width = 0;
+        c.height = 0;
+      }
+      resolve({ img, dataUrl, aspect: iw / ih });
     };
     img.onerror = () => {
+      img.onload = null;
+      img.onerror = null;
       URL.revokeObjectURL(url);
       reject(new Error("Не удалось прочитать изображение"));
     };

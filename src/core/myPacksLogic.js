@@ -17,6 +17,7 @@ import {
   sanitizeUserText
 } from "./poseSanitizer.js";
 import { PRESET_DEFINITIONS } from "./presetData.js";
+import { normalizeTrackingMode } from "./trackingModeLogic.js";
 
 export const MY_PACKS_STORAGE_KEY = "pozy_my_packs_v1";
 
@@ -204,6 +205,7 @@ function sanitizePackPose(raw, knownPhotoMap) {
     autoLandmarks,
     ...(worldLandmarks ? { worldLandmarks } : {}),
     autoDetected: obj.autoDetected !== false,
+    trackingMode: normalizeTrackingMode(obj.trackingMode),
     createdAt
   };
 }

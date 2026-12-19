@@ -4,7 +4,7 @@ import {
   getFramingCutoffY
 } from "../../core/calibrationLoupeLogic.js";
 import { clamp, isJointActive, midpoint } from "../../core/poseMath.js";
-import { drawGhostSilhouette } from "../ghostSilhouetteRenderer.js";
+import { computeGhostLayerAlpha, drawGhostSilhouette } from "../ghostSilhouetteRenderer.js";
 
 /** @typedef {"outline" | "skeleton" | "ghost"} CalibrationLayerMode */
 
@@ -76,12 +76,28 @@ export function createCalibrationCoatingStroke(ctx, width, height, palette) {
  *   palette: { c1: string, c2: string },
  *   framing: import("../../core/types.js").PoseFraming,
  *   filledGhost: boolean,
+ *   cutoutImg?: HTMLImageElement | null,
+ *   isMirrored?: boolean,
+ *   ghostOpacity?: number,
+ *   ignoreFramingDim?: boolean,
  *   scaleFactor?: number
  * }} params
  */
 export function drawCalibrationSilhouetteLayer(ctx, params) {
-  const { width, height, landmarks, palette, framing, filledGhost, scaleFactor = 1 } = params;
-  const excluded = getExcludedJointsForFraming(framing);
+  const {
+    width,
+    height,
+    landmarks,
+    palette,
+    framing,
+    filledGhost,
+    cutoutImg = null,
+    isMirrored = false,
+    ghostOpacity = 85,
+    ignoreFramingDim = false,
+    scaleFactor = 1
+  } = params;
+  const excluded = ignoreFramingDim ? undefined : getExcludedJointsForFraming(framing);
   const inv = 1 / Math.max(0.5, scaleFactor);
   const ptPx = (/** @type {number} */ idx) => ({
     x: landmarks[idx].x * width,
@@ -100,6 +116,19 @@ export function drawCalibrationSilhouetteLayer(ctx, params) {
   const strokeGrad = createCalibrationCoatingStroke(ctx, width, height, palette);
 
   if (filledGhost) {
+    if (cutoutImg && (cutoutImg.naturalWidth || cutoutImg.width || 0) > 0) {
+      const alpha = computeGhostLayerAlpha(ghostOpacity, 1);
+      if (alpha <= 0) return;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      if (isMirrored) {
+        ctx.translate(width, 0);
+        ctx.scale(-1, 1);
+      }
+      ctx.drawImage(cutoutImg, 0, 0, width, height);
+      ctx.restore();
+      return;
+    }
     const targetPts = landmarks.map((p) => ({
       x: (p?.x ?? 0) * width,
       y: (p?.y ?? 0) * height,
@@ -109,7 +138,7 @@ export function drawCalibrationSilhouetteLayer(ctx, params) {
       width,
       height,
       targetPts,
-      overlayOpacity: 85,
+      overlayOpacity: ghostOpacity,
       fillColor: "rgba(241, 245, 249, 1)",
       excludedJoints: excluded,
       dimmedAlpha: 0.16,

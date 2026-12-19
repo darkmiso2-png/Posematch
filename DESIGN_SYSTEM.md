@@ -33,6 +33,9 @@
 | `--ink-3` / `--text-dim` | `rgba(162, 171, 188, 0.52)` / `#667287` | Приглушённый текст |
 | `--pearl` / `--pearl-ink` | `#f4f6fa` / `#0e1014` | Жемчужная заливка CTA и активных капсул |
 | `--danger` / `--danger-bg` | `#f87171` / `rgba(248, 113, 113, 0.14)` | Ошибки, деструктивные действия |
+| `--warn-amber` / `--warn-amber-bg` | `#f59e0b` / `rgba(245, 158, 11, 0.12)` | Мягкие предупреждения (`[0.13]` fallback / пустые состояния) |
+| `--vig-top` / `--vig-bottom` | Тёмные вертикальные градиент-скримы (`0.62` / `0.78`) | Читаемость верхних и нижних подсказок поверх фото-сцен |
+| `--calib-tool-disabled` | `rgba(162, 171, 188, 0.54)` | Выровненный disabled-контраст кнопок Калибровки (`opacity: 1`) |
 | `--accent-green` / `--accent-cyan` / `--accent-amber` / `--accent-red` | `#00e676` / `#00e5ff` / `#ffab40` / `#ff5252` | Статусные индикаторы (`.dot`, `.app-notice`) |
 
 > **Правило сигнального зелёного:** `#34D399` используется строго для оптического подтверждения (`locked` / совпадение `>= 85%` в Камере и Галерее, уровень горизонта `0°` `.is-level`). В Калибровке и опциях поз `#34D399` не применяется — там используются цвета покрытия `--coat-*`.
@@ -205,3 +208,8 @@
 - **Объёмная пилюля (`.deep-mist-pill.mist-pill`):** отдельный слой бегущего блика `.mist-pill-sheen`, мини-Pozy (`30×30px`, хореография глаз в `scanning`, `happy` + `--coat-*` рамка в `ready`) и жемчужно-опаловая точка `.mist-dot` с импульсным кольцом `.mist-dot-ring`.
 - **Инварианты:** 0 `#34D399` (готовность строится строго через `--coat-*`), 0 тостов, ровная плотность тёмной вуали (`0.90/0.94/0.97`) между фазой 1 и фазой 2 без скачка яркости и со стартовым `.is-boot` слоем, `backdrop-filter` активен на `.is-active` и `[data-phase="dissolving"]`, полная остановка анимаций в `@media (prefers-reduced-motion: reduce)`.
 - **Производительность скролла и тач-поведение (`styles/layout.css`):** на скроллящихся карточках, списках, чипсах (`:not(.is-active)`) и бейджах `backdrop-filter` отключён в пользу лёгких полупрозрачных слоёв палитры Lens Coating; глобально заданы `-webkit-tap-highlight-color: transparent` и `user-select: none` (выделение сохранено для `input`, `textarea`, `[contenteditable="true"]` и области лога «Диагностики»).
+
+### Компонент 5: Режимы трекинга Калибровки и Zero-CLS панель (`styles/calibrationMode.css`, `[0.13]`)
+- **2-вкладочный сегмент `.calib-mode-track.seg-track.seg-track--2.glass.opal`:** в вертикальном flex-контейнере обязательно переопределяет `flex: 0 0 auto; width: 100%; height: 38px;` (`.seg-item` `28px`, 0 `#34D399`).
+- **Zero-CLS док `.calib-mode-controls` (`height: 88px`):** в `Скелет` содержит `.calib-layer-dock` (`38px`) + `.calib-dock` (`42px`), в `Силуэт` — `.calib-sil-opacity-bar` (`38px`, ползунок «Видимость 62%») + `.calib-dock.calib-dock--2` (`42px`, `Отразить | Сброс`), давая `0px` сдвига высоты `.calib-stage`.
+- **Живые пилюли Pozy (`.calib-status-chip`, `bottom: 36px`, `z-index: 11`):** без верхнего бейджа над фото; `.calib-canvas-slot.is-no-framing-bar` сокращает `padding-top` до `12px`, обёртка `.pozy-squircle--chip` (`22×22px`, `border-radius: 7.5px`) оборачивает `createSquircleMascot({ size: "mini", interactive: false, active: false })`, карточка спасения `< 2` сегментов `.calib-sparse-card` (`bottom: 36px`, `z-index: 11`) плавает над `--vig-bottom`, а загрузка вырезки использует штатный Deep Mist Loader (`styles/mistLoader.css`) без CSS-шиммеров.

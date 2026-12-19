@@ -19,12 +19,15 @@ const LOUPE_ZOOM = 2.6;
  *   canvas: HTMLCanvasElement,
  *   loupeCtx: CanvasRenderingContext2D | null,
  *   img: HTMLImageElement | null,
+ *   cutoutImg?: HTMLImageElement | null,
  *   landmarks: import("../../core/types.js").JointPoint[],
  *   activeJointIdx: number,
  *   isMirrored: boolean,
  *   palette: import("./calibrationCanvasRenderer.js").CoatingPalette,
  *   framing?: import("../../core/types.js").PoseFraming,
  *   layerMode?: import("./calibrationSilhouetteHelper.js").CalibrationLayerMode,
+ *   trackingMode?: import("../../core/types.js").TrackingMode,
+ *   ghostOpacity?: number,
  *   drawSkeletonAndHandles: (
  *     ctx: CanvasRenderingContext2D,
  *     width: number,
@@ -46,16 +49,19 @@ export function renderCalibrationLoupeOverlay(opts) {
     canvas,
     loupeCtx,
     img,
+    cutoutImg = null,
     landmarks,
     activeJointIdx,
     isMirrored,
     palette,
     framing = "full",
     layerMode = "skeleton",
+    trackingMode = "skeleton",
+    ghostOpacity = 85,
     drawSkeletonAndHandles
   } = opts;
 
-  if (activeJointIdx < 0 || !landmarks[activeJointIdx]) {
+  if (trackingMode === "silhouette" || activeJointIdx < 0 || !landmarks[activeJointIdx]) {
     loupeEl.hidden = true;
     stageEl.classList.remove("is-dragging");
     return;
@@ -129,6 +135,9 @@ export function renderCalibrationLoupeOverlay(opts) {
       palette,
       framing,
       filledGhost: layerMode === "ghost",
+      cutoutImg,
+      isMirrored,
+      ghostOpacity,
       scaleFactor: LOUPE_ZOOM
     });
   }

@@ -1,5 +1,6 @@
 import { CUSTOM_POSE_TITLE_MAX_LENGTH, FRAMING_LABELS } from "../core/constants.js";
 import { findPoseById, resolvePoseFraming } from "../core/poseCatalogLogic.js";
+import { isSilhouetteTrackingMode } from "../core/trackingModeLogic.js";
 import { AudioFX } from "../services/audioFx.js";
 import { Haptics } from "../services/hapticsService.js";
 import { createPoseRefMedia, resolvePosePhotoSrc } from "./poseRefMedia.js";
@@ -62,11 +63,14 @@ export function renderPoseOptionsSheet(panel, poseId, ctx, deps) {
      * @param {string} sub
      * @param {string} cls
      * @param {() => void} onClick
+     * @param {boolean} [disabled]
      */
-    const addRow = (icon, title, sub, cls, onClick) => {
+    const addRow = (icon, title, sub, cls, onClick, disabled = false) => {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = `pose-opt-row${cls ? ` ${cls}` : ""}`;
+      btn.disabled = disabled;
+      if (disabled) btn.setAttribute("aria-disabled", "true");
       const ic = document.createElement("span");
       ic.className = `pose-opt-ic${cls ? ` ${cls}` : ""}`;
       ic.appendChild(createUiIcon(icon, icon === "skeletonNodes" ? 18 : 16));
@@ -82,7 +86,9 @@ export function renderPoseOptionsSheet(panel, poseId, ctx, deps) {
         chev.appendChild(createUiIcon("next", 16));
         btn.appendChild(chev);
       }
-      btn.addEventListener("click", onClick);
+      btn.addEventListener("click", () => {
+        if (!btn.disabled) onClick();
+      });
       list.appendChild(btn);
     };
 
@@ -99,11 +105,19 @@ export function renderPoseOptionsSheet(panel, poseId, ctx, deps) {
         showRenameForm();
       });
     }
-    addRow("qr", "Поделиться QR", "Только скелет — без фото", isCustom ? "" : "is-coating", () => {
-      AudioFX.playTick();
-      Haptics.tick();
-      deps.onOpenShareQr?.(pose.id);
-    });
+    const isSilhouette = isSilhouetteTrackingMode(pose);
+    addRow(
+      "qr",
+      "Поделиться QR",
+      isSilhouette ? "Только для режима «Скелет»" : "Только скелет — без фото",
+      !isSilhouette && !isCustom ? "is-coating" : "",
+      () => {
+        AudioFX.playTick();
+        Haptics.tick();
+        deps.onOpenShareQr?.(pose.id);
+      },
+      isSilhouette
+    );
     if (isCustom) {
       addRow("trash", "Удалить", "", "is-danger", () => {
         const res = deps.deleteCustomPose(pose.id);

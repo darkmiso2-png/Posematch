@@ -1,4 +1,3 @@
-import { FRAMING_LABELS } from "./constants.js";
 import { autoTagPose } from "./poseAutoTagger.js";
 import { clamp, cloneLandmarks, isJointActive } from "./poseMath.js";
 
@@ -36,17 +35,17 @@ export const CALIBRATION_FRAMING_OPTIONS = [
   {
     key: "full",
     label: "Полный",
-    hint: "Учитывается всё тело от головы до стоп"
+    hint: "Потяни точку или нажми дважды, чтобы скрыть"
   },
   {
     key: "waist",
     label: "По пояс",
-    hint: "Верх тела и руки · ноги не учитываются"
+    hint: "Верх тела и руки, ноги не учитываются"
   },
   {
     key: "closeup",
     label: "Портрет",
-    hint: "Голова и плечи · только крупный план"
+    hint: "Голова и плечи, только крупный план"
   }
 ];
 
@@ -55,7 +54,7 @@ export const CALIBRATION_FRAMING_SELECTOR_OPTIONS = [
   {
     key: "auto",
     label: "Авто",
-    hint: "Автоопределение по фото · всё тело"
+    hint: "Потяни точку или нажми дважды, чтобы скрыть"
   },
   ...CALIBRATION_FRAMING_OPTIONS
 ];
@@ -112,10 +111,9 @@ export function resolveCalibrationFraming(selection, landmarks, options = {}) {
  */
 export function getCalibrationFramingDisplay(selection, resolvedFraming) {
   if (selection === "auto") {
-    const label = FRAMING_LABELS[resolvedFraming] || FRAMING_LABELS.full;
     return {
       label: "Авто",
-      hint: `Автоопределение по фото · ${label.toLowerCase()}`
+      hint: getCalibrationFramingOption(resolvedFraming).hint
     };
   }
   const opt = getCalibrationFramingOption(resolvedFraming);

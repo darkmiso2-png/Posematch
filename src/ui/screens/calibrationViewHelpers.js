@@ -10,6 +10,7 @@ import {
 /**
  * @typedef {Object} CalibrationGestureCallbacks
  * @property {() => import("../../core/types.js").JointPoint[] | null} getLandmarks
+ * @property {() => boolean} [isDisabled]
  * @property {(jointIdx: number) => void} onDragStart
  * @property {(jointIdx: number, normX: number, normY: number) => void} onDragMove
  * @property {() => void} onDragEnd
@@ -31,12 +32,17 @@ export function bakeMirroredImageDataUrl(img, fallbackW, fallbackH) {
   const offscreen = document.createElement("canvas");
   offscreen.width = w;
   offscreen.height = h;
-  const octx = offscreen.getContext("2d");
-  if (!octx) return img.src;
-  octx.translate(w, 0);
-  octx.scale(-1, 1);
-  octx.drawImage(img, 0, 0, w, h);
-  return offscreen.toDataURL("image/jpeg", 0.9);
+  try {
+    const octx = offscreen.getContext("2d");
+    if (!octx) return img.src;
+    octx.translate(w, 0);
+    octx.scale(-1, 1);
+    octx.drawImage(img, 0, 0, w, h);
+    return offscreen.toDataURL("image/jpeg", 0.9);
+  } finally {
+    offscreen.width = 0;
+    offscreen.height = 0;
+  }
 }
 
 /**
@@ -105,6 +111,9 @@ export function bindCalibrationCanvasGestures(canvas, callbacks) {
   let lastTap = null;
 
   function reset() {
+    if (activePointerId !== null) {
+      releasePointer(activePointerId);
+    }
     activePointerId = null;
     pressedJointIdx = -1;
     isDragging = false;
@@ -126,6 +135,7 @@ export function bindCalibrationCanvasGestures(canvas, callbacks) {
   }
 
   canvas.addEventListener("pointerdown", (e) => {
+    if (callbacks.isDisabled?.()) return;
     if (activePointerId !== null) return;
     if (e.pointerType === "mouse" && e.button !== 0) return;
     const landmarks = callbacks.getLandmarks();
@@ -193,6 +203,7 @@ export function bindCalibrationCanvasGestures(canvas, callbacks) {
 
   canvas.addEventListener("contextmenu", (e) => {
     e.preventDefault();
+    if (callbacks.isDisabled?.()) return;
     const landmarks = callbacks.getLandmarks();
     if (!landmarks) return;
     const pos = getCanvasPointerPos(canvas, e);

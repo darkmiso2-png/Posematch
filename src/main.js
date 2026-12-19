@@ -185,7 +185,8 @@ const ideasView = createIdeasScreen(screens.ideas, {
   }
 });
 const calibView = createCalibrationScreen(screens.calibration, {
-  onOpenShareQr: (poseId) => bottomSheet?.open("poseQr", { poseId })
+  onOpenShareQr: (poseId) => bottomSheet?.open("poseQr", { poseId }),
+  mistLoader
 });
 const galleryView = createGalleryScreen(screens.gallery, {
   onToast: (text, opts) => toast?.show(text, opts)

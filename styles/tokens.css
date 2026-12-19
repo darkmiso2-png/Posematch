@@ -152,6 +152,21 @@
   --photo-bleed-scale: 1.035;
   --danger: #f87171;
   --danger-bg: rgba(248, 113, 113, 0.14);
+  --warn-amber: #f59e0b;
+  --warn-amber-bg: rgba(245, 158, 11, 0.12);
+  --vig-top: linear-gradient(
+    to bottom,
+    rgba(14, 16, 20, 0.62) 0%,
+    rgba(14, 16, 20, 0.18) 65%,
+    transparent 100%
+  );
+  --vig-bottom: linear-gradient(
+    to top,
+    rgba(14, 16, 20, 0.78) 0%,
+    rgba(14, 16, 20, 0.28) 60%,
+    transparent 100%
+  );
+  --calib-tool-disabled: rgba(162, 171, 188, 0.54);
 
   --pearl: #f4f6fa;
   --pearl-ink: #0e1014;

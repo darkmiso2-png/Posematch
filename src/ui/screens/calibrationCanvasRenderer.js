@@ -172,6 +172,7 @@ function drawSkeletonAndHandles(
  * @param {CanvasRenderingContext2D} ctx
  * @param {{
  *   img: HTMLImageElement | null,
+ *   cutoutImg?: HTMLImageElement | null,
  *   width: number,
  *   height: number,
  *   landmarks: import("../../core/types.js").JointPoint[],
@@ -179,12 +180,15 @@ function drawSkeletonAndHandles(
  *   isMirrored: boolean,
  *   palette: CoatingPalette,
  *   framing?: import("../../core/types.js").PoseFraming,
- *   layerMode?: import("./calibrationSilhouetteHelper.js").CalibrationLayerMode
+ *   layerMode?: import("./calibrationSilhouetteHelper.js").CalibrationLayerMode,
+ *   trackingMode?: import("../../core/types.js").TrackingMode,
+ *   ghostOpacity?: number
  * }} params
  */
 export function renderCalibrationStageCanvas(ctx, params) {
   const {
     img,
+    cutoutImg = null,
     width,
     height,
     landmarks,
@@ -192,22 +196,30 @@ export function renderCalibrationStageCanvas(ctx, params) {
     isMirrored,
     palette,
     framing = "full",
-    layerMode = "skeleton"
+    layerMode = "skeleton",
+    trackingMode = "skeleton",
+    ghostOpacity = 85
   } = params;
   if (!width || !height) return;
+  const isSilhouette = trackingMode === "silhouette";
   ctx.clearRect(0, 0, width, height);
   drawCalibrationBackdrop(ctx, img, width, height, landmarks, isMirrored, 0);
-  if (layerMode === "outline" || layerMode === "ghost") {
+  if (isSilhouette || layerMode === "outline" || layerMode === "ghost") {
     drawCalibrationSilhouetteLayer(ctx, {
       width,
       height,
       landmarks,
       palette,
       framing,
-      filledGhost: layerMode === "ghost",
+      filledGhost: isSilhouette || layerMode === "ghost",
+      cutoutImg,
+      isMirrored,
+      ghostOpacity,
+      ignoreFramingDim: isSilhouette,
       scaleFactor: 1
     });
   }
+  if (isSilhouette) return;
   drawSkeletonAndHandles(
     ctx,
     width,
@@ -231,12 +243,15 @@ export function renderCalibrationStageCanvas(ctx, params) {
  *   canvas: HTMLCanvasElement,
  *   loupeCtx: CanvasRenderingContext2D | null,
  *   img: HTMLImageElement | null,
+ *   cutoutImg?: HTMLImageElement | null,
  *   landmarks: import("../../core/types.js").JointPoint[],
  *   activeJointIdx: number,
  *   isMirrored: boolean,
  *   palette: CoatingPalette,
  *   framing?: import("../../core/types.js").PoseFraming,
- *   layerMode?: import("./calibrationSilhouetteHelper.js").CalibrationLayerMode
+ *   layerMode?: import("./calibrationSilhouetteHelper.js").CalibrationLayerMode,
+ *   trackingMode?: import("../../core/types.js").TrackingMode,
+ *   ghostOpacity?: number
  * }} opts
  */
 export function updateCalibrationLoupeOverlay(opts) {

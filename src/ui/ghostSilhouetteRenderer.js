@@ -113,6 +113,31 @@ function paintSilhouetteParts(ctx, pts, unit, excl, dimmedOnly) {
     else ctx.arc(head[0], head[1], head[2], 0, Math.PI * 2);
     emit();
   }
+  const [shL, shR, hPt] = [pts[11], pts[12], pts[0]];
+  if (
+    hPt?.active &&
+    shL?.active &&
+    shR?.active &&
+    Boolean(excl && (excl.has(0) || excl.has(11) || excl.has(12))) === dimmedOnly
+  ) {
+    const neckX = (shL.x + shR.x) * 0.5;
+    const neckY = (shL.y + shR.y) * 0.5;
+    ctx.beginPath();
+    ctx.arc(neckX, (neckY + hPt.y) * 0.52, unit * 0.68, 0, Math.PI * 2);
+    emit();
+  }
+  for (const [idx, rMul] of [
+    [11, 0.84],
+    [12, 0.84],
+    [23, 1.02],
+    [24, 1.02]
+  ]) {
+    const jp = pts[idx];
+    if (!jp?.active || Boolean(excl?.has(idx)) !== dimmedOnly) continue;
+    ctx.beginPath();
+    ctx.arc(jp.x, jp.y, unit * rMul, 0, Math.PI * 2);
+    emit();
+  }
   return drew;
 }
 

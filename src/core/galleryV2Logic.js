@@ -1,9 +1,10 @@
 import { findPoseById } from "./poseCatalogLogic.js";
 import { clamp } from "./poseMath.js";
+import { isSilhouetteTrackingMode } from "./trackingModeLogic.js";
 
 /**
  * @typedef {"lock" | "hint" | "neutral"} AccuracyTier
- * @typedef {"free" | "deleted" | "unrecognized" | "detected"} GalleryShotStatus
+ * @typedef {"free" | "deleted" | "unrecognized" | "detected" | "silhouette"} GalleryShotStatus
  * @typedef {"off" | "pip" | "split"} GalleryCompareMode
  *
  * @typedef {Object} GalleryShotView
@@ -98,6 +99,21 @@ export function resolveGalleryShotView(shot, presets, savedCalibrations, myPacks
     };
   }
 
+  if (isSilhouetteTrackingMode(shot) || isSilhouetteTrackingMode(pose)) {
+    return {
+      status: "silhouette",
+      title: pose.name,
+      pose,
+      score: 0,
+      tier: "neutral",
+      canCompareRef: true,
+      canXray: false,
+      showScore: false,
+      isUnrecognized: false,
+      xrayLandmarks: null
+    };
+  }
+
   if (score <= 0) {
     return {
       status: "unrecognized",
@@ -140,6 +156,9 @@ export function getGallerySubhint(view, compareMode) {
   }
   if (view.status === "deleted") {
     return "Поза удалена · свайп для листания";
+  }
+  if (view.status === "silhouette") {
+    return "Съёмка по силуэту — сравни с эталоном";
   }
   if (!view.canCompareRef) return "";
   if (view.isUnrecognized) {

@@ -1,0 +1,180 @@
+import { DEFAULT_SILHOUETTE_OPACITY } from "../../core/trackingModeLogic.js";
+import { createSquircleMascot } from "../squircleMascot.js";
+
+/** @type {readonly [import("../../core/types.js").TrackingMode, string][]} */
+export const CALIBRATION_TRACKING_MODES = [
+  ["skeleton", "Скелет"],
+  ["silhouette", "Силуэт"]
+];
+
+/**
+ * @typedef {Object} CalibrationModeDomRefs
+ * @property {HTMLElement} modeTrackEl
+ * @property {Record<import("../../core/types.js").TrackingMode, HTMLButtonElement>} modeButtons
+ * @property {HTMLElement} statusChipEl
+ * @property {(visible: boolean, expression?: "idle" | "puzzled", text?: string) => void} setStatusChip
+ * @property {HTMLElement} sparseCardEl
+ * @property {HTMLButtonElement} sparseSwitchBtn
+ * @property {HTMLElement} controlsEl
+ * @property {HTMLElement} silOpacityBarEl
+ * @property {HTMLInputElement} silOpacityInput
+ * @property {HTMLElement} silOpacityFillEl
+ * @property {HTMLElement} silOpacityValEl
+ * @property {() => void} destroy
+ */
+
+/**
+ * Создаёт DOM-элементы переключения режимов трекинга (`Скелет | Силуэт`),
+ * статус-чипа с мини-сквирклом Pozy, карточки спасения `< 2` сегментов и Zero-CLS бара видимости.
+ * @param {HTMLElement} layerDockEl
+ * @param {HTMLElement} dockEl
+ * @returns {CalibrationModeDomRefs}
+ */
+export function createCalibrationModeDom(layerDockEl, dockEl) {
+  const modeTrackEl = document.createElement("div");
+  modeTrackEl.id = "calib-mode-track";
+  modeTrackEl.className = "calib-mode-track seg-track seg-track--2 glass opal";
+  modeTrackEl.setAttribute("role", "tablist");
+  modeTrackEl.setAttribute("aria-label", "Режим трекинга позы");
+  modeTrackEl.style.setProperty("--seg-count", "2");
+  modeTrackEl.style.setProperty("--seg-index", "0");
+
+  const modeThumb = document.createElement("span");
+  modeThumb.className = "seg-sliding-thumb";
+  modeThumb.setAttribute("aria-hidden", "true");
+  modeTrackEl.appendChild(modeThumb);
+
+  /** @type {Record<string, HTMLButtonElement>} */
+  const modeButtonsMap = {};
+  for (const [modeKey, label] of CALIBRATION_TRACKING_MODES) {
+    const btn = document.createElement("button");
+    btn.id = modeKey === "skeleton" ? "calib-mode-skeleton" : "calib-mode-silhouette";
+    btn.type = "button";
+    btn.className =
+      modeKey === "skeleton" ? "seg-item calib-mode-btn is-active" : "seg-item calib-mode-btn";
+    btn.setAttribute("role", "tab");
+    btn.setAttribute("aria-selected", modeKey === "skeleton" ? "true" : "false");
+    btn.dataset.trackingMode = modeKey;
+    btn.textContent = label;
+    modeButtonsMap[modeKey] = btn;
+    modeTrackEl.appendChild(btn);
+  }
+
+  const statusChipEl = document.createElement("div");
+  statusChipEl.id = "calib-status-chip";
+  statusChipEl.className = "calib-status-chip clear-glass";
+  statusChipEl.setAttribute("role", "status");
+  statusChipEl.setAttribute("aria-live", "polite");
+  statusChipEl.hidden = true;
+
+  const mascotWrap = document.createElement("span");
+  mascotWrap.className = "pozy-squircle--chip";
+  const mascot = createSquircleMascot({
+    size: "mini",
+    interactive: false,
+    active: false,
+    fixedExpression: "idle"
+  });
+  mascotWrap.appendChild(mascot.el);
+
+  const statusTextEl = document.createElement("span");
+  statusTextEl.className = "calib-status-chip-text";
+  statusChipEl.append(mascotWrap, statusTextEl);
+
+  /** @type {"idle" | "puzzled"} */
+  let lastExpr = "idle";
+  let lastText = "";
+
+  /**
+   * @param {boolean} visible
+   * @param {"idle" | "puzzled"} [expression]
+   * @param {string} [text]
+   */
+  function setStatusChip(visible, expression = "idle", text = "") {
+    statusChipEl.hidden = !visible;
+    if (!visible) return;
+    if (expression !== lastExpr) {
+      lastExpr = expression;
+      mascot.update({ fixedExpression: expression });
+    }
+    if (text !== lastText) {
+      lastText = text;
+      statusTextEl.textContent = text;
+    }
+  }
+
+  const sparseCardEl = document.createElement("div");
+  sparseCardEl.id = "calib-sparse-card";
+  sparseCardEl.className = "calib-sparse-card clear-glass";
+  sparseCardEl.setAttribute("role", "status");
+  sparseCardEl.hidden = true;
+
+  const sparseText = document.createElement("span");
+  sparseText.textContent = "Мало точек для скелета";
+  const sparseSwitchBtn = document.createElement("button");
+  sparseSwitchBtn.id = "calib-btn-switch-silhouette";
+  sparseSwitchBtn.type = "button";
+  sparseSwitchBtn.className = "calib-sparse-btn";
+  sparseSwitchBtn.textContent = "В «Силуэт»";
+  sparseCardEl.append(sparseText, sparseSwitchBtn);
+
+  const silOpacityBarEl = document.createElement("div");
+  silOpacityBarEl.id = "calib-sil-opacity-bar";
+  silOpacityBarEl.className = "calib-sil-opacity-bar glass opal";
+  silOpacityBarEl.hidden = true;
+
+  const silLabel = document.createElement("label");
+  silLabel.className = "calib-sil-opacity-label";
+  silLabel.htmlFor = "calib-sil-opacity";
+  silLabel.textContent = "Видимость";
+
+  const rangeWrap = document.createElement("div");
+  rangeWrap.className = "set-range-wrap calib-sil-range-wrap";
+  const rangeTrack = document.createElement("div");
+  rangeTrack.className = "set-range-track";
+  const silOpacityFillEl = document.createElement("div");
+  silOpacityFillEl.className = "set-range-fill";
+  silOpacityFillEl.style.setProperty("--range-pct", `${DEFAULT_SILHOUETTE_OPACITY}%`);
+  rangeTrack.appendChild(silOpacityFillEl);
+
+  const silOpacityInput = document.createElement("input");
+  silOpacityInput.id = "calib-sil-opacity";
+  silOpacityInput.className = "set-range-input";
+  silOpacityInput.type = "range";
+  silOpacityInput.min = "0";
+  silOpacityInput.max = "100";
+  silOpacityInput.step = "1";
+  silOpacityInput.value = String(DEFAULT_SILHOUETTE_OPACITY);
+  silOpacityInput.setAttribute("aria-label", "Видимость силуэта");
+  rangeWrap.append(rangeTrack, silOpacityInput);
+
+  const silOpacityValEl = document.createElement("span");
+  silOpacityValEl.id = "calib-sil-opacity-val";
+  silOpacityValEl.className = "calib-sil-opacity-val tabnum";
+  silOpacityValEl.textContent = `${DEFAULT_SILHOUETTE_OPACITY}%`;
+  silOpacityBarEl.append(silLabel, rangeWrap, silOpacityValEl);
+
+  const controlsEl = document.createElement("div");
+  controlsEl.className = "calib-mode-controls";
+  controlsEl.append(layerDockEl, silOpacityBarEl, dockEl);
+
+  return {
+    modeTrackEl,
+    modeButtons:
+      /** @type {Record<import("../../core/types.js").TrackingMode, HTMLButtonElement>} */ (
+        modeButtonsMap
+      ),
+    statusChipEl,
+    setStatusChip,
+    sparseCardEl,
+    sparseSwitchBtn,
+    controlsEl,
+    silOpacityBarEl,
+    silOpacityInput,
+    silOpacityFillEl,
+    silOpacityValEl,
+    destroy: () => {
+      mascot.destroy();
+    }
+  };
+}

@@ -10,13 +10,6 @@
 - Нейтральная подложка `#9E9E9E` вместо `#000000` для прозрачных PNG/WebP (`AI-44`) с обязательным обнулением временного `<canvas>` (`c.width = 0; c.height = 0`) в `finally`.
 - Зеркальный консенсус `Heavy` со свопом `left <-> right` строго через `src/services/mediapipeOpQueue.js` (`AI-43`).
 
-## [0.13]
-
-Режим трекинга `trackingMode: 'skeleton' | 'silhouette'`:
-
-- Закрыть `P2` из `VISUAL_QA_REPORT` (`calibration / 02-layer-ghost`): заменить угловатый капсульный фоллбэк мягким растровым силуэтом.
-- На входе выбора фото заменить `file.type.startsWith("image/")` на строгий белый список (`image/jpeg`, `image/png`, `image/webp`), явно отклоняя `image/svg+xml`.
-
 ## [0.12]
 
 Pre-Crop + UI-сплиттер коллажей (`AI-35`):
@@ -39,6 +32,16 @@ Pre-Crop + UI-сплиттер коллажей (`AI-35`):
 - Предварительный `pre-extract` для `src/ui/screens/calibrationScreenBindings.js` (`340/350`).
 - Чистая геометрия авто-раздвижки и свопа в `src/core/` с полной поддержкой Undo/Reset.
 - До внесения новых правок выровнять визуальную асимметрию контраста кнопок `Отменить` и `Сброс`.
+
+## [BUG-70]
+
+Перекалибровка стоковых поз и подборок Идей + контур надзора Ассет ↔ Разметка (`qa:presets`, после связки `BUG-69 + AI-44 + AI-43`):
+
+- Dev-скрипт `scripts/calibrate-presets.mjs`: прогон всех стоковых фото (`src/core/presetData.js`, `src/core/ideaPacksCatalogA.js`, `src/core/ideaPacksCatalogB.js`) через реальный каскад `PoseLandmarker Heavy` (`BUG-69 + AI-44 + AI-43`) с выгрузкой точных координат, корректных `left`/`right` и честного `visibility = 0` для невидимых ног/частей тела; пометить «Крупный портрет» под переход на `trackingMode: 'face'` при реализации `[AI-40]`.
+- Быстрые unit-инварианты в `npm run verify` (без браузера): проверка `framing ↔ visibility` (запрет видимых коленей/щиколоток в `closeup` и щиколоток в `waist`), анатомия `AI-34`, конвенция `left`/`right` и непротиворечивость скелетов при переиспользовании одного `photoUrl`.
+- Визуальный гейт `npm run qa:presets`: генерация единого Contact Sheet PNG по всем стоковым позам (фото + скелет, контур и метки `Л`/`П`) и сверка с живым прогоном MediaPipe (падение при смещении суставов выше порога или инверсии `Л`/`П`).
+- Прописать обязательный запуск `npm run qa:presets` в `.agents/skills/visual-qa/SKILL.md` и `.agents/skills/ship/SKILL.md` при любых изменениях `assets/images/pose-*.webp`, `src/core/presetData.js` или `src/core/ideaPacksCatalog*.js`.
+- Проверить и выровнять геометрию в Камере: слои «Скелет / Контур / Призрак» на стоковых позах должны совпадать по системе координат (`contain`-бокс) со слоем «Фото» и не рисовать суставы с `visibility < 0.5`.
 
 ## [2.10]
 

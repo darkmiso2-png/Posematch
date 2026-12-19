@@ -15,6 +15,7 @@ import {
   unpackQrLandmarks
 } from "./poseQrBinary.js";
 import { sanitizeUserText } from "./poseSanitizer.js";
+import { isSilhouetteTrackingMode } from "./trackingModeLogic.js";
 
 export { base64UrlToBytes, bytesToBase64Url };
 
@@ -54,6 +55,9 @@ function resolveFramingForCodec(pose) {
  * @returns {string}
  */
 export function encodePoseToQrPayload(pose, options = {}) {
+  if (isSilhouetteTrackingMode(pose)) {
+    throw new Error("QR-код доступен только для поз в режиме «Скелет».");
+  }
   if (!pose || !Array.isArray(pose.landmarks) || pose.landmarks.length !== TOTAL_LANDMARKS) {
     throw new Error("Некорректные данные позы для кодирования в QR.");
   }
@@ -149,6 +153,7 @@ export function decodePoseFromQrPayload(raw) {
     landmarks,
     autoLandmarks: cloneLandmarks(landmarks),
     autoDetected: true,
+    trackingMode: "skeleton",
     createdAt: now
   };
 

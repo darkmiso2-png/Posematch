@@ -13,7 +13,12 @@ import { startPozyMocRefServer } from "./visual-qa-ref-server.mjs";
 export { DEFAULT_BASELINE_DIR, parseRefCliArgs };
 export const DEFAULT_REF_SRC_DIR = "C:\\Antigravity-ref\\pozy-moc\\src";
 /** Steps exclusive to Pozy PWA v1.3+ that have no direct 1:1 counterpart in pozy-moc. */
-export const V13_ONLY_STEPS = new Set(["settings:v13-engine-profile"]);
+export const V13_ONLY_STEPS = new Set([
+  "settings:v13-engine-profile",
+  "calibration:v13-calib-mode-skeleton",
+  "calibration:v13-calib-mode-silhouette",
+  "calibration:v13-calib-ghost-raster"
+]);
 
 const VIEWPORT = { width: 390, height: 844 };
 

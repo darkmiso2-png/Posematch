@@ -4,82 +4,11 @@ import { evaluateStepTelemetry } from "./visual-qa-checks.mjs";
 import { evaluateStepDynamics } from "./visual-qa-dynamics.mjs";
 import { collectDynamicsSnapshot, markDynamicsStep } from "./visual-qa-dynamics-probe.mjs";
 import { collectDomSnapshot, resetImageObserver, waitUiSettled } from "./visual-qa-probe.mjs";
+import { seedCalibrationCutoutInPage } from "./visual-qa-seed.mjs";
+export { buildScreenStorageSeed, buildSeedLandmarks } from "./visual-qa-seed.mjs";
 
 /** @param {number} ms */
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
-/** @type {Record<number, [number, number]>} */
-const SEED_ACTIVE_JOINTS = {
-  0: [0.515, 0.275],
-  11: [0.445, 0.345],
-  12: [0.585, 0.345],
-  13: [0.405, 0.455],
-  14: [0.605, 0.455],
-  15: [0.39, 0.565],
-  16: [0.57, 0.475],
-  23: [0.46, 0.545],
-  24: [0.56, 0.54],
-  25: [0.45, 0.725],
-  26: [0.555, 0.72],
-  27: [0.415, 0.895],
-  28: [0.545, 0.885]
-};
-
-/**
- * Builds the 33-point BlazePose stand-straight skeleton for localStorage custom-pose seeding.
- * @returns {Array<{ x: number, y: number, z: number, visibility: number }>}
- */
-export function buildSeedLandmarks() {
-  return Array.from({ length: 33 }, (_, i) => {
-    const pt = SEED_ACTIVE_JOINTS[i];
-    return pt
-      ? { x: pt[0], y: pt[1], z: 0, visibility: 1 }
-      : { x: 0.5, y: 0.5, z: 0, visibility: 0 };
-  });
-}
-
-/**
- * Returns isolated localStorage seed entries without touching app code.
- * @param {import("./visual-qa-checks.mjs").ScreenName} screen
- * @returns {Record<string, string>}
- */
-export function buildScreenStorageSeed(screen) {
-  if (screen !== "poses" && screen !== "calibration") return {};
-  const now = Date.now();
-  const lms = buildSeedLandmarks();
-  const customPose = {
-    id: "qa-custom-pose-1",
-    name: "Уличная стойка",
-    source: "custom",
-    category: "saved",
-    framing: "full",
-    framingLabel: "Полный рост",
-    favorite: false,
-    isCustom: true,
-    imageDataUrl: "",
-    photoUrl: "./assets/images/pose-stand-straight.webp",
-    aspect: 0.75,
-    landmarks: lms,
-    autoLandmarks: lms,
-    autoDetected: true,
-    createdAt: now
-  };
-  /** @type {Record<string, string>} */
-  const seed = { posematch_calibrations_v1: JSON.stringify([customPose]) };
-  if (screen === "poses") {
-    seed.pozy_my_packs_v1 = JSON.stringify([
-      {
-        id: "pack-cinema-90s",
-        source: "idea",
-        ideaPackId: "pack-cinema-90s",
-        title: "Кино 90-х · Улица",
-        poses: [],
-        createdAt: now
-      }
-    ]);
-  }
-  return seed;
-}
 
 /**
  * Waits for finite animations on the floating tab bar and sliding pill.
@@ -318,6 +247,7 @@ export async function runScreenScenario(ctx) {
     await snap("01-initial", "01 Initial");
   } else if (screen === "calibration") {
     await openTabScreen(page, baseUrl, "hub");
+    await seedCalibrationCutoutInPage(page);
     await page.locator(".pose-more-btn").first().click();
     await page.locator("#bottom-sheet-root.is-open .pose-opt-row.is-coating").first().click();
     await page.locator("#screen-calibration").waitFor({ state: "visible", timeout: 5_000 });
@@ -325,11 +255,21 @@ export async function runScreenScenario(ctx) {
     await waitUiSettled(page);
     await resetImageObserver(page);
     await markDynamicsStep(page);
-    await snap("01-initial", "01 Initial");
+    await snap("01-initial", "01 Initial", { keepBuffer: true });
+    await snap("v13-calib-mode-skeleton", "v1.3 Mode skeleton");
+
     await markDynamicsStep(page);
     await page.locator('.calib-layer-btn[data-layer="ghost"]').click();
-    await sleep(220);
-    await snap("02-layer-ghost", "02 Ghost layer");
+    await sleep(280);
+    await waitUiSettled(page);
+    await snap("02-layer-ghost", "02 Ghost layer", { keepBuffer: true });
+    await snap("v13-calib-ghost-raster", "v1.3 Ghost raster");
+
+    await markDynamicsStep(page);
+    await page.locator("#calib-mode-silhouette").click();
+    await sleep(320);
+    await waitUiSettled(page);
+    await snap("v13-calib-mode-silhouette", "v1.3 Mode silhouette");
   }
 
   return { screen, steps, runtimeErrors: [...runtimeErrors] };

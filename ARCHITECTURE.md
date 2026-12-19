@@ -15,7 +15,7 @@
 - `scripts/visual-qa.mjs` — локальный CLI-раннер Visual & DOM QA Уровня 2 на базе `@playwright/test` (`390×844 @2x`, `--capture-ref`, встроенный `127.0.0.1:0` сервер, `--autoplay-policy=no-user-gesture-required` и офлайн-маршрутизация).
 - `scripts/visual-qa-checks.mjs` — чистые DOM-free анализаторы телеметрии (`textTruncation`, `duplicateActions`, `sacredEmeraldLeak`, `imageRemounts`/`coldSheetMount`, `horizontalOverflow`), CLI-парсер и генератор `VISUAL_QA_PACKET.md`.
 - `scripts/visual-qa-probe.mjs` — автономный браузерный `MutationObserver` (с флагом `insideSheet`) и сборщик сериализуемого DTO видимого DOM внутри Chromium.
-- `scripts/visual-qa-scenarios.mjs` — предсид `localStorage` и сценарии съёмки `poses` (включая burst, шторки и `08-fav-and-filter`), `ideas`, `settings` (включая `03-toggles-and-segments`), `gallery` и `calibration` с замером динамики.
+- `scripts/visual-qa-scenarios.mjs` / `scripts/visual-qa-seed.mjs` — предсид `localStorage` и офлайн IndexedDB-вырезки `pozy-cutout-cache-v1`, сценарии съёмки `poses`, `ideas`, `settings`, `gallery` и `calibration` (включая `v13-calib-*`) с замером динамики.
 - `scripts/visual-qa-audio-probe.mjs` / `scripts/visual-qa-dynamics-probe.mjs` — closure-free `addInitScript`-сенсоры Web Audio/TTS, анимаций, `.tab-bar`, `toastHygiene` и чистого `CLS`.
 - `scripts/visual-qa-dynamics.mjs` — чистые DOM-free анализаторы Уровня 2 (`classifyColdSheetMounts`, `evaluateStepDynamics`, `countDynamicsIssues`) и генератор секций динамики/референсов в `VISUAL_QA_PACKET.md`.
 - `scripts/visual-qa-ref-server.mjs` / `scripts/visual-qa-ref-scenarios.mjs` — Read-Only HTTP/TSX-сервер `pozy-moc` (`ts.transpileModule`, кэш `_runtime/`) и Playwright-сценарии 5 эталонных экранов.
@@ -56,7 +56,7 @@
 - `styles/posesMyPacks.css` — стили полки «Мои подборки» со слоёными карточками на экране «Позы» (без `#34D399`).
 - `styles/calibration.css` — стили Экрана 2 v1.2 (Lens Coating Liquid Glass): шапка, холст и базовые поверхности калибровки.
 - `styles/calibrationTools.css` — стили инструментов Экрана 2: Clear Glass капсула кадрирования, круглая оптическая лупа `112px`, док инструментов и жемчужная кнопка `.btn-pearl` (вынесено из `calibration.css` в `R3`).
-- `styles/calibrationParity.css` — стили Wave 3 parity Калибровки (`FT-26`–`FT-29`: компактная шапка `390px`, позиция тоста `.app-toast`, 1-строчный скролл/скрытие «Скрытых точек», градиент-скрим под подсказкой; 0 `#34D399`).
+- `styles/calibrationParity.css` / `styles/calibrationMode.css` — parity Калибровки (`FT-26`–`FT-29`) и режимы `[0.13]` (`Скелет | Силуэт`, Zero-CLS `88px` панель `.calib-mode-controls`, `.pozy-squircle--chip` `22×22px`, карточка спасения `< 2` сегментов, 0 `#34D399`).
 - `styles/camera.css` — стили полноэкранной Камеры v1.2: виньетки, строка затвора, экран «Нет доступа к камере», скрытие `.topbar` и безопасная зона тостов (`168px`/`292px`).
 - `styles/cameraHeader.css` — стили однострочной шапки Камеры (`⊞ · ◯ % · [⏱|⚡|⚙]`), `#hud-pill` и парящей подсказки `.cam-hint`.
 - `styles/cameraDock.css` — стили морфинг-дока Камеры (`Clear Glass` -> `Lens Coating`) и контекстного ползунка порога `70–95%`.
@@ -74,7 +74,8 @@
 - `styles/sheet.css` — стили единого контроллера нижних шторок (`BottomSheet`: приватность, язык интерфейса, импорт поз и будущие шторки).
 - `styles/mistLoader.css` — стили Deep Evening Ambient Mist Loader (3 GPU-слоя тумана, `.mist-pill`, `.mist-pill-sheen`, `.mist-dot-ring`, `.is-boot` без стартового FOUC, ровная плотность вуали фаз 1–2, `prefers-reduced-motion`, 0 `#34D399`).
 - `src/main.js` — инициализация состояния, сервисов, роутера с паузой/запуском камеры и контроллера.
-- `src/core/types.js` — централизованные JSDoc `@typedef` контракты из `SPEC.md` (`ScreenId` включает `"ideas"`, `AppState.myPacks`).
+- `src/core/types.js` / `src/core/runtimeTypes.js` — централизованные JSDoc `@typedef` контракты из `SPEC.md` (`TrackingMode`, `PoseReference`, `CapturedShot`, `AppState`, `Anatomy*`, `MistLoader*`, `Pose3d*`).
+- `src/core/trackingModeLogic.js` — DOM-free логика `[0.13]`: нормализация `TrackingMode`, валидация для режима, строгий MIME/расширение whitelist (`jpg`/`png`/`webp`, явный отказ SVG), `resolveEffectiveCameraOverlayStyle` и `buildSilhouetteFrameDecision`.
 - `src/core/ideasTypes.js` — DOM-free JSDoc-контракты раздела «Идеи» (`IdeaFilter`, `IdeaShelfId`, `IdeaPack`, `UserPack`, `FindPoseByIdSources`).
 - `src/core/ideaPacksCatalogA.js` — DOM-free спецификации первых 6 подборок `IDEA_PACKS` (локальные фото `./assets/images/pose-*.webp`).
 - `src/core/ideaPacksCatalogB.js` — DOM-free спецификации подборок 7–12 `IDEA_PACKS` (локальные фото `./assets/images/pose-*.webp`).
@@ -97,7 +98,7 @@
 - `src/core/poseAutoTagger.js` — чистый DOM-free модуль автотегирования (`autoTagPose`: `framing`, `stance`, `viewAngle`, `AI-03`) и изотропной адаптации `16:9`/`1:1` -> `9:16` (`adaptLandmarksToAspect`, `AI-37`).
 - `src/core/videoPreRotateLogic.js` — чистая DOM-free логика пре-ротации VIDEO-кадра (`2.6`): выбор дискретного угла `0°/90°/180°/270°` с гистерезисом и `invertRoll`, fallback `0°` на `null`/`NaN` и обратный пересчёт мультипоз/`worldLandmarks` в `[0..1]` без аллокаций на `0°`.
 - `src/core/visibilityMasking.js` — чистое DOM-free авто-ядро Visibility Masking (`isLandmarkVisibleInFrame`, `computeVisibilityMask`): активные суставы/сегменты эталона по `visibility`, выходу `x, y` за `[0..1]` и `framing`, зона `full`/`waist`/`closeup`/`partial`/`none` и равные перенормированные веса.
-- `src/core/cameraFramePipeline.js` — чистый DOM-free конвейер обработки кадра камеры (`selectValidatedPose`, `evaluateFrame` для `free`/`waiting`/`detected`, сброс лока/валидатора/3D и `buildCapturedShotRecord`). С `0.11` строит `VisibilityMask` из `adaptLandmarksToAspect` (`AI-37`), с `AI-01` адаптирует пропорции `refLms` под пользователя через `bodyRatioRetargeting.js` и передаёт `effectiveFraming` в оценку, 3D-анализ и подсказки.
+- `src/core/cameraFramePipeline.js` / `src/core/shotRecordLogic.js` — DOM-free конвейер кадра камеры (`selectValidatedPose`, `evaluateFrame` для `free`/`waiting`/`detected`/`silhouette`, `VisibilityMask`, ретаргетинг `AI-01`, 3D) и сборка `CapturedShot` с `trackingMode`.
 - `src/core/calibrationLogic.js` — чистая DOM-free логика калибровки (296 строк): координаты с защитой от `NaN`/`Infinity`, расчёт размеров холста, hit-test, иммутабельный `moveJoint`, видимость, L/R зеркало, валидация скелета и жесты.
 - `src/core/calibrationLoupeLogic.js` — чистая DOM-free логика Калибровки v1.2: опции капсулы кадрирования (`Полный`/`По пояс`/`Портрет`), умное позиционирование лупы `112px` у краёв и Undo-стек.
 - `src/core/calibrationFramingLogic.js` — чистая DOM-free логика Wave 3 Калибровки (`FT-24`, `FT-26`, `FT-29`, `FT-30`, `FT-32`): подписи шапки, динамический `transform-origin` зума «Портрет», фильтрация скрытых точек и приглушение ног по кадрированию.
@@ -133,7 +134,7 @@
 - `src/core/presetData.js` — данные и позы встроенных пресетов с категориями фильтрации.
 - `src/core/mistLoaderLogic.js` — чистая DOM-free логика, тайминги, хореография глаз и копирайт Deep Evening Ambient Mist Loader.
 - `src/core/pwaLogic.js` — чистая логика PWA (`posematch-shell-v3`, реэкспорт `PRECACHE_URLS` из `pwaPrecacheList.js`, классификация запросов SW, фильтрация устаревших кэшей и проверка условий регистрации).
-- `src/core/pwaPrecacheList.js` — полный декларативный список всех статических рантайм-ресурсов оболочки PWA (`240` записей: `./`, `index.html`, `manifest.webmanifest`, иконки, `styles/*.css`, `assets/images/*.webp` и все `src/**/*.js`).
+- `src/core/pwaPrecacheList.js` — полный декларативный список всех статических рантайм-ресурсов оболочки PWA (`250` записей: `./`, `index.html`, `manifest.webmanifest`, иконки, `styles/*.css`, `assets/images/*.webp` и все `src/**/*.js`).
 - `src/services/shutterQualityGateService.js` — ленивый сервис гейта `AI-04` на едином мини-canvas `96×96` (создаётся только при `score >= 85%`, троттлинг резкости `130 мс`, `dispose()` с обнулением canvas).
 - `src/services/faceLandmarkerService.js` — ленивый сервис MediaPipe `FaceLandmarker` (`2.3 + AI-11`) в режиме `VIDEO` (`outputFaceBlendshapes: true`) с переиспользованием `FilesetResolver`, GPU -> CPU fallback, защитой гонок и очисткой `.close()` в `dispose()`.
 - `src/services/frameLightSamplerService.js` — сервис сэмплирования освещённости на едином переиспользуемом мини-canvas `64×64` с троттлингом `450 мс` и очисткой в `dispose()`.
@@ -191,7 +192,7 @@
 - `src/ui/cameraController.js` — жизненный цикл видеопотока, пауза/возобновление камеры, защита от гонок, проброс контекста вспышки/`lightSampler`/`getFacingMode` и координация записи позы.
 - `src/ui/cameraStreamActions.js` — фабрика управления видеопотоком, подключения и переключения камер (`connectCamera`, `selectCamera`, `switchCamera`, `resetSession`), логирование сбоев в Диагностику, откат на рабочую камеру с тостом при ошибке/таймауте переключения и повторный опрос `enumerateDevices` + `devicechange` для кнопки переворота `↺`.
 - `src/ui/cameraFrameGates.js` — координатор гейтов и сигналов кадра Камеры (`AI-25` прохожие, `2.3 + AI-11` мимика, `AI-04` анти-моргание/смаз, `2.1 + AI-08` свет и приоритет подсказок).
-- `src/ui/cameraFrameProcessor.js` — тонкий оркестратор видеокадра (обновление канваса, пре-ротация `2.6`, `cameraFramePipeline`, делегирование гейтов в `cameraFrameGates.js`, `drawStageOverlay`, HUD, AudioFX, голос).
+- `src/ui/cameraFrameProcessor.js` / `src/ui/cameraPanelWatch.js` — оркестратор видеокадра (пре-ротация `2.6`, `cameraFramePipeline`, пропуск детекции в `silhouette`, `cameraFrameGates`, `drawStageOverlay`, HUD, AudioFX, голос) и наблюдатель панелей Камеры.
 - `src/ui/cameraShotCapture.js` — контроллер асинхронного захвата видеокадра `takeShot` в JPEG `Blob` + `ObjectURL` с управлением вспышкой через `withCaptureFlash`, защитой `isCapturing` и снэпшотом состояния.
 - `src/ui/cameraPoseRecorder.js` — контроллер 3-секундного отсчета и записи эталонной позы с камеры.
 - `src/ui/cameraTimerRunner.js` — таймер обратного отсчёта `1000ms` с озвучкой `t3`/`t2`/`t1`, тиком `AudioFX`/`Haptics` и гарантированной отменой.
@@ -211,9 +212,9 @@
 - `src/ui/screens/posesSeriesDock.js` — док сборки серии и inline-сохранения подборки в `pozy_my_packs_v1` (вынесен из `posesViewHelpers.js`, `BUG-29`).
 - `src/ui/screens/posesShelfHelpers.js` — вспомогательные строители шапки/фильтров/пустых состояний экрана «Позы» и WeakMap-мемоизация полки «Мои подборки» (`FT-02`).
 - `src/ui/screens/posesViewHelpers.js` — Экран 1: рендер карточек с `PoseRefMedia` и пустых состояний со сквирклом.
-- `src/ui/screens/calibrationScreen.js` — Экран 2 v1.2: интерактивная калибровка суставов, капсула кадрирования, лупа `112px`, Undo/Отразить/Сброс и сохранение.
-- `src/ui/screens/calibrationScreenBindings.js` — контроллер событий, кнопок, ввода и жестов Экрана 2 (вынесен из `calibrationScreen.js` в `R3`).
-- `src/ui/screens/calibrationDomBuilder.js` — программная сборка DOM Экрана 2 в чистый контейнер `#screen-calibration`.
+- `src/ui/screens/calibrationScreen.js` / `src/ui/screens/calibrationStageSync.js` — Экран 2 (`[0.13]`): калибровка `Скелет | Силуэт`, синхронизация сцены/статус-чипа/Zero-CLS, лупа `112px`, Undo/Отразить/Сброс и cleanup.
+- `src/ui/screens/calibrationScreenBindings.js` / `src/ui/screens/calibrationNameSync.js` — события, режимы, слайдер видимости, жесты, debounce имени и сохранение Экрана 2.
+- `src/ui/screens/calibrationDomBuilder.js` / `src/ui/screens/calibrationModeDom.js` / `src/ui/screens/calibrationCutoutLoader.js` — DOM Экрана 2, 2-вкладочный сегмент, чип со сквирклом Pozy, карточка `< 2` сегментов и async-загрузчик растровой вырезки (`requestSeq`).
 - `src/ui/screens/calibrationCanvasRenderer.js` — рендер холста калибровки (чтение `--coat-c1`/`--coat-c2`, активный сустав `#FFFFFF`, фото/силуэт fallback, слои `Контур | Скелет | Призрак`, затемнение исключённых точек, без `#34D399` и без подписей).
 - `src/ui/screens/calibrationLoupeOverlay.js` — оптическая лупа `112px` Калибровки со смещением `~88px`, тонким опаловым кольцом `--coat-*` и бесшовным сэмплингом у краёв.
 - `src/ui/screens/calibrationSilhouetteHelper.js` — рендер контура/призрака и исключённых по кадрированию суставов для холста Калибровки.
@@ -228,7 +229,7 @@
 - `src/ui/screens/cameraNoPoseCard.js` — Экран 3: центральная стеклянная карточка `.cam-nopose-card` при `activeReference === null` («Выбрать позу» / «Загрузить фото» / «Снимать без позы»).
 - `src/ui/screens/cameraFreeShotView.js` — Экран 3: компактная пилюля `+ Выбрать позу` над строкой затвора в режиме свободной съёмки (`FT-15`).
 - `src/ui/screens/cameraTopControls.js` — Экран 3: синхронизация капсул таймера/вспышки, зеркала и переключения камеры.
-- `src/ui/screens/cameraDock.js` — Экран 3: двухпанельный морфинг-док Камеры (`Вид` ↔ `Режим съёмки`) и контекстный ползунок порога `70–95%` (0 тостов).
+- `src/ui/screens/cameraDock.js` / `src/ui/screens/cameraDockHelpers.js` — двухпанельный морфинг-док Камеры (`Вид` ↔ `Режим съёмки`, скрытие `Авто` в `silhouette`) и хелперы порога `70–95%`.
 - `src/ui/screens/cameraViewDock.js` — Экран 3: панель дока `Вид` с вкладками `Стиль` (`Скелет / Призрак / Фото / Контур`, прозрачность, `Убрать позу`) и `Подгонка`.
 - `src/ui/screens/cameraAdjustDock.js` — Экран 3: подвкладка `Вид → Подгонка` (`Масштаб` `0.6×–1.5×` с `−`/`+`, `Отразить`, `Сброс`, 0 тостов).
 - `src/ui/screens/cameraDeniedOverlay.js` — Экран 3: мягкий экран «Нет доступа к камере» со сквирклом Pozy (`puzzled`).
@@ -317,6 +318,7 @@
 - `tests/visualQaChecks.test.js` / `tests/visualQaPacket.test.js` — юнит-тесты контура Visual QA (`visual-qa-checks.mjs`, сид 33 точек, скоупинг probe, CLI, `--strict`, пакет `VISUAL_QA_PACKET.md`).
 - `tests/posesVisualParity.test.js` / `tests/ideasSettingsParity.test.js` — тесты паритета `poses`/`ideas`/`settings`/`calibration` (`userPack` CTA, `Своя`, `scrollTop`, `Портрет`, контраст disabled-контролов, guard красной зоны).
 - `tests/repoGuardrails.test.js` — вечный автотест Vitest для 4 детекторов `npm run guardrails` (боевой прогон всего репозитория + негативные фикстуры на поломки `PRECACHE_URLS`, `src/core/` AST/`globalThis`, бюджетов строк и `.only`/`.skip`/`.env`/ключей).
+- `tests/trackingModeCalibration.test.js` / `tests/trackingModeCalibrationUi.test.js` — юнит- и интеграционные тесты `[0.13]` (`trackingModeLogic`, MIME/SVG whitelist, lossless-миграции, растровый cutout + Deep Mist Loader, Zero-CLS UI, Камера `silhouette`, Галерея и прекэш).
 
 ## Ключевые архитектурные решения (ADR)
 
