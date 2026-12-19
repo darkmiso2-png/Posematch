@@ -7,7 +7,16 @@ import {
 } from "../core/poseAutoTagger.js";
 import { applyFavoriteOverrides, resolvePoseFraming } from "../core/poseCatalogLogic.js";
 import { cloneLandmarks } from "../core/poseMath.js";
-import { isSilhouetteTrackingMode, resolvePoseTrackingMode } from "../core/trackingModeLogic.js";
+import {
+  isFaceTrackingMode,
+  isSilhouetteTrackingMode,
+  resolvePoseTrackingMode
+} from "../core/trackingModeLogic.js";
+import {
+  sanitizeFaceGuideStyle,
+  sanitizeFaceReferencePose,
+  sanitizeTargetPitchDeg
+} from "../core/waveBSanitizerHelpers.js";
 import { buildInitialPresets } from "../ui/presetRenderer.js";
 import { loadMyPacks } from "../services/myPacksService.js";
 import {
@@ -27,7 +36,8 @@ export function cloneReference(ref) {
     ...ref,
     landmarks: cloneLandmarks(ref.landmarks),
     autoLandmarks: cloneLandmarks(ref.autoLandmarks),
-    ...(ref.worldLandmarks ? { worldLandmarks: cloneLandmarks(ref.worldLandmarks) } : {})
+    ...(ref.worldLandmarks ? { worldLandmarks: cloneLandmarks(ref.worldLandmarks) } : {}),
+    ...(ref.faceData ? { faceData: { ...ref.faceData } } : {})
   };
 }
 
@@ -84,12 +94,22 @@ export function buildCommittedCalibration(confirmedRef, cleanName, saveToLibrary
   const nextId = isPreset
     ? `custom-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
     : confirmedRef.id;
-  const framing = confirmedRef.framing
-    ? resolvePoseFraming(confirmedRef)
-    : autoTagPose(confirmedRef.landmarks, {
-        aspect: confirmedRef.aspect,
-        worldLandmarks: confirmedRef.worldLandmarks
-      }).framing;
+  const trackingMode = resolvePoseTrackingMode(confirmedRef);
+  const framing =
+    trackingMode === "face"
+      ? "closeup"
+      : confirmedRef.framing
+        ? resolvePoseFraming(confirmedRef)
+        : autoTagPose(confirmedRef.landmarks, {
+            aspect: confirmedRef.aspect,
+            worldLandmarks: confirmedRef.worldLandmarks
+          }).framing;
+  const faceData = sanitizeFaceReferencePose(confirmedRef.faceData);
+  const faceGuideStyle =
+    trackingMode === "face" || confirmedRef.faceGuideStyle !== undefined
+      ? sanitizeFaceGuideStyle(confirmedRef.faceGuideStyle)
+      : undefined;
+  const targetPitchDeg = sanitizeTargetPitchDeg(confirmedRef.targetPitchDeg);
 
   return {
     ...confirmedRef,
@@ -101,7 +121,10 @@ export function buildCommittedCalibration(confirmedRef, cleanName, saveToLibrary
     framingLabel: FRAMING_LABELS[framing] || confirmedRef.framingLabel || FRAMING_LABELS.full,
     favorite: Boolean(confirmedRef.favorite),
     isCustom: saveToLibrary ? true : Boolean(confirmedRef.isCustom),
-    trackingMode: resolvePoseTrackingMode(confirmedRef),
+    trackingMode,
+    ...(faceData ? { faceData } : {}),
+    ...(faceGuideStyle ? { faceGuideStyle } : {}),
+    targetPitchDeg,
     landmarks: cloneLandmarks(confirmedRef.landmarks),
     autoLandmarks: cloneLandmarks(confirmedRef.autoLandmarks),
     ...(confirmedRef.worldLandmarks
@@ -162,6 +185,14 @@ export function enrichPoseWithAutoTags(pose, options = {}) {
     const framing = pose.framing || "full";
     const framingLabel = pose.framingLabel || FRAMING_LABELS[framing] || FRAMING_LABELS.full;
     return { ...pose, trackingMode: "silhouette", framing, framingLabel };
+  }
+  if (isFaceTrackingMode(pose)) {
+    return {
+      ...pose,
+      trackingMode: "face",
+      framing: "closeup",
+      framingLabel: FRAMING_LABELS.closeup
+    };
   }
   const auto = autoTagPose(pose.landmarks, {
     aspect: pose.aspect,

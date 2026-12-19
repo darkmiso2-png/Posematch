@@ -64,9 +64,9 @@ describe("QA Wave 5: BUG-15 (EN Voice Hints & Disabled EN UI Language)", () => {
     updateSettings({ hintLang: "auto", lang: "RU", timer: 0, voiceHints: false, coating: "opal" });
   });
 
-  it("resolves English phrases for all 51 catalog keys while keeping RU compatibility", () => {
+  it("resolves English phrases for all 64 catalog keys while keeping RU compatibility", () => {
     const keys = Object.keys(VOICE_HINTS_CATALOG);
-    expect(keys).toHaveLength(51);
+    expect(keys).toHaveLength(64);
     for (const key of keys) {
       const enText = resolveVoiceHintText(/** @type {any} */ (key), "Русский", "EN");
       expect(enText).toBeTruthy();

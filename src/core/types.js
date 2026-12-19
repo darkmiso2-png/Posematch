@@ -10,7 +10,7 @@
  * @typedef {"preset" | "photo" | "upload" | "recorded" | "custom"} ReferenceSource
  * @typedef {"all" | "portrait" | "fullbody" | "dynamic" | "saved"} PresetCategory
  * @typedef {"full" | "waist" | "closeup"} PoseFraming
- * @typedef {"skeleton" | "silhouette"} TrackingMode
+ * @typedef {"skeleton" | "silhouette" | "face"} TrackingMode
  * @typedef {"all" | "mine" | "full" | "waist" | "closeup"} HubFilter
  * @typedef {"shoulders" | "elbows" | "torso" | "head" | "hips"} SegmentGroup
  *
@@ -32,8 +32,11 @@
  * @property {JointPoint[]} autoLandmarks - Исходные точки от MediaPipe (для сброса)
  * @property {JointPoint[] | null} [worldLandmarks] - 3D-точки MediaPipe в метрах относительно таза (опционально)
  * @property {boolean} autoDetected - true, если поза найдена нейросетью
- * @property {TrackingMode} [trackingMode] - Режим трекинга референса ("skeleton" по умолчанию | "silhouette")
+ * @property {TrackingMode} [trackingMode] - Режим трекинга референса ("skeleton" по умолчанию | "silhouette" | "face")
  * @property {"skeleton" | "silhouette" | "face"} [recommendedTrackingMode] - Рекомендуемый режим трекинга для стоковых поз (напр. "face" под [AI-40])
+ * @property {import("./faceTypes.js").FaceReferencePose | null} [faceData] - Компактный портретный эталон головы (~220B JSON, [AI-40])
+ * @property {import("./faceTypes.js").FaceGuideStyle} [faceGuideStyle] - Стиль портретной направляющей ("oval" | "axes")
+ * @property {number | null} [targetPitchDeg] - Целевой наклон камеры в градусах ([-45..45] или null, [2.7])
  * @property {number} createdAt - Unix timestamp (ms)
  */
 
@@ -52,6 +55,12 @@
  * @property {JointPoint[] | null} userLandmarks - Скелет пользователя в момент спуска
  * @property {JointPoint[] | null} refLandmarks - Эффективный скелет эталона
  * @property {TrackingMode} [trackingMode] - Режим трекинга эталона на момент съёмки
+ * @property {string} [burstGroupId] - Общий ID серии из 2–3 кадров ([2.2])
+ * @property {number} [burstIndex] - 1-based индекс дубля в серии (1..burstCount)
+ * @property {number} [burstCount] - Число сохранённых кадров в серии (2..3)
+ * @property {boolean} [isBurstBest] - true строго у победителя серии, false у соседних дублей
+ * @property {number} [burstQualityScore] - Пост-скор дубля (0..100)
+ * @property {import("./runtimeTypes.js").ShotBreakdown | null} [breakdown] - Снэпшот топ 1–2 причин потерь при score < 96% ([2.10])
  * @property {number} createdAt - Unix timestamp (ms)
  */
 
@@ -236,6 +245,8 @@
  * @property {string} accent - Акцентный цвет превью
  * @property {number} aspect - Точное соотношение сторон width / height исходного фото
  * @property {"skeleton" | "silhouette" | "face"} [recommendedTrackingMode] - Рекомендуемый режим трекинга для будущих этапов (напр. [AI-40])
+ * @property {import("./faceTypes.js").FaceReferencePose | null} [faceData] - Канонический эталон лица для портретных пресетов ([AI-40])
+ * @property {import("./faceTypes.js").FaceGuideStyle} [faceGuideStyle] - Стиль направляющей портретного пресета
  * @property {JointPoint[]} landmarks - Массив из 33 точек скелета
  */
 
@@ -284,6 +295,15 @@
  * @typedef {import("./runtimeTypes.js").Pose3dAnalysisResult} Pose3dAnalysisResult
  * @typedef {import("./runtimeTypes.js").Pose3dAnalyzerOptions} Pose3dAnalyzerOptions
  * @typedef {import("./runtimeTypes.js").Pose3dAnalyzeInput} Pose3dAnalyzeInput
+ * @typedef {import("./runtimeTypes.js").ShotBreakdownReasonId} ShotBreakdownReasonId
+ * @typedef {import("./runtimeTypes.js").ShotBreakdownCategory} ShotBreakdownCategory
+ * @typedef {import("./runtimeTypes.js").ShotBreakdownReason} ShotBreakdownReason
+ * @typedef {import("./runtimeTypes.js").ShotBreakdown} ShotBreakdown
+ * @typedef {import("./runtimeTypes.js").ShotBreakdownContext} ShotBreakdownContext
+ * @typedef {import("./runtimeTypes.js").BurstMetaInput} BurstMetaInput
+ * @typedef {import("./faceTypes.js").FaceGuideStyle} FaceGuideStyle
+ * @typedef {import("./faceTypes.js").FaceReferencePose} FaceReferencePose
+ * @typedef {import("./faceTypes.js").FacePoseEvaluation} FacePoseEvaluation
  */
 
 export {};

@@ -1,5 +1,5 @@
 /**
- * Pure DOM-free English voice hint catalog matching all 51 keys of `VOICE_HINTS_CATALOG`.
+ * Pure DOM-free English voice hint catalog matching all 64 keys of `VOICE_HINTS_CATALOG`.
  */
 
 /** @type {string} */
@@ -78,5 +78,26 @@ export const VOICE_HINTS_CATALOG_EN = Object.freeze({
   face_open_eyes: "Open your eyes",
 
   // Shutter quality
-  shutter_hold_still: "Hold still, taking photo"
+  shutter_hold_still: "Hold still, taking photo",
+
+  // Portrait Face-Only ([AI-40])
+  face_come_closer: "Move a bit closer to the camera",
+  face_turn_left: "Turn your head slightly left",
+  face_turn_right: "Turn your head slightly right",
+  face_chin_up: "Lift your chin slightly",
+  face_chin_down: "Lower your chin slightly",
+  face_hold: "Perfect, hold still",
+
+  // Rear-Lens Gaze Lock ([AI-29])
+  gaze_look_lens: "Look into the camera lens",
+
+  // Target Camera Pitch ([2.7])
+  pitch_lower_phone: "Lower the phone slightly",
+  pitch_raise_phone: "Raise the phone slightly",
+
+  // Playlists, Spot Anchor & Burst ([3.1], [AI-24], [2.2])
+  playlist_next_pose: "Next pose",
+  playlist_complete: "Playlist complete",
+  spot_return_anchor: "Step back to the mark",
+  burst_hold_still: "Hold still, taking burst"
 });

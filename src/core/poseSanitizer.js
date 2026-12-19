@@ -2,6 +2,11 @@ import { FRAMING_LABELS, TOTAL_LANDMARKS } from "./constants.js";
 import { normalizeLegacyAssetPhotoUrl } from "./legacyMigrationLogic.js";
 import { clamp, cloneLandmarks } from "./poseMath.js";
 import { normalizeTrackingMode } from "./trackingModeLogic.js";
+import {
+  sanitizeFaceGuideStyle,
+  sanitizeFaceReferencePose,
+  sanitizeTargetPitchDeg
+} from "./waveBSanitizerHelpers.js";
 
 export const CALIBRATION_NAME_MAX_LENGTH = 40;
 export const MAX_POSE_LABEL_LENGTH = 64;
@@ -255,6 +260,10 @@ export function sanitizeCalibrationItem(raw) {
         : "full";
   const framingLabel =
     sanitizeUserText(obj.framingLabel, MAX_POSE_LABEL_LENGTH) || FRAMING_LABELS[framing];
+  const faceData = sanitizeFaceReferencePose(obj.faceData);
+  const faceGuideStyle =
+    obj.faceGuideStyle !== undefined ? sanitizeFaceGuideStyle(obj.faceGuideStyle) : undefined;
+  const targetPitchDeg = sanitizeTargetPitchDeg(obj.targetPitchDeg);
 
   return {
     id,
@@ -275,6 +284,9 @@ export function sanitizeCalibrationItem(raw) {
     ...(worldLandmarks ? { worldLandmarks } : {}),
     autoDetected: Boolean(obj.autoDetected),
     trackingMode: normalizeTrackingMode(obj.trackingMode),
+    ...(faceData ? { faceData } : {}),
+    ...(faceGuideStyle ? { faceGuideStyle } : {}),
+    ...(targetPitchDeg !== null ? { targetPitchDeg } : {}),
     createdAt: sanitizeTimestampMs(obj.createdAt, Date.now())
   };
 }

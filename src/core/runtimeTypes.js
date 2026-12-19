@@ -76,6 +76,49 @@
  * @property {boolean} [landmarksMirrored]
  * @property {import("./types.js").PoseFraming} [framing]
  * @property {number} [now]
+ *
+ * @typedef {
+ *   | "left_shoulder_high" | "left_shoulder_low" | "right_shoulder_high" | "right_shoulder_low"
+ *   | "left_arm_higher" | "left_arm_lower" | "right_arm_higher" | "right_arm_lower"
+ *   | "left_elbow_bent" | "left_elbow_straight" | "right_elbow_bent" | "right_elbow_straight"
+ *   | "torso_turned" | "torso_leaning" | "posture_slouched"
+ *   | "head_tilted_left" | "head_tilted_right"
+ *   | "left_leg_wider" | "right_leg_wider" | "left_knee_angle" | "right_knee_angle" | "legs_narrower"
+ *   | "camera_pitch_high" | "camera_pitch_low"
+ *   | "face_yaw_left" | "face_yaw_right" | "face_pitch_up" | "face_pitch_down"
+ *   | "face_roll_left" | "face_roll_right" | "face_too_far" | "face_too_close"
+ * } ShotBreakdownReasonId
+ *
+ * @typedef {"shoulders" | "arms" | "torso" | "head" | "legs" | "camera" | "face"} ShotBreakdownCategory
+ *
+ * @typedef {Object} ShotBreakdownReason
+ * @property {ShotBreakdownReasonId} reasonId - Словарный ключ причины потерь (под i18n [4.5])
+ * @property {ShotBreakdownCategory} category - Категория причины (для дедупликации)
+ * @property {number | null} jointIndex - Индекс отстающего сустава в сохранённом кадре или null
+ * @property {number} lossWeight - Вес потери точности (для детерминированной сортировки топ-2)
+ *
+ * @typedef {Object} ShotBreakdown
+ * @property {1} version - Версия формата снэпшота разбора
+ * @property {ShotBreakdownReason[]} reasons - Топ 1–2 причины потери точности
+ *
+ * @typedef {Object} ShotBreakdownFaceInput
+ * @property {number} [yawDiffDeg]
+ * @property {number} [pitchDiffDeg]
+ * @property {number} [rollDiffDeg]
+ * @property {number} [scaleDiffRatio]
+ *
+ * @typedef {Object} ShotBreakdownContext
+ * @property {import("./types.js").PoseEvaluation | null} [evaluation]
+ * @property {Pose3dAnalysisResult | null} [analysis3d]
+ * @property {number} [videoAspect]
+ * @property {number | null} [cameraPitchDiffDeg]
+ * @property {readonly import("./faceTypes.js").FaceBreakdownFactor[] | null} [faceBreakdownFactors]
+ * @property {ShotBreakdownFaceInput | null} [faceMetrics]
+ *
+ * @typedef {Object} BurstMetaInput
+ * @property {string} burstGroupId
+ * @property {number} burstIndex - Строго 1-based (1..burstCount)
+ * @property {number} burstCount
  */
 
 export {};

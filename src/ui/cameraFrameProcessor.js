@@ -3,20 +3,13 @@ import { AUTO_SHUTTER_HOLD_MS, VOICE_COOLDOWN_MS } from "../core/constants.js";
 import { normalizeEngineProfile } from "../core/engineProfileLogic.js";
 import { resolveEffectiveVoiceLang } from "../core/legacyMigrationLogic.js";
 import { createSmoothingState } from "../core/poseAlignment.js";
-import {
-  isSilhouetteTrackingMode,
-  resolveEffectiveCameraOverlayStyle
-} from "../core/trackingModeLogic.js";
-import { unrotateVideoPoses } from "../core/videoPreRotateLogic.js";
+import { resolveEffectiveCameraOverlayStyle } from "../core/trackingModeLogic.js";
 import { AudioFX } from "../services/audioFx.js";
 import { cancelSpeech, speakRussianHint } from "../services/audioVoiceService.js";
-import {
-  detectPosesOnVideo,
-  getWorldLandmarksForPose,
-  setVideoEngineProfile
-} from "../services/mediapipeService.js";
+import { setVideoEngineProfile } from "../services/mediapipeService.js";
 import { createVideoPreRotateService } from "../services/videoPreRotateService.js";
 import { getState } from "../state/store.js";
+import { createCameraFrameDetector } from "./cameraFrameDetector.js";
 import { createCameraFrameGates } from "./cameraFrameGates.js";
 import { isCameraPanelOpen, watchCameraPanels } from "./cameraPanelWatch.js";
 import { createCameraShotCapture } from "./cameraShotCapture.js";
@@ -45,21 +38,15 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
   const pipeline = createCameraFramePipeline();
   const preRotator = options.preRotateService || createVideoPreRotateService();
   const gates = createCameraFrameGates(options);
-  /** @type {HTMLVideoElement | HTMLCanvasElement | null} */
-  let lastPreparedSource = null;
-  /** @type {import("../core/types.js").JointPoint[][]} */
-  let lastCandidates = [];
-  /** @type {import("../core/types.js").JointPoint[] | null} */
-  let userLandmarks = null;
-  /** @type {import("../core/types.js").JointPoint[] | null} */
-  let userWorldLandmarks = null;
-  let lastVideoTime = -1;
-  let lastTimestamp = 0;
+  const detector = createCameraFrameDetector({
+    pipeline,
+    preRotator,
+    getFacingMode: options.getFacingMode
+  });
   let lastScore = 0;
-  let wasSkippingDetection = false;
   let activeEngineProfile = normalizeEngineProfile(getState().settings.engineProfile);
 
-  const shotCapture = createCameraShotCapture(cameraView, () => userLandmarks);
+  const shotCapture = createCameraShotCapture(cameraView, () => detector.getUserLandmarks());
 
   function clearOverlay() {
     const c = cameraView.overlayCanvas;
@@ -73,12 +60,7 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
    * @param {boolean} [resetLock]
    */
   function clearDetectionState(resetLock = true) {
-    lastCandidates = [];
-    userLandmarks = null;
-    userWorldLandmarks = null;
-    lastPreparedSource = null;
-    lastVideoTime = -1;
-    wasSkippingDetection = false;
+    detector.reset();
     pipeline.resetDetection(resetLock);
     gates.clearDetection(resetLock);
     if (resetLock) preRotator.reset();
@@ -87,13 +69,8 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
   }
 
   function resetForSession() {
-    lastCandidates = [];
-    userLandmarks = null;
-    userWorldLandmarks = null;
-    lastPreparedSource = null;
-    lastVideoTime = -1;
+    detector.reset();
     lastScore = 0;
-    wasSkippingDetection = false;
     smoothing.initialized = false;
     pipeline.resetAll();
     gates.resetForSession();
@@ -127,45 +104,21 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
     }
 
     const ref = st.activeReference;
-    const skipPoseDetection = isSilhouetteTrackingMode(ref) && !st.runtime.isRecordingPose;
     const videoAspect = v.videoHeight > 0 ? v.videoWidth / v.videoHeight : 1;
-    if (skipPoseDetection) {
-      if (!wasSkippingDetection) cancelSpeech();
-      wasSkippingDetection = true;
-      lastCandidates = [];
-      userLandmarks = null;
-      userWorldLandmarks = null;
-      lastPreparedSource = null;
-    } else {
-      wasSkippingDetection = false;
-      if (v.videoWidth > 0 && v.readyState >= 2 && v.currentTime !== lastVideoTime) {
-        lastVideoTime = v.currentTime;
-        lastTimestamp = Math.max(lastTimestamp + 1, Math.round(now));
-        const prepared = preRotator.prepareFrame(v, {
-          facingMode: options.getFacingMode?.() || ""
-        });
-        lastPreparedSource = prepared.source;
-        const rawCandidates = detectPosesOnVideo(
-          /** @type {HTMLVideoElement} */ (prepared.source),
-          lastTimestamp
-        );
-        const { poses: candidates, resolveWorldLandmarks } = unrotateVideoPoses(
-          rawCandidates,
-          prepared.angleDeg,
-          getWorldLandmarksForPose
-        );
-        const selected = pipeline.selectValidatedPose(
-          candidates,
-          lastTimestamp,
-          videoAspect,
-          resolveWorldLandmarks,
-          activeEngineProfile
-        );
-        lastCandidates = candidates;
-        userLandmarks = selected.userLandmarks;
-        userWorldLandmarks = selected.userWorldLandmarks;
-      }
-    }
+    const {
+      preparedSource: lastPreparedSource,
+      candidates: lastCandidates,
+      userLandmarks,
+      userWorldLandmarks,
+      lastTimestamp
+    } = detector.detectFrame({
+      video: v,
+      ref,
+      isRecordingPose: st.runtime.isRecordingPose,
+      now,
+      videoAspect,
+      engineProfile: activeEngineProfile
+    });
 
     const ctx = c.getContext("2d");
     if (!ctx || !streamReady) return;
@@ -320,11 +273,11 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
     clearDetectionState,
     resetForSession,
     resetSmoothing: () => void (smoothing.initialized = false),
-    getUserLandmarks: () => userLandmarks,
-    getUserWorldLandmarks: () => userWorldLandmarks,
+    getUserLandmarks: () => detector.getUserLandmarks(),
+    getUserWorldLandmarks: () => detector.getUserWorldLandmarks(),
     getLastScore: () => lastScore,
     dispose: () => {
-      lastPreparedSource = null;
+      detector.dispose();
       gates.dispose();
       preRotator.dispose();
       clearGhostSilhouetteCache();

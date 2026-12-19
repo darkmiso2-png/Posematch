@@ -217,8 +217,14 @@ export function resetCameraRuntime() {
   notify();
 }
 
-export const { addCapturedShot, selectShot, deleteShot, clearShots, setShowSkeletonOverlay } =
-  createShotActions(state, notify);
+export const {
+  addCapturedShot,
+  selectShot,
+  deleteShot,
+  clearShots,
+  setShowSkeletonOverlay,
+  annotateBurstGroup
+} = createShotActions(state, notify);
 
 export const {
   setHubFilter,
