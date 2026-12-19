@@ -33,6 +33,7 @@
  * @property {JointPoint[] | null} [worldLandmarks] - 3D-точки MediaPipe в метрах относительно таза (опционально)
  * @property {boolean} autoDetected - true, если поза найдена нейросетью
  * @property {TrackingMode} [trackingMode] - Режим трекинга референса ("skeleton" по умолчанию | "silhouette")
+ * @property {"skeleton" | "silhouette" | "face"} [recommendedTrackingMode] - Рекомендуемый режим трекинга для стоковых поз (напр. "face" под [AI-40])
  * @property {number} createdAt - Unix timestamp (ms)
  */
 
@@ -233,6 +234,8 @@
  * @property {string} bg - Градиентный фон карточки
  * @property {string} photoUrl - Локальный путь к фото-референсу
  * @property {string} accent - Акцентный цвет превью
+ * @property {number} aspect - Точное соотношение сторон width / height исходного фото
+ * @property {"skeleton" | "silhouette" | "face"} [recommendedTrackingMode] - Рекомендуемый режим трекинга для будущих этапов (напр. [AI-40])
  * @property {JointPoint[]} landmarks - Массив из 33 точек скелета
  */
 

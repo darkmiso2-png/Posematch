@@ -1,0 +1,319 @@
+import { readFileSync, readdirSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it, vi } from "vitest";
+import { EDITABLE_JOINTS } from "../src/core/constants.js";
+import { DEMO_REFERENCE_POSES, IDEA_PACKS } from "../src/core/ideaPacksData.js";
+import {
+  OVERLAY_JOINT_VISIBILITY_THRESHOLD,
+  computeObjectContainRect,
+  isOverlayJointVisible,
+  mapLandmarksToContainRect
+} from "../src/core/overlayGeometryLogic.js";
+import { createSmoothingState } from "../src/core/poseAlignment.js";
+import { cloneLandmarks, createDefaultSkeleton } from "../src/core/poseMath.js";
+import {
+  PRESET_LIVE_DRIFT_THRESHOLD,
+  auditSingleStockPose,
+  auditStockPoseCatalog,
+  compareLivePoseToCatalog
+} from "../src/core/presetAuditLogic.js";
+import { PRESET_DEFINITIONS } from "../src/core/presetData.js";
+import {
+  STOCK_PHOTO_CALIBRATIONS,
+  applyFramingVisibilityMask,
+  decodeStockPhotoLandmarks,
+  getStockPhotoAspect
+} from "../src/core/stockPhotoCatalog.js";
+import { drawStageOverlay } from "../src/ui/overlayRenderer.js";
+import { buildInitialPresets } from "../src/ui/presetRenderer.js";
+
+const ROOT = resolve(process.cwd());
+const IMAGES_DIR = resolve(ROOT, "assets", "images");
+
+/**
+ * Parses binary WebP image dimensions from RIFF/WEBP header supporting VP8, VP8L, and VP8X.
+ * @param {Buffer} buf
+ * @returns {{ format: "VP8 " | "VP8L" | "VP8X", width: number, height: number }}
+ */
+function parseWebpDimensions(buf) {
+  if (buf.length < 30) throw new Error("WebP buffer too short");
+  const riff = buf.subarray(0, 4).toString("ascii");
+  const webp = buf.subarray(8, 12).toString("ascii");
+  if (riff !== "RIFF" || webp !== "WEBP") {
+    throw new Error(`Invalid WebP signature: ${riff}/${webp}`);
+  }
+  const chunk = buf.subarray(12, 16).toString("ascii");
+  if (chunk === "VP8X") {
+    const width = 1 + (buf[24] | (buf[25] << 8) | (buf[26] << 16));
+    const height = 1 + (buf[27] | (buf[28] << 8) | (buf[29] << 16));
+    return { format: "VP8X", width, height };
+  }
+  if (chunk === "VP8 ") {
+    if (buf[23] !== 0x9d || buf[24] !== 0x01 || buf[25] !== 0x2a) {
+      throw new Error("Invalid VP8 keyframe start code");
+    }
+    const width = buf.readUInt16LE(26) & 0x3fff;
+    const height = buf.readUInt16LE(28) & 0x3fff;
+    return { format: "VP8 ", width, height };
+  }
+  if (chunk === "VP8L") {
+    if (buf[20] !== 0x2f) throw new Error("Invalid VP8L signature byte");
+    const bits = buf.readUInt32LE(21);
+    const width = (bits & 0x3fff) + 1;
+    const height = ((bits >> 14) & 0x3fff) + 1;
+    return { format: "VP8L", width, height };
+  }
+  throw new Error(`Unsupported WebP chunk: ${chunk}`);
+}
+
+describe("BUG-70: WebP binary headers vs STOCK_PHOTO_CALIBRATIONS", () => {
+  it("supports VP8, VP8L and VP8X binary WebP header parsing", () => {
+    const vp8 = Buffer.alloc(30);
+    vp8.write("RIFF", 0, "ascii");
+    vp8.write("WEBP", 8, "ascii");
+    vp8.write("VP8 ", 12, "ascii");
+    vp8[23] = 0x9d;
+    vp8[24] = 0x01;
+    vp8[25] = 0x2a;
+    vp8.writeUInt16LE(538, 26);
+    vp8.writeUInt16LE(720, 28);
+    expect(parseWebpDimensions(vp8)).toEqual({ format: "VP8 ", width: 538, height: 720 });
+
+    const vp8l = Buffer.alloc(30);
+    vp8l.write("RIFF", 0, "ascii");
+    vp8l.write("WEBP", 8, "ascii");
+    vp8l.write("VP8L", 12, "ascii");
+    vp8l[20] = 0x2f;
+    vp8l.writeUInt32LE(((538 - 1) << 14) | (720 - 1), 21);
+    expect(parseWebpDimensions(vp8l)).toEqual({ format: "VP8L", width: 720, height: 538 });
+  });
+
+  it("matches binary w x h and exact aspect for all 24 assets/images/pose-*.webp files", () => {
+    const webps = readdirSync(IMAGES_DIR)
+      .filter((f) => /^pose-.*\.webp$/i.test(f))
+      .sort((a, b) => a.localeCompare(b));
+    expect(webps).toHaveLength(24);
+    expect(Object.keys(STOCK_PHOTO_CALIBRATIONS).sort()).toEqual(
+      webps.map((f) => `./assets/images/${f}`)
+    );
+
+    for (const file of webps) {
+      const photoUrl = `./assets/images/${file}`;
+      const parsed = parseWebpDimensions(readFileSync(resolve(IMAGES_DIR, file)));
+      const entry = STOCK_PHOTO_CALIBRATIONS[photoUrl];
+      expect(entry.w).toBe(parsed.width);
+      expect(entry.h).toBe(parsed.height);
+      expect(getStockPhotoAspect(photoUrl)).toBeCloseTo(parsed.width / parsed.height, 6);
+      const nums = entry.data.split(",").map(Number);
+      expect(nums).toHaveLength(EDITABLE_JOINTS.length * 3);
+      expect(nums.every((n) => Number.isFinite(n))).toBe(true);
+    }
+  });
+});
+
+describe("BUG-70: All 57 stock poses pass presetAuditLogic invariants", () => {
+  const ideaPoses = IDEA_PACKS.flatMap((pack) => pack.poses);
+  const all57 = [...PRESET_DEFINITIONS, ...ideaPoses, ...DEMO_REFERENCE_POSES];
+
+  it("audits all 57 stock poses (6 presets + 48 idea poses + 3 demo poses) with 0 violations", () => {
+    expect(PRESET_DEFINITIONS).toHaveLength(6);
+    expect(ideaPoses).toHaveLength(48);
+    expect(DEMO_REFERENCE_POSES).toHaveLength(3);
+    expect(all57).toHaveLength(57);
+
+    const res = auditStockPoseCatalog(all57);
+    expect(res.violations).toEqual([]);
+    expect(res.ok).toBe(true);
+    expect(res.checkedCount).toBe(57);
+
+    const initialPresets = buildInitialPresets();
+    const initialAudit = auditStockPoseCatalog(initialPresets);
+    expect(initialAudit.violations).toEqual([]);
+    expect(initialAudit.ok).toBe(true);
+  });
+
+  it("marks closeup-portrait with recommendedTrackingMode='face' while keeping trackingMode='skeleton'", () => {
+    const def = PRESET_DEFINITIONS.find((p) => p.id === "closeup-portrait");
+    expect(def?.recommendedTrackingMode).toBe("face");
+    const built = buildInitialPresets().find((p) => p.id === "closeup-portrait");
+    expect(built?.recommendedTrackingMode).toBe("face");
+    expect(built?.trackingMode).toBe("skeleton");
+    expect(built?.aspect).toBeCloseTo(538 / 720, 6);
+  });
+
+  it("removes hardcoded aspect: 0.75 and manual coords arrays from stock catalog modules", () => {
+    for (const rel of [
+      "src/core/presetData.js",
+      "src/core/ideaPacksCatalogA.js",
+      "src/core/ideaPacksCatalogB.js",
+      "src/core/ideaPacksData.js"
+    ]) {
+      const code = readFileSync(resolve(ROOT, rel), "utf8");
+      expect(code).not.toMatch(/aspect:\s*0\.75\b/);
+      expect(code).not.toMatch(/\bcoords:\s*"/);
+      expect(code).not.toMatch(/buildFullPose\(/);
+    }
+  });
+
+  it("keeps stockPhotoCatalog.js (<=180) and presetAuditLogic.js (<=250) DOM-free and within budget", () => {
+    const catSrc = readFileSync(resolve(ROOT, "src/core/stockPhotoCatalog.js"), "utf8");
+    const audSrc = readFileSync(resolve(ROOT, "src/core/presetAuditLogic.js"), "utf8");
+    expect(catSrc.replace(/\r\n/g, "\n").trimEnd().split("\n").length).toBeLessThanOrEqual(180);
+    expect(audSrc.replace(/\r\n/g, "\n").trimEnd().split("\n").length).toBeLessThanOrEqual(250);
+    for (const src of [catSrc, audSrc]) {
+      expect(src).not.toMatch(/\b(document|window|navigator|localStorage)\b/);
+      expect(src).not.toMatch(/\.\.\/(ui|services|state)\//);
+    }
+  });
+});
+
+describe("BUG-70: applyFramingVisibilityMask & presetAuditLogic negative detection", () => {
+  it("zeroes <0.5, out-of-frame, knees/ankles in closeup and ankles in waist without mutating input", () => {
+    const raw = createDefaultSkeleton();
+    raw[13].visibility = 0.49;
+    raw[14].visibility = 0.5;
+    raw[15].x = 1.05;
+    const snap = cloneLandmarks(raw);
+
+    const full = applyFramingVisibilityMask(raw, "full");
+    expect(raw).toEqual(snap);
+    expect(full[13].visibility).toBe(0);
+    expect(full[14].visibility).toBe(0.5);
+    expect(full[15].visibility).toBe(0);
+    expect(full[25].visibility).toBe(1);
+    expect(full[27].visibility).toBe(1);
+
+    const waist = applyFramingVisibilityMask(raw, "waist");
+    expect(waist[25].visibility).toBe(1);
+    expect(waist[26].visibility).toBe(1);
+    expect(waist[27].visibility).toBe(0);
+    expect(waist[28].visibility).toBe(0);
+
+    const closeup = applyFramingVisibilityMask(raw, "closeup");
+    for (const j of [25, 26, 27, 28]) expect(closeup[j].visibility).toBe(0);
+  });
+
+  it("rejects sub-threshold vis, forbidden framing joints, L/R inversion, wrong aspect & drift", () => {
+    const base = PRESET_DEFINITIONS[0];
+
+    const lowVis = { ...base, landmarks: cloneLandmarks(base.landmarks) };
+    lowVis.landmarks[13].visibility = 0.42;
+    expect(auditSingleStockPose(lowVis).ok).toBe(false);
+
+    const badWaist = { ...base, framing: /** @type {const} */ ("waist") };
+    expect(
+      auditSingleStockPose(badWaist).violations.some((v) => v.includes("forbids visible"))
+    ).toBe(true);
+
+    const inverted = { ...base, landmarks: cloneLandmarks(base.landmarks) };
+    const tmp = inverted.landmarks[11].x;
+    inverted.landmarks[11].x = inverted.landmarks[12].x;
+    inverted.landmarks[12].x = tmp;
+    expect(auditSingleStockPose(inverted).violations.some((v) => v.includes("L/R"))).toBe(true);
+
+    const badAspect = { ...base, aspect: 0.75 };
+    expect(auditSingleStockPose(badAspect).violations.some((v) => v.includes("aspect"))).toBe(true);
+
+    const driftedLive = decodeStockPhotoLandmarks(base.photoUrl, "full");
+    driftedLive[11] = {
+      ...driftedLive[11],
+      x: driftedLive[11].x + PRESET_LIVE_DRIFT_THRESHOLD + 0.05
+    };
+    expect(compareLivePoseToCatalog(base.photoUrl, driftedLive).ok).toBe(false);
+
+    const flippedLive = decodeStockPhotoLandmarks(base.photoUrl, "full");
+    [flippedLive[11].x, flippedLive[12].x] = [flippedLive[12].x, flippedLive[11].x];
+    const flipCmp = compareLivePoseToCatalog(base.photoUrl, flippedLive);
+    expect(flipCmp.ok).toBe(false);
+    expect(flipCmp.lrInverted).toBe(true);
+  });
+});
+
+describe("BUG-70: Camera contain-box, OVERLAY_JOINT_VISIBILITY_THRESHOLD=0.5 & presetRenderer cleanup", () => {
+  it("cuts off joints with visibility < 0.5 in mapLandmarksToContainRect and drawStageOverlay", () => {
+    expect(OVERLAY_JOINT_VISIBILITY_THRESHOLD).toBe(0.5);
+    expect(isOverlayJointVisible({ x: 0.5, y: 0.5, visibility: 0.49 })).toBe(false);
+    expect(isOverlayJointVisible({ x: 0.5, y: 0.5, visibility: 0.5 })).toBe(true);
+
+    const ref = createDefaultSkeleton();
+    ref[25].visibility = 0.45;
+    ref[26].visibility = 0.49;
+    ref[27].visibility = 0.4;
+    ref[28].visibility = 0.0;
+    const contain = computeObjectContainRect({ x: 0, y: 0, width: 400, height: 800 }, 720 / 538);
+    const mapped = mapLandmarksToContainRect(ref, contain);
+    expect(mapped[0].active).toBe(true);
+    expect(mapped[0].x).toBeCloseTo(contain.x + ref[0].x * contain.width, 4);
+    expect(mapped[0].y).toBeCloseTo(contain.y + ref[0].y * contain.height, 4);
+    for (const hidden of [25, 26, 27, 28]) expect(mapped[hidden].active).toBe(false);
+
+    /** @type {Array<{ x: number, y: number }>} */
+    const drawnDots = [];
+    const noop = vi.fn();
+    const ctx = /** @type {any} */ ({
+      clearRect: noop,
+      save: noop,
+      restore: noop,
+      beginPath: noop,
+      closePath: noop,
+      moveTo: noop,
+      lineTo: noop,
+      quadraticCurveTo: noop,
+      stroke: noop,
+      fill: noop,
+      rect: noop,
+      clip: noop,
+      arc: vi.fn((x, y) => drawnDots.push({ x, y })),
+      ellipse: vi.fn((x, y) => drawnDots.push({ x, y }))
+    });
+    drawStageOverlay(ctx, 400, 800, null, ref, 720 / 538, false, createSmoothingState(), null, 80, {
+      overlayStyle: "skeleton",
+      overlayOpacity: 80,
+      stageWidth: 400,
+      stageHeight: 800,
+      aspectRatio: "full"
+    });
+    // Only 9 joints have vis >= 0.5 (13 editable minus 4 low-vis legs)
+    expect(drawnDots).toHaveLength(9);
+  });
+
+  it("releases temporary canvas (0x0) and skips hidden joints in buildInitialPresets", () => {
+    /** @type {Array<{ width: number, height: number }>} */
+    const canvases = [];
+    const noop = vi.fn();
+    const mockCtx = {
+      createLinearGradient: () => ({ addColorStop: noop }),
+      fillRect: noop,
+      beginPath: noop,
+      moveTo: noop,
+      lineTo: noop,
+      closePath: noop,
+      stroke: noop,
+      fill: noop,
+      arc: noop,
+      save: noop,
+      restore: noop,
+      fillText: noop
+    };
+    vi.stubGlobal("document", {
+      createElement: () => {
+        const c = {
+          width: 0,
+          height: 0,
+          getContext: () => mockCtx,
+          toDataURL: () => "data:image/png;base64,OK"
+        };
+        canvases.push(c);
+        return c;
+      }
+    });
+    try {
+      const presets = buildInitialPresets();
+      expect(presets).toHaveLength(6);
+      expect(canvases).toHaveLength(6);
+      expect(canvases.every((c) => c.width === 0 && c.height === 0)).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});

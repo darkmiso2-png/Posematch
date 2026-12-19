@@ -1,5 +1,20 @@
 import { computeAspectCrop } from "./aspectCropLogic.js";
-import { isJointActive, midpoint } from "./poseMath.js";
+import { midpoint } from "./poseMath.js";
+
+/** Порог видимости суставов для отрисовки в оверлеях Камеры (Скелет / Контур / Призрак). */
+export const OVERLAY_JOINT_VISIBILITY_THRESHOLD = 0.5;
+
+/**
+ * Проверяет, должен ли сустав участвовать в геометрии и отрисовке оверлеев Камеры.
+ * @param {import("./types.js").JointPoint | null | undefined} lm
+ * @param {number} [threshold]
+ * @returns {boolean}
+ */
+export function isOverlayJointVisible(lm, threshold = OVERLAY_JOINT_VISIBILITY_THRESHOLD) {
+  if (!lm || !Number.isFinite(lm.x) || !Number.isFinite(lm.y)) return false;
+  const vis = lm.visibility === undefined ? 1 : lm.visibility;
+  return Number.isFinite(vis) && vis >= threshold;
+}
 
 /**
  * @typedef {{ x: number, y: number, width: number, height: number }} RectPx
@@ -88,17 +103,26 @@ export function computeObjectContainRect(containerRect, contentAspect) {
 }
 
 /**
- * Проецирует нормализованные точки [0..1] эталона строго в прямоугольник `containRect`.
+ * Проецирует нормализованные точки [0..1] эталона строго в прямоугольник `containRect`,
+ * отсекая суставы с `visibility < OVERLAY_JOINT_VISIBILITY_THRESHOLD` (0.5).
  * @param {import("./types.js").JointPoint[]} refLms
  * @param {RectPx} containRect
+ * @param {number} [visibilityThreshold]
  * @returns {import("./types.js").TargetPointPx[]}
  */
-export function mapLandmarksToContainRect(refLms, containRect) {
-  return refLms.map((p) => ({
-    x: containRect.x + p.x * containRect.width,
-    y: containRect.y + p.y * containRect.height,
-    active: isJointActive(p)
-  }));
+export function mapLandmarksToContainRect(
+  refLms,
+  containRect,
+  visibilityThreshold = OVERLAY_JOINT_VISIBILITY_THRESHOLD
+) {
+  return refLms.map((p) => {
+    const active = isOverlayJointVisible(p, visibilityThreshold);
+    return {
+      x: active ? containRect.x + p.x * containRect.width : containRect.x,
+      y: active ? containRect.y + p.y * containRect.height : containRect.y,
+      active
+    };
+  });
 }
 
 /** @type {readonly [number, number, string, number, number][]} */

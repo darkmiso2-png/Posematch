@@ -1,168 +1,87 @@
 import { FRAMING_LABELS } from "./constants.js";
-import { buildFullPose } from "./poseMath.js";
+import { decodeStockPhotoLandmarks, getStockPhotoAspect } from "./stockPhotoCatalog.js";
+
+/**
+ * Собирает встроенный пресет с точными Heavy+FlipTTA координатами и реальным aspect из каталога.
+ * @param {Omit<import("./types.js").PresetDefinition, "aspect" | "framingLabel" | "landmarks">} spec
+ * @returns {import("./types.js").PresetDefinition}
+ */
+function buildPresetDefinition(spec) {
+  return {
+    ...spec,
+    framingLabel: FRAMING_LABELS[spec.framing],
+    aspect: getStockPhotoAspect(spec.photoUrl),
+    landmarks: decodeStockPhotoLandmarks(spec.photoUrl, spec.framing)
+  };
+}
 
 /** @type {readonly import("./types.js").PresetDefinition[]} */
 export const PRESET_DEFINITIONS = [
-  {
+  buildPresetDefinition({
     id: "stand-straight",
     name: "Стоя прямо",
     badge: "Пресет 1",
     category: "fullbody",
     framing: "full",
-    framingLabel: FRAMING_LABELS.full,
     favorite: true,
     bg: "radial-gradient(circle at 72% 20%, rgba(199,210,254,0.22), transparent 45%), radial-gradient(circle at 22% 78%, rgba(153,246,228,0.16), transparent 52%), linear-gradient(160deg,#202633,#10131A)",
     photoUrl: "./assets/images/pose-stand-straight.webp",
-    accent: "#99f6e4",
-    landmarks: buildFullPose({
-      0: [0.5, 0.125, 1],
-      11: [0.395, 0.25, 1],
-      12: [0.605, 0.255, 1],
-      13: [0.305, 0.385, 1],
-      14: [0.665, 0.395, 1],
-      15: [0.422, 0.46, 1],
-      16: [0.682, 0.535, 1],
-      23: [0.44, 0.505, 1],
-      24: [0.565, 0.495, 1],
-      25: [0.432, 0.71, 1],
-      26: [0.568, 0.705, 1],
-      27: [0.418, 0.91, 1],
-      28: [0.578, 0.905, 1]
-    })
-  },
-  {
+    accent: "#99f6e4"
+  }),
+  buildPresetDefinition({
     id: "half-turn",
     name: "Полоборота",
     badge: "Пресет 2",
     category: "fullbody",
     framing: "full",
-    framingLabel: FRAMING_LABELS.full,
     favorite: true,
     bg: "radial-gradient(circle at 26% 22%, rgba(199,210,254,0.24), transparent 46%), radial-gradient(circle at 78% 74%, rgba(253,230,138,0.11), transparent 50%), linear-gradient(164deg,#222735,#11141B)",
     photoUrl: "./assets/images/pose-half-turn.webp",
-    accent: "#c7d2fe",
-    landmarks: buildFullPose({
-      0: [0.5, 0.14, 1],
-      11: [0.39, 0.28, 1],
-      12: [0.62, 0.27, 1],
-      13: [0.32, 0.42, 1],
-      14: [0.69, 0.41, 1],
-      15: [0.41, 0.54, 1],
-      16: [0.64, 0.53, 1],
-      23: [0.44, 0.53, 1],
-      24: [0.57, 0.53, 1],
-      25: [0.41, 0.73, 1],
-      26: [0.61, 0.72, 1],
-      27: [0.38, 0.92, 1],
-      28: [0.65, 0.9, 1]
-    })
-  },
-  {
+    accent: "#c7d2fe"
+  }),
+  buildPresetDefinition({
     id: "wall-lean",
     name: "Опора на стену",
     badge: "Пресет 3",
     category: "fullbody",
     framing: "full",
-    framingLabel: FRAMING_LABELS.full,
     favorite: true,
     bg: "radial-gradient(circle at 74% 22%, rgba(153,246,228,0.20), transparent 44%), radial-gradient(circle at 22% 76%, rgba(199,210,254,0.20), transparent 50%), linear-gradient(156deg,#1F2634,#10131A)",
     photoUrl: "./assets/images/pose-wall-lean.webp",
-    accent: "#99f6e4",
-    landmarks: buildFullPose({
-      0: [0.52, 0.14, 1],
-      11: [0.37, 0.27, 1],
-      12: [0.65, 0.29, 1],
-      13: [0.28, 0.42, 1],
-      14: [0.73, 0.41, 1],
-      15: [0.41, 0.51, 1],
-      16: [0.61, 0.51, 1],
-      23: [0.44, 0.54, 1],
-      24: [0.6, 0.54, 1],
-      25: [0.42, 0.73, 1],
-      26: [0.55, 0.72, 1],
-      27: [0.4, 0.92, 1],
-      28: [0.65, 0.89, 1]
-    })
-  },
-  {
+    accent: "#99f6e4"
+  }),
+  buildPresetDefinition({
     id: "chair-sit",
     name: "Сидя на стуле",
     badge: "Пресет 4",
     category: "portrait",
     framing: "waist",
-    framingLabel: FRAMING_LABELS.waist,
     favorite: false,
     bg: "radial-gradient(circle at 30% 24%, rgba(153,246,228,0.20), transparent 46%), radial-gradient(circle at 74% 80%, rgba(199,210,254,0.18), transparent 50%), linear-gradient(158deg,#1E2632,#101319)",
     photoUrl: "./assets/images/pose-chair-sit.webp",
-    accent: "#fde68a",
-    landmarks: buildFullPose({
-      0: [0.49, 0.17, 1],
-      11: [0.33, 0.34, 1],
-      12: [0.67, 0.35, 1],
-      13: [0.25, 0.52, 1],
-      14: [0.75, 0.51, 1],
-      15: [0.36, 0.66, 1],
-      16: [0.58, 0.43, 1],
-      23: [0.38, 0.68, 1],
-      24: [0.62, 0.69, 1],
-      25: [0.37, 0.86, 1],
-      26: [0.63, 0.86, 1],
-      27: [0.37, 0.96, 1],
-      28: [0.63, 0.96, 1]
-    })
-  },
-  {
+    accent: "#fde68a"
+  }),
+  buildPresetDefinition({
     id: "in-motion",
     name: "В движении",
     badge: "Пресет 5",
     category: "dynamic",
     framing: "full",
-    framingLabel: FRAMING_LABELS.full,
     favorite: false,
     bg: "radial-gradient(circle at 28% 20%, rgba(199,210,254,0.22), transparent 46%), radial-gradient(circle at 76% 74%, rgba(153,246,228,0.18), transparent 52%), linear-gradient(160deg,#232836,#11141B)",
     photoUrl: "./assets/images/pose-in-motion.webp",
-    accent: "#c7d2fe",
-    landmarks: buildFullPose({
-      0: [0.49, 0.13, 1],
-      11: [0.36, 0.27, 1],
-      12: [0.63, 0.28, 1],
-      13: [0.27, 0.4, 1],
-      14: [0.72, 0.39, 1],
-      15: [0.23, 0.52, 1],
-      16: [0.76, 0.49, 1],
-      23: [0.42, 0.52, 1],
-      24: [0.57, 0.52, 1],
-      25: [0.33, 0.72, 1],
-      26: [0.67, 0.7, 1],
-      27: [0.25, 0.92, 1],
-      28: [0.76, 0.9, 1]
-    })
-  },
-  {
+    accent: "#c7d2fe"
+  }),
+  buildPresetDefinition({
     id: "closeup-portrait",
     name: "Крупный портрет",
     badge: "Пресет 6",
     category: "portrait",
     framing: "closeup",
-    framingLabel: FRAMING_LABELS.closeup,
     favorite: false,
     bg: "radial-gradient(circle at 70% 24%, rgba(199,210,254,0.24), transparent 46%), radial-gradient(circle at 24% 80%, rgba(153,246,228,0.18), transparent 50%), linear-gradient(155deg,#232938,#11141B)",
     photoUrl: "./assets/images/pose-closeup-portrait.webp",
     accent: "#fda4af",
-    landmarks: buildFullPose({
-      0: [0.5, 0.24, 1],
-      11: [0.27, 0.48, 1],
-      12: [0.73, 0.46, 1],
-      13: [0.2, 0.72, 1],
-      14: [0.8, 0.7, 1],
-      15: [0.42, 0.37, 1],
-      16: [0.64, 0.78, 1],
-      23: [0.34, 0.82, 1],
-      24: [0.66, 0.82, 1],
-      25: [0.34, 0.93, 1],
-      26: [0.66, 0.93, 1],
-      27: [0.34, 0.98, 1],
-      28: [0.66, 0.98, 1]
-    })
-  }
+    recommendedTrackingMode: "face"
+  })
 ];
