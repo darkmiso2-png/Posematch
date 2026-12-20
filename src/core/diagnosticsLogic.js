@@ -2,7 +2,7 @@ import { SHELL_CACHE_NAME } from "./pwaLogic.js";
 
 export const DIAGNOSTICS_MAX_ERRORS = 5;
 const DIAGNOSTICS_MAX_MESSAGE_LEN = 220;
-export const APP_VERSION = "Pozy v1.2";
+export const APP_VERSION = "Pozy v1.3";
 export const SUPPORT_ISSUE_URL = "https://github.com/darkmiso2-png/Posematch/issues/new";
 
 /**

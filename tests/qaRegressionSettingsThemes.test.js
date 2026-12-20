@@ -19,6 +19,7 @@ import {
 import { getState, updateSettings } from "../src/state/store.js";
 import { createBottomSheetController } from "../src/ui/bottomSheet.js";
 import { createCameraTimerRunner } from "../src/ui/cameraTimerRunner.js";
+import { revokePendingPosesExportUrl } from "../src/ui/screens/settingsDataHelpers.js";
 import { createSettingsScreen } from "../src/ui/screens/settingsScreen.js";
 import { installPosesMinimalDom } from "./posesDomMock.js";
 
@@ -170,6 +171,8 @@ describe("QA Wave 5: BUG-15 (EN Voice Hints & Disabled EN UI Language)", () => {
 
 describe("QA Wave 5: BUG-64 (Export / Import Poses without Base64 Truncation)", () => {
   afterEach(() => {
+    revokePendingPosesExportUrl();
+    vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
@@ -226,18 +229,25 @@ describe("QA Wave 5: BUG-64 (Export / Import Poses without Base64 Truncation)", 
     expect(parsed?.poses[0].worldLandmarks).toHaveLength(33);
   });
 
-  it("downloads .json Blob on export and imports file directly without textarea truncation", () => {
+  it("downloads .json Blob on export with deferred revoke and imports file directly without textarea truncation", () => {
+    vi.useFakeTimers();
     const { createdLinks } = installTestDom();
     const createObjectURL = vi.fn(() => "blob:pozy-export");
-    vi.stubGlobal("URL", { createObjectURL, revokeObjectURL: vi.fn() });
+    const revokeObjectURL = vi.fn();
+    vi.stubGlobal("URL", { createObjectURL, revokeObjectURL });
     const root = document.createElement("section");
     const onExportPoses = vi.fn();
     const screen = createSettingsScreen(root, makeActions({ onExportPoses }));
     screen.render(getState());
     findAll(root, (n) => n.dataset?.action === "export-poses")[0].click();
     expect(createObjectURL).toHaveBeenCalledTimes(1);
-    expect(createdLinks.find((l) => l.download)?.download).toMatch(/^pozy-poses-.*\.json$/);
-    expect(onExportPoses).toHaveBeenCalledTimes(1);
+    const dlLink = createdLinks.find((l) => l.download);
+    expect(dlLink?.download).toMatch(/^pozy-poses-.*\.json$/);
+    expect(dlLink?.rel).toBe("noopener");
+    expect(onExportPoses).toHaveBeenCalledWith(true);
+    expect(revokeObjectURL).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(60_000);
+    expect(revokeObjectURL).toHaveBeenCalledWith("blob:pozy-export");
     screen.destroy();
 
     const hugePayload = JSON.stringify({
@@ -325,9 +335,10 @@ describe("QA Wave 5: BUG-39, BUG-67, BUG-38, BUG-33 (Themes, Lenses, Diagnostics
     screen.destroy();
   });
 
-  it("hides ДИАГНОСТИКА by default and toggles on 5 rapid taps within 2s on Pozy v1.2", () => {
+  it("hides ДИАГНОСТИКА by default and toggles on 5 rapid taps within 2s on Pozy v1.3 with 0 toasts", () => {
     const root = document.createElement("section");
-    const screen = createSettingsScreen(root, makeActions());
+    const onToast = vi.fn();
+    const screen = createSettingsScreen(root, makeActions({ onToast }));
     screen.render(getState());
     const diagWrap = findAll(root, (n) => n.className === "set-diagnostics-wrap")[0];
     const aboutCard = findAll(root, (n) => n.className?.includes("pozy-settings-card"))[0];
@@ -345,6 +356,7 @@ describe("QA Wave 5: BUG-39, BUG-67, BUG-38, BUG-33 (Themes, Lenses, Diagnostics
     expect(diagWrap.getAttribute("aria-hidden")).toBe("false");
     for (let i = 0; i < 5; i += 1) aboutCard.click();
     expect(diagWrap.hidden).toBe(true);
+    expect(onToast).not.toHaveBeenCalled();
     screen.destroy();
   });
 });

@@ -125,7 +125,8 @@ describe("FT-18: 2-line .gal-meta-row layout and CSS invariants", () => {
     expect(titleEl?.textContent).toBe(longName);
     expect(scoreEl?.textContent).toBe("94%");
     expect(scoreEl?.hidden).toBe(false);
-    expect(detailsEl?.textContent).toContain("·");
+    expect(detailsEl?.textContent).toContain(" — ");
+    expect(detailsEl?.textContent).not.toContain("·");
 
     screen.render({
       ...base,
@@ -178,13 +179,13 @@ describe("FT-19: stable header height and subhints on free/deleted shots", () =>
     );
 
     expect(getGallerySubhint(null, "off")).toBe("");
-    expect(getGallerySubhint(freeView, "off")).toBe("Свободный кадр · свайп для листания");
-    expect(getGallerySubhint(delView, "off")).toBe("Поза удалена · свайп для листания");
+    expect(getGallerySubhint(freeView, "off")).toBe("Свободный кадр — свайп для листания");
+    expect(getGallerySubhint(delView, "off")).toBe("Поза удалена — свайп для листания");
     expect(getGallerySubhint(unrecView, "off")).toBe(
-      "Поза в кадре не распознана · сравни с эталоном"
+      "Поза в кадре не распознана — сравни с эталоном"
     );
     expect(getGallerySubhint(detView, "split")).toBe(
-      "Сравнение с эталоном · нажми «Эталон», чтобы свернуть"
+      "Сравнение с эталоном — нажми «Эталон», чтобы свернуть"
     );
     expect(getGallerySubhint(detView, "off")).toBe("Зажми кадр или закрепи скелет кнопкой ниже");
   });
@@ -209,7 +210,7 @@ describe("FT-19: stable header height and subhints on free/deleted shots", () =>
     });
     const subhintEl = /** @type {HTMLElement} */ (root.querySelector("#gal-subhint"));
     expect(subhintEl.hidden).toBe(false);
-    expect(subhintEl.textContent).toBe("Свободный кадр · свайп для листания");
+    expect(subhintEl.textContent).toBe("Свободный кадр — свайп для листания");
 
     screen.render({
       ...base,
@@ -218,7 +219,7 @@ describe("FT-19: stable header height and subhints on free/deleted shots", () =>
       selectedShotId: delShot.id
     });
     expect(subhintEl.hidden).toBe(false);
-    expect(subhintEl.textContent).toBe("Поза удалена · свайп для листания");
+    expect(subhintEl.textContent).toBe("Поза удалена — свайп для листания");
     screen.cleanup();
   });
 });
@@ -266,8 +267,9 @@ describe("FT-22: long-press X-Ray vs short-tap closing PiP Эталон", () => 
     const { root, screen, stage, onToast } = mountWithOpenPip();
 
     stage.dispatchEvent(ptr("pointerdown", 1, 120));
-    expect(stage.classList.contains("is-xray")).toBe(true);
+    expect(stage.classList.contains("is-xray")).toBe(false);
     vi.advanceTimersByTime(180);
+    expect(stage.classList.contains("is-xray")).toBe(true);
     stage.dispatchEvent(ptr("pointerup", 1, 120));
     expect(stage.classList.contains("is-xray")).toBe(false);
     expect(stage.classList.contains("has-ref-pip")).toBe(true);
@@ -320,10 +322,11 @@ describe("FT-22: long-press X-Ray vs short-tap closing PiP Эталон", () => 
     const clearSpy = vi.spyOn(window, "clearTimeout");
 
     stage.dispatchEvent(ptr("pointerdown", 1, 100));
-    expect(stage.classList.contains("is-xray")).toBe(true);
+    expect(stage.classList.contains("is-xray")).toBe(false);
     clearSpy.mockClear();
     stage.dispatchEvent(ptr("pointercancel", 1, 100));
     expect(clearSpy).toHaveBeenCalled();
+    vi.advanceTimersByTime(200);
     expect(stage.classList.contains("is-xray")).toBe(false);
     expect(stage.classList.contains("has-ref-pip")).toBe(true);
 

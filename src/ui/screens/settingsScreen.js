@@ -15,7 +15,7 @@ import {
  * @typedef {Object} SettingsScreenActions
  * @property {() => void} onOpenPrivacySheet
  * @property {() => void} onOpenLangSheet
- * @property {() => void} onExportPoses
+ * @property {(fileSaved?: boolean) => void} onExportPoses
  * @property {() => void} onImportPoses
  * @property {(coating: import("../../core/types.js").CoatingTheme) => void} [onApplyCoating]
  * @property {(text: string, opts?: { star?: boolean, tone?: "default" | "error" }) => void} [onToast]
@@ -59,8 +59,8 @@ export function createSettingsScreen(root, actions) {
     },
     onExportPoses: () => {
       const s = getState();
-      downloadPosesJsonFile([...s.presets, ...s.savedCalibrations]);
-      actions.onExportPoses();
+      const fileSaved = downloadPosesJsonFile([...s.presets, ...s.savedCalibrations]);
+      actions.onExportPoses(fileSaved);
     },
     onImportPoses: () => {
       AudioFX.playTick();
@@ -80,7 +80,7 @@ export function createSettingsScreen(root, actions) {
   });
   scroll.appendChild(coatingCard.el);
 
-  // 6. Диагностика (скрыта по умолчанию, открывается 5 быстрыми нажатиями на Pozy v1.2)
+  // 6. Диагностика (скрыта по умолчанию, открывается 5 быстрыми нажатиями на Pozy v1.3)
   const diagnosticsWrap = document.createElement("div");
   diagnosticsWrap.className = "set-diagnostics-wrap";
   diagnosticsWrap.hidden = true;
@@ -93,7 +93,7 @@ export function createSettingsScreen(root, actions) {
     diagnosticsWrap.hidden = !revealed;
     diagnosticsWrap.setAttribute("aria-hidden", String(!revealed));
     if (revealed) AudioFX.opticalDroplet(true);
-    actions.onToast?.(revealed ? "Диагностика открыта" : "Диагностика скрыта");
+    else AudioFX.softDismiss();
   });
 
   // 7. О приложении
@@ -112,9 +112,21 @@ export function createSettingsScreen(root, actions) {
     aboutCard.setActive(state.currentScreen === "settings");
   }
 
+  /** @param {boolean} active */
+  function setActive(active) {
+    aboutCard.setActive(active);
+  }
+
+  function cleanup() {
+    aboutCard.setActive(false);
+  }
+
   return {
     render,
+    cleanup,
+    setActive,
     destroy() {
+      diag.destroy();
       coreSections.destroy();
       aboutCard.destroy();
     }

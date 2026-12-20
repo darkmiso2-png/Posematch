@@ -186,20 +186,20 @@ export function resolveGalleryShotView(shot, presets, savedCalibrations, myPacks
 export function getGallerySubhint(view, compareMode) {
   if (!view) return "";
   if (view.status === "free") {
-    return "Свободный кадр · свайп для листания";
+    return "Свободный кадр — свайп для листания";
   }
   if (view.status === "deleted") {
-    return "Поза удалена · свайп для листания";
+    return "Поза удалена — свайп для листания";
   }
   if (view.status === "silhouette") {
     return "Съёмка по силуэту — сравни с эталоном";
   }
   if (!view.canCompareRef) return "";
   if (view.isUnrecognized) {
-    return "Поза в кадре не распознана · сравни с эталоном";
+    return "Поза в кадре не распознана — сравни с эталоном";
   }
   if (compareMode === "split") {
-    return "Сравнение с эталоном · нажми «Эталон», чтобы свернуть";
+    return "Сравнение с эталоном — нажми «Эталон», чтобы свернуть";
   }
   return "Зажми кадр или закрепи скелет кнопкой ниже";
 }

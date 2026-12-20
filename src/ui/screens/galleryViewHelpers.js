@@ -2,15 +2,66 @@ import { getShotImageSrc } from "../../core/galleryLogic.js";
 import { shouldShowShotBreakdown } from "../../core/shotBreakdownLogic.js";
 import { createPoseRefMedia, resolvePosePhotoSrc } from "../poseRefMedia.js";
 import { createSquircleMascot } from "../squircleMascot.js";
-import { buildXraySkeletonSvg } from "./galleryXrayView.js";
+import { buildXraySkeletonHost, refreshXraySkeletonAspect } from "./galleryXrayView.js";
 
 export { renderGalleryFilmstrip } from "./galleryFilmstripView.js";
+
+const DEFAULT_PHOTO_ASPECT = 0.75;
+const MAX_ASPECT_CACHE_SIZE = 64;
+
+/** @type {Map<string, number>} */
+const shotAspectCache = new Map();
+/** @type {WeakMap<HTMLElement, { shotId: string, src: string, view: import("../../core/galleryV2Logic.js").GalleryShotView, reasons: readonly import("../../core/runtimeTypes.js").ShotBreakdownReason[] | null, focusedReasonIdx: number }>} */
+const stageXraySnapshots = new WeakMap();
+
+/** @param {string} shotId @param {string} src */
+const aspectKey = (shotId, src) => `${shotId}::${src}`;
+
+/** @param {string} shotId @param {string} src @param {number} aspect */
+function rememberShotPhotoAspect(shotId, src, aspect) {
+  if (!Number.isFinite(aspect) || aspect <= 0.1 || aspect >= 10) return;
+  const key = aspectKey(shotId, src);
+  if (shotAspectCache.has(key)) shotAspectCache.delete(key);
+  else if (shotAspectCache.size >= MAX_ASPECT_CACHE_SIZE) {
+    const oldest = shotAspectCache.keys().next().value;
+    if (oldest !== undefined) shotAspectCache.delete(oldest);
+  }
+  shotAspectCache.set(key, aspect);
+}
+
+/** @param {HTMLImageElement | null | undefined} img @returns {number | null} */
+function readImgNaturalAspect(img) {
+  if (!img || !img.complete) return null;
+  const { naturalWidth: nw, naturalHeight: nh } = img;
+  return Number.isFinite(nw) && nw > 0 && Number.isFinite(nh) && nh > 0 ? nw / nh : null;
+}
+
+/** @param {string} shotId @param {string} src @param {HTMLImageElement | null | undefined} img */
+function resolveShotPhotoAspect(shotId, src, img) {
+  const natural = readImgNaturalAspect(img);
+  if (natural) {
+    rememberShotPhotoAspect(shotId, src, natural);
+    return natural;
+  }
+  return shotAspectCache.get(aspectKey(shotId, src)) ?? DEFAULT_PHOTO_ASPECT;
+}
+
+/**
+ * Возвращает закэшированный аспект фото кадра (дефолт `0.75`).
+ * @param {import("../../core/types.js").CapturedShot | null | undefined} shot
+ * @returns {number}
+ */
+export function getCachedShotPhotoAspect(shot) {
+  if (!shot) return DEFAULT_PHOTO_ASPECT;
+  return shotAspectCache.get(aspectKey(shot.id, getShotImageSrc(shot))) ?? DEFAULT_PHOTO_ASPECT;
+}
 
 /**
  * @param {import("../../core/types.js").CapturedShot} shot
  * @param {string} title
+ * @param {{ container: HTMLElement, isHostActive: (layer: HTMLElement) => boolean, findSkeletonHost: () => HTMLElement | null }} syncCtx
  */
-function buildShotPhotoLayer(shot, title) {
+function buildShotPhotoLayer(shot, title, syncCtx) {
   const src = getShotImageSrc(shot);
   const layer = document.createElement("div");
   layer.className = "gal-photo-layer";
@@ -21,8 +72,28 @@ function buildShotPhotoLayer(shot, title) {
   img.src = src;
   img.alt = title;
   img.draggable = false;
+  img.addEventListener("load", () => {
+    if (img.isConnected === false) return;
+    if (layer.dataset.shotId !== shot.id || layer.dataset.shotSrc !== src) return;
+    if (!syncCtx.isHostActive(layer)) return;
+    const loadedAspect = readImgNaturalAspect(img);
+    if (!loadedAspect) return;
+    rememberShotPhotoAspect(shot.id, src, loadedAspect);
+    const skel = syncCtx.findSkeletonHost();
+    const latest = stageXraySnapshots.get(syncCtx.container);
+    if (
+      !skel ||
+      !latest ||
+      latest.shotId !== shot.id ||
+      latest.src !== src ||
+      !latest.view.canXray
+    ) {
+      return;
+    }
+    refreshXraySkeletonAspect(skel, latest, loadedAspect);
+  });
   layer.appendChild(img);
-  return layer;
+  return { layer, img };
 }
 
 /**
@@ -64,10 +135,13 @@ export function renderGalleryStageMedia(container, params) {
     onCycleCompareLayout
   } = params;
   const pose = view.pose;
+  const src = getShotImageSrc(shot);
   const reasons =
     showBreakdown && xrayActive && shouldShowShotBreakdown(shot)
       ? shot.breakdown?.reasons || null
       : null;
+
+  stageXraySnapshots.set(container, { shotId: shot.id, src, view, reasons, focusedReasonIdx });
 
   if (compareMode === "split" && pose) {
     const split = document.createElement("div");
@@ -86,15 +160,19 @@ export function renderGalleryStageMedia(container, params) {
 
     const shotPane = document.createElement("div");
     shotPane.className = "gal-split-pane gal-split-pane--shot";
-    shotPane.appendChild(buildShotPhotoLayer(shot, view.title));
+    const { layer, img } = buildShotPhotoLayer(shot, view.title, {
+      container,
+      isHostActive: (targetLayer) =>
+        container.children?.[0] === split && shotPane.children?.[0] === targetLayer,
+      findSkeletonHost: () =>
+        /** @type {HTMLElement | null} */ (shotPane.querySelector(".gal-xray-skeleton"))
+    });
+    const photoAspect = resolveShotPhotoAspect(shot.id, src, img);
+    shotPane.appendChild(layer);
     if (view.canXray) {
-      const skel = document.createElement("div");
-      skel.className = "gal-xray-skeleton";
-      skel.setAttribute("aria-hidden", String(!xrayActive));
-      skel.appendChild(
-        buildXraySkeletonSvg(view.xrayLandmarks, view.tier, reasons, focusedReasonIdx)
+      shotPane.appendChild(
+        buildXraySkeletonHost(view, xrayActive, reasons, focusedReasonIdx, photoAspect)
       );
-      shotPane.appendChild(skel);
     }
     const shotTag = document.createElement("span");
     shotTag.className = `gal-split-tag gal-split-tag--shot${view.isUnrecognized ? " gal-split-tag--unrecognized" : ""} clear-glass`;
@@ -106,7 +184,6 @@ export function renderGalleryStageMedia(container, params) {
     return;
   }
 
-  const src = getShotImageSrc(shot);
   const firstChild = /** @type {HTMLElement | null} */ (container.children?.[0] || null);
   const canKeepPhoto = Boolean(
     firstChild &&
@@ -115,19 +192,35 @@ export function renderGalleryStageMedia(container, params) {
     firstChild.dataset?.shotSrc === src
   );
 
+  /** @type {{ layer: HTMLElement, img: HTMLImageElement } | null} */
+  let freshPhoto = null;
+  const existingImg = canKeepPhoto
+    ? /** @type {HTMLImageElement | null} */ (firstChild?.children?.[0] || null)
+    : null;
+  if (!canKeepPhoto) {
+    freshPhoto = buildShotPhotoLayer(shot, view.title, {
+      container,
+      isHostActive: (targetLayer) => container.children?.[0] === targetLayer,
+      findSkeletonHost: () =>
+        /** @type {HTMLElement | null} */ (container.querySelector(".gal-xray-skeleton"))
+    });
+  }
+  const photoAspect = resolveShotPhotoAspect(
+    shot.id,
+    src,
+    canKeepPhoto ? existingImg : freshPhoto?.img
+  );
+
   /** @type {HTMLElement[]} */
   const overlays = [];
   if (view.canXray) {
     const vignette = document.createElement("div");
     vignette.className = "gal-xray-vignette";
     vignette.setAttribute("aria-hidden", "true");
-    const skel = document.createElement("div");
-    skel.className = "gal-xray-skeleton";
-    skel.setAttribute("aria-hidden", String(!xrayActive));
-    skel.appendChild(
-      buildXraySkeletonSvg(view.xrayLandmarks, view.tier, reasons, focusedReasonIdx)
+    overlays.push(
+      vignette,
+      buildXraySkeletonHost(view, xrayActive, reasons, focusedReasonIdx, photoAspect)
     );
-    overlays.push(vignette, skel);
     if (xrayActive) {
       const scanner = document.createElement("div");
       scanner.className = "gal-xray-scanner";
@@ -170,7 +263,7 @@ export function renderGalleryStageMedia(container, params) {
   }
 
   const frag = document.createDocumentFragment();
-  frag.appendChild(buildShotPhotoLayer(shot, view.title));
+  if (freshPhoto) frag.appendChild(freshPhoto.layer);
   for (const node of overlays) frag.appendChild(node);
   container.replaceChildren(frag);
 }
@@ -232,5 +325,9 @@ export function syncGalleryMetaRow(dom, view, detailsLabel, burstMeta = null) {
     return;
   }
   if (dom.metaBestInline) dom.metaBestInline.hidden = true;
-  dom.metaDetails.textContent = burstMeta?.wasCollapsedSingle ? burstMeta.labelText : detailsLabel;
+  dom.metaDetails.textContent = burstMeta?.wasCollapsedSingle
+    ? detailsLabel
+      ? `${burstMeta.labelText}, ${detailsLabel}`
+      : burstMeta.labelText
+    : detailsLabel;
 }

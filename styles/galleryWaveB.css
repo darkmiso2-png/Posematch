@@ -79,11 +79,14 @@
   text-overflow: ellipsis;
 }
 .gal-xray-card-close {
-  width: 22px;
-  height: 22px;
+  position: relative;
+  width: 44px;
+  height: 44px;
+  margin: -11px -11px -11px -6px;
+  padding: 0;
   border-radius: 50%;
   border: none;
-  background: rgba(255, 255, 255, 0.09);
+  background: transparent;
   color: rgba(248, 250, 252, 0.78);
   font-size: 12px;
   line-height: 1;
@@ -91,6 +94,20 @@
   place-items: center;
   cursor: pointer;
   flex-shrink: 0;
+  isolation: isolate;
+}
+.gal-xray-card-close::before {
+  content: "";
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.09);
+  z-index: -1;
+  pointer-events: none;
 }
 .gal-xray-reasons {
   display: flex;
@@ -118,11 +135,17 @@
     border-color 0.16s ease,
     color 0.16s ease;
 }
-.gal-xray-reason-btn:hover,
 .gal-xray-reason-btn.is-focused {
   background: color-mix(in srgb, var(--coat-c2) 16%, rgba(255, 255, 255, 0.06));
   border-color: var(--coat-rim-2);
   color: #ffffff;
+}
+@media (hover: hover) {
+  .gal-xray-reason-btn:hover {
+    background: color-mix(in srgb, var(--coat-c2) 16%, rgba(255, 255, 255, 0.06));
+    border-color: var(--coat-rim-2);
+    color: #ffffff;
+  }
 }
 .gal-xray-reason-dot {
   width: 7px;

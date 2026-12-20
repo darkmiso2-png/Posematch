@@ -233,7 +233,9 @@ describe("galleryScreen Wave B UI: burst groups, X-Ray breakdown in-place focus,
     renderWith(b1.id);
     expect(root.querySelectorAll(".gal-burst-group")).toHaveLength(0);
     expect(/** @type {HTMLElement} */ (root.querySelector("#gal-best-inline")).hidden).toBe(true);
-    expect(root.querySelector("#gal-meta-details")?.textContent).toBe("Одиночный кадр");
+    const collapsedDetails = root.querySelector("#gal-meta-details")?.textContent || "";
+    expect(collapsedDetails).toMatch(/^Одиночный кадр, .+ — .+, (Передняя|Задняя)$/);
+    expect(collapsedDetails).not.toContain("·");
     screen.cleanup();
   });
 

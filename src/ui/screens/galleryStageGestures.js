@@ -71,15 +71,22 @@ export function bindGalleryStageGestures(stage, stageInner, handlers) {
       swiping: false,
       movedBeyondTap: false,
       downAt: Date.now(),
-      xrayHoldTriggered: canHold,
+      xrayHoldTriggered: false,
       longHoldFired: false
     };
     if (canHold) {
-      handlers.onHoldStart();
       holdTimerId = window.setTimeout(() => {
         holdTimerId = null;
-        if (gesture?.pointerId === pointerId && gesture.xrayHoldTriggered) {
+        if (
+          gesture?.pointerId === pointerId &&
+          !gesture.movedBeyondTap &&
+          !gesture.swiping &&
+          !handlers.isBlocked() &&
+          handlers.canXrayHold()
+        ) {
+          gesture.xrayHoldTriggered = true;
           gesture.longHoldFired = true;
+          handlers.onHoldStart();
         }
       }, XRAY_HOLD_MS);
     }
@@ -104,7 +111,10 @@ export function bindGalleryStageGestures(stage, stageInner, handlers) {
     if (dist > 10) {
       gesture.movedBeyondTap = true;
       holdTimerId = clearTimer(holdTimerId);
-      handlers.onHoldEnd();
+      if (gesture.xrayHoldTriggered) {
+        gesture.xrayHoldTriggered = false;
+        handlers.onHoldEnd();
+      }
     }
     if (Math.abs(dx) > 15) {
       gesture.swiping = true;
@@ -139,7 +149,9 @@ export function bindGalleryStageGestures(stage, stageInner, handlers) {
     holdTimerId = clearTimer(holdTimerId);
     gesture = null;
     releaseCaptureSafe(g?.pointerId);
-    handlers.onHoldEnd();
+    if (g?.xrayHoldTriggered) {
+      handlers.onHoldEnd();
+    }
     resetVisual();
     if (!g || !allowSwitch) return;
 
@@ -151,10 +163,7 @@ export function bindGalleryStageGestures(stage, stageInner, handlers) {
       return;
     }
 
-    const longHold =
-      g.xrayHoldTriggered &&
-      (g.longHoldFired || (!g.movedBeyondTap && Date.now() - g.downAt >= XRAY_HOLD_MS));
-    if (longHold) {
+    if (g.xrayHoldTriggered || g.longHoldFired) {
       armSuppressNextClick();
       return;
     }

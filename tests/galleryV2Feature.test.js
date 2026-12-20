@@ -111,7 +111,7 @@ describe("galleryV2Logic: accuracy tiers, statuses and best-take calculation", (
     expect(unrecView.canXray).toBe(false);
     expect(unrecView.isUnrecognized).toBe(true);
     expect(getGallerySubhint(unrecView, "off")).toBe(
-      "Поза в кадре не распознана · сравни с эталоном"
+      "Поза в кадре не распознана — сравни с эталоном"
     );
   });
 
@@ -167,6 +167,7 @@ describe("galleryV2Logic: accuracy tiers, statuses and best-take calculation", (
 
 describe("galleryScreen v1.2 UI: compare cycle, Hold/Pin X-Ray, resets, Pozy empty state and CSS", () => {
   afterEach(() => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
@@ -235,6 +236,7 @@ describe("galleryScreen v1.2 UI: compare cycle, Hold/Pin X-Ray, resets, Pozy emp
   });
 
   it("handles Hold-to-X-Ray, unrecognized (0%) edge case, cleanup reset and Pozy empty state timers", () => {
+    vi.useFakeTimers();
     const root = setupGalleryDom();
     const clearSpy = vi.spyOn(window, "clearTimeout");
     const onToast = vi.fn();
@@ -256,6 +258,9 @@ describe("galleryScreen v1.2 UI: compare cycle, Hold/Pin X-Ray, resets, Pozy emp
     stage.dispatchEvent(
       /** @type {any} */ ({ type: "pointerdown", pointerId: 1, pointerType: "touch", clientX: 100 })
     );
+    expect(stage.classList.contains("is-xray")).toBe(false);
+    expect(root.querySelector(".gal-xray-scanner")).toBeNull();
+    vi.advanceTimersByTime(180);
     expect(stage.classList.contains("is-xray")).toBe(true);
     expect(root.querySelector(".gal-xray-scanner")).not.toBeNull();
     stage.dispatchEvent(
@@ -275,7 +280,7 @@ describe("galleryScreen v1.2 UI: compare cycle, Hold/Pin X-Ray, resets, Pozy emp
     );
     expect(root.querySelector("#gal-meta-score")?.textContent).toBe("0%");
     expect(root.querySelector("#gal-subhint")?.textContent).toBe(
-      "Поза в кадре не распознана · сравни с эталоном"
+      "Поза в кадре не распознана — сравни с эталоном"
     );
 
     /** @type {HTMLButtonElement} */ (root.querySelector("#gal-btn-compare")).click();
