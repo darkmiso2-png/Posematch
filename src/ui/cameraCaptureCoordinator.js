@@ -1,0 +1,183 @@
+import { SHUTTER_COOLDOWN_MS } from "../core/constants.js";
+import { syncFlashDiagnostics, turnOffTorchSafe } from "../services/cameraFlashService.js";
+import { getActiveVideoTrack } from "../services/cameraService.js";
+import { getState } from "../state/store.js";
+import {
+  createBurstFrameCapture,
+  createCameraBurstPlaylistFlow
+} from "./cameraBurstPlaylistFlow.js";
+import { createCameraBurstRunner } from "./cameraBurstRunner.js";
+import { createCameraTimerRunner } from "./cameraTimerRunner.js";
+
+/**
+ * Координатор захвата снимков: вспышка, burst-серия (3 кадра), таймер и автопереход плейлиста.
+ * Выделено из `cameraController.js` для соблюдения бюджета строк.
+ * @param {{
+ *   cameraView: ReturnType<import("./screens/cameraScreen.js").createCameraScreen>,
+ *   lightSampler: import("../core/engineTypes.js").FrameLightSamplerService,
+ *   isCameraViewActive: () => boolean,
+ *   isVideoStreamReady: () => boolean,
+ *   getActiveFacingMode: () => "user" | "environment" | "",
+ *   getEffectiveMirrorCamera: () => boolean,
+ *   getLastScore: () => number,
+ *   getUserLandmarks: () => import("../core/types.js").JointPoint[] | null,
+ *   getLastFaceBlendshapes: (now?: number) => { blendshapes: import("../core/faceTypes.js").FaceBlendshapeCategory[] | null, timestampMs: number } | null,
+ *   takeShot: ReturnType<import("./cameraFrameProcessor.js").createCameraFrameProcessor>["takeShot"],
+ *   onSeriesPoseStep: () => void,
+ *   onShotSaved?: (info: { mode: import("../core/types.js").CaptureMode, score: number, burstCount?: number }) => void,
+ *   onCancelToasts?: () => void
+ * }} deps
+ */
+export function createCameraCaptureCoordinator(deps) {
+  const { cameraView, lightSampler } = deps;
+  /** @type {import("../core/types.js").FlashMode} */
+  let flashMode = "off";
+
+  function resetFlashHardware() {
+    cameraView.setScreenFlash?.(false);
+    void turnOffTorchSafe(getActiveVideoTrack(), true);
+  }
+
+  /** @param {boolean} [skipFlash] */
+  function buildFlashContext(skipFlash = false) {
+    return {
+      flashMode,
+      facingMode: deps.getActiveFacingMode(),
+      track: getActiveVideoTrack(),
+      lightAnalysis: lightSampler.getLastAnalysis(),
+      isStreamReady: deps.isVideoStreamReady,
+      skipFlash
+    };
+  }
+
+  const burstPlaylistFlow = createCameraBurstPlaylistFlow({
+    isCameraViewActive: deps.isCameraViewActive,
+    setBurstStatus: (s) => cameraView.setBurstStatus?.(s),
+    setBurstRingState: (mode, count) => cameraView.setBurstRingState?.(mode, count),
+    setBurstThumbCount: (count) => cameraView.setBurstThumbCount?.(count),
+    setPlaylistBanner: (b) => cameraView.setPlaylistBanner?.(b),
+    onAutoAdvancePose: () => deps.onSeriesPoseStep()
+  });
+
+  const burstRunner = createCameraBurstRunner({
+    capture: createBurstFrameCapture({
+      video: cameraView.video,
+      getUserLandmarks: deps.getUserLandmarks,
+      getLastFaceBlendshapes: deps.getLastFaceBlendshapes,
+      takeShot: deps.takeShot,
+      buildFlashContext
+    }),
+    isStreamReady: deps.isVideoStreamReady,
+    isCameraViewActive: deps.isCameraViewActive,
+    getLastScore: deps.getLastScore,
+    getMirror: deps.getEffectiveMirrorCamera,
+    onProgress: (completed, total) => burstPlaylistFlow.onBurstProgress(completed, total),
+    onScoringStart: (savedCount) => burstPlaylistFlow.onBurstScoringStart(savedCount),
+    onCancel: () => burstPlaylistFlow.clearBurstStatus(true),
+    onFinish: (savedCount, lastBurstScore, frames, cancelled = false) => {
+      if (!cancelled) {
+        const cur = getState();
+        cur.runtime.holdMs = 0;
+        cur.runtime.shutterCooldownMs = SHUTTER_COOLDOWN_MS;
+        burstPlaylistFlow.handleBurstFinished(savedCount, frames);
+        if (cur.activeReference) cameraView.updateHud(lastBurstScore, "Снимок сохранён!", 0);
+      }
+      if (!cameraView.isDockOpen?.()) {
+        deps.onShotSaved?.({ mode: "burst", score: lastBurstScore, burstCount: savedCount });
+      }
+    }
+  });
+
+  function cancelBurst() {
+    const hadBurst = Boolean(burstRunner.cancel());
+    burstPlaylistFlow.clearBurstStatus(true);
+    resetFlashHardware();
+    if (hadBurst) deps.onCancelToasts?.();
+  }
+
+  /** @param {number} score @param {boolean} mirrorCamera @param {boolean} fromGesture @returns {Promise<boolean>} */
+  async function triggerCapture(score, mirrorCamera, fromGesture) {
+    if (!deps.isVideoStreamReady() || burstRunner.isBursting()) return false;
+    const st = getState();
+    st.runtime.holdMs = 0;
+    st.runtime.shutterCooldownMs = SHUTTER_COOLDOWN_MS;
+
+    if (st.settings.captureMode !== "burst") {
+      const saved = await deps.takeShot(score, mirrorCamera, fromGesture, buildFlashContext(false));
+      if (saved) {
+        if (st.activeReference) cameraView.updateHud(score, "Снимок сохранён!", 0);
+        if (!cameraView.isDockOpen?.()) {
+          deps.onShotSaved?.({ mode: st.settings.captureMode, score });
+        }
+        burstPlaylistFlow.handleSingleShotFinished();
+      }
+      return saved;
+    }
+
+    return Boolean(await burstRunner.start(score, mirrorCamera, fromGesture));
+  }
+
+  const timerRunner = createCameraTimerRunner({
+    getTimerSeconds: () => getState().settings.timer,
+    isVoiceEnabled: () => Boolean(getState().settings.voiceHints || getState().settings.voice),
+    isReady: () => deps.isVideoStreamReady() && !burstRunner.isBursting(),
+    onCountdownTick: (secondsLeft) => cameraView.setTimerCountdown?.(secondsLeft),
+    onComplete: () => triggerCapture(deps.getLastScore(), deps.getEffectiveMirrorCamera(), false)
+  });
+
+  /** @param {import("../core/types.js").FlashMode} nextMode */
+  function setFlashMode(nextMode) {
+    flashMode = nextMode;
+    syncFlashDiagnostics(getActiveVideoTrack(), deps.getActiveFacingMode(), flashMode);
+  }
+
+  /** @param {"user" | "environment" | ""} facingMode */
+  function syncFlashForFacing(facingMode) {
+    syncFlashDiagnostics(getActiveVideoTrack(), facingMode, flashMode);
+  }
+
+  async function takeManualShot() {
+    if (timerRunner.isRunning()) {
+      timerRunner.cancel();
+      return;
+    }
+    if (!deps.isVideoStreamReady() || burstRunner.isBursting()) return;
+    if (getState().settings.timer > 0) {
+      timerRunner.trigger();
+      return;
+    }
+    await triggerCapture(deps.getLastScore(), deps.getEffectiveMirrorCamera(), true);
+  }
+
+  function cancelTimer() {
+    timerRunner.cancel();
+    resetFlashHardware();
+  }
+
+  function deactivate() {
+    timerRunner.cancel();
+    cancelBurst();
+    burstPlaylistFlow.deactivate();
+    resetFlashHardware();
+  }
+
+  function onSeriesPoseStep() {
+    timerRunner.cancel();
+    cancelBurst();
+    burstPlaylistFlow.onManualPoseStep();
+  }
+
+  return {
+    triggerCapture,
+    takeManualShot,
+    cancelBurst,
+    cancelTimer,
+    deactivate,
+    onSeriesPoseStep,
+    setFlashMode,
+    syncFlashForFacing,
+    /** @param {import("../core/types.js").TimerSeconds} timerSec */
+    syncTimerSetting: (timerSec) => timerRunner.syncTimerSetting(timerSec),
+    isTimerRunning: () => timerRunner.isRunning()
+  };
+}

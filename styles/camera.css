@@ -36,87 +36,6 @@
   object-fit: cover;
 }
 
-.cam-floating-notice {
-  position: absolute;
-  top: calc(56px + var(--safe-top));
-  left: 14px;
-  right: 14px;
-  z-index: 36;
-}
-
-.cam-vignette-top,
-.cam-vignette-bottom {
-  position: absolute;
-  left: 0;
-  right: 0;
-  pointer-events: none;
-  z-index: 4;
-}
-.cam-vignette-top {
-  top: 0;
-  height: 146px;
-  background: linear-gradient(180deg, rgba(6, 8, 13, 0.72) 0%, rgba(6, 8, 13, 0) 100%);
-}
-.cam-vignette-bottom {
-  bottom: 0;
-  height: 228px;
-  background: linear-gradient(0deg, rgba(6, 8, 13, 0.84) 0%, rgba(6, 8, 13, 0) 100%);
-}
-
-.cam-bottom {
-  position: absolute;
-  left: 14px;
-  right: 14px;
-  bottom: calc(20px + var(--safe-bottom));
-  z-index: 28;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  pointer-events: none;
-}
-.cam-bottom > * {
-  pointer-events: none;
-}
-
-.shutter-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 18px;
-  pointer-events: none;
-}
-.shutter-row > * {
-  pointer-events: auto;
-}
-
-.cam-switch {
-  width: 46px;
-  height: 46px;
-  border-radius: 50%;
-  color: var(--ink);
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-  transition:
-    transform 0.24s var(--spring),
-    background 0.2s ease,
-    opacity 0.35s ease;
-}
-.cam-switch:hover:not(:disabled) {
-  transform: scale(1.06);
-  background: var(--clear-bg-hover);
-}
-.cam-switch:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-.cam-switch svg {
-  transition: transform 0.6s var(--spring);
-}
-.cam-switch.is-spin svg {
-  transform: rotate(180deg);
-}
-
 .shutter {
   position: relative;
   width: 72px;
@@ -263,56 +182,7 @@
   transform: scale(0.96);
 }
 
-.countdown-overlay {
-  position: absolute;
-  inset: 0;
-  display: none;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  background: rgba(6, 8, 13, 0.62);
-  z-index: 32;
-}
-.countdown-overlay.active {
-  display: flex;
-}
-.countdown-num {
-  font-size: 74px;
-  font-weight: 900;
-  line-height: 1;
-  color: var(--accent-cyan);
-}
-.countdown-sub {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text-main);
-}
-
-.viewport-box::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 12;
-  pointer-events: none;
-  opacity: 0;
-  background: radial-gradient(
-    circle at center,
-    rgba(28, 32, 40, 0.72) 0%,
-    rgba(12, 15, 20, 0.92) 100%
-  );
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  transition: opacity 0.55s ease;
-}
-.viewport-box.is-switching-camera::after {
-  opacity: 1;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .viewport-box::after,
-  .cam-switch,
-  .cam-switch svg,
   .cam-denied-secondary,
   .shutter-core,
   .shutter .prog {

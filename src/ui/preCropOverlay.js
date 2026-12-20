@@ -4,22 +4,16 @@
 import {
   computeCropPixelRect,
   createFullCropRect,
-  fitAspectCropRect,
   getCollageCells,
-  isFullCropRect,
-  resizeCropRectByCorner
+  isFullCropRect
 } from "../core/preCropLogic.js";
 import { AudioFX } from "../services/audioFx.js";
 import { playApertureSnap, playErrorThud } from "../services/audioFxV13.js";
 import { Haptics } from "../services/hapticsService.js";
 import { createQuotaAlertCard } from "./importAlertCard.js";
-import {
-  buildPreCropDom,
-  syncPreCropCropDom,
-  syncPreCropFrames,
-  syncPreCropSplitterDom,
-  togglePreCropPointerCapture
-} from "./preCropDomBuilder.js";
+import { buildPreCropDom } from "./preCropDomBuilder.js";
+import { syncPreCropCropDom, syncPreCropFrames, syncPreCropSplitterDom } from "./preCropDomSync.js";
+import { bindPreCropInteractions } from "./preCropInteractions.js";
 
 /**
  * @typedef {{ loaded: import("../services/imageFileService.js").LoadedImageResult, detection?: import("../core/preCropLogic.js").CollageDetectionResult | null, initialMode?: "crop" | "splitter" }} PreCropOpenInput
@@ -30,31 +24,30 @@ import {
 /** @param {HTMLElement} container @param {PreCropOverlayCallbacks} callbacks */
 export function createPreCropOverlay(container, callbacks) {
   const dom = buildPreCropDom(container);
+  /** @type {import("./preCropInteractions.js").PreCropInternalState} */
   const st = {
     open: false,
     sessionSeq: 0,
     busy: false,
-    loaded: /** @type {import("../services/imageFileService.js").LoadedImageResult | null} */ (
-      null
-    ),
-    mode: /** @type {"crop" | "splitter"} */ ("crop"),
-    ratioId: /** @type {import("../core/preCropLogic.js").PreCropRatioId} */ ("free"),
+    loaded: null,
+    mode: "crop",
+    ratioId: "free",
     cropRect: createFullCropRect(),
     cropTouched: false,
-    grid: /** @type {import("../core/preCropLogic.js").CollageLayoutId} */ ("2x2"),
-    defGrid: /** @type {import("../core/preCropLogic.js").CollageLayoutId} */ ("2x2"),
+    grid: "2x2",
+    defGrid: "2x2",
     seamX: 0.5,
     seamY: 0.5,
     defSX: 0.5,
     defSY: 0.5,
-    excluded: /** @type {Set<number>} */ (new Set()),
+    excluded: new Set(),
     errMsg: "",
     dragging: false,
-    corner: /** @type {import("../core/preCropLogic.js").CropCornerId | null} */ (null),
-    handleEl: /** @type {HTMLElement | null} */ (null),
-    pointerId: /** @type {number | null} */ (null),
+    corner: null,
+    handleEl: null,
+    pointerId: null,
     winBound: false,
-    ro: /** @type {ResizeObserver | null} */ (null)
+    ro: null
   };
 
   const snapFx = () => (playApertureSnap(true), Haptics.tick());
@@ -74,15 +67,6 @@ export function createPreCropOverlay(container, callbacks) {
       aspect: st.loaded?.aspect && st.loaded.aspect > 0 ? st.loaded.aspect : nw / nh
     };
   };
-
-  function releasePointer() {
-    if (st.handleEl) {
-      st.handleEl.classList.remove("is-active");
-      togglePreCropPointerCapture(st.handleEl, st.pointerId, false);
-    }
-    Object.assign(st, { corner: null, handleEl: null, pointerId: null });
-    if (st.dragging) ((st.dragging = false), (dom.sizePill.hidden = true));
-  }
 
   function render() {
     if (!st.open || !st.loaded) return;
@@ -132,136 +116,21 @@ export function createPreCropOverlay(container, callbacks) {
     });
   }
 
-  const onWinUp = () => st.corner && (releasePointer(), render());
-  const onWinResize = () => st.open && st.loaded && syncPreCropFrames(dom, getDims().aspect);
-  function setWinListeners(/** @type {boolean} */ bound) {
-    if (typeof window !== "undefined" && st.winBound !== bound) {
-      const op = bound ? "addEventListener" : "removeEventListener";
-      window[op]?.("pointerup", onWinUp);
-      window[op]?.("pointercancel", onWinUp);
-      window[op]?.("resize", onWinResize);
-      st.winBound = bound;
-    }
-    if (bound && typeof ResizeObserver === "function" && !st.ro) {
-      st.ro = new ResizeObserver(onWinResize);
-      st.ro.observe(dom.stage);
-    } else if (!bound) {
-      st.ro?.disconnect();
-      st.ro = null;
-    }
-  }
-
-  for (const btn of dom.handleButtons) {
-    btn.addEventListener("pointerdown", (ev) => {
-      const c = /** @type {import("../core/preCropLogic.js").CropCornerId} */ (btn.dataset.corner);
-      if (st.busy || st.mode !== "crop" || !c) return;
-      const pe = /** @type {PointerEvent} */ (ev);
-      ev.preventDefault?.();
-      const pid = typeof pe.pointerId === "number" ? pe.pointerId : null;
-      Object.assign(st, { corner: c, handleEl: btn, pointerId: pid, dragging: true });
-      btn.classList.add("is-active");
-      togglePreCropPointerCapture(btn, pid, true);
-      snapFx();
-      render();
-    });
-  }
-  dom.stage.addEventListener("pointermove", (ev) => {
-    const pe = /** @type {PointerEvent} */ (ev);
-    if (!st.corner || !st.open || (st.pointerId !== null && pe.pointerId !== st.pointerId)) return;
-    const box = dom.photoFrame.getBoundingClientRect?.();
-    if (!box || !box.width || !box.height) return;
-    st.cropRect = resizeCropRectByCorner(
-      st.cropRect,
-      st.corner,
-      (pe.clientX - box.left) / box.width,
-      (pe.clientY - box.top) / box.height,
-      { ratioId: st.ratioId, imgAspect: getDims().aspect, minNorm: 0.04 }
-    );
-    st.cropTouched = true;
-    clearAlerts();
-    render();
-  });
-  for (const b of dom.ratioButtons) {
-    b.addEventListener("click", () => {
-      if (st.busy) return;
-      const r = /** @type {import("../core/preCropLogic.js").PreCropRatioId} */ (
-        b.dataset.ratio || "free"
-      );
-      Object.assign(st, {
-        ratioId: r,
-        cropRect: fitAspectCropRect(getDims().aspect, r),
-        cropTouched: r !== "free"
-      });
-      clearAlerts();
-      snapFx();
-      render();
-    });
-  }
-  for (const b of dom.gridButtons) {
-    b.addEventListener("click", () => {
-      const next = /** @type {import("../core/preCropLogic.js").CollageLayoutId} */ (
-        b.dataset.grid || "2x2"
-      );
-      if (st.busy || next === st.grid) return;
-      Object.assign(st, { grid: next, seamX: 0.5, seamY: 0.5 });
-      st.excluded.clear();
-      clearAlerts();
-      snapFx();
-      render();
-    });
-  }
-  for (const tab of dom.modeTabs) {
-    tab.addEventListener("click", () => {
-      const next = tab.dataset.precropMode === "splitter" ? "splitter" : "crop";
-      if (st.busy || next === st.mode) return;
-      releasePointer();
-      st.mode = next;
-      clearAlerts();
-      AudioFX.tabClick(1.04);
-      Haptics.tick();
-      render();
-      syncPreCropFrames(dom, getDims().aspect);
-    });
-  }
-  dom.resetBtn.addEventListener("click", () => {
-    if (st.busy || dom.resetBtn.disabled) return;
-    clearAlerts();
-    if (st.mode === "splitter") {
-      st.excluded.clear();
-      Object.assign(st, { grid: st.defGrid, seamX: st.defSX, seamY: st.defSY });
-    } else {
-      Object.assign(st, { ratioId: "free", cropRect: createFullCropRect(), cropTouched: false });
-    }
-    AudioFX.softDismiss();
-    Haptics.tick();
-    render();
-  });
-  dom.backBtn.addEventListener("click", () => !st.busy && (close(true), callbacks.onBack?.()));
-  dom.ctaBtn.addEventListener("click", () => {
-    if (st.busy || !st.open || !st.loaded) return;
-    clearAlerts();
-    const rects =
-      st.mode === "crop"
-        ? computeCropPixelRect(st.cropRect, getDims().nw, getDims().nh).tooSmall
-          ? []
-          : [{ ...st.cropRect }]
-        : getCollageCells(st.grid, st.seamX, st.seamY)
-            .filter((c) => !st.excluded.has(c.num))
-            .map(({ x, y, w, h }) => ({ x, y, w, h }));
-    if (!rects.length) return (errFx(), render());
-    AudioFX.opticalDroplet(true);
-    Haptics.tap();
-    void callbacks.onConfirm({
-      loaded: st.loaded,
-      mode: st.mode,
-      rects,
-      sessionSeq: st.sessionSeq
-    });
+  const interactions = bindPreCropInteractions({
+    dom,
+    st,
+    getDims,
+    clearAlerts,
+    render,
+    close,
+    callbacks,
+    snapFx,
+    errFx
   });
 
   /** @param {PreCropOpenInput} input */
   function open(input) {
-    releasePointer();
+    interactions.releasePointer();
     const det = input.detection || null;
     const dg = det?.isCollage && det.layout ? det.layout : "2x2";
     const [dx, dy] = [det?.isCollage ? det.seamX : 0.5, det?.isCollage ? det.seamY : 0.5];
@@ -285,7 +154,7 @@ export function createPreCropOverlay(container, callbacks) {
     clearAlerts();
     dom.photoImg.src = input.loaded.dataUrl;
     dom.screen.hidden = false;
-    setWinListeners(true);
+    interactions.setWinListeners(true);
     syncPreCropFrames(dom, getDims().aspect);
     render();
     callbacks.onVisibilityChange?.(true);
@@ -293,8 +162,8 @@ export function createPreCropOverlay(container, callbacks) {
 
   /** @param {boolean} [explicit] */
   function close(explicit = false) {
-    releasePointer();
-    setWinListeners(false);
+    interactions.releasePointer();
+    interactions.setWinListeners(false);
     const wasOpen = st.open;
     Object.assign(st, { sessionSeq: st.sessionSeq + 1, busy: false, open: false, loaded: null });
     clearAlerts();

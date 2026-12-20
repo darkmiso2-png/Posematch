@@ -1,13 +1,16 @@
-const OUTPUT_BOOST_GAIN = 2.5;
+import {
+  createDecayingNoiseBuffer,
+  createOutputBus,
+  primeHardwareAudioBus,
+  resolveAudioContextCtor,
+  scheduleHighPassedBurst,
+  scheduleTone
+} from "./audioSynthPrimitives.js";
+
 const SCHEDULE_LOOKAHEAD_SEC = 0.006;
 const STALLED_CLOCK_CHECK_MS = 650;
 const STALLED_RESUME_TIMEOUT_MS = 500;
 const UNLOCK_EVENTS = ["mousedown", "mouseup", "click", "touchend", "keydown"];
-
-/**
- * @typedef {import("../core/types.js").ShutterSoundId} ShutterSoundId
- * @typedef {import("../core/types.js").SoundProfile} SoundProfile
- */
 
 /**
  * Низкоуровневый движок Web Audio API:
@@ -73,12 +76,7 @@ export class AudioSynthesisEngine {
 
   /** @returns {typeof AudioContext | null} */
   getAudioContextCtor() {
-    if (typeof window === "undefined") return null;
-    const win =
-      /** @type {Window & { AudioContext?: typeof AudioContext, webkitAudioContext?: typeof AudioContext }} */ (
-        window
-      );
-    return win.AudioContext || win.webkitAudioContext || null;
+    return resolveAudioContextCtor();
   }
 
   /**
@@ -87,22 +85,7 @@ export class AudioSynthesisEngine {
    */
   ensureOutputBus(ctx) {
     if (!this.outGain || this.outGain.context !== ctx) {
-      const boost = ctx.createGain();
-      boost.gain.value = OUTPUT_BOOST_GAIN;
-      boost.gain.setValueAtTime(OUTPUT_BOOST_GAIN, ctx.currentTime);
-      try {
-        const limiter = ctx.createDynamicsCompressor();
-        limiter.threshold.setValueAtTime(-3, ctx.currentTime);
-        limiter.knee.setValueAtTime(6, ctx.currentTime);
-        limiter.ratio.setValueAtTime(10, ctx.currentTime);
-        limiter.attack.setValueAtTime(0.002, ctx.currentTime);
-        limiter.release.setValueAtTime(0.08, ctx.currentTime);
-        boost.connect(limiter);
-        limiter.connect(ctx.destination);
-      } catch {
-        boost.connect(ctx.destination);
-      }
-      this.outGain = boost;
+      this.outGain = createOutputBus(ctx);
     }
     return this.outGain;
   }
@@ -113,15 +96,8 @@ export class AudioSynthesisEngine {
    */
   primeHardwareBus(ctx) {
     if (this.primedCtx === ctx) return;
-    try {
-      const buf = ctx.createBuffer(1, 1, Math.max(22050, ctx.sampleRate || 44100));
-      const src = ctx.createBufferSource();
-      src.buffer = buf;
-      src.connect(ctx.destination);
-      src.start(0);
+    if (primeHardwareAudioBus(ctx)) {
       this.primedCtx = ctx;
-    } catch {
-      // Игнорируем ограничения окружения
     }
   }
 
@@ -274,36 +250,21 @@ export class AudioSynthesisEngine {
 
   /** @param {AudioContext} ctx @param {number} durationSec @returns {AudioBuffer} */
   createNoiseBuffer(ctx, durationSec) {
-    const len = Math.max(1, Math.floor(ctx.sampleRate * durationSec));
-    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-    const data = buf.getChannelData(0);
-    for (let i = 0; i < len; i += 1) {
-      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.28));
-    }
-    return buf;
+    return createDecayingNoiseBuffer(ctx, durationSec);
   }
 
   /** @param {AudioContext} ctx @param {number} startTime @param {number} durationSec @param {number} bpFreq @param {number} bpQ @param {number} hpFreq @param {number} gainVal @returns {void} */
   playHighPassedBurst(ctx, startTime, durationSec, bpFreq, bpQ, hpFreq, gainVal) {
-    const src = ctx.createBufferSource();
-    src.buffer = this.createNoiseBuffer(ctx, durationSec);
-    const hp = ctx.createBiquadFilter();
-    hp.type = "highpass";
-    hp.frequency.setValueAtTime(hpFreq, startTime);
-    const bp = ctx.createBiquadFilter();
-    bp.type = "bandpass";
-    bp.frequency.setValueAtTime(bpFreq, startTime);
-    bp.Q.setValueAtTime(bpQ, startTime);
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.0001, startTime);
-    g.gain.linearRampToValueAtTime(gainVal, startTime + 0.0018);
-    g.gain.exponentialRampToValueAtTime(0.0001, startTime + durationSec);
-    src.connect(hp);
-    hp.connect(bp);
-    bp.connect(g);
-    g.connect(this.ensureOutputBus(ctx));
-    src.start(startTime);
-    src.stop(startTime + durationSec + 0.005);
+    scheduleHighPassedBurst(
+      ctx,
+      this.ensureOutputBus(ctx),
+      startTime,
+      durationSec,
+      bpFreq,
+      bpQ,
+      hpFreq,
+      gainVal
+    );
   }
 
   /** @param {AudioContext} ctx @param {number} startTime @param {number} freq @param {number} durationSec @param {number} gainVal @param {OscillatorType} [type] @param {number | null} [endFreq] @param {number} [attackSec] @returns {void} */
@@ -317,19 +278,16 @@ export class AudioSynthesisEngine {
     endFreq = null,
     attackSec = 0.004
   ) {
-    const osc = ctx.createOscillator();
-    const g = ctx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, startTime);
-    if (endFreq !== null) {
-      osc.frequency.exponentialRampToValueAtTime(endFreq, startTime + durationSec * 0.85);
-    }
-    g.gain.setValueAtTime(0.0001, startTime);
-    g.gain.linearRampToValueAtTime(gainVal, startTime + attackSec);
-    g.gain.exponentialRampToValueAtTime(0.0001, startTime + durationSec);
-    osc.connect(g);
-    g.connect(this.ensureOutputBus(ctx));
-    osc.start(startTime);
-    osc.stop(startTime + durationSec + 0.01);
+    scheduleTone(
+      ctx,
+      this.ensureOutputBus(ctx),
+      startTime,
+      freq,
+      durationSec,
+      gainVal,
+      type,
+      endFreq,
+      attackSec
+    );
   }
 }

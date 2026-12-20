@@ -49,13 +49,22 @@ function readMember(n) {
 }
 const memberOn = (/** @type {ts.Node | undefined} */ p, /** @type {ts.Node} */ ex) =>
   p && /** @type {{ expression?: ts.Node }} */ (p).expression === ex ? readMember(p) : null;
-/** @param {string} file @param {string} name */
-function parsePrecacheFile(file, name) {
+/** @param {string} file @param {string} name @param {boolean} [allowSpread] */
+function parsePrecacheFile(file, name, allowSpread = false) {
   const sf = parseJs(file);
   /** @type {Map<string, [string, string]>} */
   const imps = new Map();
   /** @type {[string, string] | null} */
   let hop = null;
+  for (const st of sf.statements) {
+    if (ts.isImportDeclaration(st) && ts.isStringLiteral(st.moduleSpecifier)) {
+      const nb = st.importClause?.namedBindings;
+      const sp = st.moduleSpecifier.text;
+      if (nb && ts.isNamedImports(nb))
+        for (const e of nb.elements)
+          imps.set(e.name.text, [sp, e.propertyName?.text || e.name.text]);
+    }
+  }
   for (const st of sf.statements) {
     if (ts.isVariableStatement(st)) {
       const d = st.declarationList.declarations.find(
@@ -71,6 +80,32 @@ function parsePrecacheFile(file, name) {
       /** @type {[string[], string[]]} */
       const [urls, errors] = [[], []];
       cur.elements.forEach((el) => {
+        if (ts.isSpreadElement(el)) {
+          if (!allowSpread || !ts.isIdentifier(el.expression)) {
+            errors.push(`Non-literal spread in ${name} at line ${lineOf(sf, el)}`);
+            return;
+          }
+          const imp = imps.get(el.expression.text);
+          if (!imp || !imp[0].startsWith(".")) {
+            errors.push(
+              `Unresolved spread ${el.expression.text} in ${name} at line ${lineOf(sf, el)}`
+            );
+            return;
+          }
+          const target = path.resolve(path.dirname(file), imp[0]);
+          if (!fs.existsSync(target)) {
+            errors.push(`Spread module not found: ${imp[0]} at line ${lineOf(sf, el)}`);
+            return;
+          }
+          const sub = parsePrecacheFile(target, imp[1], false);
+          if (!sub.found) {
+            errors.push(`${imp[1]} not in ${imp[0]} at line ${lineOf(sf, el)}`);
+            return;
+          }
+          urls.push(...sub.urls);
+          errors.push(...sub.errors);
+          return;
+        }
         const v = readStr(el);
         if (v === null) errors.push(`Non-literal in ${name} at line ${lineOf(sf, el)}`);
         else urls.push(v);
@@ -78,13 +113,7 @@ function parsePrecacheFile(file, name) {
       return { found: true, urls, errors, hop: null };
     }
     const ec = ts.isExportDeclaration(st) ? st.exportClause : null;
-    if (ts.isImportDeclaration(st) && ts.isStringLiteral(st.moduleSpecifier)) {
-      const nb = st.importClause?.namedBindings;
-      const sp = st.moduleSpecifier.text;
-      if (nb && ts.isNamedImports(nb))
-        for (const e of nb.elements)
-          imps.set(e.name.text, [sp, e.propertyName?.text || e.name.text]);
-    } else if (ec && ts.isNamedExports(ec)) {
+    if (ec && ts.isNamedExports(ec)) {
       const el = ec.elements.find((e) => e.name.text === name);
       if (el) {
         const loc = el.propertyName?.text || el.name.text;
@@ -101,13 +130,13 @@ export function extractPrecacheUrlsAst(root) {
   /** @param {string[]} urls @param {string} f @param {string[]} errors */
   const res = (urls, f, errors) => ({ urls, sourceFile: toRel(root, f), errors });
   if (!fs.existsSync(entry)) return res([], entry, ["Missing src/core/pwaLogic.js"]);
-  const first = parsePrecacheFile(entry, "PRECACHE_URLS");
+  const first = parsePrecacheFile(entry, "PRECACHE_URLS", true);
   if (first.found) return res(first.urls, entry, first.errors);
   if (!first.hop?.[0].startsWith("."))
     return res([], entry, ["PRECACHE_URLS export not found in src/core/pwaLogic.js"]);
   const hp = path.resolve(path.dirname(entry), first.hop[0]);
   if (!fs.existsSync(hp)) return res([], hp, [`Re-exported module not found: ${first.hop[0]}`]);
-  const h = parsePrecacheFile(hp, first.hop[1]);
+  const h = parsePrecacheFile(hp, first.hop[1], true);
   if (h.found) return res(h.urls, hp, h.errors);
   return res([], hp, [`${first.hop[1]} not in ${toRel(root, hp)}`]);
 }

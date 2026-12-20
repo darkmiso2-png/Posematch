@@ -4,10 +4,7 @@ import { normalizeEngineProfile } from "../core/engineProfileLogic.js";
 import { resolveEffectiveVoiceLang } from "../core/legacyMigrationLogic.js";
 import { resolveEffectiveMirrorRef } from "../core/overlayTransformLogic.js";
 import { createSmoothingState } from "../core/poseAlignment.js";
-import {
-  resolveEffectiveCameraOverlayStyle,
-  resolvePoseTrackingMode
-} from "../core/trackingModeLogic.js";
+import { resolvePoseTrackingMode } from "../core/trackingModeLogic.js";
 import { AudioFX } from "../services/audioFx.js";
 import { cancelSpeech, speakRussianHint } from "../services/audioVoiceService.js";
 import { setVideoEngineProfile } from "../services/mediapipeService.js";
@@ -15,10 +12,16 @@ import { createVideoPreRotateService } from "../services/videoPreRotateService.j
 import { getState } from "../state/store.js";
 import { createCameraFrameDetector } from "./cameraFrameDetector.js";
 import { createCameraFrameGates } from "./cameraFrameGates.js";
+import {
+  buildShotBreakdownContext,
+  clearCameraOverlayCanvas,
+  evaluateCameraFrameDecision,
+  renderCameraFrameOverlay,
+  syncOverlayCanvasSize
+} from "./cameraFrameOverlayDraw.js";
 import { isCameraPanelOpen, watchCameraPanels } from "./cameraPanelWatch.js";
 import { createCameraShotCapture } from "./cameraShotCapture.js";
 import { clearGhostSilhouetteCache } from "./ghostSilhouetteRenderer.js";
-import { drawStageOverlay } from "./overlayRenderer.js";
 
 export { isCameraPanelOpen, watchCameraPanels };
 
@@ -59,28 +62,16 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
   let activeEngineProfile = normalizeEngineProfile(getState().settings.engineProfile);
 
   const shotCapture = createCameraShotCapture(cameraView, () => detector.getUserLandmarks(), {
-    getBreakdownContext: () => {
-      const fe = detector.getLastFaceEvaluation();
-      return {
+    getBreakdownContext: () =>
+      buildShotBreakdownContext({
         evaluation: lastPoseEval,
         videoAspect: lastVideoAspect,
-        faceBreakdownFactors: fe?.breakdownFactors || null,
-        faceMetrics: fe
-          ? {
-              yawDiffDeg: fe.yawDiffDeg,
-              pitchDiffDeg: fe.pitchDiffDeg,
-              rollDiffDeg: fe.rollDiffDeg,
-              scaleDiffRatio: fe.scaleDiffRatio
-            }
-          : null
-      };
-    }
+        faceEvaluation: detector.getLastFaceEvaluation()
+      })
   });
 
   function clearOverlay() {
-    const c = cameraView.overlayCanvas;
-    const ctx = c.getContext("2d");
-    if (ctx && c.width && c.height) ctx.clearRect(0, 0, c.width, c.height);
+    clearCameraOverlayCanvas(cameraView.overlayCanvas);
   }
 
   /** @param {boolean} [resetLock] */
@@ -117,9 +108,7 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
       void setVideoEngineProfile(nextProfile);
     }
     const [v, c] = [cameraView.video, cameraView.overlayCanvas];
-    if (v.videoWidth && v.videoHeight && (c.width !== v.videoWidth || c.height !== v.videoHeight)) {
-      [c.width, c.height] = [v.videoWidth, v.videoHeight];
-    }
+    syncOverlayCanvasSize(v, c);
 
     const ref = st.activeReference;
     const videoAspect = v.videoHeight > 0 ? v.videoWidth / v.videoHeight : 1;
@@ -143,38 +132,20 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
       ref && resolveEffectiveMirrorRef(st.settings.mirrorRef, Boolean(st.overlayTransform?.flipX))
     );
     const isFaceFrame = Boolean(ref && det.activeModel === "face");
-    const faceDecision = isFaceFrame
-      ? detector.evaluateFace({
-          ref,
-          mirrorCamera,
-          mirrorRef: effectiveMirrorRef,
-          dtMs,
-          timestamp: det.lastTimestamp,
-          threshold: st.settings.threshold,
-          captureMode: st.settings.captureMode,
-          streamReady,
-          isTimerRunning,
-          isRecordingPose: st.runtime.isRecordingPose,
-          prevHoldMs: st.runtime.holdMs,
-          prevCooldownMs: st.runtime.shutterCooldownMs
-        })
-      : null;
-    const decision = faceDecision
-      ? { ...faceDecision, refLms: null, evaluation: null }
-      : pipeline.evaluateFrame({
-          ref,
-          userLandmarks: det.userLandmarks,
-          userWorldLandmarks: det.userWorldLandmarks,
-          videoAspect,
-          mirrorCamera,
-          dtMs,
-          timestamp: det.lastTimestamp,
-          streamReady,
-          isTimerRunning,
-          settings: st.settings,
-          overlayTransform: st.overlayTransform,
-          runtime: st.runtime
-        });
+    const { faceDecision, decision } = evaluateCameraFrameDecision({
+      detector,
+      pipeline,
+      det,
+      ref,
+      isFaceFrame,
+      mirrorCamera,
+      effectiveMirrorRef,
+      videoAspect,
+      dtMs,
+      streamReady,
+      isTimerRunning,
+      state: st
+    });
 
     lastScore = decision.score;
     lastPoseEval = decision.evaluation || null;
@@ -189,37 +160,24 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
       return;
     }
 
-    const photoEl = c.parentElement?.querySelector?.("#cam-photo-overlay") || null;
-    const hasPhotoLayer = Boolean(cameraView.hasActivePhotoOverlay?.());
-    const rawOverlayStyle = resolveEffectiveCameraOverlayStyle(ref, st.settings.overlayStyle);
-    drawStageOverlay(
+    renderCameraFrameOverlay({
       ctx,
-      c.width,
-      c.height,
-      decision.mode === "detected" ? det.userLandmarks : null,
-      decision.refLms,
-      ref.aspect,
-      st.settings.attachToBody,
+      canvas: c,
+      cameraView,
+      ref,
+      userLandmarks: det.userLandmarks,
+      refLms: decision.refLms,
+      evaluation: decision.evaluation,
+      decisionMode: decision.mode,
+      isFaceFrame,
+      trackingMode,
+      faceEvaluation: faceDecision?.faceEvaluation || null,
+      effectiveMirrorRef,
+      mirrorCamera,
       smoothing,
-      decision.evaluation,
-      st.settings.threshold,
-      {
-        trackingMode: isFaceFrame ? "face" : trackingMode,
-        faceData: ref.faceData || null,
-        faceGuideStyle: ref.faceGuideStyle || "oval",
-        faceEvaluation: faceDecision?.faceEvaluation || null,
-        effectiveMirrorRef,
-        overlayStyle: decision.mode === "silhouette" && !hasPhotoLayer ? "ghost" : rawOverlayStyle,
-        overlayOpacity: st.settings.overlayOpacity,
-        hasPhotoLayer,
-        hasGhostCutout: Boolean(photoEl?.classList?.contains("is-ghost-cutout")),
-        overlayTransform: st.overlayTransform,
-        effectiveCameraMirror: mirrorCamera,
-        stageWidth: c.clientWidth || c.width,
-        stageHeight: c.clientHeight || c.height,
-        aspectRatio: st.settings.aspectRatio
-      }
-    );
+      settings: st.settings,
+      overlayTransform: st.overlayTransform
+    });
 
     if (decision.mode === "silhouette" || decision.mode === "waiting") {
       if (decision.mode === "silhouette") gates.resetForFree();

@@ -1,7 +1,4 @@
-import {
-  computeCalibrationCanvasSize,
-  toggleJointVisibility
-} from "../../core/calibrationLogic.js";
+import { toggleJointVisibility } from "../../core/calibrationLogic.js";
 import {
   createCalibrationSnapshot,
   popCalibrationHistory,
@@ -18,16 +15,13 @@ import { AudioFX } from "../../services/audioFx.js";
 import { Haptics } from "../../services/hapticsService.js";
 import { getState } from "../../state/store.js";
 import { clearGhostSilhouetteCache } from "../ghostSilhouetteRenderer.js";
-import { resolvePosePhotoSrc } from "../poseRefMedia.js";
 import { createScreenNotice } from "../screenNotice.js";
-import { createCalibrationCutoutLoader } from "./calibrationCutoutLoader.js";
 import { mountCalibrationScreenDom } from "./calibrationDomBuilder.js";
 import {
-  createCalibrationImageLoader,
   initializeCalibrationDraftSession,
   mirrorDraftFacePose
 } from "./calibrationDraftSession.js";
-import { createCalibrationFaceLoader } from "./calibrationFaceLoader.js";
+import { createCalibrationLoaders } from "./calibrationLoaders.js";
 import { bindCalibrationScreenEvents } from "./calibrationScreenBindings.js";
 import {
   renderCalibrationFrame,
@@ -99,40 +93,20 @@ export function createCalibrationScreen(root, callbacks = {}) {
     if (draft) draft.faceData = s.faceData;
   };
 
-  const cutoutLoader = createCalibrationCutoutLoader({
-    getCutoutUrl: callbacks.getCutoutUrl,
-    mistLoader: callbacks.mistLoader,
-    mistDeferMs: callbacks.mistDeferMs,
-    onChange: () => {
-      if (getState().draftCalibration) draw();
-    }
-  });
-
-  const faceLoader = createCalibrationFaceLoader({
-    detectFaceOnImage: callbacks.detectFaceOnImage,
-    disposeFaceImageLandmarker: callbacks.disposeFaceImageLandmarker,
-    mistLoader: callbacks.mistLoader,
-    mistDeferMs: callbacks.mistDeferMs,
-    onChange: (detected, status) => {
+  const loaders = createCalibrationLoaders({
+    canvas: dom.canvas,
+    callbacks,
+    getTrackingMode: () => s.trackingMode,
+    getLayerMode: () => s.currentLayerMode,
+    onFaceDetected: (detected, status) => {
       if (status === "ready" && detected) {
         if (!s.initialFaceData) s.initialFaceData = { ...detected };
         syncDraftFaceForMirror();
       } else if ((status === "missing" || status === "error") && !s.initialFaceData) {
         s.faceData = null;
       }
-      if (getState().draftCalibration) draw();
-    }
-  });
-
-  const imageLoader = createCalibrationImageLoader({
-    onResizeAndDraw: (w, h) => {
-      const size = computeCalibrationCanvasSize(w, h);
-      dom.canvas.width = size.width;
-      dom.canvas.height = size.height;
-      ensureFaceLoaded();
-      draw();
     },
-    onDraw: () => draw()
+    draw: () => draw()
   });
 
   /** @returns {import("../../core/types.js").PoseFraming} */
@@ -141,31 +115,6 @@ export function createCalibrationScreen(root, callbacks = {}) {
     return resolveCalibrationFraming(s.currentFraming, draft?.landmarks, {
       aspect: draft?.aspect,
       worldLandmarks: draft?.worldLandmarks
-    });
-  }
-
-  /** @param {import("../../core/types.js").PoseReference | null} [draftOverride] */
-  function ensureCutoutLoaded(draftOverride = null) {
-    const draft = draftOverride || getState().draftCalibration;
-    if (!draft) return;
-    if (s.trackingMode !== "silhouette" && s.currentLayerMode !== "ghost") {
-      if (cutoutLoader.getStatus() === "loading") cutoutLoader.cancel();
-      return;
-    }
-    cutoutLoader.load(draft.id, resolvePosePhotoSrc(draft));
-  }
-
-  /** @param {import("../../core/types.js").PoseReference | null} [draftOverride] */
-  function ensureFaceLoaded(draftOverride = null) {
-    const draft = draftOverride || getState().draftCalibration;
-    if (!draft) return;
-    if (s.trackingMode !== "face") {
-      if (faceLoader.getStatus() === "loading") faceLoader.cancel();
-      return;
-    }
-    faceLoader.ensureLoaded(draft, imageLoader.getImage(), {
-      imagePending: imageLoader.isLoading(),
-      imageFailed: imageLoader.hasFailed()
     });
   }
 
@@ -218,10 +167,7 @@ export function createCalibrationScreen(root, callbacks = {}) {
       draft,
       effectiveFraming,
       activeJointIdx,
-      loadedImg: imageLoader.getImage(),
-      cutoutImg: cutoutLoader.getImage(),
-      cutoutStatus: cutoutLoader.getStatus(),
-      faceStatus: faceLoader.getStatus()
+      ...loaders.getRenderAssets()
     });
   }
 
@@ -263,9 +209,9 @@ export function createCalibrationScreen(root, callbacks = {}) {
     getTargetPitchDeg: () => s.targetPitchDeg,
     setTargetPitchDeg: (next) => (s.targetPitchDeg = sanitizeTargetPitchDeg(next)),
     getInitialTargetPitchDeg: () => s.initialTargetPitchDeg,
-    ensureCutoutLoaded: () => ensureCutoutLoaded(),
-    ensureFaceLoaded: () => ensureFaceLoaded(),
-    getLoadedImg: () => imageLoader.getImage(),
+    ensureCutoutLoaded: () => loaders.ensureCutoutLoaded(),
+    ensureFaceLoaded: () => loaders.ensureFaceLoaded(),
+    getLoadedImg: () => loaders.getLoadedImg(),
     hasHistory: () => s.historyStack.length > 0,
     pushHistory,
     commitHistorySnapshot,
@@ -301,8 +247,7 @@ export function createCalibrationScreen(root, callbacks = {}) {
     if (draft !== activeDraftObj) {
       activeDraftObj = draft;
       clearGhostSilhouetteCache();
-      cutoutLoader.cancel();
-      faceLoader.cancel();
+      loaders.cancelActive();
       Object.assign(s, initializeCalibrationDraftSession(draft, state.settings), {
         isMirrored: false,
         isSwappedLr: false,
@@ -317,16 +262,11 @@ export function createCalibrationScreen(root, callbacks = {}) {
       updateFramingUi();
       updateLayerUi();
     }
-    ensureCutoutLoaded(draft);
-    const startedImg = imageLoader.load(resolvePosePhotoSrc(draft));
-    ensureFaceLoaded(draft);
-    if (!startedImg) draw();
+    if (!loaders.loadForDraft(draft)) draw();
   }
 
   function cleanup() {
-    imageLoader.cleanup();
-    cutoutLoader.cancel();
-    void faceLoader.dispose();
+    loaders.cleanup();
     gestures.cleanup();
     hideLoupe();
     dom.modeUi.destroy();

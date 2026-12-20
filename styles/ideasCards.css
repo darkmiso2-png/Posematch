@@ -1,4 +1,108 @@
-/* Ideas 4:3 Grid Cards & Creator Byline (0.18b) — Coating tokens only */
+/* Ideas Shelf & 4:3 Grid Cards + Creator Byline (0.18b) — Coating tokens only */
+.ideas-shelf-card {
+  position: relative;
+  flex: 0 0 158px;
+  width: 158px;
+  scroll-snap-align: start;
+  border-radius: 19px;
+  border: none;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  cursor: pointer;
+  padding: 0;
+  transition:
+    transform 0.22s var(--spring),
+    box-shadow 0.22s ease;
+}
+.ideas-shelf-card:hover {
+  transform: translateY(-1px);
+  box-shadow:
+    0 10px 24px rgba(0, 0, 0, 0.34),
+    0 0 16px -6px var(--coat-glow-soft);
+}
+.ideas-shelf-card:active {
+  transform: scale(0.975);
+}
+.ideas-shelf-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: var(--ratio-card-pack, 4 / 3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.ideas-shelf-meta {
+  width: 100%;
+  flex: 1;
+  padding: 9px 10px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2.5px;
+  background: rgba(14, 17, 23, 0.6);
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+.ideas-shelf-title {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ideas-shelf-sub {
+  font-size: 10.5px;
+  font-weight: 400;
+  line-height: 1.22;
+  color: rgba(248, 250, 252, 0.55);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ideas-shelf-more-card {
+  position: relative;
+  flex: 0 0 124px;
+  width: 124px;
+  scroll-snap-align: start;
+  border-radius: 19px;
+  border: none;
+  overflow: hidden;
+  padding: 14px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  text-align: center;
+  cursor: pointer;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.06) 0%, rgba(16, 19, 27, 0.72) 100%);
+  transition:
+    transform 0.2s var(--spring),
+    background 0.22s ease;
+}
+.ideas-shelf-more-card:active {
+  transform: scale(0.96);
+}
+.ideas-shelf-more-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  color: var(--coat-c1);
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid var(--coat-rim-1);
+}
+.ideas-shelf-more-label {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: rgba(248, 250, 252, 0.92);
+}
 .ideas-shelf-card.opal::before,
 .idea-pack-card.opal::before,
 .ideas-shelf-more-card.opal::before {
