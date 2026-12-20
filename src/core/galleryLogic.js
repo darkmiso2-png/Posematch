@@ -2,42 +2,7 @@ import { GALLERY_MAX_SHOTS } from "./constants.js";
 import { findPoseById } from "./poseCatalogLogic.js";
 import { clamp } from "./poseMath.js";
 
-/** @type {Record<string, string>} */
-const CYRILLIC_MAP = {
-  а: "a",
-  б: "b",
-  в: "v",
-  г: "g",
-  д: "d",
-  е: "e",
-  ё: "e",
-  ж: "zh",
-  з: "z",
-  и: "i",
-  й: "y",
-  к: "k",
-  л: "l",
-  м: "m",
-  н: "n",
-  о: "o",
-  п: "p",
-  р: "r",
-  с: "s",
-  т: "t",
-  у: "u",
-  ф: "f",
-  х: "kh",
-  ц: "ts",
-  ч: "ch",
-  ш: "sh",
-  щ: "shch",
-  ъ: "",
-  ы: "y",
-  ь: "",
-  э: "e",
-  ю: "yu",
-  я: "ya"
-};
+export { buildShotDownloadFilename, sanitizeFilenameSegment } from "./galleryFilenameLogic.js";
 
 /**
  * @typedef {Object} ResolvedShotReference
@@ -142,15 +107,13 @@ export function removeShotAndResolveSelection(shots, targetId, currentSelectedId
 
   const removedShot = shots[removeIdx];
   const nextShots = shots.filter((shot) => shot.id !== targetId);
-  if (nextShots.length === 0) {
+  if (nextShots.length === 0)
     return { shots: [], selectedShotId: null, removed: true, removedShot };
-  }
 
   if (currentSelectedId && currentSelectedId !== targetId) {
     const preserved = nextShots.find((shot) => shot.id === currentSelectedId);
-    if (preserved) {
+    if (preserved)
       return { shots: nextShots, selectedShotId: preserved.id, removed: true, removedShot };
-    }
   }
 
   const fallbackIdx = Math.min(removeIdx, nextShots.length - 1);
@@ -204,48 +167,6 @@ export function resolveShotReference(
     landmarks: shot.refLandmarks || null,
     mirrorImage
   };
-}
-
-/**
- * Санитизация имени позы в безопасный ASCII-slug для имени файла.
- * @param {string | null | undefined} rawName
- * @returns {string}
- */
-export function sanitizeFilenameSegment(rawName) {
-  const input = typeof rawName === "string" ? rawName.trim().toLowerCase() : "";
-  if (!input) return "pose";
-
-  let transliterated = "";
-  for (const ch of input) {
-    if (Object.prototype.hasOwnProperty.call(CYRILLIC_MAP, ch)) {
-      transliterated += CYRILLIC_MAP[ch];
-    } else {
-      transliterated += ch;
-    }
-  }
-
-  const slug = transliterated
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 80)
-    .replace(/-+$/g, "");
-
-  return slug || "pose";
-}
-
-/**
- * Формирование безопасного имени JPG-файла для скачивания снимка.
- * @param {import("./types.js").CapturedShot} shot
- * @param {string | null | undefined} referenceName
- * @returns {string}
- */
-export function buildShotDownloadFilename(shot, referenceName) {
-  const safeName = sanitizeFilenameSegment(referenceName || shot.referenceName);
-  const rawScore = Number.isFinite(shot.score) ? Math.round(shot.score) : 0;
-  const safeScore = clamp(rawScore, 0, 100);
-  const safeTs =
-    Number.isFinite(shot.createdAt) && shot.createdAt > 0 ? Math.floor(shot.createdAt) : Date.now();
-  return `pozy-${safeName}-${safeScore}pct-${safeTs}.jpg`;
 }
 
 /**
