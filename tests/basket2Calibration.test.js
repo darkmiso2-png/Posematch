@@ -258,6 +258,21 @@ describe("Basket 2 Calibration — Variant A (0-human empty state) & Variant B (
     expect(destroySpies).toHaveLength(3);
     screen.cleanup();
     expect(destroySpies.every((s) => s.mock.calls.length === 1)).toBe(true);
+    expect(root.querySelector("#calib-hint-pozy").querySelector(".pozy-squircle")).toBeNull();
+
+    // Re-enter after cleanup remounts mentor strip & no-human mascots cleanly, then destroys them again
+    openCalibrationDraft(makeDraft({ id: "no-human-reenter", noHumanDetected: true }));
+    screen.render(getState());
+    expect(
+      root.querySelector("#calib-hint-pozy").querySelector(".pozy-squircle")?.dataset.emotion
+    ).toBe("puzzled");
+    expect(
+      root.querySelector("#calib-no-human-card").querySelector(".pozy-squircle")?.dataset.emotion
+    ).toBe("puzzled");
+    expect(destroySpies).toHaveLength(5);
+    screen.cleanup();
+    expect(destroySpies[3]).toHaveBeenCalledTimes(1);
+    expect(destroySpies[4]).toHaveBeenCalledTimes(1);
   });
 
   it("Variant A fallback: Выбрать другое фото closes draft and navigates to hub when onOpenUploadPhoto is omitted", () => {

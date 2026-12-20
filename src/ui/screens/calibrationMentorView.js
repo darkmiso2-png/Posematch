@@ -159,13 +159,23 @@ export function createCalibrationMentorView() {
   pozySlotEl.className = "calib-pozy-slot";
   pozySlotEl.setAttribute("aria-hidden", "true");
 
-  const stripMascot = createSquircleMascot({
-    size: "mini",
-    interactive: false,
-    active: false,
-    fixedExpression: "happy"
-  });
-  pozySlotEl.appendChild(stripMascot.el);
+  /** @type {ReturnType<typeof createSquircleMascot> | null} */
+  let stripMascot = null;
+  /** @type {"happy" | "puzzled" | "wink"} */
+  let currentExpr = "happy";
+
+  function ensureStripMascot() {
+    if (stripMascot) return stripMascot;
+    stripMascot = createSquircleMascot({
+      size: "mini",
+      interactive: false,
+      active: false,
+      fixedExpression: currentExpr
+    });
+    pozySlotEl.replaceChildren(stripMascot.el);
+    return stripMascot;
+  }
+  ensureStripMascot();
 
   const pozyTextEl = document.createElement("span");
   pozyTextEl.id = "calib-framing-hint-text";
@@ -181,8 +191,6 @@ export function createCalibrationMentorView() {
   let defaultText = CALIBRATION_MENTOR_TIPS.default_skeleton;
   /** @type {"happy" | "puzzled"} */
   let defaultExpr = "happy";
-  /** @type {"happy" | "puzzled" | "wink"} */
-  let currentExpr = "happy";
   let isWinking = false;
   /** @type {ReturnType<typeof setTimeout> | null} */
   let winkTimerId = null;
@@ -198,9 +206,10 @@ export function createCalibrationMentorView() {
       overrideKey !== null ? CALIBRATION_MENTOR_TIPS[overrideKey] : defaultText;
     pozyStripEl.classList.toggle("is-explaining", overrideKey !== null);
     const expr = isWinking ? "wink" : defaultExpr;
+    const mascot = ensureStripMascot();
     if (expr !== currentExpr) {
       currentExpr = expr;
-      stripMascot.update({ fixedExpression: expr });
+      mascot.update({ fixedExpression: expr });
     }
   }
 
@@ -267,7 +276,10 @@ export function createCalibrationMentorView() {
 
   function destroy() {
     clearWinkTimer();
-    stripMascot.destroy();
+    if (stripMascot) {
+      stripMascot.destroy();
+      stripMascot = null;
+    }
     if (noHumanMascot) {
       noHumanMascot.destroy();
       noHumanMascot = null;
