@@ -227,11 +227,13 @@ describe("0.10 mistLoaderAudio: Web Audio autoplay policy & mute safety", () => 
 
     expect(playMistAppearChime()).toBe(true);
     expect(playMistReadyChord()).toBe(true);
-    expect(oscCalls).toEqual([523.25, 659.25, 783.99, 987.77]);
+    expect(oscCalls).toEqual([523.25, 659.25, 523.25, 783.99]);
 
+    const beforeStudio = oscCalls.length;
     AudioFX.setSoundProfile("studio");
     expect(playMistAppearChime()).toBe(true);
     expect(playMistReadyChord()).toBe(true);
-    expect(oscCalls.length).toBeGreaterThan(4);
+    expect(oscCalls.slice(beforeStudio)).toEqual([523.25, 523.25, 783.99]);
+    expect(oscCalls).not.toContain(987.77);
   });
 });

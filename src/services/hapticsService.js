@@ -17,6 +17,18 @@ export function setNativeHapticsProvider(provider) {
 }
 
 /**
+ * Возвращает `true`, если на устройстве доступна аппаратная вибрация (нативный провайдер или `navigator.vibrate`).
+ * На iOS Safari и десктопах без Vibration API возвращает `false` (сигнал для 18ms шёпота горизонта).
+ * @returns {boolean}
+ */
+export function isHapticsVibrationSupported() {
+  return (
+    Boolean(nativeProvider) ||
+    (typeof navigator !== "undefined" && typeof navigator.vibrate === "function")
+  );
+}
+
+/**
  * Безопасная вибрация через navigator.vibrate (no-op на десктопах и iOS Safari).
  * @param {number | number[]} pattern
  * @returns {void}

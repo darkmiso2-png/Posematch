@@ -30,14 +30,15 @@ export function createCameraFrameFeedback() {
       return;
     }
     const lockThr = input.threshold || 80;
+    const exitThr = Math.max(0, lockThr - 5);
     if (!wasFocusLocked && input.score >= lockThr) {
       wasFocusLocked = true;
       Haptics.focusLock();
-    } else if (wasFocusLocked && input.score < lockThr - 5) {
+    } else if (wasFocusLocked && input.score <= exitThr) {
       wasFocusLocked = false;
     }
     if (input.shouldPingProximity) {
-      AudioFX.proximityPing(input.score, input.threshold, input.parktronic, false);
+      AudioFX.proximityPing(input.score, lockThr, input.parktronic, false);
     }
   }
 

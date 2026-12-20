@@ -40,7 +40,7 @@ import { annotateBurstGroup, getState, setPoseQueueIndex } from "../state/store.
 
 export const BURST_RESULT_PILL_MS = 2400;
 const PLAYLIST_VOICE_DELAY_SINGLE_MS = 240;
-const PLAYLIST_VOICE_DELAY_BURST_MS = 380;
+export const PLAYLIST_VOICE_DELAY_BURST_MS = 580;
 
 /** @param {CameraBurstPlaylistFlowDeps} deps */
 export function createCameraBurstPlaylistFlow(deps) {

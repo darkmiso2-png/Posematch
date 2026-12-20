@@ -1,5 +1,6 @@
 import { buildCapturedShotRecord } from "../core/cameraFramePipeline.js";
 import { AudioFX } from "../services/audioFx.js";
+import { playBurstTick } from "../services/audioFxBasket2.js";
 import { withCaptureFlash } from "../services/cameraFlashService.js";
 import { Haptics } from "../services/hapticsService.js";
 import { captureVideoFrameBlob, revokeShotObjectUrl } from "../services/shotMediaService.js";
@@ -115,8 +116,18 @@ export function createCameraShotCapture(cameraView, getUserLandmarks, options = 
         return false;
       }
 
-      AudioFX.shutter(fromGesture);
-      Haptics.shutter();
+      const burstMeta = captureMeta?.burstMeta ?? null;
+      if (burstMeta) {
+        const rawIdx =
+          typeof burstMeta.burstIndex === "number" && Number.isFinite(burstMeta.burstIndex)
+            ? Math.trunc(burstMeta.burstIndex)
+            : 1;
+        playBurstTick(Math.max(0, Math.min(2, rawIdx - 1)), fromGesture);
+        Haptics.tick();
+      } else {
+        AudioFX.shutter(fromGesture);
+        Haptics.shutter();
+      }
       cameraView.triggerFlash();
 
       const shot = buildCapturedShotRecord({
