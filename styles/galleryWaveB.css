@@ -1,0 +1,162 @@
+/* Экран 4 v1.3: [2.2] Группа серии и инлайн-бейдж + [2.10] Карточка разбора и ореолы X-Ray */
+.gal-meta-subrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 18px;
+  width: 100%;
+}
+.gal-best-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--coat-c2);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.gal-best-inline[hidden] {
+  display: none;
+}
+.gal-best-inline svg {
+  filter: drop-shadow(0 0 6px var(--coat-glow-soft));
+}
+.gal-burst-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px;
+  border-radius: 15px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--coat-rim-1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  flex-shrink: 0;
+}
+.gal-burst-group .gal-thumb {
+  width: 52px;
+  height: 64px;
+  flex: 0 0 52px;
+}
+
+.gal-xray-card.glass.opal {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 50px;
+  z-index: 7;
+  padding: 10px 11px;
+  border-radius: 18px;
+  background: rgba(14, 17, 24, 0.88);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  border: 1px solid var(--coat-rim-1);
+  box-shadow:
+    0 12px 28px rgba(0, 0, 0, 0.52),
+    0 0 16px var(--coat-glow-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.gal-xray-card[hidden] {
+  display: none;
+}
+.gal-xray-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.gal-xray-card-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gal-xray-card-close {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255, 255, 255, 0.09);
+  color: rgba(248, 250, 252, 0.78);
+  font-size: 12px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.gal-xray-reasons {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.gal-xray-reason-btn {
+  width: 100%;
+  min-height: 28px;
+  padding: 4px 8px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgba(255, 255, 255, 0.04);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  cursor: pointer;
+  color: rgba(241, 245, 249, 0.92);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.25;
+  transition:
+    background 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease;
+}
+.gal-xray-reason-btn:hover,
+.gal-xray-reason-btn.is-focused {
+  background: color-mix(in srgb, var(--coat-c2) 16%, rgba(255, 255, 255, 0.06));
+  border-color: var(--coat-rim-2);
+  color: #ffffff;
+}
+.gal-xray-reason-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--coat-c2);
+  box-shadow: 0 0 8px var(--coat-c2);
+  flex-shrink: 0;
+}
+.gal-xray-reason-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gal-xray-halo,
+.gal-xray-halo-ring {
+  transition:
+    r 0.18s ease,
+    stroke-width 0.18s ease,
+    fill-opacity 0.18s ease,
+    stroke-opacity 0.18s ease;
+}
+.gal-xray-halo.is-focused {
+  filter: drop-shadow(0 0 6px var(--coat-c2));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gal-xray-card,
+  .gal-xray-reason-btn,
+  .gal-xray-halo,
+  .gal-xray-halo-ring {
+    animation: none;
+    transition: none;
+  }
+}

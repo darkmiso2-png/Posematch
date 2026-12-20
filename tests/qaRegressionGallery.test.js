@@ -247,17 +247,18 @@ describe("BUG-43 & BUG-52 Regression: strip breathing room, X-Ray pill, active b
     expect(mb).toBeLessThanOrEqual(8);
   });
 
-  it("renders X-Ray pill with middot separator (73% · Точность) and keeps scanner visible when active", () => {
+  it("renders X-Ray pill without middot (73% Точность, 97% Отлично) and keeps scanner visible when active", () => {
     const root = setupGalleryDom();
     const screen = createGalleryScreen(root);
     const pose = makePose("pose-stand", "Стоя прямо");
     const shot = makeShot("s-xray", { score: 73 });
+    const perfectShot = makeShot("s-perfect", { score: 97 });
     const st = getState();
 
     screen.render({
       ...st,
       presets: [pose],
-      shots: [shot],
+      shots: [shot, perfectShot],
       selectedShotId: shot.id
     });
 
@@ -265,10 +266,21 @@ describe("BUG-43 & BUG-52 Regression: strip breathing room, X-Ray pill, active b
     btnSkeleton.click();
 
     const pct = root.querySelector(".gal-xray-pct")?.textContent;
-    const sep = root.querySelector(".gal-xray-sep")?.textContent;
     const lbl = root.querySelector(".gal-xray-lbl")?.textContent;
-    expect(`${pct} ${sep} ${lbl}`).toBe("73% · Точность");
+    expect(root.querySelector(".gal-xray-sep")).toBeNull();
+    expect(`${pct} ${lbl}`).toBe("73% Точность");
+    expect(root.querySelector("#gal-xray-pill")?.textContent).not.toContain("·");
     expect(root.querySelector(".gal-xray-scanner")).not.toBeNull();
+
+    screen.render({
+      ...st,
+      presets: [pose],
+      shots: [shot, perfectShot],
+      selectedShotId: perfectShot.id
+    });
+    expect(
+      `${root.querySelector(".gal-xray-pct")?.textContent} ${root.querySelector(".gal-xray-lbl")?.textContent}`
+    ).toBe("97% Отлично");
     screen.cleanup();
   });
 
@@ -286,7 +298,7 @@ describe("BUG-43 & BUG-52 Regression: strip breathing room, X-Ray pill, active b
     );
 
     const xrayCss = readRel("styles/galleryXray.css");
-    expect(xrayCss).toMatch(/\.gal-xray-sep\s*\{[^}]*flex-shrink:\s*0;/s);
+    expect(xrayCss).not.toContain(".gal-xray-sep");
     expect(xrayCss).toMatch(/\.gal-xray-scanner\s*\{[^}]*will-change:\s*transform,\s*opacity;/s);
     expect(xrayCss).toMatch(/@keyframes\s+galXrayScanSweep/s);
     expect(xrayCss).toMatch(

@@ -1,6 +1,6 @@
 import { findPoseById } from "./poseCatalogLogic.js";
 import { clamp } from "./poseMath.js";
-import { isSilhouetteTrackingMode } from "./trackingModeLogic.js";
+import { isFaceTrackingMode, isSilhouetteTrackingMode } from "./trackingModeLogic.js";
 
 /**
  * @typedef {"lock" | "hint" | "neutral"} AccuracyTier
@@ -19,6 +19,22 @@ import { isSilhouetteTrackingMode } from "./trackingModeLogic.js";
  * @property {boolean} isUnrecognized
  * @property {import("./types.js").JointPoint[] | null} xrayLandmarks
  */
+
+/** @type {Readonly<Record<AccuracyTier, string>>} */
+const XRAY_TIER_COLOR = Object.freeze({
+  lock: "#34D399",
+  hint: "#FCD34D",
+  neutral: "#F8FAFC"
+});
+
+/**
+ * Возвращает цвет SVG-скелета X-Ray для порога точности кадра.
+ * @param {AccuracyTier} tier
+ * @returns {string}
+ */
+export function resolveXrayTierColor(tier) {
+  return XRAY_TIER_COLOR[tier] || XRAY_TIER_COLOR.neutral;
+}
 
 /**
  * Определяет цветовой порог точности кадра:
@@ -125,6 +141,24 @@ export function resolveGalleryShotView(shot, presets, savedCalibrations, myPacks
       canXray: false,
       showScore: false,
       isUnrecognized: true,
+      xrayLandmarks: null
+    };
+  }
+
+  const isFace =
+    isFaceTrackingMode(shot) || (shot.trackingMode === undefined && isFaceTrackingMode(pose));
+  if (isFace) {
+    const canFaceXray = Boolean(score > 0 && (score >= 96 || shot.breakdown?.reasons?.length));
+    return {
+      status: "detected",
+      title: pose.name,
+      pose,
+      score,
+      tier,
+      canCompareRef: true,
+      canXray: canFaceXray,
+      showScore: score > 0,
+      isUnrecognized: false,
       xrayLandmarks: null
     };
   }
