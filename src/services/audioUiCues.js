@@ -47,14 +47,13 @@ export function scheduleSoftDismissCue(engine, ctx, soundProfile) {
 export function schedulePoseSelectCue(engine, ctx, soundProfile) {
   const now = engine.now(ctx);
   if (soundProfile === "studio") {
-    engine.playHighPassedBurst(ctx, now, 0.013, 2150, 1.8, 950, 0.22);
-    engine.playTone(ctx, now, 987.77, 0.048, 0.105, "sine", null, 0.0015);
-    engine.playHighPassedBurst(ctx, now + 0.04, 0.013, 2600, 1.8, 1100, 0.2);
-    engine.playTone(ctx, now + 0.04, 1174.66, 0.068, 0.11, "sine", null, 0.0015);
+    engine.playHighPassedBurst(ctx, now, 0.011, 2400, 1.9, 1100, 0.16);
+    engine.playTone(ctx, now, 783.99, 0.036, 0.088, "sine", null, 0.0015);
+    engine.playTone(ctx, now + 0.032, 1046.5, 0.052, 0.095, "sine", null, 0.0015);
   } else {
-    engine.playTone(ctx, now, 659.25, 0.14, 0.11, "sine", null, 0.002);
-    engine.playTone(ctx, now, 1318.5, 0.045, 0.028, "triangle", null, 0.002);
-    engine.playTone(ctx, now + 0.042, 783.99, 0.19, 0.115, "sine", null, 0.002);
+    engine.playTone(ctx, now, 659.25, 0.115, 0.095, "sine", null, 0.002);
+    engine.playTone(ctx, now + 0.036, 783.99, 0.145, 0.105, "sine", null, 0.002);
+    engine.playTone(ctx, now + 0.036, 1567.98, 0.044, 0.028, "triangle", null, 0.002);
   }
 }
 
@@ -143,24 +142,44 @@ export function scheduleCountdownTickCue(engine, ctx, soundProfile) {
   }
 }
 
+const SERIES_PENTA = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
+
 /**
- * Контрактная заглушка лайка `♡` (+3-й обертон); финальный рецепт реализует `@audio-haptics`.
+ * Рецепт лайка `♡` (`heart_pluck`): D5→A5 + 3-й обертон E6 (`kalimba`) / burst + D5→A5 (`studio`).
  * @param {AudioSynthesisEngine} engine
  * @param {AudioContext} ctx
  * @param {SoundProfile} soundProfile
  */
 export function scheduleHeartPluckCue(engine, ctx, soundProfile) {
-  scheduleTickCue(engine, ctx, soundProfile, 1.06);
+  const now = engine.now(ctx);
+  if (soundProfile === "studio") {
+    engine.playHighPassedBurst(ctx, now, 0.01, 2800, 1.9, 1200, 0.15);
+    engine.playTone(ctx, now, 587.33, 0.03, 0.085, "sine", null, 0.0015);
+    engine.playTone(ctx, now + 0.032, 880.0, 0.054, 0.098, "sine", null, 0.0015);
+  } else {
+    engine.playTone(ctx, now, 587.33, 0.11, 0.1, "sine", null, 0.002);
+    engine.playTone(ctx, now + 0.034, 880.0, 0.16, 0.105, "sine", null, 0.002);
+    engine.playTone(ctx, now + 0.034, 1318.5, 0.054, 0.032, "triangle", null, 0.002);
+  }
 }
 
 /**
- * Контрактная заглушка шага серии `1-2-3`; финальный рецепт реализует `@audio-haptics`.
+ * Восходящая пентатоническая ступень при сборке серии поз (`C5..C6`, без B5).
  * @param {AudioSynthesisEngine} engine
  * @param {AudioContext} ctx
  * @param {SoundProfile} soundProfile
  * @param {number} stepCount
  */
 export function scheduleSeriesStepCue(engine, ctx, soundProfile, stepCount) {
-  void stepCount;
-  scheduleTickCue(engine, ctx, soundProfile, 1.04);
+  const now = engine.now(ctx);
+  const raw = Number.isFinite(stepCount) ? Math.trunc(stepCount) : 1;
+  const idx = Math.max(0, Math.min(SERIES_PENTA.length - 1, raw - 1));
+  const freq = SERIES_PENTA[idx];
+  if (soundProfile === "studio") {
+    engine.playHighPassedBurst(ctx, now, 0.011, Math.min(3400, freq * 3.0), 1.9, 1200, 0.17);
+    engine.playTone(ctx, now, freq, 0.054, 0.095, "sine", null, 0.0015);
+  } else {
+    engine.playTone(ctx, now, freq, 0.14, 0.095, "sine", null, 0.002);
+    engine.playTone(ctx, now, freq * 2, 0.044, 0.024, "triangle", null, 0.002);
+  }
 }

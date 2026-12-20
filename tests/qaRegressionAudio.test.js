@@ -291,18 +291,23 @@ describe("QA Regression — AudioFX BUG-45 & BUG-40", () => {
 
       for (const id of /** @type {const} */ (["crystal", "leica", "silk", "drop"])) {
         rec.reset();
-        AudioFX.shutter(true, true, id);
+        AudioFX.shutter(true, false, id);
         snapshots[id] = {
           oscs: [...rec.oscillators],
           bursts: [...rec.bursts]
         };
       }
 
-      // crystal: 2 звонких синусоидальных обертона A6/E7 без pitch-sweep и 2 щелчка
+      // crystal: 2 шторки (+28ms) + 2 компактных сапфировых отблеска A6/E7 (0.068/0.046)
       expect(snapshots.crystal.bursts).toHaveLength(2);
       expect(snapshots.crystal.oscs).toHaveLength(2);
       expect(snapshots.crystal.oscs.map((o) => o.startFreq)).toEqual([1760, 2637]);
-      expect(snapshots.crystal.oscs[0].gainPeak).toBeGreaterThanOrEqual(0.11);
+      expect(snapshots.crystal.oscs[0].gainPeak).toBeCloseTo(0.068, 3);
+      expect(snapshots.crystal.oscs[1].gainPeak).toBeCloseTo(0.046, 3);
+      expect(snapshots.crystal.bursts[1].startAt - snapshots.crystal.bursts[0].startAt).toBeCloseTo(
+        0.028,
+        3
+      );
 
       // leica: 2 сухих коротких механических треугольных удара (<= 28ms с хвостом) без свипа
       expect(snapshots.leica.bursts).toHaveLength(2);
@@ -317,12 +322,12 @@ describe("QA Regression — AudioFX BUG-45 & BUG-40", () => {
       expect(snapshots.silk.bursts).toHaveLength(2);
       expect(snapshots.silk.bursts[0].hpFreq).toBeLessThan(600);
 
-      // drop: 1 лёгкий импульс + 1 чистая восходящая капля (1318.5 -> 2637)
+      // drop: 1 микро-транзиент 3200Hz + мягкая оптическая квинта C6 -> G6 (1046.5 -> 1567.98)
       expect(snapshots.drop.bursts).toHaveLength(1);
       expect(snapshots.drop.oscs).toHaveLength(1);
-      expect(snapshots.drop.oscs[0].startFreq).toBe(1318.5);
-      expect(snapshots.drop.oscs[0].endFreq).toBe(2637);
-      expect(snapshots.drop.oscs[0].gainPeak).toBeGreaterThanOrEqual(0.14);
+      expect(snapshots.drop.oscs[0].startFreq).toBe(1046.5);
+      expect(snapshots.drop.oscs[0].endFreq).toBe(1567.98);
+      expect(snapshots.drop.oscs[0].gainPeak).toBeCloseTo(0.115, 3);
 
       // Убедимся, что все 4 тембровых отпечатка уникальны
       const fingerprints = Object.values(snapshots).map((s) =>

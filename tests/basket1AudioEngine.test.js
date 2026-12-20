@@ -313,7 +313,7 @@ describe("Basket 1 Audio Engine (AUD-01..05, 07, 08, 10, 11)", () => {
     const lim = [env.boostGains[0], l.threshold, l.knee, l.ratio, l.attack, l.release];
     expect(lim).toEqual([1.5, -3, 3, 16, 0.001, 0.08]);
 
-    AudioFX.shutter(true, true, "leica");
+    AudioFX.shutter(true, false, "leica");
     expect(env.bufNodes[0].startAt).toBeLessThan(2.05);
     expect(env.burstPeaks.slice(0, 2)).toEqual([0.36, 0.38]);
     scheduleNoteAt(AudioFX.engine, /** @type {any} */ (AudioFX.engine.ctx), "studio", 659.25, 0.25);
@@ -322,11 +322,11 @@ describe("Basket 1 Audio Engine (AUD-01..05, 07, 08, 10, 11)", () => {
     const i1 = env.oscNodes.length;
     audioFxV13.playBurstBestChime(false);
     const t1 = env.oscNodes[i1].startAt;
-    expect(t1).toBeGreaterThanOrEqual(2.006 + 0.11 + 0.04 - 1e-6);
+    expect(t1).toBeGreaterThanOrEqual(2.006 + 0.11 + 0.17 - 1e-6);
     const i2 = env.oscNodes.length;
     audioFxV13.playPlaylistAdvanceStep(false);
     const t2 = env.oscNodes[i2].startAt;
-    expect(t2).toBeGreaterThanOrEqual(t1 + 0.1 + 0.05 - 1e-6);
+    expect(t2).toBeGreaterThanOrEqual(t1 + 0.175 + 0.05 - 1e-6);
     const i3 = env.oscNodes.length;
     audioFxV13.playPlaylistCompleteChord(false);
     expect(env.oscNodes[i3].startAt).toBeGreaterThanOrEqual(t2 + 0.14 + 0.05 - 1e-6);

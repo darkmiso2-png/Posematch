@@ -1,4 +1,5 @@
-import { Haptics } from "../../services/hapticsService.js";
+import { playHorizonWhisper } from "../../services/audioFxBasket2.js";
+import { Haptics, isHapticsVibrationSupported } from "../../services/hapticsService.js";
 
 const HORIZON_HAPTIC_COOLDOWN_MS = 450;
 
@@ -44,7 +45,11 @@ export function createCameraHorizonOverlay() {
       const now = Date.now();
       if (now - lastLevelTickMs >= HORIZON_HAPTIC_COOLDOWN_MS) {
         lastLevelTickMs = now;
-        Haptics.tick();
+        if (isHapticsVibrationSupported()) {
+          Haptics.tick();
+        } else {
+          playHorizonWhisper(false);
+        }
       }
     }
     wasLevel = reading.isLevel;
