@@ -111,6 +111,7 @@ export const PRECACHE_CORE_SERVICE_URLS = [
   "./src/services/hapticsService.js",
   "./src/services/imageFileService.js",
   "./src/services/imagePreprocessService.js",
+  "./src/services/importPoseCascadeService.js",
   "./src/services/mediapipeImageService.js",
   "./src/services/mediapipeOpQueue.js",
   "./src/services/mediapipeService.js",

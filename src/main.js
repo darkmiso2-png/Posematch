@@ -97,6 +97,7 @@ const cameraView = createCameraScreen(screens.camera, {
   },
   onSeriesPoseStep: () => camController?.onSeriesPoseStep(),
   onFlashModeChange: (mode) => camController?.setFlashMode(mode),
+  onOpenIdeas: () => navigateTo("ideas"),
   onOpenUploadPhoto: () => bottomSheet?.open("uploadPhoto"),
   onCancelToasts: () => toast?.dismiss()
 });
@@ -131,6 +132,7 @@ const ideasView = createIdeasScreen(screens.ideas, {
 });
 const calibView = createCalibrationScreen(screens.calibration, {
   onOpenShareQr: (poseId) => bottomSheet?.open("poseQr", { poseId }),
+  onOpenUploadPhoto: () => bottomSheet?.open("uploadPhoto"),
   mistLoader
 });
 const galleryView = createGalleryScreen(screens.gallery, {

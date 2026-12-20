@@ -56,7 +56,7 @@ export function resolveCalibrationStageHint(p) {
       return { text: CALIBRATION_MENTOR_TIPS.sil_hidden, showPozy: true, puzzled: false };
     }
     if (p.cutoutStatus === "fallback") {
-      return { text: CALIBRATION_MENTOR_TIPS.sil_fallback, showPozy: true, puzzled: false };
+      return { text: CALIBRATION_MENTOR_TIPS.sil_fallback, showPozy: true, puzzled: true };
     }
     return { text: CALIBRATION_MENTOR_TIPS.default_silhouette, showPozy: true, puzzled: false };
   }

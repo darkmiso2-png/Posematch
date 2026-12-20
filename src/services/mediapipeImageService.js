@@ -14,6 +14,7 @@ import {
 } from "../core/flipTtaLogic.js";
 import { remapCroppedLandmarks } from "../core/imageBorderCropLogic.js";
 import {
+  isForeshortenedStaticPose,
   isPoseValidForStaticImage,
   selectBestSweepCandidate,
   unrotateLandmarks,
@@ -228,11 +229,13 @@ export function createMediapipeImageService(deps) {
         const validLite = acceptOrKeep(await detectWithLiteImage(src));
         if (validLite) return finalize(validLite);
       }
+      const okFb = (/** @type {{ anatomyValid?: boolean, landmarks?: any } | null} */ c) =>
+        Boolean(c && (c.anatomyValid || isForeshortenedStaticPose(c.landmarks, aspect)));
       // Загрузка Heavy выполняется ВНЕ videoState.enqueueOp (не блокирует VIDEO-цикл)
       const heavy = await getImageSlotLandmarker("heavy");
       if (!heavy) {
         const bestBase = base.candidate ? selectBestSweepCandidate([base.candidate], aspect) : null;
-        return bestBase?.anatomyValid ? finalize(bestBase.landmarks) : null;
+        return bestBase && okFb(bestBase) ? finalize(bestBase.landmarks) : null;
       }
       const validHeavy = await runHeavy(heavy, src, null, false);
       if (validHeavy) return finalize(validHeavy);
@@ -250,7 +253,7 @@ export function createMediapipeImageService(deps) {
       const swept = await videoState.enqueueOp(async () =>
         runOrientationSweepFallback(src, (c) => heavy.detect(c), base.candidate)
       );
-      if (!swept?.anatomyValid) return null;
+      if (!swept || !okFb(swept)) return null;
       let pose = attachWorldLandmarks(cloneLandmarks(swept.landmarks), swept.worldLandmarks);
       if (enableFlipTta && shouldRunFlipTta(pose, { force: forceHeavy, aspect })) {
         const rot = buildRotatedPreprocessedCanvas(src, swept.angleDeg, {

@@ -215,10 +215,15 @@ export function createCalibrationMentorView() {
 
   /** @param {{ defaultText: string, mode: import("../../core/types.js").TrackingMode, noHumanBlocked: boolean, puzzled: boolean }} p */
   function syncStrip(p) {
+    const prevPuzzled = defaultExpr === "puzzled";
     activeMode = p.mode;
     isNoHumanBlocked = p.noHumanBlocked;
     defaultText = p.defaultText;
     defaultExpr = p.puzzled ? "puzzled" : "happy";
+    if (!prevPuzzled && p.puzzled && !isNoHumanBlocked) {
+      overrideKey = null;
+      clearWinkTimer();
+    }
     if (
       isNoHumanBlocked &&
       overrideKey !== null &&

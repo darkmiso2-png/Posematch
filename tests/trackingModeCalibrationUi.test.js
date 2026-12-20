@@ -176,19 +176,21 @@ describe("trackingMode [0.13] — calibration UI, camera, gallery & static contr
     qBtn(root, "#calib-mode-silhouette").click();
     expect(releaseSpy).toHaveBeenCalledWith(7);
     expect([
-      qBtn(root, "#calib-btn-qr").disabled,
+      qBtn(root, "#calib-btn-qr").getAttribute("aria-disabled") === "true",
       qEl(root, ".calib-framing-bar").classList.contains("is-hidden-mode"),
       qEl(root, ".calib-canvas-slot").classList.contains("is-no-framing-bar"),
       qEl(root, ".calib-hidden-box").classList.contains("is-collapsed"),
       !qEl(root, "#calib-sil-opacity-bar").hidden,
       qEl(root, ".calib-dock").classList.contains("calib-dock--2"),
-      root.querySelector(".pozy-squircle--chip") !== null
+      root.querySelector(".calib-pozy-strip .pozy-squircle") !== null
     ]).toEqual([true, true, true, true, true, true, true]);
 
     await vi.waitFor(() => expect(getCutoutUrl).toHaveBeenCalledTimes(1));
-    expect(qEl(root, "#calib-status-chip").hidden).toBe(false);
-    expect(qEl(root, ".calib-status-chip-text").textContent).toBe(
-      "Фон слился, оставил мягкий контур"
+    expect(root.querySelector("#calib-status-chip")).toBeNull();
+    await vi.waitFor(() =>
+      expect(qEl(root, ".calib-pozy-text").textContent).toBe(
+        "Фон слился с фигурой — оставил мягкий контур позы поверх кадра"
+      )
     );
 
     qBtn(root, "#calib-mode-skeleton").click();
@@ -255,9 +257,11 @@ describe("trackingMode [0.13] — calibration UI, camera, gallery & static contr
       qBtn(dock.el, '[data-mode="auto"]').hidden,
       qBtn(dock.el, '[data-mode="auto"]').disabled,
       qEl(dock.el, ".morph-mode-track").classList.contains("is-no-pose"),
-      qBtn(dock.el, '[data-overlay-style="skeleton"]').disabled,
-      qBtn(dock.el, '[data-overlay-style="outline"]').disabled
-    ]).toEqual([true, true, true, true, true]);
+      dock.el.querySelector('[data-overlay-style="skeleton"]') === null,
+      dock.el.querySelector('[data-overlay-style="outline"]') === null,
+      !qBtn(dock.el, '[data-overlay-style="ghost"]').hidden,
+      !qBtn(dock.el, '[data-overlay-style="photo"]').hidden
+    ]).toEqual([true, true, true, true, true, true, true]);
 
     const shot = buildCapturedShotRecord({
       activeRef: silPose,
@@ -279,7 +283,7 @@ describe("trackingMode [0.13] — calibration UI, camera, gallery & static contr
     expect(getGallerySubhint(galView, "off")).toBe("Съёмка по силуэту — сравни с эталоном");
 
     const modeCss = fs.readFileSync(path.resolve("styles/calibrationMode.css"), "utf8");
-    const needCss = ["flex: 0 0 auto", "height: 88px", "padding-top: 12px", "bottom: 36px"];
+    const needCss = ["flex: 0 0 auto", "height: 38px", "--coat-rim-1", "bottom: 42px"];
     const banCss = ["#34d399", "top: 10px", "calibCutoutShimmer", "is-cutout-loading"];
     expect(needCss.every((s) => modeCss.includes(s))).toBe(true);
     expect(banCss.every((s) => !modeCss.toLowerCase().includes(s.toLowerCase()))).toBe(true);

@@ -290,15 +290,15 @@ describe("Basket 1 (@camera-calib): Camera & Calibration", () => {
     expect(speakHint).toHaveBeenCalledWith("Следующая поза", "playlist_next_pose");
     store.setPoseQueueIndex(0);
     flow.schedulePlaylistPostShot(true);
-    adv(379);
-    const c379 = nSp();
+    adv(579);
+    const c579 = nSp();
     adv(1);
-    const c380 = nSp();
+    const c580 = nSp();
     store.setPoseQueueIndex(1);
     camActive = false;
     flow.handleSingleShotFinished();
-    adv(400);
-    expect([c379, c380, nSp()]).toEqual([1, 2, 2]);
+    adv(600);
+    expect([c579, c580, nSp()]).toEqual([1, 2, 2]);
     flow.cleanup();
     const thudSpy = spy(audioFxV13, "playErrorThud");
     const listEmpty = vi.fn().mockResolvedValue([]);
@@ -365,7 +365,10 @@ describe("Basket 1 (@camera-calib): Camera & Calibration", () => {
     draft.landmarks = hidden;
     screen.render(store.getState());
     q(root, "#calib-btn-confirm").click();
-    expect([q(root, "#calib-btn-qr").disabled, thudSpy.mock.calls[0]?.[0]]).toEqual([true, true]);
+    expect([
+      q(root, "#calib-btn-qr").getAttribute("aria-disabled"),
+      thudSpy.mock.calls[0]?.[0]
+    ]).toEqual(["true", true]);
     q(root, "#calib-mode-face").click();
     await Promise.resolve().then(noop);
     screen.render(store.getState());
