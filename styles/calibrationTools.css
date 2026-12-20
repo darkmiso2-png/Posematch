@@ -130,6 +130,9 @@
   gap: 4px;
   flex-shrink: 0;
 }
+.calib-layer-dock.is-disabled {
+  opacity: 0.48;
+}
 .calib-layer-thumb {
   position: absolute;
   top: var(--p-seg);
@@ -138,8 +141,15 @@
   z-index: 1;
   width: calc((100% - (var(--p-seg) * 2) - 8px) / 3);
   border-radius: var(--r-seg-in);
-  background: var(--pearl);
-  box-shadow: var(--pearl-shadow);
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--coat-c1) 24%, rgba(255, 255, 255, 0.08)) 0%,
+    color-mix(in srgb, var(--coat-c2) 18%, rgba(255, 255, 255, 0.05)) 100%
+  );
+  border: 1px solid var(--coat-rim-1);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 2px 10px rgba(0, 0, 0, 0.25);
   transform: translate3d(calc(var(--layer-idx, 1) * (100% + 4px)), 0, 0);
   transition: transform 300ms var(--spring-snappy);
   pointer-events: none;
@@ -158,8 +168,17 @@
   transition: color 0.2s ease;
 }
 .calib-layer-btn.is-active {
-  color: var(--pearl-ink);
+  color: #ffffff;
   font-weight: 600;
+}
+.calib-layer-btn:disabled {
+  color: var(--calib-tool-disabled);
+  cursor: not-allowed;
+}
+.calib-layer-btn:focus-visible,
+.calib-tool-btn:focus-visible {
+  outline: 2px solid var(--coat-c1);
+  outline-offset: 2px;
 }
 
 .calib-dock {
@@ -215,6 +234,10 @@
 .calib-name-input:focus {
   outline: none;
   border-color: var(--coat-rim-1);
+}
+.calib-name-input:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
 }
 .calib-save-btn {
   width: auto;

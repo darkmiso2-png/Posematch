@@ -1,5 +1,6 @@
 import { CALIBRATION_FRAMING_SELECTOR_OPTIONS } from "../../core/calibrationLoupeLogic.js";
 import { createUiIcon } from "../uiIcons.js";
+import { createCalibrationMentorView } from "./calibrationMentorView.js";
 import { createCalibrationModeDom } from "./calibrationModeDom.js";
 import {
   CALIBRATION_LAYER_MODES,
@@ -19,12 +20,13 @@ export { CALIBRATION_LAYER_MODES };
  * @property {HTMLElement} titleEl
  * @property {HTMLElement} subtitleEl
  * @property {HTMLElement} stageEl
+ * @property {HTMLElement} hudTopEl
  * @property {HTMLElement} canvasSlotEl
  * @property {HTMLCanvasElement} canvas
  * @property {HTMLElement} framingBarEl
  * @property {HTMLElement} framingThumbEl
  * @property {Record<import("../../core/calibrationLoupeLogic.js").CalibrationFramingSelection, HTMLButtonElement>} framingButtons
- * @property {HTMLElement} framingHintEl
+ * @property {HTMLButtonElement} framingHintEl
  * @property {HTMLElement} framingHintTextEl
  * @property {HTMLElement} loupeEl
  * @property {HTMLCanvasElement} loupeCanvas
@@ -42,6 +44,7 @@ export { CALIBRATION_LAYER_MODES };
  * @property {HTMLInputElement} nameInput
  * @property {HTMLButtonElement} confirmBtn
  * @property {import("./calibrationModeDom.js").CalibrationModeDomRefs} modeUi
+ * @property {import("./calibrationMentorView.js").CalibrationMentorViewRefs} mentorUi
  */
 
 /**
@@ -159,26 +162,20 @@ export function mountCalibrationScreenDom(root) {
   const { layerDockEl, layerButtons } = createCalibrationLayerDock();
   const { dockEl, undoBtn, swapLrBtn, mirrorBtn, resetBtn } = createCalibrationToolbarDock();
   const modeUi = createCalibrationModeDom(layerDockEl, dockEl);
+  const mentorUi = createCalibrationMentorView();
 
-  const framingHintEl = document.createElement("p");
-  framingHintEl.id = "calib-info-label";
-  framingHintEl.className = "calib-framing-hint";
-  framingHintEl.setAttribute("aria-live", "polite");
-  const framingHintTextEl = document.createElement("span");
-  framingHintTextEl.id = "calib-framing-hint-text";
-  framingHintTextEl.className = "calib-framing-hint-text";
-  framingHintTextEl.textContent = "Потяни точку или нажми дважды, чтобы скрыть";
-  framingHintEl.append(modeUi.hintPozyEl, framingHintTextEl);
+  const hudTopEl = document.createElement("div");
+  hudTopEl.className = "calib-hud-top";
+  hudTopEl.append(framingBarEl, modeUi.pitchBtn);
 
   stageEl.append(
-    framingBarEl,
-    modeUi.pitchBtn,
-    modeUi.statusChipEl,
-    modeUi.unclumpPillEl,
+    hudTopEl,
     canvasSlotEl,
+    modeUi.unclumpPillEl,
     modeUi.sparseCardEl,
     modeUi.faceErrorCardEl,
-    framingHintEl,
+    mentorUi.noHumanCardEl,
+    mentorUi.pozyStripEl,
     loupeEl
   );
 
@@ -212,6 +209,7 @@ export function mountCalibrationScreenDom(root) {
     titleEl,
     subtitleEl,
     stageEl,
+    hudTopEl,
     canvasSlotEl,
     canvas,
     framingBarEl,
@@ -220,8 +218,8 @@ export function mountCalibrationScreenDom(root) {
       /** @type {Record<import("../../core/calibrationLoupeLogic.js").CalibrationFramingSelection, HTMLButtonElement>} */ (
         framingButtonsMap
       ),
-    framingHintEl,
-    framingHintTextEl,
+    framingHintEl: mentorUi.pozyStripEl,
+    framingHintTextEl: mentorUi.pozyTextEl,
     loupeEl,
     loupeCanvas,
     hiddenBoxEl,
@@ -237,6 +235,7 @@ export function mountCalibrationScreenDom(root) {
     resetBtn,
     nameInput,
     confirmBtn,
-    modeUi
+    modeUi,
+    mentorUi
   };
 }

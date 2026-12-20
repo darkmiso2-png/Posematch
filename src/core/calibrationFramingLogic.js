@@ -8,11 +8,11 @@ const DEFAULT_PORTRAIT_ZOOM_ORIGIN = Object.freeze({ xPct: 50, yPct: 24 });
 const HEADER_FRAMING_SUBTITLES = {
   full: "Полный рост",
   waist: "По пояс",
-  closeup: "Портрет"
+  closeup: "Крупно"
 };
 
 /**
- * Форматирует чистый подзаголовок шапки калибровки без префикса «Калибровка · ».
+ * Форматирует чистый подзаголовок шапки калибровки без лишних префиксов.
  * @param {import("./calibrationLoupeLogic.js").CalibrationFramingSelection} selection
  * @param {import("./types.js").PoseFraming} resolvedFraming
  * @returns {string}

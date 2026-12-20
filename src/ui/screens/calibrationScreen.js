@@ -5,8 +5,9 @@ import {
   pushCalibrationHistory,
   resolveCalibrationFraming
 } from "../../core/calibrationLoupeLogic.js";
+import { FRAMING_LABELS } from "../../core/constants.js";
 import { clamp } from "../../core/poseMath.js";
-import { DEFAULT_SILHOUETTE_OPACITY } from "../../core/trackingModeLogic.js";
+import { DEFAULT_SILHOUETTE_OPACITY, isDraftNoHumanBlocked } from "../../core/trackingModeLogic.js";
 import {
   sanitizeFaceGuideStyle,
   sanitizeTargetPitchDeg
@@ -32,6 +33,7 @@ import {
 /**
  * @typedef {Object} CalibrationScreenCallbacks
  * @property {(poseId: string) => void} [onOpenShareQr]
+ * @property {() => void} [onOpenUploadPhoto]
  * @property {(poseId: string, photoSrc: string) => Promise<string | null>} [getCutoutUrl]
  * @property {(img: HTMLImageElement | HTMLCanvasElement) => Promise<{ found: boolean, faceData: import("../../core/faceTypes.js").FaceReferencePose | null, error?: string }>} [detectFaceOnImage]
  * @property {() => Promise<void> | void} [disposeFaceImageLandmarker]
@@ -52,12 +54,13 @@ export function createCalibrationScreen(root, callbacks = {}) {
 
   /** @type {import("../../core/types.js").PoseReference | null} */
   let activeDraftObj = null;
-  /** @type {import("./calibrationDraftSession.js").InitialCalibrationSessionState & { isMirrored: boolean, isSwappedLr: boolean, showSwapHint: boolean }} */
+  /** @type {import("./calibrationDraftSession.js").InitialCalibrationSessionState & { isMirrored: boolean, isSwappedLr: boolean, showSwapHint: boolean, initialFraming: import("../../core/calibrationLoupeLogic.js").CalibrationFramingSelection }} */
   const s = {
     isMirrored: false,
     isSwappedLr: false,
     showSwapHint: false,
     currentFraming: "full",
+    initialFraming: "full",
     currentLayerMode: "skeleton",
     trackingMode: "skeleton",
     silOpacity: DEFAULT_SILHOUETTE_OPACITY,
@@ -78,7 +81,8 @@ export function createCalibrationScreen(root, callbacks = {}) {
   });
 
   const syncUndoButton = () => {
-    dom.undoBtn.disabled = s.historyStack.length === 0;
+    const blocked = isDraftNoHumanBlocked(getState().draftCalibration);
+    dom.undoBtn.disabled = blocked || s.historyStack.length === 0;
   };
   const dismissUnclump = () => {
     s.unclumpPillVisible = false;
@@ -97,14 +101,17 @@ export function createCalibrationScreen(root, callbacks = {}) {
   const loaders = createCalibrationLoaders({
     canvas: dom.canvas,
     callbacks,
-    getTrackingMode: () => s.trackingMode,
-    getLayerMode: () => s.currentLayerMode,
+    getTrackingMode: () =>
+      isDraftNoHumanBlocked(getState().draftCalibration) ? "skeleton" : s.trackingMode,
+    getLayerMode: () =>
+      isDraftNoHumanBlocked(getState().draftCalibration) ? "skeleton" : s.currentLayerMode,
     onFaceDetected: (detected, status) => {
       if (status === "ready" && detected) {
         if (!s.initialFaceData) s.initialFaceData = { ...detected };
         syncDraftFaceForMirror();
       } else if ((status === "missing" || status === "error") && !s.initialFaceData) {
         s.faceData = null;
+        dom.mentorUi.clearExplanation();
       }
     },
     draw: () => draw()
@@ -123,7 +130,13 @@ export function createCalibrationScreen(root, callbacks = {}) {
   const pushHistory = (draft) => {
     s.historyStack = pushCalibrationHistory(
       s.historyStack,
-      createCalibrationSnapshot(draft.landmarks, s.isMirrored, s.isSwappedLr, s.targetPitchDeg)
+      createCalibrationSnapshot(
+        draft.landmarks,
+        s.isMirrored,
+        s.isSwappedLr,
+        s.targetPitchDeg,
+        s.currentFraming
+      )
     );
     syncUndoButton();
   };
@@ -161,6 +174,7 @@ export function createCalibrationScreen(root, callbacks = {}) {
     syncUndoButton();
     renderCalibrationFrame({
       ...s,
+      hasHistory: s.historyStack.length > 0,
       root,
       dom,
       ctx,
@@ -175,15 +189,17 @@ export function createCalibrationScreen(root, callbacks = {}) {
   /** @param {number} idx */
   function toggleJoint(idx) {
     const draft = getState().draftCalibration;
-    if (!draft || idx < 0 || s.trackingMode !== "skeleton") return;
+    if (!draft || idx < 0 || s.trackingMode !== "skeleton" || isDraftNoHumanBlocked(draft)) return;
     const snap = createCalibrationSnapshot(
       draft.landmarks,
       s.isMirrored,
       s.isSwappedLr,
-      s.targetPitchDeg
+      s.targetPitchDeg,
+      s.currentFraming
     );
     if (toggleJointVisibility(draft.landmarks, idx) === null) return;
     dismissUnclump();
+    dom.mentorUi.clearExplanation();
     commitHistorySnapshot(snap);
     clearNotice();
     draw();
@@ -200,6 +216,8 @@ export function createCalibrationScreen(root, callbacks = {}) {
     dismissUnclump,
     getCurrentFraming: () => s.currentFraming,
     setCurrentFraming: (next) => (s.currentFraming = next),
+    getInitialFraming: () => s.initialFraming,
+    setInitialFraming: (next) => (s.initialFraming = next),
     getEffectiveFraming,
     getLayerMode: () => s.currentLayerMode,
     setLayerMode: (next) => (s.currentLayerMode = next),
@@ -244,7 +262,10 @@ export function createCalibrationScreen(root, callbacks = {}) {
     toggleJoint,
     showNotice,
     clearNotice,
-    onOpenShareQr: callbacks.onOpenShareQr
+    explainMentor: (key, opts) => dom.mentorUi.explain(key, opts),
+    clearMentorTip: () => dom.mentorUi.clearExplanation(),
+    onOpenShareQr: callbacks.onOpenShareQr,
+    onOpenUploadPhoto: callbacks.onOpenUploadPhoto
   });
 
   /** @param {import("../../core/types.js").AppState} state */
@@ -256,12 +277,24 @@ export function createCalibrationScreen(root, callbacks = {}) {
       activeDraftObj = draft;
       clearGhostSilhouetteCache();
       loaders.cancelActive();
-      Object.assign(s, initializeCalibrationDraftSession(draft, state.settings), {
+      const session = initializeCalibrationDraftSession(draft, state.settings);
+      const blocked = isDraftNoHumanBlocked(draft);
+      Object.assign(s, session, {
         isMirrored: false,
         isSwappedLr: false,
-        showSwapHint: false
+        showSwapHint: false,
+        initialFraming: session.currentFraming,
+        ...(blocked
+          ? { historyStack: [], unclumpedJointIndices: [], unclumpPillVisible: false }
+          : {})
       });
       draft.trackingMode = s.trackingMode;
+      if (!blocked && s.trackingMode !== "face") {
+        const effFraming = getEffectiveFraming();
+        draft.framing = effFraming;
+        draft.framingLabel = FRAMING_LABELS[effFraming];
+      }
+      dom.mentorUi.reset();
       dom.nameInput.value = draft.name || "";
       dom.titleEl.textContent = draft.name || "Калибровка";
       dom.stageEl.style.background = draft.bg || "";
@@ -279,6 +312,7 @@ export function createCalibrationScreen(root, callbacks = {}) {
     loaders.cleanup();
     gestures.cleanup();
     hideLoupe();
+    dom.mentorUi.destroy();
     dom.modeUi.destroy();
     clearGhostSilhouetteCache();
   }

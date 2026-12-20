@@ -1,4 +1,4 @@
-/* Screen 2: Calibration Tracking Mode (v1.3 [0.13]/[AI-40]/[2.7] — 3 Tabs, Zero-CLS 88px) */
+/* Screen 2: Calibration Modes & Zero-CLS Floating Pitch (v1.3 Variant B — Opal Layer 2) */
 .calib-mode-track.seg-track.seg-track--2,
 .calib-mode-track.seg-track.seg-track--3,
 .calib-face-style.seg-track.seg-track--2 {
@@ -15,55 +15,51 @@
   height: 28px;
   font-size: 12.5px;
 }
-
-.calib-canvas-slot {
-  transition:
-    transform 250ms var(--spring),
-    padding-top 220ms var(--spring);
+.calib-mode-track .seg-sliding-thumb,
+.calib-face-style .seg-sliding-thumb {
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--coat-c1) 24%, rgba(255, 255, 255, 0.08)) 0%,
+    color-mix(in srgb, var(--coat-c2) 18%, rgba(255, 255, 255, 0.05)) 100%
+  );
+  border: 1px solid var(--coat-rim-1);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 2px 10px rgba(0, 0, 0, 0.25);
 }
-.calib-canvas-slot.is-no-framing-bar {
-  padding-top: 12px;
+.calib-mode-track .seg-item.is-active,
+.calib-mode-track .seg-item.is-active:active,
+.calib-mode-track .seg-item.is-active:focus-visible,
+.calib-face-style .seg-item.is-active,
+.calib-face-style .seg-item.is-active:active,
+.calib-face-style .seg-item.is-active:focus-visible {
+  color: #ffffff;
+  font-weight: 600;
+}
+.calib-mode-track.is-disabled {
+  opacity: 0.48;
+}
+.calib-mode-track.is-disabled .seg-sliding-thumb {
+  opacity: 0.35;
+}
+.calib-mode-track .seg-item:disabled {
+  color: var(--calib-tool-disabled);
+  cursor: not-allowed;
 }
 
+/* Zero-CLS Full-Bleed Photo Stage & Fixed top: 12px HUD */
 .calib-framing-bar {
   transition: opacity 180ms ease;
 }
 .calib-framing-bar.is-hidden-mode {
   opacity: 0;
   pointer-events: none;
+  visibility: hidden;
 }
-
-.calib-status-chip {
-  position: absolute;
-  left: 50%;
-  bottom: 36px;
-  transform: translateX(-50%);
-  z-index: 11;
-  max-width: calc(100% - 24px);
-  height: 32px;
-  padding: 0 11px 0 6px;
-  border-radius: var(--r-full);
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  background: rgba(14, 17, 24, 0.88);
-  border: 1px solid var(--coat-rim-1);
-  box-shadow:
-    0 6px 18px rgba(0, 0, 0, 0.44),
-    0 0 14px var(--coat-glow-soft);
-  color: var(--ink);
-  font-size: 11.5px;
-  font-weight: 500;
-  white-space: nowrap;
-  pointer-events: none;
-}
-.calib-status-chip[hidden] {
-  display: none;
-}
-.calib-status-chip-text {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.calib-framing-btn {
+  height: 24px;
+  padding: 0 7px;
+  font-size: 10.5px;
 }
 
 .pozy-squircle--chip {
@@ -88,9 +84,9 @@
 .calib-face-error-card {
   position: absolute;
   left: 50%;
-  bottom: 36px;
+  bottom: 42px;
   transform: translateX(-50%);
-  z-index: 11;
+  z-index: 13;
   max-width: calc(100% - 20px);
   min-height: 34px;
   padding: 4px 5px 4px 10px;
@@ -138,58 +134,59 @@
   transform: scale(0.96);
 }
 
+/* Floating Clear Glass Pitch Pill locked at top: 12px via .calib-hud-top (0px CLS) */
 .calib-pitch-btn {
-  position: absolute;
-  right: 10px;
-  top: 52px;
-  z-index: 12;
-  height: 30px;
-  padding: 0 10px;
+  position: relative;
+  margin-left: auto;
+  height: 32px;
+  padding: 0 9px;
   border-radius: var(--r-full);
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  background: rgba(14, 17, 24, 0.78);
+  gap: 4px;
+  background: rgba(14, 17, 24, 0.8);
   border: 1px solid rgba(255, 255, 255, 0.16);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.38);
-  color: rgba(248, 250, 252, 0.88);
+  color: rgba(248, 250, 252, 0.9);
   font-size: 11px;
-  font-weight: 500;
+  font-weight: 600;
   white-space: nowrap;
+  flex-shrink: 0;
   cursor: pointer;
   transition:
-    top 220ms var(--spring),
     border-color 180ms ease,
     background 180ms ease,
     color 180ms ease,
     transform 160ms var(--spring);
 }
-.calib-stage.is-no-framing-bar .calib-pitch-btn {
-  top: 12px;
-}
 .calib-pitch-btn.is-active {
-  background: color-mix(in srgb, var(--coat-c1) 20%, rgba(14, 17, 24, 0.86));
+  background: color-mix(in srgb, var(--coat-c1) 20%, rgba(14, 17, 24, 0.88));
   border-color: var(--coat-rim-1);
   box-shadow:
     0 4px 14px rgba(0, 0, 0, 0.42),
     0 0 12px var(--coat-glow-soft);
-  color: var(--ink);
-  font-weight: 600;
+  color: var(--coat-c1);
 }
 .calib-pitch-btn:active:not(:disabled) {
   transform: scale(0.96);
 }
 .calib-pitch-btn:disabled {
-  opacity: 0.48;
+  opacity: 0.44;
   color: var(--calib-tool-disabled);
   cursor: not-allowed;
+}
+.calib-pitch-btn:focus-visible,
+.calib-sparse-btn:focus-visible {
+  outline: 2px solid var(--coat-c1);
+  outline-offset: 2px;
 }
 .calib-pitch-btn svg {
   flex-shrink: 0;
 }
 
 .calib-stage.is-silhouette-mode #calib-canvas,
-.calib-stage.is-face-mode #calib-canvas {
+.calib-stage.is-face-mode #calib-canvas,
+.calib-stage.is-no-human-mode #calib-canvas {
   cursor: default;
 }
 
@@ -217,6 +214,9 @@
   align-items: center;
   gap: 10px;
   flex-shrink: 0;
+}
+.calib-sil-opacity-bar.is-disabled {
+  opacity: 0.48;
 }
 .calib-sil-opacity-label {
   font-size: 12px;
@@ -256,21 +256,31 @@
   color: var(--calib-tool-disabled);
   cursor: not-allowed;
 }
-.calib-qr-btn:disabled {
-  opacity: 1;
+.calib-qr-btn.is-soft-disabled {
+  opacity: 0.62;
   color: var(--calib-tool-disabled);
-  cursor: not-allowed;
-}
-.calib-qr-btn:disabled:active {
-  transform: none;
+  border-style: dashed;
 }
 .calib-save-btn:disabled {
   opacity: 0.48;
   cursor: not-allowed;
 }
 
+@media (hover: hover) {
+  .calib-mode-track .seg-item.is-active:hover,
+  .calib-face-style .seg-item.is-active:hover {
+    color: #ffffff;
+  }
+  .calib-pitch-btn:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.14);
+    border-color: rgba(255, 255, 255, 0.26);
+  }
+  .calib-sparse-btn:hover {
+    border-color: var(--coat-c1);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .calib-canvas-slot,
   .calib-framing-bar,
   .calib-sparse-btn,
   .calib-pitch-btn {

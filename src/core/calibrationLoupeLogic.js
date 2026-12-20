@@ -44,7 +44,7 @@ export const CALIBRATION_FRAMING_OPTIONS = [
   },
   {
     key: "closeup",
-    label: "Портрет",
+    label: "Крупно",
     hint: "Голова и плечи, только крупный план"
   }
 ];
@@ -73,6 +73,7 @@ export const CALIBRATION_FRAMING_SELECTOR_OPTIONS = [
  * @property {boolean} isMirrored
  * @property {boolean} [isSwappedLr]
  * @property {number | null} [targetPitchDeg]
+ * @property {CalibrationFramingSelection} [currentFraming]
  */
 
 /**
@@ -132,7 +133,7 @@ export function getExcludedJointsForFraming(framing) {
 }
 
 /**
- * Вычисляет нормализованную Y-границу отсечения для режимов «По пояс» и «Портрет».
+ * Вычисляет нормализованную Y-границу отсечения для режимов «По пояс» и «Крупно».
  * @param {import("./types.js").JointPoint[] | null | undefined} landmarks
  * @param {import("./types.js").PoseFraming} framing
  * @returns {number | null}
@@ -255,19 +256,22 @@ export function computeLoupeSampleViewport(
  * @param {boolean} isMirrored
  * @param {boolean} [isSwappedLr]
  * @param {number | null} [targetPitchDeg]
+ * @param {CalibrationFramingSelection} [currentFraming]
  * @returns {CalibrationHistoryEntry}
  */
 export function createCalibrationSnapshot(
   landmarks,
   isMirrored,
   isSwappedLr = false,
-  targetPitchDeg
+  targetPitchDeg,
+  currentFraming
 ) {
   return {
     landmarks: cloneLandmarks(landmarks),
     isMirrored: Boolean(isMirrored),
     isSwappedLr: Boolean(isSwappedLr),
-    ...(targetPitchDeg !== undefined ? { targetPitchDeg } : {})
+    ...(targetPitchDeg !== undefined ? { targetPitchDeg } : {}),
+    ...(currentFraming !== undefined ? { currentFraming } : {})
   };
 }
 
