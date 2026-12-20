@@ -14,7 +14,7 @@ const COLOR_OUTLINE_WAITING = "rgba(226, 232, 240, 0.72)";
 const COLOR_OUTLINE_NEUTRAL = "rgba(248, 250, 252, 0.88)";
 const COLOR_AMBER = "#F59E0B";
 const COLOR_AMBER_GLOW = "rgba(253, 230, 138, 0.75)";
-const COLOR_LOCKED = "#34D399";
+export const COLOR_LOCKED = "#34D399";
 const COLOR_GHOST_FILL = "#E2E8F0";
 const COLOR_GHOST_STROKE = "#F8FAFC";
 

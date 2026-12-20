@@ -1,0 +1,215 @@
+/**
+ * Ленивый сервис статичной IMAGE-детекции лица (`FaceLandmarker`, `[AI-40]`).
+ * `createFromOptions` выполняется ВНЕ `enqueueSharedWasmOp` (`SPEC.md` #31),
+ * синхронный `detect` и отложенный `close` при занятой очереди — строго ВНУТРИ `enqueueSharedWasmOp`.
+ * Использует AI-44 `#9E9E9E` альфа-препроцессинг и 15% padded fallback с обязательным `0×0` в `finally`.
+ */
+
+import { FaceLandmarker } from "@mediapipe/tasks-vision";
+import { FACE_LANDMARKER_MODEL_URL, IMAGE_PREPROCESS_PAD_RATIO } from "../core/constants.js";
+import { extractFacePoseFromDetection } from "../core/facePoseLogic.js";
+import { remapCroppedLandmarks } from "../core/imageBorderCropLogic.js";
+import { cloneLandmarks, remapPaddedLandmarks } from "../core/poseMath.js";
+import {
+  buildPreprocessedPaddedCanvas,
+  prepareBorderCroppedSource,
+  releaseCanvas
+} from "./imagePreprocessService.js";
+import { enqueueSharedWasmOp, isSharedWasmQueueBusy } from "./mediapipeOpQueue.js";
+import { getVisionFileset as getSharedVisionFileset } from "./mediapipeService.js";
+
+const IMAGE_FACE_CONFIDENCE = 0.4;
+
+/** @param {{ close?: () => void } | null | undefined} inst */
+const safeClose = (inst) => {
+  try {
+    inst?.close?.();
+  } catch {}
+};
+
+/** @param {HTMLImageElement | HTMLCanvasElement | null | undefined} img */
+function hasImageDimensions(img) {
+  if (!img) return false;
+  const htmlImg = /** @type {HTMLImageElement} */ (img);
+  return (
+    (htmlImg.naturalWidth || img.width || 0) >= 4 && (htmlImg.naturalHeight || img.height || 0) >= 4
+  );
+}
+
+/**
+ * @param {import("@mediapipe/tasks-vision").FaceLandmarkerResult | null | undefined} raw
+ * @param {import("../core/poseMath.js").PaddedCanvasLayout | null} padLayout
+ * @param {import("../core/engineTypes.js").BorderCropRect | null} borderCrop
+ */
+function parseImageFaceResult(raw, padLayout, borderCrop) {
+  const rawLms = raw?.faceLandmarks?.[0];
+  if (!Array.isArray(rawLms) || rawLms.length === 0) return null;
+  let lms = cloneLandmarks(rawLms);
+  if (padLayout) lms = remapPaddedLandmarks(lms, IMAGE_PREPROCESS_PAD_RATIO, padLayout);
+  if (borderCrop) lms = remapCroppedLandmarks(lms, borderCrop);
+  const rawMat = raw?.facialTransformationMatrixes?.[0];
+  const matrix = rawMat && typeof rawMat === "object" && "data" in rawMat ? rawMat.data : rawMat;
+  const faceData = extractFacePoseFromDetection({
+    faceLandmarks: lms,
+    transformationMatrix: matrix || null
+  });
+  if (!faceData) return null;
+  const cats = raw?.faceBlendshapes?.[0]?.categories;
+  return {
+    found: true,
+    faceData,
+    blendshapes: Array.isArray(cats) && cats.length > 0 ? cats : null
+  };
+}
+
+/**
+ * Фабрика сервиса `IMAGE` `FaceLandmarker` с поддержкой DI для unit-тестов.
+ * @param {{
+ *   getVisionFileset?: typeof getSharedVisionFileset,
+ *   createFromOptions?: typeof FaceLandmarker.createFromOptions,
+ *   modelAssetPath?: string,
+ *   enqueueOp?: typeof enqueueSharedWasmOp,
+ *   isQueueBusy?: typeof isSharedWasmQueueBusy
+ * }} [options]
+ */
+export function createFaceImageService(options = {}) {
+  const loadVision = options.getVisionFileset || getSharedVisionFileset;
+  const createFromOptions = options.createFromOptions || FaceLandmarker.createFromOptions;
+  const modelAssetPath = options.modelAssetPath || FACE_LANDMARKER_MODEL_URL;
+  const enqueueOp = options.enqueueOp || enqueueSharedWasmOp;
+  const isQueueBusy = options.isQueueBusy || isSharedWasmQueueBusy;
+
+  /** @type {FaceLandmarker | null} */
+  let instance = null;
+  /** @type {Promise<FaceLandmarker | null> | null} */
+  let initPromise = null;
+  let sessionGen = 0;
+
+  /** @param {Awaited<ReturnType<typeof getSharedVisionFileset>>} vision @param {"GPU" | "CPU"} delegate */
+  const buildImageLandmarker = (vision, delegate) =>
+    createFromOptions(vision, {
+      baseOptions: { modelAssetPath, delegate },
+      runningMode: "IMAGE",
+      numFaces: 1,
+      outputFaceBlendshapes: true,
+      outputFacialTransformationMatrixes: true,
+      minFaceDetectionConfidence: IMAGE_FACE_CONFIDENCE,
+      minFacePresenceConfidence: IMAGE_FACE_CONFIDENCE
+    });
+
+  /** @param {FaceLandmarker | null} inst */
+  const closeSafe = (inst) => {
+    if (!inst) return Promise.resolve();
+    if (!isQueueBusy()) {
+      safeClose(inst);
+      return Promise.resolve();
+    }
+    return enqueueOp(() => safeClose(inst));
+  };
+
+  /** @returns {Promise<FaceLandmarker | null>} */
+  function ensureInit() {
+    if (instance) return Promise.resolve(instance);
+    if (initPromise) return initPromise;
+    const gen = sessionGen;
+    initPromise = (async () => {
+      try {
+        const vision = await loadVision();
+        if (gen !== sessionGen) return null;
+        /** @type {FaceLandmarker} */
+        let created;
+        try {
+          created = await buildImageLandmarker(vision, "GPU");
+        } catch {
+          if (gen !== sessionGen) return null;
+          created = await buildImageLandmarker(vision, "CPU");
+        }
+        if (gen !== sessionGen) {
+          void closeSafe(created);
+          return null;
+        }
+        instance = created;
+        return created;
+      } catch (err) {
+        console.warn("Face IMAGE landmarker init error:", err);
+        return null;
+      } finally {
+        if (gen === sessionGen) initPromise = null;
+      }
+    })();
+    return initPromise;
+  }
+
+  /**
+   * Детектирует лицо на статичном фото (`#9E9E9E` альфа + 15% padded fallback).
+   * @param {HTMLImageElement | HTMLCanvasElement} img
+   * @returns {Promise<{ found: boolean, faceData: import("../core/faceTypes.js").FaceReferencePose | null, blendshapes: import("../core/faceTypes.js").FaceBlendshapeCategory[] | null, error?: string }>}
+   */
+  async function detectFaceOnImage(img) {
+    if (!hasImageDimensions(img)) {
+      return { found: false, faceData: null, blendshapes: null, error: "Изображение не готово." };
+    }
+    const gen = sessionGen;
+    const landmarker = await ensureInit();
+    if (!landmarker || gen !== sessionGen) {
+      return {
+        found: false,
+        faceData: null,
+        blendshapes: null,
+        error: "Не удалось загрузить модель лица."
+      };
+    }
+    const prepared = prepareBorderCroppedSource(img);
+    try {
+      const raw1 = await enqueueOp(() =>
+        gen === sessionGen && instance ? instance.detect(prepared.source) : null
+      );
+      const hit1 = parseImageFaceResult(raw1, null, prepared.crop);
+      if (hit1) return hit1;
+      const padded = buildPreprocessedPaddedCanvas(prepared.source, IMAGE_PREPROCESS_PAD_RATIO);
+      if (!padded) return { found: false, faceData: null, blendshapes: null };
+      try {
+        const raw2 = await enqueueOp(() =>
+          gen === sessionGen && instance ? instance.detect(padded.canvas) : null
+        );
+        return (
+          parseImageFaceResult(raw2, padded.layout, prepared.crop) || {
+            found: false,
+            faceData: null,
+            blendshapes: null
+          }
+        );
+      } finally {
+        releaseCanvas(padded.canvas);
+      }
+    } catch (err) {
+      console.warn("Static face detection error:", err);
+      return {
+        found: false,
+        faceData: null,
+        blendshapes: null,
+        error: "Не удалось распознать лицо на фото."
+      };
+    } finally {
+      prepared.cleanup();
+    }
+  }
+
+  /** @returns {Promise<void>} */
+  function disposeFaceImageLandmarker() {
+    sessionGen += 1;
+    const prev = instance;
+    instance = null;
+    initPromise = null;
+    return closeSafe(prev);
+  }
+
+  return { detectFaceOnImage, disposeFaceImageLandmarker };
+}
+
+const defaultFaceImageService = createFaceImageService();
+
+/** @param {HTMLImageElement | HTMLCanvasElement} img */
+export const detectFaceOnImage = (img) => defaultFaceImageService.detectFaceOnImage(img);
+export const disposeFaceImageLandmarker = () =>
+  defaultFaceImageService.disposeFaceImageLandmarker();

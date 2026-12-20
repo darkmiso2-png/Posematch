@@ -1,6 +1,6 @@
 import { CUSTOM_POSE_TITLE_MAX_LENGTH, FRAMING_LABELS } from "../core/constants.js";
 import { findPoseById, resolvePoseFraming } from "../core/poseCatalogLogic.js";
-import { isSilhouetteTrackingMode } from "../core/trackingModeLogic.js";
+import { isSkeletonTrackingMode } from "../core/trackingModeLogic.js";
 import { AudioFX } from "../services/audioFx.js";
 import { Haptics } from "../services/hapticsService.js";
 import { createPoseRefMedia, resolvePosePhotoSrc } from "./poseRefMedia.js";
@@ -105,18 +105,18 @@ export function renderPoseOptionsSheet(panel, poseId, ctx, deps) {
         showRenameForm();
       });
     }
-    const isSilhouette = isSilhouetteTrackingMode(pose);
+    const isQrDisabled = !isSkeletonTrackingMode(pose);
     addRow(
       "qr",
       "Поделиться QR",
-      isSilhouette ? "Только для режима «Скелет»" : "Только скелет — без фото",
-      !isSilhouette && !isCustom ? "is-coating" : "",
+      isQrDisabled ? "Только для режима «Скелет»" : "Только скелет — без фото",
+      !isQrDisabled && !isCustom ? "is-coating" : "",
       () => {
         AudioFX.playTick();
         Haptics.tick();
         deps.onOpenShareQr?.(pose.id);
       },
-      isSilhouette
+      isQrDisabled
     );
     if (isCustom) {
       addRow("trash", "Удалить", "", "is-danger", () => {

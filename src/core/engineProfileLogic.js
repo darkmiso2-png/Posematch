@@ -1,5 +1,6 @@
 import { inferFacingModeFromDevice } from "./cameraHudLogic.js";
 import { VIDEO_MAX_POSES } from "./constants.js";
+import { normalizeTrackingMode } from "./trackingModeLogic.js";
 
 export const ENGINE_PROFILE_SUBTITLE =
   "Контроль прохожих, света и мимики — выше нагрузка на телефон";
@@ -61,6 +62,21 @@ export function getEngineProfileCapabilities(profile) {
  */
 export function getVideoNumPoses(profile) {
   return getEngineProfileCapabilities(profile).videoNumPoses;
+}
+
+/**
+ * Определяет единственную активную основную видеомодель кадра (инвариант `BUG-68`):
+ * в портретном режиме `trackingMode === "face"` запускается ТОЛЬКО `"face"` (даже в `"basic"`),
+ * в `"silhouette"` — `"none"`, в `"skeleton"` — `"pose"`.
+ * @param {unknown} _profile
+ * @param {unknown} trackingMode
+ * @returns {"face" | "pose" | "none"}
+ */
+export function resolveActiveVideoModel(_profile, trackingMode) {
+  const mode = normalizeTrackingMode(trackingMode);
+  if (mode === "silhouette") return "none";
+  if (mode === "face") return "face";
+  return "pose";
 }
 
 /**

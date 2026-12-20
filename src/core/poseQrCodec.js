@@ -15,7 +15,7 @@ import {
   unpackQrLandmarks
 } from "./poseQrBinary.js";
 import { sanitizeUserText } from "./poseSanitizer.js";
-import { isSilhouetteTrackingMode } from "./trackingModeLogic.js";
+import { isSkeletonTrackingMode } from "./trackingModeLogic.js";
 
 export { base64UrlToBytes, bytesToBase64Url };
 
@@ -55,7 +55,7 @@ function resolveFramingForCodec(pose) {
  * @returns {string}
  */
 export function encodePoseToQrPayload(pose, options = {}) {
-  if (isSilhouetteTrackingMode(pose)) {
+  if (!isSkeletonTrackingMode(pose)) {
     throw new Error("QR-код доступен только для поз в режиме «Скелет».");
   }
   if (!pose || !Array.isArray(pose.landmarks) || pose.landmarks.length !== TOTAL_LANDMARKS) {
