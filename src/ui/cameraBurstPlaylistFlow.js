@@ -14,6 +14,7 @@ import {
   playPlaylistCompleteChord
 } from "../services/audioFxV13.js";
 import { speakRussianHint } from "../services/audioVoiceService.js";
+import { sampleVideoBurstSharpness } from "../services/burstSharpnessService.js";
 import { annotateBurstGroup, getState, setPoseQueueIndex } from "../state/store.js";
 
 /**
@@ -200,5 +201,43 @@ export function createCameraBurstPlaylistFlow(deps) {
     deactivate,
     cleanup: deactivate,
     getPlaylistPhase: () => playlistPhase
+  };
+}
+
+/**
+ * Выполняет один кадр серии `burst`: синхронно замеряет резкость (`96×96`),
+ * читает кэш blendshapes, вызывает `takeShot` и возвращает `BurstCapturedFrameInfo` или `boolean`.
+ * @param {{
+ *   video: HTMLVideoElement,
+ *   getUserLandmarks: () => import("../core/types.js").JointPoint[] | null,
+ *   getLastFaceBlendshapes: (now?: number) => { blendshapes: import("../core/faceTypes.js").FaceBlendshapeCategory[] | null, timestampMs: number } | null,
+ *   takeShot: ReturnType<import("./cameraShotCapture.js").createCameraShotCapture>["takeShot"],
+ *   buildFlashContext: (skipFlash: boolean) => import("./cameraShotCapture.js").ShotFlashContext
+ * }} deps
+ * @returns {import("./cameraBurstRunner.js").CameraBurstRunnerDeps["capture"]}
+ */
+export function createBurstFrameCapture(deps) {
+  return async (s, m, g, skip, burstMeta) => {
+    const sharpness = sampleVideoBurstSharpness(deps.video, deps.getUserLandmarks());
+    const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+    const blendshapes = deps.getLastFaceBlendshapes(now)?.blendshapes ?? null;
+    let capturedShotId = "";
+    const saved = await deps.takeShot(s, m, g, deps.buildFlashContext(skip), {
+      burstMeta: burstMeta ?? null,
+      onShotRecord: (shot) => {
+        capturedShotId = shot.id;
+      }
+    });
+    if (!burstMeta) return saved;
+    return {
+      saved,
+      shotId: capturedShotId || undefined,
+      burstGroupId: burstMeta.burstGroupId,
+      burstIndex: burstMeta.burstIndex,
+      poseScore: s,
+      hasPoseScore: Boolean(getState().activeReference),
+      sharpness,
+      blendshapes
+    };
   };
 }

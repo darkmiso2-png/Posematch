@@ -40,8 +40,8 @@ import { DEFAULT_BLINK_BLUR_OPTIONS, extractBlinkMetrics } from "./blinkBlurGate
 
 export const BURST_BLINK_PENALTY = 35;
 export const BURST_BLUR_PENALTY = 30;
-export const BURST_NEUTRAL_BASE_SCORE = 50;
-export const BURST_SCORE_WEIGHTS = Object.freeze({ pose: 0.4, sharpness: 0.35, eyes: 0.25 });
+const BURST_NEUTRAL_BASE_SCORE = 50;
+const BURST_SCORE_WEIGHTS = Object.freeze({ pose: 0.4, sharpness: 0.35, eyes: 0.25 });
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 
@@ -51,7 +51,7 @@ const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
  * @param {number} blurThreshold
  * @returns {number}
  */
-export function normalizeBurstSharpnessScore(variance, blurThreshold) {
+function normalizeBurstSharpnessScore(variance, blurThreshold) {
   if (!Number.isFinite(variance) || variance <= 0) return 0;
   const pivot = Math.max(10, blurThreshold * 1.5);
   return clamp((variance / (variance + pivot)) * 100, 0, 100);

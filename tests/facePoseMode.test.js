@@ -16,7 +16,7 @@ import { createDefaultSkeleton } from "../src/core/poseMath.js";
 import { encodePoseToQrPayload } from "../src/core/poseQrCodec.js";
 import { PRESET_DEFINITIONS } from "../src/core/presetData.js";
 import { PORTRAIT_HINT_DICTIONARY } from "../src/core/voiceHintsCatalog.js";
-import { createFaceImageService } from "../src/services/faceImageService.js";
+import { createFaceImageService, detectFaceOnImage } from "../src/services/faceImageService.js";
 import { createFaceLandmarkerService } from "../src/services/faceLandmarkerService.js";
 import { enqueueSharedWasmOp, isSharedWasmQueueBusy } from "../src/services/mediapipeOpQueue.js";
 import * as mediapipeService from "../src/services/mediapipeService.js";
@@ -341,6 +341,7 @@ describe("AI-40 WASM queue, face services, BUG-68 exclusivity, QR & Renderer", (
     expect(canvases.length).toBeGreaterThanOrEqual(2);
     await imgSvc.disposeFaceImageLandmarker();
     expect(closeMock).toHaveBeenCalledTimes(1);
+    expect(typeof detectFaceOnImage).toBe("function");
   });
 
   it("enforces BUG-68 basic 1-network exclusivity, QR face rejection, guide renderer & guardrails", () => {

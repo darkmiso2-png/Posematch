@@ -9,20 +9,18 @@ import { clearActivePose, getState, navigateTo } from "../../state/store.js";
 import { createCameraOverlayGestures } from "../cameraOverlayGestures.js";
 import { createCameraPhotoOverlay } from "../cameraPhotoOverlay.js";
 import { createScreenNotice } from "../screenNotice.js";
-import { createCameraCaptureFx } from "./cameraCaptureFx.js";
 import { mountCameraDeniedOverlay } from "./cameraDeniedOverlay.js";
 import { createCameraDock } from "./cameraDock.js";
 import { mountCameraFreeShotView } from "./cameraFreeShotView.js";
-import { createCameraGuidesOverlay } from "./cameraGuidesOverlay.js";
 import { mountCameraNoPoseCard } from "./cameraNoPoseCard.js";
 import {
   applyCameraScreenHud,
   bindCameraScreenControls,
   renderCameraScreenState
 } from "./cameraScreenBindings.js";
-import { createCameraSeriesBar } from "./cameraSeriesBar.js";
 import { createCameraTopControls } from "./cameraTopControls.js";
 import { mountCameraHeader, mountCameraViewport, mountShutterRow } from "./cameraViewHelpers.js";
+import { createCameraWaveBSlot } from "./cameraWaveBSlot.js";
 
 const SHUTTER_RING_RADIUS = 33;
 
@@ -55,8 +53,8 @@ export function createCameraScreen(root, actions) {
   let resetFocusMode = () => {};
   /** @type {ReturnType<typeof createCameraOverlayGestures> | null} */
   let gestures = null;
-  /** @type {ReturnType<typeof createCameraSeriesBar> | null} */
-  let seriesBar = null;
+  /** @type {ReturnType<typeof createCameraWaveBSlot> | null} */
+  let waveB = null;
   const clearCanvasNow = () => {
     const c = viewport.overlayCanvas;
     const ctx = c.getContext?.("2d");
@@ -70,7 +68,7 @@ export function createCameraScreen(root, actions) {
       }
       root.classList.toggle("has-morph-open", open);
       gestures?.syncHint();
-      seriesBar?.syncSwipeable();
+      waveB?.seriesBar.syncSwipeable();
       actions.onDockOpenChange?.(open);
     },
     onAdjustTabChange: () => gestures?.syncHint(),
@@ -115,28 +113,22 @@ export function createCameraScreen(root, actions) {
       syncNoPoseUi(getState());
     }
   });
-  const guides = createCameraGuidesOverlay({
-    viewportBox: viewport.viewportBox,
-    video: viewport.video
-  });
-  viewport.viewportBox.append(header.header, noPoseCard.stage, denied.overlay, bottom.bottom);
-  seriesBar = createCameraSeriesBar({
+  /** @type {ReturnType<typeof createCameraTopControls> | null} */
+  let topControlsRef = null;
+  waveB = createCameraWaveBSlot({
     screenRoot: root,
-    viewportBox: viewport.viewportBox,
-    bottomEl: bottom.bottom,
-    dockEl: dock.el,
+    viewport,
+    bottom,
+    dock,
+    headerEl: header.header,
+    noPoseStageEl: noPoseCard.stage,
+    deniedOverlayEl: denied.overlay,
     isDockOpen: () => dock.isOpen(),
-    onInteraction: () => resetFocusMode(),
-    onStepPose: (idx, dir) => actions.onSeriesPoseStep?.(idx, dir)
+    getActiveFacingMode: () => topControlsRef?.getActiveFacingMode?.() || "",
+    clearNotice,
+    onSeriesPoseStep: (idx, dir) => actions.onSeriesPoseStep?.(idx, dir)
   });
-  const captureFx = createCameraCaptureFx({
-    screenRoot: root,
-    viewportBox: viewport.viewportBox,
-    btnShutter: bottom.btnShutter,
-    ringProgress: bottom.ringProgress,
-    btnGallery: bottom.btnGallery,
-    isDockOpen: () => dock.isOpen()
-  });
+  const { guides, seriesBar, captureFx } = waveB;
   resetFocusMode = () => captureFx.setFocusMode(false);
   gestures = createCameraOverlayGestures({
     viewportBox: viewport.viewportBox,
@@ -176,6 +168,7 @@ export function createCameraScreen(root, actions) {
     viewport,
     onFlashModeChange: (mode) => actions.onFlashModeChange?.(mode)
   });
+  topControlsRef = topControls;
 
   function notifyMissingRuVoice() {
     if (missingRuVoiceNotified) return;
@@ -259,6 +252,7 @@ export function createCameraScreen(root, actions) {
     seriesBar,
     captureFx,
     topControls,
+    waveB,
     syncNoPoseUi,
     getGestures: () => gestures,
     getCameraErrorInfo: () => cameraErrorInfo,
@@ -319,6 +313,13 @@ export function createCameraScreen(root, actions) {
     setScreenFlash(active) {
       guides.setScreenFlash(active);
     },
+    getPitchSnapshot: waveB.getPitchSnapshot,
+    setBurstStatus: waveB.setBurstStatus,
+    setBurstRingState: waveB.setBurstRingState,
+    setBurstThumbCount: waveB.setBurstThumbCount,
+    setPlaylistBanner: waveB.setPlaylistBanner,
+    evaluateSpotAnchorFrame: waveB.evaluateSpotAnchorFrame,
+    toggleSpotAnchor: waveB.toggleSpotAnchor,
     isDockOpen: () => dock.isOpen(),
     isFocusMode: () => captureFx.isFocusMode(),
     hasActivePhotoOverlay: () => photoOverlay.hasActivePhoto(),
@@ -333,9 +334,7 @@ export function createCameraScreen(root, actions) {
       root.classList.remove("has-morph-open");
       photoOverlay.hide();
       gestures?.cleanup();
-      guides.cleanup();
-      seriesBar.cleanup();
-      captureFx.cleanup();
+      waveB.cleanup();
       noPoseCard.cleanup();
       denied.mascot.update({ active: false });
     }

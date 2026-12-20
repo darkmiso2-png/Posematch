@@ -8,7 +8,7 @@ export const MODE_OPTIONS = [
 const THRESH_TICKS = [70, 75, 80, 85, 90, 95];
 
 /** Классы интерактивных контролов Камеры, исключённые из Focus Mode, свайпа и подгонки оверлея. */
-export const CAMERA_CONTROL_CLASSES = Object.freeze(
+const CAMERA_CONTROL_CLASSES = Object.freeze(
   "cam-top cam-bottom morph-dock-wrap cam-queue-pill-wrap cam-denied-overlay cam-nopose-stage cam-nopose-card countdown-overlay cam-spot-anchor cam-anchor-btn cam-series-row cam-burst-pill cam-pozy-pill cam-pitch-perm-wrap".split(
     " "
   )

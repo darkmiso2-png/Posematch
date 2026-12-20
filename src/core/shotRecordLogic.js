@@ -1,6 +1,7 @@
 import { transformShotLandmarksForCapture } from "./cameraMirrorLogic.js";
 import { resolveEffectiveMirrorRef, transformReferenceLandmarks } from "./overlayTransformLogic.js";
 import { cloneLandmarks } from "./poseMath.js";
+import { computeShotBreakdown } from "./shotBreakdownLogic.js";
 import { resolvePoseTrackingMode } from "./trackingModeLogic.js";
 
 /**
@@ -8,18 +9,20 @@ import { resolvePoseTrackingMode } from "./trackingModeLogic.js";
  * @property {import("./types.js").PoseReference | null} activeRef
  * @property {boolean} mirrorRefSetting
  * @property {boolean | undefined} overlayFlipX
- * @property {import("./types.js").JointPoint[] | null} userLandmarks
+ * @property {import("./types.js").JointPoint[] | null} userLandmarks - Сырые (pre-flip) точки скелета пользователя
  * @property {boolean} mirrorCamera
  * @property {number} score
  * @property {{ imageBlob: Blob | null, imageUrl: string, imageDataUrl?: string }} frame
+ * @property {import("./runtimeTypes.js").BurstMetaInput | null} [burstMeta]
+ * @property {import("./runtimeTypes.js").ShotBreakdownContext | null} [breakdownContext]
  * @property {number} [now]
  * @property {string} [randomSuffix]
  */
 
 /**
  * Собирает объект CapturedShot из захваченного кадра и снимка состояния позы.
- * Поддерживает свободную съёмку без активного эталона (`referenceId: ""`, `score: 0`)
- * и пробрасывает `trackingMode` для режимов `skeleton` / `silhouette`.
+ * Поддерживает свободную съёмку (`referenceId: ""`, `score: 0`), режимы
+ * `skeleton` / `silhouette` / `face`, метаданные серии (`[2.2]`) и разбор потерь (`[2.10]`).
  * @param {ShotRecordInput} input
  * @returns {import("./types.js").CapturedShot}
  */
@@ -32,6 +35,8 @@ export function buildCapturedShotRecord(input) {
     mirrorCamera,
     score,
     frame,
+    burstMeta = null,
+    breakdownContext = null,
     now = Date.now(),
     randomSuffix = Math.random().toString(36).slice(2, 6)
   } = input;
@@ -41,12 +46,32 @@ export function buildCapturedShotRecord(input) {
   );
   const trackingMode = activeRef ? resolvePoseTrackingMode(activeRef) : undefined;
   const isSilhouette = trackingMode === "silhouette";
-  const refLms = activeRef
-    ? cloneLandmarks(transformReferenceLandmarks(activeRef.landmarks, mirrorRef))
-    : null;
-  const capturedUserLms = isSilhouette
-    ? null
-    : transformShotLandmarksForCapture(userLandmarks, mirrorCamera);
+  const isFace = trackingMode === "face";
+  const refLms =
+    activeRef && !isFace
+      ? cloneLandmarks(transformReferenceLandmarks(activeRef.landmarks, mirrorRef))
+      : null;
+  const capturedUserLms =
+    isSilhouette || isFace ? null : transformShotLandmarksForCapture(userLandmarks, mirrorCamera);
+  const finalScore = activeRef && !isSilhouette ? score : 0;
+  const breakdown =
+    activeRef && !isSilhouette
+      ? computeShotBreakdown({
+          score: finalScore,
+          trackingMode,
+          framing: activeRef.framing,
+          userLandmarks: isFace ? null : userLandmarks,
+          refLandmarks: refLms,
+          videoAspect: breakdownContext?.videoAspect ?? 0.75,
+          refAspect: activeRef.aspect || 0.75,
+          cameraMirrored: mirrorCamera,
+          evaluation: breakdownContext?.evaluation ?? null,
+          analysis3d: breakdownContext?.analysis3d ?? null,
+          cameraPitchDiffDeg: breakdownContext?.cameraPitchDiffDeg ?? null,
+          faceBreakdownFactors: breakdownContext?.faceBreakdownFactors ?? null,
+          faceMetrics: breakdownContext?.faceMetrics ?? null
+        })
+      : null;
 
   return {
     id: `shot-${now}-${randomSuffix}`,
@@ -58,10 +83,18 @@ export function buildCapturedShotRecord(input) {
     imageBlob: frame.imageBlob,
     imageUrl: frame.imageUrl,
     ...(frame.imageDataUrl ? { imageDataUrl: frame.imageDataUrl } : {}),
-    score: activeRef && !isSilhouette ? score : 0,
+    score: finalScore,
     userLandmarks: capturedUserLms,
     refLandmarks: refLms,
     ...(trackingMode ? { trackingMode } : {}),
+    ...(burstMeta
+      ? {
+          burstGroupId: burstMeta.burstGroupId,
+          burstIndex: burstMeta.burstIndex,
+          burstCount: burstMeta.burstCount
+        }
+      : {}),
+    ...(breakdown ? { breakdown } : {}),
     createdAt: now
   };
 }

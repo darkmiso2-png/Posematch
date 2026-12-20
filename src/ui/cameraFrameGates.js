@@ -132,7 +132,7 @@ export function createCameraFrameGates(options = {}) {
     const faceBlocked = gate.blocked || isBlockedByState;
     const rFace = /** @type {import("../core/engineTypes.js").PoseReferenceWithFace} */ (p.ref);
     /** @type {import("../core/engineTypes.js").FaceBlendshapesInput | null | undefined} */
-    let faceBlendshapes = null;
+    let faceBlendshapes;
     let faceResult = INVALID_FACE_RESULT;
     /** @type {import("../core/gazeLockAnalyzer.js").GazeLockResult} */
     let gazeResult = INVALID_GAZE_RESULT;
@@ -183,6 +183,7 @@ export function createCameraFrameGates(options = {}) {
         gazeResult = gazeAnalyzer.getLastResult(p.now);
       }
     } else if (!readyForFace) {
+      faceBlendshapes = null;
       faceAnalyzer.resetHysteresis();
       gazeAnalyzer.resetHysteresis();
     } else if (shouldInfer) {

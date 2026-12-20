@@ -36,7 +36,7 @@ const mix = (/** @type {number} */ a, /** @type {number} */ b, /** @type {number
   a + (b - a) * t;
 
 /** @type {Readonly<FaceEval>} */
-export const EMPTY_FACE_EVALUATION = Object.freeze({
+const EMPTY_FACE_EVALUATION = Object.freeze({
   detected: false,
   score: 0,
   hint: PORTRAIT_HINT_DICTIONARY.face_come_closer,

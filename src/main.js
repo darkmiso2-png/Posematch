@@ -2,6 +2,7 @@ import { AudioFX } from "./services/audioFx.js";
 import { installAudioUnlockListener } from "./services/audioVoiceService.js";
 import { clearCutoutMemoryCache } from "./services/cutoutCacheService.js";
 import { installGlobalErrorCapture, recordDiagnosticError } from "./services/diagnosticsService.js";
+import { disposeFaceImageLandmarker } from "./services/faceImageService.js";
 import { Haptics } from "./services/hapticsService.js";
 import { initPoseLandmarker } from "./services/mediapipeService.js";
 import { registerPwaServiceWorker } from "./services/pwaService.js";
@@ -103,7 +104,9 @@ const cameraView = createCameraScreen(screens.camera, {
 });
 
 camController = createCameraController(cameraView, {
-  onShotSaved: (info) => toast?.showCaptureToast(info),
+  onShotSaved: (info) => {
+    if (info.mode !== "burst") toast?.showCaptureToast(info);
+  },
   onCancelToasts: () => toast?.dismiss(),
   onToast: (text, opts) => toast?.show(text, opts),
   mistLoader
@@ -174,6 +177,7 @@ const routeToScreen = createScreenRouter(screens, {
     },
     calibration: () => {
       calibView.cleanup?.();
+      void disposeFaceImageLandmarker();
       mistLoader?.hideImmediate();
     },
     gallery: () => galleryView.cleanup()
@@ -250,6 +254,7 @@ window.addEventListener("pagehide", (event) => {
   camController?.deactivate();
   if (!event.persisted) {
     importFlow?.cleanup();
+    void disposeFaceImageLandmarker();
     clearShots();
     clearCutoutMemoryCache();
     clearGhostSilhouetteCache();
@@ -260,6 +265,7 @@ window.addEventListener("beforeunload", () => {
   mistLoader?.hideImmediate();
   camController?.deactivate();
   importFlow?.cleanup();
+  void disposeFaceImageLandmarker();
   clearShots();
   clearCutoutMemoryCache();
   clearGhostSilhouetteCache();

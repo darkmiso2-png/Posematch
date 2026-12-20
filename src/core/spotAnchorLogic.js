@@ -25,17 +25,17 @@ import { PLAYLIST_HINT_DICTIONARY } from "./voiceHintsCatalog.js";
  * }} SpotAnchorDriftState
  */
 
-export const SPOT_ANCHOR_MIN_X = 0.08;
-export const SPOT_ANCHOR_MAX_X = 0.92;
-export const SPOT_ANCHOR_MIN_Y = 0.22;
-export const SPOT_ANCHOR_MAX_Y = 0.84;
-export const SPOT_DRIFT_ENTER_RADIUS = 0.14;
-export const SPOT_DRIFT_EXIT_RADIUS = 0.1;
-export const SPOT_DRIFT_ENTER_FRAMES = 3;
-export const SPOT_DRIFT_EXIT_FRAMES = 2;
+const SPOT_ANCHOR_MIN_X = 0.08;
+const SPOT_ANCHOR_MAX_X = 0.92;
+const SPOT_ANCHOR_MIN_Y = 0.22;
+const SPOT_ANCHOR_MAX_Y = 0.84;
+const SPOT_DRIFT_ENTER_RADIUS = 0.14;
+const SPOT_DRIFT_EXIT_RADIUS = 0.1;
+const SPOT_DRIFT_ENTER_FRAMES = 3;
+const SPOT_DRIFT_EXIT_FRAMES = 2;
 export const SPOT_TAG_DEFAULT = "Стой здесь";
 export const SPOT_TAG_DRAGGING = "Перетяни, где стоять";
-export const SPOT_TAG_DRIFTED = "Вернись сюда";
+const SPOT_TAG_DRIFTED = "Вернись сюда";
 
 /** @type {Readonly<SpotAnchorPos>} */
 export const DEFAULT_SPOT_ANCHOR_POS = Object.freeze({ x: 0.5, y: 0.72 });

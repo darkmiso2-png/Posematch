@@ -102,13 +102,9 @@ describe("frameLightAnalyzer (2.1 + AI-08 DOM-free core)", () => {
     expect(PRECACHE_URLS).toContain("./src/services/frameLightSamplerService.js");
     expect(DEFAULT_LIGHT_THRESHOLDS.faceClipPixelThreshold).toBe(245);
 
+    const [rgba, userLandmarks] = [makeRgba(145, 80, 165), createDefaultSkeleton()];
     const t0 = performance.now();
-    const res = analyzeFrameLight({
-      rgba: makeRgba(145, 80, 165),
-      width: 64,
-      height: 64,
-      userLandmarks: createDefaultSkeleton()
-    });
+    const res = analyzeFrameLight({ rgba, width: 64, height: 64, userLandmarks });
     expect(performance.now() - t0).toBeLessThan(5);
     expect(res.valid).toBe(true);
   });
