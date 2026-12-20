@@ -90,6 +90,7 @@ export const PRECACHE_CORE_SERVICE_URLS = [
   "./src/main.js",
   "./src/services/audioEngine.js",
   "./src/services/audioFx.js",
+  "./src/services/audioFxBasket2.js",
   "./src/services/audioFxV13.js",
   "./src/services/audioProfiles.js",
   "./src/services/audioSynthPrimitives.js",

@@ -112,7 +112,6 @@ export function evaluateCameraFrameDecision(p) {
           captureMode: st.settings.captureMode,
           streamReady: p.streamReady,
           isTimerRunning: p.isTimerRunning,
-          isRecordingPose: st.runtime.isRecordingPose,
           prevHoldMs: st.runtime.holdMs,
           prevCooldownMs: st.runtime.shutterCooldownMs
         })

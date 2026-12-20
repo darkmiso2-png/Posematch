@@ -184,8 +184,7 @@ describe("overlayTransformLogic (0.6a)", () => {
           const screen = createCameraScreen(root, {
             onSwitchCamera: vi.fn(),
             onRetryCamera: vi.fn(),
-            onManualShutter: vi.fn(),
-            onCancelRecordPose: vi.fn()
+            onManualShutter: vi.fn()
           });
           screen.render(getState());
 

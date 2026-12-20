@@ -37,6 +37,7 @@
  * @property {import("./faceTypes.js").FaceReferencePose | null} [faceData] - Компактный портретный эталон головы (~220B JSON, [AI-40])
  * @property {import("./faceTypes.js").FaceGuideStyle} [faceGuideStyle] - Стиль портретной направляющей ("oval" | "axes")
  * @property {number | null} [targetPitchDeg] - Целевой наклон камеры в градусах ([-45..45] или null, [2.7])
+ * @property {boolean} [noHumanDetected] - Эфемерный флаг черновика Калибровки при 0 найденных людей (не сохраняется в localStorage)
  * @property {number} createdAt - Unix timestamp (ms)
  */
 
@@ -60,7 +61,7 @@
  * @property {number} [burstCount] - Число сохранённых кадров в серии (2..3)
  * @property {boolean} [isBurstBest] - true строго у победителя серии, false у соседних дублей
  * @property {number} [burstQualityScore] - Пост-скор дубля (0..100)
- * @property {import("./runtimeTypes.js").ShotBreakdown | null} [breakdown] - Снэпшот топ 1–2 причин потерь при score < 96% ([2.10])
+ * @property {import("./runtimeTypes.js").ShotBreakdown | null} [breakdown] - Снэпшот топ 1–3 причин потерь при score < 96% ([2.10])
  * @property {number} createdAt - Unix timestamp (ms)
  */
 
@@ -170,8 +171,6 @@
  * @property {string} mpMessage - Текст статуса нейросети
  * @property {boolean} cameraReady - Активен ли видеопоток
  * @property {string | null} cameraError - Ошибка доступа к камере
- * @property {boolean} isRecordingPose - Идет ли 3-секундный отсчет записи позы
- * @property {number} countdownSec - Остаток секунд (3..1 или 0)
  * @property {number} holdMs - Время удержания позы >= threshold (ms, цель 800)
  * @property {number} shutterCooldownMs - Кулдаун после автоспуска (ms)
  *
@@ -194,6 +193,7 @@
  * @property {boolean} showSkeletonOverlay - Отображение скелета поверх фото в галерее
  * @property {AppSettings} settings - Пользовательские настройки
  * @property {OverlayTransform} overlayTransform - Эфемерная подгонка оверлея (Move / Scale / Flip)
+ * @property {import("./faceTypes.js").FaceGuideStyle | null} [cameraFaceGuideStyle] - Эфемерный стиль портретной направляющей в Камере
  * @property {RuntimeStatus} runtime - Эфемерное состояние камеры и таймеров
  */
 
@@ -247,6 +247,7 @@
  * @property {"skeleton" | "silhouette" | "face"} [recommendedTrackingMode] - Рекомендуемый режим трекинга для будущих этапов (напр. [AI-40])
  * @property {import("./faceTypes.js").FaceReferencePose | null} [faceData] - Канонический эталон лица для портретных пресетов ([AI-40])
  * @property {import("./faceTypes.js").FaceGuideStyle} [faceGuideStyle] - Стиль направляющей портретного пресета
+ * @property {number | null} [targetPitchDeg] - Целевой наклон камеры в градусах ([-45..45] или null)
  * @property {JointPoint[]} landmarks - Массив из 33 точек скелета
  */
 

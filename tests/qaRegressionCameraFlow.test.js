@@ -59,7 +59,7 @@ describe("QA Wave 4 Regression: Camera Flow (BUG-48, BUG-58, BUG-63, BUG-03, BUG
       timer: 0,
       parktronic: true
     });
-    updateRuntime({ cameraReady: true, cameraError: null, isRecordingPose: false, holdMs: 0 });
+    updateRuntime({ cameraReady: true, cameraError: null, holdMs: 0 });
   });
 
   afterEach(() => {
@@ -74,7 +74,6 @@ describe("QA Wave 4 Regression: Camera Flow (BUG-48, BUG-58, BUG-63, BUG-03, BUG
       onSwitchCamera: vi.fn(),
       onRetryCamera: vi.fn(),
       onManualShutter: vi.fn(),
-      onCancelRecordPose: vi.fn(),
       onDockOpenChange: vi.fn(),
       onSeriesPoseStep: vi.fn(),
       ...extra

@@ -60,15 +60,8 @@ export function mountCameraViewport(root) {
   const vigBottom = makeEl("div", "cam-vignette-bottom");
   vigBottom.setAttribute("aria-hidden", "true");
 
-  const countdownEl = makeEl("div", "countdown-overlay", "countdown-overlay");
-  const countdownNum = makeEl("span", "countdown-num", "countdown-num", "3");
-  const countdownSub = makeEl("span", "countdown-sub", "", "Приготовь позу...");
-  const btnCancelRecord = makeEl("button", "btn", "btn-cancel-record", "Отмена");
-  btnCancelRecord.type = "button";
-  countdownEl.append(countdownNum, countdownSub, btnCancelRecord);
-
   const flashEl = makeEl("div", "shutter-flash", "shutter-flash");
-  viewportBox.append(video, overlayCanvas, vigTop, vigBottom, countdownEl, flashEl);
+  viewportBox.append(video, overlayCanvas, vigTop, vigBottom, flashEl);
   root.replaceChildren(noticeEl, viewportBox);
 
   return {
@@ -76,9 +69,6 @@ export function mountCameraViewport(root) {
     viewportBox,
     video,
     overlayCanvas,
-    countdownEl,
-    countdownNum,
-    btnCancelRecord,
     flashEl
   };
 }

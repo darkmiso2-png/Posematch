@@ -70,15 +70,14 @@ export function createCameraFrameDetector(deps) {
    * @param {{
    *   video: HTMLVideoElement,
    *   ref: import("../core/types.js").PoseReference | null,
-   *   isRecordingPose: boolean,
    *   now: number,
    *   videoAspect: number,
    *   engineProfile: import("../core/types.js").EngineProfile
    * }} input
    */
   function detectFrame(input) {
-    const { video: v, ref, isRecordingPose, now, videoAspect, engineProfile } = input;
-    const effectiveMode = isRecordingPose ? "skeleton" : resolvePoseTrackingMode(ref);
+    const { video: v, ref, now, videoAspect, engineProfile } = input;
+    const effectiveMode = resolvePoseTrackingMode(ref);
     const activeModel = resolveActiveVideoModel(engineProfile, effectiveMode);
 
     if (wasFaceMode && activeModel !== "face") {

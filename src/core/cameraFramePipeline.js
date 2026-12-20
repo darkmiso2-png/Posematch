@@ -157,7 +157,7 @@ export function createCameraFramePipeline() {
           hasPose: false,
           score: 0,
           threshold: settings.threshold,
-          isRecording: runtime.isRecordingPose,
+          isRecording: false,
           cameraReady: streamReady
         }
       );
@@ -219,7 +219,7 @@ export function createCameraFramePipeline() {
         hasPose: autoEnabled,
         score: ev.totalScore,
         threshold: settings.threshold,
-        isRecording: runtime.isRecordingPose || isTimerRunning,
+        isRecording: isTimerRunning,
         cameraReady: streamReady
       }
     );
@@ -239,8 +239,7 @@ export function createCameraFramePipeline() {
         ? "Снимок сохранён!"
         : POSE_HINT_DICTIONARY.hold.text
       : ev.worstHint;
-    const shouldSpeak =
-      hasVoicePresence && !locked && !runtime.isRecordingPose && !isTimerRunning && cooldownMs <= 0;
+    const shouldSpeak = hasVoicePresence && !locked && !isTimerRunning && cooldownMs <= 0;
 
     return {
       mode: "detected",

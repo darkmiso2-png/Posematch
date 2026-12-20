@@ -90,8 +90,6 @@ const cameraView = createCameraScreen(screens.camera, {
   onSwitchCamera: () => camController?.switchCamera(),
   onRetryCamera: () => camController?.connectCamera(""),
   onManualShutter: () => camController?.takeManualShot(),
-  onRecordPose: () => camController?.recordPose3Sec(),
-  onCancelRecordPose: () => camController?.cancelRecordPose(),
   onResetSmoothing: () => camController?.resetSmoothing(),
   onDockOpenChange: (open) => {
     appShell?.classList.toggle("has-morph-open", open);

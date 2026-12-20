@@ -56,7 +56,7 @@ describe("Camera v2b: series 1/N + swipe, 0.8s hold arc, flight + thumb hop, foc
     clearPoseQueue();
     navigateTo("camera");
     updateSettings({ captureMode: "auto", autoThreshold: 80, timer: 0, parktronic: true });
-    updateRuntime({ cameraReady: true, cameraError: null, isRecordingPose: false, holdMs: 0 });
+    updateRuntime({ cameraReady: true, cameraError: null, holdMs: 0 });
   });
 
   afterEach(() => {
@@ -70,7 +70,6 @@ describe("Camera v2b: series 1/N + swipe, 0.8s hold arc, flight + thumb hop, foc
       onSwitchCamera: vi.fn(),
       onRetryCamera: vi.fn(),
       onManualShutter: vi.fn(),
-      onCancelRecordPose: vi.fn(),
       onDockOpenChange: vi.fn(),
       onSeriesPoseStep
     });

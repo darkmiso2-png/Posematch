@@ -238,9 +238,7 @@ describe("trackingMode [0.13] — calibration UI, camera, gallery & static contr
       onSelectCamera: noop,
       onSwitchCamera: noop,
       onRetryCamera: noop,
-      onManualShutter: noop,
-      onRecordPose: noop,
-      onCancelRecordPose: noop
+      onManualShutter: noop
     });
     setActiveReference(silPose);
     camView.render(getState());

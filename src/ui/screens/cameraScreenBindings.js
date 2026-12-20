@@ -17,15 +17,14 @@ import { updateShutterAndHeaderHud } from "./cameraViewHelpers.js";
  *   actions: {
  *     onSwitchCamera: () => void,
  *     onRetryCamera: () => void,
- *     onManualShutter: () => void,
- *     onCancelRecordPose: () => void
+ *     onManualShutter: () => void
  *   },
  *   clearNotice: () => void,
  *   onBeforeShutterNoPose?: () => void
  * }} deps
  */
 export function bindCameraScreenControls(deps) {
-  const { header, bottom, denied, viewport, dock, topControls, actions, clearNotice } = deps;
+  const { header, bottom, denied, dock, topControls, actions, clearNotice } = deps;
 
   function openHub() {
     clearNotice();
@@ -57,7 +56,6 @@ export function bindCameraScreenControls(deps) {
     dock.close();
     navigateTo("gallery");
   });
-  viewport.btnCancelRecord.addEventListener("click", () => actions.onCancelRecordPose());
 
   topControls.syncSwitchControl();
   topControls.syncMirrorControl();
@@ -187,7 +185,7 @@ export function renderCameraScreenState(deps, state) {
   if (state.currentScreen !== "camera") dock.close();
   if (hasCameraError || state.currentScreen !== "camera") captureFx.setFocusMode(false);
 
-  bottom.btnShutter.disabled = !streamReady || r.isRecordingPose;
+  bottom.btnShutter.disabled = !streamReady;
   topControls.syncSwitchControl();
   if (waveB) {
     waveB.syncGuidesPitch(state);
@@ -225,7 +223,4 @@ export function renderCameraScreenState(deps, state) {
     Boolean(state.activeReference) && !isSilhouette && !state.settings.parktronic && !hasCameraError
   );
   applyHudState();
-
-  viewport.countdownEl.classList.toggle("active", r.isRecordingPose);
-  viewport.countdownNum.textContent = r.countdownSec > 0 ? String(r.countdownSec) : "";
 }

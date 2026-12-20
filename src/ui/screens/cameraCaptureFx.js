@@ -69,7 +69,6 @@ export function createCameraCaptureFx(options) {
     if (
       isDockOpen?.() ||
       Boolean(st.runtime.cameraError) ||
-      st.runtime.isRecordingPose ||
       (typeof e.button === "number" && e.button > 0) ||
       isCameraControlTarget(e.target)
     ) {
@@ -96,7 +95,7 @@ export function createCameraCaptureFx(options) {
     tapStart = null;
     if (!cur || isDockOpen?.()) return;
     const st = getState();
-    if (st.runtime.cameraError || st.runtime.isRecordingPose) return;
+    if (st.runtime.cameraError) return;
     if (Math.hypot(cur.dx, cur.dy) < TAP_MAX_DIST) {
       setFocusMode(!focusMode);
     }

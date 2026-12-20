@@ -35,7 +35,6 @@ export function resolveCameraFrameHintAndSpeech(p, deps) {
     !isPriority1 &&
     p.decision.trackingState !== "free" &&
     p.cooldownMs <= 0 &&
-    !p.isRecordingPose &&
     !p.isTimerRunning &&
     pitch?.active &&
     pitch.hasData &&
@@ -79,7 +78,7 @@ export function resolveCameraFrameHintAndSpeech(p, deps) {
           isPitchHint: false
         };
 
-  const busy = p.isRecordingPose || p.isTimerRunning;
+  const busy = p.isTimerRunning;
   const shouldSpeakHint =
     Boolean(p.decision.hasVoicePresence) &&
     (p.decision.shouldSpeak ||

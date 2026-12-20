@@ -9,9 +9,11 @@ import {
 } from "./audioProfiles.js";
 import {
   scheduleCountdownTickCue,
+  scheduleHeartPluckCue,
   scheduleOpticalDropletCue,
   schedulePhotoLandDropletCue,
   schedulePoseSelectCue,
+  scheduleSeriesStepCue,
   scheduleSoftDismissCue,
   scheduleThemeChordCue,
   scheduleTickCue
@@ -129,6 +131,37 @@ class AudioFXFacade {
     }
     this.engine.withContext(true, (ctx) => {
       schedulePoseSelectCue(this.engine, ctx, this.soundProfile);
+    });
+  }
+
+  /**
+   * @param {boolean} [liked]
+   * @param {boolean} [fromGesture]
+   */
+  heartPluck(liked = true, fromGesture = true) {
+    if (!this.audioFxEnabled) return;
+    if (!liked) {
+      this.softDismiss();
+      return;
+    }
+    this.engine.withContext(fromGesture, (ctx) => {
+      scheduleHeartPluckCue(this.engine, ctx, this.soundProfile);
+    });
+  }
+
+  /**
+   * @param {number} [stepCount]
+   * @param {boolean} [added]
+   * @param {boolean} [fromGesture]
+   */
+  seriesStep(stepCount = 1, added = true, fromGesture = true) {
+    if (!this.audioFxEnabled) return;
+    if (!added) {
+      this.softDismiss();
+      return;
+    }
+    this.engine.withContext(fromGesture, (ctx) => {
+      scheduleSeriesStepCue(this.engine, ctx, this.soundProfile, stepCount);
     });
   }
 

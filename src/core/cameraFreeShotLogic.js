@@ -2,7 +2,6 @@
  * @typedef {Object} CameraNoPoseUiInput
  * @property {boolean} hasPose
  * @property {boolean} hasCameraError
- * @property {boolean} isRecordingPose
  * @property {boolean} isTimerRunning
  * @property {boolean} noPoseDismissed
  * @property {boolean} isCameraScreen
@@ -22,13 +21,12 @@
 export function resolveCameraNoPoseUiState(input) {
   const hasPose = Boolean(input.hasPose);
   const hasCameraError = Boolean(input.hasCameraError);
-  const isRecordingPose = Boolean(input.isRecordingPose);
   const isTimerRunning = Boolean(input.isTimerRunning);
   const noPoseDismissed = Boolean(input.noPoseDismissed);
   const isCameraScreen = Boolean(input.isCameraScreen);
 
   const showDock = hasPose && !hasCameraError;
-  const canShowNoPose = isCameraScreen && !hasPose && !hasCameraError && !isRecordingPose;
+  const canShowNoPose = isCameraScreen && !hasPose && !hasCameraError;
   const showNoPoseCard = canShowNoPose && !isTimerRunning && !noPoseDismissed;
   const showFreePosePill = canShowNoPose && noPoseDismissed;
 

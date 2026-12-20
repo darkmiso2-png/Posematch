@@ -38,8 +38,6 @@ function makeRuntime(overrides = {}) {
     mpMessage: "",
     cameraReady: true,
     cameraError: null,
-    isRecordingPose: false,
-    countdownSec: 0,
     holdMs: 0,
     shutterCooldownMs: 0,
     ...overrides

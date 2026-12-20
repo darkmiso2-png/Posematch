@@ -1,10 +1,10 @@
 import { getShotImageSrc } from "../../core/galleryLogic.js";
 import { shouldShowShotBreakdown } from "../../core/shotBreakdownLogic.js";
 import { createPoseRefMedia, resolvePosePhotoSrc } from "../poseRefMedia.js";
-import { createSquircleMascot } from "../squircleMascot.js";
 import { buildXraySkeletonHost, refreshXraySkeletonAspect } from "./galleryXrayView.js";
 
 export { renderGalleryFilmstrip } from "./galleryFilmstripView.js";
+export { mountGalleryEmptyState, syncGalleryMetaRow } from "./galleryMetaMentorView.js";
 
 const DEFAULT_PHOTO_ASPECT = 0.75;
 const MAX_ASPECT_CACHE_SIZE = 64;
@@ -266,68 +266,4 @@ export function renderGalleryStageMedia(container, params) {
   if (freshPhoto) frag.appendChild(freshPhoto.layer);
   for (const node of overlays) frag.appendChild(node);
   container.replaceChildren(frag);
-}
-
-/**
- * Монтирует пустое состояние Галереи со сквирклом Pozy (строго на «ты»)
- * и возвращает `destroy()` для гарантированной очистки таймеров при уходе с экрана.
- * @param {HTMLElement} emptyBox
- * @param {() => void} onOpenCamera
- * @returns {{ destroy: () => void }}
- */
-export function mountGalleryEmptyState(emptyBox, onOpenCamera) {
-  const mascot = createSquircleMascot({
-    size: "sm",
-    active: true,
-    enableMicroEmotions: true,
-    fixedExpression: "idle"
-  });
-  const text = document.createElement("p");
-  text.className = "gal-empty-text";
-  text.textContent = "Здесь появятся твои снимки";
-  const btnCamera = document.createElement("button");
-  btnCamera.id = "gal-empty-camera";
-  btnCamera.className = "btn-pearl btn-pearl--pill gal-empty-btn";
-  btnCamera.type = "button";
-  btnCamera.textContent = "Перейти в камеру";
-  btnCamera.addEventListener("click", onOpenCamera);
-  emptyBox.replaceChildren(mascot.el, text, btnCamera);
-  return { destroy: () => mascot.destroy() };
-}
-
-/**
- * Обновляет строку метаданных кадра (название/статус, точность, подстроку серии или детали).
- * @param {{ metaTitle: HTMLElement, metaScore: HTMLElement, metaDetails: HTMLElement, metaBestInline?: HTMLElement }} dom
- * @param {import("../../core/galleryV2Logic.js").GalleryShotView} view
- * @param {string} detailsLabel
- * @param {import("../../core/galleryBurstLogic.js").ShotBurstMeta | null} [burstMeta]
- */
-export function syncGalleryMetaRow(dom, view, detailsLabel, burstMeta = null) {
-  dom.metaTitle.textContent = view.title;
-  if (view.showScore) {
-    dom.metaScore.hidden = false;
-    dom.metaScore.textContent = `${view.score}%`;
-    dom.metaScore.dataset.tier = view.tier;
-    dom.metaScore.classList.remove("is-muted");
-  } else if (view.isUnrecognized) {
-    dom.metaScore.hidden = false;
-    dom.metaScore.textContent = "0%";
-    delete dom.metaScore.dataset.tier;
-    dom.metaScore.classList.add("is-muted");
-  } else {
-    dom.metaScore.hidden = true;
-    dom.metaScore.textContent = "";
-  }
-
-  if (burstMeta?.inGroup) {
-    if (dom.metaBestInline) dom.metaBestInline.hidden = !(burstMeta.isBest && !view.isUnrecognized);
-    dom.metaDetails.textContent = burstMeta.labelText;
-    return;
-  }
-  if (dom.metaBestInline) dom.metaBestInline.hidden = true;
-  dom.metaDetails.textContent = burstMeta?.wasCollapsedSingle
-    ? detailsLabel
-      ? `${burstMeta.labelText}, ${detailsLabel}`
-      : burstMeta.labelText
-    : detailsLabel;
 }

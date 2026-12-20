@@ -245,7 +245,6 @@ describe("[AI-29] + [2.7] cameraFrameGates integration", () => {
           userLandmarks: null,
           threshold: 85,
           captureMode: "auto",
-          isRecordingPose: false,
           isTimerRunning: false,
           dtMs: 33,
           lastTimestamp: 1000,
@@ -279,7 +278,6 @@ describe("[AI-29] + [2.7] cameraFrameGates integration", () => {
           userLandmarks: null,
           now: 1500,
           cooldownMs: 0,
-          isRecordingPose: false,
           isTimerRunning: false,
           engineProfile: "basic",
           ...ov

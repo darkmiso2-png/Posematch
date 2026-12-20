@@ -387,7 +387,6 @@ describe("AI-40 WASM queue, face services, BUG-68 exclusivity, QR & Renderer", (
       det.detectFrame({
         video,
         ref: r,
-        isRecordingPose: false,
         now,
         videoAspect: 0.75,
         engineProfile: "basic"

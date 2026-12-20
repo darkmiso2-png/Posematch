@@ -69,13 +69,12 @@ export function createInitialState() {
     showSkeletonOverlay: true,
     settings: loadSettings(),
     overlayTransform: createDefaultOverlayTransform(),
+    cameraFaceGuideStyle: null,
     runtime: {
       mpStatus: "loading",
       mpMessage: "Загрузка ИИ...",
       cameraReady: false,
       cameraError: null,
-      isRecordingPose: false,
-      countdownSec: 0,
       holdMs: 0,
       shutterCooldownMs: 0
     }
@@ -111,8 +110,9 @@ export function buildCommittedCalibration(confirmedRef, cleanName, saveToLibrary
       : undefined;
   const targetPitchDeg = sanitizeTargetPitchDeg(confirmedRef.targetPitchDeg);
 
-  const { faceData: _ignoredFaceData, ...restRef } = confirmedRef;
+  const { faceData: _ignoredFaceData, noHumanDetected: _ignoredNoHuman, ...restRef } = confirmedRef;
   void _ignoredFaceData;
+  void _ignoredNoHuman;
   return {
     ...restRef,
     id: nextId,

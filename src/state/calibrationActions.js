@@ -71,6 +71,12 @@ export function createCalibrationActions(state, notify) {
    * @returns {{ ok: true, ref: import("../core/types.js").PoseReference } | { ok: false, error: string, quotaExceeded?: boolean }}
    */
   function commitCalibrationDraft(confirmedRef, saveToLibrary = true) {
+    if (confirmedRef.noHumanDetected) {
+      return {
+        ok: false,
+        error: "Не нашёл человека на фото — выбери другой кадр или нажми «Расставить вручную»."
+      };
+    }
     const nameCheck = validateCalibrationName(confirmedRef.name);
     if (!nameCheck.ok) {
       return { ok: false, error: nameCheck.error };
@@ -118,6 +124,7 @@ export function createCalibrationActions(state, notify) {
 
     state.activeReference = clean;
     state.overlayTransform = createDefaultOverlayTransform();
+    state.cameraFaceGuideStyle = null;
     state.draftCalibration = null;
     state.runtime.holdMs = 0;
     state.currentScreen = "camera";
@@ -148,6 +155,7 @@ export function createCalibrationActions(state, notify) {
 
     if (state.activeReference?.id === id) {
       state.activeReference = cloneReference(state.presets[0] || null);
+      state.cameraFaceGuideStyle = null;
       state.runtime.holdMs = 0;
       saveLastActiveReferenceId(state.activeReference?.id || null);
     }

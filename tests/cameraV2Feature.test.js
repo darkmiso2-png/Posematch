@@ -47,7 +47,7 @@ describe("Camera v2 UI: header, 4 HUD states, denied overlay, dock & toast safe 
     navigateTo("camera");
     setActiveReference(makeRef());
     updateSettings({ captureMode: "auto", autoThreshold: 80, timer: 0, parktronic: true });
-    updateRuntime({ cameraReady: true, cameraError: null, isRecordingPose: false });
+    updateRuntime({ cameraReady: true, cameraError: null });
   });
 
   afterEach(() => {
@@ -60,7 +60,6 @@ describe("Camera v2 UI: header, 4 HUD states, denied overlay, dock & toast safe 
       onSwitchCamera,
       onRetryCamera,
       onManualShutter,
-      onCancelRecordPose: vi.fn(),
       onDockOpenChange
     });
     view.render(getState());

@@ -5,13 +5,12 @@ import { resolveEffectiveVoiceLang } from "../core/legacyMigrationLogic.js";
 import { resolveEffectiveMirrorRef } from "../core/overlayTransformLogic.js";
 import { createSmoothingState } from "../core/poseAlignment.js";
 import { resolvePoseTrackingMode } from "../core/trackingModeLogic.js";
-import { AudioFX } from "../services/audioFx.js";
 import { cancelSpeech, speakRussianHint } from "../services/audioVoiceService.js";
-import { Haptics } from "../services/hapticsService.js";
 import { setVideoEngineProfile } from "../services/mediapipeService.js";
 import { createVideoPreRotateService } from "../services/videoPreRotateService.js";
 import { getState } from "../state/store.js";
 import { createCameraFrameDetector } from "./cameraFrameDetector.js";
+import { createCameraFrameFeedback } from "./cameraFrameFeedback.js";
 import { createCameraFrameGates } from "./cameraFrameGates.js";
 import {
   buildShotBreakdownContext,
@@ -60,7 +59,7 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
 
   let lastScore = 0;
   let lastVideoAspect = 0.75;
-  let wasFocusLocked = false;
+  const feedback = createCameraFrameFeedback();
   /** @type {import("../core/types.js").PoseEvaluation | null} */
   let lastPoseEval = null;
   let activeEngineProfile = normalizeEngineProfile(getState().settings.engineProfile);
@@ -82,18 +81,17 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
   /** @param {boolean} [resetLock] */
   function clearDetectionState(resetLock = true) {
     lastPoseEval = null;
-    wasFocusLocked = false;
+    feedback.reset(true);
     detector.reset();
     pipeline.resetDetection(resetLock);
     gates.clearDetection(resetLock);
     if (resetLock) preRotator.reset();
-    AudioFX.resetProximityGate();
     clearOverlay();
   }
 
   function resetForSession() {
     lastPoseEval = null;
-    wasFocusLocked = false;
+    feedback.reset(true);
     paletteCache.reset();
     detector.reset();
     lastScore = 0;
@@ -102,7 +100,6 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
     gates.resetForSession();
     preRotator.dispose();
     clearGhostSilhouetteCache();
-    AudioFX.resetProximityGate();
   }
 
   /** @param {number} dtMs @param {number} now @param {boolean} streamReady @param {boolean} mirrorCamera */
@@ -124,7 +121,6 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
     const det = detector.detectFrame({
       video: v,
       ref,
-      isRecordingPose: st.runtime.isRecordingPose,
       now,
       videoAspect,
       engineProfile: activeEngineProfile
@@ -161,9 +157,8 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
     st.runtime.shutterCooldownMs = decision.cooldownMs;
 
     if (decision.mode === "free" || !ref) {
-      wasFocusLocked = false;
+      feedback.reset(true);
       gates.resetForFree();
-      AudioFX.resetProximityGate();
       clearOverlay();
       cameraView.updateHud(0, "", 0, "free");
       return;
@@ -193,13 +188,12 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
     });
 
     if (decision.mode === "silhouette" || decision.mode === "waiting") {
-      wasFocusLocked = false;
+      feedback.reset(Boolean(decision.shouldResetProximity));
       if (decision.mode === "silhouette") gates.resetForFree();
       else {
         gates.resetForWaiting();
         cameraView.evaluateSpotAnchorFrame?.({ userLandmarks: null, mirrorCamera });
       }
-      if (decision.shouldResetProximity) AudioFX.resetProximityGate();
       cameraView.updateHud(
         0,
         decision.mode === "waiting" ? decision.hint : "",
@@ -219,7 +213,6 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
       userLandmarks: det.userLandmarks,
       threshold: st.settings.threshold,
       captureMode: st.settings.captureMode,
-      isRecordingPose: st.runtime.isRecordingPose,
       isTimerRunning,
       dtMs,
       now,
@@ -237,8 +230,7 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
       st.runtime.shutterCooldownMs = Math.max(0, prevCooldownMs - Math.min(100, Math.max(0, dtMs)));
     }
     if (decision.shouldShoot && !gateBlocked) {
-      wasFocusLocked = false;
-      AudioFX.resetProximityGate();
+      feedback.reset(true);
       if (options.onAutoShutterTriggered)
         options.onAutoShutterTriggered(decision.score, mirrorCamera);
       else void shotCapture.takeShot(decision.score, mirrorCamera, false);
@@ -257,14 +249,12 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
       userLandmarks: det.userLandmarks,
       now,
       cooldownMs: st.runtime.shutterCooldownMs,
-      isRecordingPose: st.runtime.isRecordingPose,
       isTimerRunning,
       engineProfile: activeEngineProfile,
       gazeResult,
       pitchSnapshot
     });
-    const suppressFeedback =
-      st.runtime.shutterCooldownMs > 0 || st.runtime.isRecordingPose || isTimerRunning;
+    const suppressFeedback = st.runtime.shutterCooldownMs > 0 || isTimerRunning;
     const { displayHint, activeSpeech } = resolveFrameHudAndSpeech({
       anchorDrift,
       gateBlocked,
@@ -276,21 +266,13 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
     });
 
     cameraView.updateHud(decision.score, displayHint, st.runtime.holdMs, decision.trackingState);
-    if (suppressFeedback) {
-      wasFocusLocked = false;
-      AudioFX.resetProximityGate();
-    } else {
-      const lockThr = st.settings.threshold || 80;
-      if (!wasFocusLocked && decision.score >= lockThr) {
-        wasFocusLocked = true;
-        Haptics.focusLock();
-      } else if (wasFocusLocked && decision.score < lockThr - 5) {
-        wasFocusLocked = false;
-      }
-      if (decision.shouldPingProximity) {
-        AudioFX.proximityPing(decision.score, st.settings.threshold, st.settings.parktronic, false);
-      }
-    }
+    feedback.applyFrameFeedback({
+      suppressFeedback,
+      score: decision.score,
+      threshold: st.settings.threshold,
+      parktronic: st.settings.parktronic,
+      shouldPingProximity: decision.shouldPingProximity
+    });
     const speechBlocked = st.currentScreen !== "camera" || isCameraPanelOpen(cameraView);
     if (speechBlocked) cancelSpeech();
     const voiceRes =
@@ -324,7 +306,7 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
     getLastScore: () => lastScore,
     dispose: () => {
       lastPoseEval = null;
-      wasFocusLocked = false;
+      feedback.reset(false);
       paletteCache.reset();
       detector.dispose();
       gates.dispose();

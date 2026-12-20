@@ -57,7 +57,7 @@ describe("Wave 2 Camera Parity (FT-15, FT-21, FT-13, FT-17)", () => {
     getState().activeReference = null;
     resetOverlayTransform();
     updateSettings({ captureMode: "auto", timer: 0, overlayStyle: "skeleton" });
-    updateRuntime({ cameraReady: true, cameraError: null, isRecordingPose: false });
+    updateRuntime({ cameraReady: true, cameraError: null });
   });
 
   afterEach(() => {
@@ -72,7 +72,6 @@ describe("Wave 2 Camera Parity (FT-15, FT-21, FT-13, FT-17)", () => {
       onSwitchCamera: vi.fn(),
       onRetryCamera: vi.fn(),
       onManualShutter: vi.fn(),
-      onCancelRecordPose: vi.fn(),
       ...extra
     });
     view.render(getState());
@@ -84,7 +83,6 @@ describe("Wave 2 Camera Parity (FT-15, FT-21, FT-13, FT-17)", () => {
       resolveCameraNoPoseUiState({
         hasPose: false,
         hasCameraError: false,
-        isRecordingPose: false,
         isTimerRunning: false,
         noPoseDismissed: false,
         isCameraScreen: true
@@ -95,7 +93,6 @@ describe("Wave 2 Camera Parity (FT-15, FT-21, FT-13, FT-17)", () => {
       resolveCameraNoPoseUiState({
         hasPose: false,
         hasCameraError: false,
-        isRecordingPose: false,
         isTimerRunning: false,
         noPoseDismissed: true,
         isCameraScreen: true

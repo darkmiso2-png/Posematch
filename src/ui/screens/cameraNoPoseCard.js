@@ -77,14 +77,14 @@ export function mountCameraNoPoseCard(callbacks) {
   stage.appendChild(card);
 
   /**
-   * @param {{ show: boolean, isRecording: boolean, isCameraScreen: boolean }} p
+   * @param {{ show: boolean, isCameraScreen: boolean }} p
    */
   function sync(p) {
     const visible = Boolean(p.show);
     stage.hidden = !visible;
-    stage.classList.toggle("is-hidden", !visible || p.isRecording);
-    stage.setAttribute("aria-hidden", String(!visible || p.isRecording));
-    mascot.update({ active: visible && !p.isRecording && p.isCameraScreen });
+    stage.classList.toggle("is-hidden", !visible);
+    stage.setAttribute("aria-hidden", String(!visible));
+    mascot.update({ active: visible && p.isCameraScreen });
   }
 
   function cleanup() {

@@ -152,8 +152,8 @@ const ICON_SPECS = {
   ],
   back: [{ tag: "path", attrs: { d: "M15 6l-6 6 6 6" } }],
   undo: [
-    { tag: "path", attrs: { d: "M9 7H4v5" } },
-    { tag: "path", attrs: { d: "M4 12a8 8 0 1 0 2.3-5.6L4 8.7" } }
+    { tag: "path", attrs: { d: "M9 14L4 9l5-5" } },
+    { tag: "path", attrs: { d: "M20 20v-7a4 4 0 0 0-4-4H4" } }
   ],
   reset: [
     { tag: "path", attrs: { d: "M3 12a9 9 0 1 0 3-6.7L3 8" } },

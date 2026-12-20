@@ -1,4 +1,4 @@
-import { AUTO_SHUTTER_HOLD_MS, POSE_RECORD_SECONDS, SHUTTER_COOLDOWN_MS } from "./constants.js";
+import { AUTO_SHUTTER_HOLD_MS, SHUTTER_COOLDOWN_MS } from "./constants.js";
 import { findPoseById } from "./poseCatalogLogic.js";
 import { clamp } from "./poseMath.js";
 
@@ -28,14 +28,6 @@ import { clamp } from "./poseMath.js";
  * @property {number} cooldownMs
  * @property {boolean} shouldShoot
  * @property {number} progress
- *
- * @typedef {"idle" | "running" | "completed" | "cancelled"} CountdownStatus
- *
- * @typedef {Object} CountdownState
- * @property {CountdownStatus} status
- * @property {number} remainingMs
- * @property {number} displaySec
- * @property {number} durationMs
  */
 
 /**
@@ -212,68 +204,6 @@ export function computeThresholdTickCoords(threshold) {
     y1: (12 + 7.4 * Math.sin(rad)).toFixed(2),
     x2: (12 + 11.6 * Math.cos(rad)).toFixed(2),
     y2: (12 + 11.6 * Math.sin(rad)).toFixed(2)
-  };
-}
-
-/** @returns {CountdownState} */
-export function createIdleCountdown() {
-  return { status: "idle", remainingMs: 0, displaySec: 0, durationMs: 0 };
-}
-
-/**
- * Запуск обратного отсчета записи позы.
- * @param {number} [seconds]
- * @returns {CountdownState}
- */
-export function startCountdown(seconds = POSE_RECORD_SECONDS) {
-  const safeSec = Math.max(1, Math.round(seconds));
-  const durationMs = safeSec * 1000;
-  return { status: "running", remainingMs: durationMs, displaySec: safeSec, durationMs };
-}
-
-/**
- * Тик стейт-машины обратного отсчета.
- * @param {CountdownState} state
- * @param {number} dtMs
- * @returns {{ state: CountdownState, tickChanged: boolean, finished: boolean }}
- */
-export function stepCountdown(state, dtMs) {
-  if (state.status !== "running") return { state, tickChanged: false, finished: false };
-
-  const dt = Math.max(0, dtMs);
-  const nextRemaining = state.remainingMs - dt;
-  if (nextRemaining <= 0) {
-    return {
-      state: { status: "completed", remainingMs: 0, displaySec: 0, durationMs: state.durationMs },
-      tickChanged: false,
-      finished: true
-    };
-  }
-
-  const nextSec = Math.max(1, Math.ceil(nextRemaining / 1000));
-  return {
-    state: {
-      status: "running",
-      remainingMs: nextRemaining,
-      displaySec: nextSec,
-      durationMs: state.durationMs
-    },
-    tickChanged: nextSec !== state.displaySec,
-    finished: false
-  };
-}
-
-/**
- * Отмена активного обратного отсчета.
- * @param {CountdownState} state
- * @returns {CountdownState}
- */
-export function cancelCountdown(state) {
-  return {
-    status: state.status === "running" ? "cancelled" : state.status,
-    remainingMs: 0,
-    displaySec: 0,
-    durationMs: state.durationMs
   };
 }
 

@@ -14,11 +14,10 @@ import {
   isCameraPanelOpen,
   watchCameraPanels
 } from "./cameraFrameProcessor.js";
-import { createPoseRecorder } from "./cameraPoseRecorder.js";
 import { createCameraStreamActions } from "./cameraStreamActions.js";
 
 /**
- * Контроллер видеопотока, жизненного цикла камеры, серии burst (3 кадра) и записи позы 3 сек.
+ * Контроллер видеопотока, жизненного цикла камеры и серии burst (3 кадра).
  * @param {ReturnType<import("./screens/cameraScreen.js").createCameraScreen>} cameraView
  * @param {{
  *   listDevices?: typeof listVideoDevices,
@@ -65,7 +64,6 @@ export function createCameraController(cameraView, deps = {}) {
     getSessionToken: () => sessionToken,
     deactivate,
     clearDetectionState: frameProcessor.clearDetectionState,
-    clearRecorderPending: () => recorder.clearPending(),
     onCancelBurst: () => capture.cancelBurst(),
     onCancelTimer: () => capture.cancelTimer(),
     onStreamReady: (info) => capture.syncFlashForFacing(info.facingMode),
@@ -103,19 +101,6 @@ export function createCameraController(cameraView, deps = {}) {
     onCancelToasts: deps.onCancelToasts
   });
 
-  const recorder = createPoseRecorder({
-    cameraView,
-    isStreamReady: isVideoStreamReady,
-    isCameraMirrored: streamActions.getEffectiveMirrorCamera,
-    ensureConnect: () =>
-      !streamActions.hasPendingConnect() &&
-      !streamActions.isSwitching() &&
-      !getState().runtime.cameraError &&
-      streamActions.connectCamera(),
-    getUserLandmarks: frameProcessor.getUserLandmarks,
-    getUserWorldLandmarks: frameProcessor.getUserWorldLandmarks
-  });
-
   /** @param {number} now */
   function tick(now) {
     if (!isActive) return;
@@ -123,8 +108,6 @@ export function createCameraController(cameraView, deps = {}) {
     lastFrameTime = now;
     syncSpeechPanelState();
     if (getState().currentScreen === "camera" && !streamActions.isSwitching()) {
-      recorder.step(dt);
-      if (!isActive) return;
       frameProcessor.processFrame(
         dt,
         now,
@@ -165,7 +148,6 @@ export function createCameraController(cameraView, deps = {}) {
     streamActions.resetSession();
     if (rafId) cancelAnimationFrame(rafId);
     rafId = 0;
-    recorder.cancel();
     setSpeechPaused(true);
     stopStream(cameraView.video);
     frameProcessor.resetForSession();
@@ -219,8 +201,6 @@ export function createCameraController(cameraView, deps = {}) {
       capture.setFlashMode(nextMode),
     syncSettings,
     onSeriesPoseStep,
-    recordPose3Sec: () => recorder.request(),
-    cancelRecordPose: () => recorder.cancel(),
     resetSmoothing: frameProcessor.resetSmoothing
   };
 }

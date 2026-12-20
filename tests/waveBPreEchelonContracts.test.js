@@ -196,7 +196,6 @@ describe("Wave B Pre-Echelon contracts: sanitizers, hints, burst annotation, aud
         userLandmarks: skel,
         threshold: 80,
         captureMode: "auto",
-        isRecordingPose: false,
         isTimerRunning: false,
         dtMs: 220,
         now: 1000 + i * 250,

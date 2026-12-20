@@ -22,7 +22,6 @@ import * as frameDraw from "../src/ui/cameraFrameOverlayDraw.js";
 import { createCameraFrameProcessor } from "../src/ui/cameraFrameProcessor.js";
 import { isCameraPanelOpen, watchCameraPanels } from "../src/ui/cameraPanelWatch.js";
 import { createCameraPhotoOverlay } from "../src/ui/cameraPhotoOverlay.js";
-import { createPoseRecorder } from "../src/ui/cameraPoseRecorder.js";
 import { createCameraShotCapture } from "../src/ui/cameraShotCapture.js";
 import { createCameraStreamActions } from "../src/ui/cameraStreamActions.js";
 import { drawPortraitGuide } from "../src/ui/portraitGuideRenderer.js";
@@ -100,7 +99,7 @@ describe("Basket 1 (@camera-calib): Camera & Calibration", () => {
     store.clearPoseQueue();
     store.navigateTo("camera");
     store.updateSettings({ captureMode: "auto", timer: 0, overlayOpacity: 62, voice: true });
-    store.updateRuntime({ cameraReady: true, cameraError: null, isRecordingPose: false });
+    store.updateRuntime({ cameraReady: true, cameraError: null });
     store.getState().runtime.shutterCooldownMs = 0;
   });
   afterEach(() => {
@@ -141,7 +140,7 @@ describe("Basket 1 (@camera-calib): Camera & Calibration", () => {
     store.setActiveReference(store.getState().presets[0]);
     expect([store.getState().poseQueue.length, store.getState().poseQueueIndex]).toEqual([0, 0]);
     const root = el("section");
-    const a = fns("onSwitchCamera onRetryCamera onManualShutter onCancelRecordPose");
+    const a = fns("onSwitchCamera onRetryCamera onManualShutter");
     const view = createCameraScreen(root, /** @type {any} */ (a));
     const stp = q(root, "#opalGrad").children.map((/** @type {any} */ s) => s.style.stopColor);
     const cs = ["c1, #FBCFE8", "c2, #FDE68A", "c3, #F5B8D4", "c4, #C7D2FE"];
@@ -301,15 +300,9 @@ describe("Basket 1 (@camera-calib): Camera & Calibration", () => {
     adv(400);
     expect([c379, c380, nSp()]).toEqual([1, 2, 2]);
     flow.cleanup();
-    const [thudSpy, cdSpy] = [spy(audioFxV13, "playErrorThud"), spy(AudioFX, "countdownTick")];
-    const r0 = { cameraView: view, isStreamReady: ret(true), isCameraMirrored: ret(false) };
-    const rec = createPoseRecorder({ ...r0, ensureConnect: noop, getUserLandmarks: ret(null) });
-    rec.request();
-    rec.step(3100);
-    expect([cdSpy.mock.calls[0]?.[0], thudSpy.mock.calls[0]?.[0]]).toEqual([true, false]);
-    thudSpy.mockClear();
+    const thudSpy = spy(audioFxV13, "playErrorThud");
     const listEmpty = vi.fn().mockResolvedValue([]);
-    const sd = /** @type {any} */ (mv("deactivate clearDetectionState clearRecorderPending", noop));
+    const sd = /** @type {any} */ (mv("deactivate clearDetectionState", noop));
     Object.assign(sd, { cameraView: view, listDevices: listEmpty, stopStream: vi.fn() });
     sd.startStream = vi.fn().mockResolvedValue({ ok: false, error: "fail" });
     Object.assign(sd, { isActive: ret(true), getSessionToken: ret(1) });

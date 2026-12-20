@@ -69,7 +69,6 @@ export function createCameraSeriesBar(options) {
     return Boolean(
       st.activeReference &&
       !st.runtime.cameraError &&
-      !st.runtime.isRecordingPose &&
       Array.isArray(st.poseQueue) &&
       st.poseQueue.length >= 2
     );

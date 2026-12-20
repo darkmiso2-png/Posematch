@@ -95,7 +95,7 @@ describe("QA Parity Wave 5: E2 Camera P2 Polish (BUG-08, 32, 46, 47, 53, 54)", (
     clearPoseQueue();
     navigateTo("camera");
     updateSettings({ captureMode: "manual", timer: 0, parktronic: true });
-    updateRuntime({ cameraReady: true, cameraError: null, isRecordingPose: false, holdMs: 0 });
+    updateRuntime({ cameraReady: true, cameraError: null, holdMs: 0 });
     root = document.createElement("section");
     root.id = "screen-camera";
   });
@@ -110,8 +110,7 @@ describe("QA Parity Wave 5: E2 Camera P2 Polish (BUG-08, 32, 46, 47, 53, 54)", (
     const view = createCameraScreen(root, {
       onSwitchCamera: vi.fn(),
       onRetryCamera: vi.fn(),
-      onManualShutter: vi.fn(),
-      onCancelRecordPose: vi.fn()
+      onManualShutter: vi.fn()
     });
     view.render(getState());
     return view;

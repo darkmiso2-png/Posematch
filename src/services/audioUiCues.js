@@ -142,3 +142,25 @@ export function scheduleCountdownTickCue(engine, ctx, soundProfile) {
     engine.playTone(ctx, now, 1760.0, 0.024, 0.03, "triangle", null, 0.0015);
   }
 }
+
+/**
+ * Контрактная заглушка лайка `♡` (+3-й обертон); финальный рецепт реализует `@audio-haptics`.
+ * @param {AudioSynthesisEngine} engine
+ * @param {AudioContext} ctx
+ * @param {SoundProfile} soundProfile
+ */
+export function scheduleHeartPluckCue(engine, ctx, soundProfile) {
+  scheduleTickCue(engine, ctx, soundProfile, 1.06);
+}
+
+/**
+ * Контрактная заглушка шага серии `1-2-3`; финальный рецепт реализует `@audio-haptics`.
+ * @param {AudioSynthesisEngine} engine
+ * @param {AudioContext} ctx
+ * @param {SoundProfile} soundProfile
+ * @param {number} stepCount
+ */
+export function scheduleSeriesStepCue(engine, ctx, soundProfile, stepCount) {
+  void stepCount;
+  scheduleTickCue(engine, ctx, soundProfile, 1.04);
+}
