@@ -1,5 +1,6 @@
 import { formatExportToastText, serializePosesCollection } from "../core/poseTransferLogic.js";
 import { AudioFX } from "../services/audioFx.js";
+import { playErrorThud } from "../services/audioFxV13.js";
 import { copyTextSafe } from "../services/clipboardService.js";
 import { Haptics } from "../services/hapticsService.js";
 import {
@@ -112,13 +113,14 @@ export function createAppSheetsWiring(deps) {
     registerIdeasSheetViews(bottomSheet, {
       getState,
       onAddIdeaPack: (pack) => ideasSheetHandlers.handleAddIdeaPack(pack, false),
-      onShootIdeaPack: ideasSheetHandlers.handleShootIdeaPack,
+      onShootIdeaPack: (pack) => ideasSheetHandlers.handleShootIdeaPack(pack, false),
       onShootUserPack: ideasSheetHandlers.handleShootUserPack,
-      onRemoveUserPack: ideasSheetHandlers.handleRemoveUserPack
+      onRemoveUserPack: (packId) => ideasSheetHandlers.handleRemoveUserPack(packId)
     });
   }
 
-  function exportPosesToClipboard() {
+  /** @param {boolean} [fileSaved] */
+  function exportPosesToClipboard(fileSaved = false) {
     const s = getState();
     const collection = [...s.presets, ...s.savedCalibrations];
     const json = serializePosesCollection(collection);
@@ -127,7 +129,13 @@ export function createAppSheetsWiring(deps) {
         AudioFX.opticalDroplet(true);
         Haptics.tick();
         deps.onToast(formatExportToastText(collection.length), { star: true });
+      } else if (fileSaved) {
+        AudioFX.opticalDroplet(true);
+        Haptics.tick();
+        deps.onToast("Коллекция сохранена в файл", { star: true });
       } else {
+        playErrorThud(true);
+        Haptics.tick();
         deps.onToast("Не удалось скопировать коллекцию в буфер обмена", { tone: "error" });
       }
     });

@@ -124,7 +124,7 @@ afterEach(() => {
 });
 
 describe("SettingsScreen (0.4)", () => {
-  it("renders sections, Clear Glass badge, Полный aspect, disabled subrows & Pozy v1.2 card", () => {
+  it("renders sections, Clear Glass badge, Полный aspect, disabled subrows & Pozy v1.3 card", () => {
     const { makeEl, findAll, allText } = installMinimalDom();
     const root = makeEl("section");
 
@@ -174,7 +174,7 @@ describe("SettingsScreen (0.4)", () => {
     expect(getState().settings.coating).toBe("mint");
 
     const aboutCard = findAll(root, (n) => n.className.includes("pozy-settings-card"))[0];
-    expect(allText(aboutCard)).toContain("Pozy v1.2");
+    expect(allText(aboutCard)).toContain("Pozy v1.3");
     expect(allText(aboutCard)).toContain("Здесь живёт Пози.");
     screen.destroy();
   });

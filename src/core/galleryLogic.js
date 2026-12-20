@@ -209,7 +209,7 @@ export function resolveShotCameraLabel(shot, settings) {
 }
 
 /**
- * Форматирует строку деталей метаданных Галереи (`Время · Формат · Камера`).
+ * Форматирует строку деталей метаданных Галереи (`Время — Формат, Камера`).
  * @param {string} timeLabel
  * @param {ShotWithOptionalMeta | null | undefined} shot
  * @param {Partial<import("./types.js").AppSettings> | null | undefined} [settings]
@@ -219,7 +219,7 @@ export function formatGalleryMetaDetails(timeLabel, shot, settings) {
   const safeTime = typeof timeLabel === "string" && timeLabel.trim() ? timeLabel.trim() : "--:--";
   const aspectLabel = resolveShotAspectLabel(shot, settings);
   const cameraLabel = resolveShotCameraLabel(shot, settings);
-  return `${safeTime} · ${aspectLabel} · ${cameraLabel}`;
+  return `${safeTime} — ${aspectLabel}, ${cameraLabel}`;
 }
 
 /**
@@ -264,7 +264,7 @@ export function formatShotMetadata(shot, allShots, referenceName, settings) {
     timeLabel,
     aspectLabel,
     cameraLabel,
-    detailsLabel: `${timeLabel} · ${aspectLabel} · ${cameraLabel}`,
+    detailsLabel: `${timeLabel} — ${aspectLabel}, ${cameraLabel}`,
     hasUserSkeleton
   };
 }

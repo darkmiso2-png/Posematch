@@ -23,7 +23,7 @@
 - `styles/posesCards.css` — стили 2-колоночной сетки карточек, `PoseRefMedia` с `object-position` и вуалью, жемчужно-опалового выделения и 1-строчного подзаголовка.
 - `styles/posesParity.css` — стили Wave 1 parity экрана «Позы» (`FT-01`..`FT-06`, `FT-10`: опаловый контур `.is-active-pose`/`.card-rim-sweep`, скрытие `♡` в серии, компактная мета-строка `390px`, правый фейд фильтров, слои фолбэка полок; 0 `#34D399`).
 - `styles/posesHeartFx.css` — эталонные GPU-анимации лайка `♡` (`@keyframes favHeartPop`, опаловое кольцо `favRingBurst`, искорки `favSpark1..3`, `prefers-reduced-motion`).
-- `styles/posesSheets.css` / `styles/importSheets.css` / `styles/preCrop.css` — стили шторок экрана «Позы», карточек ошибок и Web Share Target (`[0.15]`), а также полноэкранного darkroom Pre-Crop / коллажа `AI-35` (`[0.12]`, `z-index: 54`, 0 `#34D399`).
+- `styles/posesUploadSheet.css` / `styles/posesSheets.css` / `styles/importSheets.css` / `styles/preCrop.css` — стили шторок экрана «Позы» (`uploadPhoto` вынесен в `posesUploadSheet.css`), карточек ошибок и Web Share Target (`[0.15]`), а также полноэкранного darkroom Pre-Crop / коллажа `AI-35` (`[0.12]`, `z-index: 54`, 0 `#34D399`).
 - `styles/poseQrSheet.css` — стили шторки «QR-поза» (белая скруглённая подложка QR, SVG-матрица и кнопка копирования ссылки).
 - `styles/ideas.css` — стили экрана «Идеи» (`#screen-ideas`, слои recessed/subscreen, фильтры со скользящим ползунком, индикатор догрузки и финал, без `#34D399`).
 - `styles/ideasHeroShelves.css` — стили Hero-карточки и горизонтальных полок «От фотографов» / «Бесплатный старт» (без `#34D399`).
@@ -34,7 +34,7 @@
 - `styles/calibration.css` — стили Экрана 2 v1.2 (Lens Coating Liquid Glass): шапка, холст и базовые поверхности калибровки.
 - `styles/calibrationTools.css` — стили инструментов Экрана 2: Clear Glass капсула кадрирования, круглая оптическая лупа `112px`, док инструментов и жемчужная кнопка `.btn-pearl` (вынесено из `calibration.css` в `R3`).
 - `styles/calibrationParity.css` / `styles/calibrationMode.css` / `styles/calibrationUnclump.css` — parity Калибровки (`FT-26`–`FT-29`), 3-вкладочные режимы `[0.13]`+`[AI-40]` (`Скелет | Силуэт | Портрет`, Zero-CLS `88px`, `#calib-btn-pitch` `[2.7]`) и `[AI-45]` (`.calib-dock--4`, `Л`/`П`, `.calib-unclump-pill`, 0 `#34D399`).
-- `styles/camera.css` — стили полноэкранной Камеры v1.2: виньетки, строка затвора, экран «Нет доступа к камере», скрытие `.topbar` и безопасная зона тостов (`168px`/`292px`).
+- `styles/camera.css` / `styles/cameraViewportChrome.css` — стили полноэкранной Камеры v1.2: виньетки, сетка строки затвора (`cameraViewportChrome.css`: Grid `1fr auto 1fr`, `.cam-switch`, `.viewport-box::after` без blur и `#34D399`), экран «Нет доступа к камере», скрытие `.topbar` и безопасная зона тостов (`168px`/`292px`).
 - `styles/cameraHeader.css` — стили однострочной шапки Камеры (`⊞ · ◯ % · [⏱|⚡|⚙]`), `#hud-pill` и парящей подсказки `.cam-hint`.
 - `styles/cameraDock.css` — стили морфинг-дока Камеры (`Clear Glass` -> `Lens Coating`) и контекстного ползунка порога `70–95%`.
 - `styles/cameraStyleOverlay.css` — стили фото-слоя (`Фото` / мягкий фоллбек `Призрак`) и контролов панели дока `Вид → Стиль` (`0.5a`).
@@ -46,8 +46,8 @@
 - `styles/cameraPitchGauge.css` / `styles/cameraWaveBBurstPlaylist.css` — Волна B Камеры: правая шкала наклона `[2.7]` (`z-index: 12`, `#34D399` только на `.is-locked`) + iOS-пилюля датчика, 3-сегментное кольцо burst `[2.2]`, `.cam-playlist-pill` `[3.1]` и `.cam-spot-anchor` `[AI-24]` (`z-index: 9`, 0 `#34D399`).
 - `styles/gallery.css` / `styles/galleryStage.css` / `styles/galleryXray.css` / `styles/galleryWaveB.css` — стили Экрана 4: шапка, сцена, плёнка, оптический X-Ray, PiP / 50/50, группа серии `.gal-burst-group` + `★ Лучший кадр серии` (`[2.2]`) и карточка разбора `#gal-xray-card` (`z-index: 7`, ореолы `--coat-c2`, `[2.10]`, 0 `#34D399`).
 - `styles/settings.css` — стили Экрана 5 («Настройки»): шапка с Clear Glass бейджем `100% локально`, секции, подгруппы и экспорт/импорт.
-- `styles/settingsCards.css` — стили карточки оттенков («Оттенок интерфейса») и карточки `Pozy v1.2` на Экране 5.
-- `styles/sheet.css` — стили единого контроллера нижних шторок (`BottomSheet`: приватность, язык интерфейса, импорт поз и будущие шторки).
+- `styles/settingsCards.css` — стили карточки оттенков («Оттенок интерфейса»), блока экспорта/импорта `.data-io-*` и карточки `Pozy v1.3` на Экране 5.
+- `styles/sheet.css` / `styles/sheetViews.css` — стили единого контроллера нижних шторок (`BottomSheet`: `.sheet.opal::before`, приватность) и вынесенных представлений импорта/языка (`sheetViews.css`).
 - `styles/mistLoader.css` — стили Deep Evening Ambient Mist Loader (3 GPU-слоя тумана, `.mist-pill`, `.mist-pill-sheen`, `.mist-dot-ring`, `.is-boot` без стартового FOUC, ровная плотность вуали фаз 1–2, `prefers-reduced-motion`, 0 `#34D399`).
 - `src/main.js` — инициализация состояния, сервисов, роутера с паузой/запуском камеры и контроллера.
 - `src/core/types.js` / `src/core/runtimeTypes.js` / `src/core/faceTypes.js` — централизованные JSDoc `@typedef` контракты из `SPEC.md` (`TrackingMode` с `'face'`, `FaceReferenceData`, `TargetCameraPitch`, `BurstShotMeta`, `ShotBreakdown`, `SpotAnchor`, `PoseReference`, `CapturedShot`, `AppState`).
@@ -111,7 +111,7 @@
 - `src/core/subjectLock.js` — чистый DOM-free модуль фиксации и удержания основного субъекта в кадре (IoU, центроид/масштаб торса, EMA-сглаживание, grace period 1000 мс и защита `closeup`).
 - `src/core/preCropLogic.js` / `src/core/shareTargetLogic.js` — DOM-free математика `[0.12]` (лимиты `20 МБ`/`24 Мп`, рамка, 4 угла, `<96px`, детектор коллажей `AI-35`) и `[0.15]` (парсер `?share-target=1`, лимиты JSON `5 МБ` UTF-8 / `200` поз, `ImportPosesJsonResult`).
 - `src/core/stockPhotoCatalog.js` / `src/core/presetData.js` / `src/core/presetAuditLogic.js` — компактный Heavy+FlipTTA каталог 24 стоковых `.webp` (`w×h`, `applyFramingVisibilityMask`), 6 встроенных пресетов (`closeup-portrait` → `recommendedTrackingMode: "face"`) и DOM-free инварианты аудита 57 стоковых поз (`[BUG-70]`).
-- `src/core/pwaLogic.js` / `src/core/pwaPrecacheList.js` — чистая логика PWA (`posematch-shell-v3`, `posematch-share-target-v1`) и полный декларативный список статических рантайм-ресурсов оболочки (`306` записей, 0 dev-скриптов).
+- `src/core/pwaLogic.js` / `pwaPrecacheList.js` / `pwaPrecacheAssets.js` / `pwaPrecacheCore.js` / `pwaPrecacheUi.js` — чистая логика PWA (`posematch-shell-v3`, `posematch-share-target-v1`) и разбитый на 3 домена агрегатор статических рантайм-ресурсов оболочки (`322` записи, 0 dev-скриптов).
 - `src/core/mistLoaderLogic.js` — чистая DOM-free логика, тайминги, хореография глаз и копирайт Deep Evening Ambient Mist Loader.
 - `src/services/shutterQualityGateService.js` — ленивый сервис гейта `AI-04` на едином мини-canvas `96×96` (создаётся только при `score >= 85%`, троттлинг резкости `130 мс`, `dispose()` с обнулением canvas).
 - `src/services/faceLandmarkerService.js` / `src/services/faceImageService.js` — ленивый MediaPipe `FaceLandmarker` в режимах `VIDEO` и `IMAGE` (`2.3` + `[AI-40]`, `outputFaceBlendshapes` + `outputFacialTransformationMatrixes`), общая очередь `mediapipeOpQueue.js` (1 активный граф даже в `basic`) и `dispose()`.
@@ -131,14 +131,14 @@
 - `src/services/cameraFlashService.js` — управление вспышкой при съёмке: импульсный аппаратный `torch` на задней камере с паузой ~180 мс и гарантированным выключением в `finally`, экранный fallback, проверка темноты для `auto` и снимок диагностики (`0.17b`).
 - `src/services/orientationService.js` — сервис датчика горизонта (`DeviceOrientationEvent`) с учётом `screen.orientation?.angle`, циклическим EMA, гистерезисом `0°` и безопасным iOS `requestPermission`.
 - `src/services/videoPreRotateService.js` — сервис пре-ротации VIDEO-кадра (`2.6`): нулевой оверхед на быстром пути `0°`, единый переиспользуемый offscreen `<canvas>` на `90°/180°/270°` и полная очистка в `dispose()`.
-- `src/services/audioEngine.js` — синглтон `AudioContext`, unlock на `mousedown`/`mouseup`/`click`/`touchend`/`keydown`, 1-сэмпловый прайминг, лимитер и детектор зависших часов.
+- `src/services/audioEngine.js` / `src/services/audioSynthPrimitives.js` — единый синглтон `AudioContext` (включая post-focus recovery, `ctxCtor` guard, 1-slot `pendingPlay`, cue-курсор и лимитер) + вынесенные Web Audio примитивы, выходная шина и очистка нод (`audioSynthPrimitives.js`).
 - `src/services/audioProfiles.js` — рецепты 4 затворов (`crystal`, `leica`, `silk`, `drop`), нот профилей (`kalimba`, `studio`) и `playXraySuedePulse`.
-- `src/services/audioFx.js` / `src/services/audioFxV13.js` — публичный фасад `AudioFX` и 9 тактильных рецептов `v1.3` (Волна A + Волна B: `playBurstTick`, `playBurstBest`, `playPitchLock`, `playPlaylistAdvance`, `playPlaylistDone`, `playAnchorPin` с guard `ctx?.state === "running"`).
+- `src/services/audioFx.js` / `src/services/audioUiCues.js` / `src/services/audioFxV13.js` — публичный фасад `AudioFX`, вынесенные UI-рецепты (`audioUiCues.js`) и тактильные рецепты `v1.3` (`playErrorThud`, `playApertureSnap`, `playUnclumpSpark`, `wasUnclumpSparkRecent`, `playPitchLockPing`, `playBurstBestChime`, `playPlaylistAdvanceStep`, `playPlaylistCompleteChord`, `playAnchorPinTick`, `playXrayFocusTick`).
 - `src/services/mistLoaderAudio.js` — autoplay-safe хелпер входного шёпота и аккорда готовности калимбы для Mist Loader (без `unlock()`/`resume()` до первого жеста).
 - `src/services/hapticsService.js` — тактильный отклик `Haptics` (`tick`, `tap`, `focusLock`, `shutter`) с поддержкой Capacitor-провайдера.
-- `src/services/audioVoiceService.js` — публичный сервис озвучки: синхронный жест-прайминг (`VOICE_PRIME_TEXT`), разрешение `hintId` через `resolveVoiceHintText`, очередь `busy`/4с-сброс, кулдаун и Web Audio fallback (232 строки).
-- `src/services/speechUtteranceRunner.js` — низкоуровневый раннер `SpeechSynthesisUtterance`: приоритет `ru-RU`, однократный `voiceschanged`, GC-guard `activeUtterance` и watchdog 1500 мс (148 строк).
-- `src/services/webAudioService.js` — Web Audio синтез: «Парктроник», щелчок затвора, тик отсчета и мягкий двухтоновый fallback-сигнал.
+- `src/services/audioVoiceService.js` — публичный сервис озвучки: 1-shot жест-прайминг, разрешение `hintId`, подавление fallback-тона на таймерных подсказках, очередь `busy`/4с-сброс и кулдаун.
+- `src/services/speechUtteranceRunner.js` — низкоуровневый раннер `SpeechSynthesisUtterance`: приоритет `ru-RU`, однократный `voiceschanged`, GC-guard `activeUtterance` и watchdog 1500 мс.
+- `src/services/webAudioService.js` — тонкий адаптер поверх `AudioFX.engine` (`0` собственных `AudioContext`: `ensureAudioContext`, `playShutterSound`, `playCountdownTick` и двухтоновый fallback-сигнал с гейтом `audioFxEnabled`).
 - `src/services/storageService.js` — чтение/запись пользовательских калибровок и настроек в `localStorage`.
 - `src/services/myPacksService.js` — безопасное чтение/запись `pozy_my_packs_v1` в `localStorage` с гидратацией идей и обработкой `QuotaExceededError`.
 - `src/state/store.js` — реактивный Store состояния `AppState`, экшены переходов и `findPoseByIdInState`.
@@ -155,7 +155,7 @@
 - `src/ui/floatingTabBarArmed.js` — контроллер хореографии `isPozyArmed` (`FT-07`: подпись `Снять`, 1150 мс реакция `happy` + `pulse()`, `pulseSeq` и активность Pozy) и таймеров таб-бара.
 - `src/ui/poseRefMedia.js` — живая фото-карточка `PoseRefMedia` с `object-position`, вуалью `.pose-photo-scrim` и бесшовным fallback на SVG-силуэт.
 - `src/ui/appSheetsWiring.js` / `src/ui/importFlowController.js` — обвязка `BottomSheet`, всех шторок и оркестратор импорта `[0.12]`/`[0.15]` (вынесены из `src/main.js`).
-- `src/ui/preCropOverlay.js` / `src/ui/preCropDomBuilder.js` — полноэкранный darkroom Pre-Crop и UI-сплиттер коллажей `AI-35` (in-place обновление ячеек без перемонтажа `<img>`, 4 уголка, pointer capture).
+- `src/ui/preCropOverlay.js` / `preCropInteractions.js` / `preCropDomBuilder.js` / `preCropDomSync.js` — полноэкранный darkroom Pre-Crop и UI-сплиттер коллажей `AI-35` (in-place обновление ячеек без перемонтажа `<img>`, 4 уголка, идемпотентные pointer/`Escape` слушатели и DOM-синхронизация).
 - `src/ui/shareTargetSheetView.js` / `src/ui/importAlertCard.js` — шторка приёма `1..4` фото Web Share Target (`revokeObjectURL` в cleanup) и общие карточки ошибок импорта/квоты.
 - `src/ui/posesSheetViews.js` / `posesUploadSheetView.js` / `posesOptionsSheetView.js` — шторки экрана «Позы» (`uploadPhoto` с тихим `paste` + cleanup, `poseOptions`).
 - `src/ui/ideasSheetViews.js` — шторки подборок (`ideaPack` и `userPack`), вынесенные из `posesSheetViews.js`.
@@ -168,11 +168,11 @@
 - `src/ui/screenNotice.js` — идемпотентный контроллер и DOM-рендерер баннера уведомлений `.app-notice` для всех 4 экранов.
 - `src/ui/mistLoader.js` — полноэкранный Deep Evening Ambient Mist Loader (3 GPU-слоя тумана, `.mist-pill`, хореография глаз мини-Pozy и полный cleanup таймеров/RAF).
 - `src/ui/cameraBurstRunner.js` — последовательный контроллер серии `burst` (отменяемые задержки, `try/finally` для `isBursting` и фактический счётчик сохранённых кадров).
-- `src/ui/cameraController.js` — жизненный цикл видеопотока, пауза/возобновление камеры, защита от гонок, проброс контекста вспышки/`lightSampler`/`getFacingMode` и координация записи позы.
+- `src/ui/cameraController.js` / `src/ui/cameraCaptureCoordinator.js` — жизненный цикл видеопотока, пауза/возобновление камеры, защита от гонок и вынесенный координатор burst/таймера/вспышки (`cameraCaptureCoordinator.js`).
 - `src/ui/cameraStreamActions.js` — фабрика управления видеопотоком, подключения и переключения камер (`connectCamera`, `selectCamera`, `switchCamera`, `resetSession`), логирование сбоев в Диагностику, откат на рабочую камеру с тостом при ошибке/таймауте переключения и повторный опрос `enumerateDevices` + `devicechange` для кнопки переворота `↺`.
-- `src/ui/cameraFrameGates.js` / `src/ui/cameraFrameDetector.js` / `src/ui/cameraBurstPlaylistFlow.js` — гейты кадра (`AI-25`, `2.3`, `AI-29`, `AI-04`, `2.1`), маршрутизация 1 активного ML-графа (`Face`/`Pose` через `mediapipeOpQueue.js`) и оркестратор `[2.2]`/`[3.1]`.
+- `src/ui/cameraFrameGates.js` / `cameraFrameHintResolver.js` / `cameraFrameDetector.js` / `cameraBurstPlaylistFlow.js` — гейты кадра (`AI-25`, `2.3`, `AI-29`, `AI-04`, `2.1`), резолвер подсказок/речи (`cameraFrameHintResolver.js`), маршрутизация 1 активного ML-графа (`Face`/`Pose` через `mediapipeOpQueue.js`) и оркестратор `[2.2]`/`[3.1]`.
 - `src/ui/portraitGuideRenderer.js` — деликатная портретная направляющая `[AI-40]` на `<canvas>` (`--coat-*`, `#34D399` только при lock).
-- `src/ui/cameraFrameProcessor.js` / `src/ui/cameraPanelWatch.js` — оркестратор видеокадра (пре-ротация `2.6`, `cameraFramePipeline`, пропуск детекции в `silhouette`, `cameraFrameGates`, `drawStageOverlay`, HUD, AudioFX, голос) и наблюдатель панелей Камеры.
+- `src/ui/cameraFrameProcessor.js` / `cameraFrameOverlayDraw.js` / `cameraPanelWatch.js` — оркестратор видеокадра (пре-ротация `2.6`, `cameraFramePipeline`, пропуск детекции в `silhouette`, `cameraFrameGates`, вынесенная rAF-отрисовка и кэш палитры в `cameraFrameOverlayDraw.js`, HUD, AudioFX, голос) и наблюдатель панелей Камеры.
 - `src/ui/cameraShotCapture.js` — контроллер асинхронного захвата видеокадра `takeShot` в JPEG `Blob` + `ObjectURL` с управлением вспышкой через `withCaptureFlash`, защитой `isCapturing` и снэпшотом состояния.
 - `src/ui/cameraPoseRecorder.js` — контроллер 3-секундного отсчета и записи эталонной позы с камеры.
 - `src/ui/cameraTimerRunner.js` — таймер обратного отсчёта `1000ms` с озвучкой `t3`/`t2`/`t1`, тиком `AudioFX`/`Haptics` и гарантированной отменой.
@@ -189,12 +189,12 @@
 - `src/ui/screens/ideasMediaHelper.js` — предзагрузка обложек «Идей» в кэш сессии и мгновенный SVG-силуэт-фолбэк без мигания чёрных квадратов с `alt`-текстом (`BUG-61`).
 - `src/ui/screens/ideasShelfBuilder.js` — DOM-строители Hero-карточки, горизонтальных полок и подэкрана полки (`renderIdeasSubscreenContent`).
 - `src/ui/screens/ideasScreen.js` — полноценный экран «Идеи» (`#screen-ideas`): фильтры со скользящим ползунком, `IntersectionObserver` по 4, recessed-подэкран полки (`activeShelf`) и полный `cleanup()`.
-- `src/ui/screens/posesSeriesDock.js` — док сборки серии и inline-сохранения подборки в `pozy_my_packs_v1` (вынесен из `posesViewHelpers.js`, `BUG-29`).
+- `src/ui/screens/posesSeriesDock.js` / `posesSeriesSaveForm.js` — док сборки серии и вынесенная in-place форма сохранения подборки в `pozy_my_packs_v1` без сброса фокуса/каретки (`posesSeriesSaveForm.js`).
 - `src/ui/screens/posesShelfHelpers.js` — вспомогательные строители шапки/фильтров/пустых состояний экрана «Позы» и WeakMap-мемоизация полки «Мои подборки» (`FT-02`).
 - `src/ui/screens/posesViewHelpers.js` — Экран 1: рендер карточек с `PoseRefMedia` и пустых состояний со сквирклом.
 - `src/ui/screens/calibrationScreen.js` / `calibrationDraftSession.js` / `calibrationStageSync.js` / `calibrationModeSync.js` — Экран 2 (`[0.13]`+`[AI-45]`+`[AI-40]`+`[2.7]`): сессия черновика, 3 вкладки `Скелет | Силуэт | Портрет`, целевой наклон `#calib-btn-pitch`, синхронизация сцены и cleanup.
 - `src/ui/screens/calibrationScreenBindings.js` / `calibrationToolBindings.js` / `calibrationNameSync.js` — жесты холста, режимы/слайдер/наклон, кнопки тулбара (`Отменить | Л ↔ П | Отразить | Сброс`), debounce имени и сохранение Экрана 2.
-- `src/ui/screens/calibrationDomBuilder.js` / `calibrationToolbarDom.js` / `calibrationModeDom.js` / `calibrationPortraitDom.js` / `calibrationCutoutLoader.js` / `calibrationFaceLoader.js` — DOM Экрана 2, 4-кнопочный тулбар, 3-вкладочный сегмент, портретная панель/ошибка `[AI-40]`, пилюли Pozy и async-загрузчики вырезки и `FaceLandmarker` (`IMAGE`).
+- `src/ui/screens/calibrationDomBuilder.js` / `calibrationToolbarDom.js` / `calibrationModeDom.js` / `calibrationPortraitDom.js` / `calibrationLoaders.js` / `calibrationCutoutLoader.js` / `calibrationFaceLoader.js` — DOM Экрана 2, 4-кнопочный тулбар, 3-вкладочный сегмент, портретная панель/ошибка `[AI-40]`, пилюли Pozy и async-загрузчики изображения/вырезки/`FaceLandmarker` (`IMAGE`).
 - `src/ui/screens/calibrationCanvasRenderer.js` / `calibrationSkeletonDraw.js` — рендер холста калибровки и цветовых ветвей скелета `--coat-c1`/`--coat-c2` + плечевые бейджи `Л`/`П` (не в лупе, 0 `#34D399`).
 - `src/ui/screens/calibrationLoupeOverlay.js` — оптическая лупа `112px` Калибровки со смещением `~88px`, тонким опаловым кольцом `--coat-*` и бесшовным сэмплингом у краёв.
 - `src/ui/screens/calibrationSilhouetteHelper.js` — рендер контура/призрака и исключённых по кадрированию суставов для холста Калибровки.
@@ -217,9 +217,9 @@
 - `src/ui/screens/galleryDomBuilder.js` / `galleryStageGestures.js` — программная сборка DOM Экрана 4 (`#gal-xray-card`, инлайн `★ Лучший кадр серии`) и pre-extract контроллера жестов сцены.
 - `src/ui/screens/galleryScreen.js` / `galleryScreenBindings.js` — Экран 4: полноэкранный просмотр со свайпами, Hold/Pin X-Ray + интерактивный фокус причин `[2.10]`, PiP / 50/50, «Переснять»/«Скачать»/«Удалить» и `cleanup()`.
 - `src/ui/screens/galleryViewHelpers.js` / `galleryXrayView.js` / `galleryFilmstripView.js` — in-place рендер сцены (без перемонтажа `<img>`), SVG-скелет X-Ray с ореолами `--coat-c2` и `#gal-xray-card` (`[2.10]`), плёнка миниатюр с рамками `.gal-burst-group` (`[2.2]`) и Empty State.
-- `src/ui/screens/settingsScreen.js` — Экран 5: Настройки (6 секций, Clear Glass бейдж приватности, оттенки интерфейса, синхронизация с Store/AudioFX).
+- `src/ui/screens/settingsScreen.js` / `settingsCoreSections.js` — Экран 5: Настройки (вынесенные секции 1–3 в `settingsCoreSections.js`, Clear Glass бейдж приватности, оттенки интерфейса, `cleanup`/`setActive`/`destroy`, синхронизация с Store/AudioFX).
 - `src/ui/screens/settingsViewHelpers.js` — Экран 5: строители тумблеров, скользящих сегментов, ползунка порога, бейджа приватности и карточки оттенков.
-- `src/ui/screens/settingsExtraSections.js` — Экран 5: подгруппа звука затвора/профилей с `▶ Пример`, секция «Приложение и данные», карточка `Pozy v1.2` (с пасхалкой 5 тапов для «Диагностики»).
+- `src/ui/screens/settingsExtraSections.js` — Экран 5: подгруппа звука затвора/профилей с `▶ Пример`, секция «Приложение и данные», карточка `Pozy v1.3` (с пасхалкой 5 тапов для «Диагностики»).
 - `src/ui/screens/settingsDataHelpers.js` — Экран 5: скачивание полной коллекции поз в `.json`-файл (`downloadPosesJsonFile`) и 5-тап тоггл секции «Диагностика» (`createDiagnosticsTapToggle`).
 - `src/ui/screens/settingsDiagnosticsSection.js` — Экран 5: секция «Диагностика» (копирование отчёта, сброс кэша Service Worker и ссылка на канал поддержки; скрыта до пасхалки `BUG-38`).
 - `tests/poseMath.test.js` / `hubFeature.test.js` / `calibrationFeature.test.js` / `calibrationLogic.test.js` / `router.test.js` — базовые юнит-тесты математики поз, Store/квоты, калибровки и роутера.
@@ -239,6 +239,7 @@
 - `tests/calibrationUnclumpSwap.test.js` — тесты `[AI-45]` (авто-раздвижка комков, 1-Tap `Л ↔ П`, Undo/Reset, бейджи, `0` `.app-toast`, `destroy()`, `playUnclumpSpark`).
 - `tests/presetCalibrationInvariants.test.js` — тесты `[BUG-70]` (парсинг заголовков 24 `.webp`, инварианты 57 стоковых поз, `closeup-portrait` → `recommendedTrackingMode: "face"`, порог `0.5` и `contain`-бокс Камеры).
 - `tests/waveBPreEchelonContracts.test.js` / `facePoseMode.test.js` / `gazePitchLogic.test.js` / `cameraPitchGaugeUi.test.js` / `waveBBurstCore.test.js` / `waveBPlaylistAnchor.test.js` / `calibrationPortraitUi.test.js` / `shotBreakdownLogic.test.js` / `galleryWaveB.test.js` — юнит- и UI-тесты Волны B (`[AI-40]`, `[AI-29]`, `[2.7]`, `[2.2]`, `[3.1]`, `[AI-24]`, `[2.10]`).
+- `tests/basket1SystemCss.test.js` / `basket1AudioEngine.test.js` / `basket1CameraCalib.test.js` / `basket1GallerySettings.test.js` / `basket1PosesPreCropSheets.test.js` / `basket1Integration.test.js` — регрессионный и интеграционный пакет «Корзины 1» (`bugfix_basket_one_v13`).
 
 ## Ключевые архитектурные решения (ADR)
 

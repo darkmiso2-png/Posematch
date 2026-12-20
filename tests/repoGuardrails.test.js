@@ -142,6 +142,67 @@ describe("Detector 1: PRECACHE_URLS bidirectional integrity", () => {
       )
     ).toBe(true);
   });
+
+  it("resolves 1-hop static spreads of imported string-literal arrays preserving sourceFile", () => {
+    const dir = makeValidPwaFixture({
+      "src/core/pwaPrecacheAssets.js": `export const PRECACHE_ASSETS_URLS = ${JSON.stringify([
+        "./",
+        "./index.html",
+        "./manifest.webmanifest",
+        "./icons/icon.svg",
+        "./styles/app.css",
+        "./assets/images/pose-a.webp"
+      ])};\n`,
+      "src/core/pwaPrecacheCore.js": `export const PRECACHE_CORE_URLS = ${JSON.stringify([
+        "./src/main.js",
+        "./src/core/pwaLogic.js",
+        "./src/core/pwaPrecacheList.js",
+        "./src/core/pwaPrecacheAssets.js",
+        "./src/core/pwaPrecacheCore.js"
+      ])};\n`,
+      "src/core/pwaPrecacheList.js": [
+        'import { PRECACHE_ASSETS_URLS } from "./pwaPrecacheAssets.js";',
+        'import { PRECACHE_CORE_URLS } from "./pwaPrecacheCore.js";',
+        "export const PRECACHE_URLS = [...PRECACHE_ASSETS_URLS, ...PRECACHE_CORE_URLS];"
+      ].join("\n")
+    });
+    const res = checkPrecacheIntegrity(dir);
+    expect(res.ok).toBe(true);
+    expect(res.sourceFile).toBe("src/core/pwaPrecacheList.js");
+    expect(res.precacheCount).toBe(11);
+    expect(res.expectedCount).toBe(11);
+  });
+
+  it("rejects dynamic, non-imported, nested 2-hop, and non-literal spread elements", () => {
+    const dir = makeValidPwaFixture({
+      "src/core/pwaPrecacheBadDyn.js": [
+        "const dyn = './styles/app.css';",
+        "export const BAD_LIT = [dyn];"
+      ].join("\n"),
+      "src/core/pwaPrecacheNested.js": [
+        'import { BAD_LIT } from "./pwaPrecacheBadDyn.js";',
+        "export const NESTED = [...BAD_LIT];"
+      ].join("\n"),
+      "src/core/pwaPrecacheList.js": [
+        'import { BAD_LIT } from "./pwaPrecacheBadDyn.js";',
+        'import { NESTED } from "./pwaPrecacheNested.js";',
+        "const LOCAL = ['./'];",
+        "const getDyn = () => ['./index.html'];",
+        "export const PRECACHE_URLS = [...BAD_LIT, ...NESTED, ...LOCAL, ...getDyn()];"
+      ].join("\n")
+    });
+    const res = checkPrecacheIntegrity(dir);
+    expect(res.ok).toBe(false);
+    expect(res.sourceFile).toBe("src/core/pwaPrecacheList.js");
+    expect(res.violations.some((v) => v.includes("Non-literal in BAD_LIT"))).toBe(true);
+    expect(res.violations.some((v) => v.includes("Non-literal spread in NESTED"))).toBe(true);
+    expect(res.violations.some((v) => v.includes("Unresolved spread LOCAL in PRECACHE_URLS"))).toBe(
+      true
+    );
+    expect(res.violations.some((v) => v.includes("Non-literal spread in PRECACHE_URLS"))).toBe(
+      true
+    );
+  });
 });
 
 describe("Detector 2: src/core/ AST purity", () => {

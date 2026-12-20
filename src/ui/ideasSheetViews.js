@@ -4,8 +4,35 @@ import { getAddedIdeaPackIds } from "../core/ideasScreenLogic.js";
 import { pluralPoses } from "../core/poseCatalogLogic.js";
 import { AudioFX } from "../services/audioFx.js";
 import { Haptics } from "../services/hapticsService.js";
+import { resolvePosePhotoSrc } from "./poseRefMedia.js";
 import { createIdeaCoverMedia } from "./screens/ideasMediaHelper.js";
 import { createUiIcon } from "./uiIcons.js";
+
+const PAID_GATE_MSG =
+  "Оплата авторских подборок откроется совсем скоро — пока доступны бесплатные подборки.";
+
+/**
+ * @template {keyof HTMLElementTagNameMap} K
+ * @param {K} tag
+ * @param {string} [cls]
+ * @param {string} [text]
+ * @returns {HTMLElementTagNameMap[K]}
+ */
+function mk(tag, cls = "", text = "") {
+  const el = document.createElement(tag);
+  if (cls) el.className = cls;
+  if (text) el.textContent = text;
+  if (tag === "button") /** @type {HTMLButtonElement} */ (el).type = "button";
+  return el;
+}
+
+/** @returns {HTMLParagraphElement} */
+function createSheetErrorBox() {
+  const el = mk("p", "pose-sheet-error");
+  el.setAttribute("role", "alert");
+  el.hidden = true;
+  return el;
+}
 
 /**
  * @param {string} badgeText
@@ -25,41 +52,24 @@ function buildPackSheetHead(
   isMyCustomBadge = false,
   authorText = ""
 ) {
-  const head = document.createElement("div");
-  head.className = "pack-sheet-head";
-  const titleWrap = document.createElement("div");
-  titleWrap.className = "pack-sheet-title-wrap";
-  const badges = document.createElement("div");
-  badges.className = "pack-sheet-badges";
+  const head = mk("div", "pack-sheet-head");
+  const titleWrap = mk("div", "pack-sheet-title-wrap");
+  const badges = mk("div", "pack-sheet-badges");
 
-  if (isMyCustomBadge) {
-    const myBadge = document.createElement("span");
-    myBadge.className = "user-pack-my-badge";
-    myBadge.textContent = "Моя";
-    badges.appendChild(myBadge);
-  } else if (authorText) {
-    const author = document.createElement("span");
-    author.className = "pack-sheet-author";
-    author.textContent = authorText;
-    badges.appendChild(author);
-  }
+  if (isMyCustomBadge) badges.appendChild(mk("span", "user-pack-my-badge", "Моя"));
+  else if (authorText) badges.appendChild(mk("span", "pack-sheet-author", authorText));
 
-  const statusBadge = document.createElement("span");
-  statusBadge.className = `pack-sheet-price tabnum${isAddedBadge ? " pack-sheet-price--added" : ""}`;
+  const statusBadge = mk(
+    "span",
+    `pack-sheet-price tabnum${isAddedBadge ? " pack-sheet-price--added" : ""}`
+  );
   if (isAddedBadge) statusBadge.appendChild(createUiIcon("check", 11, 2.4));
-  const badgeLabel = document.createElement("span");
-  badgeLabel.textContent = badgeText;
-  statusBadge.appendChild(badgeLabel);
+  statusBadge.appendChild(mk("span", "", badgeText));
   badges.appendChild(statusBadge);
 
-  const title = document.createElement("h3");
-  title.className = "pack-sheet-title";
-  title.textContent = titleText;
-  titleWrap.append(badges, title);
+  titleWrap.append(badges, mk("h3", "pack-sheet-title", titleText));
 
-  const closeBtn = document.createElement("button");
-  closeBtn.type = "button";
-  closeBtn.className = "pose-opt-close";
+  const closeBtn = mk("button", "pose-opt-close");
   closeBtn.setAttribute("aria-label", closeAria);
   closeBtn.appendChild(createUiIcon("x", 15));
   closeBtn.addEventListener("click", onClose);
@@ -76,32 +86,29 @@ function buildPackSheetHead(
  * @returns {HTMLElement}
  */
 function buildPreviewCard(pose, idx, onTap = null) {
-  const card = document.createElement(onTap ? "button" : "div");
+  const card = mk(
+    onTap ? "button" : "div",
+    onTap ? "pack-preview-card is-tappable" : "pack-preview-card"
+  );
   if (onTap) {
-    /** @type {HTMLButtonElement} */ (card).type = "button";
-    card.className = "pack-preview-card is-tappable";
     card.setAttribute("aria-label", `Снимать с позы №${idx + 1} «${pose.name}»`);
     card.addEventListener("click", onTap);
-  } else {
-    card.className = "pack-preview-card";
   }
   card.setAttribute("role", "listitem");
 
-  const stage = document.createElement("div");
-  stage.className = `pack-preview-stage${pose.photoUrl ? " has-photo" : ""}`;
+  const photoSrc = resolvePosePhotoSrc(pose);
+  const stage = mk("div", `pack-preview-stage${photoSrc ? " has-photo" : ""}`);
   if (pose.bg) stage.style.background = pose.bg;
 
   if (onTap) {
-    const idxBadge = document.createElement("span");
-    idxBadge.className = "user-pack-pose-idx tabnum";
+    const idxBadge = mk("span", "user-pack-pose-idx tabnum", String(idx + 1));
     idxBadge.setAttribute("aria-hidden", "true");
-    idxBadge.textContent = String(idx + 1);
     stage.appendChild(idxBadge);
   }
 
   stage.appendChild(
     createIdeaCoverMedia({
-      src: pose.photoUrl,
+      src: photoSrc,
       alt: pose.name,
       framing: pose.framing,
       photoPosition: pose.photoPosition,
@@ -110,13 +117,9 @@ function buildPreviewCard(pose, idx, onTap = null) {
     })
   );
 
-  const meta = document.createElement("div");
-  meta.className = "pack-preview-meta";
-  const b = document.createElement("b");
-  b.textContent = pose.name;
-  const span = document.createElement("span");
-  span.textContent = pose.framingLabel || (pose.framing ? FRAMING_LABELS[pose.framing] : "");
-  meta.append(b, span);
+  const meta = mk("div", "pack-preview-meta");
+  const framingText = pose.framingLabel || (pose.framing ? FRAMING_LABELS[pose.framing] : "");
+  meta.append(mk("b", "", pose.name), mk("span", "", framingText));
 
   card.append(stage, meta);
   return card;
@@ -126,9 +129,9 @@ function buildPreviewCard(pose, idx, onTap = null) {
  * @typedef {Object} IdeasSheetDeps
  * @property {() => import("../core/types.js").AppState} getState
  * @property {(pack: import("../core/ideasTypes.js").IdeaPack) => { ok: boolean, added?: boolean, error?: string }} onAddIdeaPack
- * @property {(pack: import("../core/ideasTypes.js").IdeaPack) => void} onShootIdeaPack
+ * @property {(pack: import("../core/ideasTypes.js").IdeaPack) => void | { ok: boolean, error?: string, reason?: string }} onShootIdeaPack
  * @property {(pack: import("../core/ideasTypes.js").UserPack, startPoseId?: string) => void} onShootUserPack
- * @property {(packId: string) => void} onRemoveUserPack
+ * @property {(packId: string) => void | { ok: boolean, error?: string }} onRemoveUserPack
  */
 
 /**
@@ -159,52 +162,40 @@ export function registerIdeasSheetViews(bottomSheet, deps) {
       pack.author
     );
 
-    const desc = document.createElement("p");
-    desc.className = "pack-sheet-desc";
-    desc.textContent = pack.description;
-
-    const grid = document.createElement("div");
-    grid.className = "pack-sheet-grid";
+    const desc = mk("p", "pack-sheet-desc", pack.description);
+    const grid = mk("div", "pack-sheet-grid");
     grid.setAttribute("role", "list");
     grid.setAttribute("aria-label", `Позы подборки «${pack.title}»`);
     pack.poses.forEach((pose, idx) => grid.appendChild(buildPreviewCard(pose, idx, null)));
 
-    const errBox = document.createElement("p");
-    errBox.className = "pose-sheet-error";
-    errBox.hidden = true;
-
-    const gateNote = document.createElement("p");
-    gateNote.className = "pack-sheet-gate-note";
+    const errBox = createSheetErrorBox();
+    const gateNote = mk("p", "pack-sheet-gate-note");
     gateNote.hidden = true;
-
-    const footerWrap = document.createElement("div");
-    footerWrap.className = "pack-sheet-actions";
+    const footerWrap = mk("div", "pack-sheet-actions");
 
     const renderFooter = () => {
       if (isAdded) {
-        const split = document.createElement("div");
-        split.className = "pack-sheet-cta-split";
-
-        const addedBtn = document.createElement("button");
-        addedBtn.type = "button";
-        addedBtn.className = "pack-sheet-added-btn";
+        const split = mk("div", "pack-sheet-cta-split");
+        const addedBtn = mk("button", "pack-sheet-added-btn");
         addedBtn.setAttribute("aria-label", "Подборка в Позах — закрыть");
-        const addedIc = document.createElement("span");
-        addedIc.className = "pack-sheet-added-ic";
+        const addedIc = mk("span", "pack-sheet-added-ic");
         addedIc.setAttribute("aria-hidden", "true");
         addedIc.appendChild(createUiIcon("check", 14, 2.4));
-        const addedLabel = document.createElement("span");
-        addedLabel.textContent = "В Позах";
-        addedBtn.append(addedIc, addedLabel);
+        addedBtn.append(addedIc, mk("span", "", "В Позах"));
         addedBtn.addEventListener("click", () => ctx.close(true));
 
-        const shootBtn = document.createElement("button");
-        shootBtn.type = "button";
-        shootBtn.className = "btn-pearl pack-sheet-cta pack-sheet-shoot-btn tabnum";
-        const shootSpan = document.createElement("span");
-        shootSpan.textContent = "Снимать подборку";
-        shootBtn.append(createUiIcon("camera", 16, 2), shootSpan);
-        shootBtn.addEventListener("click", () => deps.onShootIdeaPack(pack));
+        const shootBtn = mk("button", "btn-pearl pack-sheet-cta pack-sheet-shoot-btn tabnum");
+        shootBtn.append(createUiIcon("camera", 16, 2), mk("span", "", "Снимать подборку"));
+        shootBtn.addEventListener("click", () => {
+          errBox.hidden = true;
+          gateNote.hidden = true;
+          const res = deps.onShootIdeaPack(pack);
+          if (!res || res.ok) return;
+          const target = res.reason === "paid" ? gateNote : errBox;
+          target.textContent =
+            res.error || (res.reason === "paid" ? PAID_GATE_MSG : "Не удалось запустить подборку.");
+          target.hidden = false;
+        });
 
         split.append(addedBtn, shootBtn);
         footerWrap.replaceChildren(split);
@@ -212,30 +203,21 @@ export function registerIdeasSheetViews(bottomSheet, deps) {
       }
 
       if (isPaid) {
-        const payBtn = document.createElement("button");
-        payBtn.type = "button";
-        payBtn.className = "btn-pearl pack-sheet-cta pack-sheet-pay-btn tabnum";
-        const paySpan = document.createElement("span");
-        paySpan.textContent = `Открыть подборку · ${pack.priceRub} ₽`;
-        payBtn.appendChild(paySpan);
+        const payBtn = mk("button", "btn-pearl pack-sheet-cta pack-sheet-pay-btn tabnum");
+        payBtn.appendChild(mk("span", "", `Открыть подборку · ${pack.priceRub} ₽`));
         payBtn.addEventListener("click", () => {
           AudioFX.playTick();
           Haptics.tick();
           errBox.hidden = true;
-          gateNote.textContent =
-            "Оплата авторских подборок откроется совсем скоро — пока доступны бесплатные подборки.";
+          gateNote.textContent = PAID_GATE_MSG;
           gateNote.hidden = false;
         });
         footerWrap.replaceChildren(payBtn);
         return;
       }
 
-      const saveBtn = document.createElement("button");
-      saveBtn.type = "button";
-      saveBtn.className = "btn-pearl pack-sheet-cta pack-sheet-save-btn tabnum";
-      const saveSpan = document.createElement("span");
-      saveSpan.textContent = "Добавить в Позы";
-      saveBtn.append(createUiIcon("plus", 16, 2.2), saveSpan);
+      const saveBtn = mk("button", "btn-pearl pack-sheet-cta pack-sheet-save-btn tabnum");
+      saveBtn.append(createUiIcon("plus", 16, 2.2), mk("span", "", "Добавить в Позы"));
       saveBtn.addEventListener("click", () => {
         errBox.hidden = true;
         gateNote.hidden = true;
@@ -247,9 +229,7 @@ export function registerIdeasSheetViews(bottomSheet, deps) {
         }
         isAdded = true;
         statusBadge.className = "pack-sheet-price pack-sheet-price--added tabnum";
-        const badgeText = document.createElement("span");
-        badgeText.textContent = "В Позах";
-        statusBadge.replaceChildren(createUiIcon("check", 11, 2.4), badgeText);
+        statusBadge.replaceChildren(createUiIcon("check", 11, 2.4), mk("span", "", "В Позах"));
         renderFooter();
       });
       footerWrap.replaceChildren(saveBtn);
@@ -277,41 +257,47 @@ export function registerIdeasSheetViews(bottomSheet, deps) {
       pack.author || "Подборка Pozy"
     );
 
-    const desc = document.createElement("p");
-    desc.className = "pack-sheet-desc";
-    desc.textContent = `${pack.framingSummary} · тап по позе откроет камеру сразу с неё`;
-
-    const grid = document.createElement("div");
-    grid.className = "pack-sheet-grid user-pack-grid";
+    const desc = mk(
+      "p",
+      "pack-sheet-desc",
+      `${pack.framingSummary} — тап по позе откроет камеру сразу с неё`
+    );
+    const grid = mk("div", "pack-sheet-grid user-pack-grid");
     grid.setAttribute("role", "list");
     grid.setAttribute("aria-label", `Позы подборки «${pack.title}»`);
     pack.poses.forEach((pose, idx) =>
       grid.appendChild(buildPreviewCard(pose, idx, () => deps.onShootUserPack(pack, pose.id)))
     );
 
-    const shootBtn = document.createElement("button");
-    shootBtn.type = "button";
-    shootBtn.className = "btn-pearl pack-sheet-cta user-pack-shoot-cta tabnum";
-    shootBtn.textContent = `Снимать всю подборку (${pack.poses.length}) →`;
+    const errBox = createSheetErrorBox();
+    const shootBtn = mk(
+      "button",
+      "btn-pearl pack-sheet-cta user-pack-shoot-cta tabnum",
+      `Снимать всю подборку (${pack.poses.length}) →`
+    );
     shootBtn.addEventListener("click", () => deps.onShootUserPack(pack));
 
-    const secRow = document.createElement("div");
-    secRow.className = "user-pack-secondary-actions";
-    const removeBtn = document.createElement("button");
-    removeBtn.type = "button";
-    removeBtn.className = "act-btn act-btn--danger user-pack-sec-btn user-pack-sec-btn--full";
-    const rmLabel = document.createElement("span");
-    rmLabel.textContent = "Удалить из моих подборок";
-    removeBtn.append(createUiIcon("trash", 14), rmLabel);
-    removeBtn.addEventListener("click", () => deps.onRemoveUserPack(pack.id));
+    const secRow = mk("div", "user-pack-secondary-actions");
+    const removeBtn = mk(
+      "button",
+      "act-btn act-btn--danger user-pack-sec-btn user-pack-sec-btn--full"
+    );
+    removeBtn.append(createUiIcon("trash", 14), mk("span", "", "Удалить из моих подборок"));
+    removeBtn.addEventListener("click", () => {
+      errBox.hidden = true;
+      const res = deps.onRemoveUserPack(pack.id);
+      if (res && !res.ok) {
+        errBox.textContent = res.error || "Не удалось удалить подборку.";
+        errBox.hidden = false;
+      }
+    });
     secRow.appendChild(removeBtn);
 
     if (!panel.querySelector(".sheet-handle")) {
-      const handle = document.createElement("span");
-      handle.className = "sheet-handle";
+      const handle = mk("span", "sheet-handle");
       handle.setAttribute("aria-hidden", "true");
       panel.insertBefore(handle, panel.firstChild ?? panel.children?.[0] ?? null);
     }
-    panel.append(head, desc, grid, shootBtn, secRow);
+    panel.append(head, desc, grid, errBox, shootBtn, secRow);
   });
 }

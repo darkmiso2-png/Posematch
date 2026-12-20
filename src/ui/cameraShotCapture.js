@@ -1,6 +1,7 @@
 import { buildCapturedShotRecord } from "../core/cameraFramePipeline.js";
 import { AudioFX } from "../services/audioFx.js";
 import { withCaptureFlash } from "../services/cameraFlashService.js";
+import { Haptics } from "../services/hapticsService.js";
 import { captureVideoFrameBlob, revokeShotObjectUrl } from "../services/shotMediaService.js";
 import { addCapturedShot, getState } from "../state/store.js";
 
@@ -115,6 +116,7 @@ export function createCameraShotCapture(cameraView, getUserLandmarks, options = 
       }
 
       AudioFX.shutter(fromGesture);
+      Haptics.shutter();
       cameraView.triggerFlash();
 
       const shot = buildCapturedShotRecord({

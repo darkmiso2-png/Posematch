@@ -1,5 +1,6 @@
 import { SUPPORT_ISSUE_URL, formatDiagnosticsReport } from "../../core/diagnosticsLogic.js";
 import { AudioFX } from "../../services/audioFx.js";
+import { playErrorThud } from "../../services/audioFxV13.js";
 import { copyTextSafe } from "../../services/clipboardService.js";
 import {
   collectDiagnosticsSnapshot,
@@ -8,6 +9,8 @@ import {
 import { Haptics } from "../../services/hapticsService.js";
 import { createUiIcon } from "../uiIcons.js";
 import { createSettingsCard } from "./settingsViewHelpers.js";
+
+const CACHE_RESET_RELOAD_DELAY_MS = 400;
 
 /**
  * @param {string} titleText
@@ -41,6 +44,19 @@ function createRowContent(titleText, subText, iconName) {
 export function createDiagnosticsSection(actions = {}) {
   const card = createSettingsCard();
   let isBusy = false;
+  let destroyed = false;
+  /** @type {ReturnType<typeof setTimeout> | null} */
+  let reloadTimerId = null;
+
+  const clearReloadTimer = () => {
+    if (reloadTimerId === null) return;
+    if (typeof window !== "undefined" && typeof window.clearTimeout === "function") {
+      window.clearTimeout(reloadTimerId);
+    } else {
+      clearTimeout(reloadTimerId);
+    }
+    reloadTimerId = null;
+  };
 
   const copyBtn = document.createElement("button");
   copyBtn.type = "button";
@@ -58,13 +74,22 @@ export function createDiagnosticsSection(actions = {}) {
     void collectDiagnosticsSnapshot()
       .then((snapshot) => copyTextSafe(formatDiagnosticsReport(snapshot)))
       .then((copied) => {
+        if (destroyed) return;
         if (copied) {
           AudioFX.opticalDroplet(true);
           Haptics.tick();
           actions.onToast?.("Отчёт скопирован", { star: true });
         } else {
+          playErrorThud(false);
+          Haptics.tick();
           actions.onToast?.("Не удалось скопировать отчёт", { tone: "error" });
         }
+      })
+      .catch(() => {
+        if (destroyed) return;
+        playErrorThud(false);
+        Haptics.tick();
+        actions.onToast?.("Не удалось скопировать отчёт", { tone: "error" });
       })
       .finally(() => {
         isBusy = false;
@@ -88,19 +113,39 @@ export function createDiagnosticsSection(actions = {}) {
     Haptics.tick();
     void resetServiceWorkerCache()
       .then((res) => {
+        if (destroyed) {
+          isBusy = false;
+          return;
+        }
         if (res.ok) {
           actions.onToast?.("Кэш сброшен — обновляю...");
         } else {
+          playErrorThud(false);
+          Haptics.tick();
           actions.onToast?.("Не удалось полностью очистить кэш", { tone: "error" });
         }
-        if (typeof actions.onReload === "function") {
-          actions.onReload();
-        } else if (typeof window !== "undefined" && window.location?.reload) {
-          window.location.reload();
-        }
+        clearReloadTimer();
+        const schedule =
+          typeof window !== "undefined" && typeof window.setTimeout === "function"
+            ? window.setTimeout.bind(window)
+            : setTimeout;
+        reloadTimerId = schedule(() => {
+          reloadTimerId = null;
+          isBusy = false;
+          if (destroyed) return;
+          if (typeof actions.onReload === "function") {
+            actions.onReload();
+          } else if (typeof window !== "undefined" && window.location?.reload) {
+            window.location.reload();
+          }
+        }, CACHE_RESET_RELOAD_DELAY_MS);
       })
-      .finally(() => {
+      .catch(() => {
         isBusy = false;
+        if (destroyed) return;
+        playErrorThud(false);
+        Haptics.tick();
+        actions.onToast?.("Не удалось полностью очистить кэш", { tone: "error" });
       });
   });
 
@@ -120,6 +165,11 @@ export function createDiagnosticsSection(actions = {}) {
   card.append(copyBtn, resetBtn, issueLink);
 
   return {
-    el: card
+    el: card,
+    destroy() {
+      destroyed = true;
+      clearReloadTimer();
+      isBusy = false;
+    }
   };
 }

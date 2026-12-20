@@ -1,3 +1,5 @@
+import { disconnectNodesSafe } from "./audioSynthPrimitives.js";
+
 /**
  * Пресеты затворов (crystal, leica, silk, drop) и профилей (kalimba, studio) для AudioFX.
  * @typedef {import("./audioEngine.js").AudioSynthesisEngine} AudioSynthesisEngine
@@ -19,9 +21,9 @@ export function scheduleShutterAt(engine, ctx, type, now) {
     engine.playTone(ctx, now + 0.003, 1760, 0.095, 0.14, "sine", null, 0.002);
     engine.playTone(ctx, now + 0.012, 2637, 0.095, 0.11, "sine", null, 0.002);
   } else if (type === "leica") {
-    engine.playHighPassedBurst(ctx, now, 0.009, 3900, 2.8, 2200, 0.48);
+    engine.playHighPassedBurst(ctx, now, 0.009, 3900, 2.8, 2200, 0.36);
     engine.playTone(ctx, now + 0.0005, 1420, 0.014, 0.13, "triangle", null, 0.0006);
-    engine.playHighPassedBurst(ctx, now + 0.03, 0.014, 1650, 2.4, 900, 0.52);
+    engine.playHighPassedBurst(ctx, now + 0.03, 0.014, 1650, 2.4, 900, 0.38);
     engine.playTone(ctx, now + 0.0305, 980, 0.016, 0.11, "triangle", null, 0.0006);
   } else if (type === "silk") {
     engine.playHighPassedBurst(ctx, now, 0.018, 1650, 1.2, 420, 0.26);
@@ -51,7 +53,7 @@ export function scheduleNoteAt(
 ) {
   if (profile === "studio") {
     const bp = Math.min(4200, freq * 2.8);
-    engine.playHighPassedBurst(ctx, startTime, 0.016, bp, 1.6, 1200, vol * 3.4);
+    engine.playHighPassedBurst(ctx, startTime, 0.016, bp, 1.6, 1200, Math.min(0.36, vol * 2.0));
     engine.playTone(ctx, startTime, freq * 1.5, 0.072, vol * 1.15, "sine", null, 0.0015);
   } else {
     engine.playTone(ctx, startTime, freq, 0.32, vol, "sine");
@@ -116,6 +118,7 @@ export function playXraySuedePulse(engine, ctx, profile) {
   hp.connect(bp);
   bp.connect(pulseGain);
   pulseGain.connect(out);
+  pulseSrc.onended = () => disconnectNodesSafe(pulseSrc, hp, bp, pulseGain);
   pulseSrc.start(now);
   pulseSrc.stop(now + pulseDur + 0.006);
 

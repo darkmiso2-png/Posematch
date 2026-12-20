@@ -1,7 +1,9 @@
 import { pluralPoses } from "../../core/poseCatalogLogic.js";
 import { AudioFX } from "../../services/audioFx.js";
+import { playErrorThud } from "../../services/audioFxV13.js";
 import { Haptics } from "../../services/hapticsService.js";
 import { createUiIcon } from "../uiIcons.js";
+import { buildSeriesSaveForm, updateSeriesSaveForm } from "./posesSeriesSaveForm.js";
 
 /**
  * @typedef {Object} SeriesDockRenderParams
@@ -9,6 +11,7 @@ import { createUiIcon } from "../uiIcons.js";
  * @property {readonly string[]} seriesIds
  * @property {readonly import("../../core/types.js").PoseReference[]} allPoses
  * @property {boolean} [savingPack]
+ * @property {boolean} [selectOnMount]
  * @property {string} [packDraft]
  * @property {string} [saveError]
  * @property {boolean} [scrollChipsToEnd]
@@ -20,87 +23,6 @@ import { createUiIcon } from "../uiIcons.js";
  * @property {(draft: string) => void} [onPackDraftChange]
  * @property {(title: string) => void} [onSubmitSavePack]
  */
-
-/**
- * Создаёт встроенную форму сохранения серии в «Мои подборки».
- * @param {SeriesDockRenderParams} params
- * @returns {HTMLFormElement}
- */
-function buildSeriesSaveForm(params) {
-  const {
-    seriesIds,
-    packDraft = "",
-    saveError = "",
-    onCancelSavePack,
-    onPackDraftChange,
-    onSubmitSavePack
-  } = params;
-
-  const form = document.createElement("form");
-  form.className = "series-save-form";
-
-  const head = document.createElement("div");
-  head.className = "series-save-head";
-
-  const label = document.createElement("span");
-  label.className = "series-save-label tabnum";
-  label.textContent = `Сохранить в «Мои подборки» · ${pluralPoses(seriesIds.length)}`;
-
-  const backBtn = document.createElement("button");
-  backBtn.type = "button";
-  backBtn.className = "series-cancel-btn series-save-back-btn";
-  backBtn.textContent = "Назад";
-  backBtn.addEventListener("click", () => onCancelSavePack?.());
-
-  head.append(label, backBtn);
-
-  const row = document.createElement("div");
-  row.className = "series-save-row";
-
-  const input = document.createElement("input");
-  input.type = "text";
-  input.className = "series-save-input";
-  input.placeholder = "Название подборки...";
-  input.maxLength = 28;
-  input.value = packDraft;
-  input.setAttribute("aria-label", "Название подборки");
-  input.addEventListener("input", () => onPackDraftChange?.(input.value));
-  input.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") onCancelSavePack?.();
-  });
-
-  const submitBtn = document.createElement("button");
-  submitBtn.type = "submit";
-  submitBtn.className = "btn-pearl series-save-submit";
-  submitBtn.disabled = seriesIds.length === 0;
-  submitBtn.textContent = "Сохранить";
-
-  row.append(input, submitBtn);
-  form.append(head, row);
-
-  if (saveError) {
-    const errEl = document.createElement("p");
-    errEl.className = "pose-sheet-error";
-    errEl.setAttribute("role", "alert");
-    errEl.textContent = saveError;
-    form.appendChild(errEl);
-  }
-
-  form.addEventListener("submit", (e) => {
-    e.preventDefault();
-    if (seriesIds.length === 0) return;
-    onSubmitSavePack?.(input.value);
-  });
-
-  if (typeof requestAnimationFrame === "function") {
-    requestAnimationFrame(() => {
-      input.focus?.();
-      input.select?.();
-    });
-  }
-
-  return form;
-}
 
 /**
  * Рендерит содержимое нижней плавающей плашки сборщика серии.
@@ -123,14 +45,22 @@ function renderSeriesDock(dockWrap, params) {
   dockWrap.classList.toggle("is-hidden", !seriesMode);
   dockWrap.setAttribute("aria-hidden", String(!seriesMode));
 
-  const dock = document.createElement("div");
-  dock.className = "series-dock glass glass--strong opal";
-
   if (savingPack && seriesMode && seriesIds.length > 0) {
-    dock.appendChild(buildSeriesSaveForm(params));
-    dockWrap.replaceChildren(dock);
+    const existingForm = /** @type {HTMLFormElement | null} */ (
+      dockWrap.querySelector(".series-save-form")
+    );
+    if (existingForm && updateSeriesSaveForm(existingForm, params)) {
+      return;
+    }
+    const saveDock = document.createElement("div");
+    saveDock.className = "series-dock glass glass--strong opal";
+    saveDock.appendChild(buildSeriesSaveForm(params));
+    dockWrap.replaceChildren(saveDock);
     return;
   }
+
+  const dock = document.createElement("div");
+  dock.className = "series-dock glass glass--strong opal";
 
   const top = document.createElement("div");
   top.className = "series-dock-top";
@@ -221,11 +151,12 @@ function renderSeriesDock(dockWrap, params) {
  *   addCustomUserPack: (title: string, poses: readonly import("../../core/types.js").PoseReference[]) => { ok: true, pack: import("../../core/ideasTypes.js").UserPack } | { ok: false, error: string },
  *   setHubFilter: (filter: import("../../core/types.js").HubFilter) => void,
  *   setHubFavOnly: (favOnly: boolean) => void,
- *   onToast?: (text: string, opts?: { star?: boolean, tone?: string }) => void
+ *   onToast?: (text: string, opts?: { star?: boolean, tone?: "default" | "error" }) => void
  * }} deps
  */
 export function createSeriesDockController(dockWrap, deps) {
   let savingPack = false;
+  let selectOnMount = false;
   let packDraft = "";
   let saveError = "";
   let prevSeriesLen = 0;
@@ -235,6 +166,7 @@ export function createSeriesDockController(dockWrap, deps) {
 
   function resetForm() {
     savingPack = false;
+    selectOnMount = false;
     packDraft = "";
     saveError = "";
   }
@@ -242,6 +174,8 @@ export function createSeriesDockController(dockWrap, deps) {
   /** @param {import("../../core/types.js").AppState} state */
   function render(state) {
     if (!state.seriesMode || state.seriesIds.length === 0) resetForm();
+    const shouldSelectOnMount = selectOnMount;
+    selectOnMount = false;
     const nextLen = state.seriesMode ? state.seriesIds.length : 0;
     const scrollChipsToEnd = state.seriesMode && nextLen > prevSeriesLen;
     prevSeriesLen = nextLen;
@@ -250,6 +184,7 @@ export function createSeriesDockController(dockWrap, deps) {
       seriesIds: state.seriesIds,
       allPoses: catalogOf(state),
       savingPack,
+      selectOnMount: shouldSelectOnMount,
       packDraft,
       saveError,
       scrollChipsToEnd,
@@ -279,7 +214,8 @@ export function createSeriesDockController(dockWrap, deps) {
         AudioFX.playTick();
         Haptics.tick();
         savingPack = true;
-        packDraft = `Подборка · ${pluralPoses(s.seriesIds.length)}`;
+        selectOnMount = true;
+        packDraft = `Подборка (${pluralPoses(s.seriesIds.length)})`;
         saveError = "";
         render(s);
       },
@@ -287,6 +223,7 @@ export function createSeriesDockController(dockWrap, deps) {
         AudioFX.softDismiss();
         Haptics.tick();
         savingPack = false;
+        selectOnMount = false;
         saveError = "";
         render(deps.getState());
       },
@@ -306,6 +243,8 @@ export function createSeriesDockController(dockWrap, deps) {
         const res = deps.addCustomUserPack(title, picked);
         if (!res.ok) {
           saveError = res.error;
+          playErrorThud(true);
+          Haptics.tick();
           render(s);
           return;
         }

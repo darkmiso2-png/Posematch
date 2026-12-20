@@ -15,8 +15,10 @@
     color 0.18s ease,
     transform 0.18s var(--spring);
 }
-.cam-nopose-dismiss:hover {
-  color: rgba(255, 255, 255, 0.86);
+@media (hover: hover) {
+  .cam-nopose-dismiss:hover {
+    color: rgba(255, 255, 255, 0.86);
+  }
 }
 .cam-nopose-dismiss:active {
   transform: scale(0.96);
@@ -55,9 +57,11 @@
     background 0.18s ease,
     border-color 0.18s ease;
 }
-.cam-freepose-pill:hover {
-  background: rgba(14, 16, 20, 0.72);
-  border-color: rgba(255, 255, 255, 0.22);
+@media (hover: hover) {
+  .cam-freepose-pill:hover {
+    background: rgba(14, 16, 20, 0.72);
+    border-color: rgba(255, 255, 255, 0.22);
+  }
 }
 .cam-freepose-pill:active {
   transform: scale(0.96);

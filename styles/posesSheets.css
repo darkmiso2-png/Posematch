@@ -1,69 +1,4 @@
-/* Poses Sheets (uploadPhoto & poseOptions) — Strictly NO #34D399 */
-.upload-sheet-title {
-  font-size: 17.5px !important;
-  letter-spacing: -0.02em;
-}
-.upload-dropzone {
-  width: 100%;
-  padding: 22px 16px;
-  border-radius: 20px;
-  border: 1.5px dashed rgba(255, 255, 255, 0.28);
-  background: rgba(255, 255, 255, 0.032);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  text-align: center;
-  cursor: pointer;
-  transition:
-    border-color 0.2s ease,
-    background 0.2s ease,
-    transform 0.18s var(--spring);
-}
-.upload-dropzone:hover:not(:disabled),
-.upload-dropzone.is-dragover {
-  border-color: var(--coat-rim-1);
-  background: var(--coat-ambient-1);
-}
-.upload-dropzone:active:not(:disabled) {
-  transform: scale(0.985);
-}
-.upload-dropzone:disabled {
-  opacity: 0.7;
-  cursor: wait;
-}
-.upload-dropzone-ic {
-  width: 44px;
-  height: 44px;
-  margin-bottom: 6px;
-  border-radius: 13px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  color: var(--ink);
-  display: grid;
-  place-items: center;
-}
-.upload-dropzone b {
-  font-size: 14.5px;
-  font-weight: 700;
-  color: var(--ink);
-  letter-spacing: -0.01em;
-}
-.upload-dropzone span:last-child {
-  font-size: 12px;
-  color: var(--ink-2);
-}
-
-.pose-sheet-error {
-  width: 100%;
-  margin: 0;
-  font-size: 12px;
-  line-height: 1.35;
-  color: var(--danger);
-  text-align: left;
-}
-
+/* Poses Sheets (poseOptions & Series Dock) — Strictly NO #34D399 */
 .pose-opt-head {
   width: 100%;
   display: flex;
@@ -155,9 +90,11 @@
   background: linear-gradient(135deg, var(--coat-ambient-1), rgba(18, 22, 30, 0.66));
   border-color: var(--coat-rim-1);
 }
-.pose-opt-row.is-coating:hover {
-  background: linear-gradient(135deg, var(--coat-glow-soft), rgba(22, 26, 36, 0.74));
-  border-color: var(--coat-c1);
+@media (hover: hover) {
+  .pose-opt-row.is-coating:hover {
+    background: linear-gradient(135deg, var(--coat-glow-soft), rgba(22, 26, 36, 0.74));
+    border-color: var(--coat-c1);
+  }
 }
 .pose-opt-row.is-danger {
   background: rgba(248, 113, 113, 0.09);

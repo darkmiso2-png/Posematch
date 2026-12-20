@@ -61,6 +61,9 @@ export function encodePoseToQrPayload(pose, options = {}) {
   if (!pose || !Array.isArray(pose.landmarks) || pose.landmarks.length !== TOTAL_LANDMARKS) {
     throw new Error("Некорректные данные позы для кодирования в QR.");
   }
+  if (countActiveSegments(pose.landmarks) < MIN_QR_ACTIVE_SEGMENTS) {
+    throw new Error("В позе слишком мало активных точек скелета для QR-кода.");
+  }
 
   const framing = resolveFramingForCodec(pose);
   const flags =

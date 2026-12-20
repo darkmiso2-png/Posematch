@@ -98,10 +98,12 @@
   place-items: center;
   cursor: pointer;
 }
-.gal-del-btn:hover:not(:disabled) {
-  color: #fca5a5;
-  background: rgba(239, 68, 68, 0.16);
-  border-color: rgba(248, 113, 113, 0.36);
+@media (hover: hover) {
+  .gal-del-btn:hover:not(:disabled) {
+    color: #fca5a5;
+    background: rgba(239, 68, 68, 0.16);
+    border-color: rgba(248, 113, 113, 0.36);
+  }
 }
 .gal-del-btn:disabled {
   opacity: 0.45;

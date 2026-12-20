@@ -231,6 +231,7 @@ export function createCameraPhotoOverlay(viewportBox, overlayCanvas, options = {
     img,
     sync,
     hide,
-    hasActivePhoto: () => active
+    hasActivePhoto: () => active,
+    hasGhostCutout: () => active && showingCutout
   };
 }

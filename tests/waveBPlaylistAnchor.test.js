@@ -256,9 +256,11 @@ describe("Wave B [3.1] & [AI-24]: auto-advance, seriesBar DOM, spotAnchor & gest
     const onOpenGallery = vi.fn();
 
     const origCreateMascot = squircleMascot.createSquircleMascot;
+    const updateSpies = /** @type {Array<ReturnType<typeof vi.spyOn>>} */ ([]);
     const destroySpies = /** @type {Array<ReturnType<typeof vi.spyOn>>} */ ([]);
     vi.spyOn(squircleMascot, "createSquircleMascot").mockImplementation((opts) => {
       const m = origCreateMascot(opts);
+      updateSpies.push(vi.spyOn(m, "update"));
       destroySpies.push(vi.spyOn(m, "destroy"));
       return m;
     });
@@ -378,9 +380,15 @@ describe("Wave B [3.1] & [AI-24]: auto-advance, seriesBar DOM, spotAnchor & gest
 
     gestures.cleanup();
     captureFx.cleanup();
+    updateSpies.forEach((spy) => spy.mockClear());
     seriesBar.cleanup();
-    expect(destroySpies.length).toBeGreaterThanOrEqual(1);
-    expect(destroySpies.every((spy) => spy.mock.calls.length === 1)).toBe(true);
+    expect(updateSpies.length).toBeGreaterThanOrEqual(1);
+    expect(
+      updateSpies.every((spy) =>
+        spy.mock.calls.some((args) => /** @type {any} */ (args[0])?.active === false)
+      )
+    ).toBe(true);
+    expect(destroySpies.every((spy) => spy.mock.calls.length === 0)).toBe(true);
   });
 
   it("enforces static hygiene: 0 #34D399 in new files, 0 middots in Wave B UI strings, and 0 forbidden camera words", () => {

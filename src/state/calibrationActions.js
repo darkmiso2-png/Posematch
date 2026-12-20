@@ -44,12 +44,20 @@ export function createCalibrationActions(state, notify) {
   }
 
   /**
+   * Возвращает экран, на который вернёт кнопка «Назад» в Калибровке (`"camera"` или `"hub"`).
+   * @returns {"camera" | "hub"}
+   */
+  function getCalibrationReturnScreen() {
+    return calibrationReturnScreen === "camera" ? "camera" : "hub";
+  }
+
+  /**
    * Отменяет черновик калибровки без сохранения и возвращает на предыдущий экран.
    * @returns {import("../core/types.js").ScreenId}
    */
   function cancelCalibrationDraft() {
     state.draftCalibration = null;
-    const target = calibrationReturnScreen === "camera" ? "camera" : "hub";
+    const target = getCalibrationReturnScreen();
     state.currentScreen = target;
     notify();
     return target;
@@ -191,6 +199,7 @@ export function createCalibrationActions(state, notify) {
 
   return {
     openCalibrationDraft,
+    getCalibrationReturnScreen,
     cancelCalibrationDraft,
     commitCalibrationDraft,
     deleteSavedCalibration,

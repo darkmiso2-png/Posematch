@@ -114,7 +114,8 @@ camController = createCameraController(cameraView, {
 const posesView = createPosesScreen(screens.hub, {
   onOpenUploadPhoto: () => bottomSheet?.open("uploadPhoto"),
   onOpenPoseOptions: (poseId) => bottomSheet?.open("poseOptions", { poseId }),
-  onOpenMyPack: (packId) => bottomSheet?.open("userPack", { packId })
+  onOpenMyPack: (packId) => bottomSheet?.open("userPack", { packId }),
+  onToast: (text, opts) => toast?.show(text, opts)
 });
 const ideasView = createIdeasScreen(screens.ideas, {
   onOpenPack: (packId) => {
@@ -165,7 +166,8 @@ const tabBar = tabBarWrap
 
 const routeToScreen = createScreenRouter(screens, {
   onEnter: {
-    camera: () => camController?.activate()
+    camera: () => camController?.activate(),
+    settings: () => settingsView.setActive?.(true)
   },
   onLeave: {
     hub: () => posesView.cleanup(),
@@ -180,7 +182,8 @@ const routeToScreen = createScreenRouter(screens, {
       void disposeFaceImageLandmarker();
       mistLoader?.hideImmediate();
     },
-    gallery: () => galleryView.cleanup()
+    gallery: () => galleryView.cleanup(),
+    settings: () => settingsView.cleanup()
   }
 });
 
@@ -193,8 +196,13 @@ function syncUI(state) {
     const prevScreen = lastSyncedScreen;
     lastSyncedScreen = state.currentScreen;
     bottomSheet?.close(false);
-    if (prevScreen !== "hub" || state.currentScreen !== "calibration") {
-      mistLoader?.hideImmediate();
+    if (!(
+      (prevScreen === "hub" || prevScreen === "camera") &&
+      state.currentScreen === "calibration" &&
+      mistLoader?.isActive?.() &&
+      mistLoader?.getState?.()?.mode === "photo"
+    )) {
+      mistLoader?.hideImmediate?.();
     }
   }
   mpDot.className = "dot";

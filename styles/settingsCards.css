@@ -206,10 +206,50 @@
   color: rgba(255, 255, 255, 0.78);
 }
 
+.data-io-section {
+  padding: 13px var(--p-card);
+}
+.data-io-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.data-io-btn {
+  height: 44px;
+  padding: 0 12px;
+  border-radius: var(--r-seg-in);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease,
+    transform 0.18s var(--spring);
+}
+@media (hover: hover) {
+  .data-io-btn:hover {
+    background: rgba(255, 255, 255, 0.14);
+    border-color: var(--coat-rim-1);
+    box-shadow: 0 4px 14px var(--coat-glow-sec);
+  }
+}
+.data-io-btn:active {
+  transform: scale(0.97);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .coating-lens-btn,
   .coating-lens,
-  .pozy-settings-card {
+  .pozy-settings-card,
+  .data-io-btn {
     transition: none;
   }
 }

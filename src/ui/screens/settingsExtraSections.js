@@ -1,3 +1,4 @@
+import { APP_VERSION } from "../../core/diagnosticsLogic.js";
 import { ENGINE_PROFILE_SUBTITLE } from "../../core/engineProfileLogic.js";
 import { AudioFX, playKalimbaNote } from "../../services/audioFx.js";
 import { previewShutterCombo, previewSoundProfile } from "../../services/audioProfiles.js";
@@ -46,7 +47,7 @@ export function createAudioSettingsGroup() {
     () => {
       const next = !getState().settings.audioFxEnabled;
       AudioFX.setEnabled(next);
-      AudioFX.toggleSwitch(next, true);
+      AudioFX.toggleSwitch(next, false);
       Haptics.tick();
       updateSettings({ audioFxEnabled: next });
     },
@@ -254,8 +255,8 @@ export function createEngineProfileRow(onSelect) {
 }
 
 /**
- * Карточка «О приложении» — Pozy v1.2 («Здесь живёт Пози.») со сквирклом Pozy.
- * @param {{ onTap?: () => void }} [opts]
+ * Карточка «О приложении» — Pozy v1.3 («Здесь живёт Пози.») со сквирклом Pozy.
+ * @param {{ onTap?: () => boolean | void }} [opts]
  */
 export function createAboutPozyCard(opts = {}) {
   let emotionIdx = 0;
@@ -277,7 +278,7 @@ export function createAboutPozyCard(opts = {}) {
   top.className = "pozy-settings-top";
   const title = document.createElement("div");
   title.className = "pozy-settings-title tabnum";
-  title.textContent = "Pozy v1.2";
+  title.textContent = APP_VERSION;
   const badge = document.createElement("span");
   badge.className = "pozy-settings-badge";
   badge.textContent = "Здесь живёт Пози.";
@@ -292,17 +293,17 @@ export function createAboutPozyCard(opts = {}) {
     const subtitle = POZY_SETTINGS_SUBTITLES[emotionIdx];
     sub.textContent = subtitle;
     card.classList.toggle("is-awake", emotionIdx !== 0);
-    card.setAttribute("aria-label", `Pozy v1.2 — ${subtitle}`);
+    card.setAttribute("aria-label", `${APP_VERSION} — ${subtitle}`);
     squircle.update({ fixedExpression: POZY_EXPRESSIONS[emotionIdx] });
   }
 
   card.addEventListener("click", () => {
-    playKalimbaNote();
+    const toggled = opts.onTap?.() === true;
+    if (!toggled) playKalimbaNote();
     Haptics.tap();
     emotionIdx = (emotionIdx + 1) % POZY_EXPRESSIONS.length;
     syncCard();
     squircle.pulse();
-    opts.onTap?.();
   });
 
   syncCard();

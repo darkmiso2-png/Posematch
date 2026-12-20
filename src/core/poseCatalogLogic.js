@@ -164,7 +164,7 @@ export function normalizeCustomPoseTitle(rawTitle) {
     return {
       ok: false,
       title: "",
-      error: "Введите название позы."
+      error: "Введи название позы."
     };
   }
 

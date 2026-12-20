@@ -258,7 +258,7 @@ describe("E3 QA Regressions: Poses P1/P2 (BUG-10, 19, 21, 22, 26, 27, 28, 30)", 
     sheet.destroy();
   });
 
-  it("BUG-27, BUG-21, BUG-28, BUG-30: фильтры в 1 строку, автоскролл серии, ⋮ только на свои, стопка и clamp", () => {
+  it("BUG-27, BUG-21, BUG-28, BUG-30: фильтры в 1 строку, автоскролл серии, ⋮ на QR-пресетах и своих, стопка и clamp", () => {
     const posesCss = readRepoFile("styles/poses.css");
     const myPacksCss = readRepoFile("styles/posesMyPacks.css");
     const cardsCss = readRepoFile("styles/posesCards.css");
@@ -291,10 +291,12 @@ describe("E3 QA Regressions: Poses P1/P2 (BUG-10, 19, 21, 22, 26, 27, 28, 30)", 
 
     expect(root.querySelector(".my-pack-stack > .my-pack-card")).not.toBeNull();
 
-    // BUG-28: ⋮ только на свои (p.isCustom) и не на встроенных пресетах
+    // ⋮ доступен на своих позах и на QR-способных скелетных пресетах, но скрыт на face-пресете
     const presetCard = root.querySelector('.pose-card[data-pose-id="stand-straight"]');
+    const closeupCard = root.querySelector('.pose-card[data-pose-id="closeup-portrait"]');
     const customCard = root.querySelector('.pose-card[data-pose-id="c-own"]');
-    expect(presetCard?.querySelector(".pose-more-btn")).toBeNull();
+    expect(presetCard?.querySelector(".pose-more-btn")).not.toBeNull();
+    expect(closeupCard?.querySelector(".pose-more-btn")).toBeNull();
     expect(customCard?.querySelector(".pose-more-btn")).not.toBeNull();
 
     // BUG-21: в режиме серии ⋮ скрыт у всех и .series-chips скроллится в конец при добавлении позы

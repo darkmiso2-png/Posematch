@@ -4,21 +4,27 @@ import { normalizeEngineProfile } from "../core/engineProfileLogic.js";
 import { resolveEffectiveVoiceLang } from "../core/legacyMigrationLogic.js";
 import { resolveEffectiveMirrorRef } from "../core/overlayTransformLogic.js";
 import { createSmoothingState } from "../core/poseAlignment.js";
-import {
-  resolveEffectiveCameraOverlayStyle,
-  resolvePoseTrackingMode
-} from "../core/trackingModeLogic.js";
+import { resolvePoseTrackingMode } from "../core/trackingModeLogic.js";
 import { AudioFX } from "../services/audioFx.js";
 import { cancelSpeech, speakRussianHint } from "../services/audioVoiceService.js";
+import { Haptics } from "../services/hapticsService.js";
 import { setVideoEngineProfile } from "../services/mediapipeService.js";
 import { createVideoPreRotateService } from "../services/videoPreRotateService.js";
 import { getState } from "../state/store.js";
 import { createCameraFrameDetector } from "./cameraFrameDetector.js";
 import { createCameraFrameGates } from "./cameraFrameGates.js";
+import {
+  buildShotBreakdownContext,
+  clearCameraOverlayCanvas,
+  createCoatingPaletteCache,
+  evaluateCameraFrameDecision,
+  renderCameraFrameOverlay,
+  resolveFrameHudAndSpeech,
+  syncOverlayCanvasSize
+} from "./cameraFrameOverlayDraw.js";
 import { isCameraPanelOpen, watchCameraPanels } from "./cameraPanelWatch.js";
 import { createCameraShotCapture } from "./cameraShotCapture.js";
 import { clearGhostSilhouetteCache } from "./ghostSilhouetteRenderer.js";
-import { drawStageOverlay } from "./overlayRenderer.js";
 
 export { isCameraPanelOpen, watchCameraPanels };
 
@@ -54,38 +60,29 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
 
   let lastScore = 0;
   let lastVideoAspect = 0.75;
+  let wasFocusLocked = false;
   /** @type {import("../core/types.js").PoseEvaluation | null} */
   let lastPoseEval = null;
   let activeEngineProfile = normalizeEngineProfile(getState().settings.engineProfile);
+  const paletteCache = createCoatingPaletteCache();
 
   const shotCapture = createCameraShotCapture(cameraView, () => detector.getUserLandmarks(), {
-    getBreakdownContext: () => {
-      const fe = detector.getLastFaceEvaluation();
-      return {
+    getBreakdownContext: () =>
+      buildShotBreakdownContext({
         evaluation: lastPoseEval,
         videoAspect: lastVideoAspect,
-        faceBreakdownFactors: fe?.breakdownFactors || null,
-        faceMetrics: fe
-          ? {
-              yawDiffDeg: fe.yawDiffDeg,
-              pitchDiffDeg: fe.pitchDiffDeg,
-              rollDiffDeg: fe.rollDiffDeg,
-              scaleDiffRatio: fe.scaleDiffRatio
-            }
-          : null
-      };
-    }
+        faceEvaluation: detector.getLastFaceEvaluation()
+      })
   });
 
   function clearOverlay() {
-    const c = cameraView.overlayCanvas;
-    const ctx = c.getContext("2d");
-    if (ctx && c.width && c.height) ctx.clearRect(0, 0, c.width, c.height);
+    clearCameraOverlayCanvas(cameraView.overlayCanvas);
   }
 
   /** @param {boolean} [resetLock] */
   function clearDetectionState(resetLock = true) {
     lastPoseEval = null;
+    wasFocusLocked = false;
     detector.reset();
     pipeline.resetDetection(resetLock);
     gates.clearDetection(resetLock);
@@ -96,6 +93,8 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
 
   function resetForSession() {
     lastPoseEval = null;
+    wasFocusLocked = false;
+    paletteCache.reset();
     detector.reset();
     lastScore = 0;
     smoothing.initialized = false;
@@ -117,9 +116,7 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
       void setVideoEngineProfile(nextProfile);
     }
     const [v, c] = [cameraView.video, cameraView.overlayCanvas];
-    if (v.videoWidth && v.videoHeight && (c.width !== v.videoWidth || c.height !== v.videoHeight)) {
-      [c.width, c.height] = [v.videoWidth, v.videoHeight];
-    }
+    syncOverlayCanvasSize(v, c);
 
     const ref = st.activeReference;
     const videoAspect = v.videoHeight > 0 ? v.videoWidth / v.videoHeight : 1;
@@ -143,38 +140,20 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
       ref && resolveEffectiveMirrorRef(st.settings.mirrorRef, Boolean(st.overlayTransform?.flipX))
     );
     const isFaceFrame = Boolean(ref && det.activeModel === "face");
-    const faceDecision = isFaceFrame
-      ? detector.evaluateFace({
-          ref,
-          mirrorCamera,
-          mirrorRef: effectiveMirrorRef,
-          dtMs,
-          timestamp: det.lastTimestamp,
-          threshold: st.settings.threshold,
-          captureMode: st.settings.captureMode,
-          streamReady,
-          isTimerRunning,
-          isRecordingPose: st.runtime.isRecordingPose,
-          prevHoldMs: st.runtime.holdMs,
-          prevCooldownMs: st.runtime.shutterCooldownMs
-        })
-      : null;
-    const decision = faceDecision
-      ? { ...faceDecision, refLms: null, evaluation: null }
-      : pipeline.evaluateFrame({
-          ref,
-          userLandmarks: det.userLandmarks,
-          userWorldLandmarks: det.userWorldLandmarks,
-          videoAspect,
-          mirrorCamera,
-          dtMs,
-          timestamp: det.lastTimestamp,
-          streamReady,
-          isTimerRunning,
-          settings: st.settings,
-          overlayTransform: st.overlayTransform,
-          runtime: st.runtime
-        });
+    const { faceDecision, decision } = evaluateCameraFrameDecision({
+      detector,
+      pipeline,
+      det,
+      ref,
+      isFaceFrame,
+      mirrorCamera,
+      effectiveMirrorRef,
+      videoAspect,
+      dtMs,
+      streamReady,
+      isTimerRunning,
+      state: st
+    });
 
     lastScore = decision.score;
     lastPoseEval = decision.evaluation || null;
@@ -182,6 +161,7 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
     st.runtime.shutterCooldownMs = decision.cooldownMs;
 
     if (decision.mode === "free" || !ref) {
+      wasFocusLocked = false;
       gates.resetForFree();
       AudioFX.resetProximityGate();
       clearOverlay();
@@ -189,39 +169,31 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
       return;
     }
 
-    const photoEl = c.parentElement?.querySelector?.("#cam-photo-overlay") || null;
-    const hasPhotoLayer = Boolean(cameraView.hasActivePhotoOverlay?.());
-    const rawOverlayStyle = resolveEffectiveCameraOverlayStyle(ref, st.settings.overlayStyle);
-    drawStageOverlay(
+    renderCameraFrameOverlay({
       ctx,
-      c.width,
-      c.height,
-      decision.mode === "detected" ? det.userLandmarks : null,
-      decision.refLms,
-      ref.aspect,
-      st.settings.attachToBody,
+      canvas: c,
+      cameraView,
+      ref,
+      userLandmarks: det.userLandmarks,
+      refLms: decision.refLms,
+      evaluation: decision.evaluation,
+      decisionMode: decision.mode,
+      isFaceFrame,
+      trackingMode,
+      faceEvaluation: faceDecision?.faceEvaluation || null,
+      effectiveMirrorRef,
+      mirrorCamera,
       smoothing,
-      decision.evaluation,
-      st.settings.threshold,
-      {
-        trackingMode: isFaceFrame ? "face" : trackingMode,
-        faceData: ref.faceData || null,
-        faceGuideStyle: ref.faceGuideStyle || "oval",
-        faceEvaluation: faceDecision?.faceEvaluation || null,
-        effectiveMirrorRef,
-        overlayStyle: decision.mode === "silhouette" && !hasPhotoLayer ? "ghost" : rawOverlayStyle,
-        overlayOpacity: st.settings.overlayOpacity,
-        hasPhotoLayer,
-        hasGhostCutout: Boolean(photoEl?.classList?.contains("is-ghost-cutout")),
-        overlayTransform: st.overlayTransform,
-        effectiveCameraMirror: mirrorCamera,
-        stageWidth: c.clientWidth || c.width,
-        stageHeight: c.clientHeight || c.height,
-        aspectRatio: st.settings.aspectRatio
-      }
-    );
+      settings: st.settings,
+      overlayTransform: st.overlayTransform,
+      palette:
+        isFaceFrame || trackingMode === "face"
+          ? paletteCache.get(c, st.settings.coating)
+          : undefined
+    });
 
     if (decision.mode === "silhouette" || decision.mode === "waiting") {
+      wasFocusLocked = false;
       if (decision.mode === "silhouette") gates.resetForFree();
       else {
         gates.resetForWaiting();
@@ -265,6 +237,8 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
       st.runtime.shutterCooldownMs = Math.max(0, prevCooldownMs - Math.min(100, Math.max(0, dtMs)));
     }
     if (decision.shouldShoot && !gateBlocked) {
+      wasFocusLocked = false;
+      AudioFX.resetProximityGate();
       if (options.onAutoShutterTriggered)
         options.onAutoShutterTriggered(decision.score, mirrorCamera);
       else void shotCapture.takeShot(decision.score, mirrorCamera, false);
@@ -289,26 +263,36 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
       gazeResult,
       pitchSnapshot
     });
-    const displayHint =
-      anchorDrift?.drifted &&
-      !gateBlocked &&
-      !resolvedHint.isPitchHint &&
-      resolvedHint.hintId !== "enter_frame"
-        ? anchorDrift.hint || resolvedHint.hint
-        : resolvedHint.hint;
+    const suppressFeedback =
+      st.runtime.shutterCooldownMs > 0 || st.runtime.isRecordingPose || isTimerRunning;
+    const { displayHint, activeSpeech } = resolveFrameHudAndSpeech({
+      anchorDrift,
+      gateBlocked,
+      resolvedHint,
+      shouldSpeakHint,
+      gazeVoiceHint,
+      hasVoicePresence: Boolean(decision.hasVoicePresence),
+      suppressFeedback
+    });
 
     cameraView.updateHud(decision.score, displayHint, st.runtime.holdMs, decision.trackingState);
-    if (decision.shouldPingProximity) {
-      AudioFX.proximityPing(decision.score, st.settings.threshold, st.settings.parktronic, false);
+    if (suppressFeedback) {
+      wasFocusLocked = false;
+      AudioFX.resetProximityGate();
+    } else {
+      const lockThr = st.settings.threshold || 80;
+      if (!wasFocusLocked && decision.score >= lockThr) {
+        wasFocusLocked = true;
+        Haptics.focusLock();
+      } else if (wasFocusLocked && decision.score < lockThr - 5) {
+        wasFocusLocked = false;
+      }
+      if (decision.shouldPingProximity) {
+        AudioFX.proximityPing(decision.score, st.settings.threshold, st.settings.parktronic, false);
+      }
     }
     const speechBlocked = st.currentScreen !== "camera" || isCameraPanelOpen(cameraView);
     if (speechBlocked) cancelSpeech();
-
-    const activeSpeech = shouldSpeakHint
-      ? { text: resolvedHint.hint, id: resolvedHint.hintId || undefined, isGaze: false }
-      : gazeVoiceHint
-        ? { text: gazeVoiceHint.hint, id: gazeVoiceHint.hintId, isGaze: true }
-        : null;
     const voiceRes =
       !speechBlocked && activeSpeech
         ? speakRussianHint(
@@ -340,6 +324,8 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
     getLastScore: () => lastScore,
     dispose: () => {
       lastPoseEval = null;
+      wasFocusLocked = false;
+      paletteCache.reset();
       detector.dispose();
       gates.dispose();
       preRotator.dispose();

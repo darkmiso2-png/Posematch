@@ -39,6 +39,8 @@ import { annotateBurstGroup, getState, setPoseQueueIndex } from "../state/store.
  */
 
 export const BURST_RESULT_PILL_MS = 2400;
+const PLAYLIST_VOICE_DELAY_SINGLE_MS = 240;
+const PLAYLIST_VOICE_DELAY_BURST_MS = 380;
 
 /** @param {CameraBurstPlaylistFlowDeps} deps */
 export function createCameraBurstPlaylistFlow(deps) {
@@ -51,6 +53,8 @@ export function createCameraBurstPlaylistFlow(deps) {
   /** @type {ReturnType<typeof setTimeout> | null} */
   let advanceTimer = null;
   /** @type {ReturnType<typeof setTimeout> | null} */
+  let voiceTimer = null;
+  /** @type {ReturnType<typeof setTimeout> | null} */
   let burstPillTimer = null;
   /** @type {import("../core/playlistSessionLogic.js").PlaylistPhase} */
   let playlistPhase = "active";
@@ -62,13 +66,19 @@ export function createCameraBurstPlaylistFlow(deps) {
   const clearBurstStatus = (resetRing = true) => {
     clearBurstTimer();
     deps.setBurstStatus?.(null);
-    if (resetRing)
-      deps.setBurstRingState?.(readState().settings.captureMode === "burst" ? "idle" : "off", 0);
+    if (resetRing) {
+      const st = readState();
+      const ringMode =
+        st.settings.captureMode === "burst" && Boolean(st.activeReference) ? "idle" : "off";
+      deps.setBurstRingState?.(ringMode, 0);
+    }
   };
   const cancelPlaylistAdvance = (clearBanner = true) => {
     advanceToken += 1;
     if (advanceTimer !== null) clearTimeout(advanceTimer);
     advanceTimer = null;
+    if (voiceTimer !== null) clearTimeout(voiceTimer);
+    voiceTimer = null;
     playlistPhase = "active";
     if (clearBanner) deps.setPlaylistBanner?.(null);
   };
@@ -83,6 +93,16 @@ export function createCameraBurstPlaylistFlow(deps) {
     speakRussianHint(text, true, now, 0, hintId, true, lang);
   };
 
+  /** @param {string} text @param {import("../core/voiceHintsCatalog.js").PlaylistBurstHintId} hintId @param {number} token @param {number} delayMs */
+  const schedulePlaylistVoice = (text, hintId, token, delayMs) => {
+    if (voiceTimer !== null) clearTimeout(voiceTimer);
+    voiceTimer = setTimeout(() => {
+      voiceTimer = null;
+      if (token !== advanceToken || !deps.isCameraViewActive()) return;
+      emitVoice(text, hintId);
+    }, delayMs);
+  };
+
   const scheduleBurstHide = () => {
     clearBurstTimer();
     burstPillTimer = setTimeout(() => {
@@ -91,19 +111,26 @@ export function createCameraBurstPlaylistFlow(deps) {
     }, BURST_RESULT_PILL_MS);
   };
 
-  /** @returns {boolean} */
-  function schedulePlaylistPostShot() {
+  /** @param {boolean} [isBurst] @returns {boolean} */
+  function schedulePlaylistPostShot(isBurst = false) {
     if (!deps.isCameraViewActive()) return false;
     const st = readState();
     if (!st.activeReference || st.runtime.cameraError) return false;
     const act = resolvePlaylistPostShotAction(st.poseQueue, st.poseQueueIndex);
     if (act.action === "none") return false;
     cancelPlaylistAdvance(false);
+    const token = ++advanceToken;
+    const voiceDelayMs = isBurst ? PLAYLIST_VOICE_DELAY_BURST_MS : PLAYLIST_VOICE_DELAY_SINGLE_MS;
     if (act.action === "complete") {
       playlistPhase = "completed";
       deps.setPlaylistBanner?.({ phase: "completed", text: PLAYLIST_COMPLETE_TEXT });
       playPlaylistCompleteChord(false);
-      emitVoice(PLAYLIST_HINT_DICTIONARY.playlist_complete, "playlist_complete");
+      schedulePlaylistVoice(
+        PLAYLIST_HINT_DICTIONARY.playlist_complete,
+        "playlist_complete",
+        token,
+        voiceDelayMs
+      );
       return true;
     }
     const snap = buildPlaylistUiSnapshot({
@@ -121,8 +148,12 @@ export function createCameraBurstPlaylistFlow(deps) {
       nextIndex: act.nextIndex
     });
     playPlaylistAdvanceStep(false);
-    emitVoice(PLAYLIST_HINT_DICTIONARY.playlist_next_pose, "playlist_next_pose");
-    const token = ++advanceToken;
+    schedulePlaylistVoice(
+      PLAYLIST_HINT_DICTIONARY.playlist_next_pose,
+      "playlist_next_pose",
+      token,
+      voiceDelayMs
+    );
     advanceTimer = setTimeout(() => {
       advanceTimer = null;
       if (token !== advanceToken || !deps.isCameraViewActive()) return;
@@ -165,13 +196,13 @@ export function createCameraBurstPlaylistFlow(deps) {
         bestBurstIndex: sel.bestBurstIndex
       });
       scheduleBurstHide();
-      return { selection: sel, playlistScheduled: schedulePlaylistPostShot() };
+      return { selection: sel, playlistScheduled: schedulePlaylistPostShot(true) };
     }
     deps.setBurstThumbCount?.(0);
     clearBurstStatus(true);
     return {
       selection: null,
-      playlistScheduled: savedCount > 0 ? schedulePlaylistPostShot() : false
+      playlistScheduled: savedCount > 0 ? schedulePlaylistPostShot(false) : false
     };
   }
 

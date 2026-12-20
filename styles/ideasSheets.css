@@ -123,12 +123,14 @@
     border-color 0.2s ease,
     box-shadow 0.2s ease;
 }
-.pack-preview-card.is-tappable:hover {
-  border-color: var(--coat-rim-1);
-  box-shadow: 0 6px 18px -6px var(--coat-glow-soft);
-}
-.pack-preview-card.is-tappable:hover .pose-ref-photo {
-  transform: scale(1.07);
+@media (hover: hover) {
+  .pack-preview-card.is-tappable:hover {
+    border-color: var(--coat-rim-1);
+    box-shadow: 0 6px 18px -6px var(--coat-glow-soft);
+  }
+  .pack-preview-card.is-tappable:hover .pose-ref-photo {
+    transform: scale(1.07);
+  }
 }
 .pack-preview-card.is-tappable:active {
   transform: scale(0.975);
@@ -192,9 +194,11 @@
     background 0.2s ease,
     border-color 0.2s ease;
 }
-.pack-sheet-added-btn:hover {
-  background: linear-gradient(135deg, var(--coat-glow-soft), rgba(22, 26, 36, 0.86));
-  border-color: var(--coat-c1);
+@media (hover: hover) {
+  .pack-sheet-added-btn:hover {
+    background: linear-gradient(135deg, var(--coat-glow-soft), rgba(22, 26, 36, 0.86));
+    border-color: var(--coat-c1);
+  }
 }
 .pack-sheet-added-btn:active {
   transform: scale(0.96);
@@ -274,9 +278,11 @@
   border-color: rgba(248, 113, 113, 0.26);
   color: var(--danger);
 }
-.act-btn.act-btn--danger:hover:not(:disabled) {
-  background: rgba(248, 113, 113, 0.18);
-  border-color: rgba(248, 113, 113, 0.38);
+@media (hover: hover) {
+  .act-btn.act-btn--danger:hover:not(:disabled) {
+    background: rgba(248, 113, 113, 0.18);
+    border-color: rgba(248, 113, 113, 0.38);
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .pack-preview-card.is-tappable,

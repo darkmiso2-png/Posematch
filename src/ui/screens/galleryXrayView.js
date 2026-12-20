@@ -5,7 +5,24 @@ import { getBreakdownReasonText, shouldShowShotBreakdown } from "../../core/shot
 const SVG_NS = "http://www.w3.org/2000/svg";
 const XRAY_W = 300;
 const XRAY_H = 400;
+const DEFAULT_XRAY_ASPECT = XRAY_W / XRAY_H;
 const XRAY_KEYPOINTS = [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28];
+
+/**
+ * Вычисляет размеры `viewBox` X-Ray SVG, соответствующие реальному аспекту фото (`object-fit: cover`).
+ * @param {number} [photoAspect]
+ * @returns {{ vw: number, vh: number }}
+ */
+export function resolveXrayViewBoxSize(photoAspect = DEFAULT_XRAY_ASPECT) {
+  const aspect =
+    Number.isFinite(photoAspect) && photoAspect > 0.1 && photoAspect < 10
+      ? photoAspect
+      : DEFAULT_XRAY_ASPECT;
+  if (aspect >= DEFAULT_XRAY_ASPECT) {
+    return { vw: +(XRAY_H * aspect).toFixed(1), vh: XRAY_H };
+  }
+  return { vw: XRAY_W, vh: +(XRAY_W / aspect).toFixed(1) };
+}
 
 /** @param {string} tag @param {Record<string, string>} attrs */
 function svgEl(tag, attrs) {
@@ -32,24 +49,27 @@ function applyHaloStyle(el, focused, isRing) {
 }
 
 /**
- * Строит портретный SVG-скелет (`viewBox="0 0 300 400"`) с тёплыми ореолами `--coat-c2`
- * на 1–2 отстающих суставах (включая точку `0` — голову).
+ * Строит SVG-скелет (`preserveAspectRatio="xMidYMid slice"`) с `viewBox`, подогнанным под
+ * `photoAspect` (дефолт `0.75` -> `0 0 300 400`), и ореолами `--coat-c2` на 1–2 отстающих суставах.
  * @param {readonly import("../../core/types.js").JointPoint[] | null} landmarks
  * @param {import("../../core/galleryV2Logic.js").AccuracyTier | string} tierColor
  * @param {readonly import("../../core/runtimeTypes.js").ShotBreakdownReason[] | null} [breakdownReasons]
  * @param {number} [focusedIdx]
+ * @param {number} [photoAspect]
  * @returns {SVGSVGElement}
  */
 export function buildXraySkeletonSvg(
   landmarks,
   tierColor,
   breakdownReasons = null,
-  focusedIdx = -1
+  focusedIdx = -1,
+  photoAspect = DEFAULT_XRAY_ASPECT
 ) {
+  const { vw, vh } = resolveXrayViewBoxSize(photoAspect);
   const svg = /** @type {SVGSVGElement} */ (
     svgEl("svg", {
-      viewBox: `0 0 ${XRAY_W} ${XRAY_H}`,
-      preserveAspectRatio: "none",
+      viewBox: `0 0 ${vw} ${vh}`,
+      preserveAspectRatio: "xMidYMid slice",
       "aria-hidden": "true"
     })
   );
@@ -61,8 +81,8 @@ export function buildXraySkeletonSvg(
     Boolean(landmarks[i]) && (landmarks[i].visibility ?? 1) >= JOINT_VISIBILITY_THRESHOLD;
   /** @param {number} i @returns {[string, string]} */
   const pt = (i) => [
-    ((landmarks[i]?.x ?? 0.5) * XRAY_W).toFixed(1),
-    ((landmarks[i]?.y ?? 0.5) * XRAY_H).toFixed(1)
+    ((landmarks[i]?.x ?? 0.5) * vw).toFixed(1),
+    ((landmarks[i]?.y ?? 0.5) * vh).toFixed(1)
   ];
 
   /** @type {Set<number>} */
@@ -211,15 +231,82 @@ export function updateGalleryXrayFocus(stageEl, dom, focusedIdx) {
 }
 
 /**
- * Скрывает карточку разбора и снимает ореолы на скелете in-place (по кнопке `×`).
+ * Скрывает карточку разбора и снимает ореолы на скелете in-place (по кнопке `×`),
+ * сохраняя текущий `photoAspect` без отката к `300×400`.
  * @param {HTMLElement} stageEl
  * @param {{ xrayCard: HTMLElement, xrayCardPozy: HTMLElement, xrayCardTitle: HTMLElement, xrayReasons: HTMLElement }} dom
  * @param {import("../../core/galleryV2Logic.js").GalleryShotView | null} view
+ * @param {number} [photoAspect]
  */
-export function clearGalleryXrayBreakdownInPlace(stageEl, dom, view) {
+export function clearGalleryXrayBreakdownInPlace(stageEl, dom, view, photoAspect) {
   syncGalleryBreakdownCard(dom, { shot: null, visible: false, focusedIdx: -1, mascot: null });
   if (!view) return;
-  stageEl.querySelectorAll(".gal-xray-skeleton").forEach((el) => {
-    el.replaceChildren(buildXraySkeletonSvg(view.xrayLandmarks, view.tier, null, -1));
+  stageEl.querySelectorAll(".gal-xray-skeleton").forEach((node) => {
+    const el = /** @type {HTMLElement} */ (node);
+    const elAspect = Number(el.dataset?.photoAspect);
+    const resolvedAspect =
+      Number.isFinite(photoAspect) && /** @type {number} */ (photoAspect) > 0
+        ? photoAspect
+        : Number.isFinite(elAspect) && elAspect > 0
+          ? elAspect
+          : DEFAULT_XRAY_ASPECT;
+    el.dataset.photoAspect = String(resolvedAspect);
+    el.dataset.breakdownCleared = "1";
+    el.replaceChildren(
+      buildXraySkeletonSvg(view.xrayLandmarks, view.tier, null, -1, resolvedAspect)
+    );
   });
+}
+
+/**
+ * Создаёт контейнер `.gal-xray-skeleton` с актуальным `photoAspect` для full-stage и `50/50 Split`.
+ * @param {import("../../core/galleryV2Logic.js").GalleryShotView} view
+ * @param {boolean} xrayActive
+ * @param {readonly import("../../core/runtimeTypes.js").ShotBreakdownReason[] | null} reasons
+ * @param {number} focusedReasonIdx
+ * @param {number} photoAspect
+ * @returns {HTMLDivElement}
+ */
+export function buildXraySkeletonHost(view, xrayActive, reasons, focusedReasonIdx, photoAspect) {
+  const skel = document.createElement("div");
+  skel.className = "gal-xray-skeleton";
+  skel.dataset.photoAspect = String(photoAspect);
+  skel.dataset.breakdownCleared = "0";
+  skel.setAttribute("aria-hidden", String(!xrayActive));
+  skel.appendChild(
+    buildXraySkeletonSvg(view.xrayLandmarks, view.tier, reasons, focusedReasonIdx, photoAspect)
+  );
+  return skel;
+}
+
+/**
+ * Перестраивает `<svg>` внутри `.gal-xray-skeleton` после загрузки `<img>` с сохранением фокуса/сброса.
+ * @param {HTMLElement} skel
+ * @param {{ view: import("../../core/galleryV2Logic.js").GalleryShotView, reasons: readonly import("../../core/runtimeTypes.js").ShotBreakdownReason[] | null, focusedReasonIdx: number }} snap
+ * @param {number} loadedAspect
+ */
+export function refreshXraySkeletonAspect(skel, snap, loadedAspect) {
+  const prevAspect = Number(skel.dataset.photoAspect);
+  if (Number.isFinite(prevAspect) && Math.abs(prevAspect - loadedAspect) < 0.0005) return;
+  skel.dataset.photoAspect = String(loadedAspect);
+  const activeReasons = skel.dataset.breakdownCleared === "1" ? null : snap.reasons;
+  let focusIdx = snap.focusedReasonIdx;
+  if (activeReasons && activeReasons.length > 0) {
+    const jointAttr = skel
+      .querySelector(".gal-xray-halo.is-focused")
+      ?.getAttribute("data-joint-idx");
+    if (jointAttr !== null && jointAttr !== undefined) {
+      const matched = activeReasons.findIndex((r) => r.jointIndex === Number(jointAttr));
+      if (matched >= 0) focusIdx = matched;
+    }
+  }
+  skel.replaceChildren(
+    buildXraySkeletonSvg(
+      snap.view.xrayLandmarks,
+      snap.view.tier,
+      activeReasons,
+      focusIdx,
+      loadedAspect
+    )
+  );
 }

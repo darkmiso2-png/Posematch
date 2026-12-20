@@ -9,9 +9,13 @@
 #screen-camera.cam-focus-mode .cam-dimmable {
   opacity: 0.14;
 }
-#screen-camera.cam-focus-mode .cam-dimmable:hover,
 #screen-camera.cam-focus-mode .morph-dock-wrap.is-dock-open {
   opacity: 1;
+}
+@media (hover: hover) {
+  #screen-camera.cam-focus-mode .cam-dimmable:hover {
+    opacity: 1;
+  }
 }
 
 /* Плашка серий 1 / N над морфинг-доком и живое превью свайпа */
@@ -147,9 +151,11 @@
     border-color 0.2s ease,
     opacity 0.35s ease;
 }
-.thumb-btn:hover {
-  transform: scale(1.06);
-  border-color: rgba(255, 255, 255, 0.48);
+@media (hover: hover) {
+  .thumb-btn:hover {
+    transform: scale(1.06);
+    border-color: rgba(255, 255, 255, 0.48);
+  }
 }
 .thumb-preview-img {
   position: absolute;

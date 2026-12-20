@@ -194,7 +194,7 @@ export function createCameraShotFlight(options) {
       if (popClearTimer !== null) clearTimeout(popClearTimer);
       catchTimer = setTimeout(() => {
         catchTimer = null;
-        AudioFX.photoLandDroplet(false);
+        if (!shot?.burstGroupId) AudioFX.photoLandDroplet(false);
         Haptics.tick();
         btnGallery.classList.remove("is-shot-pop-a", "is-shot-pop-b");
         btnGallery.classList.add(parity ? "is-shot-pop-a" : "is-shot-pop-b");

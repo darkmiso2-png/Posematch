@@ -68,7 +68,7 @@ export function classifyCameraError(err, hasMediaDevices = true, isSecureContext
       code: "insecure",
       title: "Нужен HTTPS или localhost",
       message:
-        "Доступ к камере заблокирован в небезопасном контексте. Откройте через HTTPS или localhost.",
+        "Доступ к камере заблокирован в небезопасном контексте. Открой через HTTPS или localhost.",
       canRetry: false
     };
   }
@@ -78,7 +78,7 @@ export function classifyCameraError(err, hasMediaDevices = true, isSecureContext
       code: "unsupported",
       title: "Камера недоступна в браузере",
       message:
-        "Браузер не поддерживает getUserMedia. Используйте другой браузер или загрузите фото в библиотеке.",
+        "Браузер не поддерживает съёмку с камеры. Попробуй другой браузер или загрузи фото в библиотеке.",
       canRetry: false
     };
   }
@@ -90,8 +90,7 @@ export function classifyCameraError(err, hasMediaDevices = true, isSecureContext
     return {
       code: "permission",
       title: "Нет разрешения на камеру",
-      message:
-        "Разрешите доступ к камере в настройках браузера и нажмите «Повторить доступ к камере».",
+      message: "Разреши доступ к камере в настройках браузера и нажми «Включить камеру».",
       canRetry: true
     };
   }
@@ -106,7 +105,7 @@ export function classifyCameraError(err, hasMediaDevices = true, isSecureContext
       code: "not_found",
       title: "Камера не найдена",
       message:
-        "Подключенная камера не обнаружена или недоступна. Проверьте устройство и повторите попытку.",
+        "Подключённая камера не обнаружена или недоступна. Проверь устройство и попробуй ещё раз.",
       canRetry: true
     };
   }
@@ -115,7 +114,7 @@ export function classifyCameraError(err, hasMediaDevices = true, isSecureContext
     return {
       code: "busy",
       title: "Камера не отвечает",
-      message: "Камера не успела запуститься. Попробуйте ещё раз.",
+      message: "Камера не успела запуститься. Попробуй ещё раз.",
       canRetry: true
     };
   }
@@ -125,7 +124,7 @@ export function classifyCameraError(err, hasMediaDevices = true, isSecureContext
       code: "busy",
       title: "Камера занята",
       message:
-        "Камера используется другим приложением или вкладкой. Освободите её и повторите попытку.",
+        "Камера используется другим приложением или вкладкой. Освободи её и попробуй ещё раз.",
       canRetry: true
     };
   }
@@ -134,7 +133,7 @@ export function classifyCameraError(err, hasMediaDevices = true, isSecureContext
   return {
     code: "unknown",
     title: "Не удалось запустить камеру",
-    message: `Проверьте подключение и права доступа к камере${detail}.`,
+    message: `Проверь подключение и права доступа к камере${detail}.`,
     canRetry: true
   };
 }

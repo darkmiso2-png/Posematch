@@ -88,7 +88,7 @@ describe("0.3b: Poses screen, PoseRefMedia, sheets & tabBar", () => {
     expect(noPhoto.innerHTML).not.toContain("#34D399");
   });
 
-  it("posesScreen: пустые состояния Мои (0) / ♡, скрытие Собрать серию при <2 позах и отсутствие ⋮ на пресетах", () => {
+  it("posesScreen: пустые состояния Мои (0) / ♡, скрытие Собрать серию при <2 позах и отсутствие ⋮ на face-пресете", () => {
     const root = document.createElement("section");
     const screen = createPosesScreen(root, {
       onOpenUploadPhoto: vi.fn(),

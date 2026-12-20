@@ -117,11 +117,14 @@ export function mountShutterRow(dockEl) {
     y2: "100%"
   });
   for (const [offset, stopColor] of [
-    ["0%", "#C7D2FE"],
-    ["50%", "#FDE68A"],
-    ["100%", "#99F6E4"]
+    ["0%", "var(--coat-c1, #FBCFE8)"],
+    ["35%", "var(--coat-c2, #FDE68A)"],
+    ["68%", "var(--coat-c3, #F5B8D4)"],
+    ["100%", "var(--coat-c4, #C7D2FE)"]
   ]) {
-    grad.appendChild(svgEl("stop", { offset, "stop-color": stopColor }));
+    const s = svgEl("stop", { offset });
+    s.style.stopColor = stopColor;
+    grad.appendChild(s);
   }
   defs.appendChild(grad);
   const track = svgEl("circle", { class: "track", cx: "36", cy: "36", r: "33" });

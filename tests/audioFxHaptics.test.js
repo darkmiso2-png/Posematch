@@ -111,95 +111,115 @@ describe("hapticsService", () => {
     Haptics.shutter();
     expect(native.selection).toHaveBeenCalledTimes(1);
     expect(native.impact).toHaveBeenCalledTimes(3);
+  });
+});
 
-    describe("audioEngine & audioFx", () => {
-      beforeEach(() => {
-        AudioFX.setEnabled(true);
-        AudioFX.setSoundProfile("kalimba");
-        AudioFX.setShutterSoundId("crystal");
-        AudioFX.resetProximityGate();
-      });
+describe("audioEngine & audioFx", () => {
+  beforeEach(() => {
+    AudioFX.engine.ctx = null;
+    AudioFX.engine.ctxCtor = null;
+    AudioFX.engine.outGain = null;
+    AudioFX.engine.outLimiter = null;
+    AudioFX.engine.outBusCtx = null;
+    AudioFX.engine.primedCtx = null;
+    AudioFX.engine.resumePromise = null;
+    AudioFX.engine.resumeStartedAtMs = 0;
+    AudioFX.engine.lastClockSampleWallMs = 0;
+    AudioFX.engine.lastClockSampleAudioTime = 0;
+    AudioFX.engine.postFocusSampleWallMs = 0;
+    AudioFX.engine.postFocusSampleAudioTime = 0;
+    AudioFX.engine.hasPlayedOnCtx = false;
+    AudioFX.engine.needsPostFocusCheck = false;
+    AudioFX.engine.lastCueEndSec = 0;
+    AudioFX.engine.cueCursorCtx = null;
+    AudioFX.engine.clearPendingPlay();
+    AudioFX.lastDetentAtMs = 0;
+    AudioFX.lastXrayStartAt = 0;
+    AudioFX.xraySuedeStop();
+    AudioFX.setEnabled(true);
+    AudioFX.setSoundProfile("kalimba");
+    AudioFX.setShutterSoundId("crystal");
+    AudioFX.resetProximityGate();
+  });
 
-      afterEach(() => {
-        vi.unstubAllGlobals();
-        vi.restoreAllMocks();
-      });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
 
-      it("вешает глобальный unlock на mousedown/mouseup/click/touchend/keydown и НЕ на pointerdown", () => {
-        const addEventListener = vi.fn();
-        vi.stubGlobal("window", { addEventListener });
-        const engine = new AudioSynthesisEngine();
-        engine.installGlobalUnlock();
+  it("вешает глобальный unlock на mousedown/mouseup/click/touchend/keydown и НЕ на pointerdown", () => {
+    const addEventListener = vi.fn();
+    vi.stubGlobal("window", { addEventListener });
+    const engine = new AudioSynthesisEngine();
+    engine.installGlobalUnlock();
 
-        const events = addEventListener.mock.calls.map((c) => c[0]);
-        expect(events).toContain("mousedown");
-        expect(events).toContain("mouseup");
-        expect(events).toContain("click");
-        expect(events).toContain("touchend");
-        expect(events).toContain("keydown");
-        expect(events).not.toContain("pointerdown");
-      });
+    const events = addEventListener.mock.calls.map((c) => c[0]);
+    expect(events).toContain("mousedown");
+    expect(events).toContain("mouseup");
+    expect(events).toContain("click");
+    expect(events).toContain("touchend");
+    expect(events).toContain("keydown");
+    expect(events).not.toContain("pointerdown");
+  });
 
-      it("праймит шину 1-сэмпловым буфером и переживает отсутствие AudioContext", () => {
-        vi.stubGlobal("window", { addEventListener: vi.fn() });
-        expect(() => AudioFX.unlock(true)).not.toThrow();
+  it("праймит шину 1-сэмпловым буфером и переживает отсутствие AudioContext", () => {
+    vi.stubGlobal("window", { addEventListener: vi.fn() });
+    expect(() => AudioFX.unlock(true)).not.toThrow();
 
-        const { ctx, nodes } = createFakeAudioContext();
-        vi.stubGlobal("window", {
-          addEventListener: vi.fn(),
-          AudioContext: vi.fn(() => ctx)
-        });
-        const engine = new AudioSynthesisEngine();
-        const unlocked = engine.unlock(true);
-        expect(unlocked).toBe(ctx);
-        expect(nodes.bufferSources).toBe(1);
-      });
-
-      it("поддерживает профили, 4 затвора, rate-limit playDetent 28мс и анти-дребезг proximityPing 210мс", () => {
-        const { ctx, nodes } = createFakeAudioContext();
-        vi.stubGlobal("window", {
-          addEventListener: vi.fn(),
-          AudioContext: vi.fn(() => ctx)
-        });
-
-        AudioFX.unlock(true);
-        playKalimbaNote();
-        AudioFX.softDismiss();
-        AudioFX.photoLandDroplet(true);
-        AudioFX.themeChord("opal");
-        AudioFX.toggleSwitch(true);
-        AudioFX.poseSelect(true);
-        AudioFX.opticalDroplet(true);
-        AudioFX.kalimbaReadyChord(true);
-        AudioFX.countdownTick(true);
-
-        for (const id of /** @type {const} */ (["crystal", "leica", "silk", "drop"])) {
-          AudioFX.shutter(true, true, id);
-        }
-
-        let nowPerf = 1000;
-        vi.spyOn(performance, "now").mockImplementation(() => nowPerf);
-        const beforeDetent = nodes.oscillators.length;
-        AudioFX.playDetent(0.5, 1);
-        const afterFirstDetent = nodes.oscillators.length;
-        expect(afterFirstDetent).toBeGreaterThan(beforeDetent);
-        nowPerf = 1010;
-        AudioFX.playDetent(0.6, 1);
-        expect(nodes.oscillators.length).toBe(afterFirstDetent);
-
-        const beforeProx = nodes.oscillators.length;
-        AudioFX.proximityPing(55, 85, true, true, false);
-        const afterProx1 = nodes.oscillators.length;
-        expect(afterProx1).toBeGreaterThan(beforeProx);
-        AudioFX.proximityPing(58, 85, true, true, false);
-        expect(nodes.oscillators.length).toBe(afterProx1);
-
-        const beforeXray = nodes.oscillators.length;
-        AudioFX.xraySuedeStart();
-        expect(nodes.oscillators.length).toBe(beforeXray + 1);
-        expect(nodes.oscillators.at(-1)?.freqCalls).toEqual([1046.5]);
-        AudioFX.xraySuedeStop();
-      });
+    const { ctx, nodes } = createFakeAudioContext();
+    vi.stubGlobal("window", {
+      addEventListener: vi.fn(),
+      AudioContext: vi.fn(() => ctx)
     });
+    const engine = new AudioSynthesisEngine();
+    const unlocked = engine.unlock(true);
+    expect(unlocked).toBe(ctx);
+    expect(nodes.bufferSources).toBe(1);
+  });
+
+  it("поддерживает профили, 4 затвора, rate-limit playDetent 28мс и анти-дребезг proximityPing 210мс", () => {
+    const { ctx, nodes } = createFakeAudioContext();
+    vi.stubGlobal("window", {
+      addEventListener: vi.fn(),
+      AudioContext: vi.fn(() => ctx)
+    });
+
+    AudioFX.unlock(true);
+    playKalimbaNote();
+    AudioFX.softDismiss();
+    AudioFX.photoLandDroplet(true);
+    AudioFX.themeChord("opal");
+    AudioFX.toggleSwitch(true);
+    AudioFX.poseSelect(true);
+    AudioFX.opticalDroplet(true);
+    AudioFX.kalimbaReadyChord(true);
+    AudioFX.countdownTick(true);
+
+    for (const id of /** @type {const} */ (["crystal", "leica", "silk", "drop"])) {
+      AudioFX.shutter(true, true, id);
+    }
+
+    let nowPerf = 1000;
+    vi.spyOn(performance, "now").mockImplementation(() => nowPerf);
+    const beforeDetent = nodes.oscillators.length;
+    AudioFX.playDetent(0.5, 1);
+    const afterFirstDetent = nodes.oscillators.length;
+    expect(afterFirstDetent).toBeGreaterThan(beforeDetent);
+    nowPerf = 1010;
+    AudioFX.playDetent(0.6, 1);
+    expect(nodes.oscillators.length).toBe(afterFirstDetent);
+
+    const beforeProx = nodes.oscillators.length;
+    AudioFX.proximityPing(55, 85, true, true, false);
+    const afterProx1 = nodes.oscillators.length;
+    expect(afterProx1).toBeGreaterThan(beforeProx);
+    AudioFX.proximityPing(58, 85, true, true, false);
+    expect(nodes.oscillators.length).toBe(afterProx1);
+
+    const beforeXray = nodes.oscillators.length;
+    AudioFX.xraySuedeStart();
+    expect(nodes.oscillators.length).toBe(beforeXray + 1);
+    expect(nodes.oscillators.at(-1)?.freqCalls).toEqual([1046.5]);
+    AudioFX.xraySuedeStop();
   });
 });

@@ -1,4 +1,5 @@
 import { AudioFX } from "./audioFx.js";
+import { wasUnclumpSparkRecent } from "./audioFxV13.js";
 import { scheduleMatchChimeAt, scheduleNoteAt } from "./audioProfiles.js";
 
 /**
@@ -44,6 +45,7 @@ export function playMistAppearChime(audioFx = AudioFX) {
  * @returns {boolean}
  */
 export function playMistReadyChord(audioFx = AudioFX) {
+  if (wasUnclumpSparkRecent(150)) return false;
   const ctx = getUnlockedRunningContext(audioFx);
   if (!ctx) return false;
   try {

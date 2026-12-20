@@ -2,7 +2,6 @@ import {
   isSilhouetteTrackingMode,
   resolveEffectiveCameraOverlayStyle
 } from "../../core/trackingModeLogic.js";
-import { ensureAudioContext } from "../../services/audioVoiceService.js";
 import { getState, navigateTo } from "../../state/store.js";
 import { updateShutterAndHeaderHud } from "./cameraViewHelpers.js";
 
@@ -48,7 +47,6 @@ export function bindCameraScreenControls(deps) {
     if (!bottom.btnSwitchCam.disabled) actions.onSwitchCamera();
   });
   bottom.btnShutter.addEventListener("click", () => {
-    ensureAudioContext();
     if (!getState().activeReference) {
       deps.onBeforeShutterNoPose?.();
     }
@@ -211,7 +209,10 @@ export function renderCameraScreenState(deps, state) {
   viewport.viewportBox.classList.toggle("is-stream-ready", streamReady);
   viewport.viewportBox.classList.toggle("has-camera-error", hasCameraError);
   if (hasCameraError) {
-    denied.title.textContent = "Нет доступа к камере";
+    denied.title.textContent =
+      cameraErrorInfo && cameraErrorInfo.code !== "permission" && cameraErrorInfo.title
+        ? cameraErrorInfo.title
+        : "Нет доступа к камере";
     denied.msg.textContent =
       cameraErrorInfo?.code === "permission"
         ? "Дай заглянуть в камеру — без неё не поймаю позу"

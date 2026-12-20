@@ -62,6 +62,8 @@ export function navigateTo(screen) {
  */
 export function setActiveReference(ref) {
   state.activeReference = cloneReference(ref);
+  state.poseQueue = [];
+  state.poseQueueIndex = 0;
   state.overlayTransform = createDefaultOverlayTransform();
   state.runtime.holdMs = 0;
   saveLastActiveReferenceId(state.activeReference?.id || null);
@@ -103,6 +105,7 @@ export function resetOverlayTransform() {
 
 export const {
   openCalibrationDraft,
+  getCalibrationReturnScreen,
   cancelCalibrationDraft,
   commitCalibrationDraft,
   deleteSavedCalibration,

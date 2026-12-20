@@ -142,18 +142,19 @@ export function createCameraDock(options = {}) {
   /** @type {ReturnType<typeof setTimeout> | null} */
   let closeTimer = null;
 
-  function clearClosingState() {
+  function clearClosingState(resetViewTab = false) {
     if (closeTimer !== null) {
       clearTimeout(closeTimer);
       closeTimer = null;
     }
     pane.classList.remove("is-closing");
     viewDock.pane.classList.remove("is-closing");
+    if (resetViewTab) viewDock.resetTab();
   }
 
   bodyShell.addEventListener("transitionend", (e) => {
     if (e.target === bodyShell && e.propertyName === "grid-template-rows" && activePane === null) {
-      clearClosingState();
+      clearClosingState(true);
     }
   });
 
@@ -165,14 +166,17 @@ export function createCameraDock(options = {}) {
     const wasOpen = activePane !== null;
     activePane = resolved;
     const isOpen = activePane !== null;
-    clearClosingState();
+    clearClosingState(activePane === "view" && prevPane !== "view");
     if (!isOpen && prevPane) {
       const closingTarget = prevPane === "view" ? viewDock.pane : pane;
       closingTarget.classList.add("is-closing");
       closeTimer = setTimeout(() => {
         closeTimer = null;
         closingTarget.classList.remove("is-closing");
+        if (activePane !== "view") viewDock.resetTab();
       }, 340);
+    } else if (prevPane === "view" && activePane !== "view") {
+      viewDock.resetTab();
     }
     wrap.classList.toggle("is-dock-open", isOpen);
     dock.classList.toggle("is-expanded", isOpen);
@@ -245,7 +249,7 @@ export function createCameraDock(options = {}) {
     }
 
     modeDescText.textContent = getModeDescription(effectiveMode, autoThreshold);
-    threshShell.classList.toggle("is-hidden", effectiveMode === "manual");
+    threshShell.classList.toggle("is-hidden", !supportsAuto || effectiveMode === "manual");
     slider.value = String(autoThreshold);
     threshVal.textContent = `${autoThreshold}%`;
     const pct = Math.max(0, Math.min(100, ((autoThreshold - 70) / 25) * 100));
@@ -271,14 +275,14 @@ export function createCameraDock(options = {}) {
     isAdjustActive: () => activePane === "view" && viewDock.isAdjustActive(),
     close: () => {
       setActivePane(null);
-      clearClosingState();
+      clearClosingState(true);
     },
     /** @param {boolean} hidden */
     setHidden(hidden) {
       wrap.hidden = hidden;
       if (hidden) {
         setActivePane(null);
-        clearClosingState();
+        clearClosingState(true);
       }
     }
   };

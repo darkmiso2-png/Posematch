@@ -71,8 +71,8 @@ function createMinimalDiagnosticsDom() {
     ...(node.children || []).flatMap((c) => findAll(c, pred))
   ];
   vi.stubGlobal("window", {
-    setTimeout: vi.fn(() => 1),
-    clearTimeout: vi.fn(),
+    setTimeout: vi.fn((fn, ms) => globalThis.setTimeout(fn, ms)),
+    clearTimeout: vi.fn((id) => globalThis.clearTimeout(id)),
     matchMedia: vi.fn(() => ({ matches: false })),
     location: { reload: vi.fn() }
   });
@@ -88,6 +88,7 @@ const cleanups = [];
 
 afterEach(() => {
   while (cleanups.length > 0) cleanups.pop()?.();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -112,7 +113,7 @@ describe("diagnosticsLogic (0.17b)", () => {
 
   it("formats diagnostics report with runtime metadata and empty or populated errors", () => {
     const baseSnap = {
-      appVersion: "Pozy v1.2",
+      appVersion: "Pozy v1.3",
       cacheName: "posematch-shell-v2",
       userAgent: "TestUA/1.0",
       platform: "Linux",
@@ -121,7 +122,7 @@ describe("diagnosticsLogic (0.17b)", () => {
       serviceWorker: "active"
     };
     const emptyReport = formatDiagnosticsReport({ ...baseSnap, errors: [] });
-    expect(emptyReport).toContain("Pozy v1.2 (posematch-shell-v2)");
+    expect(emptyReport).toContain("Pozy v1.3 (posematch-shell-v2)");
     expect(emptyReport).toContain("TestUA/1.0");
     expect(emptyReport).toContain("WebGL: webgl2");
     expect(emptyReport).toContain("Камера: available (permission: granted)");
@@ -237,10 +238,15 @@ describe("Settings Diagnostics section UI (0.17b)", () => {
     });
     expect(vi.mocked(clipboardService.copyTextSafe).mock.calls[0][0]).toContain("UI-Test-Agent");
 
+    vi.useFakeTimers();
     const resetBtn = findAll(root, (n) => n.dataset?.action === "reset-sw-cache")[0];
     resetBtn.click();
-    await vi.waitFor(() => expect(onReload).toHaveBeenCalledTimes(1));
+    await vi.advanceTimersByTimeAsync(0);
     expect(onToast).toHaveBeenCalledWith("Кэш сброшен — обновляю...");
+    expect(onReload).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(400);
+    expect(onReload).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
 
     const issueLink = findAll(root, (n) => n.dataset?.action === "report-issue")[0];
     expect(issueLink.tagName).toBe("A");

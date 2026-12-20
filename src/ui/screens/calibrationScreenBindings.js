@@ -35,6 +35,7 @@ import { bindCalibrationCanvasGestures } from "./calibrationViewHelpers.js";
  * @property {(next: import("../../core/types.js").TrackingMode) => void} setTrackingMode
  * @property {() => number} getSilOpacity
  * @property {(next: number) => void} setSilOpacity
+ * @property {() => number} getInitialSilOpacity
  * @property {() => import("../../core/faceTypes.js").FaceGuideStyle} getFaceGuideStyle
  * @property {(next: import("../../core/faceTypes.js").FaceGuideStyle) => void} setFaceGuideStyle
  * @property {() => import("../../core/faceTypes.js").FaceGuideStyle} getInitialFaceGuideStyle
@@ -89,7 +90,12 @@ export function bindCalibrationScreenEvents(ctx) {
     onDragStart: () => {
       const draft = ctx.getDraft();
       pendingDragSnapshot = draft
-        ? createCalibrationSnapshot(draft.landmarks, ctx.getIsMirrored(), ctx.getIsSwappedLr())
+        ? createCalibrationSnapshot(
+            draft.landmarks,
+            ctx.getIsMirrored(),
+            ctx.getIsSwappedLr(),
+            ctx.getTargetPitchDeg()
+          )
         : null;
       ctx.dismissUnclump();
       ctx.setSwapHintVisible(false);
@@ -125,6 +131,8 @@ export function bindCalibrationScreenEvents(ctx) {
   function switchTrackingMode(nextMode) {
     if (ctx.getTrackingMode() === nextMode) return;
     ctx.setTrackingMode(nextMode);
+    const draft = ctx.getDraft();
+    if (draft) draft.trackingMode = nextMode;
     ctx.dismissUnclump();
     ctx.setSwapHintVisible(false);
     if (nextMode !== "skeleton") {
@@ -148,8 +156,9 @@ export function bindCalibrationScreenEvents(ctx) {
   }
 
   for (const [styleKey] of CALIBRATION_FACE_STYLES) {
-    dom.modeUi.faceStyleButtons[styleKey]?.addEventListener("click", () => {
-      if (ctx.getFaceGuideStyle() === styleKey) return;
+    const btn = dom.modeUi.faceStyleButtons[styleKey];
+    btn?.addEventListener("click", () => {
+      if (btn.disabled || ctx.getFaceGuideStyle() === styleKey) return;
       ctx.setFaceGuideStyle(styleKey);
       ctx.clearNotice();
       AudioFX.tabClick(1.04);
@@ -167,6 +176,9 @@ export function bindCalibrationScreenEvents(ctx) {
   });
 
   dom.modeUi.pitchBtn.addEventListener("click", () => {
+    if (dom.modeUi.pitchBtn.disabled) return;
+    const draft = ctx.getDraft();
+    if (draft) ctx.pushHistory(draft);
     const next = nextTargetPitchPreset(ctx.getTargetPitchDeg());
     ctx.setTargetPitchDeg(next);
     ctx.clearNotice();
@@ -227,7 +239,7 @@ export function bindCalibrationScreenEvents(ctx) {
       gestures.reset();
     },
     resetDetentBucket: () => {
-      lastDetentBucket = Math.round(DEFAULT_SILHOUETTE_OPACITY / 5);
+      lastDetentBucket = Math.round(ctx.getInitialSilOpacity() / 5);
     }
   });
 

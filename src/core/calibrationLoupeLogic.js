@@ -72,6 +72,7 @@ export const CALIBRATION_FRAMING_SELECTOR_OPTIONS = [
  * @property {import("./types.js").JointPoint[]} landmarks
  * @property {boolean} isMirrored
  * @property {boolean} [isSwappedLr]
+ * @property {number | null} [targetPitchDeg]
  */
 
 /**
@@ -253,13 +254,20 @@ export function computeLoupeSampleViewport(
  * @param {import("./types.js").JointPoint[]} landmarks
  * @param {boolean} isMirrored
  * @param {boolean} [isSwappedLr]
+ * @param {number | null} [targetPitchDeg]
  * @returns {CalibrationHistoryEntry}
  */
-export function createCalibrationSnapshot(landmarks, isMirrored, isSwappedLr = false) {
+export function createCalibrationSnapshot(
+  landmarks,
+  isMirrored,
+  isSwappedLr = false,
+  targetPitchDeg
+) {
   return {
     landmarks: cloneLandmarks(landmarks),
     isMirrored: Boolean(isMirrored),
-    isSwappedLr: Boolean(isSwappedLr)
+    isSwappedLr: Boolean(isSwappedLr),
+    ...(targetPitchDeg !== undefined ? { targetPitchDeg } : {})
   };
 }
 

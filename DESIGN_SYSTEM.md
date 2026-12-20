@@ -19,6 +19,8 @@
 ## 2. CSS-переменные (`styles/tokens.css`)
 
 ### Базовые цвета, текст и семантика
+На `:root` задано `color-scheme: dark` (тёмные нативные контролы и полосы прокрутки браузера).
+
 | Переменная | Значение | Назначение |
 | --- | --- | --- |
 | `--bg-outer` | `#07090c` | Внешний фон (десктоп, `body` `#06080d`) |
@@ -36,7 +38,7 @@
 | `--warn-amber` / `--warn-amber-bg` | `#f59e0b` / `rgba(245, 158, 11, 0.12)` | Мягкие предупреждения (`[0.13]` fallback / пустые состояния) |
 | `--vig-top` / `--vig-bottom` | Тёмные вертикальные градиент-скримы (`0.62` / `0.78`) | Читаемость верхних и нижних подсказок поверх фото-сцен |
 | `--calib-tool-disabled` | `rgba(162, 171, 188, 0.54)` | Выровненный disabled-контраст кнопок Калибровки (`opacity: 1`) |
-| `--accent-green` / `--accent-cyan` / `--accent-amber` / `--accent-red` | `#00e676` / `#00e5ff` / `#ffab40` / `#ff5252` | Статусные индикаторы (`.dot`, `.app-notice`) |
+| `--accent-cyan` / `--accent-amber` / `--accent-red` | `#00e5ff` / `#ffab40` / `#ff5252` | Статусные индикаторы (`.dot`, `.app-notice`; готовность `.dot.ready` и `.app-notice--success` переведены с удалённого `--accent-green` на `--coat-c4` / `--coat-rim-4` / `--coat-ambient-2`) |
 
 > **Правило сигнального зелёного:** `#34D399` используется строго для оптического подтверждения (`locked` / совпадение `>= 85%` в Камере и Галерее, портретный `is-lock` `[AI-40]`, уровень горизонта `0°` `.is-level` и попадание в целевой наклон `.cam-pitch-wrap.is-locked` `[2.7]`). В Калибровке, опциях поз, `Best-Shot Burst` (`[2.2]`), плейлистах (`[3.1]`), «Якоре точки» (`[AI-24]`) и разборе X-Ray (`[2.10]`) `#34D399` не применяется — там используются цвета покрытия `--coat-*`.
 
@@ -85,10 +87,10 @@
   --safe-left: env(safe-area-inset-left, 0px);
   ```
 - **Отступы экранов и фиксированных элементов:**
-  - Обычный `.screen`: `padding: calc(14px + var(--safe-top)) max(14px, var(--safe-right)) calc(132px + var(--safe-bottom)) max(14px, var(--safe-left))` (запас под плавающий таб-бар и кнопку Pozy); на экранах «Идеи», «Позы» и «Настройки» — `calc(138px + var(--safe-bottom))`, а в режиме «Собрать серию» на «Позах» дополнительно `+ calc(168px + var(--safe-bottom))`.
+  - Обычный `.screen`: `overflow-x: hidden; scrollbar-width: none;` (и `.screen::-webkit-scrollbar { display: none }`), `padding: calc(14px + var(--safe-top)) max(14px, var(--safe-right)) calc(132px + var(--safe-bottom)) max(14px, var(--safe-left))` (запас под плавающий таб-бар и кнопку Pozy); на экранах «Идеи», «Позы» и «Настройки» — `calc(138px + var(--safe-bottom))`, а в режиме «Собрать серию» на «Позах» дополнительно `+ calc(168px + var(--safe-bottom))`.
   - `#screen-camera` и `#screen-calibration`: `padding-bottom: calc(14px + var(--safe-bottom))` (таб-бар скрыт).
   - `.topbar`: скрыт (`display: none`); `.cam-top`: `top: calc(16px + var(--safe-top))`; `.cam-bottom`: `bottom: calc(20px + var(--safe-bottom))`.
-  - `.tab-wrap`: `bottom: calc(16px + var(--safe-bottom))`; `.sheet`: `max-height: 88dvh; padding-bottom: calc(26px + var(--safe-bottom))`, непрозрачный фон `#141822` с выездом по `translateY` и верхней ручкой `.sheet-handle` (`38×4px`), затемнение на `.sheet-bg::before` (`0.32s`).
+  - `.tab-wrap`: `bottom: calc(16px + var(--safe-bottom))`; `.sheet`: `max-height: 88dvh; overflow-x: hidden; overscroll-behavior: contain; scrollbar-width: none;` (и `.sheet::-webkit-scrollbar { display: none }`), `padding-bottom: calc(26px + var(--safe-bottom))`, непрозрачный фон `#141822` с выездом по `translateY`, верхней ручкой `.sheet-handle` (`38×4px`), кромкой `.sheet.opal::before { inset: 0; padding: 1px }` (без вылета за скролл-область) и затемнением на `.sheet-bg::before` (`0.32s`).
   - Безопасная зона тостов (`.app-toast`): по умолчанию `bottom: calc(112px + var(--safe-bottom))`; в Камере `168px` / `292px` (при открытом доке); в Галерее `320px` (при наличии кадров).
 - **Тестовые мобильные вьюпорты для превью и ревью:** `390×844` (iPhone 14/15), `375×667` (SE, компактная высота), `430×932` (Pro Max).
 

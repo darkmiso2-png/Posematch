@@ -9,6 +9,7 @@ import { clamp } from "../core/poseMath.js";
 
 const DEFAULT_COAT_C1 = "#c7d2fe";
 const DEFAULT_COAT_C2 = "#f9a8d4";
+const DARK_HALO_STROKE = "rgba(10, 13, 20, 0.78)";
 
 /**
  * Считывает текущую палитру покрытия (`--coat-c1`, `--coat-c2`) для Canvas-направляющей.
@@ -173,7 +174,16 @@ export function drawPortraitGuide(ctx, options) {
     traceOvalPath(ctx, rx, ry);
     ctx.stroke();
 
+    // Контрастный тёмный подслой для читаемости на светлых фото
+    ctx.globalAlpha = effectiveAlpha * 0.6;
+    ctx.strokeStyle = DARK_HALO_STROKE;
+    ctx.lineWidth = 4.6;
+    ctx.setLineDash?.(isLocked ? [] : [7, 5]);
+    traceOvalPath(ctx, rx, ry);
+    ctx.stroke();
+
     // Основной пунктирный овал (сплошной при фиксации ракурса)
+    ctx.strokeStyle = strokeBrush;
     ctx.globalAlpha = effectiveAlpha * 0.96;
     ctx.lineWidth = 2.2;
     ctx.setLineDash?.(isLocked ? [] : [7, 5]);
@@ -182,35 +192,62 @@ export function drawPortraitGuide(ctx, options) {
     ctx.setLineDash?.([]);
   }
 
-  // Линия уровня глаз и вертикальная ось поворота носа/подбородка
-  ctx.globalAlpha = effectiveAlpha * (style === "axes" ? 0.96 : 0.74);
-  ctx.lineWidth = style === "axes" ? 2.4 : 1.7;
-  ctx.beginPath();
-  ctx.moveTo(-rx * 0.86, eyeY);
-  if (typeof ctx.quadraticCurveTo === "function") {
-    ctx.quadraticCurveTo(noseShift * 0.25, eyeY + ry * 0.06, rx * 0.86, eyeY);
-  } else {
-    ctx.lineTo(rx * 0.86, eyeY);
-  }
-  ctx.stroke();
+  /** @param {() => void} tracePath @param {number} mainWidth @param {number} mainAlpha */
+  const strokeGuideLine = (tracePath, mainWidth, mainAlpha) => {
+    ctx.strokeStyle = DARK_HALO_STROKE;
+    ctx.globalAlpha = effectiveAlpha * 0.6;
+    ctx.lineWidth = mainWidth + 2.2;
+    tracePath();
+    ctx.stroke();
+    ctx.strokeStyle = strokeBrush;
+    ctx.globalAlpha = mainAlpha;
+    ctx.lineWidth = mainWidth;
+    tracePath();
+    ctx.stroke();
+  };
 
-  ctx.beginPath();
-  ctx.moveTo(0, -ry * 0.84);
-  if (typeof ctx.quadraticCurveTo === "function") {
-    ctx.quadraticCurveTo(noseShift, 0, 0, ry * 0.86);
-  } else {
-    ctx.lineTo(0, ry * 0.86);
-  }
-  ctx.stroke();
+  // Линия уровня глаз и вертикальная ось поворота носа/подбородка
+  const axisWidth = style === "axes" ? 2.4 : 1.7;
+  const axisAlpha = effectiveAlpha * (style === "axes" ? 0.96 : 0.74);
+  strokeGuideLine(
+    () => {
+      ctx.beginPath();
+      ctx.moveTo(-rx * 0.86, eyeY);
+      if (typeof ctx.quadraticCurveTo === "function") {
+        ctx.quadraticCurveTo(noseShift * 0.25, eyeY + ry * 0.06, rx * 0.86, eyeY);
+      } else {
+        ctx.lineTo(rx * 0.86, eyeY);
+      }
+    },
+    axisWidth,
+    axisAlpha
+  );
+
+  strokeGuideLine(
+    () => {
+      ctx.beginPath();
+      ctx.moveTo(0, -ry * 0.84);
+      if (typeof ctx.quadraticCurveTo === "function") {
+        ctx.quadraticCurveTo(noseShift, 0, 0, ry * 0.86);
+      } else {
+        ctx.lineTo(0, ry * 0.86);
+      }
+    },
+    axisWidth,
+    axisAlpha
+  );
 
   // Короткая метка носа/подбородка для индикации поворота головы
   const tickHalf = clamp(rx * 0.09, 4, 8);
-  ctx.globalAlpha = effectiveAlpha * 0.84;
-  ctx.lineWidth = style === "axes" ? 2.0 : 1.6;
-  ctx.beginPath();
-  ctx.moveTo(noseShift * 0.5 - tickHalf, ry * 0.14);
-  ctx.lineTo(noseShift * 0.5 + tickHalf, ry * 0.14);
-  ctx.stroke();
+  strokeGuideLine(
+    () => {
+      ctx.beginPath();
+      ctx.moveTo(noseShift * 0.5 - tickHalf, ry * 0.14);
+      ctx.lineTo(noseShift * 0.5 + tickHalf, ry * 0.14);
+    },
+    style === "axes" ? 2.0 : 1.6,
+    effectiveAlpha * 0.84
+  );
 
   if (options.showEyeDots) {
     ctx.globalAlpha = effectiveAlpha;

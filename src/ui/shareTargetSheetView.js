@@ -134,7 +134,7 @@ function renderShareTargetSheet(panel, payload, ctx, deps) {
       const badgeRow = document.createElement("div");
       badgeRow.className = "share-badge-row";
       const counter = document.createElement("span");
-      counter.className = "share-pill clear-glass tabnum";
+      counter.className = "share-pill tabnum";
       counter.textContent = `${activeIdx + 1} из ${count}`;
       badgeRow.appendChild(counter);
       card.appendChild(badgeRow);
@@ -150,13 +150,24 @@ function renderShareTargetSheet(panel, payload, ctx, deps) {
         const thumb = document.createElement("div");
         thumb.className = `share-thumb-item${idx === activeIdx ? " is-active" : ""}`;
         thumb.dataset.thumb = String(idx);
-        thumb.setAttribute("role", "button");
-        thumb.setAttribute("tabindex", "0");
-        thumb.setAttribute("aria-label", `Фото ${idx + 1}`);
+
+        const selectBtn = document.createElement("button");
+        selectBtn.type = "button";
+        selectBtn.className = "share-thumb-select";
+        selectBtn.setAttribute("aria-label", `Фото ${idx + 1}`);
+        selectBtn.setAttribute("aria-pressed", String(idx === activeIdx));
 
         const tImg = document.createElement("img");
         tImg.src = it.url;
         tImg.alt = "";
+        selectBtn.appendChild(tImg);
+        selectBtn.addEventListener("click", () => {
+          if (idx === activeIdx) return;
+          activeIdx = idx;
+          AudioFX.playTick(1.06);
+          Haptics.tick();
+          renderBody();
+        });
 
         const delBtn = document.createElement("button");
         delBtn.type = "button";
@@ -174,22 +185,7 @@ function renderShareTargetSheet(panel, payload, ctx, deps) {
           renderBody();
         });
 
-        const selectThumb = () => {
-          if (idx === activeIdx) return;
-          activeIdx = idx;
-          AudioFX.playTick(1.06);
-          Haptics.tick();
-          renderBody();
-        };
-        thumb.addEventListener("click", selectThumb);
-        thumb.addEventListener("keydown", (ev) => {
-          if (ev.key === "Enter" || ev.key === " ") {
-            ev.preventDefault();
-            selectThumb();
-          }
-        });
-
-        thumb.append(tImg, delBtn);
+        thumb.append(selectBtn, delBtn);
         strip.appendChild(thumb);
       });
       body.appendChild(strip);
@@ -212,7 +208,7 @@ function renderShareTargetSheet(panel, payload, ctx, deps) {
     goBtn.textContent = count > 1 ? `Открыть ${count} фото` : "Продолжить";
     goBtn.addEventListener("click", () => {
       const selectedFiles = items.map((it) => it.file);
-      AudioFX.opticalDroplet(true);
+      AudioFX.playTick(1.04);
       Haptics.tap();
       ctx.close(false);
       void deps.onConfirmFiles(selectedFiles);

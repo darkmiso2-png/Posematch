@@ -9,18 +9,29 @@ const PLAYLIST_DONE_DEBOUNCE_MS = 500;
 const ANCHOR_PIN_DEBOUNCE_MS = 80;
 const XRAY_FOCUS_DEBOUNCE_MS = 60;
 
-let lastSnapAtMs = 0;
-let lastErrorThudAtMs = 0;
-let lastPitchLockAtMs = 0;
-let lastBurstBestAtMs = 0;
-let lastPlaylistStepAtMs = 0;
-let lastPlaylistDoneAtMs = 0;
-let lastAnchorPinAtMs = 0;
-let lastXrayFocusAtMs = 0;
+let lastSnapAtMs = -Infinity;
+let lastErrorThudAtMs = -Infinity;
+let lastPitchLockAtMs = -Infinity;
+let lastBurstBestAtMs = -Infinity;
+let lastPlaylistStepAtMs = -Infinity;
+let lastPlaylistDoneAtMs = -Infinity;
+let lastAnchorPinAtMs = -Infinity;
+let lastXrayFocusAtMs = -Infinity;
+let lastUnclumpSparkAtMs = -Infinity;
 
 /** @returns {number} */
 function nowWallMs() {
   return typeof performance !== "undefined" ? performance.now() : Date.now();
+}
+
+/**
+ * Возвращает `true`, если `playUnclumpSpark` звучала в течение последних `windowMs` мс.
+ * @param {number} [windowMs]
+ * @returns {boolean}
+ */
+export function wasUnclumpSparkRecent(windowMs = 150) {
+  const elapsed = nowWallMs() - lastUnclumpSparkAtMs;
+  return elapsed >= 0 && elapsed <= windowMs;
 }
 
 /**
@@ -83,6 +94,7 @@ export function playUnclumpSpark(fromGesture = false) {
   if (!fromGesture && engine.ctx?.state !== "running") return;
 
   engine.withContext(fromGesture, (ctx) => {
+    lastUnclumpSparkAtMs = nowWallMs();
     const t = engine.now(ctx);
     if (AudioFX.soundProfile === "studio") {
       engine.playTone(ctx, t, 783.99, 0.04, 0.085, "sine", null, 0.0015);
@@ -133,7 +145,7 @@ export function playBurstBestChime(fromGesture = false) {
   lastBurstBestAtMs = nowWall;
 
   engine.withContext(fromGesture, (ctx) => {
-    const t = engine.now(ctx);
+    const t = engine.reserveCueStart(ctx, 0.1, 0.04);
     if (AudioFX.soundProfile === "studio") {
       engine.playTone(ctx, t, 783.99, 0.044, 0.08, "sine", null, 0.0015);
       engine.playTone(ctx, t + 0.04, 1046.5, 0.055, 0.09, "sine", null, 0.0015);
@@ -158,7 +170,7 @@ export function playPlaylistAdvanceStep(fromGesture = false) {
   lastPlaylistStepAtMs = nowWall;
 
   engine.withContext(fromGesture, (ctx) => {
-    const t = engine.now(ctx);
+    const t = engine.reserveCueStart(ctx, 0.14, 0.05);
     if (AudioFX.soundProfile === "studio") {
       engine.playTone(ctx, t, 659.25, 0.036, 0.075, "sine", null, 0.0015);
       engine.playTone(ctx, t + 0.034, 880, 0.046, 0.085, "sine", null, 0.0015);
@@ -183,7 +195,7 @@ export function playPlaylistCompleteChord(fromGesture = false) {
   lastPlaylistDoneAtMs = nowWall;
 
   engine.withContext(fromGesture, (ctx) => {
-    const t = engine.now(ctx);
+    const t = engine.reserveCueStart(ctx, 0.16, 0.05);
     if (AudioFX.soundProfile === "studio") {
       engine.playTone(ctx, t, 523.25, 0.085, 0.07, "sine", null, 0.002);
       engine.playTone(ctx, t + 0.036, 659.25, 0.095, 0.075, "sine", null, 0.002);

@@ -125,15 +125,17 @@
     var(--coat-rim-4) 100%
   );
 }
-.my-pack-stack:hover .my-pack-card {
-  transform: translateY(-1px);
-}
-.my-pack-stack:hover::after {
-  transform: translateY(-1px);
-  opacity: 0.84;
-}
-.my-pack-stack:hover .pose-ref-photo {
-  transform: scale(1.07);
+@media (hover: hover) {
+  .my-pack-stack:hover .my-pack-card {
+    transform: translateY(-1px);
+  }
+  .my-pack-stack:hover::after {
+    transform: translateY(-1px);
+    opacity: 0.84;
+  }
+  .my-pack-stack:hover .pose-ref-photo {
+    transform: scale(1.07);
+  }
 }
 .my-pack-card:active {
   transform: scale(0.975);

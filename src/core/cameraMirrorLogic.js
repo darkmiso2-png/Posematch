@@ -105,7 +105,7 @@ export function getFrontMirrorToggleCopy(mirrorState, isBusy = false) {
     return {
       label: "Передняя: как в зеркале",
       ariaLabel:
-        "Передняя камера: режим «как в зеркале». Нажмите, чтобы включить честный неотзеркаленный кадр",
+        "Передняя камера: режим «как в зеркале». Нажми, чтобы включить честный неотзеркаленный кадр",
       title: "Переключить на честный (неотзеркаленный) кадр",
       disabled: Boolean(isBusy),
       pressed: true
@@ -115,7 +115,7 @@ export function getFrontMirrorToggleCopy(mirrorState, isBusy = false) {
   return {
     label: "Передняя: честный кадр",
     ariaLabel:
-      "Передняя камера: честный неотзеркаленный кадр. Нажмите, чтобы включить режим «как в зеркале»",
+      "Передняя камера: честный неотзеркаленный кадр. Нажми, чтобы включить режим «как в зеркале»",
     title: "Переключить на режим «как в зеркале»",
     disabled: Boolean(isBusy),
     pressed: false

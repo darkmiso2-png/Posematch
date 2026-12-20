@@ -46,7 +46,7 @@
 }
 .morph-dock.is-expanded {
   width: 100%;
-  padding: 6px;
+  padding: 6px 6px 10px;
   background: var(--glass-bg);
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
@@ -127,6 +127,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   min-height: 36px;
 }
 .morph-title {
@@ -149,8 +150,10 @@
     background 0.18s ease,
     transform 0.16s var(--spring);
 }
-.morph-close:hover {
-  background: rgba(255, 255, 255, 0.15);
+@media (hover: hover) {
+  .morph-close:hover {
+    background: rgba(255, 255, 255, 0.15);
+  }
 }
 .morph-close:active {
   transform: scale(0.92);
@@ -169,10 +172,12 @@
   opacity: 1;
   transition:
     grid-template-rows 0.28s var(--spring),
-    opacity 0.2s ease;
+    opacity 0.2s ease,
+    margin-top 0.28s var(--spring);
 }
 .thresh-shell.is-hidden {
   grid-template-rows: 0fr;
+  margin-top: -8px;
   opacity: 0;
   pointer-events: none;
 }

@@ -270,11 +270,16 @@ export function createCameraViewDock(callbacks) {
     callbacks.onAdjustTabChange?.(isPaneActive && activeTab === "adjust");
   }
 
+  function resetTab() {
+    if (activeTab !== "style") setActiveTab("style");
+  }
+
   return {
     triggerBtn,
     pane,
     render,
     setActive,
+    resetTab,
     isAdjustActive: () => isPaneActive && activeTab === "adjust"
   };
 }

@@ -141,11 +141,13 @@
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  background: var(--clear-bg);
+  background: rgba(12, 15, 22, 0.78);
   -webkit-backdrop-filter: var(--clear-blur);
   backdrop-filter: var(--clear-blur);
-  border: var(--clear-border);
-  box-shadow: var(--clear-shadow);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow:
+    0 6px 20px rgba(0, 0, 0, 0.48),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 .calib-framing-thumb {
   position: absolute;
@@ -177,7 +179,7 @@
   border-radius: var(--r-full);
   border: 1px solid transparent;
   background: transparent;
-  color: rgba(244, 246, 250, 0.68);
+  color: rgba(244, 246, 250, 0.84);
   font-size: 11px;
   font-weight: 500;
   flex-shrink: 0;
@@ -193,7 +195,8 @@
   z-index: 10;
   text-align: center;
   font-size: 11px;
-  color: rgba(244, 246, 250, 0.64);
+  color: rgba(244, 246, 250, 0.8);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.78);
   pointer-events: none;
   white-space: nowrap;
   overflow: hidden;

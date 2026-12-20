@@ -121,7 +121,7 @@ describe("BUG-51 Regression: Gallery toast offset, pozy- filename & metadata", (
       aspectRatio: "4:3",
       defaultCamera: "rear"
     });
-    expect(details).toBe("Сегодня, 19:42 · 4:3 · Задняя");
+    expect(details).toBe("Сегодня, 19:42 — 4:3, Задняя");
     expect(details).not.toMatch(/фронт|тыл/i);
 
     const meta = formatShotMetadata(frontShot, [frontShot], "Стоя прямо", {
@@ -129,7 +129,7 @@ describe("BUG-51 Regression: Gallery toast offset, pozy- filename & metadata", (
       aspectRatio: "16:9",
       defaultCamera: "front"
     });
-    expect(meta.detailsLabel).toBe("19:42:00 · 16:9 · Передняя");
+    expect(meta.detailsLabel).toBe("19:42:00 — 16:9, Передняя");
   });
 
   it("renders aspect ratio and camera label in Gallery UI metadata row", () => {
@@ -148,7 +148,8 @@ describe("BUG-51 Regression: Gallery toast offset, pozy- filename & metadata", (
     });
 
     const metaDetails = root.querySelector("#gal-meta-details")?.textContent || "";
-    expect(metaDetails).toContain("· 4:3 · Задняя");
+    expect(metaDetails).toContain(" — 4:3, Задняя");
+    expect(metaDetails).not.toContain("·");
     expect(metaDetails).not.toMatch(/фронт|тыл/i);
     screen.cleanup();
   });

@@ -90,7 +90,10 @@ export function renderUploadPhotoSheet(panel, ctx, deps, payload = {}) {
         desc: e?.desc || "Подойдёт обычное фото из галереи (до 20 МБ)",
         actionLabel: "Выбрать другое фото",
         onAction: () => {
-          if (!processing) fileInput.click();
+          if (processing) return;
+          AudioFX.playTick();
+          Haptics.tick();
+          fileInput.click();
         }
       },
       sound
@@ -210,7 +213,12 @@ export function renderUploadPhotoSheet(panel, ctx, deps, payload = {}) {
     }
   });
 
-  dropzone.addEventListener("click", () => !processing && fileInput.click());
+  dropzone.addEventListener("click", () => {
+    if (processing) return;
+    AudioFX.playTick();
+    Haptics.tick();
+    fileInput.click();
+  });
   fileInput.addEventListener("change", () => {
     const file = fileInput.files?.[0];
     if (file) void processFile(file);

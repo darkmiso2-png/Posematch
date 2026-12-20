@@ -12,6 +12,7 @@ import {
 } from "../core/cameraSwitchLogic.js";
 import { resolveCameraFacingFromDefault } from "../core/engineProfileLogic.js";
 import { MIST_COPY, resolveCameraMistText } from "../core/mistLoaderLogic.js";
+import { playErrorThud } from "../services/audioFxV13.js";
 import { recordDiagnosticError } from "../services/diagnosticsService.js";
 import { getState, updateRuntime, updateSettings } from "../state/store.js";
 
@@ -186,6 +187,7 @@ export function createCameraStreamActions(deps) {
         res = await openStream(id, pref);
       } catch (err) {
         recordDiagnosticError("camera", err);
+        playErrorThud(false);
         deps.mistLoader?.hideImmediate(mist);
         throw err;
       }
@@ -197,6 +199,7 @@ export function createCameraStreamActions(deps) {
       if (res.ok) return void (await applyConnected(res, pref, mySession, mist, !isSw));
 
       recordDiagnosticError("camera", res.rawError || res.error || "Camera start failed");
+      playErrorThud(false);
       deps.mistLoader?.hideImmediate(mist);
       const switchTarget = target || pref || getDefaultFacing();
       if (prevCam) {

@@ -129,9 +129,11 @@
     transform 0.16s var(--spring);
 }
 
-.adj-chip:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.11);
-  color: var(--ink);
+@media (hover: hover) {
+  .adj-chip:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.11);
+    color: var(--ink);
+  }
 }
 
 .adj-chip:active:not(:disabled) {
@@ -145,7 +147,8 @@
 }
 
 .adj-chip:disabled {
-  opacity: 0.38;
+  opacity: 0.62;
+  color: rgba(203, 213, 225, 0.86);
   cursor: default;
 }
 
@@ -233,10 +236,12 @@
     transform 0.16s var(--spring);
 }
 
-.ov-clear-pose-btn:hover {
-  background: rgba(255, 255, 255, 0.11);
-  border-color: rgba(255, 255, 255, 0.16);
-  color: var(--ink);
+@media (hover: hover) {
+  .ov-clear-pose-btn:hover {
+    background: rgba(255, 255, 255, 0.11);
+    border-color: rgba(255, 255, 255, 0.16);
+    color: var(--ink);
+  }
 }
 
 .ov-clear-pose-btn:active {

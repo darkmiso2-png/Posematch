@@ -8,6 +8,7 @@ import {
 } from "../../core/galleryV2Logic.js";
 import { shouldShowShotBreakdown } from "../../core/shotBreakdownLogic.js";
 import { AudioFX } from "../../services/audioFx.js";
+import { playErrorThud } from "../../services/audioFxV13.js";
 import { Haptics } from "../../services/hapticsService.js";
 import { deleteShot, navigateTo, selectShot } from "../../state/store.js";
 import { createSquircleMascot } from "../squircleMascot.js";
@@ -18,6 +19,7 @@ import {
   createGalleryDownloadManager
 } from "./galleryScreenBindings.js";
 import {
+  getCachedShotPhotoAspect,
   mountGalleryEmptyState,
   renderGalleryFilmstrip,
   syncGalleryMetaRow
@@ -131,13 +133,20 @@ export function createGalleryScreen(root, options = {}) {
     onDismissBreakdown: () => {
       breakdownDismissed = true;
       focusedReasonIdx = 0;
-      clearGalleryXrayBreakdownInPlace(dom.stage, dom, currentView);
+      clearGalleryXrayBreakdownInPlace(
+        dom.stage,
+        dom,
+        currentView,
+        getCachedShotPhotoAspect(currentShot)
+      );
     },
     syncStageView
   });
 
   dom.btnDownload.addEventListener("click", () => {
     if (!downloadMgr.saveShot(currentShot, currentView?.title || "pose")) {
+      playErrorThud(true);
+      Haptics.tick();
       options.onToast?.("Нет корректного изображения для скачивания", { tone: "error" });
       return;
     }
