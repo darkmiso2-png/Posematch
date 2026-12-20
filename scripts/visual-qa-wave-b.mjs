@@ -118,9 +118,9 @@ export async function runGalleryWaveBSteps({ page, snap }) {
     const refStand = stock.decodeStockPhotoLandmarks("./assets/images/pose-stand-straight.webp", "full");
     const refWall = stock.decodeStockPhotoLandmarks("./assets/images/pose-wall-lean.webp", "full");
     const userBad = refStand.map((p) => ({ ...p }));
-    userBad[12] = { ...userBad[12], y: Math.max(0.05, userBad[12].y - 0.085) };
-    userBad[13] = { ...userBad[13], x: userBad[13].x + 0.06, y: userBad[13].y - 0.06 };
-    userBad[15] = { ...userBad[15], x: userBad[15].x - 0.04, y: userBad[15].y - 0.12 };
+    userBad[12] = { ...userBad[12], y: Math.max(0.05, userBad[12].y - 0.032) };
+    userBad[13] = { ...userBad[13], x: userBad[13].x + 0.004, y: userBad[13].y - 0.004 };
+    userBad[15] = { ...userBad[15], x: userBad[15].x - 0.004, y: userBad[15].y - 0.016 };
     const breakdown = breakdownMod.computeShotBreakdown({
       score: 84,
       trackingMode: "skeleton",
