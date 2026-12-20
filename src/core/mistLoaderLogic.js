@@ -32,9 +32,10 @@ export const MIST_COPY = Object.freeze({
   cameraSwitchRear: "Задняя камера...",
   cameraSwitchGeneric: "Переключаю камеру...",
   cameraReady: "Готово — можно снимать",
-  photoAnalyze: "Ищу линии позы...",
-  photoReadyDetected: "Готово — линии найдены",
-  photoReadyFallback: "Готово — проверь точки"
+  photoAnalyze: "Ищу позу на фото...",
+  photoReadyDetected: "Линии позы найдены",
+  photoReadyFace: "Портрет готов",
+  photoReadyFallback: "Проверяю кадр"
 });
 
 /**
@@ -51,12 +52,14 @@ export function resolveCameraMistText(isSwitch, targetFacing = "") {
 }
 
 /**
- * Возвращает подпись готовности для загруженного фото (распознано / ручная проверка точек).
+ * Возвращает честную подпись для загруженного фото (скелет / портрет / проверка кадра без ложного «Готово»).
  * @param {boolean} autoDetected
+ * @param {"pose" | "face" | "none"} [kind]
  * @returns {string}
  */
-export function resolvePhotoReadyText(autoDetected) {
-  return autoDetected ? MIST_COPY.photoReadyDetected : MIST_COPY.photoReadyFallback;
+export function resolvePhotoReadyText(autoDetected, kind = "pose") {
+  if (!autoDetected || kind === "none") return MIST_COPY.photoReadyFallback;
+  return kind === "face" ? MIST_COPY.photoReadyFace : MIST_COPY.photoReadyDetected;
 }
 
 /**

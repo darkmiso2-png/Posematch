@@ -244,6 +244,8 @@ export function bindPosesFilterFade(filterRow) {
   let attached = false;
   /** @type {ResizeObserver | null} */
   let ro = null;
+  /** @type {number | null} */
+  let rafId = null;
 
   function applyClasses() {
     const sw = filterRow.scrollWidth || 0;
@@ -270,11 +272,25 @@ export function bindPosesFilterFade(filterRow) {
       ro = new ResizeObserver(applyClasses);
       ro.observe(filterRow);
     }
+    const fontsReady = typeof document !== "undefined" ? document.fonts?.ready : null;
+    if (fontsReady && typeof fontsReady.then === "function") {
+      void fontsReady.then(() => {
+        if (!attached) return;
+        applyClasses();
+      });
+    }
   }
 
   function sync() {
     if (!attached) attach();
     applyClasses();
+    if (rafId === null && typeof requestAnimationFrame === "function") {
+      rafId = requestAnimationFrame(() => {
+        rafId = null;
+        if (!attached) return;
+        applyClasses();
+      });
+    }
   }
 
   function destroy() {
@@ -285,6 +301,10 @@ export function bindPosesFilterFade(filterRow) {
     if (ro) {
       ro.disconnect();
       ro = null;
+    }
+    if (rafId !== null && typeof cancelAnimationFrame === "function") {
+      cancelAnimationFrame(rafId);
+      rafId = null;
     }
   }
 

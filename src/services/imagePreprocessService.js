@@ -290,5 +290,6 @@ export function runOrientationSweepFallback(img, detectOnCanvas, baseCandidate =
   const validUnboosted = selectBestSweepCandidate(candidates, aspect);
   if (validUnboosted?.anatomyValid) return validUnboosted;
   for (const angle of SWEEP_FALLBACK_ANGLES) tryAttempt(angle, true);
-  return selectBestSweepCandidate(candidates, aspect);
+  const best = selectBestSweepCandidate(candidates, aspect);
+  return best?.anatomyValid ? best : null;
 }

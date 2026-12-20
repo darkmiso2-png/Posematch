@@ -211,7 +211,7 @@ describe("Basket 1 (@poses-sheets): series form, inline errors, Pre-Crop, filter
     sheet.destroy();
   });
 
-  it("Pre-Crop: render-before-sync order, seamY resetDisabled, Select All & idempotent Escape", () => {
+  it("Pre-Crop: render-before-sync order, aspect reset, single CTA tick & idempotent Escape", () => {
     const winMap = /** @type {Record<string, Array<(e?: any) => void>>} */ ({});
     Object.assign(window, {
       addEventListener: (/** @type {string} */ ev, /** @type {any} */ fn) =>
@@ -223,33 +223,27 @@ describe("Basket 1 (@poses-sheets): series form, inline errors, Pre-Crop, filter
     const root = document.createElement("div");
     const onBack = vi.fn();
     const overlay = createPreCropOverlay(root, { onConfirm: vi.fn(), onBack });
-    const splitWrap = q(root, "#precrop-splitter-wrap");
-    Object.defineProperties(splitWrap, {
-      clientWidth: { get: () => (splitWrap.hidden ? 0 : 420), configurable: true },
-      clientHeight: { get: () => (splitWrap.hidden ? 0 : 600), configurable: true }
+    const cropView = q(root, "#precrop-crop-view");
+    Object.defineProperties(cropView, {
+      clientWidth: { get: () => (q(root, "#precrop-screen").hidden ? 0 : 420), configurable: true },
+      clientHeight: { get: () => (q(root, "#precrop-screen").hidden ? 0 : 600), configurable: true }
     });
     const img = /** @type {any} */ ({ naturalWidth: 400, naturalHeight: 400 });
     overlay.open({
-      loaded: { img, dataUrl: "data:image/jpeg;base64,AAA", aspect: 1, width: 400, height: 400 },
-      detection: { isCollage: true, layout: "2x2", confidence: 0.9, seamX: 0.5, seamY: 0.35 }
+      loaded: { img, dataUrl: "data:image/jpeg;base64,AAA", aspect: 1, width: 400, height: 400 }
     });
-    expect(q(root, "#precrop-splitter-frame").style.width).toBe("396px");
+    expect(q(root, "#precrop-photo-frame").style.width).toBe("396px");
     const chips = Array.from(root.querySelectorAll(".precrop-chip"));
-    const gridBtn = (/** @type {string} */ g) =>
-      /** @type {any} */ (chips.find((b) => /** @type {any} */ (b).dataset.grid === g));
+    const ratioBtn = (/** @type {string} */ r) =>
+      /** @type {any} */ (chips.find((b) => /** @type {any} */ (b).dataset.ratio === r));
     const resetBtn = q(root, "#precrop-reset-btn");
     expect(resetBtn.disabled).toBe(true);
-    gridBtn("1x2").click();
-    gridBtn("2x2").click();
+    ratioBtn("3:4").click();
     expect(resetBtn.disabled).toBe(false);
-    gridBtn("1x2").click();
-    root.querySelectorAll(".precrop-cell").forEach((c) => /** @type {any} */ (c).click());
-    expect(q(root, "#precrop-reset-label").textContent).toBe("Выбрать все");
+    expect(overlay.getStateSnapshot().ratioId).toBe("3:4");
     resetBtn.click();
-    expect(overlay.getStateSnapshot()).toMatchObject({ gridLayout: "1x2", excludedCells: [] });
-    expect(q(root, "#precrop-reset-label").textContent).toBe("Сброс");
-    resetBtn.click();
-    expect(overlay.getStateSnapshot().gridLayout).toBe("2x2");
+    expect(overlay.getStateSnapshot().ratioId).toBe("free");
+    expect(resetBtn.disabled).toBe(true);
     const [tick, drop] = [spy(AudioFX, "playTick"), spy(AudioFX, "opticalDroplet")];
     q(root, "#precrop-cta").click();
     expect(tick).toHaveBeenCalledWith(1.06);
