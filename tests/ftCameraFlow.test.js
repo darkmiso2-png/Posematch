@@ -57,7 +57,7 @@ describe("Wave 2 Camera Parity (FT-15, FT-21, FT-13, FT-17)", () => {
     getState().activeReference = null;
     resetOverlayTransform();
     updateSettings({ captureMode: "auto", timer: 0, overlayStyle: "skeleton" });
-    updateRuntime({ cameraReady: true, cameraError: null, isRecordingPose: false });
+    updateRuntime({ cameraReady: true, cameraError: null });
   });
 
   afterEach(() => {
@@ -72,7 +72,6 @@ describe("Wave 2 Camera Parity (FT-15, FT-21, FT-13, FT-17)", () => {
       onSwitchCamera: vi.fn(),
       onRetryCamera: vi.fn(),
       onManualShutter: vi.fn(),
-      onCancelRecordPose: vi.fn(),
       ...extra
     });
     view.render(getState());
@@ -84,7 +83,6 @@ describe("Wave 2 Camera Parity (FT-15, FT-21, FT-13, FT-17)", () => {
       resolveCameraNoPoseUiState({
         hasPose: false,
         hasCameraError: false,
-        isRecordingPose: false,
         isTimerRunning: false,
         noPoseDismissed: false,
         isCameraScreen: true
@@ -95,7 +93,6 @@ describe("Wave 2 Camera Parity (FT-15, FT-21, FT-13, FT-17)", () => {
       resolveCameraNoPoseUiState({
         hasPose: false,
         hasCameraError: false,
-        isRecordingPose: false,
         isTimerRunning: false,
         noPoseDismissed: true,
         isCameraScreen: true
@@ -152,7 +149,7 @@ describe("Wave 2 Camera Parity (FT-15, FT-21, FT-13, FT-17)", () => {
     expect(noPoseStage.hidden).toBe(true);
     expect(freeWrap.hidden).toBe(true);
 
-    root.querySelector("#btn-morph-view")?.dispatchEvent(new Event("click"));
+    root.querySelector("#btn-morph-mode")?.dispatchEvent(new Event("click"));
     root.querySelector("#btn-clear-pose")?.dispatchEvent(new Event("click"));
     expect(noPoseStage.hidden).toBe(true);
     expect(freeWrap.hidden).toBe(false);
@@ -201,13 +198,11 @@ describe("Wave 2 Camera Parity (FT-15, FT-21, FT-13, FT-17)", () => {
     view.cleanup();
   });
 
-  it("FT-13: syncs resetBtn immediately, captures pointer, hides drag hint and keeps Y drag bounds at 1.35x-1.5x", () => {
+  it("FT-13: syncs resetBtn immediately, captures pointer without duplicate drag hint and keeps Y drag bounds at 1.35x-1.5x", () => {
     setActiveReference(makeRef("pose-adjust-ft13"));
     const view = mountCamera();
     const viewport = /** @type {HTMLElement} */ (root.querySelector(".viewport-box"));
     const resetBtn = /** @type {HTMLButtonElement} */ (root.querySelector("#btn-adjust-reset"));
-    const plusBtn = /** @type {HTMLButtonElement} */ (root.querySelector("#btn-scale-plus"));
-    const minusBtn = /** @type {HTMLButtonElement} */ (root.querySelector("#btn-scale-minus"));
     const slider = /** @type {HTMLInputElement} */ (root.querySelector("#dock-scale-slider"));
     const flipBtn = /** @type {HTMLButtonElement} */ (root.querySelector("#btn-adjust-flip"));
 
@@ -231,9 +226,11 @@ describe("Wave 2 Camera Parity (FT-15, FT-21, FT-13, FT-17)", () => {
     expect(getState().overlayTransform).toEqual({ offsetX: 0, offsetY: 0, scale: 1, flipX: false });
     expect(resetBtn.disabled).toBe(true);
 
-    plusBtn.click();
+    slider.value = "110";
+    slider.dispatchEvent(new Event("input"));
     expect(resetBtn.disabled).toBe(false);
-    minusBtn.click();
+    slider.value = "100";
+    slider.dispatchEvent(new Event("input"));
     expect(resetBtn.disabled).toBe(true);
 
     flipBtn.click();
@@ -247,7 +244,7 @@ describe("Wave 2 Camera Parity (FT-15, FT-21, FT-13, FT-17)", () => {
     expect(resetBtn.disabled).toBe(false);
     resetBtn.click();
 
-    // Pointer capture + immediate #cam-drag-hint hiding + resetDragHint restore
+    // Pointer capture without duplicate #cam-drag-hint over viewfinder
     const box = document.createElement("div");
     box.getBoundingClientRect = () =>
       /** @type {any} */ ({ left: 0, top: 0, width: 390, height: 844 });
@@ -257,23 +254,22 @@ describe("Wave 2 Camera Parity (FT-15, FT-21, FT-13, FT-17)", () => {
     /** @type {any} */ (box).releasePointerCapture = vi.fn((id) => captured.delete(id));
     const g = createCameraOverlayGestures({ viewportBox: box, isAdjustActive: () => true });
     g.syncHint();
-    expect(g.el.classList.contains("is-show")).toBe(true);
+    expect(box.querySelector("#cam-drag-hint")).toBeNull();
+    expect(box.classList.contains("is-adjust-active")).toBe(true);
 
     box.dispatchEvent(
       Object.assign(new Event("pointerdown"), { pointerId: 9, clientX: 100, clientY: 200 })
     );
     expect(/** @type {any} */ (box).setPointerCapture).toHaveBeenCalledWith(9);
-    expect(g.el.classList.contains("is-show")).toBe(false);
 
     box.dispatchEvent(
       Object.assign(new Event("pointermove"), { pointerId: 9, clientX: 120, clientY: 230 })
     );
     box.dispatchEvent(Object.assign(new Event("pointerup"), { pointerId: 9 }));
     expect(/** @type {any} */ (box).releasePointerCapture).toHaveBeenCalledWith(9);
-    expect(g.el.classList.contains("is-show")).toBe(false);
 
     g.resetDragHint();
-    expect(g.el.classList.contains("is-show")).toBe(true);
+    expect(box.classList.contains("is-adjust-active")).toBe(true);
 
     // computeDragOffsetBounds at 1.35x and 1.5x does not collapse vertical drag to [0, 0]
     const b135 = computeDragOffsetBounds(390, 844, { left: 50, right: 340, top: 35, bottom: 809 });
@@ -303,13 +299,12 @@ describe("Wave 2 Camera Parity (FT-15, FT-21, FT-13, FT-17)", () => {
 
     /** @type {HTMLButtonElement} */ (root.querySelector("#btn-morph-view")).click();
     /** @type {HTMLButtonElement} */ (root.querySelector("#btn-view-tab-adjust")).click();
-    const hint = /** @type {HTMLElement} */ (root.querySelector("#cam-drag-hint"));
-    expect(hint.classList.contains("is-show")).toBe(true);
+    expect(root.querySelector("#cam-drag-hint")).toBeNull();
+    expect(viewport.classList.contains("is-adjust-active")).toBe(true);
 
     viewport.dispatchEvent(
       Object.assign(new Event("pointerdown"), { pointerId: 12, clientX: 120, clientY: 220 })
     );
-    expect(hint.classList.contains("is-show")).toBe(false);
 
     viewport.dispatchEvent(
       Object.assign(new Event("pointermove"), { pointerId: 12, clientX: 170, clientY: 265 })
@@ -318,7 +313,6 @@ describe("Wave 2 Camera Parity (FT-15, FT-21, FT-13, FT-17)", () => {
 
     expect(getState().overlayTransform.offsetX).toBe(50);
     expect(getState().overlayTransform.offsetY).toBe(45);
-    expect(hint.classList.contains("is-show")).toBe(false);
     view.cleanup();
   });
 

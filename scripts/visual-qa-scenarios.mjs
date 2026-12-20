@@ -5,6 +5,11 @@ import { evaluateStepDynamics } from "./visual-qa-dynamics.mjs";
 import { collectDynamicsSnapshot, markDynamicsStep } from "./visual-qa-dynamics-probe.mjs";
 import { collectDomSnapshot, resetImageObserver, waitUiSettled } from "./visual-qa-probe.mjs";
 import { seedCalibrationCutoutInPage } from "./visual-qa-seed.mjs";
+import {
+  runCalibrationBasket2Steps,
+  runCameraBasket2Steps,
+  runGalleryBasket2Steps
+} from "./visual-qa-basket2.mjs";
 import { runCalibrationWaveASteps, runPosesWaveASteps } from "./visual-qa-wave-a.mjs";
 import {
   runCalibrationWaveBSteps,
@@ -253,8 +258,10 @@ export async function runScreenScenario(ctx) {
     await markDynamicsStep(page);
     await snap("01-initial", "01 Initial");
     await runGalleryWaveBSteps({ page, snap });
+    await runGalleryBasket2Steps({ page, snap });
   } else if (screen === "camera") {
     await runCameraWaveBSteps({ page, baseUrl, snap });
+    await runCameraBasket2Steps({ page, snap });
   } else if (screen === "calibration") {
     await openTabScreen(page, baseUrl, "hub");
     await seedCalibrationCutoutInPage(page);
@@ -282,6 +289,7 @@ export async function runScreenScenario(ctx) {
     await snap("v13-calib-mode-silhouette", "v1.3 Mode silhouette");
     await runCalibrationWaveASteps({ page, snap });
     await runCalibrationWaveBSteps({ page, snap });
+    await runCalibrationBasket2Steps({ page, snap });
   }
 
   return { screen, steps, runtimeErrors: [...runtimeErrors] };

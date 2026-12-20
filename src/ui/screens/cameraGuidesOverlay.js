@@ -1,13 +1,12 @@
 import { computeAspectCrop } from "../../core/aspectCropLogic.js";
 import { sanitizeTargetPitchDeg } from "../../core/pitchGuidanceLogic.js";
-import { Haptics } from "../../services/hapticsService.js";
 import {
   createOrientationService,
   needsOrientationPermission
 } from "../../services/orientationService.js";
+import { createCameraHorizonOverlay } from "./cameraHorizonOverlay.js";
 import { createCameraPitchGauge } from "./cameraPitchGauge.js";
 
-const HORIZON_HAPTIC_COOLDOWN_MS = 450;
 const FALLBACK_VIEWPORT_W = 390;
 const FALLBACK_VIEWPORT_H = 844;
 
@@ -48,16 +47,7 @@ export function createCameraGuidesOverlay({
   barRight.className = "cam-aspect-bar cam-aspect-bar--right";
   maskEl.append(barTop, barBottom, barLeft, barRight);
 
-  const horizonEl = document.createElement("div");
-  horizonEl.className = "cam-horizon";
-  horizonEl.setAttribute("aria-hidden", "true");
-  const tickLeft = document.createElement("span");
-  tickLeft.className = "cam-horizon-tick";
-  const horizonCenter = document.createElement("span");
-  horizonCenter.className = "cam-horizon-center";
-  const tickRight = document.createElement("span");
-  tickRight.className = "cam-horizon-tick";
-  horizonEl.append(tickLeft, horizonCenter, tickRight);
+  const horizon = createCameraHorizonOverlay();
 
   const countdownEl = document.createElement("div");
   countdownEl.className = "cam-countdown tabnum";
@@ -69,7 +59,7 @@ export function createCameraGuidesOverlay({
   screenFlashEl.setAttribute("aria-hidden", "true");
   screenFlashEl.hidden = true;
 
-  viewportBox.append(gridEl, maskEl, horizonEl, countdownEl, screenFlashEl);
+  viewportBox.append(gridEl, maskEl, horizon.el, countdownEl, screenFlashEl);
 
   /** @type {import("../../core/types.js").AspectRatio} */
   let currentAspect = "full";
@@ -78,16 +68,8 @@ export function createCameraGuidesOverlay({
   /** @type {number | null} */
   let targetPitchDeg = null;
   let suppressed = false;
-  let wasLevel = false;
-  let lastLevelTickMs = 0;
   /** @type {number | null} */
   let currentTimerSec = null;
-
-  function resetHorizonVisual() {
-    wasLevel = false;
-    horizonEl.classList.remove("is-level");
-    horizonCenter.style.transform = "rotate(0deg)";
-  }
 
   /** @type {() => void} */
   let startOrientationIfNeeded = () => {};
@@ -107,21 +89,7 @@ export function createCameraGuidesOverlay({
   const orientation = createOrientationService({
     onChange: (reading) => {
       if (suppressed || !reading.hasData) return;
-      if (horizonEnabled) {
-        const deg = Number.isFinite(reading.angleDeg) ? reading.angleDeg : 0;
-        const visualDeg = Math.max(-45, Math.min(45, -deg));
-        horizonCenter.style.transform = `rotate(${visualDeg.toFixed(1)}deg)`;
-        horizonEl.classList.toggle("is-level", reading.isLevel);
-
-        if (reading.isLevel && !wasLevel) {
-          const now = Date.now();
-          if (now - lastLevelTickMs >= HORIZON_HAPTIC_COOLDOWN_MS) {
-            lastLevelTickMs = now;
-            Haptics.tick();
-          }
-        }
-        wasLevel = reading.isLevel;
-      }
+      if (horizonEnabled) horizon.updateReading(reading);
       if (targetPitchDeg !== null) pitchGauge.updateReading(reading);
     }
   });
@@ -258,7 +226,7 @@ export function createCameraGuidesOverlay({
     suppressed = Boolean(next.hasCameraError) || !next.isCameraScreen;
 
     gridEl.classList.toggle("is-on", gridEnabled && !suppressed);
-    horizonEl.classList.toggle("is-on", horizonEnabled && !suppressed);
+    horizon.setVisible(horizonEnabled && !suppressed);
     pitchGauge.sync({
       targetPitchDeg,
       facingMode: next.facingMode ?? "",
@@ -268,11 +236,11 @@ export function createCameraGuidesOverlay({
 
     if (suppressed) {
       orientation.stop();
-      resetHorizonVisual();
+      horizon.resetVisual();
       if (currentTimerSec !== null) setTimerCountdown(null);
     } else {
       attachObservers();
-      if (!horizonEnabled) resetHorizonVisual();
+      if (!horizonEnabled) horizon.resetVisual();
       const wantSensor = horizonEnabled || targetPitchDeg !== null;
       if (wantSensor && !needsOrientationPermission()) {
         if (!orientation.isActive()) orientation.start();
@@ -321,7 +289,7 @@ export function createCameraGuidesOverlay({
 
   function cleanup() {
     orientation.stop();
-    resetHorizonVisual();
+    horizon.resetVisual();
     pitchGauge.cleanup();
     setTimerCountdown(null);
     setScreenFlash(false);

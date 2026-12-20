@@ -50,10 +50,9 @@ export function createCameraTopControls(els) {
   }
 
   function syncSwitchControl() {
-    const r = getState().runtime;
     const copy = getSwitchCameraCopy(activeFacingMode, canSwitchCamera, isSwitchingCamera);
     bottom.btnSwitchCam.hidden = !canSwitchCamera;
-    bottom.btnSwitchCam.disabled = !canSwitchCamera || isSwitchingCamera || r.isRecordingPose;
+    bottom.btnSwitchCam.disabled = !canSwitchCamera || isSwitchingCamera;
     bottom.btnSwitchCam.classList.toggle("is-spin", isSwitchingCamera);
     bottom.btnSwitchCam.setAttribute("aria-label", copy.ariaLabel);
     bottom.btnSwitchCam.title = copy.title;

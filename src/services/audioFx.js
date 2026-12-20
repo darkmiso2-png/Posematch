@@ -5,19 +5,24 @@ import {
   playXraySuedePulse,
   scheduleMatchChimeAt,
   scheduleNoteAt,
+  scheduleParktronicStepAt,
   scheduleShutterAt
 } from "./audioProfiles.js";
 import {
   scheduleCountdownTickCue,
+  scheduleHeartPluckCue,
   scheduleOpticalDropletCue,
   schedulePhotoLandDropletCue,
   schedulePoseSelectCue,
+  scheduleSeriesStepCue,
   scheduleSoftDismissCue,
   scheduleThemeChordCue,
   scheduleTickCue
 } from "./audioUiCues.js";
 
-const PENTA = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
+const PARKTRONIC_DEFAULT_THRESHOLD = 80;
+const PARKTRONIC_STEP_COOLDOWN_MS = 320;
+const POSE_LOCK_DEBOUNCE_MS = 500;
 
 /**
  * @typedef {import("../core/types.js").CoatingTheme} CoatingTheme
@@ -39,6 +44,7 @@ class AudioFXFacade {
     this.xrayEngaged = false;
     this.lastXrayStartAt = 0;
     this.lastProximityAt = 0;
+    this.lastLockAt = -Infinity;
     this.lastProximityScore = -1;
     this.lastProximityLocked = false;
     this.lastParkStep = -1;
@@ -68,6 +74,7 @@ class AudioFXFacade {
   /** @returns {void} */
   resetProximityGate() {
     this.lastProximityAt = 0;
+    this.lastLockAt = -Infinity;
     this.lastProximityScore = -1;
     this.lastProximityLocked = false;
     this.lastParkStep = -1;
@@ -83,7 +90,7 @@ class AudioFXFacade {
 
   /** @param {boolean} [enabled] */
   playKalimbaNote(enabled = this.audioFxEnabled) {
-    if (!enabled) return;
+    if (!this.audioFxEnabled || !enabled) return;
     this.engine.withContext(true, (ctx) => {
       const now = this.engine.now(ctx);
       scheduleNoteAt(this.engine, ctx, this.soundProfile, 659.25, 0.14, now);
@@ -93,7 +100,7 @@ class AudioFXFacade {
 
   /** @param {boolean} [enabled] */
   kalimbaReadyChord(enabled = this.audioFxEnabled) {
-    if (!enabled) return;
+    if (!this.audioFxEnabled || !enabled) return;
     this.engine.withContext(false, (ctx) => {
       scheduleMatchChimeAt(this.engine, ctx, this.soundProfile, this.engine.now(ctx));
     });
@@ -112,10 +119,10 @@ class AudioFXFacade {
     this.playTick(mult);
   }
 
-  /** @returns {void} */
-  softDismiss() {
+  /** @param {boolean} [fromGesture] @returns {void} */
+  softDismiss(fromGesture = true) {
     if (!this.audioFxEnabled) return;
-    this.engine.withContext(true, (ctx) => {
+    this.engine.withContext(fromGesture, (ctx) => {
       scheduleSoftDismissCue(this.engine, ctx, this.soundProfile);
     });
   }
@@ -124,11 +131,42 @@ class AudioFXFacade {
   poseSelect(selected) {
     if (!this.audioFxEnabled) return;
     if (!selected) {
-      this.softDismiss();
+      this.softDismiss(true);
       return;
     }
     this.engine.withContext(true, (ctx) => {
       schedulePoseSelectCue(this.engine, ctx, this.soundProfile);
+    });
+  }
+
+  /**
+   * @param {boolean} [liked]
+   * @param {boolean} [fromGesture]
+   */
+  heartPluck(liked = true, fromGesture = true) {
+    if (!this.audioFxEnabled) return;
+    if (!liked) {
+      this.softDismiss(fromGesture);
+      return;
+    }
+    this.engine.withContext(fromGesture, (ctx) => {
+      scheduleHeartPluckCue(this.engine, ctx, this.soundProfile);
+    });
+  }
+
+  /**
+   * @param {number} [stepCount]
+   * @param {boolean} [added]
+   * @param {boolean} [fromGesture]
+   */
+  seriesStep(stepCount = 1, added = true, fromGesture = true) {
+    if (!this.audioFxEnabled) return;
+    if (!added) {
+      this.softDismiss(fromGesture);
+      return;
+    }
+    this.engine.withContext(fromGesture, (ctx) => {
+      scheduleSeriesStepCue(this.engine, ctx, this.soundProfile, stepCount);
     });
   }
 
@@ -154,11 +192,12 @@ class AudioFXFacade {
 
   /**
    * @param {boolean} isOn
-   * @param {boolean} [force]
+   * @param {boolean} [_deprecatedForce] - Игнорируется (Правило 1: строго 0 голосов при Mute)
    * @returns {void}
    */
-  toggleSwitch(isOn, force = false) {
-    if (!this.audioFxEnabled && !force) return;
+  toggleSwitch(isOn, _deprecatedForce = false) {
+    void _deprecatedForce;
+    if (!this.audioFxEnabled) return;
     this.engine.withContext(true, (ctx) => {
       playTogglePulse(this.engine, ctx, this.soundProfile, isOn);
     });
@@ -190,12 +229,13 @@ class AudioFXFacade {
 
   /**
    * @param {boolean} [fromGesture]
-   * @param {boolean} [force]
+   * @param {boolean} [_deprecatedForce] - Игнорируется (Правило 1: строго 0 голосов при Mute)
    * @param {ShutterSoundId} [overrideId]
    * @returns {void}
    */
-  shutter(fromGesture = true, force = false, overrideId) {
-    if (!this.audioFxEnabled && !force) return;
+  shutter(fromGesture = true, _deprecatedForce = false, overrideId) {
+    void _deprecatedForce;
+    if (!this.audioFxEnabled) return;
     this.engine.withContext(fromGesture, (ctx) => {
       const now = this.engine.now(ctx);
       scheduleShutterAt(this.engine, ctx, overrideId ?? this.shutterSoundId, now);
@@ -219,7 +259,7 @@ class AudioFXFacade {
       this.lastProximityLocked = false;
       return false;
     }
-    const thr = threshold || 85;
+    const thr = threshold || PARKTRONIC_DEFAULT_THRESHOLD;
     const exitThr = Math.max(0, thr - 5);
     const isLock = match >= thr;
     const nowMs = Date.now();
@@ -229,8 +269,13 @@ class AudioFXFacade {
     }
     if (!bypassCooldown) {
       const enteringLock = isLock && !this.lastProximityLocked;
-      if (!enteringLock) {
-        const tooSoon = nowMs - this.lastProximityAt < 210;
+      if (enteringLock) {
+        if (nowMs - this.lastLockAt < POSE_LOCK_DEBOUNCE_MS) {
+          this.lastProximityLocked = true;
+          return false;
+        }
+      } else {
+        const tooSoon = nowMs - this.lastProximityAt < PARKTRONIC_STEP_COOLDOWN_MS;
         const smallDelta =
           this.lastProximityScore >= 0 && Math.abs(match - this.lastProximityScore) < 8;
         if (tooSoon || smallDelta) return false;
@@ -239,6 +284,7 @@ class AudioFXFacade {
     let played = false;
     if (isLock) {
       this.lastProximityAt = nowMs;
+      this.lastLockAt = nowMs;
       this.lastProximityScore = match;
       this.lastProximityLocked = true;
       this.engine.withContext(fromGesture, (ctx) => {
@@ -256,7 +302,7 @@ class AudioFXFacade {
     this.lastParkStep = step;
     this.engine.withContext(fromGesture, (ctx) => {
       played = true;
-      scheduleNoteAt(this.engine, ctx, this.soundProfile, PENTA[step], 0.14, this.engine.now(ctx));
+      scheduleParktronicStepAt(this.engine, ctx, this.soundProfile, step, this.engine.now(ctx));
     });
     return played;
   }

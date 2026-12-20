@@ -114,6 +114,7 @@ export function createPoseCatalogActions(state, notify) {
       if (first) {
         state.activeReference = cloneReference(first);
         state.overlayTransform = createDefaultOverlayTransform();
+        state.cameraFaceGuideStyle = null;
         state.runtime.holdMs = 0;
         saveLastActiveReferenceId(first.id);
       }
@@ -136,6 +137,7 @@ export function createPoseCatalogActions(state, notify) {
       if (target) {
         state.activeReference = cloneReference(target);
         state.overlayTransform = createDefaultOverlayTransform();
+        state.cameraFaceGuideStyle = null;
         state.runtime.holdMs = 0;
         saveLastActiveReferenceId(target.id);
       }
@@ -215,6 +217,7 @@ export function createPoseCatalogActions(state, notify) {
     if (state.activeReference?.id === poseId) {
       const fallback = allRemaining.find((p) => p.id === nextDel.nextActiveId) || null;
       state.activeReference = cloneReference(fallback);
+      state.cameraFaceGuideStyle = null;
       state.runtime.holdMs = 0;
       saveLastActiveReferenceId(state.activeReference?.id || null);
     }
@@ -240,6 +243,7 @@ export function createPoseCatalogActions(state, notify) {
     state.poseQueue = [];
     state.poseQueueIndex = 0;
     state.overlayTransform = createDefaultOverlayTransform();
+    state.cameraFaceGuideStyle = null;
     state.runtime.holdMs = 0;
     state.currentScreen = "hub";
     saveLastActiveReferenceId(cloned.id);

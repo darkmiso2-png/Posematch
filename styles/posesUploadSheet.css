@@ -1,65 +1,122 @@
-/* Poses Upload Photo Sheet */
+/* Poses Upload Photo Sheet (v1.3 Compromise C — Airy Opal Card + Pozy Whisper) */
 .upload-sheet-title {
   font-size: 17.5px !important;
   letter-spacing: -0.02em;
 }
 .upload-dropzone {
+  position: relative;
   width: 100%;
-  padding: 22px 16px;
-  border-radius: 20px;
-  border: 1.5px dashed rgba(255, 255, 255, 0.28);
-  background: rgba(255, 255, 255, 0.032);
+  padding: 24px 18px 22px;
+  border-radius: 22px;
+  border: 1px solid var(--coat-rim-1);
+  background:
+    radial-gradient(120% 90% at 50% 0%, var(--coat-ambient-1) 0%, rgba(255, 255, 255, 0.03) 68%),
+    rgba(255, 255, 255, 0.04);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 12px 28px rgba(0, 0, 0, 0.28),
+    0 0 22px var(--coat-glow-soft);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 8px;
   text-align: center;
+  overflow: hidden;
   cursor: pointer;
   transition:
-    border-color 0.2s ease,
-    background 0.2s ease,
+    border-color 0.18s ease,
+    box-shadow 0.18s ease,
     transform 0.18s var(--spring);
 }
 @media (hover: hover) {
   .upload-dropzone:hover:not(:disabled) {
-    border-color: var(--coat-rim-1);
-    background: var(--coat-ambient-1);
+    border-color: var(--coat-c1);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.22),
+      0 14px 32px rgba(0, 0, 0, 0.34),
+      0 0 26px var(--coat-glow-soft);
   }
 }
 .upload-dropzone.is-dragover {
-  border-color: var(--coat-rim-1);
+  border-color: var(--coat-c1);
   background: var(--coat-ambient-1);
 }
 .upload-dropzone:active:not(:disabled) {
-  transform: scale(0.985);
+  transform: scale(0.98);
 }
 .upload-dropzone:disabled {
-  opacity: 0.7;
+  opacity: 0.72;
   cursor: wait;
 }
 .upload-dropzone-ic {
-  width: 44px;
-  height: 44px;
-  margin-bottom: 6px;
-  border-radius: 13px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  color: var(--ink);
+  width: 48px;
+  height: 48px;
+  margin-bottom: 2px;
+  border-radius: 15px;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.04));
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: 0 0 18px var(--coat-glow-soft);
+  color: var(--coat-c1);
   display: grid;
   place-items: center;
 }
 .upload-dropzone b {
-  font-size: 14.5px;
-  font-weight: 700;
-  color: var(--ink);
+  font-size: 15.5px;
+  font-weight: 600;
+  color: #ffffff;
   letter-spacing: -0.01em;
 }
 .upload-dropzone span:last-child {
-  font-size: 12px;
-  color: var(--ink-2);
+  font-size: 12.5px;
+  color: rgba(248, 250, 252, 0.66);
+  line-height: 1.35;
 }
-
+.upload-pozy-whisper {
+  width: 100%;
+  padding: 6px 4px 2px;
+  border: none;
+  border-radius: 12px;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  text-align: left;
+  color: rgba(248, 250, 252, 0.72);
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+  cursor: pointer;
+  transition: color 0.18s ease;
+}
+.upload-pozy-whisper.is-explaining {
+  color: rgba(248, 250, 252, 0.9);
+}
+@media (hover: hover) {
+  .upload-pozy-whisper:hover {
+    color: #ffffff;
+  }
+}
+.upload-pozy-whisper:focus-visible {
+  outline: 2px solid var(--coat-c1);
+  outline-offset: 2px;
+}
+.upload-pozy-slot {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+}
+.upload-pozy-slot .pozy-squircle--mini {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+}
+.upload-pozy-text {
+  min-width: 0;
+  flex: 1;
+}
 .pose-sheet-error {
   width: 100%;
   margin: 0;

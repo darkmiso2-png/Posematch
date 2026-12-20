@@ -16,10 +16,10 @@ import { disconnectNodesSafe } from "./audioSynthPrimitives.js";
  */
 export function scheduleShutterAt(engine, ctx, type, now) {
   if (type === "crystal") {
-    engine.playHighPassedBurst(ctx, now, 0.018, 3200, 1.4, 1500, 0.38);
-    engine.playHighPassedBurst(ctx, now + 0.04, 0.022, 4200, 1.3, 1700, 0.36);
-    engine.playTone(ctx, now + 0.003, 1760, 0.095, 0.14, "sine", null, 0.002);
-    engine.playTone(ctx, now + 0.012, 2637, 0.095, 0.11, "sine", null, 0.002);
+    engine.playHighPassedBurst(ctx, now, 0.014, 3500, 1.7, 1800, 0.34);
+    engine.playHighPassedBurst(ctx, now + 0.028, 0.016, 4600, 1.5, 2100, 0.3);
+    engine.playTone(ctx, now + 0.002, 1760, 0.042, 0.068, "sine", null, 0.0012);
+    engine.playTone(ctx, now + 0.009, 2637, 0.036, 0.046, "sine", null, 0.0012);
   } else if (type === "leica") {
     engine.playHighPassedBurst(ctx, now, 0.009, 3900, 2.8, 2200, 0.36);
     engine.playTone(ctx, now + 0.0005, 1420, 0.014, 0.13, "triangle", null, 0.0006);
@@ -29,10 +29,12 @@ export function scheduleShutterAt(engine, ctx, type, now) {
     engine.playHighPassedBurst(ctx, now, 0.018, 1650, 1.2, 420, 0.26);
     engine.playHighPassedBurst(ctx, now + 0.016, 0.062, 2400, 0.85, 520, 0.2);
   } else if (type === "drop") {
-    engine.playHighPassedBurst(ctx, now, 0.01, 3600, 1.8, 1800, 0.18);
-    engine.playTone(ctx, now + 0.005, 1318.5, 0.11, 0.16, "sine", 2637.0, 0.003);
+    engine.playHighPassedBurst(ctx, now, 0.009, 3200, 2.0, 1600, 0.22);
+    engine.playTone(ctx, now + 0.004, 1046.5, 0.058, 0.115, "sine", 1567.98, 0.002);
   }
 }
+
+const PARKTRONIC_PENTA = [523.25, 587.33, 659.25, 783.99, 880.0];
 
 /**
  * @param {AudioSynthesisEngine} engine
@@ -52,16 +54,43 @@ export function scheduleNoteAt(
   startTime = ctx.currentTime
 ) {
   if (profile === "studio") {
-    const bp = Math.min(4200, freq * 2.8);
-    engine.playHighPassedBurst(ctx, startTime, 0.016, bp, 1.6, 1200, Math.min(0.36, vol * 2.0));
-    engine.playTone(ctx, startTime, freq * 1.5, 0.072, vol * 1.15, "sine", null, 0.0015);
+    const bp = Math.min(3600, freq * 3.0);
+    engine.playHighPassedBurst(ctx, startTime, 0.012, bp, 1.9, 1300, Math.min(0.36, vol * 2.0));
+    engine.playTone(ctx, startTime, freq, 0.06, vol * 0.95, "sine", null, 0.0015);
   } else {
-    engine.playTone(ctx, startTime, freq, 0.32, vol, "sine");
-    engine.playTone(ctx, startTime, freq * 2, 0.08, vol * 0.22, "triangle");
+    engine.playTone(ctx, startTime, freq, 0.21, vol, "sine", null, 0.004);
+    engine.playTone(ctx, startTime, freq * 2, 0.048, vol * 0.18, "triangle", null, 0.002);
   }
 }
 
 /**
+ * Шаг приближения Парктроника (`parktronic_step`, строго в пентатонике C5–A5, без B5).
+ * @param {AudioSynthesisEngine} engine
+ * @param {AudioContext} ctx
+ * @param {SoundProfile} profile
+ * @param {number} stepIdx - 0..4
+ * @param {number} now
+ * @returns {void}
+ */
+export function scheduleParktronicStepAt(engine, ctx, profile, stepIdx, now) {
+  const rawIdx = Number.isFinite(stepIdx) ? Math.trunc(stepIdx) : 0;
+  const idx = Math.max(0, Math.min(PARKTRONIC_PENTA.length - 1, rawIdx));
+  const freq = PARKTRONIC_PENTA[idx];
+  const p = idx / 4;
+  const vol = 0.075 + p * 0.05;
+  if (profile === "studio") {
+    const bp = Math.min(3600, freq * 3.0);
+    engine.playHighPassedBurst(ctx, now, 0.012, bp, 1.9, 1300, 0.16 + p * 0.08);
+    engine.playTone(ctx, now, freq, 0.06, vol * 0.95, "sine", null, 0.0015);
+  } else {
+    const dur = 0.21 - p * 0.065;
+    engine.playTone(ctx, now, freq, dur, vol, "sine", null, 0.004 - p * 0.0015);
+    engine.playTone(ctx, now, freq * 2, 0.048, vol * (0.14 + p * 0.1), "triangle", null, 0.002);
+  }
+}
+
+/**
+ * Однократный аккорд 100%-лока позы (`pose_lock`, строго C-major без B5).
  * @param {AudioSynthesisEngine} engine
  * @param {AudioContext} ctx
  * @param {SoundProfile} profile
@@ -70,13 +99,14 @@ export function scheduleNoteAt(
  */
 export function scheduleMatchChimeAt(engine, ctx, profile, now) {
   if (profile === "studio") {
-    engine.playHighPassedBurst(ctx, now, 0.012, 3100, 2.0, 1400, 0.32);
-    engine.playTone(ctx, now, 1174.66, 0.14, 0.145, "sine", null, 0.0015);
-    engine.playHighPassedBurst(ctx, now + 0.052, 0.014, 3600, 2.0, 1500, 0.34);
-    engine.playTone(ctx, now + 0.052, 1567.98, 0.18, 0.135, "sine", null, 0.0015);
+    engine.playHighPassedBurst(ctx, now, 0.01, 3200, 2.2, 1500, 0.2);
+    engine.playTone(ctx, now, 1046.5, 0.062, 0.095, "sine", null, 0.0012);
+    engine.playHighPassedBurst(ctx, now + 0.046, 0.011, 3800, 2.2, 1700, 0.22);
+    engine.playTone(ctx, now + 0.046, 1567.98, 0.09, 0.092, "sine", null, 0.0012);
   } else {
-    engine.playTone(ctx, now, 783.99, 0.45, 0.12, "sine");
-    engine.playTone(ctx, now + 0.055, 987.77, 0.52, 0.1, "sine");
+    engine.playTone(ctx, now, 659.25, 0.21, 0.075, "sine", null, 0.004);
+    engine.playTone(ctx, now + 0.014, 783.99, 0.22, 0.088, "sine", null, 0.003);
+    engine.playTone(ctx, now + 0.056, 1046.5, 0.24, 0.098, "sine", null, 0.003);
   }
 }
 

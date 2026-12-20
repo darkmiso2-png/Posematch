@@ -15,7 +15,7 @@ describe("calibrationFramingLogic (FT-26, FT-29, FT-30, FT-32)", () => {
   it("FT-26: formats clean header subtitles without Calibration prefix", () => {
     expect(formatCalibrationHeaderSubtitle("full", "full")).toBe("Полный рост");
     expect(formatCalibrationHeaderSubtitle("waist", "waist")).toBe("По пояс");
-    expect(formatCalibrationHeaderSubtitle("closeup", "closeup")).toBe("Портрет");
+    expect(formatCalibrationHeaderSubtitle("closeup", "closeup")).toBe("Крупно");
     expect(formatCalibrationHeaderSubtitle("auto", "waist")).toBe("Авто");
   });
 

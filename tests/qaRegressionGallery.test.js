@@ -223,7 +223,7 @@ describe("BUG-57 Regression: 50/50 split comparison mode tags & unrecognized bad
   });
 
   it("keeps split tags strictly inside left and right halves with edge/divider clearance in CSS", () => {
-    const css = readRel("styles/galleryXray.css");
+    const css = `${readRel("styles/galleryXray.css")}\n${readRel("styles/galleryCompare.css")}`;
     expect(css).toMatch(
       /\.gal-stage\.is-split-compare\s+\.gal-unrecognized-pill\s*\{[^}]*display:\s*none/s
     );

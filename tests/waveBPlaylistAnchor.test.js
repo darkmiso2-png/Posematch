@@ -183,7 +183,7 @@ describe("Wave B [3.1] & [AI-24]: auto-advance, seriesBar DOM, spotAnchor & gest
     clearPoseQueue();
     navigateTo("camera");
     updateSettings({ captureMode: "auto", timer: 0, voice: false, voiceHints: false });
-    updateRuntime({ cameraReady: true, cameraError: null, isRecordingPose: false });
+    updateRuntime({ cameraReady: true, cameraError: null });
   });
 
   afterEach(() => {

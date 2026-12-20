@@ -1,21 +1,28 @@
-import { FRAMING_LABELS } from "../core/constants.js";
 import { MIST_COPY, resolvePhotoReadyText } from "../core/mistLoaderLogic.js";
-import { createDefaultSkeleton } from "../core/poseMath.js";
-import { resolveUploadedPoseName } from "../core/poseNamingLogic.js";
 import { validatePhotoUploadEntry } from "../core/preCropLogic.js";
 import { extractImageFilesFromClipboard } from "../core/shareTargetLogic.js";
 import { ALLOWED_PHOTO_ACCEPT } from "../core/trackingModeLogic.js";
 import { AudioFX } from "../services/audioFx.js";
+import { playMentorTip } from "../services/audioFxBasket2.js";
 import { playErrorThud } from "../services/audioFxV13.js";
 import { loadImageFile } from "../services/cameraService.js";
 import { Haptics } from "../services/hapticsService.js";
-import { detectPoseOnImage, getWorldLandmarksForPose } from "../services/mediapipeService.js";
-import { createImportAlertCard, createShareNodesIcon } from "./importAlertCard.js";
+import {
+  buildImportedPoseReference,
+  runImportPoseCascade
+} from "../services/importPoseCascadeService.js";
+import { createImportAlertCard } from "./importAlertCard.js";
 import { buildPoseSheetHead } from "./poseQrSheetView.js";
+import { createSquircleMascot } from "./squircleMascot.js";
 import { createUiIcon } from "./uiIcons.js";
 
-const [TITLE_IDLE, SUB_IDLE] = ["Выбрать фото из галереи", "Подойдёт любое фото с фигурой"];
+const [TITLE_IDLE, SUB_IDLE] = ["Выбрать фото из галереи", "В полный рост или крупный портрет"];
 const [TITLE_DRAG, SUB_DRAG] = ["Отпусти фото, чтобы продолжить", "Сразу откроется обрезка"];
+/** @type {readonly string[]} */
+const UPLOAD_MENTOR_TIPS = [
+  "Фото остаётся только у тебя на телефоне — подойдёт даже скриншот из Pinterest",
+  "Никуда не загружаю кадр — нейросеть разбирает позу прямо на твоём устройстве"
+];
 
 /** @param {unknown} target */
 function isEditableTarget(target) {
@@ -26,24 +33,22 @@ function isEditableTarget(target) {
 }
 
 /**
- * Шторка «Новая поза из фото» (`[0.15]`): выбор из галереи, тихий `paste` на ПК, сноска «Поделиться»,
- * карточки ошибок и переход в Pre-Crop (с fallback на прямой анализ без `deps.openPreCrop`).
+ * Шторка «Новая поза из фото» (`v1.3` Компромисс C): 1 Opal-карточка галереи, 1 живая строка Пози,
+ * тихий `paste` на ПК, drag-and-drop, inline-ошибки и переход в Pre-Crop (или каскад-fallback).
  * @param {HTMLElement} panel
  * @param {import("./bottomSheetViews.js").SheetRenderContext} ctx
  * @param {import("./posesSheetViews.js").PosesSheetDeps} deps
  * @param {Record<string, unknown>} [payload]
  */
 export function renderUploadPhotoSheet(panel, ctx, deps, payload = {}) {
-  let [processing, disposed] = [false, false];
-  const head = buildPoseSheetHead(
-    "Новая поза из фото",
-    "Снимок остаётся только у тебя",
-    () => ctx.close(true),
-    "Закрыть загрузку фото"
-  );
+  let [processing, disposed, tipIdx] = [false, false, 0];
+  const head = buildPoseSheetHead("Новая поза из фото", "", () => ctx.close(true), "Закрыть");
   head.classList.add("upload-sheet-head");
   const titleNode = head.querySelector("b");
-  if (titleNode) titleNode.className = "upload-sheet-title";
+  if (titleNode) {
+    titleNode.className = "upload-sheet-title";
+    head.querySelector(".pose-opt-info")?.replaceChildren(titleNode);
+  }
 
   const fileInput = Object.assign(document.createElement("input"), {
     type: "file",
@@ -54,24 +59,49 @@ export function renderUploadPhotoSheet(panel, ctx, deps, payload = {}) {
     className: "upload-feedback-slot pose-sheet-error",
     hidden: true
   });
+
   const dropzone = Object.assign(document.createElement("button"), {
     type: "button",
     className: "upload-dropzone"
   });
   const ic = Object.assign(document.createElement("span"), { className: "upload-dropzone-ic" });
   ic.setAttribute("aria-hidden", "true");
-  ic.appendChild(createUiIcon("upload", 20, 1.9));
+  ic.appendChild(createUiIcon("gallery", 23, 1.8));
   const dropTitle = Object.assign(document.createElement("b"), { textContent: TITLE_IDLE });
   const dropSub = Object.assign(document.createElement("span"), { textContent: SUB_IDLE });
   dropzone.append(ic, dropTitle, dropSub);
 
-  const shareTip = Object.assign(document.createElement("p"), { className: "upload-share-tip" });
-  shareTip.append(
-    createShareNodesIcon(13),
-    Object.assign(document.createElement("span"), {
-      textContent: "Или отправь фото сюда через «Поделиться»"
-    })
-  );
+  const whisperBtn = Object.assign(document.createElement("button"), {
+    type: "button",
+    className: "upload-pozy-whisper"
+  });
+  whisperBtn.setAttribute("aria-pressed", "false");
+  const mascotSlot = Object.assign(document.createElement("span"), {
+    className: "upload-pozy-slot"
+  });
+  mascotSlot.setAttribute("aria-hidden", "true");
+  const mascot = createSquircleMascot({
+    size: "mini",
+    interactive: false,
+    active: false,
+    fixedExpression: "happy"
+  });
+  mascotSlot.appendChild(mascot.el);
+  const whisperText = Object.assign(document.createElement("span"), {
+    className: "upload-pozy-text",
+    textContent: UPLOAD_MENTOR_TIPS[0]
+  });
+  whisperBtn.append(mascotSlot, whisperText);
+  whisperBtn.addEventListener("click", () => {
+    tipIdx = (tipIdx + 1) % UPLOAD_MENTOR_TIPS.length;
+    const isExplaining = tipIdx === 1;
+    whisperText.textContent = UPLOAD_MENTOR_TIPS[tipIdx];
+    whisperBtn.classList.toggle("is-explaining", isExplaining);
+    whisperBtn.setAttribute("aria-pressed", String(isExplaining));
+    mascot.update({ fixedExpression: isExplaining ? "wink" : "happy" });
+    playMentorTip(true);
+    Haptics.tick();
+  });
 
   /** @param {import("./importAlertCard.js").ImportAlertCardOptions} opts @param {boolean} [sound] */
   const showAlert = (opts, sound = true) => {
@@ -91,7 +121,8 @@ export function renderUploadPhotoSheet(panel, ctx, deps, payload = {}) {
         actionLabel: "Выбрать другое фото",
         onAction: () => {
           if (processing) return;
-          AudioFX.playTick();
+          AudioFX.unlock(true);
+          AudioFX.playTick(1.06);
           Haptics.tick();
           fileInput.click();
         }
@@ -145,15 +176,18 @@ export function renderUploadPhotoSheet(panel, ctx, deps, payload = {}) {
       return;
     }
 
-    dropTitle.textContent = "Анализ позы на фото...";
+    dropTitle.textContent = "Ищу позу на фото...";
     const token = deps.mistLoader?.start({ mode: "photo", text: MIST_COPY.photoAnalyze });
     try {
-      const { img, dataUrl, aspect } = await loadImageFile(file);
+      const loaded = await loadImageFile(file);
       if (isStale(token)) return;
-      const detected = await detectPoseOnImage(img);
-      if (isStale(token)) return;
-      const s = deps.getState();
-      if (!detected && s.runtime.mpStatus === "loading") {
+      const cascade = await runImportPoseCascade(loaded.img, {
+        aspect: loaded.aspect,
+        isStale: () => isStale(token),
+        isMpLoading: () => deps.getState().runtime.mpStatus === "loading"
+      });
+      if (isStale(token) || cascade.kind === "stale") return;
+      if (cascade.kind === "mp_loading") {
         deps.mistLoader?.hideImmediate(token);
         showAlert({
           tone: "warn",
@@ -162,30 +196,27 @@ export function renderUploadPhotoSheet(panel, ctx, deps, payload = {}) {
         });
         return;
       }
-      const landmarks = detected || createDefaultSkeleton();
-      const worldLandmarks = detected ? getWorldLandmarksForPose(detected) : null;
+      const s = deps.getState();
+      const ref = buildImportedPoseReference(
+        loaded,
+        cascade,
+        s.savedCalibrations,
+        `upload-${Date.now()}`
+      );
+      if (cascade.kind === "no_human_detected") {
+        deps.mistLoader?.hideImmediate(token);
+        AudioFX.softDismiss();
+        Haptics.tick();
+        ctx.close(false);
+        deps.openCalibrationDraft(ref);
+        return;
+      }
       ctx.close(false);
-      deps.openCalibrationDraft({
-        id: `upload-${Date.now()}`,
-        name: resolveUploadedPoseName("", s.savedCalibrations),
-        source: "upload",
-        category: "saved",
-        framing: "full",
-        framingLabel: FRAMING_LABELS.full,
-        favorite: false,
-        isCustom: true,
-        photoUrl: dataUrl,
-        imageDataUrl: dataUrl,
-        aspect,
-        landmarks,
-        autoLandmarks: landmarks,
-        ...(worldLandmarks ? { worldLandmarks } : {}),
-        autoDetected: Boolean(detected),
-        trackingMode: detected ? "skeleton" : "silhouette",
-        createdAt: Date.now()
-      });
+      deps.openCalibrationDraft(ref);
       if (token !== undefined) {
-        deps.mistLoader?.complete(token, { readyText: resolvePhotoReadyText(Boolean(detected)) });
+        deps.mistLoader?.complete(token, {
+          readyText: resolvePhotoReadyText(true, cascade.kind)
+        });
       }
     } catch (err) {
       deps.mistLoader?.hideImmediate(token);
@@ -208,6 +239,7 @@ export function renderUploadPhotoSheet(panel, ctx, deps, payload = {}) {
   }
   ctx.registerCleanup?.(() => {
     disposed = true;
+    mascot.destroy();
     if (typeof window !== "undefined" && typeof window.removeEventListener === "function") {
       window.removeEventListener("paste", handlePaste);
     }
@@ -215,7 +247,8 @@ export function renderUploadPhotoSheet(panel, ctx, deps, payload = {}) {
 
   dropzone.addEventListener("click", () => {
     if (processing) return;
-    AudioFX.playTick();
+    AudioFX.unlock(true);
+    AudioFX.playTick(1.06);
     Haptics.tick();
     fileInput.click();
   });
@@ -260,5 +293,5 @@ export function renderUploadPhotoSheet(panel, ctx, deps, payload = {}) {
     showPhotoErr(payload.initialAlert, false);
   }
 
-  panel.append(head, fileInput, dropzone, feedbackSlot, shareTip);
+  panel.append(head, fileInput, dropzone, feedbackSlot, whisperBtn);
 }

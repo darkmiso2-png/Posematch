@@ -4,8 +4,10 @@ import { createSquircleMascot } from "../squircleMascot.js";
 import { createUiIcon } from "../uiIcons.js";
 
 /**
- * Центрированная карточка состояния «Поза не выбрана» (Lens Coating Liquid Glass).
+ * Центрированная карточка состояния «Поза не выбрана» (Lens Coating Liquid Glass):
+ * 1 сквиртл Пози → #1 AI CTA `✦ Подкинь идею` → #2/#3 `Выбрать позу | Из фото` → `Снимать без позы`.
  * @param {{
+ *   onOpenIdeas?: () => void,
  *   onChoosePose: () => void,
  *   onUploadPhoto: () => void,
  *   onDismissNoPose?: () => void
@@ -30,7 +32,7 @@ export function mountCameraNoPoseCard(callbacks) {
     size: "sm",
     interactive: false,
     active: false,
-    fixedExpression: "idle"
+    fixedExpression: "happy"
   });
   squircleWrap.appendChild(mascot.el);
 
@@ -40,26 +42,60 @@ export function mountCameraNoPoseCard(callbacks) {
 
   const sub = document.createElement("p");
   sub.className = "cam-nopose-sub";
-  sub.textContent = "Возьми готовую из коллекции или преврати своё фото в силуэт";
+  sub.textContent = "Пози подберёт кадр под твой свет и место — или выбери позу сам";
 
   const actions = document.createElement("div");
   actions.className = "cam-nopose-actions";
 
+  const btnIdeas = document.createElement("button");
+  btnIdeas.type = "button";
+  btnIdeas.id = "btn-nopose-ideas";
+  btnIdeas.className = "cam-ai-idea-cta";
+  const sheen = document.createElement("span");
+  sheen.className = "cam-ai-sheen";
+  sheen.setAttribute("aria-hidden", "true");
+  const spark = createUiIcon("sparkle", 15, 1.8, "currentColor");
+  spark.classList.add("cam-ai-spark");
+  const ideasLbl = document.createElement("span");
+  ideasLbl.className = "cam-ai-title";
+  ideasLbl.textContent = "Подкинь идею";
+  btnIdeas.append(sheen, spark, ideasLbl);
+  btnIdeas.addEventListener("click", () => {
+    AudioFX.opticalDroplet(true);
+    Haptics.tap();
+    callbacks.onOpenIdeas?.();
+  });
+
+  const pair = document.createElement("div");
+  pair.className = "cam-nopose-pair";
+
   const btnChoose = document.createElement("button");
   btnChoose.type = "button";
   btnChoose.id = "btn-nopose-choose";
-  btnChoose.className = "btn-pearl cam-nopose-cta";
-  btnChoose.textContent = "Выбрать позу";
-  btnChoose.addEventListener("click", () => callbacks.onChoosePose());
+  btnChoose.className = "cam-nopose-btn-mid";
+  const chooseLbl = document.createElement("span");
+  chooseLbl.textContent = "Выбрать позу";
+  btnChoose.append(createUiIcon("gridCatalog", 14, 1.9), chooseLbl);
+  btnChoose.addEventListener("click", () => {
+    AudioFX.tabClick();
+    Haptics.tick();
+    callbacks.onChoosePose();
+  });
 
   const btnUpload = document.createElement("button");
   btnUpload.type = "button";
   btnUpload.id = "btn-nopose-upload";
-  btnUpload.className = "cam-nopose-cta-secondary";
+  btnUpload.className = "cam-nopose-btn-quiet";
   const uploadLbl = document.createElement("span");
-  uploadLbl.textContent = "Загрузить фото";
-  btnUpload.append(createUiIcon("upload", 15, 2), uploadLbl);
-  btnUpload.addEventListener("click", () => callbacks.onUploadPhoto());
+  uploadLbl.textContent = "Из фото";
+  btnUpload.append(createUiIcon("gallery", 14, 1.9), uploadLbl);
+  btnUpload.addEventListener("click", () => {
+    AudioFX.tabClick();
+    Haptics.tick();
+    callbacks.onUploadPhoto();
+  });
+
+  pair.append(btnChoose, btnUpload);
 
   const btnDismiss = document.createElement("button");
   btnDismiss.type = "button";
@@ -72,24 +108,25 @@ export function mountCameraNoPoseCard(callbacks) {
     callbacks.onDismissNoPose?.();
   });
 
-  actions.append(btnChoose, btnUpload, btnDismiss);
+  actions.append(btnIdeas, pair, btnDismiss);
   card.append(squircleWrap, title, sub, actions);
   stage.appendChild(card);
 
   /**
-   * @param {{ show: boolean, isRecording: boolean, isCameraScreen: boolean }} p
+   * @param {{ show: boolean, isCameraScreen: boolean }} p
    */
   function sync(p) {
     const visible = Boolean(p.show);
     stage.hidden = !visible;
-    stage.classList.toggle("is-hidden", !visible || p.isRecording);
-    stage.setAttribute("aria-hidden", String(!visible || p.isRecording));
-    mascot.update({ active: visible && !p.isRecording && p.isCameraScreen });
+    stage.classList.toggle("is-hidden", !visible);
+    stage.setAttribute("aria-hidden", String(!visible));
+    mascot.update({ active: visible && p.isCameraScreen });
   }
 
   function cleanup() {
     mascot.update({ active: false });
+    mascot.destroy();
   }
 
-  return { stage, card, mascot, btnChoose, btnUpload, btnDismiss, sync, cleanup };
+  return { stage, card, mascot, btnIdeas, btnChoose, btnUpload, btnDismiss, sync, cleanup };
 }

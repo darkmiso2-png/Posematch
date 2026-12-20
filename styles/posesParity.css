@@ -109,7 +109,7 @@
   display: none;
 }
 
-/* FT-04: Compact card meta at 390px so "Полный рост · Своя" fits cleanly */
+/* FT-04: Compact card meta at 390px so "Полный рост, Своя" fits cleanly */
 .pose-meta {
   gap: 2px;
   padding: 9px 6px 10px 10px;

@@ -8,26 +8,16 @@ import { getState, setOverlayTransform } from "../state/store.js";
 import { isCameraControlTarget } from "./screens/cameraDockHelpers.js";
 
 /**
- * Контроллер pointer-жестов «Вид → Подгонка»: drag, pinch-to-zoom и подсказка «Тяни кадр».
+ * Контроллер pointer-жестов «Вид → Подгонка»: drag и pinch-to-zoom поверх видоискателя.
  * @param {{ viewportBox: HTMLElement, isAdjustActive: () => boolean }} options
  */
 export function createCameraOverlayGestures(options) {
   const { viewportBox, isAdjustActive } = options;
 
-  const hintEl = document.createElement("div");
-  hintEl.id = "cam-drag-hint";
-  hintEl.className = "drag-center-hint";
-  hintEl.setAttribute("aria-hidden", "true");
-  const hintText = document.createElement("span");
-  hintText.textContent = "Тяни кадр";
-  hintEl.appendChild(hintText);
-  viewportBox.appendChild(hintEl);
-
   /** @type {Map<number, { x: number, y: number }>} */
   const pointers = new Map();
   let listenersBound = false;
   let isDragging = false;
-  let hasDragged = false;
   let startX = 0;
   let startY = 0;
   let baseX = 0;
@@ -47,7 +37,6 @@ export function createCameraOverlayGestures(options) {
     const st = getState();
     const on = Boolean(isAdjustActive() && st.activeReference && !st.runtime.cameraError);
     if (on && !listenersBound) bindListeners();
-    hintEl.classList.toggle("is-show", on && !isDragging && !hasDragged);
     viewportBox.classList.toggle("is-adjust-active", on);
   }
 
@@ -60,7 +49,6 @@ export function createCameraOverlayGestures(options) {
   }
 
   function resetDragHint() {
-    hasDragged = false;
     syncHint();
   }
 
@@ -107,7 +95,6 @@ export function createCameraOverlayGestures(options) {
       const s =
         Math.round(clamp(pinchScale * ratio, OVERLAY_SCALE_MIN, OVERLAY_SCALE_MAX) * 100) / 100;
       const c = clampOverlayOffsetToStage(t.offsetX, t.offsetY, w, h, s);
-      hasDragged = true;
       setOverlayTransform({ scale: s, offsetX: c.offsetX, offsetY: c.offsetY });
       syncHint();
       return;
@@ -115,7 +102,6 @@ export function createCameraOverlayGestures(options) {
     if (isDragging && pointers.size === 1) {
       const dx = x - startX;
       const dy = y - startY;
-      if (Math.hypot(dx, dy) > 2) hasDragged = true;
       const c = clampOverlayOffsetToStage(baseX + dx, baseY + dy, w, h, t.scale);
       setOverlayTransform({ offsetX: c.offsetX, offsetY: c.offsetY });
       syncHint();
@@ -159,7 +145,6 @@ export function createCameraOverlayGestures(options) {
   bindListeners();
 
   return {
-    el: hintEl,
     syncHint,
     applyScaleWithReclamp,
     resetDragHint,
@@ -175,9 +160,7 @@ export function createCameraOverlayGestures(options) {
       }
       pointers.clear();
       isDragging = false;
-      hasDragged = false;
       pinchDist = 0;
-      hintEl.classList.remove("is-show");
       viewportBox.classList.remove("is-adjust-active");
       if (listenersBound) {
         listenersBound = false;

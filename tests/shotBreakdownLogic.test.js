@@ -83,7 +83,7 @@ describe("shotBreakdownLogic: dictionaries, visibility gates & thresholds", () =
 });
 
 describe("shotBreakdownLogic: body evaluation, mirror L/R swap, 3D, pitch & face", () => {
-  it("computes deterministic top 1-2 reasons and swaps jointIndex once via LR_SWAP_PAIRS when cameraMirrored", () => {
+  it("computes deterministic top 1-3 reasons and swaps jointIndex once via LR_SWAP_PAIRS when cameraMirrored", () => {
     const ref = cloneBasePose();
     const user = cloneBasePose();
     user[12].y -= 0.11;
@@ -200,7 +200,8 @@ describe("shotBreakdownLogic: body evaluation, mirror L/R swap, 3D, pitch & face
       version: 1,
       reasons: [
         { reasonId: "face_yaw_left", category: "face", jointIndex: null, lossWeight: 38 },
-        { reasonId: "face_pitch_down", category: "face", jointIndex: null, lossWeight: 22 }
+        { reasonId: "face_pitch_down", category: "face", jointIndex: null, lossWeight: 22 },
+        { reasonId: "face_too_far", category: "face", jointIndex: null, lossWeight: 12 }
       ]
     });
 
@@ -209,7 +210,11 @@ describe("shotBreakdownLogic: body evaluation, mirror L/R swap, 3D, pitch & face
       trackingMode: "face",
       faceMetrics: { yawDiffDeg: 18, rollDiffDeg: -14, scaleDiffRatio: -0.22 }
     });
-    expect(fromMetrics?.reasons.map((r) => r.reasonId)).toEqual(["face_too_far", "face_yaw_right"]);
+    expect(fromMetrics?.reasons.map((r) => r.reasonId)).toEqual([
+      "face_too_far",
+      "face_yaw_right",
+      "face_roll_left"
+    ]);
     expect(fromMetrics?.reasons.every((r) => r.jointIndex === null)).toBe(true);
   });
 

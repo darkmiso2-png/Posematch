@@ -84,32 +84,6 @@
   transform: rotate(180deg);
 }
 
-.countdown-overlay {
-  position: absolute;
-  inset: 0;
-  display: none;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  background: rgba(6, 8, 13, 0.62);
-  z-index: 32;
-}
-.countdown-overlay.active {
-  display: flex;
-}
-.countdown-num {
-  font-size: 74px;
-  font-weight: 900;
-  line-height: 1;
-  color: var(--accent-cyan);
-}
-.countdown-sub {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text-main);
-}
-
 .viewport-box::after {
   content: "";
   position: absolute;

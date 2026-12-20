@@ -1,4 +1,4 @@
-/* Карточка состояния «Поза не выбрана» в видоискателе (Lens Coating Liquid Glass) */
+/* Карточка состояния «Поза не выбрана» в видоискателе (Lens Coating Liquid Glass + AI CTA) */
 .cam-nopose-stage {
   position: absolute;
   inset: 0;
@@ -6,7 +6,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 20px 24px 76px;
+  padding: 20px 18px 76px;
   pointer-events: none;
   opacity: 1;
   transform: scale(1);
@@ -25,17 +25,17 @@
   position: relative;
   pointer-events: auto;
   width: 100%;
-  max-width: 270px;
-  padding: 22px 20px 20px;
-  border-radius: 24px;
-  background: rgba(16, 19, 26, 0.56);
-  -webkit-backdrop-filter: blur(16px) saturate(145%);
-  backdrop-filter: blur(16px) saturate(145%);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  max-width: 296px;
+  padding: 20px 16px 16px;
+  border-radius: 26px;
+  background: rgba(16, 20, 29, 0.72);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  backdrop-filter: blur(22px) saturate(180%);
+  border: 1px solid var(--coat-rim-1);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    0 18px 44px rgba(0, 0, 0, 0.48),
-    0 0 28px var(--coat-glow-soft);
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 20px 48px rgba(0, 0, 0, 0.52),
+    0 0 26px var(--coat-glow-soft);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -72,16 +72,16 @@
   height: 34px;
 }
 .cam-nopose-title {
-  margin: 13px 0 0;
+  margin: 12px 0 0;
   font-size: 16px;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: -0.015em;
-  line-height: 1.25;
+  line-height: 1.24;
   color: #ffffff;
 }
 .cam-nopose-sub {
   margin: 6px 0 0;
-  max-width: 230px;
+  max-width: 256px;
   font-size: 12.5px;
   font-weight: 400;
   line-height: 1.38;
@@ -89,56 +89,147 @@
   text-wrap: balance;
 }
 .cam-nopose-actions {
-  margin-top: 16px;
+  margin-top: 15px;
   width: 100%;
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
-.cam-nopose-cta {
+
+/* #1 AI Hero CTA «Подкинь идею» (без тёмного drop-shadow и без дубля сквиртла) */
+@keyframes camAiSheen {
+  0%,
+  72% {
+    transform: translateX(-140%) skewX(-22deg);
+    opacity: 0;
+  }
+  80% {
+    opacity: 0.75;
+  }
+  100% {
+    transform: translateX(260%) skewX(-22deg);
+    opacity: 0;
+  }
+}
+.cam-ai-idea-cta {
+  position: relative;
   width: 100%;
-  height: 42px;
-  padding: 0 18px;
-  border-radius: var(--r-full);
-  font-size: 13.5px;
-  font-weight: 600;
+  height: 46px;
+  padding: 0 16px;
+  border-radius: 16px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.98) 0%,
+    var(--pearl, #f4f6fa) 58%,
+    color-mix(in srgb, var(--coat-c1, #c7d2fe) 30%, #ffffff) 100%
+  );
+  color: #0e1014;
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  box-shadow:
+    0 0 24px var(--coat-pearl-ring, rgba(199, 210, 254, 0.42)),
+    inset 0 1px 0 #ffffff;
+  cursor: pointer;
+  transition: transform 170ms var(--spring-snappy);
+}
+.cam-ai-idea-cta:active {
+  transform: scale(0.97);
+}
+.cam-ai-idea-cta:focus-visible {
+  outline: 2px solid var(--coat-c1);
+  outline-offset: 2px;
+}
+.cam-ai-sheen {
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.8), transparent);
+  pointer-events: none;
+  animation: camAiSheen 4.8s ease-in-out infinite;
+}
+.cam-ai-title {
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  color: #0e1014;
   white-space: nowrap;
 }
-.cam-nopose-cta-secondary {
+.cam-ai-spark {
+  color: #0e1014;
+  flex-shrink: 0;
+}
+
+/* #2 + #3 в 1 воздушный ряд (1.22fr 1fr) */
+.cam-nopose-pair {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1.22fr 1fr;
+  gap: 8px;
+}
+.cam-nopose-btn-mid,
+.cam-nopose-btn-quiet {
   width: 100%;
   height: 40px;
-  padding: 0 18px;
-  border-radius: var(--r-full);
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  color: rgba(255, 255, 255, 0.92);
+  padding: 0 10px;
+  border-radius: 14px;
   font-size: 13px;
-  font-weight: 600;
   letter-spacing: -0.01em;
   white-space: nowrap;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
+  gap: 6px;
   cursor: pointer;
   transition:
     background 0.18s ease,
     border-color 0.18s ease,
     transform 0.18s var(--spring);
 }
+.cam-nopose-btn-mid {
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #f8fafc;
+  font-weight: 600;
+}
+.cam-nopose-btn-quiet {
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  color: rgba(248, 250, 252, 0.78);
+  font-weight: 500;
+}
 @media (hover: hover) {
-  .cam-nopose-cta-secondary:hover {
-    background: rgba(255, 255, 255, 0.14);
+  .cam-ai-idea-cta:hover {
+    filter: brightness(1.03);
+  }
+  .cam-nopose-btn-mid:hover {
+    background: rgba(255, 255, 255, 0.15);
     border-color: rgba(255, 255, 255, 0.22);
   }
+  .cam-nopose-btn-quiet:hover {
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.14);
+    color: #f8fafc;
+  }
 }
-.cam-nopose-cta-secondary:active {
+.cam-nopose-btn-mid:active,
+.cam-nopose-btn-quiet:active {
   transform: scale(0.975);
-  background: rgba(255, 255, 255, 0.16);
 }
+
 @media (prefers-reduced-motion: reduce) {
   .cam-nopose-stage,
-  .cam-nopose-cta-secondary {
+  .cam-ai-idea-cta,
+  .cam-nopose-btn-mid,
+  .cam-nopose-btn-quiet {
     transition: none;
+  }
+  .cam-ai-sheen {
+    animation: none;
+    display: none;
   }
 }

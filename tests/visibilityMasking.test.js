@@ -325,8 +325,6 @@ describe("visibilityMasking: cameraFramePipeline + AI-02 + camera mirroring", ()
           mpMessage: "",
           cameraReady: true,
           cameraError: null,
-          isRecordingPose: false,
-          countdownSec: 0,
           holdMs: 0,
           shutterCooldownMs: 0
         }

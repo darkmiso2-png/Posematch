@@ -3,6 +3,7 @@ import { detectBlackBorderCrop } from "../core/imageBorderCropLogic.js";
 import {
   SWEEP_FALLBACK_ANGLES,
   applyShadowBoostToRgba,
+  isForeshortenedStaticPose,
   scoreSweepCandidate,
   selectBestSweepCandidate
 } from "../core/orientationSweepLogic.js";
@@ -290,5 +291,8 @@ export function runOrientationSweepFallback(img, detectOnCanvas, baseCandidate =
   const validUnboosted = selectBestSweepCandidate(candidates, aspect);
   if (validUnboosted?.anatomyValid) return validUnboosted;
   for (const angle of SWEEP_FALLBACK_ANGLES) tryAttempt(angle, true);
-  return selectBestSweepCandidate(candidates, aspect);
+  const best = selectBestSweepCandidate(candidates, aspect);
+  return best && (best.anatomyValid || isForeshortenedStaticPose(best.landmarks, aspect))
+    ? best
+    : null;
 }

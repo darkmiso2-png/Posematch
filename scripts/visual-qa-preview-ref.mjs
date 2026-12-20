@@ -213,6 +213,14 @@ export async function capturePreviewRefBaselines({
         if (document.fonts?.ready) await document.fonts.ready;
       });
       await waitUiSettled(page);
+      const stepMatched = await page.evaluate(
+        () => document.documentElement.dataset.previewStepMatched ?? ""
+      );
+      if (stepMatched === "0") {
+        throw new Error(
+          `Preview step "${stepId}" is missing in STEP_PRESETS (${previewUrlPath}?step=${stepId})`
+        );
+      }
       if (runtimeErrors.length > 0) {
         throw new Error(
           `Preview runtime error on ${screen}:${stepId}: ${runtimeErrors.join("; ")}`

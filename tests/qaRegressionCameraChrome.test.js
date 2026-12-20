@@ -114,6 +114,8 @@ describe("P03 Regression: Toast hygiene, sacred #34D399 & terminology", () => {
       "src/ui/screens/cameraDock.js",
       "src/ui/screens/cameraViewDock.js",
       "src/ui/screens/cameraAdjustDock.js",
+      "src/ui/screens/cameraHudMentor.js",
+      "src/ui/screens/cameraDockMentor.js",
       "src/ui/screens/calibrationScreen.js",
       "src/ui/mistLoader.js"
     ];

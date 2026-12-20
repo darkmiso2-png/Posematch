@@ -1,8 +1,8 @@
 import { AudioFX } from "./audioFx.js";
 
 const APERTURE_SNAP_DEBOUNCE_MS = 50;
-const ERROR_THUD_DEBOUNCE_MS = 120;
-const PITCH_LOCK_DEBOUNCE_MS = 180;
+const ERROR_THUD_DEBOUNCE_MS = 140;
+const PITCH_LOCK_DEBOUNCE_MS = 220;
 const BURST_BEST_DEBOUNCE_MS = 300;
 const PLAYLIST_STEP_DEBOUNCE_MS = 250;
 const PLAYLIST_DONE_DEBOUNCE_MS = 500;
@@ -24,6 +24,12 @@ function nowWallMs() {
   return typeof performance !== "undefined" ? performance.now() : Date.now();
 }
 
+/** @param {number} lastAtMs @param {number} nowWall @param {number} windowMs @returns {boolean} */
+function isDebounced(lastAtMs, nowWall, windowMs) {
+  const elapsed = nowWall - lastAtMs;
+  return elapsed >= 0 && elapsed < windowMs;
+}
+
 /**
  * Возвращает `true`, если `playUnclumpSpark` звучала в течение последних `windowMs` мс.
  * @param {number} [windowMs]
@@ -35,25 +41,29 @@ export function wasUnclumpSparkRecent(windowMs = 150) {
 }
 
 /**
- * Короткий приглушённый сигнал ошибки лимитов/формата/квоты (`D5 -> C5`, 55–65 мс, debounce 120 мс).
+ * Дружелюбный двойной «тук-тук» ошибки лимитов/формата/квоты (`C5 -> G4`, debounce 140 мс).
  * При `AudioFX.audioFxEnabled === false` создаёт ровно 0 голосов.
  * @param {boolean} [fromGesture]
  * @returns {void}
  */
 export function playErrorThud(fromGesture = true) {
   if (!AudioFX.audioFxEnabled) return;
+  const engine = AudioFX.engine;
+  if (!fromGesture && engine.ctx?.state !== "running") return;
   const nowWall = nowWallMs();
-  if (nowWall - lastErrorThudAtMs < ERROR_THUD_DEBOUNCE_MS) return;
+  if (isDebounced(lastErrorThudAtMs, nowWall, ERROR_THUD_DEBOUNCE_MS)) return;
   lastErrorThudAtMs = nowWall;
 
-  const engine = AudioFX.engine;
   engine.withContext(fromGesture, (ctx) => {
     const t = engine.now(ctx);
     if (AudioFX.soundProfile === "studio") {
-      engine.playHighPassedBurst(ctx, t, 0.016, 1100, 1.5, 420, 0.16);
-      engine.playTone(ctx, t, 587.33, 0.055, 0.095, "sine", 523.25, 0.002);
+      engine.playHighPassedBurst(ctx, t, 0.012, 1050, 1.6, 380, 0.15);
+      engine.playTone(ctx, t, 523.25, 0.034, 0.08, "triangle", null, 0.0015);
+      engine.playHighPassedBurst(ctx, t + 0.056, 0.013, 880, 1.6, 320, 0.14);
+      engine.playTone(ctx, t + 0.056, 392.0, 0.038, 0.085, "triangle", null, 0.0015);
     } else {
-      engine.playTone(ctx, t, 587.33, 0.064, 0.1, "sine", 523.25, 0.002);
+      engine.playTone(ctx, t, 523.25, 0.042, 0.088, "sine", null, 0.002);
+      engine.playTone(ctx, t + 0.058, 392.0, 0.048, 0.092, "sine", null, 0.002);
     }
   });
 }
@@ -67,7 +77,7 @@ export function playErrorThud(fromGesture = true) {
 export function playApertureSnap(fromGesture = true) {
   if (!AudioFX.audioFxEnabled) return;
   const nowWall = nowWallMs();
-  if (nowWall - lastSnapAtMs < APERTURE_SNAP_DEBOUNCE_MS) return;
+  if (isDebounced(lastSnapAtMs, nowWall, APERTURE_SNAP_DEBOUNCE_MS)) return;
   lastSnapAtMs = nowWall;
 
   const engine = AudioFX.engine;
@@ -107,7 +117,7 @@ export function playUnclumpSpark(fromGesture = false) {
 }
 
 /**
- * Попадание в целевой угол наклона камеры (`[2.7]`, `A5 -> C6`, 48–55 мс, debounce 180 мс).
+ * Попадание в целевой угол наклона камеры (`[2.7]`, «магнитный пузырёк» `D5 -> A5`, debounce 220 мс).
  * @param {boolean} [fromGesture]
  * @returns {void}
  */
@@ -116,23 +126,24 @@ export function playPitchLockPing(fromGesture = false) {
   const engine = AudioFX.engine;
   if (!fromGesture && engine.ctx?.state !== "running") return;
   const nowWall = nowWallMs();
-  if (nowWall - lastPitchLockAtMs < PITCH_LOCK_DEBOUNCE_MS) return;
+  if (isDebounced(lastPitchLockAtMs, nowWall, PITCH_LOCK_DEBOUNCE_MS)) return;
   lastPitchLockAtMs = nowWall;
 
   engine.withContext(fromGesture, (ctx) => {
     const t = engine.now(ctx);
     if (AudioFX.soundProfile === "studio") {
-      engine.playTone(ctx, t, 880, 0.024, 0.075, "sine", null, 0.0015);
-      engine.playTone(ctx, t + 0.022, 1046.5, 0.032, 0.08, "sine", null, 0.0015);
+      engine.playHighPassedBurst(ctx, t, 0.01, 3100, 2.6, 1500, 0.22);
+      engine.playTone(ctx, t, 880.0, 0.028, 0.085, "triangle", null, 0.001);
     } else {
-      engine.playTone(ctx, t, 880, 0.026, 0.075, "sine", null, 0.002);
-      engine.playTone(ctx, t + 0.024, 1046.5, 0.031, 0.085, "triangle", null, 0.002);
+      engine.playHighPassedBurst(ctx, t, 0.009, 2500, 2.3, 1200, 0.14);
+      engine.playTone(ctx, t, 587.33, 0.022, 0.068, "triangle", null, 0.0012);
+      engine.playTone(ctx, t + 0.012, 880.0, 0.034, 0.092, "sine", null, 0.0012);
     }
   });
 }
 
 /**
- * Выбор лучшего кадра серии (`[2.2]`, `G5 -> C6`, 95 мс, debounce 300 мс).
+ * Выбор лучшего кадра серии (`[2.2]`, старт +170 мс после `burst_tick`, debounce 300 мс).
  * @param {boolean} [fromGesture]
  * @returns {void}
  */
@@ -141,17 +152,21 @@ export function playBurstBestChime(fromGesture = false) {
   const engine = AudioFX.engine;
   if (!fromGesture && engine.ctx?.state !== "running") return;
   const nowWall = nowWallMs();
-  if (nowWall - lastBurstBestAtMs < BURST_BEST_DEBOUNCE_MS) return;
+  if (isDebounced(lastBurstBestAtMs, nowWall, BURST_BEST_DEBOUNCE_MS)) return;
   lastBurstBestAtMs = nowWall;
 
   engine.withContext(fromGesture, (ctx) => {
-    const t = engine.reserveCueStart(ctx, 0.1, 0.04);
-    if (AudioFX.soundProfile === "studio") {
-      engine.playTone(ctx, t, 783.99, 0.044, 0.08, "sine", null, 0.0015);
-      engine.playTone(ctx, t + 0.04, 1046.5, 0.055, 0.09, "sine", null, 0.0015);
+    const isStudio = AudioFX.soundProfile === "studio";
+    const t = engine.reserveCueStart(ctx, isStudio ? 0.105 : 0.175, 0.17);
+    if (isStudio) {
+      engine.playHighPassedBurst(ctx, t, 0.011, 3300, 2.0, 1500, 0.16);
+      engine.playTone(ctx, t, 783.99, 0.042, 0.082, "sine", null, 0.0015);
+      engine.playTone(ctx, t + 0.042, 1046.5, 0.064, 0.095, "sine", null, 0.0015);
     } else {
-      engine.playTone(ctx, t, 783.99, 0.048, 0.08, "sine", null, 0.002);
-      engine.playTone(ctx, t + 0.042, 1046.5, 0.058, 0.09, "triangle", null, 0.002);
+      engine.playTone(ctx, t, 659.25, 0.072, 0.072, "sine", null, 0.002);
+      engine.playTone(ctx, t + 0.036, 783.99, 0.088, 0.082, "sine", null, 0.002);
+      engine.playTone(ctx, t + 0.074, 1046.5, 0.115, 0.095, "sine", null, 0.002);
+      engine.playTone(ctx, t + 0.074, 1567.98, 0.052, 0.024, "triangle", null, 0.002);
     }
   });
 }
@@ -166,7 +181,7 @@ export function playPlaylistAdvanceStep(fromGesture = false) {
   const engine = AudioFX.engine;
   if (!fromGesture && engine.ctx?.state !== "running") return;
   const nowWall = nowWallMs();
-  if (nowWall - lastPlaylistStepAtMs < PLAYLIST_STEP_DEBOUNCE_MS) return;
+  if (isDebounced(lastPlaylistStepAtMs, nowWall, PLAYLIST_STEP_DEBOUNCE_MS)) return;
   lastPlaylistStepAtMs = nowWall;
 
   engine.withContext(fromGesture, (ctx) => {
@@ -191,7 +206,7 @@ export function playPlaylistCompleteChord(fromGesture = false) {
   const engine = AudioFX.engine;
   if (!fromGesture && engine.ctx?.state !== "running") return;
   const nowWall = nowWallMs();
-  if (nowWall - lastPlaylistDoneAtMs < PLAYLIST_DONE_DEBOUNCE_MS) return;
+  if (isDebounced(lastPlaylistDoneAtMs, nowWall, PLAYLIST_DONE_DEBOUNCE_MS)) return;
   lastPlaylistDoneAtMs = nowWall;
 
   engine.withContext(fromGesture, (ctx) => {
@@ -219,7 +234,7 @@ export function playAnchorPinTick(fromGesture = true) {
   const engine = AudioFX.engine;
   if (!fromGesture && engine.ctx?.state !== "running") return;
   const nowWall = nowWallMs();
-  if (nowWall - lastAnchorPinAtMs < ANCHOR_PIN_DEBOUNCE_MS) return;
+  if (isDebounced(lastAnchorPinAtMs, nowWall, ANCHOR_PIN_DEBOUNCE_MS)) return;
   lastAnchorPinAtMs = nowWall;
 
   engine.withContext(fromGesture, (ctx) => {
@@ -244,7 +259,7 @@ export function playXrayFocusTick(fromGesture = true) {
   const engine = AudioFX.engine;
   if (!fromGesture && engine.ctx?.state !== "running") return;
   const nowWall = nowWallMs();
-  if (nowWall - lastXrayFocusAtMs < XRAY_FOCUS_DEBOUNCE_MS) return;
+  if (isDebounced(lastXrayFocusAtMs, nowWall, XRAY_FOCUS_DEBOUNCE_MS)) return;
   lastXrayFocusAtMs = nowWall;
 
   engine.withContext(fromGesture, (ctx) => {

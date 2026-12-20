@@ -1,0 +1,92 @@
+import { createCameraOverlayGestures } from "../cameraOverlayGestures.js";
+import { mountCameraDeniedOverlay } from "./cameraDeniedOverlay.js";
+import { mountCameraFreeShotView } from "./cameraFreeShotView.js";
+import { createCameraHudMentor } from "./cameraHudMentor.js";
+import { mountCameraNoPoseCard } from "./cameraNoPoseCard.js";
+import { createCameraTopControls } from "./cameraTopControls.js";
+import { createCameraWaveBSlot } from "./cameraWaveBSlot.js";
+
+/**
+ * Монтирует дочерние контроллеры экрана Камеры (free-shot, noPose, denied, Wave B slot, hudMentor, topControls, gestures).
+ * Вынесено из `cameraScreen.js` (`pre-extract`) для удержания бюджета строк.
+ * @param {{
+ *   root: HTMLElement,
+ *   viewport: ReturnType<import("./cameraViewHelpers.js").mountCameraViewport>,
+ *   header: ReturnType<import("./cameraViewHelpers.js").mountCameraHeader>,
+ *   bottom: ReturnType<import("./cameraViewHelpers.js").mountShutterRow>,
+ *   dock: ReturnType<import("./cameraDock.js").createCameraDock>,
+ *   getState: () => import("../../core/types.js").AppState,
+ *   getHudSnapshot: () => { score: number, trackingState: import("../../core/types.js").CameraTrackingState },
+ *   openHub: () => void,
+ *   onOpenIdeas: () => void,
+ *   clearNotice: () => void,
+ *   onOpenUploadPhoto: () => void,
+ *   onDismissNoPose: () => void,
+ *   onSeriesPoseStep?: (index: number, dir: 1 | -1) => void,
+ *   onFlashModeChange?: (mode: import("../../core/types.js").FlashMode) => void,
+ *   onSpotAnchorActiveChange?: (active: boolean) => void
+ * }} deps
+ */
+export function mountCameraScreenSubcomponents(deps) {
+  const denied = mountCameraDeniedOverlay();
+  const freePoseView = mountCameraFreeShotView({
+    bottomEl: deps.bottom.bottom,
+    shutterRowEl: deps.bottom.btnShutter.parentElement,
+    onChoosePose: deps.openHub
+  });
+  const noPoseCard = mountCameraNoPoseCard({
+    onOpenIdeas: deps.onOpenIdeas,
+    onChoosePose: deps.openHub,
+    onUploadPhoto: deps.onOpenUploadPhoto,
+    onDismissNoPose: deps.onDismissNoPose
+  });
+
+  /** @type {ReturnType<typeof createCameraTopControls> | null} */
+  let topControlsRef = null;
+  /** @type {ReturnType<typeof createCameraHudMentor> | null} */
+  let hudMentorRef = null;
+  const waveB = createCameraWaveBSlot({
+    screenRoot: deps.root,
+    viewport: deps.viewport,
+    bottom: deps.bottom,
+    dock: deps.dock,
+    headerEl: deps.header.header,
+    noPoseStageEl: noPoseCard.stage,
+    deniedOverlayEl: denied.overlay,
+    isDockOpen: () => deps.dock.isOpen(),
+    getActiveFacingMode: () => topControlsRef?.getActiveFacingMode?.() || "",
+    clearNotice: deps.clearNotice,
+    onSeriesPoseStep: (idx, dir) => deps.onSeriesPoseStep?.(idx, dir),
+    onPlaylistInfo: (snap) => hudMentorRef?.showPlaylistTip(snap),
+    onSpotAnchorActiveChange: (active) => deps.onSpotAnchorActiveChange?.(active)
+  });
+
+  const hudMentor = createCameraHudMentor({
+    hintStack: deps.header.hintStack,
+    hudPill: deps.header.hudPill,
+    parkMuted: deps.header.parkMuted,
+    viewportBox: deps.viewport.viewportBox,
+    getState: deps.getState,
+    getHudSnapshot: deps.getHudSnapshot,
+    getPitchSnapshot: () => waveB.getPitchSnapshot(),
+    isDockOpen: () => deps.dock.isOpen(),
+    onInteraction: () => waveB.captureFx.setFocusMode(false)
+  });
+  hudMentorRef = hudMentor;
+
+  const gestures = createCameraOverlayGestures({
+    viewportBox: deps.viewport.viewportBox,
+    isAdjustActive: () => deps.dock.isAdjustActive()
+  });
+
+  const topControls = createCameraTopControls({
+    header: deps.header,
+    bottom: deps.bottom,
+    viewport: deps.viewport,
+    onFlashModeChange: (mode) => deps.onFlashModeChange?.(mode),
+    onFacingModeChange: () => waveB.syncGuidesPitch(deps.getState())
+  });
+  topControlsRef = topControls;
+
+  return { denied, freePoseView, noPoseCard, waveB, hudMentor, gestures, topControls };
+}

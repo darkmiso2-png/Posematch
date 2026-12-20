@@ -161,13 +161,12 @@ export async function runGalleryWaveBSteps({ page, snap }) {
   await resetImageObserver(page);
   await markDynamicsStep(page);
   await page.locator("#gal-btn-skeleton").click();
-  await page.locator("#gal-xray-card:not([hidden])").waitFor({ state: "visible", timeout: 5_000 });
+  await page
+    .locator("#gal-xray-whisper:not([hidden])")
+    .waitFor({ state: "visible", timeout: 5_000 });
   await sleep(360);
-  const firstReason = page.locator(".gal-xray-reason-btn").first();
-  if ((await firstReason.count()) > 0) {
-    await firstReason.click();
-    await sleep(140);
-  }
+  await page.locator("#gal-xray-whisper").click();
+  await sleep(160);
   await waitUiSettled(page);
   await snap("v13-gal-xray-breakdown", "v1.3 Gallery X-Ray breakdown");
 }

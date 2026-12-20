@@ -4,7 +4,7 @@ import { createUiIcon } from "../uiIcons.js";
 /** @type {readonly [import("./calibrationSilhouetteHelper.js").CalibrationLayerMode, string][]} */
 export const CALIBRATION_LAYER_MODES = [
   ["outline", "Контур"],
-  ["skeleton", "Скелет"],
+  ["skeleton", "Линии"],
   ["ghost", "Призрак"]
 ];
 
@@ -91,7 +91,7 @@ export function createCalibrationLoupeDom() {
 }
 
 /**
- * Создаёт слайдинг-сегмент слоёв `Контур | Скелет | Призрак`.
+ * Создаёт слайдинг-сегмент слоёв `Контур | Линии | Призрак` в стиле Opal Layer 2.
  * @returns {{
  *   layerDockEl: HTMLElement,
  *   layerButtons: Record<import("./calibrationSilhouetteHelper.js").CalibrationLayerMode, HTMLButtonElement>

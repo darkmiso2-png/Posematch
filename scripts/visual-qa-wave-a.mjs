@@ -98,19 +98,6 @@ export async function runPosesWaveASteps({ page, baseUrl, snap }) {
   await resetImageObserver(page);
   await snap("v13-precrop-crop", "v1.3 Pre-Crop crop");
 
-  // 4) [0.12] Pre-Crop в режиме «Коллаж» (AI-35, 3 из 4 активных кадра)
-  await resetImageObserver(page);
-  await markDynamicsStep(page);
-  await page.locator('[data-precrop-mode="splitter"]').click();
-  await page
-    .locator('#precrop-splitter-view .precrop-cell[data-cell-num="3"]')
-    .waitFor({ state: "visible", timeout: 5_000 });
-  await sleep(220);
-  await page.locator('#precrop-splitter-view .precrop-cell[data-cell-num="3"]').click();
-  await sleep(280);
-  await waitUiSettled(page);
-  await snap("v13-precrop-splitter", "v1.3 Pre-Crop splitter");
-
   await page.locator("#precrop-back-btn").click();
   await page.locator("#bottom-sheet-root.is-open .upload-dropzone").waitFor({ state: "visible" });
   await page.keyboard.press("Escape");
@@ -121,7 +108,15 @@ export async function runPosesWaveASteps({ page, baseUrl, snap }) {
   await page.goto(`${baseUrl}/?share-target=1`, { waitUntil: "load" });
   await page.locator("#bottom-sheet-root.is-open #share-btn-go").waitFor({ state: "visible" });
   await sleep(260);
-  await page.evaluate(() => {
+  const seedLms = buildSeedLandmarks();
+  await page.evaluate((lms) => {
+    /** @type {any} */ (window).__pozyQaMpMock = {
+      landmarks: [lms],
+      worldLandmarks: [],
+      faceLandmarks: [],
+      faceBlendshapes: [],
+      facialTransformationMatrixes: []
+    };
     const orig = Storage.prototype.setItem;
     /** @type {any} */ (window).__pozyOrigSetItem = orig;
     Storage.prototype.setItem = function patchedSetItem(k, v) {
@@ -130,7 +125,7 @@ export async function runPosesWaveASteps({ page, baseUrl, snap }) {
       }
       return orig.call(this, k, v);
     };
-  });
+  }, seedLms);
   await resetImageObserver(page);
   await markDynamicsStep(page);
   try {
@@ -140,6 +135,7 @@ export async function runPosesWaveASteps({ page, baseUrl, snap }) {
       .waitFor({ state: "visible", timeout: 8_000 });
   } finally {
     await page.evaluate(() => {
+      delete (/** @type {any} */ (window).__pozyQaMpMock);
       const orig = /** @type {any} */ (window).__pozyOrigSetItem;
       if (typeof orig === "function") {
         Storage.prototype.setItem = orig;

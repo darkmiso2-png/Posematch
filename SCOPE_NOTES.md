@@ -9,8 +9,3 @@
 - Закрыть `P2` из `VISUAL_QA_REPORT` на `settings`: вернуть компактную однострочную вёрстку `.set-voice-subrow` (подпись + `Авто | RU | EN`), чтобы «Камера по умолчанию» помещалась в первый экран `390×844`.
 - Предварительный `pre-extract` для `src/ui/screens/settingsScreen.js` (`347`) и `src/ui/screens/settingsViewHelpers.js` (`347`).
 
-## [UI-Polish]
-
-Попутная косметика:
-
-- При заходе в `audioFx` проверить 3-й обертон Web Audio на тапе карточки (`poseSelect`) / `♡` (`heartPluck`).

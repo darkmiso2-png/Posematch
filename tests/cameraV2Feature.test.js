@@ -47,7 +47,7 @@ describe("Camera v2 UI: header, 4 HUD states, denied overlay, dock & toast safe 
     navigateTo("camera");
     setActiveReference(makeRef());
     updateSettings({ captureMode: "auto", autoThreshold: 80, timer: 0, parktronic: true });
-    updateRuntime({ cameraReady: true, cameraError: null, isRecordingPose: false });
+    updateRuntime({ cameraReady: true, cameraError: null });
   });
 
   afterEach(() => {
@@ -60,18 +60,18 @@ describe("Camera v2 UI: header, 4 HUD states, denied overlay, dock & toast safe 
       onSwitchCamera,
       onRetryCamera,
       onManualShutter,
-      onCancelRecordPose: vi.fn(),
       onDockOpenChange
     });
     view.render(getState());
     return view;
   }
 
-  it("renders single-line header ⊞ · ◯ % · [⏱|⚡|⚙] with non-interactive #hud-pill", () => {
+  it("renders single-line header with clickable optical #hud-pill", () => {
     const view = mountScreen();
     const hudPill = /** @type {HTMLElement} */ (root.querySelector("#hud-pill"));
     expect(hudPill).not.toBeNull();
-    expect(hudPill.tagName).toBe("DIV");
+    expect(hudPill.tagName).toBe("BUTTON");
+    expect(hudPill.classList.contains("is-optical")).toBe(true);
 
     const btnTimer = /** @type {HTMLButtonElement} */ (root.querySelector("#btn-cam-timer"));
     btnTimer.click();

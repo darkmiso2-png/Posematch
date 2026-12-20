@@ -6,39 +6,33 @@ import { resolveCameraTrackingState } from "../../core/poseHints.js";
 import { AudioFX } from "../../services/audioFx.js";
 import { setSpeechUnavailableHandler } from "../../services/audioVoiceService.js";
 import { clearActivePose, getState, navigateTo } from "../../state/store.js";
-import { createCameraOverlayGestures } from "../cameraOverlayGestures.js";
 import { createCameraPhotoOverlay } from "../cameraPhotoOverlay.js";
 import { createScreenNotice } from "../screenNotice.js";
-import { mountCameraDeniedOverlay } from "./cameraDeniedOverlay.js";
 import { createCameraDock } from "./cameraDock.js";
-import { mountCameraFreeShotView } from "./cameraFreeShotView.js";
-import { mountCameraNoPoseCard } from "./cameraNoPoseCard.js";
 import {
   applyCameraScreenHud,
   bindCameraScreenControls,
   renderCameraScreenState
 } from "./cameraScreenBindings.js";
-import { createCameraTopControls } from "./cameraTopControls.js";
+import { mountCameraScreenSubcomponents } from "./cameraScreenMounts.js";
 import { mountCameraHeader, mountCameraViewport, mountShutterRow } from "./cameraViewHelpers.js";
-import { createCameraWaveBSlot } from "./cameraWaveBSlot.js";
 
 const SHUTTER_RING_RADIUS = 33;
 
 /**
- * Экран 3: Полноэкранная Камера v1.2, компактная шапка `⊞ · ◯ % · [⏱|⚡|⚙]`,
- * морфинг-док «Режим съёмки» и состояние «Нет доступа к камере».
+ * Экран 3: Полноэкранная Камера v1.3, компактная шапка `⊞  ◯ %  [⏱|⚡|⚙]`,
+ * морфинг-док «Вид / Режим» и состояние «Нет доступа к камере».
  * @param {HTMLElement} root
  * @param {{
  *   onSelectCamera?: (id: string) => void,
  *   onSwitchCamera: () => void,
  *   onRetryCamera: () => void,
  *   onManualShutter: () => void,
- *   onRecordPose?: () => void,
- *   onCancelRecordPose: () => void,
  *   onResetSmoothing?: () => void,
  *   onDockOpenChange?: (open: boolean) => void,
  *   onSeriesPoseStep?: (index: number, dir: 1 | -1) => void,
  *   onFlashModeChange?: (mode: import("../../core/types.js").FlashMode) => void,
+ *   onOpenIdeas?: () => void,
  *   onOpenUploadPhoto?: () => void,
  *   onCancelToasts?: () => void
  * }} actions
@@ -51,10 +45,12 @@ export function createCameraScreen(root, actions) {
   const header = mountCameraHeader();
   const photoOverlay = createCameraPhotoOverlay(viewport.viewportBox, viewport.overlayCanvas);
   let resetFocusMode = () => {};
-  /** @type {ReturnType<typeof createCameraOverlayGestures> | null} */
+  /** @type {ReturnType<typeof import("../cameraOverlayGestures.js").createCameraOverlayGestures> | null} */
   let gestures = null;
-  /** @type {ReturnType<typeof createCameraWaveBSlot> | null} */
+  /** @type {ReturnType<typeof import("./cameraWaveBSlot.js").createCameraWaveBSlot> | null} */
   let waveB = null;
+  /** @type {ReturnType<typeof import("./cameraHudMentor.js").createCameraHudMentor> | null} */
+  let hudMentor = null;
   const clearCanvasNow = () => {
     const c = viewport.overlayCanvas;
     const ctx = c.getContext?.("2d");
@@ -65,15 +61,21 @@ export function createCameraScreen(root, actions) {
       if (open) {
         resetFocusMode();
         actions.onCancelToasts?.();
+        hudMentor?.hide();
       }
       root.classList.toggle("has-morph-open", open);
       gestures?.syncHint();
-      waveB?.seriesBar.syncSwipeable();
+      const st = getState();
+      waveB?.syncFromState(st);
+      waveB?.syncGuidesPitch(st);
+      waveB?.seriesBar.syncSwipeable(st);
       actions.onDockOpenChange?.(open);
     },
     onAdjustTabChange: () => gestures?.syncHint(),
     onApplyScale: (s) => gestures?.applyScaleWithReclamp(s),
     onResetTransform: () => gestures?.resetDragHint(),
+    isSpotAnchorActive: () => Boolean(waveB?.spotAnchor.isActive()),
+    onToggleSpotAnchor: () => Boolean(waveB?.toggleSpotAnchor()),
     onClearPose: () => {
       noPoseDismissed = true;
       AudioFX.resetProximityGate();
@@ -88,20 +90,29 @@ export function createCameraScreen(root, actions) {
     }
   });
   const bottom = mountShutterRow(dock.el);
-  const denied = mountCameraDeniedOverlay();
   const openHub = () => {
     clearNotice();
     dock.close();
     navigateTo("hub");
   };
-  const freePoseView = mountCameraFreeShotView({
-    bottomEl: bottom.bottom,
-    shutterRowEl: bottom.btnShutter.parentElement,
-    onChoosePose: openHub
-  });
-  const noPoseCard = mountCameraNoPoseCard({
-    onChoosePose: openHub,
-    onUploadPhoto: () => {
+  const openIdeas = () => {
+    clearNotice();
+    dock.close();
+    if (typeof actions.onOpenIdeas === "function") actions.onOpenIdeas();
+    else navigateTo("ideas");
+  };
+  const sub = mountCameraScreenSubcomponents({
+    root,
+    viewport,
+    header,
+    bottom,
+    dock,
+    getState,
+    getHudSnapshot: () => ({ score: lastHudScore, trackingState: lastTrackingState }),
+    openHub,
+    onOpenIdeas: openIdeas,
+    clearNotice,
+    onOpenUploadPhoto: () => {
       clearNotice();
       dock.close();
       if (typeof actions.onOpenUploadPhoto === "function") actions.onOpenUploadPhoto();
@@ -111,29 +122,17 @@ export function createCameraScreen(root, actions) {
       clearNotice();
       noPoseDismissed = true;
       syncNoPoseUi(getState());
-    }
+    },
+    onSeriesPoseStep: actions.onSeriesPoseStep,
+    onFlashModeChange: actions.onFlashModeChange,
+    onSpotAnchorActiveChange: (active) => dock.syncSpotAnchor?.(active)
   });
-  /** @type {ReturnType<typeof createCameraTopControls> | null} */
-  let topControlsRef = null;
-  waveB = createCameraWaveBSlot({
-    screenRoot: root,
-    viewport,
-    bottom,
-    dock,
-    headerEl: header.header,
-    noPoseStageEl: noPoseCard.stage,
-    deniedOverlayEl: denied.overlay,
-    isDockOpen: () => dock.isOpen(),
-    getActiveFacingMode: () => topControlsRef?.getActiveFacingMode?.() || "",
-    clearNotice,
-    onSeriesPoseStep: (idx, dir) => actions.onSeriesPoseStep?.(idx, dir)
-  });
+  const { denied, freePoseView, noPoseCard, topControls } = sub;
+  waveB = sub.waveB;
+  hudMentor = sub.hudMentor;
+  gestures = sub.gestures;
   const { guides, seriesBar, captureFx } = waveB;
   resetFocusMode = () => captureFx.setFocusMode(false);
-  gestures = createCameraOverlayGestures({
-    viewportBox: viewport.viewportBox,
-    isAdjustActive: () => dock.isAdjustActive()
-  });
 
   /** @type {import("../../core/cameraHudLogic.js").CameraErrorInfo | null} */
   let cameraErrorInfo = null;
@@ -152,24 +151,14 @@ export function createCameraScreen(root, actions) {
     const ui = resolveCameraNoPoseUiState({
       hasPose: Boolean(state.activeReference),
       hasCameraError: Boolean(r.cameraError),
-      isRecordingPose: r.isRecordingPose,
       isTimerRunning,
       noPoseDismissed,
       isCameraScreen
     });
-    noPoseCard.sync({ show: ui.showNoPoseCard, isRecording: r.isRecordingPose, isCameraScreen });
+    noPoseCard.sync({ show: ui.showNoPoseCard, isCameraScreen });
     freePoseView.sync(ui.showFreePosePill);
     return ui;
   };
-
-  const topControls = createCameraTopControls({
-    header,
-    bottom,
-    viewport,
-    onFlashModeChange: (mode) => actions.onFlashModeChange?.(mode),
-    onFacingModeChange: () => waveB.syncGuidesPitch(getState())
-  });
-  topControlsRef = topControls;
 
   function notifyMissingRuVoice() {
     if (missingRuVoiceNotified) return;
@@ -254,6 +243,7 @@ export function createCameraScreen(root, actions) {
     captureFx,
     topControls,
     waveB,
+    hudMentor,
     syncNoPoseUi,
     getGestures: () => gestures,
     getCameraErrorInfo: () => cameraErrorInfo,
@@ -332,10 +322,11 @@ export function createCameraScreen(root, actions) {
     cleanup() {
       noPoseDismissed = false;
       isTimerRunning = false;
-      dock.close();
+      dock.cleanup();
       root.classList.remove("has-morph-open");
       photoOverlay.hide();
       gestures?.cleanup();
+      hudMentor?.cleanup();
       waveB.cleanup();
       noPoseCard.cleanup();
       denied.mascot.update({ active: false });

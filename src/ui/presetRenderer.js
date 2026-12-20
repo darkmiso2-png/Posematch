@@ -140,6 +140,7 @@ export function buildInitialPresets() {
       : {}),
     ...(def.faceData ? { faceData: { ...def.faceData } } : {}),
     ...(def.faceGuideStyle ? { faceGuideStyle: def.faceGuideStyle } : {}),
+    ...(typeof def.targetPitchDeg === "number" ? { targetPitchDeg: def.targetPitchDeg } : {}),
     createdAt: now
   }));
 }

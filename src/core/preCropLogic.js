@@ -1,6 +1,6 @@
 /**
- * DOM-free логика `[0.12]` Pre-Crop, лимитов фото (`20 МБ` / `24 Мп` / `< 96px`)
- * и детектора сетки коллажей `AI-35` (`2x2 | 1x2 | 2x1 | 3`) по RGBA-пробе `<= 160px`.
+ * DOM-free логика Pre-Crop одной позы, лимитов фото (`20 МБ` / `24 Мп` / `< 96px`),
+ * перетаскивания рамки целиком (pan) и контекстных советов Пози.
  */
 import { clamp } from "./poseMath.js";
 import { validateUploadPhotoMime } from "./trackingModeLogic.js";
@@ -9,20 +9,23 @@ export const PHOTO_UPLOAD_MAX_BYTES = 20 * 1024 * 1024;
 const PHOTO_UPLOAD_MAX_PIXELS = 24_000_000;
 export const PHOTO_DECODE_TIMEOUT_MS = 10_000;
 const PRECROP_MIN_PIXELS = 96;
-export const COLLAGE_PROBE_MAX_SIDE = 160;
 
 /**
  * @typedef {"free" | "3:4" | "4:3" | "1:1"} PreCropRatioId
- * @typedef {"2x2" | "1x2" | "2x1" | "3"} CollageLayoutId
  * @typedef {"tl" | "tr" | "bl" | "br"} CropCornerId
  * @typedef {{ x: number, y: number, w: number, h: number }} NormCropRect
- * @typedef {{ num: number, x: number, y: number, w: number, h: number }} CollageCellRect
- * @typedef {{ isCollage: boolean, layout: CollageLayoutId | null, confidence: number, seamX: number, seamY: number }} CollageDetectionResult
  */
 
 const RATIO_VALUE = Object.freeze({ "3:4": 3 / 4, "4:3": 4 / 3, "1:1": 1 });
-const SEAM_THRESHOLD = 0.6;
 const GALLERY_HINT = "Подойдёт обычное фото из галереи (до 20 МБ)";
+
+/** @type {Readonly<Record<PreCropRatioId, string>>} */
+const RATIO_TIPS = Object.freeze({
+  free: "Оставь в рамке одного человека — так я точнее найду все точки позы",
+  "3:4": "3:4 — классический вертикальный кадр для портретов и ленты",
+  "4:3": "4:3 — удобно для горизонтальных кадров и широких поз в движении",
+  "1:1": "1:1 — квадратный кроп отлично выделяет силуэт по центру"
+});
 
 /** @param {number} bytes @returns {string} */
 const formatMegabytesRu = (bytes) =>
@@ -139,6 +142,26 @@ export function resizeCropRectByCorner(rect, corner, normX, normY, options = {})
   return { x: clamp(isL ? ax - w : ax, 0, 1 - w), y: clamp(isT ? ay - h : ay, 0, 1 - h), w, h };
 }
 
+/**
+ * Перемещает рамку обрезки целиком в координатах `0..1` без изменения размеров и пропорций.
+ * @param {NormCropRect} rect
+ * @param {number} deltaX
+ * @param {number} deltaY
+ * @returns {NormCropRect}
+ */
+export function panCropRect(rect, deltaX, deltaY) {
+  const w = clamp(Number.isFinite(rect.w) ? rect.w : 1, 0.02, 1);
+  const h = clamp(Number.isFinite(rect.h) ? rect.h : 1, 0.02, 1);
+  const dx = Number.isFinite(deltaX) ? deltaX : 0;
+  const dy = Number.isFinite(deltaY) ? deltaY : 0;
+  return {
+    x: clamp((Number.isFinite(rect.x) ? rect.x : 0) + dx, 0, Math.max(0, 1 - w)),
+    y: clamp((Number.isFinite(rect.y) ? rect.y : 0) + dy, 0, Math.max(0, 1 - h)),
+    w,
+    h
+  };
+}
+
 /** @param {NormCropRect} rect @param {number} naturalWidth @param {number} naturalHeight */
 export function computeCropPixelRect(rect, naturalWidth, naturalHeight) {
   const [nw, nh] = [Math.max(1, Math.round(naturalWidth)), Math.max(1, Math.round(naturalHeight))];
@@ -158,165 +181,19 @@ export function computeContainedFrameSize(availW, availH, imgAspect) {
   return { width: Math.max(120, w), height: Math.max(120, h) };
 }
 
-/** @param {CollageLayoutId} layout @param {number} [seamX] @param {number} [seamY] @returns {CollageCellRect[]} */
-export function getCollageCells(layout, seamX = 0.5, seamY = 0.5) {
-  const [sx, sy] = [clamp(seamX, 0.25, 0.75), clamp(seamY, 0.25, 0.75)];
-  const [rx, ry] = [1 - sx, 1 - sy];
-  const c = (
-    /** @type {number} */ num,
-    /** @type {number} */ x,
-    /** @type {number} */ y,
-    /** @type {number} */ w,
-    /** @type {number} */ h
-  ) => ({ num, x, y, w, h });
-  if (layout === "1x2") return [c(1, 0, 0, sx, 1), c(2, sx, 0, rx, 1)];
-  if (layout === "2x1") return [c(1, 0, 0, 1, sy), c(2, 0, sy, 1, ry)];
-  if (layout === "3") return [c(1, 0, 0, sx, 1), c(2, sx, 0, rx, sy), c(3, sx, sy, rx, ry)];
-  return [c(1, 0, 0, sx, sy), c(2, sx, 0, rx, sy), c(3, 0, sy, sx, ry), c(4, sx, sy, rx, ry)];
-}
-
-/** @param {Uint8ClampedArray | Uint8Array | number[]} rgba @param {number} p1 @param {number} p2 */
-const pxDelta = (rgba, p1, p2) =>
-  (Math.abs(rgba[p1] - rgba[p2]) +
-    Math.abs(rgba[p1 + 1] - rgba[p2 + 1]) +
-    Math.abs(rgba[p1 + 2] - rgba[p2 + 2])) /
-  3;
-
-/** @param {Uint8ClampedArray | Uint8Array | number[]} rgba @param {number} w @param {boolean} isV @param {number} pos @param {number} s0 @param {number} s1 */
-function lineStats(rgba, w, isV, pos, s0, s1) {
-  const n = Math.max(1, s1 - s0 + 1);
-  let [sr, sg, sb, close] = [0, 0, 0, 0];
-  for (let i = s0; i <= s1; i += 1) {
-    const p = ((isV ? i : pos) * w + (isV ? pos : i)) * 4;
-    sr += rgba[p];
-    sg += rgba[p + 1];
-    sb += rgba[p + 2];
-  }
-  const [mr, mg, mb] = [sr / n, sg / n, sb / n];
-  for (let i = s0; i <= s1; i += 1) {
-    const p = ((isV ? i : pos) * w + (isV ? pos : i)) * 4;
-    if (
-      (Math.abs(rgba[p] - mr) + Math.abs(rgba[p + 1] - mg) + Math.abs(rgba[p + 2] - mb)) / 3 <=
-      22
-    )
-      close += 1;
-  }
-  return { mr, mg, mb, uniform: close / n };
-}
-
-/** @param {Uint8ClampedArray | Uint8Array | number[]} rgba @param {number} w @param {boolean} isV @param {number} a @param {number} b @param {number} s0 @param {number} s1 */
-function lineDelta(rgba, w, isV, a, b, s0, s1) {
-  const n = Math.max(1, s1 - s0 + 1);
-  let [sum, strong] = [0, 0];
-  for (let i = s0; i <= s1; i += 1) {
-    const d = pxDelta(
-      rgba,
-      ((isV ? i : a) * w + (isV ? a : i)) * 4,
-      ((isV ? i : b) * w + (isV ? b : i)) * 4
-    );
-    sum += d;
-    if (d >= 22) strong += 1;
-  }
-  return { mean: sum / n, frac: strong / n };
-}
-
-/** @param {Uint8ClampedArray | Uint8Array | number[]} rgba @param {number} w @param {number} h @param {boolean} isV @param {number} s0 @param {number} s1 */
-function findSeam(rgba, w, h, isV, s0, s1) {
-  const dim = isV ? w : h;
-  const [loL, hiL, maxH] = [
-    Math.max(4, Math.floor(dim * 0.35)),
-    Math.min(dim - 5, Math.ceil(dim * 0.65)),
-    Math.max(2, Math.round(dim * 0.04))
-  ];
-  let [bestPos, bestScore] = [Math.floor(dim / 2), 0];
-  for (let pos = loL; pos <= hiL; pos += 1) {
-    let score = 0;
-    const st = lineStats(rgba, w, isV, pos, s0, s1);
-    if (st.uniform >= 0.88) {
-      let [lo, hi] = [pos, pos];
-      const same = (/** @type {number} */ k) => {
-        const ks = lineStats(rgba, w, isV, k, s0, s1);
-        return (
-          ks.uniform >= 0.84 &&
-          (Math.abs(ks.mr - st.mr) + Math.abs(ks.mg - st.mg) + Math.abs(ks.mb - st.mb)) / 3 <= 22
-        );
-      };
-      while (lo > 2 && pos - lo < maxH && same(lo - 1)) lo -= 1;
-      while (hi < dim - 3 && hi - pos < maxH && same(hi + 1)) hi += 1;
-      const dA = lineDelta(rgba, w, isV, pos, Math.max(0, lo - 2), s0, s1);
-      const dB = lineDelta(rgba, w, isV, pos, Math.min(dim - 1, hi + 2), s0, s1);
-      const minFl = Math.min(dA.mean, dB.mean);
-      if (minFl >= 24 && Math.min(dA.frac, dB.frac) >= 0.65)
-        score = clamp(0.65 + (minFl - 24) / 100, 0.65, 0.98);
-    }
-    if (score < 0.7 && pos >= 3 && pos <= dim - 4) {
-      const cr = lineDelta(rgba, w, isV, pos - 1, pos + 1, s0, s1);
-      if (cr.mean >= 26 && cr.frac >= 0.68) {
-        const intra =
-          (lineDelta(rgba, w, isV, pos - 3, pos - 1, s0, s1).mean +
-            lineDelta(rgba, w, isV, pos + 1, pos + 3, s0, s1).mean) *
-          0.5;
-        const ratio = cr.mean / Math.max(4, intra);
-        if (ratio >= 2.4) score = Math.max(score, clamp(0.6 + (ratio - 2.4) * 0.08, 0.6, 0.94));
-      }
-    }
-    if (score > bestScore) ((bestScore = score), (bestPos = pos));
-  }
-  return { pos: bestPos, norm: clamp(bestPos / dim, 0.25, 0.75), score: bestScore };
-}
+/** @param {boolean} [tooSmall] */
+export const formatPreCropCtaText = (tooSmall = false) =>
+  tooSmall ? "Раздвинь рамку" : "Найти позу";
 
 /**
- * AI-35 DOM-free детектор сетки коллажей (`2x2 | 1x2 | 2x1 | 3`) по RGBA-пробе `<= 160px`.
- * @param {Uint8ClampedArray | Uint8Array | number[] | null | undefined} rgba
- * @param {number} width @param {number} height @returns {CollageDetectionResult}
+ * Контекстная 1-строчная подсказка Пози в Прекропе.
+ * @param {PreCropRatioId} ratioId
+ * @param {boolean} [tooSmall]
+ * @param {boolean} [expanded]
+ * @returns {string}
  */
-export function detectCollageGrid(rgba, width, height) {
-  const [w, h] = [Math.floor(Number(width) || 0), Math.floor(Number(height) || 0)];
-  /** @param {boolean} isCollage @param {CollageLayoutId | null} layout @param {number} confidence @param {number} seamX @param {number} seamY */
-  const res = (isCollage, layout, confidence, seamX, seamY) => ({
-    isCollage,
-    layout,
-    confidence,
-    seamX,
-    seamY
-  });
-  if (!rgba || w < 16 || h < 16 || rgba.length < w * h * 4) return res(false, null, 0, 0.5, 0.5);
-  const v = findSeam(rgba, w, h, true, 0, h - 1);
-  const hz = findSeam(rgba, w, h, false, 0, w - 1);
-  if (v.score >= SEAM_THRESHOLD && hz.score >= SEAM_THRESHOLD)
-    return res(true, "2x2", (v.score + hz.score) / 2, v.norm, hz.norm);
-  if (v.score >= SEAM_THRESHOLD) {
-    const rH = findSeam(rgba, w, h, false, Math.min(w - 2, v.pos + 2), w - 1);
-    const lH = findSeam(rgba, w, h, false, 0, Math.max(1, v.pos - 2));
-    if (rH.score >= SEAM_THRESHOLD && lH.score < SEAM_THRESHOLD * 0.72)
-      return res(true, "3", (v.score + rH.score) / 2, v.norm, rH.norm);
-    return res(true, "1x2", v.score, v.norm, 0.5);
-  }
-  if (hz.score >= SEAM_THRESHOLD) return res(true, "2x1", hz.score, 0.5, hz.norm);
-  return res(false, null, Math.max(v.score, hz.score), 0.5, 0.5);
+export function getPreCropMentorTip(ratioId, tooSmall = false, expanded = false) {
+  if (tooSmall) return "Рамка слишком маленькая — раздвинь уголки, чтобы я разглядел позу";
+  if (expanded) return "Двигай саму рамку целиком или тяни за любой из 4 уголков";
+  return RATIO_TIPS[ratioId] || RATIO_TIPS.free;
 }
-
-/** @param {number} count @returns {string} */
-export function pluralizePoseAccusative(count) {
-  const n = Math.max(0, Math.floor(count));
-  const [m10, m100] = [n % 10, n % 100];
-  if (m10 === 1 && m100 !== 11) return `${n} позу`;
-  if (m10 >= 2 && m10 <= 4 && (m100 < 10 || m100 >= 20)) return `${n} позы`;
-  return `${n} поз`;
-}
-
-/** @param {"crop" | "splitter"} mode @param {number} activeCount @param {boolean} [tooSmall] */
-export const formatPreCropCtaText = (mode, activeCount, tooSmall = false) =>
-  mode === "crop"
-    ? tooSmall
-      ? "Раздвинь рамку"
-      : "Найти позу"
-    : activeCount <= 0
-      ? "Выбери хотя бы один кадр"
-      : `Найти ${pluralizePoseAccusative(activeCount)}`;
-
-/** @param {number} activeCount @param {number} totalCount */
-export const formatCollageHeaderTitle = (activeCount, totalCount) =>
-  activeCount === totalCount
-    ? `Коллаж из ${totalCount} кадров`
-    : `Коллаж: ${activeCount} из ${totalCount}`;

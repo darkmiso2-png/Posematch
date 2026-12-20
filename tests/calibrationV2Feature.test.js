@@ -193,7 +193,7 @@ describe("calibrationScreen v1.2 UI, coating colors, loupe and framing (0.6b)", 
     expect(CALIBRATION_FRAMING_OPTIONS.map((o) => o.label)).toEqual([
       "Полный",
       "По пояс",
-      "Портрет"
+      "Крупно"
     ]);
 
     const portraitBtn = root

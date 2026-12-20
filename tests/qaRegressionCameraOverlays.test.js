@@ -333,8 +333,6 @@ describe("BUG-05: Strict false-positive rejection & parktronic presence debounce
         mpMessage: "",
         cameraReady: true,
         cameraError: null,
-        isRecordingPose: false,
-        countdownSec: 0,
         holdMs: 0,
         shutterCooldownMs: 0
       }

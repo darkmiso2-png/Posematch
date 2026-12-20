@@ -22,7 +22,9 @@ import { createCameraSpotAnchor } from "./cameraSpotAnchor.js";
  *   isDockOpen: () => boolean,
  *   getActiveFacingMode: () => "user" | "environment" | "",
  *   clearNotice: () => void,
- *   onSeriesPoseStep?: (idx: number, dir: 1 | -1) => void
+ *   onSeriesPoseStep?: (idx: number, dir: 1 | -1) => void,
+ *   onPlaylistInfo?: (snapshot: import("../../core/playlistSessionLogic.js").PlaylistUiSnapshot) => void,
+ *   onSpotAnchorActiveChange?: (active: boolean) => void
  * }} deps
  */
 export function createCameraWaveBSlot(deps) {
@@ -37,7 +39,9 @@ export function createCameraWaveBSlot(deps) {
     isDockOpen,
     getActiveFacingMode,
     clearNotice,
-    onSeriesPoseStep
+    onSeriesPoseStep,
+    onPlaylistInfo,
+    onSpotAnchorActiveChange
   } = deps;
 
   /** @type {readonly import("../../core/types.js").JointPoint[] | null} */
@@ -71,6 +75,7 @@ export function createCameraWaveBSlot(deps) {
       dock.close();
       navigateTo("gallery");
     },
+    onPlaylistInfo: (snap) => onPlaylistInfo?.(snap),
     onStepPose: (idx, dir) => onSeriesPoseStep?.(idx, dir)
   });
 
@@ -87,7 +92,10 @@ export function createCameraWaveBSlot(deps) {
 
   const spotAnchor = createCameraSpotAnchor({
     viewportBox: viewport.viewportBox,
-    onActiveChange: (active) => seriesBar.setAnchorActive(active),
+    onActiveChange: (active) => {
+      seriesBar.setAnchorActive(active);
+      onSpotAnchorActiveChange?.(active);
+    },
     onInteraction: () => resetFocusMode()
   });
 
@@ -99,9 +107,12 @@ export function createCameraWaveBSlot(deps) {
       activePlaylist,
       pose: state.activeReference,
       completed: isPlaylistCompleted,
-      hasCameraError
+      hasCameraError,
+      hideWhenDockOpen: isDockOpen()
     });
     seriesBar.setAnchorActive(spotAnchor.isActive());
+    seriesBar.render(state);
+    onSpotAnchorActiveChange?.(spotAnchor.isActive());
     if (!seriesBar.hasBurstStatus()) {
       const mode =
         state.settings.captureMode === "burst" &&

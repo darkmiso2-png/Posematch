@@ -1,14 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  cancelCountdown,
   classifyCameraError,
   computeShutterRingProgress,
-  createIdleCountdown,
   resolveInitialReference,
   shouldMirrorCamera,
-  startCountdown,
-  stepAutoShutter,
-  stepCountdown
+  stepAutoShutter
 } from "../src/core/cameraHudLogic.js";
 import { AUTO_SHUTTER_HOLD_MS, SHUTTER_COOLDOWN_MS } from "../src/core/constants.js";
 import { createDefaultSkeleton } from "../src/core/poseMath.js";
@@ -180,40 +176,6 @@ describe("cameraHudLogic auto-shutter 800 ms + cooldown", () => {
     const full = computeShutterRingProgress(1000, 800, 28);
     expect(full.percent).toBe(100);
     expect(full.dashOffset).toBeCloseTo(0, 4);
-  });
-});
-
-describe("cameraHudLogic countdown 3-2-1 state machine", () => {
-  it("counts down 3 -> 2 -> 1 -> completed and supports cancellation", () => {
-    const idle = createIdleCountdown();
-    expect(idle.status).toBe("idle");
-
-    const cd = startCountdown(3);
-    expect(cd.status).toBe("running");
-    expect(cd.displaySec).toBe(3);
-
-    const step1 = stepCountdown(cd, 950);
-    expect(step1.tickChanged).toBe(false);
-    expect(step1.state.displaySec).toBe(3);
-
-    const step2 = stepCountdown(step1.state, 100);
-    expect(step2.tickChanged).toBe(true);
-    expect(step2.state.displaySec).toBe(2);
-
-    const step3 = stepCountdown(step2.state, 1000);
-    expect(step3.tickChanged).toBe(true);
-    expect(step3.state.displaySec).toBe(1);
-
-    const step4 = stepCountdown(step3.state, 1000);
-    expect(step4.finished).toBe(true);
-    expect(step4.state.status).toBe("completed");
-    expect(step4.state.displaySec).toBe(0);
-
-    const running = startCountdown(3);
-    const cancelled = cancelCountdown(running);
-    expect(cancelled.status).toBe("cancelled");
-    expect(cancelled.displaySec).toBe(0);
-    expect(stepCountdown(cancelled, 500).finished).toBe(false);
   });
 });
 

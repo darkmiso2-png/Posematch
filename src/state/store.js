@@ -65,6 +65,7 @@ export function setActiveReference(ref) {
   state.poseQueue = [];
   state.poseQueueIndex = 0;
   state.overlayTransform = createDefaultOverlayTransform();
+  state.cameraFaceGuideStyle = null;
   state.runtime.holdMs = 0;
   saveLastActiveReferenceId(state.activeReference?.id || null);
   notify();
@@ -79,8 +80,20 @@ export function clearActivePose() {
   state.poseQueue = [];
   state.poseQueueIndex = 0;
   state.overlayTransform = createDefaultOverlayTransform();
+  state.cameraFaceGuideStyle = null;
   state.runtime.holdMs = 0;
   saveLastActiveReferenceId(null);
+  notify();
+}
+
+/**
+ * Задаёт эфемерный стиль портретной направляющей в Камере ("oval" | "axes" | null).
+ * Сбрасывается в null при смене активной позы.
+ * @param {import("../core/faceTypes.js").FaceGuideStyle | null} style
+ * @returns {void}
+ */
+export function setCameraFaceGuideStyle(style) {
+  state.cameraFaceGuideStyle = style === "oval" || style === "axes" ? style : null;
   notify();
 }
 
@@ -212,8 +225,6 @@ export function resetCameraRuntime() {
   state.runtime = {
     ...state.runtime,
     cameraReady: false,
-    isRecordingPose: false,
-    countdownSec: 0,
     holdMs: 0,
     shutterCooldownMs: 0
   };

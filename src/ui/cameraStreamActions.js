@@ -24,7 +24,7 @@ import { getState, updateRuntime, updateSettings } from "../state/store.js";
  *   startStream: typeof import("../services/cameraService.js").startCameraStream,
  *   stopStream: typeof import("../services/cameraService.js").stopCameraStream,
  *   isActive: () => boolean, getSessionToken: () => number, deactivate: () => void,
- *   clearDetectionState: () => void, clearRecorderPending: () => void,
+ *   clearDetectionState: () => void,
  *   onCancelBurst?: () => void, onCancelTimer?: () => void,
  *   onStreamReady?: (info: { facingMode: "user" | "environment" | "" }) => void,
  *   onToast?: (text: string, opts?: { tone?: "default" | "error", durationMs?: number }) => void,
@@ -213,7 +213,6 @@ export function createCameraStreamActions(deps) {
       cameraView.setCameraErrorInfo(res.errorInfo || null);
       updateRuntime({ cameraReady: false, cameraError: res.error });
       cancelPending();
-      deps.clearRecorderPending();
       deps.clearDetectionState();
       cameraView.updateHud(0, "Камера не активна", 0);
       if (isSw) emitErr(formatCameraSwitchError(switchTarget, res.error));

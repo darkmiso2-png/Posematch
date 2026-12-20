@@ -21,7 +21,6 @@ import {
   renameCustomPose
 } from "../src/state/store.js";
 import { createBottomSheetController } from "../src/ui/bottomSheet.js";
-import { createPoseRecorder } from "../src/ui/cameraPoseRecorder.js";
 import { registerPosesSheetViews } from "../src/ui/posesSheetViews.js";
 import { installPosesMinimalDom } from "./posesDomMock.js";
 
@@ -162,32 +161,5 @@ describe("FT-31: Photo Upload Unique Auto-Naming", () => {
     expect(getState().draftCalibration?.name).toBe("Моя поза 4");
 
     sheet.destroy();
-  });
-
-  it("cameraPoseRecorder генерирует уникальное имя Моя поза 4 при существующих 1 и 3", () => {
-    commitCalibrationDraft(makePose("rec-1", "Моя поза 1"), true);
-    commitCalibrationDraft(makePose("rec-3", "Моя поза 3"), true);
-    navigateTo("camera");
-
-    vi.spyOn(cameraService, "captureVideoFrame").mockReturnValue("data:image/jpeg;base64,REC");
-    const recorder = createPoseRecorder({
-      cameraView: /** @type {any} */ ({
-        video: { videoWidth: 720, videoHeight: 1280 },
-        showNotice: vi.fn(),
-        clearNotice: vi.fn(),
-        updateHud: vi.fn(),
-        triggerFlash: vi.fn()
-      }),
-      isStreamReady: () => true,
-      isCameraMirrored: () => false,
-      ensureConnect: vi.fn(),
-      getUserLandmarks: () => createDefaultSkeleton()
-    });
-
-    recorder.request();
-    recorder.step(3100);
-
-    expect(getState().currentScreen).toBe("calibration");
-    expect(getState().draftCalibration?.name).toBe("Моя поза 4");
   });
 });

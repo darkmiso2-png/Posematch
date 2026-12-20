@@ -25,7 +25,7 @@ import { POSE_HINT_DICTIONARY, PORTRAIT_HINT_DICTIONARY } from "./voiceHintsCata
  *   ref: import("./types.js").PoseReference | null, faceDetection: FaceInput,
  *   mirrorCamera?: boolean, mirrorRef?: boolean, dtMs?: number, timestamp?: number,
  *   threshold?: number, captureMode?: import("./types.js").CaptureMode, streamReady?: boolean,
- *   isTimerRunning?: boolean, isRecordingPose?: boolean, prevHoldMs?: number, prevCooldownMs?: number
+ *   isTimerRunning?: boolean, prevHoldMs?: number, prevCooldownMs?: number
  * }} EvaluateFaceFrameInput
  */
 
@@ -217,7 +217,6 @@ export function createFacePoseEvaluator() {
     const dtMs = input.dtMs ?? 16;
     const threshold = input.threshold ?? 80;
     const prev = { holdMs: input.prevHoldMs ?? 0, cooldownMs: input.prevCooldownMs ?? 0 };
-    const isRec = Boolean(input.isRecordingPose);
     const isTimer = Boolean(input.isTimerRunning);
     const cameraReady = input.streamReady !== false;
     const faceEvaluation = evaluate(input);
@@ -233,7 +232,7 @@ export function createFacePoseEvaluator() {
       hasPose: detected && autoOn,
       score: detected ? faceEvaluation.score : 0,
       threshold,
-      isRecording: detected ? isRec || isTimer : isRec,
+      isRecording: detected ? isTimer : false,
       cameraReady
     });
     const trackingState = detected
@@ -260,7 +259,7 @@ export function createFacePoseEvaluator() {
       holdMs: !detected || autoOn ? s.holdMs : 0,
       cooldownMs: cd,
       shouldShoot: detected && autoOn && s.shouldShoot,
-      shouldSpeak: detected && hasVoicePresence && !locked && !isRec && !isTimer && cd <= 0,
+      shouldSpeak: detected && hasVoicePresence && !locked && !isTimer && cd <= 0,
       hasVoicePresence,
       shouldPingProximity,
       shouldResetProximity,

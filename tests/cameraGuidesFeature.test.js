@@ -193,6 +193,7 @@ describe("0.9b cameraGuidesOverlay (grid, aspect mask, horizon, countdown, scree
   });
 
   it("rotates horizon, toggles .is-level strictly at 0° and fires single Haptics.tick()", () => {
+    vi.stubGlobal("navigator", { vibrate: vi.fn(() => true) });
     const tickSpy = vi.spyOn(Haptics, "tick").mockImplementation(() => {});
     const { viewportBox, video } = createViewportFixture(390, 844);
     const guides = createCameraGuidesOverlay({ viewportBox, video });

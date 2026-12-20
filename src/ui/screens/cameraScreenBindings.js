@@ -2,6 +2,8 @@ import {
   isSilhouetteTrackingMode,
   resolveEffectiveCameraOverlayStyle
 } from "../../core/trackingModeLogic.js";
+import { AudioFX } from "../../services/audioFx.js";
+import { Haptics } from "../../services/hapticsService.js";
 import { getState, navigateTo } from "../../state/store.js";
 import { updateShutterAndHeaderHud } from "./cameraViewHelpers.js";
 
@@ -17,15 +19,14 @@ import { updateShutterAndHeaderHud } from "./cameraViewHelpers.js";
  *   actions: {
  *     onSwitchCamera: () => void,
  *     onRetryCamera: () => void,
- *     onManualShutter: () => void,
- *     onCancelRecordPose: () => void
+ *     onManualShutter: () => void
  *   },
  *   clearNotice: () => void,
  *   onBeforeShutterNoPose?: () => void
  * }} deps
  */
 export function bindCameraScreenControls(deps) {
-  const { header, bottom, denied, viewport, dock, topControls, actions, clearNotice } = deps;
+  const { header, bottom, denied, dock, topControls, actions, clearNotice } = deps;
 
   function openHub() {
     clearNotice();
@@ -33,10 +34,24 @@ export function bindCameraScreenControls(deps) {
     navigateTo("hub");
   }
 
-  header.btnHub.addEventListener("click", openHub);
-  denied.btnFallbackHub.addEventListener("click", openHub);
-  denied.btnRetryCam.addEventListener("click", () => actions.onRetryCamera());
+  header.btnHub.addEventListener("click", () => {
+    AudioFX.tabClick();
+    Haptics.tick();
+    openHub();
+  });
+  denied.btnFallbackHub.addEventListener("click", () => {
+    AudioFX.softDismiss();
+    Haptics.tick();
+    openHub();
+  });
+  denied.btnRetryCam.addEventListener("click", () => {
+    AudioFX.playTick();
+    Haptics.tick();
+    actions.onRetryCamera();
+  });
   header.btnSettings.addEventListener("click", () => {
+    AudioFX.tabClick();
+    Haptics.tick();
     clearNotice();
     dock.close();
     navigateTo("settings");
@@ -44,7 +59,11 @@ export function bindCameraScreenControls(deps) {
   header.btnTimer.addEventListener("click", topControls.cycleTimer);
   header.btnFlash.addEventListener("click", topControls.cycleFlash);
   bottom.btnSwitchCam.addEventListener("click", () => {
-    if (!bottom.btnSwitchCam.disabled) actions.onSwitchCamera();
+    if (!bottom.btnSwitchCam.disabled) {
+      AudioFX.tabClick();
+      Haptics.tick();
+      actions.onSwitchCamera();
+    }
   });
   bottom.btnShutter.addEventListener("click", () => {
     if (!getState().activeReference) {
@@ -53,11 +72,12 @@ export function bindCameraScreenControls(deps) {
     actions.onManualShutter();
   });
   bottom.btnGallery.addEventListener("click", () => {
+    AudioFX.tabClick();
+    Haptics.tick();
     clearNotice();
     dock.close();
     navigateTo("gallery");
   });
-  viewport.btnCancelRecord.addEventListener("click", () => actions.onCancelRecordPose());
 
   topControls.syncSwitchControl();
   topControls.syncMirrorControl();
@@ -127,6 +147,7 @@ export function applyCameraScreenHud(p) {
  *   captureFx: ReturnType<import("./cameraCaptureFx.js").createCameraCaptureFx>,
  *   topControls: ReturnType<import("./cameraTopControls.js").createCameraTopControls>,
  *   waveB?: ReturnType<import("./cameraWaveBSlot.js").createCameraWaveBSlot>,
+ *   hudMentor?: ReturnType<import("./cameraHudMentor.js").createCameraHudMentor> | null,
  *   syncNoPoseUi: (state: import("../../core/types.js").AppState) => import("../../core/cameraFreeShotLogic.js").CameraNoPoseUiState,
  *   getGestures: () => ReturnType<import("../cameraOverlayGestures.js").createCameraOverlayGestures> | null,
  *   getCameraErrorInfo: () => import("../../core/cameraHudLogic.js").CameraErrorInfo | null,
@@ -148,6 +169,7 @@ export function renderCameraScreenState(deps, state) {
     captureFx,
     topControls,
     waveB,
+    hudMentor,
     syncNoPoseUi,
     getGestures,
     getCameraErrorInfo,
@@ -183,11 +205,17 @@ export function renderCameraScreenState(deps, state) {
   seriesBar.render(state);
   waveB?.syncFromState(state);
   captureFx.syncGalleryThumb(state.shots);
-  if (state.currentScreen === "camera") captureFx.ensureListeners?.();
+  if (state.currentScreen === "camera") {
+    captureFx.ensureListeners?.();
+    hudMentor?.attach();
+  }
   if (state.currentScreen !== "camera") dock.close();
+  if (hasCameraError || state.currentScreen !== "camera" || !state.activeReference) {
+    hudMentor?.hide();
+  }
   if (hasCameraError || state.currentScreen !== "camera") captureFx.setFocusMode(false);
 
-  bottom.btnShutter.disabled = !streamReady || r.isRecordingPose;
+  bottom.btnShutter.disabled = !streamReady;
   topControls.syncSwitchControl();
   if (waveB) {
     waveB.syncGuidesPitch(state);
@@ -220,12 +248,13 @@ export function renderCameraScreenState(deps, state) {
     denied.btnRetryCam.hidden = cameraErrorInfo ? !cameraErrorInfo.canRetry : false;
   }
 
-  header.parkMuted.classList.toggle(
-    "is-show",
-    Boolean(state.activeReference) && !isSilhouette && !state.settings.parktronic && !hasCameraError
-  );
+  const showParkMuted =
+    Boolean(state.activeReference) &&
+    !isSilhouette &&
+    !state.settings.parktronic &&
+    !hasCameraError;
+  header.parkMuted.classList.toggle("is-show", showParkMuted);
+  header.parkMuted.tabIndex = showParkMuted ? 0 : -1;
+  header.parkMuted.setAttribute("aria-hidden", String(!showParkMuted));
   applyHudState();
-
-  viewport.countdownEl.classList.toggle("active", r.isRecordingPose);
-  viewport.countdownNum.textContent = r.countdownSec > 0 ? String(r.countdownSec) : "";
 }

@@ -107,7 +107,7 @@ describe("0.5a: OverlayStyle settings, Вид → Стиль dock & renderers", 
       mirrorRef: false,
       mirrorFrontCamera: true
     });
-    updateRuntime({ cameraReady: true, cameraError: null, isRecordingPose: false });
+    updateRuntime({ cameraReady: true, cameraError: null });
   });
 
   it("normalizes overlayStyle & overlayOpacity including legacy localStorage and 0 opacity", () => {
@@ -133,7 +133,6 @@ describe("0.5a: OverlayStyle settings, Вид → Стиль dock & renderers", 
       onSwitchCamera: vi.fn(),
       onRetryCamera: vi.fn(),
       onManualShutter: vi.fn(),
-      onCancelRecordPose: vi.fn(),
       onDockOpenChange
     });
     view.render(getState());
@@ -188,7 +187,6 @@ describe("0.5a: OverlayStyle settings, Вид → Стиль dock & renderers", 
       onSwitchCamera: vi.fn(),
       onRetryCamera: vi.fn(),
       onManualShutter: vi.fn(),
-      onCancelRecordPose: vi.fn(),
       onDockOpenChange
     });
     const mockCanvas = makeMockCtx();
@@ -204,8 +202,9 @@ describe("0.5a: OverlayStyle settings, Вид → Стиль dock & renderers", 
     expect(photoEl.hidden).toBe(false);
     expect(view.hasActivePhotoOverlay()).toBe(true);
 
+    const btnMode = /** @type {HTMLButtonElement} */ (root.querySelector("#btn-morph-mode"));
     const btnView = /** @type {HTMLButtonElement} */ (root.querySelector("#btn-morph-view"));
-    btnView.click();
+    btnMode.click();
     const clearBtn = /** @type {HTMLButtonElement} */ (root.querySelector("#btn-clear-pose"));
     clearBtn.click();
     view.render(getState());
@@ -223,8 +222,7 @@ describe("0.5a: OverlayStyle settings, Вид → Стиль dock & renderers", 
     const view = createCameraScreen(root, {
       onSwitchCamera: vi.fn(),
       onRetryCamera: vi.fn(),
-      onManualShutter: vi.fn(),
-      onCancelRecordPose: vi.fn()
+      onManualShutter: vi.fn()
     });
     updateSettings({ overlayStyle: "photo", overlayOpacity: 80, mirrorRef: false });
     view.render(getState());

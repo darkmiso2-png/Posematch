@@ -30,6 +30,7 @@ export const PRECACHE_ASSETS_URLS = [
   "./styles/cameraWaveBBurstPlaylist.css",
   "./styles/controls.css",
   "./styles/gallery.css",
+  "./styles/galleryCompare.css",
   "./styles/galleryStage.css",
   "./styles/galleryWaveB.css",
   "./styles/galleryXray.css",

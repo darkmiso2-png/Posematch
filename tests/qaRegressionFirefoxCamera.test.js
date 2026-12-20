@@ -303,8 +303,7 @@ describe("QA Regression: Firefox Android / GeckoView front camera hang & flip vi
     const screen = createCameraScreen(root, {
       onSwitchCamera: vi.fn(),
       onRetryCamera: vi.fn(),
-      onManualShutter: vi.fn(),
-      onCancelRecordPose: vi.fn()
+      onManualShutter: vi.fn()
     });
     const ctrl = createCameraController(screen, { listDevices });
     ctrl.activate();

@@ -9,6 +9,7 @@
  * @property {import("./types.js").PoseFraming} framing
  * @property {string} bg
  * @property {string} photoUrl
+ * @property {number | null} [targetPitchDeg] - Целевой наклон камеры в градусах ([-45..45] или null)
  * @property {string} coords - 26 чисел [x, y, ...] через запятую в [0..100] для EDITABLE_JOINTS
  *
  * @typedef {Object} IdeaPackSpec

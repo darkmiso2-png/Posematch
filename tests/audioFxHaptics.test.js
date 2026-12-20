@@ -1,7 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AudioSynthesisEngine } from "../src/services/audioEngine.js";
 import { AudioFX, playKalimbaNote } from "../src/services/audioFx.js";
-import { Haptics, setNativeHapticsProvider } from "../src/services/hapticsService.js";
+import {
+  Haptics,
+  isHapticsVibrationSupported,
+  setNativeHapticsProvider
+} from "../src/services/hapticsService.js";
 
 function createFakeAudioContext() {
   const nodes = {
@@ -81,8 +85,9 @@ describe("hapticsService", () => {
     vi.unstubAllGlobals();
   });
 
-  it("безопасно no-op при отсутствии navigator.vibrate", () => {
+  it("безопасно no-op при отсутствии navigator.vibrate и репортит isHapticsVibrationSupported()", () => {
     vi.stubGlobal("navigator", {});
+    expect(isHapticsVibrationSupported()).toBe(false);
     expect(() => {
       Haptics.tick();
       Haptics.tap();
@@ -94,6 +99,7 @@ describe("hapticsService", () => {
   it("вызывает корректные паттерны vibrate и поддерживает нативный провайдер", () => {
     const vibrate = vi.fn();
     vi.stubGlobal("navigator", { vibrate });
+    expect(isHapticsVibrationSupported()).toBe(true);
     Haptics.tick();
     Haptics.tap();
     Haptics.focusLock();
@@ -103,8 +109,10 @@ describe("hapticsService", () => {
     expect(vibrate).toHaveBeenNthCalledWith(3, [10, 35, 16]);
     expect(vibrate).toHaveBeenNthCalledWith(4, 22);
 
+    vi.stubGlobal("navigator", {});
     const native = { impact: vi.fn(), selection: vi.fn() };
     setNativeHapticsProvider(native);
+    expect(isHapticsVibrationSupported()).toBe(true);
     Haptics.tick();
     Haptics.tap();
     Haptics.focusLock();
@@ -177,7 +185,7 @@ describe("audioEngine & audioFx", () => {
     expect(nodes.bufferSources).toBe(1);
   });
 
-  it("поддерживает профили, 4 затвора, rate-limit playDetent 28мс и анти-дребезг proximityPing 210мс", () => {
+  it("поддерживает профили, 4 затвора, rate-limit playDetent 28мс и анти-дребезг proximityPing 320мс", () => {
     const { ctx, nodes } = createFakeAudioContext();
     vi.stubGlobal("window", {
       addEventListener: vi.fn(),
@@ -191,12 +199,14 @@ describe("audioEngine & audioFx", () => {
     AudioFX.themeChord("opal");
     AudioFX.toggleSwitch(true);
     AudioFX.poseSelect(true);
+    AudioFX.heartPluck(true);
+    AudioFX.seriesStep(2, true);
     AudioFX.opticalDroplet(true);
     AudioFX.kalimbaReadyChord(true);
     AudioFX.countdownTick(true);
 
     for (const id of /** @type {const} */ (["crystal", "leica", "silk", "drop"])) {
-      AudioFX.shutter(true, true, id);
+      AudioFX.shutter(true, false, id);
     }
 
     let nowPerf = 1000;

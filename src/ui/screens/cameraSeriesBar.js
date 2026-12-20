@@ -32,6 +32,7 @@ function resolveAppShell(root) {
  *   onStepPose?: (nextIndex: number, dir: 1 | -1) => void,
  *   onToggleAnchor?: () => void,
  *   onOpenGallery?: () => void,
+ *   onPlaylistInfo?: (snapshot: import("../../core/playlistSessionLogic.js").PlaylistUiSnapshot) => void,
  *   onInteraction?: () => void
  * }} options
  */
@@ -46,6 +47,7 @@ export function createCameraSeriesBar(options) {
     onStepPose,
     onToggleAnchor,
     onOpenGallery,
+    onPlaylistInfo,
     onInteraction
   } = options;
 
@@ -69,7 +71,6 @@ export function createCameraSeriesBar(options) {
     return Boolean(
       st.activeReference &&
       !st.runtime.cameraError &&
-      !st.runtime.isRecordingPose &&
       Array.isArray(st.poseQueue) &&
       st.poseQueue.length >= 2
     );
@@ -114,6 +115,10 @@ export function createCameraSeriesBar(options) {
       onInteraction?.();
       if (onOpenGallery) onOpenGallery();
       else navigateTo("gallery");
+    },
+    onPlaylistInfo: (snapshot) => {
+      onInteraction?.();
+      onPlaylistInfo?.(snapshot);
     }
   });
 
@@ -134,7 +139,8 @@ export function createCameraSeriesBar(options) {
     );
     const hasBurst = Boolean(burstStatus && !state.runtime.cameraError);
     const suppressedByPitch = Boolean(isSuppressedByPitchPermission?.());
-    const show = hasBurst || (hasQueue && !suppressedByPitch);
+    const hiddenByDock = Boolean(isDockOpen?.());
+    const show = !hiddenByDock && (hasBurst || (hasQueue && !suppressedByPitch));
 
     wrap.hidden = !show;
     syncSeriesBarClasses(show);

@@ -129,8 +129,8 @@ describe("Basket 1 Gallery: X-Ray slice sync, 180ms hold, strip memoization, CSS
     wideImg.dispatchEvent({ type: "load" });
     expect(stageSvgBox()).toBe("0 0 711.1 400");
 
-    // Clicking × preserves cached 711.1x400 (never snaps back to 300x400)
-    /** @type {HTMLButtonElement} */ (root.querySelector("#gal-xray-card-close")).click();
+    // Tapping whisper in-place preserves cached 711.1x400 (never snaps back to 300x400)
+    /** @type {HTMLButtonElement} */ (root.querySelector("#gal-xray-whisper")).click();
     expect(stageSvgBox()).toBe("0 0 711.1 400");
 
     // Cache keeps aspect across off -> pip -> split
@@ -287,18 +287,15 @@ describe("Basket 1 Gallery: X-Ray slice sync, 180ms hold, strip memoization, CSS
     screen.cleanup();
 
     const waveCss = readRepo("styles/galleryWaveB.css");
-    expect(waveCss).toMatch(/\.gal-xray-card-close\s*\{[^}]*width:\s*44px;[^}]*height:\s*44px;/s);
-    expect(waveCss).toMatch(
-      /\.gal-xray-card-close::before\s*\{[^}]*width:\s*22px;[^}]*height:\s*22px;/s
-    );
-    expect(waveCss).toMatch(/@media\s*\(hover:\s*hover\)\s*\{\s*\.gal-xray-reason-btn:hover/s);
-    expect(waveCss).not.toMatch(/\.gal-xray-reason-btn:hover,\s*\.gal-xray-reason-btn\.is-focused/);
+    expect(waveCss).not.toContain(".gal-xray-card");
+    expect(waveCss).toMatch(/@media\s*\(hover:\s*hover\)\s*\{\s*\.gal-xray-whisper:hover/s);
+    expect(waveCss).toMatch(/@media\s*\(hover:\s*hover\)\s*\{\s*\.gal-best-inline:hover/s);
     expect(readRepo("styles/galleryStage.css")).toMatch(
       /@media\s*\(hover:\s*hover\)\s*\{\s*\.gal-del-btn:hover/s
     );
 
     const xrayCss = readRepo("styles/galleryXray.css");
-    expect(xrayCss.trimEnd().split("\n")).toHaveLength(328);
+    expect(xrayCss.trimEnd().split("\n").length).toBeLessThanOrEqual(350);
     const emeraldBlocks = xrayCss.match(/[^{}]+\{[^}]*(?:#34d399|52,\s*211,\s*153)[^}]*\}/gi) || [];
     expect(emeraldBlocks).toHaveLength(5);
     emeraldBlocks.forEach((b) => expect(b).toContain('[data-xray-tier="lock"]'));

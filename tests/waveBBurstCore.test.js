@@ -237,7 +237,7 @@ describe("Wave B [2.2]: cameraBurstRunner, cameraBurstPlaylistFlow, burstRing & 
     clearPoseQueue();
     navigateTo("camera");
     updateSettings({ captureMode: "burst", timer: 0, voice: false, voiceHints: false });
-    updateRuntime({ cameraReady: true, cameraError: null, isRecordingPose: false });
+    updateRuntime({ cameraReady: true, cameraError: null });
   });
 
   afterEach(() => {

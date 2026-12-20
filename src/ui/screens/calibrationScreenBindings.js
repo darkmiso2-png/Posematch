@@ -6,10 +6,11 @@ import {
 } from "../../core/calibrationLoupeLogic.js";
 import { FRAMING_LABELS } from "../../core/constants.js";
 import { nextTargetPitchPreset } from "../../core/pitchGuidanceLogic.js";
-import { DEFAULT_SILHOUETTE_OPACITY } from "../../core/trackingModeLogic.js";
+import { DEFAULT_SILHOUETTE_OPACITY, isDraftNoHumanBlocked } from "../../core/trackingModeLogic.js";
 import { AudioFX } from "../../services/audioFx.js";
 import { Haptics } from "../../services/hapticsService.js";
 import { CALIBRATION_LAYER_MODES } from "./calibrationDomBuilder.js";
+import { getPitchMentorTipKey } from "./calibrationMentorView.js";
 import { CALIBRATION_TRACKING_MODES } from "./calibrationModeDom.js";
 import { createCalibrationNameSync } from "./calibrationNameSync.js";
 import { CALIBRATION_FACE_STYLES } from "./calibrationPortraitDom.js";
@@ -28,6 +29,8 @@ import { bindCalibrationCanvasGestures } from "./calibrationViewHelpers.js";
  * @property {() => void} dismissUnclump
  * @property {() => import("../../core/calibrationLoupeLogic.js").CalibrationFramingSelection} getCurrentFraming
  * @property {(next: import("../../core/calibrationLoupeLogic.js").CalibrationFramingSelection) => void} setCurrentFraming
+ * @property {() => import("../../core/calibrationLoupeLogic.js").CalibrationFramingSelection} getInitialFraming
+ * @property {(next: import("../../core/calibrationLoupeLogic.js").CalibrationFramingSelection) => void} setInitialFraming
  * @property {() => import("../../core/types.js").PoseFraming} getEffectiveFraming
  * @property {() => import("./calibrationSilhouetteHelper.js").CalibrationLayerMode} getLayerMode
  * @property {(next: import("./calibrationSilhouetteHelper.js").CalibrationLayerMode) => void} setLayerMode
@@ -60,7 +63,10 @@ import { bindCalibrationCanvasGestures } from "./calibrationViewHelpers.js";
  * @property {(idx: number) => void} toggleJoint
  * @property {(text: string, tone?: "info" | "error" | "success") => void} showNotice
  * @property {() => void} clearNotice
+ * @property {(key: import("./calibrationMentorView.js").CalibrationMentorTipKey, opts?: { wink?: boolean, playSound?: boolean }) => void} explainMentor
+ * @property {() => void} clearMentorTip
  * @property {(poseId: string) => void} [onOpenShareQr]
+ * @property {() => void} [onOpenUploadPhoto]
  */
 
 /**
@@ -86,7 +92,7 @@ export function bindCalibrationScreenEvents(ctx) {
 
   const gestures = bindCalibrationCanvasGestures(dom.canvas, {
     getLandmarks: () => ctx.getDraft()?.landmarks || null,
-    isDisabled: () => ctx.getTrackingMode() !== "skeleton",
+    isDisabled: () => ctx.getTrackingMode() !== "skeleton" || isDraftNoHumanBlocked(ctx.getDraft()),
     onDragStart: () => {
       const draft = ctx.getDraft();
       pendingDragSnapshot = draft
@@ -94,11 +100,13 @@ export function bindCalibrationScreenEvents(ctx) {
             draft.landmarks,
             ctx.getIsMirrored(),
             ctx.getIsSwappedLr(),
-            ctx.getTargetPitchDeg()
+            ctx.getTargetPitchDeg(),
+            ctx.getCurrentFraming()
           )
         : null;
       ctx.dismissUnclump();
       ctx.setSwapHintVisible(false);
+      ctx.clearMentorTip();
       ctx.clearNotice();
       AudioFX.playTick(1.1);
       Haptics.tick();
@@ -129,10 +137,15 @@ export function bindCalibrationScreenEvents(ctx) {
 
   /** @param {import("../../core/types.js").TrackingMode} nextMode */
   function switchTrackingMode(nextMode) {
-    if (ctx.getTrackingMode() === nextMode) return;
-    ctx.setTrackingMode(nextMode);
     const draft = ctx.getDraft();
-    if (draft) draft.trackingMode = nextMode;
+    if (isDraftNoHumanBlocked(draft) || ctx.getTrackingMode() === nextMode) return;
+    ctx.setTrackingMode(nextMode);
+    if (draft) {
+      draft.trackingMode = nextMode;
+      const nextFraming = nextMode === "face" ? "closeup" : ctx.getEffectiveFraming();
+      draft.framing = nextFraming;
+      draft.framingLabel = FRAMING_LABELS[nextFraming];
+    }
     ctx.dismissUnclump();
     ctx.setSwapHintVisible(false);
     if (nextMode !== "skeleton") {
@@ -143,6 +156,13 @@ export function bindCalibrationScreenEvents(ctx) {
     ctx.ensureCutoutLoaded();
     ctx.ensureFaceLoaded();
     ctx.clearNotice();
+    const modeTipKey =
+      nextMode === "face"
+        ? "mode_face"
+        : nextMode === "silhouette"
+          ? "mode_silhouette"
+          : "mode_skeleton";
+    ctx.explainMentor(modeTipKey, { wink: true, playSound: false });
     AudioFX.tabClick(1.04);
     Haptics.tick();
     ctx.updateFramingUi();
@@ -158,8 +178,13 @@ export function bindCalibrationScreenEvents(ctx) {
   for (const [styleKey] of CALIBRATION_FACE_STYLES) {
     const btn = dom.modeUi.faceStyleButtons[styleKey];
     btn?.addEventListener("click", () => {
-      if (btn.disabled || ctx.getFaceGuideStyle() === styleKey) return;
+      if (btn.disabled || isDraftNoHumanBlocked(ctx.getDraft())) return;
+      if (ctx.getFaceGuideStyle() === styleKey) return;
       ctx.setFaceGuideStyle(styleKey);
+      ctx.explainMentor(styleKey === "axes" ? "face_axes" : "face_oval", {
+        wink: false,
+        playSound: false
+      });
       ctx.clearNotice();
       AudioFX.tabClick(1.04);
       Haptics.tick();
@@ -176,22 +201,25 @@ export function bindCalibrationScreenEvents(ctx) {
   });
 
   dom.modeUi.pitchBtn.addEventListener("click", () => {
-    if (dom.modeUi.pitchBtn.disabled) return;
     const draft = ctx.getDraft();
+    if (dom.modeUi.pitchBtn.disabled || isDraftNoHumanBlocked(draft)) return;
     if (draft) ctx.pushHistory(draft);
     const next = nextTargetPitchPreset(ctx.getTargetPitchDeg());
     ctx.setTargetPitchDeg(next);
+    if (draft) draft.targetPitchDeg = next;
     ctx.clearNotice();
-    AudioFX.playTick(next === null ? 0.94 : 1.06);
+    ctx.explainMentor(getPitchMentorTipKey(next), { wink: true, playSound: true });
     Haptics.tick();
     ctx.draw();
   });
 
   dom.modeUi.silOpacityInput.addEventListener("input", () => {
+    if (isDraftNoHumanBlocked(ctx.getDraft())) return;
     const prev = ctx.getSilOpacity();
     const raw = Number(dom.modeUi.silOpacityInput.value);
     const next = Number.isFinite(raw) ? Math.max(0, Math.min(100, Math.round(raw))) : prev;
     ctx.setSilOpacity(next);
+    ctx.clearMentorTip();
     const bucket = Math.round(next / 5);
     if (bucket !== lastDetentBucket) {
       const dir = next >= prev ? 1 : -1;
@@ -204,15 +232,27 @@ export function bindCalibrationScreenEvents(ctx) {
 
   for (const opt of CALIBRATION_FRAMING_SELECTOR_OPTIONS) {
     dom.framingButtons[opt.key]?.addEventListener("click", () => {
-      if (ctx.getTrackingMode() !== "skeleton" || ctx.getCurrentFraming() === opt.key) return;
+      const draft = ctx.getDraft();
+      if (
+        isDraftNoHumanBlocked(draft) ||
+        ctx.getTrackingMode() !== "skeleton" ||
+        ctx.getCurrentFraming() === opt.key
+      ) {
+        return;
+      }
+      if (draft) ctx.pushHistory(draft);
       ctx.setCurrentFraming(opt.key);
       ctx.setSwapHintVisible(false);
       const effectiveFraming = ctx.getEffectiveFraming();
-      const draft = ctx.getDraft();
       if (draft) {
         draft.framing = effectiveFraming;
         draft.framingLabel = FRAMING_LABELS[effectiveFraming];
       }
+      const framingKey =
+        /** @type {"framing_auto" | "framing_full" | "framing_waist" | "framing_closeup"} */ (
+          `framing_${opt.key}`
+        );
+      ctx.explainMentor(framingKey, { wink: false, playSound: false });
       AudioFX.tabClick();
       Haptics.tick();
       ctx.updateFramingUi();
@@ -222,15 +262,29 @@ export function bindCalibrationScreenEvents(ctx) {
 
   for (const [layerKey] of CALIBRATION_LAYER_MODES) {
     dom.layerButtons[layerKey]?.addEventListener("click", () => {
-      if (ctx.getLayerMode() === layerKey) return;
+      if (isDraftNoHumanBlocked(ctx.getDraft()) || ctx.getLayerMode() === layerKey) return;
       ctx.setLayerMode(layerKey);
       ctx.ensureCutoutLoaded();
+      const layerTipKey = /** @type {"layer_outline" | "layer_skeleton" | "layer_ghost"} */ (
+        `layer_${layerKey}`
+      );
+      ctx.explainMentor(layerTipKey, { wink: false, playSound: false });
       AudioFX.tabClick(1.04);
       Haptics.tick();
       ctx.updateLayerUi();
       ctx.draw();
     });
   }
+
+  dom.mentorUi.pozyStripEl.addEventListener("click", () => {
+    dom.mentorUi.cycleTip();
+    Haptics.tick();
+  });
+
+  dom.modeUi.unclumpBodyBtn.addEventListener("click", () => {
+    ctx.explainMentor("unclump", { wink: true, playSound: true });
+    Haptics.tick();
+  });
 
   bindCalibrationToolButtons(ctx, {
     flushNameSync,

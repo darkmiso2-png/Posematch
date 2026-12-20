@@ -10,6 +10,7 @@ const MICRO_MAX_SPAN = 0.35;
 const MIN_TORSO_LEN = 0.13;
 const MIN_ARM_SEG = 0.055;
 const MIN_ARM_MEAN = 0.065;
+const FORESHORTENED_MIN_ANGLE_DEG = 1;
 const ARM_SEG_PAIRS = [11, 13, 13, 15, 12, 14, 14, 16];
 
 /**
@@ -179,18 +180,19 @@ function computeBboxQuality(m) {
   return clamp(areaScore * pen, 0.05, 1);
 }
 
-/**
- * Проверяет анатомическую валидность и отсутствие комка на статичном скелете.
- * @param {import("./types.js").JointPoint[] | null | undefined} landmarks
- * @param {number} [aspect]
- * @returns {boolean}
- */
-export function isPoseValidForStaticImage(landmarks, aspect = 1) {
+/** Проверяет анатомию и анти-комок на статике (`minJointAngleDeg` можно ослабить только для 2D-ракурса на финальном фолбэке). @param {import("./types.js").JointPoint[] | null | undefined} landmarks @param {number} [aspect] @param {number} [minJointAngleDeg] */
+export function isPoseValidForStaticImage(landmarks, aspect = 1, minJointAngleDeg) {
   if (!Array.isArray(landmarks) || landmarks.length < TOTAL_LANDMARKS) return false;
   const ar = Number.isFinite(aspect) && aspect > 0 ? aspect : 1;
-  const res = createAnatomyValidator().validate(landmarks, 0, ar);
+  const res = createAnatomyValidator(
+    minJointAngleDeg !== undefined ? { minJointAngleDeg } : undefined
+  ).validate(landmarks, 0, ar);
   return Boolean(res.valid && res.landmarks && !isClumpedPose(res.landmarks, ar));
 }
+
+/** @param {import("./types.js").JointPoint[] | null | undefined} landmarks @param {number} [aspect] */
+export const isForeshortenedStaticPose = (landmarks, aspect = 1) =>
+  isPoseValidForStaticImage(landmarks, aspect, FORESHORTENED_MIN_ANGLE_DEG);
 
 /**
  * Оценивает кандидата Orientation Sweep по формуле visibility × bboxQuality × AI-34 (BUG-69).

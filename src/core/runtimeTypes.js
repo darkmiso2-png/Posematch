@@ -95,11 +95,11 @@
  * @property {ShotBreakdownReasonId} reasonId - Словарный ключ причины потерь (под i18n [4.5])
  * @property {ShotBreakdownCategory} category - Категория причины (для дедупликации)
  * @property {number | null} jointIndex - Индекс отстающего сустава в сохранённом кадре или null
- * @property {number} lossWeight - Вес потери точности (для детерминированной сортировки топ-2)
+ * @property {number} lossWeight - Вес потери точности (для детерминированной сортировки топ-3)
  *
  * @typedef {Object} ShotBreakdown
  * @property {1} version - Версия формата снэпшота разбора
- * @property {ShotBreakdownReason[]} reasons - Топ 1–2 причины потери точности
+ * @property {ShotBreakdownReason[]} reasons - Топ 1–3 причины потери точности
  *
  * @typedef {Object} ShotBreakdownFaceInput
  * @property {number} [yawDiffDeg]

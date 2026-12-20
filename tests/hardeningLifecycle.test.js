@@ -80,7 +80,7 @@ describe("Hardening Slice #1: UI Lifecycle & Navigation", () => {
     clearPoseQueue();
     navigateTo("camera");
     updateSettings({ captureMode: "auto", autoThreshold: 80, timer: 0, parktronic: true });
-    updateRuntime({ cameraReady: true, cameraError: null, isRecordingPose: false, holdMs: 0 });
+    updateRuntime({ cameraReady: true, cameraError: null, holdMs: 0 });
   });
 
   afterEach(() => {
@@ -190,8 +190,7 @@ describe("Hardening Slice #1: UI Lifecycle & Navigation", () => {
     const view = createCameraScreen(root, {
       onSwitchCamera: vi.fn(),
       onRetryCamera: vi.fn(),
-      onManualShutter: vi.fn(),
-      onCancelRecordPose: vi.fn()
+      onManualShutter: vi.fn()
     });
     view.render(getState());
 

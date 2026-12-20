@@ -230,8 +230,6 @@ describe("bodyRatioRetargeting: EMA smoothing, state resets & pipeline integrati
         mpMessage: "",
         cameraReady: true,
         cameraError: null,
-        isRecordingPose: false,
-        countdownSec: 0,
         holdMs: 0,
         shutterCooldownMs: 0
       }
