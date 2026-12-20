@@ -31,10 +31,10 @@ export const MIST_COPY = Object.freeze({
   cameraSwitchFront: "Передняя камера...",
   cameraSwitchRear: "Задняя камера...",
   cameraSwitchGeneric: "Переключаю камеру...",
-  cameraReady: "Готово · Можно снимать",
+  cameraReady: "Готово — можно снимать",
   photoAnalyze: "Ищу линии позы...",
-  photoReadyDetected: "Готово · Линии найдены",
-  photoReadyFallback: "Готово · Проверь точки"
+  photoReadyDetected: "Готово — линии найдены",
+  photoReadyFallback: "Готово — проверь точки"
 });
 
 /**

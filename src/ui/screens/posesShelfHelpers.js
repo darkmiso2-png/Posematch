@@ -117,7 +117,7 @@ export function buildPosesHeader(onUploadPhoto, onToggleFav) {
   const favFilterBtn = document.createElement("button");
   favFilterBtn.type = "button";
   favFilterBtn.id = "poses-btn-fav";
-  favFilterBtn.className = "circle-btn fav-filter-btn glass opal";
+  favFilterBtn.className = "circle-btn fav-filter-btn opal";
   favFilterBtn.setAttribute("aria-label", "Только избранное");
   favFilterBtn.setAttribute("aria-pressed", "false");
   favFilterBtn.appendChild(createUiIcon("heart", 16, 1.65, "none"));
@@ -128,7 +128,7 @@ export function buildPosesHeader(onUploadPhoto, onToggleFav) {
 
   const subtitle = document.createElement("p");
   subtitle.className = "hub-subtitle";
-  subtitle.textContent = "Твоя коллекция · хранится только у тебя";
+  subtitle.textContent = "Твоя коллекция — хранится только у тебя";
 
   headerBlock.append(head, subtitle);
   return { headerBlock, uploadBtn, favFilterBtn };
@@ -226,10 +226,68 @@ export function buildEmptyFilterState(favOnly, onResetFilters) {
 
   const resetBtn = document.createElement("button");
   resetBtn.type = "button";
-  resetBtn.className = "empty-reset-btn clear-glass";
+  resetBtn.className = "empty-reset-btn";
   resetBtn.textContent = "Сбросить фильтры";
   resetBtn.addEventListener("click", onResetFilters);
 
   box.append(mascot.el, text, resetBtn);
   return { el: box, destroy: () => mascot.destroy() };
+}
+
+/**
+ * Идемпотентно синхронизирует динамический mask-image фейд ленты фильтров «Поз».
+ * Автоматически перепривязывает `scroll` и `ResizeObserver` при повторном входе (`sync()`).
+ * @param {HTMLElement} filterRow
+ * @returns {{ attach: () => void, sync: () => void, destroy: () => void }}
+ */
+export function bindPosesFilterFade(filterRow) {
+  let attached = false;
+  /** @type {ResizeObserver | null} */
+  let ro = null;
+
+  function applyClasses() {
+    const sw = filterRow.scrollWidth || 0;
+    const cw = filterRow.clientWidth || 0;
+    if (cw <= 0 && sw <= 0) {
+      filterRow.classList.remove("is-fade-none", "is-fade-left", "is-fade-both");
+      return;
+    }
+    const maxScroll = sw - cw;
+    const sl = filterRow.scrollLeft || 0;
+    const hasOverflow = maxScroll > 2;
+    const atLeft = sl <= 2;
+    const atRight = sl >= maxScroll - 2;
+    filterRow.classList.toggle("is-fade-none", !hasOverflow);
+    filterRow.classList.toggle("is-fade-left", hasOverflow && !atLeft && atRight);
+    filterRow.classList.toggle("is-fade-both", hasOverflow && !atLeft && !atRight);
+  }
+
+  function attach() {
+    if (attached) return;
+    attached = true;
+    filterRow.addEventListener("scroll", applyClasses, { passive: true });
+    if (typeof ResizeObserver === "function") {
+      ro = new ResizeObserver(applyClasses);
+      ro.observe(filterRow);
+    }
+  }
+
+  function sync() {
+    if (!attached) attach();
+    applyClasses();
+  }
+
+  function destroy() {
+    if (attached) {
+      filterRow.removeEventListener("scroll", applyClasses);
+      attached = false;
+    }
+    if (ro) {
+      ro.disconnect();
+      ro = null;
+    }
+  }
+
+  attach();
+  return { attach, sync, destroy };
 }

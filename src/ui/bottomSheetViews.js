@@ -1,4 +1,5 @@
 import { validateImportJsonFile, validateImportJsonText } from "../core/shareTargetLogic.js";
+import { AudioFX } from "../services/audioFx.js";
 import { playErrorThud } from "../services/audioFxV13.js";
 import { Haptics } from "../services/hapticsService.js";
 import { createImportAlertCard } from "./importAlertCard.js";
@@ -15,8 +16,8 @@ import { createUiIcon } from "./uiIcons.js";
  */
 
 const UI_LANG_OPTIONS = /** @type {const} */ ([
-  { code: "RU", native: "Русский", sub: "Russian · RU", disabled: false, badge: "" },
-  { code: "EN", native: "English", sub: "Английский · EN", disabled: true, badge: "Скоро" }
+  { code: "RU", native: "Русский", sub: "Russian", disabled: false, badge: "" },
+  { code: "EN", native: "English", sub: "Английский", disabled: true, badge: "Скоро" }
 ]);
 
 const PRIVACY_POINTS = [
@@ -298,7 +299,11 @@ export function renderImportPosesSheet(panel, ctx) {
     clearErrors();
     submitBtn.disabled = !textarea.value.trim();
   });
-  pickBtn.addEventListener("click", () => fileInput.click());
+  pickBtn.addEventListener("click", () => {
+    AudioFX.playTick();
+    Haptics.tick();
+    fileInput.click();
+  });
   fileInput.addEventListener("change", () => {
     const file = fileInput.files?.[0];
     fileInput.value = "";

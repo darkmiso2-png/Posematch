@@ -9,6 +9,7 @@ import {
 import { generateQrMatrix } from "../core/qrMatrixGenerator.js";
 import { isSkeletonTrackingMode } from "../core/trackingModeLogic.js";
 import { AudioFX } from "../services/audioFx.js";
+import { playErrorThud } from "../services/audioFxV13.js";
 import { copyTextSafe } from "../services/clipboardService.js";
 import { Haptics } from "../services/hapticsService.js";
 import { createUiIcon } from "./uiIcons.js";
@@ -107,6 +108,8 @@ export function registerPoseQrSheetView(bottomSheet, deps) {
       return;
     }
     if (!isSkeletonTrackingMode(pose)) {
+      playErrorThud(true);
+      Haptics.tick();
       ctx.close(false);
       deps.onToast?.("QR-код доступен только для поз в режиме «Скелет».", { tone: "error" });
       return;
@@ -128,6 +131,8 @@ export function registerPoseQrSheetView(bottomSheet, deps) {
       });
       qrSvg = createQrSvgElement(shareUrl);
     } catch {
+      playErrorThud(true);
+      Haptics.tick();
       ctx.close(false);
       deps.onToast?.("Не удалось создать QR-код позы", { tone: "error" });
       return;
@@ -137,7 +142,7 @@ export function registerPoseQrSheetView(bottomSheet, deps) {
     const framingLabel = pose.framingLabel || FRAMING_LABELS[framing];
     const head = buildPoseSheetHead(
       pose.name,
-      `${framingLabel} · QR-поза`,
+      `${framingLabel}, QR-поза`,
       () => ctx.close(true),
       "Закрыть QR-код позы"
     );
@@ -156,6 +161,11 @@ export function registerPoseQrSheetView(bottomSheet, deps) {
     note.className = "pose-qr-note";
     note.textContent = "Только скелет — без фото. Наведи камеру или отправь ссылку.";
 
+    const errEl = document.createElement("p");
+    errEl.className = "pose-sheet-error";
+    errEl.setAttribute("role", "alert");
+    errEl.hidden = true;
+
     const copyBtn = document.createElement("button");
     copyBtn.type = "button";
     copyBtn.className = "btn-pearl pose-qr-copy-btn";
@@ -164,6 +174,8 @@ export function registerPoseQrSheetView(bottomSheet, deps) {
       Object.assign(document.createElement("span"), { textContent: "Скопировать ссылку" })
     );
     copyBtn.addEventListener("click", () => {
+      errEl.hidden = true;
+      errEl.textContent = "";
       void copyTextSafe(shareUrl).then((ok) => {
         if (ok) {
           AudioFX.opticalDroplet(true);
@@ -171,12 +183,15 @@ export function registerPoseQrSheetView(bottomSheet, deps) {
           ctx.close(false);
           deps.onToast?.("Ссылка скопирована", { star: true });
         } else {
-          deps.onToast?.("Не удалось скопировать ссылку", { tone: "error" });
+          errEl.textContent = "Не удалось скопировать ссылку";
+          errEl.hidden = false;
+          playErrorThud(true);
+          Haptics.tick();
         }
       });
     });
 
-    body.append(card, note, copyBtn);
+    body.append(card, note, errEl, copyBtn);
     panel.append(head, divider, body);
   });
 }

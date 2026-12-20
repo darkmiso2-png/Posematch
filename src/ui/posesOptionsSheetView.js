@@ -2,6 +2,7 @@ import { CUSTOM_POSE_TITLE_MAX_LENGTH, FRAMING_LABELS } from "../core/constants.
 import { findPoseById, resolvePoseFraming } from "../core/poseCatalogLogic.js";
 import { isSkeletonTrackingMode } from "../core/trackingModeLogic.js";
 import { AudioFX } from "../services/audioFx.js";
+import { playErrorThud } from "../services/audioFxV13.js";
 import { Haptics } from "../services/hapticsService.js";
 import { createPoseRefMedia, resolvePosePhotoSrc } from "./poseRefMedia.js";
 import { buildPoseSheetHead } from "./poseQrSheetView.js";
@@ -26,7 +27,7 @@ export function renderPoseOptionsSheet(panel, poseId, ctx, deps) {
   const framing = resolvePoseFraming(pose);
   const head = buildPoseSheetHead(
     pose.name,
-    `${pose.framingLabel || FRAMING_LABELS[framing]} · ${isCustom ? "Своя" : "Встроенная"}`,
+    `${pose.framingLabel || FRAMING_LABELS[framing]}, ${isCustom ? "Своя" : "Встроенная"}`,
     () => ctx.close(true),
     "Закрыть опции"
   );
@@ -56,6 +57,10 @@ export function renderPoseOptionsSheet(panel, poseId, ctx, deps) {
   function showMenu() {
     const list = document.createElement("div");
     list.className = "pose-opt-list";
+    const menuErrEl = document.createElement("p");
+    menuErrEl.className = "pose-sheet-error";
+    menuErrEl.setAttribute("role", "alert");
+    menuErrEl.hidden = true;
 
     /**
      * @param {import("./uiIcons.js").UiIconName} icon
@@ -120,8 +125,16 @@ export function renderPoseOptionsSheet(panel, poseId, ctx, deps) {
     );
     if (isCustom) {
       addRow("trash", "Удалить", "", "is-danger", () => {
+        menuErrEl.hidden = true;
+        menuErrEl.textContent = "";
         const res = deps.deleteCustomPose(pose.id);
-        if (!res.ok) return;
+        if (!res.ok) {
+          menuErrEl.textContent = res.error || "Не удалось удалить позу.";
+          menuErrEl.hidden = false;
+          playErrorThud(true);
+          Haptics.tick();
+          return;
+        }
         ctx.close(false);
         AudioFX.softDismiss();
         Haptics.tick();
@@ -129,7 +142,7 @@ export function renderPoseOptionsSheet(panel, poseId, ctx, deps) {
       });
     }
 
-    bodyHost.replaceChildren(list);
+    bodyHost.replaceChildren(list, menuErrEl);
   }
 
   function showRenameForm() {
@@ -180,8 +193,10 @@ export function renderPoseOptionsSheet(panel, poseId, ctx, deps) {
       const setFormErr = (msg) => {
         errEl.textContent = msg;
         errEl.hidden = false;
+        playErrorThud(true);
+        Haptics.tick();
       };
-      if (!raw) return setFormErr("Введите название позы.");
+      if (!raw) return setFormErr("Введи название позы.");
       if (raw.length > CUSTOM_POSE_TITLE_MAX_LENGTH) {
         return setFormErr(`Название не длиннее ${CUSTOM_POSE_TITLE_MAX_LENGTH} символов.`);
       }

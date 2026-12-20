@@ -68,6 +68,12 @@ export function bindPreCropInteractions(deps) {
 
   const onWinUp = () => st.corner && (releasePointer(), render());
   const onWinResize = () => st.open && st.loaded && syncPreCropFrames(dom, getDims().aspect);
+  /** @param {KeyboardEvent} ev */
+  const onWinKeyDown = (ev) => {
+    if (ev.key !== "Escape" || !st.open || st.busy) return;
+    ev.preventDefault?.();
+    close(true);
+  };
 
   /** @param {boolean} bound */
   function setWinListeners(bound) {
@@ -76,6 +82,7 @@ export function bindPreCropInteractions(deps) {
       window[op]?.("pointerup", onWinUp);
       window[op]?.("pointercancel", onWinUp);
       window[op]?.("resize", onWinResize);
+      window[op]?.("keydown", onWinKeyDown);
       st.winBound = bound;
     }
     if (bound && typeof ResizeObserver === "function" && !st.ro) {
@@ -168,8 +175,12 @@ export function bindPreCropInteractions(deps) {
     if (st.busy || dom.resetBtn.disabled) return;
     clearAlerts();
     if (st.mode === "splitter") {
+      const cells = getCollageCells(st.grid, st.seamX, st.seamY);
+      const active = cells.filter((c) => !st.excluded.has(c.num)).length;
       st.excluded.clear();
-      Object.assign(st, { grid: st.defGrid, seamX: st.defSX, seamY: st.defSY });
+      if (active > 0) {
+        Object.assign(st, { grid: st.defGrid, seamX: st.defSX, seamY: st.defSY });
+      }
     } else {
       Object.assign(st, { ratioId: "free", cropRect: createFullCropRect(), cropTouched: false });
     }
@@ -192,7 +203,7 @@ export function bindPreCropInteractions(deps) {
             .filter((c) => !st.excluded.has(c.num))
             .map(({ x, y, w, h }) => ({ x, y, w, h }));
     if (!rects.length) return (errFx(), render());
-    AudioFX.opticalDroplet(true);
+    AudioFX.playTick(1.06);
     Haptics.tap();
     void callbacks.onConfirm({
       loaded: st.loaded,

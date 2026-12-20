@@ -96,7 +96,7 @@ export function sanitizeSafeId(raw, maxLen = MAX_POSE_ID_LENGTH) {
 export function validateCalibrationName(rawName) {
   const normalized = sanitizeUserText(rawName, CALIBRATION_NAME_MAX_LENGTH);
   if (!normalized) {
-    return { ok: false, name: "", error: "Введите название позы (нельзя сохранить пустое имя)." };
+    return { ok: false, name: "", error: "Введи название позы — пустое имя сохранить нельзя." };
   }
   return { ok: true, name: normalized };
 }

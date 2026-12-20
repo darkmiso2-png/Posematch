@@ -61,7 +61,7 @@ function writeStorageItem(key, serialized, quotaMsg, failMsg) {
     return {
       ok: false,
       quotaExceeded: false,
-      error: "Хранилище localStorage недоступно в текущей среде."
+      error: "Хранилище браузера недоступно."
     };
   }
   try {
@@ -124,8 +124,8 @@ export function saveCalibrationsList(list) {
   return writeStorageItem(
     CALIBRATIONS_KEY,
     JSON.stringify(list),
-    "Память localStorage переполнена. Удалите старые калибровки, чтобы сохранить изменения.",
-    "Не удалось сохранить изменения в localStorage."
+    "Память браузера переполнена — удали старые позы, чтобы сохранить изменения.",
+    "Не удалось сохранить изменения в памяти устройства."
   );
 }
 
@@ -164,8 +164,8 @@ export function saveSettings(settings) {
   return writeStorageItem(
     SETTINGS_KEY,
     JSON.stringify(settings),
-    "Память localStorage переполнена. Не удалось сохранить настройки.",
-    "Не удалось сохранить настройки в localStorage."
+    "Память браузера переполнена — не удалось сохранить настройки.",
+    "Не удалось сохранить настройки в памяти устройства."
   );
 }
 
@@ -195,7 +195,7 @@ export function saveLastActiveReferenceId(id) {
     return {
       ok: false,
       quotaExceeded: false,
-      error: "Хранилище localStorage недоступно в текущей среде."
+      error: "Хранилище браузера недоступно."
     };
   }
   if (!id) {
@@ -207,15 +207,15 @@ export function saveLastActiveReferenceId(id) {
       return {
         ok: false,
         quotaExceeded: isQuotaError(err),
-        error: "Не удалось сбросить активный эталон в localStorage."
+        error: "Не удалось сбросить активную позу."
       };
     }
   }
   return writeStorageItem(
     ACTIVE_REF_KEY,
     id,
-    "Память localStorage переполнена. Не удалось сохранить активный эталон.",
-    "Не удалось сохранить активный эталон в localStorage."
+    "Память браузера переполнена — не удалось сохранить активную позу.",
+    "Не удалось сохранить активную позу в памяти устройства."
   );
 }
 
@@ -255,7 +255,7 @@ export function savePresetFavoriteOverrides(overrides) {
   return writeStorageItem(
     PRESET_FAVORITES_KEY,
     JSON.stringify(overrides),
-    "Память localStorage переполнена. Не удалось сохранить избранные позы.",
-    "Не удалось сохранить избранные позы в localStorage."
+    "Память браузера переполнена — не удалось сохранить избранные позы.",
+    "Не удалось сохранить избранные позы в памяти устройства."
   );
 }

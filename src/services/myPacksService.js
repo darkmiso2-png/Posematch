@@ -95,7 +95,7 @@ export function saveMyPacks(packs) {
     return {
       ok: false,
       quotaExceeded: false,
-      error: "Хранилище localStorage недоступно в текущей среде."
+      error: "Хранилище браузера недоступно."
     };
   }
   try {
@@ -113,8 +113,8 @@ export function saveMyPacks(packs) {
       ok: false,
       quotaExceeded,
       error: quotaExceeded
-        ? "Память localStorage переполнена. Удалите старые подборки или позы."
-        : "Не удалось сохранить подборки в localStorage."
+        ? "Память браузера переполнена — удали старые подборки или позы."
+        : "Не удалось сохранить подборки в памяти устройства."
     };
   }
 }

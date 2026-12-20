@@ -3,6 +3,7 @@ import {
   getSeriesOrderNumber,
   resolvePoseFraming
 } from "../../core/poseCatalogLogic.js";
+import { isSkeletonTrackingMode } from "../../core/trackingModeLogic.js";
 import { createPoseRefMedia, resolvePosePhotoSrc } from "../poseRefMedia.js";
 import { createUiIcon } from "../uiIcons.js";
 import {
@@ -42,7 +43,7 @@ const stageAria = (pose, seriesMode, orderNum, isPicked, isActivePose) =>
 function formatPoseSub(pose, hubFilter) {
   const framingLabel = pose.framingLabel || getFramingLabel(resolvePoseFraming(pose));
   if (hubFilter === "mine") return framingLabel;
-  return pose.isCustom ? `${framingLabel} · Своя` : framingLabel;
+  return pose.isCustom ? `${framingLabel}, Своя` : framingLabel;
 }
 
 /**
@@ -207,7 +208,8 @@ export function buildPoseCard(pose, handlers) {
   metaBtn.append(titleEl, subEl);
   meta.appendChild(metaBtn);
 
-  if (!seriesMode && pose.isCustom) {
+  const showMore = !seriesMode && (Boolean(pose.isCustom) || isSkeletonTrackingMode(pose));
+  if (showMore) {
     meta.appendChild(buildMoreOptionsBtn(card));
   }
 
@@ -271,7 +273,7 @@ export function updatePoseCard(card, pose, handlers, burstTimers) {
 
   const meta = card.querySelector(".pose-meta");
   const existingMore = meta?.querySelector(".pose-more-btn");
-  const showMore = !seriesMode && Boolean(pose.isCustom);
+  const showMore = !seriesMode && (Boolean(pose.isCustom) || isSkeletonTrackingMode(pose));
   if (meta) {
     if (showMore && !existingMore) {
       meta.appendChild(buildMoreOptionsBtn(card));

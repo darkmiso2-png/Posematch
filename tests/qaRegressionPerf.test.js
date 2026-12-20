@@ -119,7 +119,7 @@ describe("QA Batch P01: CSS perf, tap/select UX, Mist Loader & Camera rAF/canvas
     toast.show("Should stay hidden");
     expect(toast.isVisible()).toBe(false);
     expect(loader.el.classList.contains("is-active")).toBe(true);
-    expect(loader.complete(token, { readyText: "Готово · Можно снимать" })).toBe(true);
+    expect(loader.complete(token, { readyText: "Готово — можно снимать" })).toBe(true);
     expect(toast.isVisible()).toBe(false);
 
     loader.destroy();

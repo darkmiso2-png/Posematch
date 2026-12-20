@@ -93,7 +93,7 @@ export function createUserPackFromIdea(pack, now = Date.now()) {
 export function createCustomUserPack(title, poses, now = Date.now()) {
   const safeNow = sanitizeTimestampMs(now, Date.now());
   const cleanTitle = sanitizeUserText(title, MAX_POSE_LABEL_LENGTH);
-  const safeTitle = cleanTitle || `Подборка · ${pluralPoses(poses.length)}`;
+  const safeTitle = cleanTitle || `Подборка (${pluralPoses(poses.length)})`;
   const first = poses[0];
   const coverUrl = sanitizePhotoUrl(first?.photoUrl) || sanitizePhotoUrl(first?.imageDataUrl);
   const photoPosition = sanitizeCssPhotoPosition(first?.photoPosition);
@@ -281,7 +281,7 @@ export function parseMyPacksJson(rawJson, ideaPacks = IDEA_PACKS, knownPoses = P
     seenIds.add(id);
     const cleanTitle =
       sanitizeUserText(candidate.title, MAX_POSE_LABEL_LENGTH) ||
-      `Подборка · ${pluralPoses(cleanPoses.length)}`;
+      `Подборка (${pluralPoses(cleanPoses.length)})`;
     const cleanAuthor = sanitizeUserText(candidate.author, MAX_POSE_LABEL_LENGTH);
     const cleanFramingSummary =
       sanitizeUserText(candidate.framingSummary, MAX_POSE_LABEL_LENGTH) ||

@@ -38,7 +38,7 @@ export function createMyPacksActions(state, notify) {
    */
   function addCustomUserPack(title, poses) {
     if (!Array.isArray(poses) || poses.length === 0) {
-      return { ok: false, error: "Выберите хотя бы одну позу для подборки." };
+      return { ok: false, error: "Выбери хотя бы одну позу для подборки." };
     }
     const pack = createCustomUserPack(title, poses);
     const nextPacks = [pack, ...state.myPacks];

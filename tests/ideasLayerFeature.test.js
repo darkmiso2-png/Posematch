@@ -236,7 +236,7 @@ describe("0.18a: ideaPacksData, myPacks (pozy_my_packs_v1), findPoseById & 5-slo
     expect(customRes.ok).toBe(true);
     expect(getState().myPacks).toHaveLength(2);
     if (customRes.ok) {
-      expect(customRes.pack.title).toBe("Подборка · 1 поза");
+      expect(customRes.pack.title).toBe("Подборка (1 поза)");
       const rem = removeUserPack(customRes.pack.id);
       expect(rem.ok).toBe(true);
     }

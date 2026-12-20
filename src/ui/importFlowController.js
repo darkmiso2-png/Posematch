@@ -8,6 +8,7 @@ import { resolveUploadedPoseName } from "../core/poseNamingLogic.js";
 import { detectCollageGrid, isFullCropRect } from "../core/preCropLogic.js";
 import { parseShareTargetUrl, stripShareTargetParamsFromUrl } from "../core/shareTargetLogic.js";
 import { AudioFX } from "../services/audioFx.js";
+import { playErrorThud } from "../services/audioFxV13.js";
 import { loadImageFile } from "../services/cameraService.js";
 import { Haptics } from "../services/hapticsService.js";
 import { cropImageToLoadedResult, sampleImageCollageProbe } from "../services/imageFileService.js";
@@ -96,8 +97,9 @@ export function createImportFlowController(deps) {
    * @param {number} seq
    * @param {readonly (() => Promise<import("../services/imageFileService.js").LoadedImageResult>)[]} loaders
    * @param {number | undefined} pcSeq
+   * @param {boolean} [playAppearSound]
    */
-  async function runBatch(seq, loaders, pcSeq) {
+  async function runBatch(seq, loaders, pcSeq, playAppearSound = false) {
     /** @type {import("../core/types.js").PoseReference[]} */
     const built = [];
     const baseTs = Date.now();
@@ -108,7 +110,7 @@ export function createImportFlowController(deps) {
         lastToken = deps.mistLoader?.start({
           mode: "photo",
           text: `Ищу позу ${i + 1} из ${loaders.length}...`,
-          playAppearSound: i === 0
+          playAppearSound: i === 0 && playAppearSound
         });
         const item = await loaders[i]();
         if (!isStepAlive(seq, lastToken, pcSeq)) return;
@@ -130,8 +132,12 @@ export function createImportFlowController(deps) {
           if (saved.quotaExceeded) preCrop?.showQuotaError();
           else preCrop?.showInlineError(saved.error || "Не удалось сохранить позы");
         } else if (saved.quotaExceeded) {
+          playErrorThud(false);
+          Haptics.tick();
           deps.openSheet("uploadPhoto", { initialAlert: "quota" });
         } else {
+          playErrorThud(false);
+          Haptics.tick();
           deps.onToast?.(saved.error || "Не удалось сохранить позы", { tone: "error" });
         }
         return;
@@ -143,7 +149,11 @@ export function createImportFlowController(deps) {
     } catch {
       deps.mistLoader?.hideImmediate(lastToken);
       if (pcSeq !== undefined) preCrop?.showInlineError("Не удалось обработать один из кадров");
-      else deps.onToast?.("Не удалось обработать выбранные фото", { tone: "error" });
+      else {
+        playErrorThud(false);
+        Haptics.tick();
+        deps.onToast?.("Не удалось обработать выбранные фото", { tone: "error" });
+      }
     }
   }
 
@@ -159,10 +169,15 @@ export function createImportFlowController(deps) {
         rects.map(
           (r) => async () => (isFullCropRect(r) ? loaded : cropImageToLoadedResult(loaded.img, r))
         ),
-        sessionSeq
+        sessionSeq,
+        false
       );
     }
-    const token = deps.mistLoader?.start({ mode: "photo", text: MIST_COPY.photoAnalyze });
+    const token = deps.mistLoader?.start({
+      mode: "photo",
+      text: MIST_COPY.photoAnalyze,
+      playAppearSound: false
+    });
     try {
       const prepared = isFullCropRect(rects[0])
         ? loaded
@@ -199,7 +214,7 @@ export function createImportFlowController(deps) {
 
   /**
    * @param {File | Blob | import("../services/imageFileService.js").LoadedImageResult} fileOrLoaded
-   * @param {{ initialMode?: "crop" | "splitter" }} [options]
+   * @param {{ initialMode?: "crop" | "splitter", playAppearSound?: boolean }} [options]
    */
   async function openPreCrop(fileOrLoaded, options = {}) {
     if (!preCrop) return;
@@ -209,7 +224,11 @@ export function createImportFlowController(deps) {
     if (isLoadedResult(fileOrLoaded)) {
       loaded = fileOrLoaded;
     } else {
-      const token = deps.mistLoader?.start({ mode: "photo", text: "Открываю фото..." });
+      const token = deps.mistLoader?.start({
+        mode: "photo",
+        text: "Открываю фото...",
+        playAppearSound: options.playAppearSound ?? false
+      });
       try {
         loaded = await loadImageFile(fileOrLoaded);
         if (!isStepAlive(seq, token)) return;
@@ -217,6 +236,8 @@ export function createImportFlowController(deps) {
       } catch (err) {
         deps.mistLoader?.hideImmediate(token);
         const e = /** @type {{ code?: string, title?: string, desc?: string } | null} */ (err);
+        playErrorThud(false);
+        Haptics.tick();
         deps.openSheet("uploadPhoto", {
           initialAlert: {
             tone: e?.code === "empty" ? "warn" : "danger",
@@ -235,11 +256,12 @@ export function createImportFlowController(deps) {
   /** @param {readonly (File | Blob)[]} files */
   async function handleShareTargetConfirm(files) {
     if (!Array.isArray(files) || !files.length) return;
-    if (files.length === 1) return openPreCrop(files[0]);
+    if (files.length === 1) return openPreCrop(files[0], { playAppearSound: false });
     await runBatch(
       ++flowSeq,
       files.map((f) => () => loadImageFile(f)),
-      undefined
+      undefined,
+      false
     );
   }
 
@@ -248,6 +270,8 @@ export function createImportFlowController(deps) {
     const res = deps.importPosesCollection(rawJson);
     if (!res.ok) {
       if (res.quotaExceeded && !deps.isSheetOpen?.()) {
+        playErrorThud(true);
+        Haptics.tick();
         deps.onToast?.("Мало места для новых поз — удали пару старых в «Моих»", { tone: "error" });
       }
       return res;

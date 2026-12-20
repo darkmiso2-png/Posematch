@@ -159,7 +159,7 @@ export function createToastController(container, options = {}) {
       return show(text, { star: false, durationMs: 2200 });
     }
     const prefix = pickNonRepeating(AUTO_CAPTURE_TOAST_PREFIXES, recentAuto, 3);
-    const suffix = typeof info.score === "number" && info.score > 0 ? ` · ${info.score}%` : "";
+    const suffix = typeof info.score === "number" && info.score > 0 ? `, ${info.score}%` : "";
     return show(`${prefix}${suffix}`, { star: true, durationMs: 2200 });
   }
 

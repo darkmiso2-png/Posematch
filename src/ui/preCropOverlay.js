@@ -100,7 +100,11 @@ export function createPreCropOverlay(container, callbacks) {
       excluded: st.excluded,
       seamX: st.seamX,
       seamY: st.seamY,
-      resetDisabled: active === cells.length && st.grid === st.defGrid && st.seamX === st.defSX,
+      resetDisabled:
+        active === cells.length &&
+        st.grid === st.defGrid &&
+        st.seamX === st.defSX &&
+        st.seamY === st.defSY,
       busy: st.busy,
       errMsg: st.errMsg,
       onToggleCell: (num) => {
@@ -155,8 +159,8 @@ export function createPreCropOverlay(container, callbacks) {
     dom.photoImg.src = input.loaded.dataUrl;
     dom.screen.hidden = false;
     interactions.setWinListeners(true);
-    syncPreCropFrames(dom, getDims().aspect);
     render();
+    syncPreCropFrames(dom, getDims().aspect);
     callbacks.onVisibilityChange?.(true);
   }
 

@@ -126,7 +126,7 @@ describe("Visual QA parity: Poses & UserPack sheet", () => {
     bottomSheet.destroy();
   });
 
-  it("unified custom pose source copy: card subtitle and options sheet header both say 'Полный рост · Своя'", () => {
+  it("unified custom pose source copy: card subtitle and options sheet header both say 'Полный рост, Своя'", () => {
     /** @type {import("../src/core/types.js").PoseReference} */
     const customPose = {
       id: "custom-parity-1",
@@ -154,7 +154,7 @@ describe("Visual QA parity: Poses & UserPack sheet", () => {
       onOpenOptions: vi.fn()
     });
     const subEl = card.querySelector(".pose-sub");
-    expect(subEl?.textContent).toBe("Полный рост · Своя");
+    expect(subEl?.textContent).toBe("Полный рост, Своя");
     expect(subEl?.textContent).not.toContain("Локально");
 
     const panel = document.createElement("div");
@@ -178,7 +178,7 @@ describe("Visual QA parity: Poses & UserPack sheet", () => {
 
     const headInfo = panel.querySelector(".pose-opt-info");
     const headSub = headInfo?.children?.[1]?.textContent ?? "";
-    expect(headSub).toBe("Полный рост · Своя");
+    expect(headSub).toBe("Полный рост, Своя");
     expect(headSub).not.toContain("Локально");
   });
 

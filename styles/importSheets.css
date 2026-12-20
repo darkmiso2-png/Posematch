@@ -101,7 +101,8 @@
 }
 .upload-alert-pill:focus-visible,
 .upload-dropzone:focus-visible,
-.share-thumb-item:focus-visible {
+.share-thumb-select:focus-visible,
+.share-thumb-del:focus-visible {
   outline: 2px solid var(--coat-c1);
   outline-offset: 2px;
 }
@@ -162,6 +163,10 @@
 .share-pill {
   padding: 4px 9px;
   border-radius: var(--r-full);
+  background: rgba(11, 13, 18, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   font-size: 11px;
   font-weight: 600;
   color: #f8fafc;
@@ -173,7 +178,7 @@
   align-items: center;
   gap: 8px;
   overflow-x: auto;
-  padding: 2px 2px 2px 0;
+  padding: 6px 6px 2px 2px;
   scrollbar-width: none;
 }
 .share-thumb-strip::-webkit-scrollbar {
@@ -185,10 +190,20 @@
   height: 50px;
   padding: 0;
   border-radius: 12px;
-  overflow: hidden;
+  overflow: visible;
   border: 1.5px solid rgba(255, 255, 255, 0.14);
   background: #0e1014;
   flex-shrink: 0;
+}
+.share-thumb-select {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 10.5px;
+  overflow: hidden;
+  background: transparent;
+  display: block;
   cursor: pointer;
 }
 .share-thumb-item.is-active {
@@ -199,16 +214,17 @@
 }
 .share-thumb-del {
   position: absolute;
-  top: 3px;
-  right: 3px;
-  width: 18px;
-  height: 18px;
+  top: -6px;
+  right: -6px;
+  z-index: 2;
+  width: 24px;
+  height: 24px;
   padding: 0;
   border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  background: rgba(10, 12, 18, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(10, 12, 18, 0.92);
   color: #ffffff;
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1;
   display: grid;
   place-items: center;

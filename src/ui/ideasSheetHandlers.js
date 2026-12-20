@@ -1,5 +1,6 @@
 import { getAddedIdeaPackIds } from "../core/ideasScreenLogic.js";
 import { AudioFX } from "../services/audioFx.js";
+import { playErrorThud } from "../services/audioFxV13.js";
 import { Haptics } from "../services/hapticsService.js";
 
 const PAID_PACK_GATE_MSG =
@@ -40,7 +41,7 @@ export function createIdeasSheetHandlers(deps) {
     }
     const res = deps.addIdeaPack(pack);
     if (!res.ok) {
-      AudioFX.softDismiss();
+      playErrorThud(true);
       Haptics.tick();
       if (showToastOnSuccess) deps.onToast?.(res.error, { tone: "error" });
       return res;
@@ -56,19 +57,25 @@ export function createIdeasSheetHandlers(deps) {
     return res;
   }
 
-  /** @param {import("../core/ideasTypes.js").IdeaPack} pack */
-  function handleShootIdeaPack(pack) {
-    if (!pack.poses.length) return;
+  /**
+   * @param {import("../core/ideasTypes.js").IdeaPack} pack
+   * @param {boolean} [showToastOnError]
+   * @returns {{ ok: true } | { ok: false, error: string, reason?: "paid" | "storage" }}
+   */
+  function handleShootIdeaPack(pack, showToastOnError = true) {
+    if (!pack.poses.length) return { ok: false, error: "В подборке пока нет поз." };
     if (isPaidLocked(pack)) {
       AudioFX.softDismiss();
       Haptics.tick();
-      deps.onToast?.(PAID_PACK_GATE_MSG);
-      return;
+      if (showToastOnError) deps.onToast?.(PAID_PACK_GATE_MSG);
+      return { ok: false, error: PAID_PACK_GATE_MSG, reason: "paid" };
     }
     const res = deps.addIdeaPack(pack);
     if (!res.ok) {
-      deps.onToast?.(res.error, { tone: "error" });
-      return;
+      playErrorThud(true);
+      Haptics.tick();
+      if (showToastOnError) deps.onToast?.(res.error, { tone: "error" });
+      return { ok: false, error: res.error, reason: "storage" };
     }
     AudioFX.tabClick();
     Haptics.tap();
@@ -78,6 +85,7 @@ export function createIdeasSheetHandlers(deps) {
       0
     );
     deps.navigateTo("camera");
+    return { ok: true };
   }
 
   /**
@@ -96,12 +104,16 @@ export function createIdeasSheetHandlers(deps) {
     deps.navigateTo("camera");
   }
 
-  /** @param {string} packId */
+  /**
+   * @param {string} packId
+   * @returns {{ ok: true, removed: import("../core/ideasTypes.js").UserPack | null } | { ok: false, error: string }}
+   */
   function handleRemoveUserPack(packId) {
     const res = deps.removeUserPack(packId);
     if (!res.ok) {
-      deps.onToast?.(res.error, { tone: "error" });
-      return;
+      playErrorThud(true);
+      Haptics.tick();
+      return { ok: false, error: res.error };
     }
     deps.closeSheet();
     AudioFX.softDismiss();
@@ -109,6 +121,7 @@ export function createIdeasSheetHandlers(deps) {
     if (res.removed) {
       deps.onToast?.(`Подборка «${res.removed.title}» удалена из «Моих подборок»`);
     }
+    return { ok: true, removed: res.removed };
   }
 
   return {

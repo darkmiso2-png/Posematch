@@ -22,6 +22,7 @@ import { reconcilePoseGrid } from "./posesCardFx.js";
 import { renderMyPacksShelf } from "./posesMyPacksShelf.js";
 import { createSeriesDockController } from "./posesSeriesDock.js";
 import {
+  bindPosesFilterFade,
   buildEmptyFilterState,
   buildEmptyMineState,
   buildPosesFilterRow,
@@ -46,7 +47,7 @@ const FILTER_TABS = [
  *   onOpenUploadPhoto: () => void,
  *   onOpenPoseOptions: (poseId: string) => void,
  *   onOpenMyPack?: (packId: string) => void,
- *   onToast?: (text: string, opts?: { star?: boolean, tone?: string }) => void
+ *   onToast?: (text: string, opts?: { star?: boolean, tone?: "default" | "error" }) => void
  * }} actions
  * @returns {{ render: (state: import("../../core/types.js").AppState) => void, cleanup: () => void }}
  */
@@ -93,6 +94,7 @@ export function createPosesScreen(root, actions) {
     Haptics.tick();
     setHubFilter(key);
   });
+  const filterFade = bindPosesFilterFade(filterRow);
 
   const subbar = document.createElement("div");
   subbar.className = "hub-subbar";
@@ -178,6 +180,7 @@ export function createPosesScreen(root, actions) {
         if (span) span.textContent = `Мои (${customCount})`;
       }
     }
+    filterFade.sync();
 
     subbar.hidden = isEmptyMine;
     countEl.textContent = pluralPoses(list.length);
@@ -281,6 +284,7 @@ export function createPosesScreen(root, actions) {
     render,
     cleanup: () => {
       prevSeriesMode = false;
+      filterFade.destroy();
       destroyMascot();
       clearTimerMap(burstTimers);
       clearTimerMap(sweepTimers);

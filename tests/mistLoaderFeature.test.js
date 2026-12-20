@@ -151,7 +151,7 @@ describe("0.10 mistLoader UI: eye choreography, morph, reduced-motion & cleanup"
     expect(mascot.dataset.blinking).toBe("false");
     expect(eyesGroup.style.transform).toContain("1.6875px");
 
-    expect(loader.complete(token, { readyText: "Готово · Можно снимать" })).toBe(true);
+    expect(loader.complete(token, { readyText: "Готово — можно снимать" })).toBe(true);
     expect(readySpy).toHaveBeenCalledTimes(1);
     expect(mascot.dataset.emotion).toBe("happy");
     expect(loader.el.classList.contains("is-ready")).toBe(true);
