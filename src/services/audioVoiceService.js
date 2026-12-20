@@ -14,14 +14,9 @@ import {
   getActiveUtterance,
   resetUtteranceState
 } from "./speechUtteranceRunner.js";
-import {
-  ensureAudioContext,
-  playCountdownTick,
-  playShutterSound,
-  playVoiceFallbackTone
-} from "./webAudioService.js";
+import { ensureAudioContext, playVoiceFallbackTone } from "./webAudioService.js";
 
-export { ensureAudioContext, getActiveUtterance, playCountdownTick, playShutterSound };
+export { getActiveUtterance };
 
 const GESTURE_UNLOCK_EVENTS = ["mousedown", "mouseup", "click", "touchend", "keydown"];
 
