@@ -1,7 +1,8 @@
 const XRAY_HOLD_MS = 180;
 const CLICK_SUPPRESS_FALLBACK_MS = 400;
 const TAP_DEDUP_WINDOW_MS = 150;
-const IGNORED_STAGE_TARGETS = ".gal-stage-tools, #gal-ref-pip, #gal-xray-card";
+const IGNORED_STAGE_TARGETS =
+  ".gal-stage-tools, #gal-ref-pip, .gal-xray-joint-hit, .gal-xray-whisper, #gal-unrecognized-pill, #gal-xray-pill";
 
 /**
  * Подключает Hold-to-X-Ray, тап по сцене и горизонтальный свайп кадров на сцене Галереи.

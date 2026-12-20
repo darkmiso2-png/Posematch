@@ -17,7 +17,7 @@ function mk(tag, className = "", id = "") {
 }
 
 /**
- * Программно монтирует DOM-каркас Экрана 4 в чистый контейнер `#screen-gallery`.
+ * Программно монтирует DOM-каркас Экрана 4 (Вариант C — Clear Glass X-Ray) в `#screen-gallery`.
  * @param {HTMLElement} root
  */
 export function mountGalleryShell(root) {
@@ -40,32 +40,39 @@ export function mountGalleryShell(root) {
   const stageInner = mk("div", "gal-stage-inner");
   const stageMedia = mk("div", "gal-stage-media");
 
-  const xrayPill = mk("div", "gal-xray-pill clear-glass", "gal-xray-pill");
+  const xrayPill = mk("button", "gal-xray-pill clear-glass", "gal-xray-pill");
+  xrayPill.type = "button";
+  xrayPill.tabIndex = -1;
   xrayPill.setAttribute("aria-hidden", "true");
+  xrayPill.setAttribute("aria-expanded", "false");
+  xrayPill.setAttribute("aria-label", "Пояснение точности от Пози");
   const xrayPct = mk("span", "gal-xray-pct tabnum");
   const xrayLbl = mk("span", "gal-xray-lbl");
   xrayLbl.textContent = "Точность";
   xrayPill.append(xrayPct, xrayLbl);
 
-  const unrecognizedPill = mk("div", "gal-unrecognized-pill clear-glass", "gal-unrecognized-pill");
-  unrecognizedPill.setAttribute("role", "status");
+  const unrecognizedPill = mk(
+    "button",
+    "gal-unrecognized-pill clear-glass",
+    "gal-unrecognized-pill"
+  );
+  unrecognizedPill.type = "button";
+  unrecognizedPill.setAttribute("aria-expanded", "false");
+  unrecognizedPill.setAttribute("aria-label", "Поза не распознана — почему так вышло");
   unrecognizedPill.textContent = "Поза не распознана";
   unrecognizedPill.hidden = true;
 
-  const xrayCard = mk("div", "gal-xray-card glass opal", "gal-xray-card");
-  xrayCard.hidden = true;
-  const xrayCardHead = mk("div", "gal-xray-card-head");
-  const xrayCardPozy = mk("span", "pozy-squircle--chip", "gal-xray-pozy");
-  xrayCardPozy.setAttribute("aria-hidden", "true");
-  const xrayCardTitle = mk("span", "gal-xray-card-title", "gal-xray-card-title");
-  xrayCardTitle.textContent = "Что подправить для 100%";
-  const btnXrayCardClose = mk("button", "gal-xray-card-close", "gal-xray-card-close");
-  btnXrayCardClose.type = "button";
-  btnXrayCardClose.setAttribute("aria-label", "Свернуть разбор");
-  btnXrayCardClose.textContent = "×";
-  xrayCardHead.append(xrayCardPozy, xrayCardTitle, btnXrayCardClose);
-  const xrayReasons = mk("div", "gal-xray-reasons", "gal-xray-reasons");
-  xrayCard.append(xrayCardHead, xrayReasons);
+  const xrayWhisper = mk("button", "gal-xray-whisper", "gal-xray-whisper");
+  xrayWhisper.type = "button";
+  xrayWhisper.hidden = true;
+  const xrayWhisperPozy = mk("span", "gal-xray-whisper-pozy", "gal-xray-whisper-pozy");
+  xrayWhisperPozy.setAttribute("aria-hidden", "true");
+  const xrayWhisperText = mk("span", "gal-xray-whisper-text", "gal-xray-whisper-text");
+  const xrayWhisperStep = mk("span", "gal-xray-whisper-step tabnum", "gal-xray-whisper-step");
+  xrayWhisperStep.hidden = true;
+  const xrayWhisperStepCount = mk("span", "gal-xray-whisper-step-count");
+  xrayWhisperStep.append(xrayWhisperStepCount, createUiIcon("next", 12, 2.2));
+  xrayWhisper.append(xrayWhisperPozy, xrayWhisperText, xrayWhisperStep);
 
   const stageTools = mk("div", "gal-stage-tools");
   const btnCompare = mk("button", "gal-stage-chip clear-glass", "gal-btn-compare");
@@ -79,28 +86,46 @@ export function mountGalleryShell(root) {
   btnSkeleton.type = "button";
   btnSkeleton.setAttribute("aria-pressed", "false");
   const skelLbl = mk("span");
-  skelLbl.textContent = "Скелет";
-  btnSkeleton.append(createUiIcon("skeletonNodes", 13, 2), skelLbl);
+  skelLbl.textContent = "Разбор";
+  const btnSkeletonDot = mk("span", "gal-chip-dot", "gal-btn-skeleton-dot");
+  btnSkeletonDot.setAttribute("aria-hidden", "true");
+  btnSkeletonDot.hidden = true;
+  btnSkeleton.append(createUiIcon("skeletonNodes", 13, 2), skelLbl, btnSkeletonDot);
 
   stageTools.append(btnCompare, btnSkeleton);
-  stageInner.append(stageMedia, xrayPill, unrecognizedPill, xrayCard, stageTools);
+  stageInner.append(stageMedia, xrayPill, unrecognizedPill, xrayWhisper, stageTools);
   stage.appendChild(stageInner);
 
   const metaRow = mk("div", "gal-meta-row");
   const metaLeft = mk("div", "gal-meta-left");
   const metaTitle = mk("span", "gal-meta-title", "gal-meta-title");
-  const metaScore = mk("span", "gal-meta-score tabnum", "gal-meta-score");
+  const metaScore = mk("button", "gal-meta-score tabnum", "gal-meta-score");
+  metaScore.type = "button";
+  metaScore.setAttribute("aria-expanded", "false");
   metaLeft.append(metaTitle, metaScore);
 
   const metaSubrow = mk("div", "gal-meta-subrow");
-  const metaBestInline = mk("span", "gal-best-inline", "gal-best-inline");
+  const metaBestInline = mk("button", "gal-best-inline", "gal-best-inline");
+  metaBestInline.type = "button";
+  metaBestInline.setAttribute("aria-expanded", "false");
   metaBestInline.hidden = true;
   const bestInlineLbl = mk("span");
   bestInlineLbl.textContent = "Лучший кадр серии";
   metaBestInline.append(createUiIcon("star", 11, 1.8, "currentColor"), bestInlineLbl);
   const metaDetails = mk("span", "gal-meta-details tabnum", "gal-meta-details");
   metaSubrow.append(metaBestInline, metaDetails);
-  metaRow.append(metaLeft, metaSubrow);
+
+  const mentorTip = mk("button", "gal-mentor-tip", "gal-mentor-tip");
+  mentorTip.type = "button";
+  mentorTip.setAttribute("aria-live", "polite");
+  mentorTip.setAttribute("aria-label", "Скрыть подсказку Пози");
+  mentorTip.hidden = true;
+  const mentorTipPozy = mk("span", "gal-mentor-tip-pozy", "gal-mentor-tip-pozy");
+  mentorTipPozy.setAttribute("aria-hidden", "true");
+  const mentorTipText = mk("span", "gal-mentor-tip-text", "gal-mentor-tip-text");
+  mentorTip.append(mentorTipPozy, mentorTipText);
+
+  metaRow.append(metaLeft, metaSubrow, mentorTip);
 
   const actionsBar = mk("div", "gal-actions-bar");
   const btnRetake = mk("button", "gal-retake-btn clear-glass", "gal-btn-retake");
@@ -145,18 +170,23 @@ export function mountGalleryShell(root) {
     xrayPct,
     xrayLbl,
     unrecognizedPill,
-    xrayCard,
-    xrayCardPozy,
-    xrayCardTitle,
-    btnXrayCardClose,
-    xrayReasons,
+    xrayWhisper,
+    xrayWhisperPozy,
+    xrayWhisperText,
+    xrayWhisperStep,
+    xrayWhisperStepCount,
     stageTools,
     btnCompare,
+    compareLbl,
     btnSkeleton,
+    btnSkeletonDot,
     metaTitle,
     metaScore,
     metaBestInline,
     metaDetails,
+    mentorTip,
+    mentorTipPozy,
+    mentorTipText,
     btnRetake,
     btnDownload,
     btnDelete,

@@ -142,9 +142,9 @@ describe("galleryV2Logic: accuracy tiers, statuses and best-take calculation", (
 
   it("cycles compare mode (off -> pip -> split -> off) and resets on free/deleted/unrecognized", () => {
     expect(nextCompareMode("off", "button")).toBe("pip");
-    expect(nextCompareMode("pip", "pip")).toBe("split");
+    expect(nextCompareMode("pip", "button")).toBe("split");
     expect(nextCompareMode("split", "button")).toBe("off");
-    expect(nextCompareMode("pip", "button")).toBe("off");
+    expect(nextCompareMode("pip", "pip")).toBe("split");
 
     const pose = makePose("pose-stand", "Стоя прямо");
     expect(

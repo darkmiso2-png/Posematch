@@ -4,14 +4,19 @@ import { createPoseRefMedia, resolvePosePhotoSrc } from "../poseRefMedia.js";
 import { buildXraySkeletonHost, refreshXraySkeletonAspect } from "./galleryXrayView.js";
 
 export { renderGalleryFilmstrip } from "./galleryFilmstripView.js";
-export { mountGalleryEmptyState, syncGalleryMetaRow } from "./galleryMetaMentorView.js";
+export {
+  createGalleryMentorController,
+  createGalleryMiniMascot,
+  mountGalleryEmptyState,
+  syncGalleryMetaRow
+} from "./galleryMetaMentorView.js";
 
 const DEFAULT_PHOTO_ASPECT = 0.75;
 const MAX_ASPECT_CACHE_SIZE = 64;
 
 /** @type {Map<string, number>} */
 const shotAspectCache = new Map();
-/** @type {WeakMap<HTMLElement, { shotId: string, src: string, view: import("../../core/galleryV2Logic.js").GalleryShotView, reasons: readonly import("../../core/runtimeTypes.js").ShotBreakdownReason[] | null, focusedReasonIdx: number }>} */
+/** @type {WeakMap<HTMLElement, { shotId: string, src: string, view: import("../../core/galleryV2Logic.js").GalleryShotView, reasons: readonly import("../../core/runtimeTypes.js").ShotBreakdownReason[] | null, focusedReasonIdx: number, onSelectJoint: ((jointIndex: number) => void) | null }>} */
 const stageXraySnapshots = new WeakMap();
 
 /** @param {string} shotId @param {string} src */
@@ -44,16 +49,6 @@ function resolveShotPhotoAspect(shotId, src, img) {
     return natural;
   }
   return shotAspectCache.get(aspectKey(shotId, src)) ?? DEFAULT_PHOTO_ASPECT;
-}
-
-/**
- * Возвращает закэшированный аспект фото кадра (дефолт `0.75`).
- * @param {import("../../core/types.js").CapturedShot | null | undefined} shot
- * @returns {number}
- */
-export function getCachedShotPhotoAspect(shot) {
-  if (!shot) return DEFAULT_PHOTO_ASPECT;
-  return shotAspectCache.get(aspectKey(shot.id, getShotImageSrc(shot))) ?? DEFAULT_PHOTO_ASPECT;
 }
 
 /**
@@ -121,7 +116,7 @@ function buildPoseRefMediaBox(pose, className) {
 /**
  * Рендерит содержимое сцены Галереи (полный кадр + X-Ray + PiP или сплит 50/50).
  * @param {HTMLElement} container
- * @param {{ shot: import("../../core/types.js").CapturedShot, view: import("../../core/galleryV2Logic.js").GalleryShotView, compareMode: import("../../core/galleryV2Logic.js").GalleryCompareMode, xrayActive: boolean, xrayScanSeq: number, showBreakdown?: boolean, focusedReasonIdx?: number, onCycleCompareLayout: () => void }} params
+ * @param {{ shot: import("../../core/types.js").CapturedShot, view: import("../../core/galleryV2Logic.js").GalleryShotView, compareMode: import("../../core/galleryV2Logic.js").GalleryCompareMode, xrayActive: boolean, xrayScanSeq: number, showBreakdown?: boolean, focusedReasonIdx?: number, onSelectJoint?: ((jointIndex: number) => void) | null, onCycleCompareLayout: () => void }} params
  */
 export function renderGalleryStageMedia(container, params) {
   const {
@@ -132,6 +127,7 @@ export function renderGalleryStageMedia(container, params) {
     xrayScanSeq,
     showBreakdown = false,
     focusedReasonIdx = -1,
+    onSelectJoint = null,
     onCycleCompareLayout
   } = params;
   const pose = view.pose;
@@ -141,7 +137,14 @@ export function renderGalleryStageMedia(container, params) {
       ? shot.breakdown?.reasons || null
       : null;
 
-  stageXraySnapshots.set(container, { shotId: shot.id, src, view, reasons, focusedReasonIdx });
+  stageXraySnapshots.set(container, {
+    shotId: shot.id,
+    src,
+    view,
+    reasons,
+    focusedReasonIdx,
+    onSelectJoint
+  });
 
   if (compareMode === "split" && pose) {
     const split = document.createElement("div");
@@ -171,12 +174,23 @@ export function renderGalleryStageMedia(container, params) {
     shotPane.appendChild(layer);
     if (view.canXray) {
       shotPane.appendChild(
-        buildXraySkeletonHost(view, xrayActive, reasons, focusedReasonIdx, photoAspect)
+        buildXraySkeletonHost(
+          view,
+          xrayActive,
+          reasons,
+          focusedReasonIdx,
+          photoAspect,
+          onSelectJoint
+        )
       );
     }
     const shotTag = document.createElement("span");
     shotTag.className = `gal-split-tag gal-split-tag--shot${view.isUnrecognized ? " gal-split-tag--unrecognized" : ""} clear-glass`;
-    shotTag.textContent = view.isUnrecognized ? "Нет позы" : "Твой кадр";
+    shotTag.textContent = view.isUnrecognized
+      ? "Нет позы"
+      : xrayActive && view.showScore
+        ? `${view.score}% Твой кадр`
+        : "Твой кадр";
     shotPane.appendChild(shotTag);
 
     split.append(refPane, divider, shotPane);
@@ -219,7 +233,7 @@ export function renderGalleryStageMedia(container, params) {
     vignette.setAttribute("aria-hidden", "true");
     overlays.push(
       vignette,
-      buildXraySkeletonHost(view, xrayActive, reasons, focusedReasonIdx, photoAspect)
+      buildXraySkeletonHost(view, xrayActive, reasons, focusedReasonIdx, photoAspect, onSelectJoint)
     );
     if (xrayActive) {
       const scanner = document.createElement("div");
@@ -235,16 +249,20 @@ export function renderGalleryStageMedia(container, params) {
     pip.id = "gal-ref-pip";
     pip.type = "button";
     pip.className = "gal-ref-pip";
-    pip.setAttribute("aria-label", "Развернуть сравнение с эталоном");
+    pip.setAttribute("aria-label", "Развернуть сравнение 50/50 с эталоном");
     pip.addEventListener("pointerdown", (e) => e.stopPropagation());
     pip.addEventListener("click", (e) => {
       e.stopPropagation();
       onCycleCompareLayout();
     });
+    const pipExpand = document.createElement("span");
+    pipExpand.className = "gal-ref-pip-expand";
+    pipExpand.setAttribute("aria-hidden", "true");
+    pipExpand.textContent = "⤢ 50/50";
     const pipLabel = document.createElement("span");
     pipLabel.className = "gal-ref-pip-label";
     pipLabel.textContent = "Эталон";
-    pip.append(buildPoseRefMediaBox(pose, "gal-ref-pip-media"), pipLabel);
+    pip.append(buildPoseRefMediaBox(pose, "gal-ref-pip-media"), pipExpand, pipLabel);
     overlays.push(pip);
   }
 
