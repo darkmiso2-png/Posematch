@@ -19,10 +19,17 @@ const FALLBACK_VIEWPORT_H = 844;
  *   viewportBox: HTMLElement,
  *   video: HTMLVideoElement,
  *   bottomEl?: HTMLElement | null,
- *   dockEl?: HTMLElement | null
+ *   dockEl?: HTMLElement | null,
+ *   onPitchPermissionChange?: () => void
  * }} deps
  */
-export function createCameraGuidesOverlay({ viewportBox, video, bottomEl = null, dockEl = null }) {
+export function createCameraGuidesOverlay({
+  viewportBox,
+  video,
+  bottomEl = null,
+  dockEl = null,
+  onPitchPermissionChange
+}) {
   const gridEl = document.createElement("div");
   gridEl.className = "cam-grid";
   gridEl.setAttribute("aria-hidden", "true");
@@ -88,7 +95,10 @@ export function createCameraGuidesOverlay({ viewportBox, video, bottomEl = null,
     viewportBox,
     bottomEl,
     dockEl,
-    onPermissionGranted: () => startOrientationIfNeeded()
+    onPermissionGranted: () => {
+      startOrientationIfNeeded();
+      onPitchPermissionChange?.();
+    }
   });
 
   const orientation = createOrientationService({

@@ -28,6 +28,7 @@ function resolveAppShell(root) {
  *   bottomEl: HTMLElement,
  *   dockEl: HTMLElement,
  *   isDockOpen?: () => boolean,
+ *   isSuppressedByPitchPermission?: () => boolean,
  *   onStepPose?: (nextIndex: number, dir: 1 | -1) => void,
  *   onToggleAnchor?: () => void,
  *   onOpenGallery?: () => void,
@@ -41,6 +42,7 @@ export function createCameraSeriesBar(options) {
     bottomEl,
     dockEl,
     isDockOpen,
+    isSuppressedByPitchPermission,
     onStepPose,
     onToggleAnchor,
     onOpenGallery,
@@ -131,7 +133,8 @@ export function createCameraSeriesBar(options) {
       state.poseQueue.length >= 2
     );
     const hasBurst = Boolean(burstStatus && !state.runtime.cameraError);
-    const show = hasBurst || hasQueue;
+    const suppressedByPitch = Boolean(isSuppressedByPitchPermission?.());
+    const show = hasBurst || (hasQueue && !suppressedByPitch);
 
     wrap.hidden = !show;
     syncSeriesBarClasses(show);

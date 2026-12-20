@@ -20,6 +20,7 @@ import {
   parseRefCliArgs
 } from "./visual-qa-ref.mjs";
 import { buildScreenStorageSeed, runScreenScenario } from "./visual-qa-scenarios.mjs";
+import { installCameraQaMocks } from "./visual-qa-wave-b.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, "..");
@@ -46,12 +47,13 @@ const MIME_TYPES = {
 };
 
 const MEDIAPIPE_STUB_ESM = `
+const qaMock = () => globalThis.__pozyQaMpMock || null;
 export const FilesetResolver = { async forVisionTasks() { return {}; } };
 export const PoseLandmarker = {
   async createFromOptions() {
     return {
-      detect() { return { landmarks: [], worldLandmarks: [] }; },
-      detectForVideo() { return { landmarks: [], worldLandmarks: [] }; },
+      detect() { const m = qaMock(); return { landmarks: m?.landmarks || [], worldLandmarks: m?.worldLandmarks || [] }; },
+      detectForVideo() { const m = qaMock(); return { landmarks: m?.landmarks || [], worldLandmarks: m?.worldLandmarks || [] }; },
       async setOptions() {},
       close() {}
     };
@@ -60,8 +62,22 @@ export const PoseLandmarker = {
 export const FaceLandmarker = {
   async createFromOptions() {
     return {
-      detect() { return { faceLandmarks: [] }; },
-      detectForVideo() { return { faceLandmarks: [] }; },
+      detect() {
+        const m = qaMock();
+        return {
+          faceLandmarks: m?.imageFaceLandmarks || m?.faceLandmarks || [],
+          faceBlendshapes: m?.faceBlendshapes || [],
+          facialTransformationMatrixes: m?.facialTransformationMatrixes || []
+        };
+      },
+      detectForVideo() {
+        const m = qaMock();
+        return {
+          faceLandmarks: m?.faceLandmarks || [],
+          faceBlendshapes: m?.faceBlendshapes || [],
+          facialTransformationMatrixes: m?.facialTransformationMatrixes || []
+        };
+      },
       async setOptions() {},
       close() {}
     };
@@ -239,6 +255,7 @@ async function main() {
       });
       try {
         await installDynamicsMonitor(context);
+        if (screen === "camera") await installCameraQaMocks(context);
         const seed = buildScreenStorageSeed(screen);
         if (Object.keys(seed).length > 0) {
           await context.addInitScript((entries) => {

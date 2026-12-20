@@ -11,11 +11,14 @@ export { renderGalleryFilmstrip } from "./galleryFilmstripView.js";
  * @param {string} title
  */
 function buildShotPhotoLayer(shot, title) {
+  const src = getShotImageSrc(shot);
   const layer = document.createElement("div");
   layer.className = "gal-photo-layer";
+  layer.dataset.shotId = shot.id;
+  layer.dataset.shotSrc = src;
   const img = document.createElement("img");
   img.className = "gal-photo-img";
-  img.src = getShotImageSrc(shot);
+  img.src = src;
   img.alt = title;
   img.draggable = false;
   layer.appendChild(img);
@@ -103,9 +106,17 @@ export function renderGalleryStageMedia(container, params) {
     return;
   }
 
-  const frag = document.createDocumentFragment();
-  frag.appendChild(buildShotPhotoLayer(shot, view.title));
+  const src = getShotImageSrc(shot);
+  const firstChild = /** @type {HTMLElement | null} */ (container.children?.[0] || null);
+  const canKeepPhoto = Boolean(
+    firstChild &&
+      firstChild.classList?.contains?.("gal-photo-layer") &&
+      firstChild.dataset?.shotId === shot.id &&
+      firstChild.dataset?.shotSrc === src
+  );
 
+  /** @type {HTMLElement[]} */
+  const overlays = [];
   if (view.canXray) {
     const vignette = document.createElement("div");
     vignette.className = "gal-xray-vignette";
@@ -116,14 +127,13 @@ export function renderGalleryStageMedia(container, params) {
     skel.appendChild(
       buildXraySkeletonSvg(view.xrayLandmarks, view.tier, reasons, focusedReasonIdx)
     );
-    frag.appendChild(vignette);
-    frag.appendChild(skel);
+    overlays.push(vignette, skel);
     if (xrayActive) {
       const scanner = document.createElement("div");
       scanner.className = "gal-xray-scanner";
       scanner.dataset.scanSeq = String(xrayScanSeq);
       scanner.setAttribute("aria-hidden", "true");
-      frag.appendChild(scanner);
+      overlays.push(scanner);
     }
   }
 
@@ -142,9 +152,22 @@ export function renderGalleryStageMedia(container, params) {
     pipLabel.className = "gal-ref-pip-label";
     pipLabel.textContent = "Эталон";
     pip.append(buildPoseRefMediaBox(pose, "gal-ref-pip-media"), pipLabel);
-    frag.appendChild(pip);
+    overlays.push(pip);
   }
 
+  if (canKeepPhoto) {
+    while (container.children.length > 1) {
+      const last = container.children[container.children.length - 1];
+      if (typeof last.remove === "function") last.remove();
+      else container.removeChild(last);
+    }
+    for (const node of overlays) container.appendChild(node);
+    return;
+  }
+
+  const frag = document.createDocumentFragment();
+  frag.appendChild(buildShotPhotoLayer(shot, view.title));
+  for (const node of overlays) frag.appendChild(node);
   container.replaceChildren(frag);
 }
 

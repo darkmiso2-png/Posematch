@@ -46,12 +46,14 @@ export function createCameraWaveBSlot(deps) {
   let isPlaylistCompleted = false;
   let resetFocusMode = () => {};
   let toggleSpotAnchorAction = () => {};
+  let refreshSeriesBar = () => {};
 
   const guides = createCameraGuidesOverlay({
     viewportBox: viewport.viewportBox,
     video: viewport.video,
     bottomEl: bottom.bottom,
-    dockEl: dock.el
+    dockEl: dock.el,
+    onPitchPermissionChange: () => refreshSeriesBar()
   });
   viewport.viewportBox.append(headerEl, noPoseStageEl, deniedOverlayEl, bottom.bottom);
 
@@ -61,6 +63,7 @@ export function createCameraWaveBSlot(deps) {
     bottomEl: bottom.bottom,
     dockEl: dock.el,
     isDockOpen,
+    isSuppressedByPitchPermission: () => guides.isPitchPermissionPillVisible(),
     onInteraction: () => resetFocusMode(),
     onToggleAnchor: () => toggleSpotAnchorAction(),
     onOpenGallery: () => {
@@ -80,6 +83,7 @@ export function createCameraWaveBSlot(deps) {
     isDockOpen
   });
   resetFocusMode = () => captureFx.setFocusMode(false);
+  refreshSeriesBar = () => seriesBar.render(getState());
 
   const spotAnchor = createCameraSpotAnchor({
     viewportBox: viewport.viewportBox,
@@ -111,6 +115,7 @@ export function createCameraWaveBSlot(deps) {
 
   /** @param {import("../../core/types.js").AppState} state */
   function syncGuidesPitch(state) {
+    const prevPermVisible = guides.isPitchPermissionPillVisible();
     guides.sync({
       grid: state.settings.grid,
       horizonLevel: state.settings.horizonLevel,
@@ -121,6 +126,9 @@ export function createCameraWaveBSlot(deps) {
       facingMode: getActiveFacingMode(),
       hidePermissionPill: isDockOpen() || seriesBar.hasBurstStatus()
     });
+    if (guides.isPitchPermissionPillVisible() !== prevPermVisible) {
+      seriesBar.render(state);
+    }
   }
 
   /** @param {import("../cameraBurstPlaylistFlow.js").BurstPillStatus | null} next */
