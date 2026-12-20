@@ -131,10 +131,15 @@ export function buildInitialPresets() {
     landmarks: cloneLandmarks(def.landmarks),
     autoLandmarks: cloneLandmarks(def.landmarks),
     autoDetected: true,
-    trackingMode: /** @type {const} */ ("skeleton"),
+    trackingMode:
+      def.recommendedTrackingMode === "face"
+        ? /** @type {const} */ ("face")
+        : /** @type {const} */ ("skeleton"),
     ...(def.recommendedTrackingMode
       ? { recommendedTrackingMode: def.recommendedTrackingMode }
       : {}),
+    ...(def.faceData ? { faceData: { ...def.faceData } } : {}),
+    ...(def.faceGuideStyle ? { faceGuideStyle: def.faceGuideStyle } : {}),
     createdAt: now
   }));
 }

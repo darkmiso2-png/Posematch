@@ -82,6 +82,20 @@ export const PRESET_DEFINITIONS = [
     bg: "radial-gradient(circle at 70% 24%, rgba(199,210,254,0.24), transparent 46%), radial-gradient(circle at 24% 80%, rgba(153,246,228,0.18), transparent 50%), linear-gradient(155deg,#232938,#11141B)",
     photoUrl: "./assets/images/pose-closeup-portrait.webp",
     accent: "#fda4af",
-    recommendedTrackingMode: "face"
+    recommendedTrackingMode: "face",
+    faceGuideStyle: "oval",
+    faceData: {
+      yawDeg: -8,
+      pitchDeg: 2,
+      rollDeg: -15,
+      centerX: 0.49,
+      centerY: 0.415,
+      radiusX: 0.21,
+      radiusY: 0.175,
+      eyeLineY: -0.1,
+      noseOffsetX: -0.08,
+      isProfile: false,
+      autoDetected: true
+    }
   })
 ];
