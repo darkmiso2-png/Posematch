@@ -64,7 +64,7 @@ export function createCameraSpotAnchor(options) {
   };
   const applyDomPosition = () => {
     anchorEl.style.left = `${(pos.x * 100).toFixed(2)}%`;
-    anchorEl.style.top = `min(${(pos.y * 100).toFixed(2)}%, calc(100% - 230px))`;
+    anchorEl.style.top = `min(${(pos.y * 100).toFixed(2)}%, calc(100% - 250px - var(--safe-bottom, 0px)))`;
   };
   /** @param {string} text @param {boolean} isWarn */
   const applyVisualState = (text, isWarn) => {

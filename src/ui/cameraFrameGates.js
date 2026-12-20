@@ -5,6 +5,10 @@ import {
   createFaceExpressionAnalyzer,
   resolveFaceFrameHint
 } from "../core/faceExpressionAnalyzer.js";
+import {
+  extractEulerFromFaceLandmarks,
+  extractEulerFromFaceMatrix
+} from "../core/facePoseLogic.js";
 import { INVALID_LIGHT_RESULT, resolveEffectiveFrameHint } from "../core/frameLightAnalyzer.js";
 import { INVALID_GAZE_RESULT, createGazeLockAnalyzer } from "../core/gazeLockAnalyzer.js";
 import { createPhotobomberGate } from "../core/photobomberGateLogic.js";
@@ -28,7 +32,7 @@ const IDLE_PHOTOBOMBER_RESULT = Object.freeze({
 /**
  * @typedef {ReturnType<ReturnType<typeof import("../core/cameraFramePipeline.js").createCameraFramePipeline>["evaluateFrame"]>} FrameDecision
  * @typedef {{ lightSamplerService?: import("../core/engineTypes.js").FrameLightSamplerService, faceLandmarkerService?: import("../core/engineTypes.js").FaceLandmarkerService, faceExpressionOptions?: import("../core/engineTypes.js").FaceExpressionOptions, gazeLockOptions?: import("../core/gazeLockAnalyzer.js").GazeLockOptions, photobomberGateOptions?: import("../core/engineTypes.js").PhotobomberGateOptions, shutterQualityGateService?: ReturnType<typeof createShutterQualityGateService> }} CameraFrameGatesOptions
- * @typedef {{ decision: FrameDecision, ref: import("../core/types.js").PoseReference, video: HTMLVideoElement, preparedSource: HTMLVideoElement | HTMLCanvasElement | null, candidates: import("../core/types.js").JointPoint[][], userLandmarks: import("../core/types.js").JointPoint[] | null, threshold: number, captureMode: import("../core/types.js").CaptureMode, isRecordingPose: boolean, isTimerRunning: boolean, dtMs: number, now: number, lastTimestamp: number, engineProfile?: import("../core/types.js").EngineProfile, facingMode?: "user" | "environment" | "", trackingMode?: import("../core/types.js").TrackingMode, preDetectedFace?: import("../core/faceTypes.js").FaceLandmarkerDetectResult | null, headYawDeg?: number | null, pitchSnapshot?: import("../core/pitchGuidanceLogic.js").PitchGuidanceSnapshot | null }} EvaluateGatesInput
+ * @typedef {{ decision: FrameDecision, ref: import("../core/types.js").PoseReference, video: HTMLVideoElement, preparedSource: HTMLVideoElement | HTMLCanvasElement | null, candidates: import("../core/types.js").JointPoint[][], userLandmarks: import("../core/types.js").JointPoint[] | null, threshold: number, captureMode: import("../core/types.js").CaptureMode, isRecordingPose: boolean, isTimerRunning: boolean, dtMs: number, now: number, lastTimestamp: number, engineProfile?: import("../core/types.js").EngineProfile, facingMode?: "user" | "environment" | "", trackingMode?: import("../core/types.js").TrackingMode, preDetectedFace?: import("../core/faceTypes.js").FaceLandmarkerDetectResult | null, preDetectedFaceTimestampMs?: number | null, headYawDeg?: number | null, pitchSnapshot?: import("../core/pitchGuidanceLogic.js").PitchGuidanceSnapshot | null }} EvaluateGatesInput
  * @typedef {{ decision: FrameDecision, gate: ReturnType<ReturnType<typeof createPhotobomberGate>["evaluate"]>, qGate: ReturnType<ReturnType<typeof createShutterQualityGateService>["evaluate"]>, faceResult: ReturnType<ReturnType<typeof createFaceExpressionAnalyzer>["analyze"]>, video: HTMLVideoElement, userLandmarks: import("../core/types.js").JointPoint[] | null, now: number, cooldownMs: number, isRecordingPose: boolean, isTimerRunning: boolean, engineProfile?: import("../core/types.js").EngineProfile, gazeResult?: import("../core/gazeLockAnalyzer.js").GazeLockResult | null, pitchSnapshot?: import("../core/pitchGuidanceLogic.js").PitchGuidanceSnapshot | null }} ResolveHintInput
  */
 
@@ -47,6 +51,9 @@ export function createCameraFrameGates(options = {}) {
   let lastGazeResult = INVALID_GAZE_RESULT;
   /** @type {import("../core/pitchGuidanceLogic.js").PitchGuidanceSnapshot | null} */
   let lastPitchSnapshot = null;
+  /** @type {import("../core/faceTypes.js").FaceLandmarkerDetectResult | null} */
+  let lastPreFaceRef = null;
+  let lastPreFaceTs = -1;
 
   /** @param {number} [now] */
   function getLastFaceBlendshapes(now) {
@@ -58,8 +65,12 @@ export function createCameraFrameGates(options = {}) {
     return lastFaceBlendshapes;
   }
 
-  const clearEphemeral = () => {
-    [lastFaceBlendshapes, lastGazeResult, lastPitchSnapshot] = [null, INVALID_GAZE_RESULT, null];
+  const clearEphemeral = (keepPitch = false) => {
+    lastFaceBlendshapes = null;
+    lastGazeResult = INVALID_GAZE_RESULT;
+    if (!keepPitch) lastPitchSnapshot = null;
+    lastPreFaceRef = null;
+    lastPreFaceTs = -1;
   };
   const resetTransient = (/** @type {boolean} */ resetPb) => {
     if (resetPb) photobomberGate.reset();
@@ -99,7 +110,7 @@ export function createCameraFrameGates(options = {}) {
       !caps.useBlinkBlurGate
     ) {
       gazeAnalyzer.resetHysteresis();
-      clearEphemeral();
+      clearEphemeral(true);
       return {
         gate: IDLE_PHOTOBOMBER_RESULT,
         qGate: IDLE_BLINK_BLUR_RESULT,
@@ -138,7 +149,7 @@ export function createCameraFrameGates(options = {}) {
     let gazeResult = INVALID_GAZE_RESULT;
 
     /** @param {import("../core/faceTypes.js").FaceLandmarkerDetectResult} face */
-    const evalFaceAndGaze = (face, runFace) => {
+    const evalFaceAndGaze = (face, runFace, runGaze = true) => {
       if (Array.isArray(face.blendshapes)) {
         lastFaceBlendshapes = { blendshapes: face.blendshapes, timestampMs: p.now };
       }
@@ -150,15 +161,28 @@ export function createCameraFrameGates(options = {}) {
           now: p.now
         });
       }
-      gazeResult = isRear
-        ? gazeAnalyzer.analyze({
-            facingMode: p.facingMode,
-            blendshapes: face.blendshapes ?? null,
-            faceLandmarks: face.faceLandmarks ?? null,
-            headYawDeg: p.headYawDeg ?? null,
-            now: p.now
-          })
-        : (gazeAnalyzer.resetHysteresis(), INVALID_GAZE_RESULT);
+      if (!isRear) {
+        gazeAnalyzer.resetHysteresis();
+        gazeResult = INVALID_GAZE_RESULT;
+        return;
+      }
+      if (!runGaze) {
+        gazeResult = gazeAnalyzer.getLastResult(p.now);
+        return;
+      }
+      const resolvedYawDeg =
+        typeof p.headYawDeg === "number" && Number.isFinite(p.headYawDeg)
+          ? p.headYawDeg
+          : (extractEulerFromFaceMatrix(face.transformationMatrix)?.yawDeg ??
+            extractEulerFromFaceLandmarks(face.faceLandmarks)?.yawDeg ??
+            null);
+      gazeResult = gazeAnalyzer.analyze({
+        facingMode: p.facingMode,
+        blendshapes: face.blendshapes ?? null,
+        faceLandmarks: face.faceLandmarks ?? null,
+        headYawDeg: resolvedYawDeg,
+        now: p.now
+      });
     };
 
     const readyForFace =
@@ -176,8 +200,13 @@ export function createCameraFrameGates(options = {}) {
       else if (preFace?.blendshapes && shouldInfer) faceAnalyzer.markInferenceRun(p.now);
       else faceResult = faceAnalyzer.getLastResult();
       if (preFace && !faceBlocked) {
-        evalFaceAndGaze(preFace, Boolean(preFace.blendshapes && shouldInfer));
+        const preTs =
+          typeof p.preDetectedFaceTimestampMs === "number" ? p.preDetectedFaceTimestampMs : p.now;
+        const isFreshFrame = preFace !== lastPreFaceRef || preTs !== lastPreFaceTs;
+        [lastPreFaceRef, lastPreFaceTs] = [preFace, preTs];
+        evalFaceAndGaze(preFace, Boolean(preFace.blendshapes && shouldInfer), isFreshFrame);
       } else if (faceBlocked || !isRear) {
+        [lastPreFaceRef, lastPreFaceTs] = [null, -1];
         gazeAnalyzer.resetHysteresis();
       } else {
         gazeResult = gazeAnalyzer.getLastResult(p.now);
@@ -251,7 +280,7 @@ export function createCameraFrameGates(options = {}) {
       pitch.hint
     );
 
-    const makeHint = (hint, hintId, isPitchHint) => ({
+    const mkHint = (hint, hintId, isPitchHint) => ({
       hint,
       hintId,
       isLightHint: false,
@@ -259,9 +288,9 @@ export function createCameraFrameGates(options = {}) {
       isPitchHint
     });
     const resolvedHint = activeGate
-      ? makeHint(activeGate.hint, activeGate.hintId || "", false)
+      ? mkHint(activeGate.hint, activeGate.hintId || "", false)
       : usePitch && pitch?.hintId
-        ? makeHint(pitch.hint, pitch.hintId, true)
+        ? mkHint(pitch.hint, pitch.hintId, true)
         : {
             ...resolveFaceFrameHint(
               resolveEffectiveFrameHint(

@@ -177,7 +177,7 @@ function collectFace(out, factors, metrics) {
     for (const f of factors) {
       const ok = f && Object.prototype.hasOwnProperty.call(SHOT_BREAKDOWN_REASONS_RU, f.reasonId);
       if (ok && Number.isFinite(f.lossWeight) && f.lossWeight > 0) {
-        out.push([f.reasonId, "face", null, f.lossWeight]);
+        out.push([f.reasonId, "face", null, clamp(f.lossWeight, 1, 100)]);
       }
     }
     return;
@@ -220,6 +220,7 @@ export function computeShotBreakdown(input) {
       ? input.evaluation
       : evaluatePose(u, r, vAsp, rAsp, input.framing || "full");
     for (const seg of ev.segResults.values()) {
+      if (!Number.isFinite(seg?.score)) continue;
       const loss = clamp(100 - seg.score, 0, 100);
       if (loss < 6) continue;
       const cand = mapSeg(seg.id, loss, u, r, vAsp, rAsp);

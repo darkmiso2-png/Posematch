@@ -159,14 +159,16 @@ export function validateUploadPhotoMime(file) {
 
 /**
  * Возвращает эффективный стиль оверлея камеры для текущей позы:
- * в `"silhouette"` сохраняет `"photo"`, иначе форсирует `"ghost"` (без скелета и контура).
+ * в `"silhouette"` сохраняет `"photo"`, иначе форсирует `"ghost"`;
+ * в `"face"` сохраняет `"photo"`, иначе форсирует `"outline"` (без скелета и «Призрака»).
  * @param {{ trackingMode?: unknown } | null | undefined} ref
  * @param {import("./types.js").OverlayStyle} requestedStyle
  * @returns {import("./types.js").OverlayStyle}
  */
 export function resolveEffectiveCameraOverlayStyle(ref, requestedStyle) {
-  if (!isSilhouetteTrackingMode(ref)) return requestedStyle;
-  return requestedStyle === "photo" ? "photo" : "ghost";
+  if (isSilhouetteTrackingMode(ref)) return requestedStyle === "photo" ? "photo" : "ghost";
+  if (isFaceTrackingMode(ref)) return requestedStyle === "photo" ? "photo" : "outline";
+  return requestedStyle;
 }
 
 /**

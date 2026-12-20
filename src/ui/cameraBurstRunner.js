@@ -31,7 +31,7 @@ import { BURST_INTERVAL_MS, BURST_SHOT_COUNT } from "../core/constants.js";
  * @property {(savedCount: number) => void} [onScoringStart]
  * @property {() => void} [onCancel]
  * @property {() => string} [createBurstGroupId]
- * @property {(savedCount: number, lastScore: number, frames?: BurstCapturedFrameInfo[]) => void} onFinish
+ * @property {(savedCount: number, lastScore: number, frames?: BurstCapturedFrameInfo[], cancelled?: boolean) => void} onFinish
  */
 
 let burstGroupSeq = 0;
@@ -171,10 +171,11 @@ export function createCameraBurstRunner(deps) {
         if (myBurst !== burstToken || !deps.isStreamReady()) break;
       }
     } finally {
-      if (myBurst === burstToken) isBursting = false;
+      const stillCurrent = myBurst === burstToken;
+      if (stillCurrent) isBursting = false;
       if (savedCount > 0 && deps.isCameraViewActive()) {
-        if (savedCount >= 2) deps.onScoringStart?.(savedCount);
-        deps.onFinish(savedCount, lastBurstScore, frames);
+        if (stillCurrent && savedCount >= 2) deps.onScoringStart?.(savedCount);
+        deps.onFinish(savedCount, lastBurstScore, frames, !stillCurrent);
       }
     }
   }
@@ -193,16 +194,24 @@ export function createCameraBurstRunner(deps) {
     const burstGroupId = deps.createBurstGroupId
       ? deps.createBurstGroupId()
       : defaultBurstGroupId();
-    const rawFirst = await deps.capture(score, mirrorCamera, fromGesture, false, {
-      burstGroupId,
-      burstIndex: 1,
-      burstCount: BURST_SHOT_COUNT
-    });
-    const firstFrame = normalizeCaptureResult(rawFirst, burstGroupId, 1, score);
-    if (!firstFrame.saved || myBurst !== burstToken || !deps.isStreamReady()) {
+    /** @type {boolean | BurstCapturedFrameInfo} */
+    let rawFirst;
+    try {
+      rawFirst = await deps.capture(score, mirrorCamera, fromGesture, false, {
+        burstGroupId,
+        burstIndex: 1,
+        burstCount: BURST_SHOT_COUNT
+      });
+    } catch (err) {
       if (myBurst === burstToken) isBursting = false;
+      throw err;
+    }
+    const firstFrame = normalizeCaptureResult(rawFirst, burstGroupId, 1, score);
+    const stillCurrent = myBurst === burstToken;
+    if (!firstFrame.saved || !stillCurrent || !deps.isStreamReady()) {
+      if (stillCurrent) isBursting = false;
       if (firstFrame.saved && deps.isCameraViewActive()) {
-        deps.onFinish(1, score, [firstFrame]);
+        deps.onFinish(1, score, [firstFrame], !stillCurrent);
       }
       return false;
     }

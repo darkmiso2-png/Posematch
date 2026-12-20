@@ -4,8 +4,13 @@ import {
   isFaceTrackingMode,
   isSkeletonTrackingMode,
   normalizeTrackingMode,
+  resolveEffectiveCameraOverlayStyle,
   validateCalibrationForMode
 } from "../src/core/trackingModeLogic.js";
+import { createCameraBurstRunner } from "../src/ui/cameraBurstRunner.js";
+import { createCameraFrameGates } from "../src/ui/cameraFrameGates.js";
+import { createCameraSpotAnchor } from "../src/ui/screens/cameraSpotAnchor.js";
+import { installPosesMinimalDom } from "./posesDomMock.js";
 import {
   GAZE_HINT_DICTIONARY,
   PITCH_HINT_DICTIONARY,
@@ -122,5 +127,103 @@ describe("Wave B Pre-Echelon contracts: sanitizers, hints, burst annotation, aud
     playAnchorPinTick(true);
     playXrayFocusTick(true);
     expect(withCtxSpy).not.toHaveBeenCalled();
+  });
+
+  it("enforces Wave B Review Swarm P1 regressions (face overlay, burst cancel, gaze profile yaw, anchor floor)", async () => {
+    // 1. Face-mode overlay style forces outline (never ghost cutout) while preserving photo
+    expect(resolveEffectiveCameraOverlayStyle({ trackingMode: "face" }, "ghost")).toBe("outline");
+    expect(resolveEffectiveCameraOverlayStyle({ trackingMode: "face" }, "skeleton")).toBe(
+      "outline"
+    );
+    expect(resolveEffectiveCameraOverlayStyle({ trackingMode: "face" }, "photo")).toBe("photo");
+    expect(annotateBurstGroup("grp-1", "s2", Number.NaN, /** @type {any} */ (null))).toBe(false);
+
+    // 2. Cancelled burst while camera remains active MUST NOT invoke onScoringStart/onFinish
+    vi.useFakeTimers();
+    try {
+      const onFinish = vi.fn();
+      const onScoringStart = vi.fn();
+      const runner = createCameraBurstRunner({
+        capture: vi.fn().mockResolvedValue(true),
+        getLastScore: () => 85,
+        getMirror: () => false,
+        isStreamReady: () => true,
+        isCameraViewActive: () => true,
+        onScoringStart,
+        onFinish
+      });
+      await runner.start(85, false, true);
+      runner.cancel();
+      await vi.runAllTimersAsync();
+      expect(onScoringStart).not.toHaveBeenCalled();
+      expect(onFinish).toHaveBeenCalledTimes(1);
+      expect(onFinish.mock.calls[0]?.[3]).toBe(true);
+      expect(runner.isBursting()).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+
+    // 3. [AI-29] Profile rejection (|yaw| > 25°) in skeleton + advanced derives yaw from face matrix
+    const rad = (45 * Math.PI) / 180;
+    const [cy, sy] = [Math.cos(rad), Math.sin(rad)];
+    const profileMat = new Float32Array([cy, 0, -sy, 0, 0, 1, 0, 0, sy, 0, cy, 0, 0, 0, -40, 1]);
+    const gazeAwayBs = [
+      { categoryName: "eyeLookOutLeft", score: 0.78 },
+      { categoryName: "eyeLookInRight", score: 0.76 }
+    ];
+    const gates = createCameraFrameGates({
+      faceLandmarkerService: /** @type {any} */ ({
+        detectForVideo: () => ({
+          blendshapes: gazeAwayBs,
+          faceLandmarks: null,
+          transformationMatrix: profileMat,
+          attempted: true,
+          status: "gpu"
+        }),
+        dispose: vi.fn()
+      })
+    });
+    const skel = createDefaultSkeleton();
+    const ref = /** @type {any} */ ({ id: "p1", trackingMode: "skeleton", landmarks: skel });
+    let lastGaze = null;
+    for (let i = 0; i < 4; i += 1) {
+      const res = gates.evaluateGates({
+        decision: /** @type {any} */ ({ mode: "detected", score: 90, shouldShoot: false }),
+        ref,
+        video: /** @type {any} */ ({ videoWidth: 480, videoHeight: 640 }),
+        preparedSource: null,
+        candidates: [skel],
+        userLandmarks: skel,
+        threshold: 80,
+        captureMode: "auto",
+        isRecordingPose: false,
+        isTimerRunning: false,
+        dtMs: 220,
+        now: 1000 + i * 250,
+        lastTimestamp: 1000 + i * 250,
+        engineProfile: "advanced",
+        facingMode: "environment",
+        trackingMode: "skeleton"
+      });
+      lastGaze = res.gazeResult;
+    }
+    expect(lastGaze?.status).toBe("ok");
+    expect(lastGaze?.metrics.rejectedReason).toBe("profile");
+
+    // 4. [AI-24] Spot Anchor clamps CSS top to clear 375x667 playlist pill + safe-bottom
+    installPosesMinimalDom();
+    try {
+      const viewportBox = globalThis.document.createElement("div");
+      const anchor = createCameraSpotAnchor({ viewportBox });
+      anchor.syncContext({
+        activePlaylist: true,
+        pose: /** @type {any} */ ({ id: "f1", framing: "full", trackingMode: "skeleton" })
+      });
+      anchor.toggle(null, false);
+      expect(anchor.el.style.top).toContain("calc(100% - 250px - var(--safe-bottom, 0px))");
+      anchor.cleanup();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

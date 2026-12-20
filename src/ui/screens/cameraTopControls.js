@@ -16,7 +16,8 @@ const FLASH_CYCLE = ["off", "auto", "on"];
  *   header: ReturnType<import("./cameraViewHelpers.js").mountCameraHeader>,
  *   bottom: ReturnType<import("./cameraViewHelpers.js").mountShutterRow>,
  *   viewport: ReturnType<import("./cameraViewHelpers.js").mountCameraViewport>,
- *   onFlashModeChange?: (mode: import("../../core/types.js").FlashMode) => void
+ *   onFlashModeChange?: (mode: import("../../core/types.js").FlashMode) => void,
+ *   onFacingModeChange?: (facingMode: "user" | "environment" | "") => void
  * }} els
  */
 export function createCameraTopControls(els) {
@@ -108,17 +109,20 @@ export function createCameraTopControls(els) {
    */
   function setCameraList(cams, activeId, facingMode = "") {
     canSwitchCamera = cams.length >= 2;
+    const prevFacing = activeFacingMode;
     if (facingMode === "user" || facingMode === "environment" || facingMode === "") {
       activeFacingMode = facingMode;
     }
     activeDeviceLabel = cams.find((c) => c.deviceId === activeId)?.label || "";
     syncSwitchControl();
     syncMirrorControl();
+    if (activeFacingMode !== prevFacing) els.onFacingModeChange?.(activeFacingMode);
   }
 
   /** @param {{ canSwitch?: boolean, currentFacing?: string, isSwitching: boolean }} next */
   function setCameraSwitchState(next) {
     if (typeof next.canSwitch === "boolean") canSwitchCamera = next.canSwitch;
+    const prevFacing = activeFacingMode;
     if (
       next.currentFacing === "user" ||
       next.currentFacing === "environment" ||
@@ -130,6 +134,7 @@ export function createCameraTopControls(els) {
     viewport.viewportBox.classList.toggle("is-switching-camera", isSwitchingCamera);
     syncSwitchControl();
     syncMirrorControl();
+    if (activeFacingMode !== prevFacing) els.onFacingModeChange?.(activeFacingMode);
   }
 
   return {

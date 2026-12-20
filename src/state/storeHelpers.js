@@ -111,8 +111,10 @@ export function buildCommittedCalibration(confirmedRef, cleanName, saveToLibrary
       : undefined;
   const targetPitchDeg = sanitizeTargetPitchDeg(confirmedRef.targetPitchDeg);
 
+  const { faceData: _ignoredFaceData, ...restRef } = confirmedRef;
+  void _ignoredFaceData;
   return {
-    ...confirmedRef,
+    ...restRef,
     id: nextId,
     name: cleanName,
     source: saveToLibrary ? "custom" : confirmedRef.source,

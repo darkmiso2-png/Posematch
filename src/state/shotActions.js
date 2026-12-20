@@ -80,7 +80,13 @@ export function createShotActions(state, notify) {
    * @returns {boolean}
    */
   function annotateBurstGroup(burstGroupId, bestShotId, burstCount, scoreByShotId = {}) {
-    if (!burstGroupId || !bestShotId || burstCount < 2) return false;
+    if (!burstGroupId || !bestShotId || !Number.isInteger(burstCount) || burstCount < 2) {
+      return false;
+    }
+    const safeScores =
+      scoreByShotId && typeof scoreByShotId === "object"
+        ? scoreByShotId
+        : /** @type {const} */ ({});
     let matched = 0;
     let hasBest = false;
     const nextShots = state.shots.map((shot) => {
@@ -88,8 +94,8 @@ export function createShotActions(state, notify) {
       matched += 1;
       const isBest = shot.id === bestShotId;
       if (isBest) hasBest = true;
-      const rawQuality = Object.prototype.hasOwnProperty.call(scoreByShotId, shot.id)
-        ? scoreByShotId[shot.id]
+      const rawQuality = Object.prototype.hasOwnProperty.call(safeScores, shot.id)
+        ? safeScores[shot.id]
         : shot.burstQualityScore;
       const burstQualityScore =
         typeof rawQuality === "number" && Number.isFinite(rawQuality)

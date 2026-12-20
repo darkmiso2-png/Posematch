@@ -181,12 +181,14 @@ export function createCameraController(cameraView, deps = {}) {
     onProgress: (completed, total) => burstPlaylistFlow.onBurstProgress(completed, total),
     onScoringStart: (savedCount) => burstPlaylistFlow.onBurstScoringStart(savedCount),
     onCancel: () => burstPlaylistFlow.clearBurstStatus(true),
-    onFinish: (savedCount, lastBurstScore, frames) => {
-      const cur = getState();
-      cur.runtime.holdMs = 0;
-      cur.runtime.shutterCooldownMs = SHUTTER_COOLDOWN_MS;
-      burstPlaylistFlow.handleBurstFinished(savedCount, frames);
-      if (cur.activeReference) cameraView.updateHud(lastBurstScore, "Снимок сохранён!", 0);
+    onFinish: (savedCount, lastBurstScore, frames, cancelled = false) => {
+      if (!cancelled) {
+        const cur = getState();
+        cur.runtime.holdMs = 0;
+        cur.runtime.shutterCooldownMs = SHUTTER_COOLDOWN_MS;
+        burstPlaylistFlow.handleBurstFinished(savedCount, frames);
+        if (cur.activeReference) cameraView.updateHud(lastBurstScore, "Снимок сохранён!", 0);
+      }
       if (!cameraView.isDockOpen?.()) {
         deps.onShotSaved?.({ mode: "burst", score: lastBurstScore, burstCount: savedCount });
       }

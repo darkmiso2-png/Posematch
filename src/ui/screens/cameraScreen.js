@@ -166,7 +166,8 @@ export function createCameraScreen(root, actions) {
     header,
     bottom,
     viewport,
-    onFlashModeChange: (mode) => actions.onFlashModeChange?.(mode)
+    onFlashModeChange: (mode) => actions.onFlashModeChange?.(mode),
+    onFacingModeChange: () => waveB.syncGuidesPitch(getState())
   });
   topControlsRef = topControls;
 

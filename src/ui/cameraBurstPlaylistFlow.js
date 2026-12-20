@@ -7,6 +7,8 @@ import {
   PLAYLIST_COMPLETE_TEXT,
   resolvePlaylistPostShotAction
 } from "../core/playlistSessionLogic.js";
+import { resolveEffectiveVoiceLang } from "../core/settingsLogic.js";
+import { isSilhouetteTrackingMode } from "../core/trackingModeLogic.js";
 import { PLAYLIST_HINT_DICTIONARY } from "../core/voiceHintsCatalog.js";
 import {
   playBurstBestChime,
@@ -76,7 +78,7 @@ export function createCameraBurstPlaylistFlow(deps) {
     if (deps.speakHint) return void deps.speakHint(text, hintId);
     const st = readState();
     if (!st.settings.voiceHints && !st.settings.voice) return;
-    const lang = st.settings.hintLang === "EN" ? "EN" : st.settings.lang;
+    const lang = resolveEffectiveVoiceLang(st.settings);
     const now = typeof performance !== "undefined" ? performance.now() : Date.now();
     speakRussianHint(text, true, now, 0, hintId, true, lang);
   };
@@ -229,13 +231,14 @@ export function createBurstFrameCapture(deps) {
       }
     });
     if (!burstMeta) return saved;
+    const activeRef = getState().activeReference;
     return {
       saved,
       shotId: capturedShotId || undefined,
       burstGroupId: burstMeta.burstGroupId,
       burstIndex: burstMeta.burstIndex,
       poseScore: s,
-      hasPoseScore: Boolean(getState().activeReference),
+      hasPoseScore: Boolean(activeRef && !isSilhouetteTrackingMode(activeRef)),
       sharpness,
       blendshapes
     };

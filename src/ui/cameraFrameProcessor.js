@@ -223,7 +223,10 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
 
     if (decision.mode === "silhouette" || decision.mode === "waiting") {
       if (decision.mode === "silhouette") gates.resetForFree();
-      else gates.resetForWaiting();
+      else {
+        gates.resetForWaiting();
+        cameraView.evaluateSpotAnchorFrame?.({ userLandmarks: null, mirrorCamera });
+      }
       if (decision.shouldResetProximity) AudioFX.resetProximityGate();
       cameraView.updateHud(
         0,
@@ -253,6 +256,7 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
       facingMode: options.getFacingMode?.() || "",
       trackingMode,
       preDetectedFace: det.faceDetection?.result ?? null,
+      preDetectedFaceTimestampMs: det.faceDetection?.timestampMs ?? null,
       headYawDeg: faceDecision?.faceEvaluation?.liveFace?.yawDeg ?? null,
       pitchSnapshot
     });

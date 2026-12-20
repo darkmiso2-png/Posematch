@@ -237,11 +237,7 @@ export function createCameraViewDock(callbacks) {
     const { overlayStyle, overlayOpacity } = state.settings;
     const isSilhouette = isSilhouetteTrackingMode(state.activeReference);
     const isFace = isFaceTrackingMode(state.activeReference);
-    const effectiveStyle = isFace
-      ? overlayStyle === "photo"
-        ? "photo"
-        : "outline"
-      : resolveEffectiveCameraOverlayStyle(state.activeReference, overlayStyle);
+    const effectiveStyle = resolveEffectiveCameraOverlayStyle(state.activeReference, overlayStyle);
     const styleIdx = Math.max(
       0,
       STYLE_OPTIONS.findIndex((s) => s.key === effectiveStyle)

@@ -188,7 +188,6 @@ export function createCameraFrameDetector(deps) {
     lastPreparedSource = null;
     lastVideoTime = -1;
     wasSkippingDetection = false;
-    wasFaceMode = false;
   }
 
   return {

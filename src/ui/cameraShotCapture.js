@@ -133,8 +133,8 @@ export function createCameraShotCapture(cameraView, getUserLandmarks, options = 
             : null
       });
       addCapturedShot(shot);
-      captureMeta?.onShotRecord?.(shot);
       saved = true;
+      captureMeta?.onShotRecord?.(shot);
       cameraView.onShotCaptured?.(shot, getState().shots);
       return true;
     } catch (err) {
