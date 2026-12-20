@@ -6,10 +6,14 @@ import {
   resolveFaceFrameHint
 } from "../core/faceExpressionAnalyzer.js";
 import { INVALID_LIGHT_RESULT, resolveEffectiveFrameHint } from "../core/frameLightAnalyzer.js";
+import { INVALID_GAZE_RESULT, createGazeLockAnalyzer } from "../core/gazeLockAnalyzer.js";
 import { createPhotobomberGate } from "../core/photobomberGateLogic.js";
+import { POSE_HINT_DICTIONARY } from "../core/voiceHintsCatalog.js";
 import { createFaceLandmarkerService } from "../services/faceLandmarkerService.js";
 import { createFrameLightSamplerService } from "../services/frameLightSamplerService.js";
 import { createShutterQualityGateService } from "../services/shutterQualityGateService.js";
+
+const FACE_BLENDSHAPES_MAX_AGE_MS = 600;
 
 /** @type {Readonly<import("../core/engineTypes.js").PhotobomberGateResult>} */
 const IDLE_PHOTOBOMBER_RESULT = Object.freeze({
@@ -22,83 +26,87 @@ const IDLE_PHOTOBOMBER_RESULT = Object.freeze({
 });
 
 /**
- * Координатор гейтов автозатвора (фотобомбер, моргание/смаз, выражение лица и освещённость).
- * @param {{
- *   lightSamplerService?: import("../core/engineTypes.js").FrameLightSamplerService,
- *   faceLandmarkerService?: import("../core/engineTypes.js").FaceLandmarkerService,
- *   faceExpressionOptions?: import("../core/engineTypes.js").FaceExpressionOptions,
- *   photobomberGateOptions?: import("../core/engineTypes.js").PhotobomberGateOptions,
- *   shutterQualityGateService?: ReturnType<typeof createShutterQualityGateService>
- * }} [options]
+ * @typedef {ReturnType<ReturnType<typeof import("../core/cameraFramePipeline.js").createCameraFramePipeline>["evaluateFrame"]>} FrameDecision
+ * @typedef {{ lightSamplerService?: import("../core/engineTypes.js").FrameLightSamplerService, faceLandmarkerService?: import("../core/engineTypes.js").FaceLandmarkerService, faceExpressionOptions?: import("../core/engineTypes.js").FaceExpressionOptions, gazeLockOptions?: import("../core/gazeLockAnalyzer.js").GazeLockOptions, photobomberGateOptions?: import("../core/engineTypes.js").PhotobomberGateOptions, shutterQualityGateService?: ReturnType<typeof createShutterQualityGateService> }} CameraFrameGatesOptions
+ * @typedef {{ decision: FrameDecision, ref: import("../core/types.js").PoseReference, video: HTMLVideoElement, preparedSource: HTMLVideoElement | HTMLCanvasElement | null, candidates: import("../core/types.js").JointPoint[][], userLandmarks: import("../core/types.js").JointPoint[] | null, threshold: number, captureMode: import("../core/types.js").CaptureMode, isRecordingPose: boolean, isTimerRunning: boolean, dtMs: number, now: number, lastTimestamp: number, engineProfile?: import("../core/types.js").EngineProfile, facingMode?: "user" | "environment" | "", trackingMode?: import("../core/types.js").TrackingMode, preDetectedFace?: import("../core/faceTypes.js").FaceLandmarkerDetectResult | null, headYawDeg?: number | null, pitchSnapshot?: import("../core/pitchGuidanceLogic.js").PitchGuidanceSnapshot | null }} EvaluateGatesInput
+ * @typedef {{ decision: FrameDecision, gate: ReturnType<ReturnType<typeof createPhotobomberGate>["evaluate"]>, qGate: ReturnType<ReturnType<typeof createShutterQualityGateService>["evaluate"]>, faceResult: ReturnType<ReturnType<typeof createFaceExpressionAnalyzer>["analyze"]>, video: HTMLVideoElement, userLandmarks: import("../core/types.js").JointPoint[] | null, now: number, cooldownMs: number, isRecordingPose: boolean, isTimerRunning: boolean, engineProfile?: import("../core/types.js").EngineProfile, gazeResult?: import("../core/gazeLockAnalyzer.js").GazeLockResult | null, pitchSnapshot?: import("../core/pitchGuidanceLogic.js").PitchGuidanceSnapshot | null }} ResolveHintInput
  */
+
+/** Координатор гейтов автозатвора, взгляда в задний объектив `[AI-29]` и наклона `[2.7]`. @param {CameraFrameGatesOptions} [options] */
 export function createCameraFrameGates(options = {}) {
   const photobomberGate = createPhotobomberGate(options.photobomberGateOptions);
   const qualityGate = options.shutterQualityGateService || createShutterQualityGateService();
   const lightSampler = options.lightSamplerService || createFrameLightSamplerService();
   const faceLandmarker = options.faceLandmarkerService || createFaceLandmarkerService();
   const faceAnalyzer = createFaceExpressionAnalyzer(options.faceExpressionOptions);
+  const gazeAnalyzer = createGazeLockAnalyzer(options.gazeLockOptions);
 
+  /** @type {{ blendshapes: import("../core/faceTypes.js").FaceBlendshapeCategory[] | null, timestampMs: number } | null} */
+  let lastFaceBlendshapes = null;
+  /** @type {import("../core/gazeLockAnalyzer.js").GazeLockResult} */
+  let lastGazeResult = INVALID_GAZE_RESULT;
+  /** @type {import("../core/pitchGuidanceLogic.js").PitchGuidanceSnapshot | null} */
+  let lastPitchSnapshot = null;
+
+  /** @param {number} [now] */
+  function getLastFaceBlendshapes(now) {
+    if (!lastFaceBlendshapes) return null;
+    if (typeof now === "number" && Number.isFinite(now)) {
+      const age = now - lastFaceBlendshapes.timestampMs;
+      if (age < 0 || age > FACE_BLENDSHAPES_MAX_AGE_MS) return null;
+    }
+    return lastFaceBlendshapes;
+  }
+
+  const clearEphemeral = () => {
+    [lastFaceBlendshapes, lastGazeResult, lastPitchSnapshot] = [null, INVALID_GAZE_RESULT, null];
+  };
+  const resetTransient = (/** @type {boolean} */ resetPb) => {
+    if (resetPb) photobomberGate.reset();
+    qualityGate.reset();
+    faceAnalyzer.resetHysteresis();
+    gazeAnalyzer.resetHysteresis();
+    clearEphemeral();
+  };
+  const disposeResources = (/** @type {boolean} */ resetPb) => {
+    if (resetPb) photobomberGate.reset();
+    qualityGate.dispose();
+    faceAnalyzer.reset();
+    gazeAnalyzer.reset();
+    clearEphemeral();
+    faceLandmarker.dispose();
+    lightSampler.dispose();
+  };
   /** @param {boolean} resetLock */
-  function clearDetection(resetLock) {
-    photobomberGate.reset();
-    qualityGate.reset();
+  const clearDetection = (resetLock) => {
+    resetTransient(true);
     faceAnalyzer.reset();
+    gazeAnalyzer.reset();
     if (resetLock) lightSampler.reset();
-  }
+  };
 
-  function resetForFree() {
-    qualityGate.reset();
-    faceAnalyzer.resetHysteresis();
-  }
-
-  function resetForWaiting() {
-    photobomberGate.reset();
-    qualityGate.reset();
-    faceAnalyzer.resetHysteresis();
-  }
-
-  function resetForSession() {
-    photobomberGate.reset();
-    qualityGate.dispose();
-    faceAnalyzer.reset();
-    faceLandmarker.dispose();
-    lightSampler.dispose();
-  }
-
-  function dispose() {
-    qualityGate.dispose();
-    faceAnalyzer.reset();
-    faceLandmarker.dispose();
-    lightSampler.dispose();
-  }
-
-  /**
-   * Оценивает гейты фотобомбера, выражения лица и качества затвора для распознанного кадра.
-   * @param {{
-   *   decision: ReturnType<ReturnType<typeof import("../core/cameraFramePipeline.js").createCameraFramePipeline>["evaluateFrame"]>,
-   *   ref: import("../core/types.js").PoseReference,
-   *   video: HTMLVideoElement,
-   *   preparedSource: HTMLVideoElement | HTMLCanvasElement | null,
-   *   candidates: import("../core/types.js").JointPoint[][],
-   *   userLandmarks: import("../core/types.js").JointPoint[] | null,
-   *   threshold: number,
-   *   captureMode: import("../core/types.js").CaptureMode,
-   *   isRecordingPose: boolean,
-   *   isTimerRunning: boolean,
-   *   dtMs: number,
-   *   now: number,
-   *   lastTimestamp: number,
-   *   engineProfile?: import("../core/types.js").EngineProfile
-   * }} p
-   */
+  /** @param {EvaluateGatesInput} p */
   function evaluateGates(p) {
     const caps = getEngineProfileCapabilities(p.engineProfile);
-    if (!caps.usePhotobomberGate && !caps.useFaceLandmarker && !caps.useBlinkBlurGate) {
+    const isFaceMode = p.trackingMode === "face" || p.ref?.trackingMode === "face";
+    const isRear = p.facingMode === "environment";
+    lastPitchSnapshot = p.pitchSnapshot ?? null;
+
+    if (
+      !isFaceMode &&
+      !caps.usePhotobomberGate &&
+      !caps.useFaceLandmarker &&
+      !caps.useBlinkBlurGate
+    ) {
+      gazeAnalyzer.resetHysteresis();
+      clearEphemeral();
       return {
         gate: IDLE_PHOTOBOMBER_RESULT,
         qGate: IDLE_BLINK_BLUR_RESULT,
         gateBlocked: false,
-        faceResult: INVALID_FACE_RESULT
+        faceResult: INVALID_FACE_RESULT,
+        gazeResult: INVALID_GAZE_RESULT,
+        lastFaceBlendshapes: null
       };
     }
 
@@ -113,42 +121,82 @@ export function createCameraFrameGates(options = {}) {
       isBlockedByState,
       dtMs: p.dtMs
     };
-    const gate = caps.usePhotobomberGate
-      ? photobomberGate.evaluate({
-          ...gateCtx,
-          candidates: p.candidates,
-          primaryLandmarks: p.userLandmarks
-        })
-      : IDLE_PHOTOBOMBER_RESULT;
+    const gate =
+      caps.usePhotobomberGate && !isFaceMode
+        ? photobomberGate.evaluate({
+            ...gateCtx,
+            candidates: p.candidates,
+            primaryLandmarks: p.userLandmarks
+          })
+        : IDLE_PHOTOBOMBER_RESULT;
     const faceBlocked = gate.blocked || isBlockedByState;
+    const rFace = /** @type {import("../core/engineTypes.js").PoseReferenceWithFace} */ (p.ref);
     /** @type {import("../core/engineTypes.js").FaceBlendshapesInput | null | undefined} */
-    let faceBlendshapes;
+    let faceBlendshapes = null;
     let faceResult = INVALID_FACE_RESULT;
-    if (!caps.useFaceLandmarker) {
+    /** @type {import("../core/gazeLockAnalyzer.js").GazeLockResult} */
+    let gazeResult = INVALID_GAZE_RESULT;
+
+    /** @param {import("../core/faceTypes.js").FaceLandmarkerDetectResult} face */
+    const evalFaceAndGaze = (face, runFace) => {
+      if (Array.isArray(face.blendshapes)) {
+        lastFaceBlendshapes = { blendshapes: face.blendshapes, timestampMs: p.now };
+      }
+      if (runFace) {
+        faceResult = faceAnalyzer.analyze({
+          blendshapes: face.blendshapes,
+          refBlendshapes: rFace.faceBlendshapes ?? null,
+          refMood: rFace.expressionMood ?? null,
+          now: p.now
+        });
+      }
+      gazeResult = isRear
+        ? gazeAnalyzer.analyze({
+            facingMode: p.facingMode,
+            blendshapes: face.blendshapes ?? null,
+            faceLandmarks: face.faceLandmarks ?? null,
+            headYawDeg: p.headYawDeg ?? null,
+            now: p.now
+          })
+        : (gazeAnalyzer.resetHysteresis(), INVALID_GAZE_RESULT);
+    };
+
+    const readyForFace =
+      caps.useFaceLandmarker &&
+      !faceBlocked &&
+      p.decision.score >= faceAnalyzer.getReadyScoreThreshold();
+    const shouldInfer =
+      readyForFace &&
+      faceAnalyzer.shouldRunInference({ score: p.decision.score, now: p.now, isBlocked: false });
+
+    if (isFaceMode) {
+      const preFace = p.preDetectedFace || null;
+      faceBlendshapes = preFace?.blendshapes ?? null;
+      if (!readyForFace) faceAnalyzer.resetHysteresis();
+      else if (preFace?.blendshapes && shouldInfer) faceAnalyzer.markInferenceRun(p.now);
+      else faceResult = faceAnalyzer.getLastResult();
+      if (preFace && !faceBlocked) {
+        evalFaceAndGaze(preFace, Boolean(preFace.blendshapes && shouldInfer));
+      } else if (faceBlocked || !isRear) {
+        gazeAnalyzer.resetHysteresis();
+      } else {
+        gazeResult = gazeAnalyzer.getLastResult(p.now);
+      }
+    } else if (!readyForFace) {
       faceAnalyzer.resetHysteresis();
-      faceBlendshapes = null;
-    } else if (p.decision.score < faceAnalyzer.getReadyScoreThreshold() || faceBlocked) {
-      faceAnalyzer.resetHysteresis();
-      faceBlendshapes = null;
-    } else if (
-      faceAnalyzer.shouldRunInference({ score: p.decision.score, now: p.now, isBlocked: false })
-    ) {
-      const detectedFace = faceLandmarker.detectForVideo(
-        p.preparedSource || p.video,
-        p.lastTimestamp
-      );
+      gazeAnalyzer.resetHysteresis();
+    } else if (shouldInfer) {
+      const detected = faceLandmarker.detectForVideo(p.preparedSource || p.video, p.lastTimestamp);
       faceAnalyzer.markInferenceRun(p.now);
-      faceBlendshapes = detectedFace.blendshapes;
-      const rFace = /** @type {import("../core/engineTypes.js").PoseReferenceWithFace} */ (p.ref);
-      faceResult = faceAnalyzer.analyze({
-        blendshapes: detectedFace.blendshapes,
-        refBlendshapes: rFace.faceBlendshapes ?? null,
-        refMood: rFace.expressionMood ?? null,
-        now: p.now
-      });
+      faceBlendshapes = detected.blendshapes;
+      evalFaceAndGaze(detected, true);
     } else {
       faceResult = faceAnalyzer.getLastResult();
+      gazeResult = isRear
+        ? gazeAnalyzer.getLastResult(p.now)
+        : (gazeAnalyzer.resetHysteresis(), INVALID_GAZE_RESULT);
     }
+
     const qGate = caps.useBlinkBlurGate
       ? qualityGate.evaluate({
           ...gateCtx,
@@ -159,76 +207,114 @@ export function createCameraFrameGates(options = {}) {
           now: p.now
         })
       : IDLE_BLINK_BLUR_RESULT;
+    lastGazeResult = gazeResult;
     return {
       gate,
       qGate,
       gateBlocked: gate.blocked || qGate.blocked,
-      faceResult
+      faceResult,
+      gazeResult,
+      lastFaceBlendshapes: getLastFaceBlendshapes(p.now)
     };
   }
 
-  /**
-   * Сэмплирует свет (только в `"advanced"`), выбирает итоговую подсказку кадра и флаг озвучки.
-   * @param {{
-   *   decision: ReturnType<ReturnType<typeof import("../core/cameraFramePipeline.js").createCameraFramePipeline>["evaluateFrame"]>,
-   *   gate: ReturnType<ReturnType<typeof createPhotobomberGate>["evaluate"]>,
-   *   qGate: ReturnType<ReturnType<typeof createShutterQualityGateService>["evaluate"]>,
-   *   faceResult: ReturnType<ReturnType<typeof createFaceExpressionAnalyzer>["analyze"]>,
-   *   video: HTMLVideoElement,
-   *   userLandmarks: import("../core/types.js").JointPoint[] | null,
-   *   now: number,
-   *   cooldownMs: number,
-   *   isRecordingPose: boolean,
-   *   isTimerRunning: boolean,
-   *   engineProfile?: import("../core/types.js").EngineProfile
-   * }} p
-   */
+  /** @param {ResolveHintInput} p */
   function resolveHintAndSpeech(p) {
     const caps = getEngineProfileCapabilities(p.engineProfile);
     const lightAnalysis = caps.useLightAnalyzer
       ? lightSampler.sample(p.video, p.userLandmarks, p.now).analysis
       : INVALID_LIGHT_RESULT;
     const activeGate = p.gate.blocked ? p.gate : p.qGate.blocked && p.qGate.hintId ? p.qGate : null;
+    const pitch = p.pitchSnapshot !== undefined ? p.pitchSnapshot : lastPitchSnapshot;
+    const gaze = p.gazeResult !== undefined ? p.gazeResult : lastGazeResult;
+
+    const rawId = p.decision.hintId;
+    const poseEntry =
+      rawId && Object.prototype.hasOwnProperty.call(POSE_HINT_DICTIONARY, rawId)
+        ? POSE_HINT_DICTIONARY[/** @type {import("../core/types.js").PoseHintId} */ (rawId)]
+        : null;
+    const isPriority1 = Boolean(
+      poseEntry?.priority === 1 || /** @type {string} */ (rawId) === "face_come_closer"
+    );
+    const usePitch = Boolean(
+      !activeGate &&
+      !isPriority1 &&
+      p.decision.trackingState !== "free" &&
+      p.cooldownMs <= 0 &&
+      !p.isRecordingPose &&
+      !p.isTimerRunning &&
+      pitch?.active &&
+      pitch.hasData &&
+      !pitch.isLocked &&
+      pitch.hintId &&
+      pitch.hint
+    );
+
+    const makeHint = (hint, hintId, isPitchHint) => ({
+      hint,
+      hintId,
+      isLightHint: false,
+      isFaceHint: false,
+      isPitchHint
+    });
     const resolvedHint = activeGate
-      ? {
-          hint: activeGate.hint,
-          hintId: activeGate.hintId || "",
-          isLightHint: false,
-          isFaceHint: false
-        }
-      : resolveFaceFrameHint(
-          resolveEffectiveFrameHint(
-            {
-              hint: p.decision.hint,
-              hintId: p.decision.hintId,
-              trackingState: p.decision.trackingState,
-              cooldownMs: p.cooldownMs
-            },
-            lightAnalysis
-          ),
-          p.faceResult,
-          p.decision.score,
-          p.decision.trackingState,
-          p.cooldownMs
-        );
+      ? makeHint(activeGate.hint, activeGate.hintId || "", false)
+      : usePitch && pitch?.hintId
+        ? makeHint(pitch.hint, pitch.hintId, true)
+        : {
+            ...resolveFaceFrameHint(
+              resolveEffectiveFrameHint(
+                {
+                  hint: p.decision.hint,
+                  hintId: p.decision.hintId,
+                  trackingState: p.decision.trackingState,
+                  cooldownMs: p.cooldownMs
+                },
+                lightAnalysis
+              ),
+              p.faceResult,
+              p.decision.score,
+              p.decision.trackingState,
+              p.cooldownMs
+            ),
+            isPitchHint: false
+          };
+
+    const busy = p.isRecordingPose || p.isTimerRunning;
     const shouldSpeakHint =
       Boolean(p.decision.hasVoicePresence) &&
       (p.decision.shouldSpeak ||
         Boolean(activeGate) ||
-        ((resolvedHint.isLightHint || resolvedHint.isFaceHint) &&
-          !p.isRecordingPose &&
-          !p.isTimerRunning)) &&
+        ((resolvedHint.isPitchHint || resolvedHint.isLightHint || resolvedHint.isFaceHint) &&
+          !busy)) &&
       p.cooldownMs <= 0;
-    return { resolvedHint, shouldSpeakHint };
+
+    const gazeVoiceHint =
+      !shouldSpeakHint &&
+      Boolean(p.decision.hasVoicePresence) &&
+      p.decision.trackingState !== "free" &&
+      p.decision.trackingState !== "waiting" &&
+      !busy &&
+      p.cooldownMs <= 0 &&
+      gaze?.valid &&
+      gaze.shouldHint &&
+      gaze.hintId
+        ? { hintId: gaze.hintId, hint: gaze.hint }
+        : null;
+
+    return { resolvedHint, shouldSpeakHint, gazeVoiceHint };
   }
 
   return {
     clearDetection,
-    resetForFree,
-    resetForWaiting,
-    resetForSession,
-    dispose,
+    resetForFree: () => resetTransient(false),
+    resetForWaiting: () => resetTransient(true),
+    resetForSession: () => disposeResources(true),
+    dispose: () => disposeResources(false),
     evaluateGates,
-    resolveHintAndSpeech
+    resolveHintAndSpeech,
+    getLastFaceBlendshapes,
+    /** @param {number} now */
+    markGazeHintSpoken: (now) => gazeAnalyzer.markSpoken(now)
   };
 }
