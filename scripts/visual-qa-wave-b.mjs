@@ -234,7 +234,15 @@ export async function runCameraWaveBSteps({ page, baseUrl, snap }) {
     if (stand) {
       store.setActiveReference({ ...stand, id: "qa-pitch-pose", targetPitchDeg: -15 });
       const live = stand.landmarks.map((p, i) =>
-        i === 13 || i === 15 ? { ...p, y: p.y - 0.045, x: p.x + 0.03 } : { ...p }
+        i === 13
+          ? { ...p, x: p.x + 0.08, y: p.y - 0.02 }
+          : i === 15
+            ? { ...p, x: p.x - 0.09, y: p.y - 0.14 }
+            : i === 14
+              ? { ...p, x: p.x - 0.06, y: p.y - 0.01 }
+              : i === 16
+                ? { ...p, x: p.x + 0.08, y: p.y - 0.12 }
+                : { ...p }
       );
       /** @type {any} */ (window).__pozyQaMpMock = {
         landmarks: [live],
@@ -244,7 +252,7 @@ export async function runCameraWaveBSteps({ page, baseUrl, snap }) {
         facialTransformationMatrixes: []
       };
     }
-    store.updateSettings({ horizonLevel: true, captureMode: "auto" });
+    store.updateSettings({ horizonLevel: true, captureMode: "auto", threshold: 95 });
   });
   for (let i = 0; i < 6; i += 1) {
     await page.evaluate(() => {
@@ -297,11 +305,15 @@ export async function runCameraWaveBSteps({ page, baseUrl, snap }) {
     const wall = presets.find((p) => p.id === "wall-lean");
     if (wall) {
       const live = wall.landmarks.map((p, i) =>
-        i === 13 || i === 15
-          ? { ...p, x: p.x + 0.05, y: p.y - 0.06 }
-          : i === 14 || i === 16
-            ? { ...p, x: p.x - 0.045, y: p.y + 0.04 }
-            : { ...p }
+        i === 13
+          ? { ...p, x: p.x + 0.09, y: p.y - 0.02 }
+          : i === 15
+            ? { ...p, x: p.x - 0.08, y: p.y - 0.15 }
+            : i === 14
+              ? { ...p, x: p.x - 0.07, y: p.y + 0.01 }
+              : i === 16
+                ? { ...p, x: p.x + 0.08, y: p.y - 0.13 }
+                : { ...p }
       );
       /** @type {any} */ (window).__pozyQaMpMock = {
         landmarks: [live],

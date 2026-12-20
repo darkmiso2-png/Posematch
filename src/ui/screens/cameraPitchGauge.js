@@ -151,8 +151,8 @@ export function createCameraPitchGauge({ viewportBox, bottomEl, dockEl, onPermis
     try {
       const granted = await requestOrientationPermission();
       if (!isMounted || cleanedUp || myEpoch !== mountEpoch) return;
-      if (granted) onPermissionGranted?.();
       render();
+      if (granted) onPermissionGranted?.();
     } finally {
       requestingPermission = false;
       if (isMounted && !cleanedUp && myEpoch === mountEpoch) btnGrant.disabled = false;
