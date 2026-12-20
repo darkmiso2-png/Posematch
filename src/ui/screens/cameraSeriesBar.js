@@ -1,41 +1,9 @@
+import { buildPlaylistUiSnapshot } from "../../core/playlistSessionLogic.js";
 import { AudioFX } from "../../services/audioFx.js";
 import { Haptics } from "../../services/hapticsService.js";
-import { getState, setPoseQueueIndex } from "../../state/store.js";
-import { createViewportPointerBinder } from "./cameraPointerBinder.js";
-import { createCameraSeriesPeek } from "./cameraSeriesPeek.js";
-
-const SWIPE_MIN_X = 52;
-const SWIPE_CAPTURE_PX = 8;
-
-/**
- * Безопасный обход предков без опоры на `Element.closest` (совместимость с DOM-моками).
- * @param {EventTarget | null} target
- * @returns {boolean}
- */
-function isInteractiveControlTarget(target) {
-  let cur = /** @type {any} */ (target);
-  while (cur && typeof cur === "object") {
-    const tag = String(cur.tagName || "").toUpperCase();
-    if (tag === "BUTTON" || tag === "INPUT" || tag === "SELECT" || tag === "A") return true;
-    const role = typeof cur.getAttribute === "function" ? cur.getAttribute("role") : null;
-    if (role === "button" || role === "slider" || role === "radio" || role === "tab") return true;
-    const cls = cur.classList;
-    if (
-      cls?.contains?.("cam-top") ||
-      cls?.contains?.("cam-bottom") ||
-      cls?.contains?.("morph-dock-wrap") ||
-      cls?.contains?.("cam-queue-pill-wrap") ||
-      cls?.contains?.("cam-denied-overlay") ||
-      cls?.contains?.("cam-nopose-stage") ||
-      cls?.contains?.("cam-nopose-card") ||
-      cls?.contains?.("countdown-overlay")
-    ) {
-      return true;
-    }
-    cur = cur.parentElement || null;
-  }
-  return false;
-}
+import { getState, navigateTo, setPoseQueueIndex } from "../../state/store.js";
+import { createCameraPlaylistDom } from "./cameraPlaylistDom.js";
+import { createCameraSeriesSwipe } from "./cameraSeriesSwipe.js";
 
 /**
  * Находит `.app-shell` предка без опоры на `Element.closest` (совместимость с DOM-моками).
@@ -52,7 +20,8 @@ function resolveAppShell(root) {
 }
 
 /**
- * Плашка серий `1 / N` и горизонтальный свайп по видоискателю с живым превью.
+ * Капсула плейлиста поз (`[3.1]`), плашка статуса серии (`[2.2]`), кнопка метки (`[AI-24]`)
+ * и горизонтальный свайп по видоискателю с живым превью.
  * @param {{
  *   screenRoot?: HTMLElement,
  *   viewportBox: HTMLElement,
@@ -60,12 +29,23 @@ function resolveAppShell(root) {
  *   dockEl: HTMLElement,
  *   isDockOpen?: () => boolean,
  *   onStepPose?: (nextIndex: number, dir: 1 | -1) => void,
+ *   onToggleAnchor?: () => void,
+ *   onOpenGallery?: () => void,
  *   onInteraction?: () => void
  * }} options
  */
 export function createCameraSeriesBar(options) {
-  const { screenRoot, viewportBox, bottomEl, dockEl, isDockOpen, onStepPose, onInteraction } =
-    options;
+  const {
+    screenRoot,
+    viewportBox,
+    bottomEl,
+    dockEl,
+    isDockOpen,
+    onStepPose,
+    onToggleAnchor,
+    onOpenGallery,
+    onInteraction
+  } = options;
 
   const wrap = document.createElement("div");
   wrap.id = "cam-series-bar";
@@ -73,10 +53,14 @@ export function createCameraSeriesBar(options) {
   wrap.hidden = true;
   bottomEl.insertBefore(wrap, dockEl);
 
-  const peek = createCameraSeriesPeek(viewportBox);
   let renderedKey = "";
-  /** @type {{ sx: number, sy: number, dx: number, dy: number, pointerId: number | null, captured: boolean } | null} */
-  let swipeDrag = null;
+  let anchorActive = false;
+  /** @type {import("../cameraBurstPlaylistFlow.js").BurstPillStatus | null} */
+  let burstStatus = null;
+  /** @type {import("../cameraBurstPlaylistFlow.js").PlaylistBannerState | null} */
+  let playlistBanner = null;
+  /** @type {import("../../core/types.js").AppState | null} */
+  let lastState = null;
 
   /** @param {import("../../core/types.js").AppState} [st] */
   function canSwipe(st = getState()) {
@@ -99,24 +83,37 @@ export function createCameraSeriesBar(options) {
     if (nextIdx < 0 || nextIdx >= len) return false;
     AudioFX.playTick();
     Haptics.tick();
+    playlistBanner = null;
     onInteraction?.();
     setPoseQueueIndex(nextIdx);
     onStepPose?.(nextIdx, dir);
     return true;
   }
 
-  /**
-   * @param {string} cls
-   * @param {string} text
-   * @param {boolean} [ariaHidden]
-   */
-  function makeSpan(cls, text, ariaHidden = false) {
-    const el = document.createElement("span");
-    el.className = cls;
-    el.textContent = text;
-    if (ariaHidden) el.setAttribute("aria-hidden", "true");
-    return el;
-  }
+  const swipe = createCameraSeriesSwipe({
+    viewportBox,
+    canSwipe,
+    isDockOpen,
+    onStep: (dir) => {
+      stepQueue(dir);
+    }
+  });
+
+  const playlistDom = createCameraPlaylistDom({
+    wrap,
+    onStep: (dir) => {
+      stepQueue(dir);
+    },
+    onToggleAnchor: () => {
+      onInteraction?.();
+      onToggleAnchor?.();
+    },
+    onOpenGallery: () => {
+      onInteraction?.();
+      if (onOpenGallery) onOpenGallery();
+      else navigateTo("gallery");
+    }
+  });
 
   /** @param {boolean} active */
   function syncSeriesBarClasses(active) {
@@ -124,221 +121,106 @@ export function createCameraSeriesBar(options) {
     resolveAppShell(screenRoot || viewportBox)?.classList.toggle("has-series-bar", active);
   }
 
-  /** @param {import("../../core/types.js").AppState} [state] */
-  function syncSwipeable(state = getState()) {
-    pointerBinder.setBound(true);
-    const swipeable = canSwipe(state) && !isDockOpen?.();
-    viewportBox.classList.toggle("is-series-swipeable", swipeable);
-  }
-
   /** @param {import("../../core/types.js").AppState} state */
   function render(state) {
-    const show = Boolean(
+    lastState = state;
+    const hasQueue = Boolean(
       state.activeReference &&
       !state.runtime.cameraError &&
       Array.isArray(state.poseQueue) &&
       state.poseQueue.length >= 2
     );
+    const hasBurst = Boolean(burstStatus && !state.runtime.cameraError);
+    const show = hasBurst || hasQueue;
+
     wrap.hidden = !show;
     syncSeriesBarClasses(show);
-    syncSwipeable(state);
+    swipe.syncSwipeable(state);
+
     if (!show) {
-      peek.reset();
+      swipe.resetPeek();
       if (renderedKey) {
         renderedKey = "";
-        wrap.replaceChildren();
+        playlistDom.clear();
       }
       return;
     }
 
-    const len = state.poseQueue.length;
-    const idx = Math.max(0, Math.min(len - 1, state.poseQueueIndex));
-    const mode = idx <= 0 ? "first" : idx >= len - 1 ? "last" : "mid";
-    const key = `${idx}:${len}:${mode}`;
+    if (hasBurst && burstStatus) {
+      const key = `burst:${burstStatus.phase}:${burstStatus.completed}:${burstStatus.total}:${burstStatus.bestBurstIndex ?? ""}`;
+      if (key === renderedKey) return;
+      renderedKey = key;
+      playlistDom.renderBurstPill(burstStatus);
+      return;
+    }
+
+    if (playlistBanner) {
+      const key = `banner:${playlistBanner.phase}:${playlistBanner.text}`;
+      if (key === renderedKey) return;
+      renderedKey = key;
+      playlistDom.renderPlaylistBanner(playlistBanner);
+      return;
+    }
+
+    const poses = [...(state.savedCalibrations || []), ...(state.presets || [])];
+    const snapshot = buildPlaylistUiSnapshot({
+      poseQueue: state.poseQueue,
+      poseQueueIndex: state.poseQueueIndex,
+      poses,
+      myPacks: state.myPacks,
+      phase: "active",
+      activeRef: state.activeReference
+    });
+    const key = `pl:${snapshot.index}:${snapshot.total}:${snapshot.poseName}:${snapshot.supportsSpotAnchor}:${anchorActive}`;
     if (key === renderedKey) return;
     renderedKey = key;
-
-    if (mode === "first") {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "cam-queue-pill cam-queue-pill--single clear-glass";
-      btn.setAttribute("aria-label", `Поза 1 из ${len}. Следующая поза`);
-      btn.append(
-        makeSpan("queue-pill-count tabnum", `1 / ${len}`),
-        makeSpan("queue-pill-sep", "·", true),
-        makeSpan("queue-pill-next", "Дальше"),
-        makeSpan("queue-pill-arrow", "›", true)
-      );
-      btn.addEventListener("click", () => {
-        stepQueue(1);
-      });
-      wrap.replaceChildren(btn);
-      return;
-    }
-
-    if (mode === "last") {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "cam-queue-pill cam-queue-pill--single clear-glass";
-      btn.setAttribute("aria-label", `Поза ${len} из ${len}. Вернуться к предыдущей`);
-      btn.append(
-        makeSpan("queue-pill-arrow", "‹", true),
-        makeSpan("queue-pill-count tabnum", `${len} / ${len}`)
-      );
-      btn.addEventListener("click", () => {
-        stepQueue(-1);
-      });
-      wrap.replaceChildren(btn);
-      return;
-    }
-
-    const pill = document.createElement("div");
-    pill.className = "cam-queue-pill cam-queue-pill--dual clear-glass";
-    pill.setAttribute("role", "group");
-    pill.setAttribute("aria-label", `Поза ${idx + 1} из ${len}`);
-
-    const prevBtn = document.createElement("button");
-    prevBtn.type = "button";
-    prevBtn.className = "queue-pill-side";
-    prevBtn.setAttribute("aria-label", "Предыдущая поза");
-    prevBtn.textContent = "‹";
-    prevBtn.addEventListener("click", () => {
-      stepQueue(-1);
-    });
-
-    const nextBtn = document.createElement("button");
-    nextBtn.type = "button";
-    nextBtn.className = "queue-pill-side";
-    nextBtn.setAttribute("aria-label", "Следующая поза");
-    nextBtn.textContent = "›";
-    nextBtn.addEventListener("click", () => {
-      stepQueue(1);
-    });
-
-    pill.append(prevBtn, makeSpan("queue-pill-count tabnum", `${idx + 1} / ${len}`), nextBtn);
-    wrap.replaceChildren(pill);
+    playlistDom.renderPlaylistRow(snapshot, anchorActive);
   }
 
-  /** @param {number | null} pointerId */
-  function releaseCaptureSafe(pointerId) {
-    if (pointerId === null || typeof viewportBox.releasePointerCapture !== "function") return;
-    try {
-      viewportBox.releasePointerCapture(pointerId);
-    } catch {
-      /* ignore if capture was not active */
-    }
+  /** @param {import("../cameraBurstPlaylistFlow.js").BurstPillStatus | null} next */
+  function setBurstStatus(next) {
+    burstStatus = next;
+    render(lastState || getState());
   }
 
-  /** @param {PointerEvent} e */
-  function handlePointerDown(e) {
-    if (isDockOpen?.() || !canSwipe()) return;
-    if (typeof e.button === "number" && e.button > 0) return;
-    if (isInteractiveControlTarget(e.target)) return;
-    swipeDrag = {
-      sx: Number(e.clientX || 0),
-      sy: Number(e.clientY || 0),
-      dx: 0,
-      dy: 0,
-      pointerId: typeof e.pointerId === "number" ? e.pointerId : null,
-      captured: false
-    };
+  /** @param {import("../cameraBurstPlaylistFlow.js").PlaylistBannerState | null} next */
+  function setPlaylistBanner(next) {
+    playlistBanner = next;
+    render(lastState || getState());
   }
 
-  /** @param {PointerEvent} e */
-  function handlePointerMove(e) {
-    if (!swipeDrag) return;
-    if (
-      swipeDrag.pointerId !== null &&
-      typeof e.pointerId === "number" &&
-      e.pointerId !== swipeDrag.pointerId
-    ) {
-      return;
-    }
-    swipeDrag.dx = Number(e.clientX || 0) - swipeDrag.sx;
-    swipeDrag.dy = Number(e.clientY || 0) - swipeDrag.sy;
-    const absX = Math.abs(swipeDrag.dx);
-    const absY = Math.abs(swipeDrag.dy);
-    if (
-      !swipeDrag.captured &&
-      swipeDrag.pointerId !== null &&
-      absX > SWIPE_CAPTURE_PX &&
-      absX > absY &&
-      typeof viewportBox.setPointerCapture === "function"
-    ) {
-      swipeDrag.captured = true;
-      try {
-        viewportBox.setPointerCapture(swipeDrag.pointerId);
-      } catch {
-        /* ignore unsupported pointer capture */
-      }
-    }
-    peek.update(swipeDrag.dx, swipeDrag.dy, getState());
+  /** @param {boolean} next */
+  function setAnchorActive(next) {
+    const resolved = Boolean(next);
+    if (anchorActive === resolved) return;
+    anchorActive = resolved;
+    render(lastState || getState());
   }
-
-  /** @param {PointerEvent} e */
-  function handlePointerUp(e) {
-    const cur = swipeDrag;
-    if (!cur) return;
-    if (
-      cur.pointerId !== null &&
-      typeof e?.pointerId === "number" &&
-      e.pointerId !== cur.pointerId
-    ) {
-      return;
-    }
-    swipeDrag = null;
-    if (cur.captured) releaseCaptureSafe(cur.pointerId);
-    peek.reset();
-    if (isDockOpen?.() || !canSwipe()) return;
-    const absX = Math.abs(cur.dx);
-    const absY = Math.abs(cur.dy);
-    if (absX >= SWIPE_MIN_X && absX > absY * 1.15) {
-      const dir = cur.dx < 0 ? 1 : -1;
-      stepQueue(dir);
-    }
-  }
-
-  /** @param {PointerEvent} e */
-  function handlePointerCancel(e) {
-    const cur = swipeDrag;
-    if (!cur) return;
-    if (
-      cur.pointerId !== null &&
-      typeof e?.pointerId === "number" &&
-      e.pointerId !== cur.pointerId
-    ) {
-      return;
-    }
-    swipeDrag = null;
-    if (cur.captured) releaseCaptureSafe(cur.pointerId);
-    peek.reset();
-  }
-
-  const pointerBinder = createViewportPointerBinder(viewportBox, [
-    ["pointerdown", handlePointerDown],
-    ["pointermove", handlePointerMove],
-    ["pointerup", handlePointerUp],
-    ["pointercancel", handlePointerCancel]
-  ]);
-  pointerBinder.setBound(true);
 
   return {
     el: wrap,
     render,
     stepQueue,
-    syncSwipeable,
+    syncSwipeable: swipe.syncSwipeable,
+    setBurstStatus,
+    setPlaylistBanner,
+    setAnchorActive,
+    hasBurstStatus: () => Boolean(burstStatus),
     /** @param {boolean} _hidden - BUG-48: серия остаётся видимой, тост поднимается выше */
     setToastHidden(_hidden) {
       wrap.classList.remove("is-toast-hidden");
       wrap.removeAttribute("aria-hidden");
     },
     cleanup() {
-      if (swipeDrag?.captured) releaseCaptureSafe(swipeDrag.pointerId);
-      swipeDrag = null;
-      peek.cleanup();
+      burstStatus = null;
+      playlistBanner = null;
+      anchorActive = false;
+      renderedKey = "";
+      lastState = null;
+      swipe.cleanup();
+      playlistDom.cleanup();
+      wrap.hidden = true;
       syncSeriesBarClasses(false);
-      viewportBox.classList.remove("is-series-swipeable");
-      pointerBinder.setBound(false);
     }
   };
 }

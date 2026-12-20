@@ -5,14 +5,89 @@ import { BURST_INTERVAL_MS, BURST_SHOT_COUNT } from "../core/constants.js";
  * @property {ReturnType<typeof setTimeout>} id
  * @property {() => void} resolve
  *
+ * @typedef {Object} BurstCapturedFrameInfo
+ * @property {boolean} saved
+ * @property {string} [shotId]
+ * @property {string} [burstGroupId]
+ * @property {number} burstIndex - Строго 1-based (`1..burstCount`)
+ * @property {number} poseScore
+ * @property {boolean} hasPoseScore
+ * @property {import("../core/blinkBlurGateLogic.js").LaplacianSharpnessResult | null} sharpness
+ * @property {import("../core/engineTypes.js").FaceBlendshapesInput | null} blendshapes
+ *
  * @typedef {Object} CameraBurstRunnerDeps
- * @property {(score: number, mirrorCamera: boolean, fromGesture: boolean, skipFlash: boolean) => Promise<boolean>} capture
+ * @property {(
+ *   score: number,
+ *   mirrorCamera: boolean,
+ *   fromGesture: boolean,
+ *   skipFlash: boolean,
+ *   burstMeta?: import("../core/runtimeTypes.js").BurstMetaInput
+ * ) => Promise<boolean | BurstCapturedFrameInfo>} capture
  * @property {() => boolean} isStreamReady
  * @property {() => boolean} isCameraViewActive
  * @property {() => number} getLastScore
  * @property {() => boolean} getMirror
- * @property {(savedCount: number, lastScore: number) => void} onFinish
+ * @property {(index: number, total: number) => void} [onProgress]
+ * @property {(savedCount: number) => void} [onScoringStart]
+ * @property {() => void} [onCancel]
+ * @property {() => string} [createBurstGroupId]
+ * @property {(savedCount: number, lastScore: number, frames?: BurstCapturedFrameInfo[]) => void} onFinish
  */
+
+let burstGroupSeq = 0;
+
+/** @returns {string} */
+function defaultBurstGroupId() {
+  burstGroupSeq += 1;
+  return `burst-${Date.now()}-${burstGroupSeq}`;
+}
+
+/**
+ * Приводит ответ `deps.capture` (legacy `boolean` или Wave B `BurstCapturedFrameInfo`) к единому виду.
+ * @param {boolean | BurstCapturedFrameInfo | null | undefined} raw
+ * @param {string} burstGroupId
+ * @param {number} burstIndex
+ * @param {number} fallbackScore
+ * @returns {BurstCapturedFrameInfo}
+ */
+function normalizeCaptureResult(raw, burstGroupId, burstIndex, fallbackScore) {
+  if (typeof raw === "boolean") {
+    return {
+      saved: raw,
+      burstGroupId,
+      burstIndex,
+      poseScore: fallbackScore,
+      hasPoseScore: false,
+      sharpness: null,
+      blendshapes: null
+    };
+  }
+  if (!raw || typeof raw !== "object") {
+    return {
+      saved: false,
+      burstGroupId,
+      burstIndex,
+      poseScore: fallbackScore,
+      hasPoseScore: false,
+      sharpness: null,
+      blendshapes: null
+    };
+  }
+  const normalizedIdx =
+    typeof raw.burstIndex === "number" && Number.isInteger(raw.burstIndex) && raw.burstIndex >= 1
+      ? raw.burstIndex
+      : burstIndex;
+  return {
+    saved: Boolean(raw.saved),
+    ...(raw.shotId ? { shotId: raw.shotId } : {}),
+    burstGroupId: raw.burstGroupId || burstGroupId,
+    burstIndex: normalizedIdx,
+    poseScore: Number.isFinite(raw.poseScore) ? raw.poseScore : fallbackScore,
+    hasPoseScore: Boolean(raw.hasPoseScore),
+    sharpness: raw.sharpness ?? null,
+    blendshapes: raw.blendshapes ?? null
+  };
+}
 
 /**
  * Контроллер серии снимков burst (до BURST_SHOT_COUNT кадров с интервалом BURST_INTERVAL_MS).
@@ -57,15 +132,20 @@ export function createCameraBurstRunner(deps) {
       clearTimeout(entry.id);
       entry.resolve();
     }
+    if (hadBurst) deps.onCancel?.();
     return hadBurst;
   }
 
   /**
    * @param {number} myBurst
+   * @param {string} burstGroupId
    * @param {number} initialScore
+   * @param {BurstCapturedFrameInfo} firstFrame
    * @returns {Promise<void>}
    */
-  async function runRemaining(myBurst, initialScore) {
+  async function runRemaining(myBurst, burstGroupId, initialScore, firstFrame) {
+    /** @type {BurstCapturedFrameInfo[]} */
+    const frames = [firstFrame];
     let savedCount = 1;
     let lastBurstScore = initialScore;
     try {
@@ -73,17 +153,28 @@ export function createCameraBurstRunner(deps) {
         await waitBurstDelay(BURST_INTERVAL_MS);
         if (myBurst !== burstToken || !deps.isStreamReady()) break;
         const curScore = deps.getLastScore();
-        const ok = await deps.capture(curScore, deps.getMirror(), false, true);
-        if (ok) {
-          savedCount += 1;
+        const nextIndex = savedCount + 1;
+        const raw = await deps.capture(curScore, deps.getMirror(), false, true, {
+          burstGroupId,
+          burstIndex: nextIndex,
+          burstCount: BURST_SHOT_COUNT
+        });
+        const frame = normalizeCaptureResult(raw, burstGroupId, nextIndex, curScore);
+        if (frame.saved) {
+          frames.push(frame);
+          savedCount = frames.length;
           lastBurstScore = curScore;
+          if (myBurst === burstToken) {
+            deps.onProgress?.(savedCount, BURST_SHOT_COUNT);
+          }
         }
         if (myBurst !== burstToken || !deps.isStreamReady()) break;
       }
     } finally {
       if (myBurst === burstToken) isBursting = false;
       if (savedCount > 0 && deps.isCameraViewActive()) {
-        deps.onFinish(savedCount, lastBurstScore);
+        if (savedCount >= 2) deps.onScoringStart?.(savedCount);
+        deps.onFinish(savedCount, lastBurstScore, frames);
       }
     }
   }
@@ -99,15 +190,24 @@ export function createCameraBurstRunner(deps) {
     if (isBursting) return false;
     isBursting = true;
     const myBurst = ++burstToken;
-    const firstSaved = await deps.capture(score, mirrorCamera, fromGesture, false);
-    if (!firstSaved || myBurst !== burstToken || !deps.isStreamReady()) {
+    const burstGroupId = deps.createBurstGroupId
+      ? deps.createBurstGroupId()
+      : defaultBurstGroupId();
+    const rawFirst = await deps.capture(score, mirrorCamera, fromGesture, false, {
+      burstGroupId,
+      burstIndex: 1,
+      burstCount: BURST_SHOT_COUNT
+    });
+    const firstFrame = normalizeCaptureResult(rawFirst, burstGroupId, 1, score);
+    if (!firstFrame.saved || myBurst !== burstToken || !deps.isStreamReady()) {
       if (myBurst === burstToken) isBursting = false;
-      if (firstSaved && deps.isCameraViewActive()) {
-        deps.onFinish(1, score);
+      if (firstFrame.saved && deps.isCameraViewActive()) {
+        deps.onFinish(1, score, [firstFrame]);
       }
       return false;
     }
-    void runRemaining(myBurst, score);
+    deps.onProgress?.(1, BURST_SHOT_COUNT);
+    void runRemaining(myBurst, burstGroupId, score, firstFrame);
     return true;
   }
 

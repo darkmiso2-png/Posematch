@@ -313,7 +313,7 @@ describe("QA Parity Wave 5: E2 Camera P2 Polish (BUG-08, 32, 46, 47, 53, 54)", (
     expect(camCss).not.toMatch(/\.shutter:active[^}]*--coat-/s);
   });
 
-  it("BUG-54: matches pozy-moc series bar wording and aria-hidden attributes across first, middle, and last steps", () => {
+  it("BUG-54: matches Wave B [3.1] playlist capsule wording (N из M <name>, 0 middots) and aria-hidden attributes across first, middle, and last steps", () => {
     const st = getState();
     const p1 = makeRef(st.presets[0].id);
     const p2 = makeRef(st.presets[1].id);
@@ -324,25 +324,44 @@ describe("QA Parity Wave 5: E2 Camera P2 Polish (BUG-08, 32, 46, 47, 53, 54)", (
     const view = mountScreen();
     const bar = /** @type {HTMLElement} */ (root.querySelector("#cam-series-bar"));
 
-    // First: 1 / 3 · Дальше ›
-    expect(bar.querySelector(".queue-pill-count")?.textContent).toBe("1 / 3");
-    expect(bar.querySelector(".queue-pill-sep")?.getAttribute("aria-hidden")).toBe("true");
-    expect(bar.querySelector(".queue-pill-next")?.textContent).toBe("Дальше");
-    expect(bar.querySelector(".queue-pill-arrow")?.getAttribute("aria-hidden")).toBe("true");
+    // First: 1 из 3 <name>, prev disabled, next enabled, 0 middots
+    expect(bar.querySelector(".cam-playlist-count")?.textContent).toBe("1 из 3");
+    expect(bar.querySelector(".cam-playlist-name")?.textContent).toBe(st.presets[0].name);
+    expect(bar.querySelector(".cam-playlist-steps")?.getAttribute("aria-hidden")).toBe("true");
+    expect(bar.querySelectorAll(".cam-playlist-seg").length).toBe(3);
+    expect(/** @type {HTMLButtonElement} */ (bar.querySelector("#cam-pl-prev")).disabled).toBe(
+      true
+    );
+    expect(/** @type {HTMLButtonElement} */ (bar.querySelector("#cam-pl-next")).disabled).toBe(
+      false
+    );
+    expect(bar.innerHTML).not.toContain("·");
 
-    // Middle: ‹ 2 / 3 ›
+    // Middle: ‹ 2 из 3 <name> ›
     setPoseQueueIndex(1);
     view.render(getState());
-    expect(bar.querySelector(".queue-pill-count")?.textContent).toBe("2 / 3");
-    expect(bar.querySelector(".queue-pill-next")).toBeNull();
+    expect(bar.querySelector(".cam-playlist-count")?.textContent).toBe("2 из 3");
+    expect(bar.querySelector(".cam-playlist-name")?.textContent).toBe(st.presets[1].name);
     expect(bar.querySelectorAll(".queue-pill-side").length).toBe(2);
+    expect(/** @type {HTMLButtonElement} */ (bar.querySelector("#cam-pl-prev")).disabled).toBe(
+      false
+    );
+    expect(/** @type {HTMLButtonElement} */ (bar.querySelector("#cam-pl-next")).disabled).toBe(
+      false
+    );
 
-    // Last: ‹ 3 / 3
+    // Last: ‹ 3 из 3 <name>, next disabled
     setPoseQueueIndex(2);
     view.render(getState());
-    expect(bar.querySelector(".queue-pill-count")?.textContent).toBe("3 / 3");
-    expect(bar.querySelector(".queue-pill-arrow")?.getAttribute("aria-hidden")).toBe("true");
-    expect(bar.querySelector(".queue-pill-arrow")?.textContent).toBe("‹");
+    expect(bar.querySelector(".cam-playlist-count")?.textContent).toBe("3 из 3");
+    expect(bar.querySelector(".cam-playlist-name")?.textContent).toBe(st.presets[2].name);
+    expect(/** @type {HTMLButtonElement} */ (bar.querySelector("#cam-pl-prev")).disabled).toBe(
+      false
+    );
+    expect(/** @type {HTMLButtonElement} */ (bar.querySelector("#cam-pl-next")).disabled).toBe(
+      true
+    );
+    expect(bar.innerHTML).not.toContain("·");
     view.cleanup();
   });
 });

@@ -92,15 +92,17 @@ describe("Camera v2b: series 1/N + swipe, 0.8s hold arc, flight + thumb hop, foc
     startPoseQueue([p1.id, p2.id, p3.id]);
     view.render(getState());
     expect(bar.hidden).toBe(false);
-    expect(bar.querySelector(".queue-pill-count")?.textContent).toBe("1 / 3");
-    expect(bar.querySelector(".queue-pill-next")?.textContent).toBe("Дальше");
+    expect(bar.querySelector(".cam-playlist-count")?.textContent).toBe("1 из 3");
+    expect(bar.querySelector(".cam-playlist-name")?.textContent).toBe(st.presets[0].name);
+    expect(bar.innerHTML).not.toContain("·");
 
-    const nextBtn = /** @type {HTMLButtonElement} */ (bar.querySelector("button"));
+    const nextBtn = /** @type {HTMLButtonElement} */ (bar.querySelector("#cam-pl-next"));
     nextBtn.click();
     view.render(getState());
     expect(getState().poseQueueIndex).toBe(1);
     expect(onSeriesPoseStep).toHaveBeenCalledTimes(1);
-    expect(bar.querySelector(".queue-pill-count")?.textContent).toBe("2 / 3");
+    expect(bar.querySelector(".cam-playlist-count")?.textContent).toBe("2 из 3");
+    expect(bar.querySelector(".cam-playlist-name")?.textContent).toBe(st.presets[1].name);
 
     const viewport = /** @type {HTMLElement} */ (root.querySelector(".viewport-box"));
     // Горизонтальный свайп влево -> следующая поза (2 -> 3)
@@ -109,7 +111,8 @@ describe("Camera v2b: series 1/N + swipe, 0.8s hold arc, flight + thumb hop, foc
     sendPointer(viewport, { type: "pointerup" });
     view.render(getState());
     expect(getState().poseQueueIndex).toBe(2);
-    expect(bar.querySelector(".queue-pill-count")?.textContent).toBe("3 / 3");
+    expect(bar.querySelector(".cam-playlist-count")?.textContent).toBe("3 из 3");
+    expect(bar.querySelector(".cam-playlist-name")?.textContent).toBe(st.presets[2].name);
 
     // Вертикальный свайп должен игнорироваться
     sendPointer(viewport, { type: "pointerdown", clientX: 200, clientY: 200, target: viewport });
