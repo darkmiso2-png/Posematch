@@ -28,7 +28,7 @@ import { bakeMirroredImageDataUrl } from "./calibrationViewHelpers.js";
 
 /**
  * Подключает кнопки тулбара (`Отменить`, `Л ↔ П`, `Отразить`, `Сброс`), закрытие пилюли раздвижки,
- * восстановление скрытых точек, QR-позу, Назад и Сохранить (pre-extract из calibrationScreenBindings.js).
+ * восстановление скрытых точек, QR-позу, Назад и Сохранить (с поддержкой `[AI-40]` и `[2.7]`).
  * @param {import("./calibrationScreenBindings.js").CalibrationBindingsContext} ctx
  * @param {{
  *   flushNameSync: (immediate?: boolean) => void,
@@ -47,7 +47,7 @@ export function bindCalibrationToolButtons(ctx, helpers) {
   };
 
   dom.qrBtn.addEventListener("click", () => {
-    if (dom.qrBtn.disabled || ctx.getTrackingMode() === "silhouette") return;
+    if (dom.qrBtn.disabled || ctx.getTrackingMode() !== "skeleton") return;
     const draft = ctx.getDraft();
     if (!draft?.id) return;
     helpers.flushNameSync(true);
@@ -64,7 +64,7 @@ export function bindCalibrationToolButtons(ctx, helpers) {
   dom.hiddenChipsEl.addEventListener("click", (e) => {
     const chip = /** @type {HTMLElement | null} */ (e.target)?.closest("[data-joint-index]");
     const draft = ctx.getDraft();
-    if (!chip || !draft || ctx.getTrackingMode() === "silhouette") return;
+    if (!chip || !draft || ctx.getTrackingMode() !== "skeleton") return;
     const snap = createCalibrationSnapshot(
       draft.landmarks,
       ctx.getIsMirrored(),
@@ -83,7 +83,7 @@ export function bindCalibrationToolButtons(ctx, helpers) {
 
   dom.restoreAllBtn.addEventListener("click", () => {
     const draft = ctx.getDraft();
-    if (!draft || ctx.getTrackingMode() === "silhouette") return;
+    if (!draft || ctx.getTrackingMode() !== "skeleton") return;
     const indices = getRestorableJointIndicesForFraming(draft.landmarks, ctx.getEffectiveFraming());
     if (indices.length === 0) return;
     ctx.pushHistory(draft);
@@ -97,11 +97,12 @@ export function bindCalibrationToolButtons(ctx, helpers) {
 
   dom.undoBtn.addEventListener("click", () => {
     const draft = ctx.getDraft();
-    if (!draft || !ctx.hasHistory() || ctx.getTrackingMode() === "silhouette") return;
+    if (!draft || !ctx.hasHistory() || ctx.getTrackingMode() !== "skeleton") return;
     const entry = ctx.popHistory();
     if (entry) {
       draft.landmarks = entry.landmarks;
       ctx.setIsMirrored(entry.isMirrored);
+      ctx.syncDraftFaceForMirror();
       const restoredSwapped = Boolean(entry.isSwappedLr);
       ctx.setIsSwappedLr(restoredSwapped);
       ctx.setSwapHintVisible(restoredSwapped);
@@ -112,7 +113,7 @@ export function bindCalibrationToolButtons(ctx, helpers) {
 
   dom.swapLrBtn.addEventListener("click", () => {
     const draft = ctx.getDraft();
-    if (!draft || ctx.getTrackingMode() === "silhouette" || dom.swapLrBtn.disabled) return;
+    if (!draft || ctx.getTrackingMode() !== "skeleton" || dom.swapLrBtn.disabled) return;
     if (!hasSwappablePairedJoints(draft.landmarks)) return;
     ctx.pushHistory(draft);
     draft.landmarks = swapLeftRightLandmarks(draft.landmarks);
@@ -129,37 +130,66 @@ export function bindCalibrationToolButtons(ctx, helpers) {
   dom.mirrorBtn.addEventListener("click", () => {
     const draft = ctx.getDraft();
     if (!draft) return;
-    if (ctx.getTrackingMode() !== "silhouette") ctx.pushHistory(draft);
+    if (ctx.getTrackingMode() === "skeleton") ctx.pushHistory(draft);
     ctx.dismissUnclump();
     ctx.setSwapHintVisible(false);
     ctx.setIsMirrored(!ctx.getIsMirrored());
     draft.landmarks = mirrorCalibrationLandmarks(draft.landmarks);
+    ctx.syncDraftFaceForMirror();
     ctx.finishToolEdit(1);
   });
 
   dom.resetBtn.addEventListener("click", () => {
     const draft = ctx.getDraft();
     if (!draft) return;
-    if (ctx.getTrackingMode() === "silhouette") {
-      if (!ctx.getIsMirrored() && ctx.getSilOpacity() === DEFAULT_SILHOUETTE_OPACITY) return;
+    const mode = ctx.getTrackingMode();
+    const pitchChanged = ctx.getTargetPitchDeg() !== ctx.getInitialTargetPitchDeg();
+
+    if (mode === "face") {
+      const styleChanged = ctx.getFaceGuideStyle() !== ctx.getInitialFaceGuideStyle();
+      if (!ctx.getIsMirrored() && !styleChanged && !pitchChanged) return;
       if (ctx.getIsMirrored()) draft.landmarks = mirrorCalibrationLandmarks(draft.landmarks);
       ctx.setIsMirrored(false);
+      ctx.syncDraftFaceForMirror();
+      ctx.setFaceGuideStyle(ctx.getInitialFaceGuideStyle());
+      ctx.setTargetPitchDeg(ctx.getInitialTargetPitchDeg());
+      ctx.dismissUnclump();
+      finishSoftDismiss();
+      return;
+    }
+
+    if (mode === "silhouette") {
+      if (
+        !ctx.getIsMirrored() &&
+        ctx.getSilOpacity() === DEFAULT_SILHOUETTE_OPACITY &&
+        !pitchChanged
+      ) {
+        return;
+      }
+      if (ctx.getIsMirrored()) draft.landmarks = mirrorCalibrationLandmarks(draft.landmarks);
+      ctx.setIsMirrored(false);
+      ctx.syncDraftFaceForMirror();
       ctx.setSilOpacity(DEFAULT_SILHOUETTE_OPACITY);
+      ctx.setTargetPitchDeg(ctx.getInitialTargetPitchDeg());
       ctx.dismissUnclump();
       helpers.resetDetentBucket();
       finishSoftDismiss();
       return;
     }
+
     const changed =
       haveLandmarksChanged(draft.landmarks, draft.autoLandmarks) ||
       ctx.getIsMirrored() ||
-      ctx.getIsSwappedLr();
+      ctx.getIsSwappedLr() ||
+      pitchChanged;
     if (!changed) return;
     ctx.pushHistory(draft);
     draft.landmarks = resetCalibrationLandmarks(draft.autoLandmarks);
     ctx.setIsMirrored(false);
+    ctx.syncDraftFaceForMirror();
     ctx.setIsSwappedLr(false);
     ctx.setSwapHintVisible(false);
+    ctx.setTargetPitchDeg(ctx.getInitialTargetPitchDeg());
     ctx.dismissUnclump();
     finishSoftDismiss();
   });
@@ -177,13 +207,14 @@ export function bindCalibrationToolButtons(ctx, helpers) {
     if (!draft) return;
     helpers.flushNameSync(true);
     const trackingMode = ctx.getTrackingMode();
-    const skelCheck = validateCalibrationForMode(draft.landmarks, trackingMode);
+    const faceData = ctx.getFaceData();
+    const skelCheck = validateCalibrationForMode(draft.landmarks, trackingMode, faceData);
     if (!skelCheck.ok) {
       ctx.showNotice(skelCheck.error, "error");
       return;
     }
     const mirrored = ctx.getIsMirrored();
-    const framing = ctx.getEffectiveFraming();
+    const framing = trackingMode === "face" ? "closeup" : ctx.getEffectiveFraming();
     const loadedImg = ctx.getLoadedImg();
     const bakedUrl =
       mirrored && loadedImg
@@ -196,6 +227,9 @@ export function bindCalibrationToolButtons(ctx, helpers) {
       trackingMode,
       framing,
       framingLabel: FRAMING_LABELS[framing],
+      ...(faceData ? { faceData: { ...faceData } } : {}),
+      ...(trackingMode === "face" ? { faceGuideStyle: ctx.getFaceGuideStyle() } : {}),
+      targetPitchDeg: ctx.getTargetPitchDeg(),
       imageDataUrl: bakedUrl || draft.imageDataUrl,
       ...(isDataUrl && bakedUrl ? { photoUrl: bakedUrl } : {}),
       autoLandmarks: mirrored
@@ -210,7 +244,7 @@ export function bindCalibrationToolButtons(ctx, helpers) {
     }
     if (trackingMode === "silhouette") {
       updateSettings({ overlayStyle: "ghost", overlayOpacity: ctx.getSilOpacity() });
-    } else {
+    } else if (trackingMode === "skeleton") {
       updateSettings({ overlayStyle: ctx.getLayerMode() });
     }
     helpers.resetDragState();

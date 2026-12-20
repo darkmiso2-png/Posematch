@@ -61,7 +61,7 @@ export function renderCalibrationLoupeOverlay(opts) {
     drawSkeletonAndHandles
   } = opts;
 
-  if (trackingMode === "silhouette" || activeJointIdx < 0 || !landmarks[activeJointIdx]) {
+  if (trackingMode !== "skeleton" || activeJointIdx < 0 || !landmarks[activeJointIdx]) {
     loupeEl.hidden = true;
     stageEl.classList.remove("is-dragging");
     return;

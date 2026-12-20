@@ -1,5 +1,11 @@
+import { FRAMING_LABELS } from "../core/constants.js";
 import { createDefaultOverlayTransform } from "../core/overlayTransformLogic.js";
-import { validateCalibrationForMode } from "../core/trackingModeLogic.js";
+import { resolvePoseTrackingMode, validateCalibrationForMode } from "../core/trackingModeLogic.js";
+import {
+  sanitizeFaceGuideStyle,
+  sanitizeFaceReferencePose,
+  sanitizeTargetPitchDeg
+} from "../core/waveBSanitizerHelpers.js";
 import { invalidateCutout } from "../services/cutoutCacheService.js";
 import {
   saveCalibrationsList,
@@ -62,12 +68,31 @@ export function createCalibrationActions(state, notify) {
       return { ok: false, error: nameCheck.error };
     }
 
-    const skelCheck = validateCalibrationForMode(confirmedRef.landmarks, confirmedRef.trackingMode);
+    const trackingMode = resolvePoseTrackingMode(confirmedRef);
+    const faceData = sanitizeFaceReferencePose(confirmedRef.faceData);
+    const faceGuideStyle =
+      trackingMode === "face" || confirmedRef.faceGuideStyle !== undefined
+        ? sanitizeFaceGuideStyle(confirmedRef.faceGuideStyle)
+        : undefined;
+    const targetPitchDeg = sanitizeTargetPitchDeg(confirmedRef.targetPitchDeg);
+
+    const skelCheck = validateCalibrationForMode(confirmedRef.landmarks, trackingMode, faceData);
     if (!skelCheck.ok) {
       return { ok: false, error: skelCheck.error };
     }
 
-    const clean = buildCommittedCalibration(confirmedRef, nameCheck.name, saveToLibrary);
+    const normalizedRef = {
+      ...confirmedRef,
+      trackingMode,
+      ...(trackingMode === "face"
+        ? { framing: /** @type {const} */ ("closeup"), framingLabel: FRAMING_LABELS.closeup }
+        : {}),
+      faceData,
+      ...(faceGuideStyle ? { faceGuideStyle } : {}),
+      targetPitchDeg
+    };
+
+    const clean = buildCommittedCalibration(normalizedRef, nameCheck.name, saveToLibrary);
 
     if (saveToLibrary) {
       const idx = state.savedCalibrations.findIndex((c) => c.id === clean.id);

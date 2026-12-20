@@ -1,3 +1,4 @@
+import { drawPortraitGuide } from "../portraitGuideRenderer.js";
 import { renderCalibrationLoupeOverlay } from "./calibrationLoupeOverlay.js";
 import {
   drawCalibrationBackdrop,
@@ -53,7 +54,9 @@ export function readCalibrationCoatingPalette(el = null) {
  *   layerMode?: import("./calibrationSilhouetteHelper.js").CalibrationLayerMode,
  *   trackingMode?: import("../../core/types.js").TrackingMode,
  *   ghostOpacity?: number,
- *   unclumpedJointIndices?: readonly number[]
+ *   unclumpedJointIndices?: readonly number[],
+ *   faceData?: import("../../core/faceTypes.js").FaceReferencePose | null,
+ *   faceGuideStyle?: import("../../core/faceTypes.js").FaceGuideStyle
  * }} params
  */
 export function renderCalibrationStageCanvas(ctx, params) {
@@ -70,12 +73,31 @@ export function renderCalibrationStageCanvas(ctx, params) {
     layerMode = "skeleton",
     trackingMode = "skeleton",
     ghostOpacity = 85,
-    unclumpedJointIndices = []
+    unclumpedJointIndices = [],
+    faceData = null,
+    faceGuideStyle = "oval"
   } = params;
   if (!width || !height) return;
   const isSilhouette = trackingMode === "silhouette";
+  const isFace = trackingMode === "face";
   ctx.clearRect(0, 0, width, height);
   drawCalibrationBackdrop(ctx, img, width, height, landmarks, isMirrored, 0);
+  if (isFace) {
+    if (faceData) {
+      drawPortraitGuide(ctx, {
+        width,
+        height,
+        faceData,
+        guideStyle: faceGuideStyle,
+        palette,
+        isLocked: false,
+        opacity: 100,
+        showEyeDots: true,
+        mirrorCanvas: false
+      });
+    }
+    return;
+  }
   if (isSilhouette || layerMode === "outline" || layerMode === "ghost") {
     drawCalibrationSilhouetteLayer(ctx, {
       width,
