@@ -154,7 +154,7 @@ export function createCameraHudMentor(deps) {
   /** @param {Event} [e] */
   function handlePitchTagClick(e) {
     e?.stopPropagation?.();
-    if (deps.isDockOpen()) return;
+    if (deps.isDockOpen() || boundPitchTag?.classList.contains("is-faded")) return;
     const snap = deps.getPitchSnapshot();
     if (!snap.active) return;
     if ((snap.targetPitchDeg ?? 0) < 0) {

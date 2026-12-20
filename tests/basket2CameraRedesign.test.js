@@ -153,37 +153,41 @@ describe("Basket 2 Track 4 (@camera-redesign): Optical HUD, Arbitration, Symmetr
     startPoseQueue([st.presets[1].id, st.presets[0].id]);
     updateSettings({ parktronic: false });
     const view = mount();
+    const hudPill = q(root, "#hud-pill");
+    expect([hudPill.tabIndex, hudPill.getAttribute("aria-hidden")]).toEqual([-1, "true"]);
     view.updateHud(74, "Сделай полшага влево", 0, "in_frame");
 
-    const [hudPill, whisper, whisperCta] = [
-      q(root, "#hud-pill"),
-      q(root, "#cam-hud-whisper"),
-      q(root, "#cam-hud-whisper-cta")
-    ];
+    const [whisper, whisperCta] = [q(root, "#cam-hud-whisper"), q(root, "#cam-hud-whisper-cta")];
     const whisperTxt = q(whisper, ".cam-hud-whisper-text");
     const [parkMuted, pitchTag, plMid] = [
-      q(root, "#cam-park-muted"),
-      q(root, "#cam-pitch-tag"),
-      q(root, ".cam-playlist-mid")
-    ];
-
+      "#cam-park-muted",
+      "#cam-pitch-tag",
+      ".cam-playlist-mid"
+    ].map((s) => q(root, s));
+    expect([
+      hudPill.tabIndex,
+      hudPill.getAttribute("aria-hidden"),
+      parkMuted.tabIndex,
+      q(root, "#cam-pitch-wrap").getAttribute("aria-hidden"),
+      q(root, "#cam-pitch-gauge").getAttribute("aria-hidden")
+    ]).toEqual([0, "false", 0, null, "true"]);
     expect([
       hudPill.tagName,
       hudPill.classList.contains("is-optical"),
-      hudPill.classList.contains("clear-glass")
-    ]).toEqual(["BUTTON", true, false]);
-    expect([parkMuted.tagName, pitchTag.tagName, plMid.tagName]).toEqual([
-      "BUTTON",
-      "BUTTON",
-      "BUTTON"
-    ]);
-    expect(isCameraControlTarget(whisper)).toBe(true);
+      hudPill.classList.contains("clear-glass"),
+      parkMuted.tagName,
+      pitchTag.tagName,
+      plMid.tagName,
+      isCameraControlTarget(whisper)
+    ]).toEqual(["BUTTON", true, false, "BUTTON", "BUTTON", "BUTTON", true]);
 
     hudPill.click();
     expect([whisper.hidden, whisperTxt.textContent.includes("74%")]).toEqual([false, true]);
     expect(mentorSpy).toHaveBeenCalledWith(true);
     vi.advanceTimersByTime(HUD_WHISPER_AUTO_HIDE_MS);
     expect(whisper.hidden).toBe(true);
+    view.updateHud(0, "", 0, "waiting");
+    expect([hudPill.tabIndex, hudPill.getAttribute("aria-hidden")]).toEqual([-1, "true"]);
 
     pitchTag.click();
     expect([whisper.hidden, whisperTxt.textContent.includes("Наклони телефон")]).toEqual([
@@ -198,7 +202,12 @@ describe("Basket 2 Track 4 (@camera-redesign): Optical HUD, Arbitration, Symmetr
       "Включить"
     ]);
     whisperCta.click();
-    expect([getState().settings.parktronic, whisper.hidden]).toEqual([true, true]);
+    view.render(getState());
+    expect([getState().settings.parktronic, whisper.hidden, parkMuted.tabIndex]).toEqual([
+      true,
+      true,
+      -1
+    ]);
 
     plMid.click();
     expect([whisper.hidden, whisperTxt.textContent.includes("свайпай")]).toEqual([false, true]);
@@ -462,14 +471,9 @@ describe("Basket 2 Track 4 (@camera-redesign): Optical HUD, Arbitration, Symmetr
       );
     for (const f of cssFiles) expect(findUnguardedHovers(rd(`styles/${f}.css`)), f).toEqual([]);
 
-    for (const rel of [
-      "src/ui/screens/cameraHudMentor.js",
-      "src/ui/screens/cameraDockMentor.js",
-      "src/ui/screens/cameraNoPoseCard.js",
-      "styles/cameraDock.css",
-      "styles/cameraStyleOverlay.css",
-      "styles/cameraNoPose.css"
-    ]) {
+    for (const rel of "src/ui/screens/cameraHudMentor.js src/ui/screens/cameraDockMentor.js src/ui/screens/cameraNoPoseCard.js styles/cameraDock.css styles/cameraStyleOverlay.css styles/cameraNoPose.css".split(
+      " "
+    )) {
       expect(rd(rel), rel).not.toMatch(/#34d399|52,\s*211,\s*153/i);
     }
 
@@ -479,14 +483,9 @@ describe("Basket 2 Track 4 (@camera-redesign): Optical HUD, Arbitration, Symmetr
       /drop-shadow|rgba\(0,\s*0,\s*0/
     );
 
-    for (const coreFile of [
-      "src/core/presetData.js",
-      "src/core/ideaPacksCatalogA.js",
-      "src/core/ideaPacksCatalogB.js",
-      "src/core/ideaPacksData.js"
-    ]) {
-      const stripped = rd(coreFile).replace(/"[^"]*"|'[^']*'/g, "");
-      expect(stripped, coreFile).not.toMatch(/\b(document|window|navigator|localStorage)\b/);
+    for (const f of "presetData ideaPacksCatalogA ideaPacksCatalogB ideaPacksData".split(" ")) {
+      const stripped = rd(`src/core/${f}.js`).replace(/"[^"]*"|'[^']*'/g, "");
+      expect(stripped, f).not.toMatch(/\b(document|window|navigator|localStorage)\b/);
     }
   });
 });

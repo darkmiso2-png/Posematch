@@ -179,7 +179,10 @@ export function updateShutterAndHeaderHud(els, p) {
   const safeScore = Math.max(0, Math.min(100, Math.round(Number(p.score) || 0)));
 
   els.hudPill.hidden = p.trackingState === "free" || p.hasCameraError;
+  const pillVisible = visual.showPill && !els.hudPill.hidden;
   els.hudPill.classList.toggle("is-hidden", !visual.showPill);
+  els.hudPill.tabIndex = pillVisible ? 0 : -1;
+  els.hudPill.setAttribute("aria-hidden", String(!pillVisible));
   els.hudPill.classList.toggle("is-lock", visual.showPill && isLocked);
   els.hudPill.classList.toggle("is-hint", visual.showPill && isAmberHint);
 

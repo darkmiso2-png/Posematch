@@ -39,6 +39,8 @@ export function mountCameraHeader() {
   hudPill.type = "button";
   hudPill.id = "hud-pill";
   hudPill.className = "hud-pill is-optical is-hidden";
+  hudPill.tabIndex = -1;
+  hudPill.setAttribute("aria-hidden", "true");
   hudPill.setAttribute("aria-live", "polite");
   hudPill.setAttribute("aria-label", "Точность совпадения позы");
 
@@ -127,6 +129,8 @@ export function mountCameraHeader() {
   parkMuted.type = "button";
   parkMuted.id = "cam-park-muted";
   parkMuted.className = "cam-park-muted";
+  parkMuted.tabIndex = -1;
+  parkMuted.setAttribute("aria-hidden", "true");
   parkMuted.textContent = "Парктроник выключен";
   parkMuted.setAttribute("aria-label", "Парктроник выключен — нажми, чтобы включить");
   hintStack.append(hudHint, parkMuted);

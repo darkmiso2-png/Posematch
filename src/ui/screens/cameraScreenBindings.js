@@ -248,9 +248,13 @@ export function renderCameraScreenState(deps, state) {
     denied.btnRetryCam.hidden = cameraErrorInfo ? !cameraErrorInfo.canRetry : false;
   }
 
-  header.parkMuted.classList.toggle(
-    "is-show",
-    Boolean(state.activeReference) && !isSilhouette && !state.settings.parktronic && !hasCameraError
-  );
+  const showParkMuted =
+    Boolean(state.activeReference) &&
+    !isSilhouette &&
+    !state.settings.parktronic &&
+    !hasCameraError;
+  header.parkMuted.classList.toggle("is-show", showParkMuted);
+  header.parkMuted.tabIndex = showParkMuted ? 0 : -1;
+  header.parkMuted.setAttribute("aria-hidden", String(!showParkMuted));
   applyHudState();
 }
