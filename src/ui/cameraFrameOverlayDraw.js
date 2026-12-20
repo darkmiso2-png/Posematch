@@ -1,4 +1,5 @@
 import { resolveEffectiveCameraOverlayStyle } from "../core/trackingModeLogic.js";
+import { getState } from "../state/store.js";
 import { drawStageOverlay } from "./overlayRenderer.js";
 import { readPortraitCoatingPalette } from "./portraitGuideRenderer.js";
 
@@ -155,6 +156,7 @@ export function evaluateCameraFrameDecision(p) {
  *   smoothing: import("../core/types.js").SmoothingState,
  *   settings: import("../core/types.js").AppSettings,
  *   overlayTransform: import("../core/types.js").OverlayTransform,
+ *   cameraFaceGuideStyle?: import("../core/faceTypes.js").FaceGuideStyle | null,
  *   palette?: { c1: string, c2: string }
  * }} p
  */
@@ -163,6 +165,8 @@ export function renderCameraFrameOverlay(p) {
   const hasPhotoLayer = Boolean(cameraView.hasActivePhotoOverlay?.());
   const hasGhostCutout = Boolean(cameraView.hasGhostCutout?.());
   const rawOverlayStyle = resolveEffectiveCameraOverlayStyle(ref, settings.overlayStyle);
+  const effectiveFaceGuideStyle =
+    p.cameraFaceGuideStyle || getState().cameraFaceGuideStyle || ref.faceGuideStyle || "oval";
   drawStageOverlay(
     p.ctx,
     c.width,
@@ -177,7 +181,7 @@ export function renderCameraFrameOverlay(p) {
     {
       trackingMode: p.isFaceFrame ? "face" : p.trackingMode,
       faceData: ref.faceData || null,
-      faceGuideStyle: ref.faceGuideStyle || "oval",
+      faceGuideStyle: effectiveFaceGuideStyle,
       faceEvaluation: p.faceEvaluation,
       effectiveMirrorRef: p.effectiveMirrorRef,
       palette: p.palette,

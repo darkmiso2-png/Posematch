@@ -47,6 +47,12 @@
   gap: 8px;
   width: 100%;
   pointer-events: none;
+  transition: opacity 0.18s ease;
+}
+#screen-camera.has-morph-open .cam-series-row,
+#screen-camera.has-morph-open #cam-series-bar {
+  opacity: 0;
+  pointer-events: none;
 }
 .cam-pozy-pill,
 .cam-burst-pill {
@@ -63,6 +69,18 @@
   color: #f8fafc;
   white-space: nowrap;
   user-select: none;
+}
+button.cam-burst-pill {
+  cursor: pointer;
+  border: 1px solid var(--coat-rim-1);
+  transition: transform 0.16s var(--spring);
+}
+button.cam-burst-pill:active {
+  transform: scale(0.96);
+}
+button.cam-burst-pill:focus-visible {
+  outline: 2px solid var(--coat-c1);
+  outline-offset: 2px;
 }
 .cam-pozy-pill.is-warn,
 .cam-burst-pill.is-warn {
@@ -135,13 +153,25 @@
   pointer-events: none;
 }
 .cam-playlist-mid {
+  border: none;
+  background: transparent;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 5px;
   min-width: 0;
-  padding: 0 7px;
+  padding: 2px 7px;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: transform 0.16s var(--spring);
+}
+.cam-playlist-mid:active {
+  transform: scale(0.97);
+}
+.cam-playlist-mid:focus-visible {
+  outline: 2px solid var(--coat-c1);
+  outline-offset: 1px;
 }
 .cam-playlist-steps {
   display: flex;
@@ -214,6 +244,14 @@
   cursor: grab;
   touch-action: none;
   user-select: none;
+  transition:
+    opacity 0.18s ease,
+    transform 0.2s var(--spring);
+}
+#screen-camera.has-morph-open .cam-spot-anchor {
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, -50%) scale(0.92);
 }
 .cam-spot-anchor[hidden] {
   display: none;

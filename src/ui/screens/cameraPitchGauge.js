@@ -44,10 +44,14 @@ export function createCameraPitchGauge({
   const pitchState = createPitchGuidanceState();
 
   const wrapEl = makeNode("div", "cam-pitch-wrap", "cam-pitch-wrap");
-  wrapEl.setAttribute("aria-hidden", "true");
   wrapEl.hidden = true;
-  const tagEl = makeNode("span", "cam-pitch-tag clear-glass", "cam-pitch-tag");
+  const tagEl = /** @type {HTMLButtonElement} */ (
+    makeNode("button", "cam-pitch-tag clear-glass", "cam-pitch-tag")
+  );
+  tagEl.type = "button";
+  tagEl.setAttribute("aria-label", "Подсказка по ракурсу камеры");
   const gaugeEl = makeNode("div", "cam-pitch-gauge", "cam-pitch-gauge");
+  gaugeEl.setAttribute("aria-hidden", "true");
   const trackEl = makeNode("span", "cam-pitch-track");
   trackEl.setAttribute("aria-hidden", "true");
   const zoneEl = makeNode("span", "cam-pitch-zone", "cam-pitch-zone");
@@ -116,6 +120,8 @@ export function createCameraPitchGauge({
       tagFadeTimerId = null;
     }
     tagEl.classList.remove("is-faded");
+    tagEl.tabIndex = 0;
+    tagEl.removeAttribute("aria-hidden");
   }
 
   function scheduleTagFade() {
@@ -125,6 +131,8 @@ export function createCameraPitchGauge({
       tagFadeTimerId = null;
       if (!isMounted || cleanedUp || myEpoch !== mountEpoch) return;
       tagEl.classList.add("is-faded");
+      tagEl.tabIndex = -1;
+      tagEl.setAttribute("aria-hidden", "true");
     }, PITCH_TAG_FADE_MS);
   }
 

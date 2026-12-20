@@ -20,8 +20,8 @@ import { mountCameraHeader, mountCameraViewport, mountShutterRow } from "./camer
 const SHUTTER_RING_RADIUS = 33;
 
 /**
- * Экран 3: Полноэкранная Камера v1.2, компактная шапка `⊞ · ◯ % · [⏱|⚡|⚙]`,
- * морфинг-док «Режим съёмки» и состояние «Нет доступа к камере».
+ * Экран 3: Полноэкранная Камера v1.3, компактная шапка `⊞  ◯ %  [⏱|⚡|⚙]`,
+ * морфинг-док «Вид / Режим» и состояние «Нет доступа к камере».
  * @param {HTMLElement} root
  * @param {{
  *   onSelectCamera?: (id: string) => void,
@@ -32,6 +32,7 @@ const SHUTTER_RING_RADIUS = 33;
  *   onDockOpenChange?: (open: boolean) => void,
  *   onSeriesPoseStep?: (index: number, dir: 1 | -1) => void,
  *   onFlashModeChange?: (mode: import("../../core/types.js").FlashMode) => void,
+ *   onOpenIdeas?: () => void,
  *   onOpenUploadPhoto?: () => void,
  *   onCancelToasts?: () => void
  * }} actions
@@ -48,6 +49,8 @@ export function createCameraScreen(root, actions) {
   let gestures = null;
   /** @type {ReturnType<typeof import("./cameraWaveBSlot.js").createCameraWaveBSlot> | null} */
   let waveB = null;
+  /** @type {ReturnType<typeof import("./cameraHudMentor.js").createCameraHudMentor> | null} */
+  let hudMentor = null;
   const clearCanvasNow = () => {
     const c = viewport.overlayCanvas;
     const ctx = c.getContext?.("2d");
@@ -58,15 +61,21 @@ export function createCameraScreen(root, actions) {
       if (open) {
         resetFocusMode();
         actions.onCancelToasts?.();
+        hudMentor?.hide();
       }
       root.classList.toggle("has-morph-open", open);
       gestures?.syncHint();
-      waveB?.seriesBar.syncSwipeable();
+      const st = getState();
+      waveB?.syncFromState(st);
+      waveB?.syncGuidesPitch(st);
+      waveB?.seriesBar.syncSwipeable(st);
       actions.onDockOpenChange?.(open);
     },
     onAdjustTabChange: () => gestures?.syncHint(),
     onApplyScale: (s) => gestures?.applyScaleWithReclamp(s),
     onResetTransform: () => gestures?.resetDragHint(),
+    isSpotAnchorActive: () => Boolean(waveB?.spotAnchor.isActive()),
+    onToggleSpotAnchor: () => Boolean(waveB?.toggleSpotAnchor()),
     onClearPose: () => {
       noPoseDismissed = true;
       AudioFX.resetProximityGate();
@@ -86,6 +95,12 @@ export function createCameraScreen(root, actions) {
     dock.close();
     navigateTo("hub");
   };
+  const openIdeas = () => {
+    clearNotice();
+    dock.close();
+    if (typeof actions.onOpenIdeas === "function") actions.onOpenIdeas();
+    else navigateTo("ideas");
+  };
   const sub = mountCameraScreenSubcomponents({
     root,
     viewport,
@@ -93,7 +108,9 @@ export function createCameraScreen(root, actions) {
     bottom,
     dock,
     getState,
+    getHudSnapshot: () => ({ score: lastHudScore, trackingState: lastTrackingState }),
     openHub,
+    onOpenIdeas: openIdeas,
     clearNotice,
     onOpenUploadPhoto: () => {
       clearNotice();
@@ -107,10 +124,12 @@ export function createCameraScreen(root, actions) {
       syncNoPoseUi(getState());
     },
     onSeriesPoseStep: actions.onSeriesPoseStep,
-    onFlashModeChange: actions.onFlashModeChange
+    onFlashModeChange: actions.onFlashModeChange,
+    onSpotAnchorActiveChange: (active) => dock.syncSpotAnchor?.(active)
   });
   const { denied, freePoseView, noPoseCard, topControls } = sub;
   waveB = sub.waveB;
+  hudMentor = sub.hudMentor;
   gestures = sub.gestures;
   const { guides, seriesBar, captureFx } = waveB;
   resetFocusMode = () => captureFx.setFocusMode(false);
@@ -224,6 +243,7 @@ export function createCameraScreen(root, actions) {
     captureFx,
     topControls,
     waveB,
+    hudMentor,
     syncNoPoseUi,
     getGestures: () => gestures,
     getCameraErrorInfo: () => cameraErrorInfo,
@@ -302,10 +322,11 @@ export function createCameraScreen(root, actions) {
     cleanup() {
       noPoseDismissed = false;
       isTimerRunning = false;
-      dock.close();
+      dock.cleanup();
       root.classList.remove("has-morph-open");
       photoOverlay.hide();
       gestures?.cleanup();
+      hudMentor?.cleanup();
       waveB.cleanup();
       noPoseCard.cleanup();
       denied.mascot.update({ active: false });

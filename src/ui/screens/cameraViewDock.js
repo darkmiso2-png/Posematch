@@ -5,27 +5,32 @@ import {
 } from "../../core/trackingModeLogic.js";
 import { AudioFX } from "../../services/audioFx.js";
 import { Haptics } from "../../services/hapticsService.js";
-import { getState, updateSettings } from "../../state/store.js";
+import { getState, setCameraFaceGuideStyle, updateSettings } from "../../state/store.js";
 import { createUiIcon } from "../uiIcons.js";
 import { createCameraAdjustDock } from "./cameraAdjustDock.js";
-
-/** @type {readonly { key: import("../../core/types.js").OverlayStyle, label: string }[]} */
-const STYLE_OPTIONS = [
-  { key: "skeleton", label: "Скелет" },
-  { key: "ghost", label: "Призрак" },
-  { key: "photo", label: "Фото" },
-  { key: "outline", label: "Контур" }
-];
+import {
+  FACE_STYLE_OPTIONS,
+  SILHOUETTE_STYLE_OPTIONS,
+  SKELETON_STYLE_OPTIONS,
+  buildViewDockHeader
+} from "./cameraDockHelpers.js";
+import {
+  ADJUST_MENTOR_ALT,
+  ADJUST_MENTOR_PRIMARY,
+  STYLE_MENTOR_TIPS,
+  createCameraDockMentor
+} from "./cameraDockMentor.js";
 
 /**
- * Панель дока Камеры «Вид» с вкладками «Стиль» и «Подгонка».
+ * Панель дока Камеры «Вид» с симметричной 4-рядной сеткой «Стиль ↔ Подгонка» (0px скачка).
  * @param {{
  *   onOpenView: () => void,
  *   onClose: () => void,
- *   onClearPose: () => void,
  *   onAdjustTabChange?: (isAdjust: boolean) => void,
  *   onApplyScale?: (nextScale: number) => void,
- *   onResetTransform?: () => void
+ *   onResetTransform?: () => void,
+ *   isSpotAnchorActive?: () => boolean,
+ *   onToggleSpotAnchor?: () => boolean
  * }} callbacks
  */
 export function createCameraViewDock(callbacks) {
@@ -33,6 +38,10 @@ export function createCameraViewDock(callbacks) {
   /** @type {"style" | "adjust"} */
   let activeTab = "style";
   let isPaneActive = false;
+  /** @type {"" | "skeleton" | "face" | "silhouette"} */
+  let renderedStyleMode = "";
+  let activeStyleTipKey = "skeleton";
+  let adjustAltTip = false;
 
   const triggerBtn = document.createElement("button");
   triggerBtn.type = "button";
@@ -53,44 +62,7 @@ export function createCameraViewDock(callbacks) {
   pane.id = "morph-pane-view";
   pane.className = "morph-pane";
 
-  const head = document.createElement("div");
-  head.className = "morph-head";
-
-  const tabTrack = document.createElement("div");
-  tabTrack.className = "seg-track seg-track--2";
-  tabTrack.setAttribute("role", "tablist");
-  tabTrack.setAttribute("aria-label", "Вкладки вида");
-  tabTrack.style.setProperty("--seg-count", "2");
-  tabTrack.style.setProperty("--seg-index", "0");
-  const tabThumb = document.createElement("span");
-  tabThumb.className = "seg-sliding-thumb";
-  tabThumb.setAttribute("aria-hidden", "true");
-
-  const styleTabBtn = document.createElement("button");
-  styleTabBtn.type = "button";
-  styleTabBtn.id = "btn-view-tab-style";
-  styleTabBtn.className = "seg-item seg-item--sub is-active";
-  styleTabBtn.setAttribute("role", "tab");
-  styleTabBtn.setAttribute("aria-selected", "true");
-  styleTabBtn.textContent = "Стиль";
-
-  const adjustTabBtn = document.createElement("button");
-  adjustTabBtn.type = "button";
-  adjustTabBtn.id = "btn-view-tab-adjust";
-  adjustTabBtn.className = "seg-item seg-item--sub";
-  adjustTabBtn.setAttribute("role", "tab");
-  adjustTabBtn.setAttribute("aria-selected", "false");
-  adjustTabBtn.textContent = "Подгонка";
-
-  tabTrack.append(tabThumb, styleTabBtn, adjustTabBtn);
-
-  const closeBtn = document.createElement("button");
-  closeBtn.type = "button";
-  closeBtn.id = "btn-morph-view-close";
-  closeBtn.className = "morph-close";
-  closeBtn.setAttribute("aria-label", "Свернуть");
-  closeBtn.appendChild(createUiIcon("x", 15, 2));
-  head.append(tabTrack, closeBtn);
+  const { head, tabTrack, styleTabBtn, adjustTabBtn, closeBtn } = buildViewDockHeader();
 
   const subpane = document.createElement("div");
   subpane.id = "ov-subpane-style";
@@ -98,56 +70,77 @@ export function createCameraViewDock(callbacks) {
 
   const adjustDock = createCameraAdjustDock({
     onApplyScale: callbacks.onApplyScale,
-    onResetTransform: callbacks.onResetTransform
+    onResetTransform: callbacks.onResetTransform,
+    isSpotAnchorActive: callbacks.isSpotAnchorActive,
+    onToggleSpotAnchor: callbacks.onToggleSpotAnchor
   });
 
   const segTrack = document.createElement("div");
-  segTrack.className = "seg-track seg-track--4";
+  segTrack.className = "seg-track seg-track--4 ov-style-track";
   segTrack.setAttribute("role", "radiogroup");
   segTrack.setAttribute("aria-label", "Стиль контура позы");
-  segTrack.style.setProperty("--seg-count", "4");
-  segTrack.style.setProperty("--seg-index", "0");
 
   const segThumb = document.createElement("span");
   segThumb.className = "seg-sliding-thumb";
   segThumb.setAttribute("aria-hidden", "true");
-  segTrack.appendChild(segThumb);
 
-  /** @type {Map<import("../../core/types.js").OverlayStyle, HTMLButtonElement>} */
+  /** @type {Map<string, HTMLButtonElement>} */
   const styleButtons = new Map();
-  for (const opt of STYLE_OPTIONS) {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "seg-item";
-    btn.setAttribute("data-overlay-style", opt.key);
-    btn.setAttribute("role", "radio");
-    btn.setAttribute("aria-checked", "false");
-    btn.textContent = opt.label;
-    btn.addEventListener("click", () => {
-      if (btn.disabled) return;
-      AudioFX.playTick();
-      Haptics.tick();
-      updateSettings({ overlayStyle: opt.key });
-    });
-    styleButtons.set(opt.key, btn);
-    segTrack.appendChild(btn);
+
+  /** @param {"skeleton" | "face" | "silhouette"} mode */
+  function rebuildStyleTrack(mode) {
+    if (renderedStyleMode === mode) return;
+    renderedStyleMode = mode;
+    styleButtons.clear();
+    const opts =
+      mode === "face"
+        ? FACE_STYLE_OPTIONS
+        : mode === "silhouette"
+          ? SILHOUETTE_STYLE_OPTIONS
+          : SKELETON_STYLE_OPTIONS;
+    segTrack.className = `seg-track seg-track--${opts.length} ov-style-track`;
+    segTrack.style.setProperty("--seg-count", String(opts.length));
+    segTrack.replaceChildren(segThumb);
+
+    for (const opt of opts) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "seg-item";
+      if (mode === "face" && opt.key !== "photo") {
+        btn.setAttribute("data-face-guide-style", opt.key);
+      } else {
+        btn.setAttribute("data-overlay-style", opt.key);
+      }
+      btn.setAttribute("role", "radio");
+      btn.setAttribute("aria-checked", "false");
+      btn.textContent = opt.label;
+      btn.addEventListener("click", () => {
+        AudioFX.tabClick();
+        Haptics.tick();
+        if (mode === "face") {
+          if (opt.key === "oval" || opt.key === "axes") {
+            setCameraFaceGuideStyle(opt.key);
+            updateSettings({ overlayStyle: "skeleton" });
+          } else {
+            updateSettings({ overlayStyle: "photo" });
+          }
+          return;
+        }
+        updateSettings({
+          overlayStyle: /** @type {import("../../core/types.js").OverlayStyle} */ (opt.key)
+        });
+      });
+      styleButtons.set(opt.key, btn);
+      segTrack.appendChild(btn);
+    }
   }
 
   const ctlRow = document.createElement("div");
-  ctlRow.className = "ctl-row";
-  const sliderHead = document.createElement("div");
-  sliderHead.className = "dock-slider-head";
+  ctlRow.className = "dock-slider-inline";
+
   const sliderLabel = document.createElement("span");
   sliderLabel.className = "dock-slider-label";
-  sliderLabel.appendChild(createUiIcon("opacity", 14, 1.9));
-  const sliderText = document.createElement("span");
-  sliderText.textContent = "Прозрачность";
-  sliderLabel.appendChild(sliderText);
-
-  const opacityVal = document.createElement("span");
-  opacityVal.id = "dock-opacity-value";
-  opacityVal.className = "ctl-val tabnum";
-  sliderHead.append(sliderLabel, opacityVal);
+  sliderLabel.textContent = "Видимость";
 
   const rangeWrap = document.createElement("div");
   rangeWrap.className = "set-range-wrap";
@@ -164,23 +157,42 @@ export function createCameraViewDock(callbacks) {
   opacitySlider.min = "0";
   opacitySlider.max = "100";
   opacitySlider.step = "1";
-  opacitySlider.setAttribute("aria-label", "Прозрачность контура позы");
+  opacitySlider.setAttribute("aria-label", "Видимость контура позы");
   rangeWrap.append(rangeTrack, opacitySlider);
-  ctlRow.append(sliderHead, rangeWrap);
 
-  const clearBtn = document.createElement("button");
-  clearBtn.type = "button";
-  clearBtn.id = "btn-clear-pose";
-  clearBtn.className = "ov-clear-pose-btn";
-  clearBtn.textContent = "Убрать позу";
+  const opacityVal = document.createElement("span");
+  opacityVal.id = "dock-opacity-value";
+  opacityVal.className = "ctl-val tabnum";
 
-  subpane.append(segTrack, ctlRow, clearBtn);
-  pane.append(head, subpane, adjustDock.el);
+  ctlRow.append(sliderLabel, rangeWrap, opacityVal);
+  subpane.append(segTrack, ctlRow);
+
+  const dockMentor = createCameraDockMentor({
+    initialText: STYLE_MENTOR_TIPS.skeleton,
+    ariaLabel: "Подсказка Пози по виду позы",
+    onTap: () => {
+      if (activeTab === "adjust") {
+        adjustAltTip = !adjustAltTip;
+        syncMentorText();
+      }
+    }
+  });
+
+  pane.append(head, subpane, adjustDock.el, dockMentor.el);
+
+  function syncMentorText() {
+    if (activeTab === "adjust") {
+      dockMentor.setText(adjustAltTip ? ADJUST_MENTOR_ALT : ADJUST_MENTOR_PRIMARY);
+      return;
+    }
+    dockMentor.setText(STYLE_MENTOR_TIPS[activeStyleTipKey] || STYLE_MENTOR_TIPS.ghost);
+  }
 
   /** @param {"style" | "adjust"} nextTab */
   function setActiveTab(nextTab) {
     activeTab = nextTab;
     const isAdjust = activeTab === "adjust";
+    if (!isAdjust) adjustAltTip = false;
     tabTrack.style.setProperty("--seg-index", isAdjust ? "1" : "0");
     styleTabBtn.classList.toggle("is-active", !isAdjust);
     styleTabBtn.setAttribute("aria-selected", String(!isAdjust));
@@ -188,27 +200,28 @@ export function createCameraViewDock(callbacks) {
     adjustTabBtn.setAttribute("aria-selected", String(isAdjust));
     subpane.classList.toggle("is-active", !isAdjust);
     adjustDock.el.classList.toggle("is-active", isAdjust);
+    syncMentorText();
     callbacks.onAdjustTabChange?.(isPaneActive && isAdjust);
   }
 
   styleTabBtn.addEventListener("click", () => {
-    AudioFX.playTick();
+    AudioFX.tabClick();
     Haptics.tick();
     setActiveTab("style");
   });
   adjustTabBtn.addEventListener("click", () => {
-    AudioFX.playTick();
+    AudioFX.tabClick();
     Haptics.tick();
     setActiveTab("adjust");
   });
 
   triggerBtn.addEventListener("click", () => {
-    AudioFX.playTick();
+    AudioFX.tabClick();
     Haptics.tick();
     callbacks.onOpenView();
   });
   closeBtn.addEventListener("click", () => {
-    AudioFX.playTick();
+    AudioFX.softDismiss();
     Haptics.tick();
     callbacks.onClose();
   });
@@ -223,11 +236,6 @@ export function createCameraViewDock(callbacks) {
     }
     updateSettings({ overlayOpacity: nextVal });
   });
-  clearBtn.addEventListener("click", () => {
-    AudioFX.toggleSwitch(false);
-    Haptics.tick();
-    callbacks.onClearPose();
-  });
 
   /** @param {import("../../core/types.js").AppState} state */
   function render(state) {
@@ -237,29 +245,32 @@ export function createCameraViewDock(callbacks) {
     const { overlayStyle, overlayOpacity } = state.settings;
     const isSilhouette = isSilhouetteTrackingMode(state.activeReference);
     const isFace = isFaceTrackingMode(state.activeReference);
+    const mode = isFace ? "face" : isSilhouette ? "silhouette" : "skeleton";
+    rebuildStyleTrack(mode);
+
     const effectiveStyle = resolveEffectiveCameraOverlayStyle(state.activeReference, overlayStyle);
-    const styleIdx = Math.max(
-      0,
-      STYLE_OPTIONS.findIndex((s) => s.key === effectiveStyle)
-    );
+    const activeKey = isFace
+      ? effectiveStyle === "photo"
+        ? "photo"
+        : state.cameraFaceGuideStyle || state.activeReference?.faceGuideStyle || "oval"
+      : effectiveStyle;
+    activeStyleTipKey = activeKey;
+
+    const keys = Array.from(styleButtons.keys());
+    const styleIdx = Math.max(0, keys.indexOf(activeKey));
     segTrack.style.setProperty("--seg-index", String(styleIdx));
     for (const [key, btn] of styleButtons) {
-      const isDisabled = isSilhouette
-        ? key === "skeleton" || key === "outline"
-        : isFace
-          ? key === "skeleton" || key === "ghost"
-          : false;
-      btn.disabled = isDisabled;
-      btn.setAttribute("aria-disabled", String(isDisabled));
-      const active = !isDisabled && key === effectiveStyle;
+      const active = key === activeKey;
       btn.classList.toggle("is-active", active);
       btn.setAttribute("aria-checked", String(active));
     }
+
     opacitySlider.value = String(overlayOpacity);
     opacityVal.textContent = `${overlayOpacity}%`;
     rangeFill.style.width = `${overlayOpacity}%`;
     lastOpacityStep = Math.round(overlayOpacity / 5);
     adjustDock.render(state);
+    syncMentorText();
   }
 
   /** @param {boolean} active */
@@ -271,8 +282,11 @@ export function createCameraViewDock(callbacks) {
   }
 
   function resetTab() {
+    adjustAltTip = false;
     if (activeTab !== "style") setActiveTab("style");
   }
+
+  rebuildStyleTrack("skeleton");
 
   return {
     triggerBtn,
@@ -280,6 +294,10 @@ export function createCameraViewDock(callbacks) {
     render,
     setActive,
     resetTab,
-    isAdjustActive: () => isPaneActive && activeTab === "adjust"
+    syncSpotAnchor: adjustDock.syncSpotAnchor,
+    isAdjustActive: () => isPaneActive && activeTab === "adjust",
+    cleanup() {
+      dockMentor.cleanup();
+    }
   };
 }

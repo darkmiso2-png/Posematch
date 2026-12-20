@@ -1,14 +1,19 @@
 import { isSilhouetteTrackingMode } from "../../core/trackingModeLogic.js";
 import { AudioFX } from "../../services/audioFx.js";
+import { playMentorTip } from "../../services/audioFxBasket2.js";
 import { Haptics } from "../../services/hapticsService.js";
 import { getState, updateSettings } from "../../state/store.js";
 import { createUiIcon } from "../uiIcons.js";
 import {
   MODE_OPTIONS,
   buildDockThresholdSection,
-  getModeDescription,
-  mkEl
+  buildModeDockHeader
 } from "./cameraDockHelpers.js";
+import {
+  THRESHOLD_MENTOR_TIP,
+  createCameraDockMentor,
+  resolveModeMentorTip
+} from "./cameraDockMentor.js";
 import { createCameraViewDock } from "./cameraViewDock.js";
 
 /**
@@ -19,7 +24,9 @@ import { createCameraViewDock } from "./cameraViewDock.js";
  *   onClearPose?: () => void,
  *   onAdjustTabChange?: (isAdjust: boolean) => void,
  *   onApplyScale?: (nextScale: number) => void,
- *   onResetTransform?: () => void
+ *   onResetTransform?: () => void,
+ *   isSpotAnchorActive?: () => boolean,
+ *   onToggleSpotAnchor?: () => boolean
  * }} [options]
  */
 export function createCameraDock(options = {}) {
@@ -27,6 +34,11 @@ export function createCameraDock(options = {}) {
   let activePane = null;
   let hasActivePose = Boolean(getState().activeReference);
   let lastThresholdStep = Math.round(getState().settings.autoThreshold / 5);
+  let threshTipOpen = false;
+  /** @type {import("../../core/types.js").CaptureMode} */
+  let lastEffectiveMode = "auto";
+  let lastAutoThreshold = getState().settings.autoThreshold;
+  let lastIsSilhouette = false;
 
   const wrap = document.createElement("div");
   wrap.className = "morph-dock-wrap cam-dimmable";
@@ -45,13 +57,11 @@ export function createCameraDock(options = {}) {
   const viewDock = createCameraViewDock({
     onOpenView: () => setActivePane(activePane === "view" ? null : "view"),
     onClose: () => setActivePane(null),
-    onClearPose: () => {
-      setActivePane(null);
-      options.onClearPose?.();
-    },
     onAdjustTabChange: options.onAdjustTabChange,
     onApplyScale: options.onApplyScale,
-    onResetTransform: options.onResetTransform
+    onResetTransform: options.onResetTransform,
+    isSpotAnchorActive: options.isSpotAnchorActive,
+    onToggleSpotAnchor: options.onToggleSpotAnchor
   });
 
   const triggerBtn = document.createElement("button");
@@ -80,18 +90,7 @@ export function createCameraDock(options = {}) {
   pane.id = "morph-pane-mode";
   pane.className = "morph-pane";
 
-  const head = document.createElement("div");
-  head.className = "morph-head";
-  const title = document.createElement("span");
-  title.className = "morph-title";
-  title.textContent = "Режим съёмки";
-  const closeBtn = document.createElement("button");
-  closeBtn.type = "button";
-  closeBtn.id = "btn-morph-close";
-  closeBtn.className = "morph-close";
-  closeBtn.setAttribute("aria-label", "Свернуть");
-  closeBtn.appendChild(createUiIcon("x", 15, 2));
-  head.append(title, closeBtn);
+  const { head, clearBtn, closeBtn } = buildModeDockHeader();
 
   const segTrack = document.createElement("div");
   segTrack.className = "seg-track seg-track--3 morph-mode-track";
@@ -118,7 +117,8 @@ export function createCameraDock(options = {}) {
     btn.textContent = opt.label;
     btn.addEventListener("click", () => {
       if (btn.disabled) return;
-      AudioFX.playTick();
+      threshTipOpen = false;
+      AudioFX.tabClick();
       Haptics.tick();
       updateSettings({ captureMode: opt.key });
     });
@@ -126,14 +126,48 @@ export function createCameraDock(options = {}) {
     segTrack.appendChild(btn);
   }
 
-  const modeDesc = mkEl("p", "mode-desc tabnum");
-  modeDesc.setAttribute("aria-live", "polite");
-  const modeDescText = mkEl("span", "mode-desc-text");
-  modeDesc.appendChild(modeDescText);
+  const { threshShell, threshVal, rangeFill, slider, tickEls, infoBtn } =
+    buildDockThresholdSection();
 
-  const { threshShell, threshVal, rangeFill, slider, tickEls } = buildDockThresholdSection();
+  const modeMentor = createCameraDockMentor({
+    initialText: resolveModeMentorTip("auto", lastAutoThreshold, false),
+    ariaLabel: "Подсказка Пози по режиму съёмки",
+    onTap: () => {
+      if (!threshShell.classList.contains("is-hidden")) {
+        threshTipOpen = !threshTipOpen;
+        syncModeMentor();
+      }
+    }
+  });
 
-  pane.append(head, segTrack, modeDesc, threshShell);
+  function syncModeMentor() {
+    const canShowTip = threshTipOpen && !threshShell.classList.contains("is-hidden");
+    infoBtn.classList.toggle("is-open", canShowTip);
+    infoBtn.setAttribute("aria-expanded", String(canShowTip));
+    modeMentor.setText(
+      canShowTip
+        ? THRESHOLD_MENTOR_TIP
+        : resolveModeMentorTip(lastEffectiveMode, lastAutoThreshold, lastIsSilhouette),
+      canShowTip ? "wink" : "happy"
+    );
+  }
+
+  infoBtn.addEventListener("click", (e) => {
+    e.stopPropagation?.();
+    threshTipOpen = !threshTipOpen;
+    playMentorTip(true);
+    Haptics.tick();
+    syncModeMentor();
+  });
+
+  clearBtn.addEventListener("click", () => {
+    AudioFX.softDismiss();
+    Haptics.tick();
+    setActivePane(null);
+    options.onClearPose?.();
+  });
+
+  pane.append(head, segTrack, threshShell, modeMentor.el);
   bodyInner.append(viewDock.pane, pane);
   bodyShell.appendChild(bodyInner);
   dock.append(triggersShell, bodyShell);
@@ -178,6 +212,10 @@ export function createCameraDock(options = {}) {
     } else if (prevPane === "view" && activePane !== "view") {
       viewDock.resetTab();
     }
+    if (!isOpen) {
+      threshTipOpen = false;
+      syncModeMentor();
+    }
     wrap.classList.toggle("is-dock-open", isOpen);
     dock.classList.toggle("is-expanded", isOpen);
     pane.classList.toggle("is-active", activePane === "mode");
@@ -188,13 +226,13 @@ export function createCameraDock(options = {}) {
 
   triggerBtn.addEventListener("click", () => {
     if (!hasActivePose) return;
-    AudioFX.playTick();
+    AudioFX.tabClick();
     Haptics.tick();
     setActivePane(activePane === "mode" ? null : "mode");
   });
 
   closeBtn.addEventListener("click", () => {
-    AudioFX.playTick();
+    AudioFX.softDismiss();
     Haptics.tick();
     setActivePane(null);
   });
@@ -248,8 +286,13 @@ export function createCameraDock(options = {}) {
       btn.setAttribute("aria-checked", String(active));
     }
 
-    modeDescText.textContent = getModeDescription(effectiveMode, autoThreshold);
+    lastEffectiveMode = effectiveMode;
+    lastAutoThreshold = autoThreshold;
+    lastIsSilhouette = isSilhouetteTrackingMode(state.activeReference);
     threshShell.classList.toggle("is-hidden", !supportsAuto || effectiveMode === "manual");
+    if (threshShell.classList.contains("is-hidden")) threshTipOpen = false;
+    clearBtn.hidden = !hasActivePose;
+    syncModeMentor();
     slider.value = String(autoThreshold);
     threshVal.textContent = `${autoThreshold}%`;
     const pct = Math.max(0, Math.min(100, ((autoThreshold - 70) / 25) * 100));
@@ -273,6 +316,7 @@ export function createCameraDock(options = {}) {
     render,
     isOpen: () => activePane !== null,
     isAdjustActive: () => activePane === "view" && viewDock.isAdjustActive(),
+    syncSpotAnchor: viewDock.syncSpotAnchor,
     close: () => {
       setActivePane(null);
       clearClosingState(true);
@@ -284,6 +328,13 @@ export function createCameraDock(options = {}) {
         setActivePane(null);
         clearClosingState(true);
       }
+    },
+    cleanup() {
+      threshTipOpen = false;
+      setActivePane(null);
+      clearClosingState(true);
+      viewDock.cleanup();
+      modeMentor.cleanup();
     }
   };
 }

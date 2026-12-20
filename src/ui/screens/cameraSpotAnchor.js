@@ -42,7 +42,7 @@ export function createCameraSpotAnchor(options) {
   anchorEl.append(ringEl, tagEl);
   viewportBox.appendChild(anchorEl);
 
-  let [active, supported, visible, drifted] = [false, false, false, false];
+  let [active, supported, visible, drifted, hiddenByDock] = [false, false, false, false, false];
   let pos = { ...DEFAULT_SPOT_ANCHOR_POS };
   /** @type {{ pid: number | null, sx: number, sy: number, startX: number, startY: number, captured: boolean } | null} */
   let drag = null;
@@ -74,7 +74,7 @@ export function createCameraSpotAnchor(options) {
     anchorEl.classList.toggle("is-warn", isWarn);
   };
   const syncVisibility = () => {
-    const nextVisible = active && supported;
+    const nextVisible = active && supported && !hiddenByDock;
     if (!nextVisible && drag) abortDrag();
     visible = nextVisible;
     anchorEl.hidden = !visible;
@@ -149,14 +149,15 @@ export function createCameraSpotAnchor(options) {
     ["pointercancel", (e) => finishDrag(e, false)]
   ]);
 
-  /** @param {{ activePlaylist: boolean, pose: Pick<import("../../core/types.js").PoseReference, "framing" | "category" | "trackingMode"> | null | undefined, completed?: boolean, hasCameraError?: boolean }} ctx */
+  /** @param {{ activePlaylist?: boolean, pose: Pick<import("../../core/types.js").PoseReference, "framing" | "category" | "trackingMode"> | null | undefined, completed?: boolean, hasCameraError?: boolean, hideWhenDockOpen?: boolean }} ctx */
   function syncContext(ctx) {
-    const canKeep = Boolean(ctx.activePlaylist && !ctx.completed && !ctx.hasCameraError);
+    const canKeep = Boolean(!ctx.completed && !ctx.hasCameraError && ctx.pose);
     if (!canKeep && active) {
       active = false;
       onActiveChange?.(false);
     }
     supported = Boolean(canKeep && supportsSpotAnchor(ctx.pose));
+    hiddenByDock = Boolean(ctx.hideWhenDockOpen);
     syncVisibility();
   }
 
@@ -218,7 +219,7 @@ export function createCameraSpotAnchor(options) {
     }),
     cleanup() {
       abortDrag();
-      [active, supported, visible] = [false, false, false];
+      [active, supported, visible, hiddenByDock] = [false, false, false, false];
       driftTracker.reset();
       applyVisualState(SPOT_TAG_DEFAULT, false);
       anchorEl.hidden = true;

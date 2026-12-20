@@ -40,6 +40,7 @@ export const IDEA_PACK_SPECS_A = [
         id: "pack-90s-neon-step",
         title: "Неоновый шаг",
         framing: "full",
+        targetPitchDeg: -15,
         photoUrl: IDEA_CINEMA,
         bg: "radial-gradient(circle at 72% 22%, rgba(199,210,254,0.22), transparent 46%), radial-gradient(circle at 24% 78%, rgba(253,230,138,0.12), transparent 52%), linear-gradient(158deg,#222738,#10131B)"
       },
@@ -47,6 +48,7 @@ export const IDEA_PACK_SPECS_A = [
         id: "pack-90s-over-shoulder",
         title: "Через плечо",
         framing: "waist",
+        targetPitchDeg: 0,
         photoUrl: SUB_CINEMA_COAT,
         bg: "radial-gradient(circle at 28% 20%, rgba(249,168,212,0.18), transparent 46%), radial-gradient(circle at 74% 78%, rgba(199,210,254,0.20), transparent 50%), linear-gradient(160deg,#232636,#10131A)"
       },
@@ -54,6 +56,7 @@ export const IDEA_PACK_SPECS_A = [
         id: "pack-90s-arcade",
         title: "У витрины",
         framing: "full",
+        targetPitchDeg: -15,
         photoUrl: PHOTO_WALL,
         bg: "radial-gradient(circle at 74% 24%, rgba(226,232,240,0.18), transparent 46%), radial-gradient(circle at 24% 76%, rgba(199,210,254,0.20), transparent 50%), linear-gradient(156deg,#1F2533,#10131A)"
       },
@@ -61,6 +64,7 @@ export const IDEA_PACK_SPECS_A = [
         id: "pack-90s-coat",
         title: "Ворот пальто",
         framing: "waist",
+        targetPitchDeg: 0,
         photoUrl: PHOTO_HALF,
         bg: "radial-gradient(circle at 30% 24%, rgba(253,230,138,0.16), transparent 46%), radial-gradient(circle at 74% 78%, rgba(199,210,254,0.18), transparent 50%), linear-gradient(162deg,#222734,#10131A)"
       }
@@ -83,6 +87,7 @@ export const IDEA_PACK_SPECS_A = [
         id: "pack-cafe-latte",
         title: "Утренний латте",
         framing: "waist",
+        targetPitchDeg: 15,
         photoUrl: IDEA_CAFE,
         bg: "radial-gradient(circle at 76% 22%, rgba(253,230,138,0.18), transparent 46%), radial-gradient(circle at 22% 78%, rgba(199,210,254,0.18), transparent 52%), linear-gradient(158deg,#242632,#11131A)"
       },
@@ -90,6 +95,7 @@ export const IDEA_PACK_SPECS_A = [
         id: "pack-cafe-light",
         title: "Свет из окна",
         framing: "waist",
+        targetPitchDeg: 0,
         photoUrl: IDEA_ESPRESSO,
         bg: "radial-gradient(circle at 24% 22%, rgba(253,230,138,0.20), transparent 46%), radial-gradient(circle at 78% 76%, rgba(199,210,254,0.16), transparent 52%), linear-gradient(160deg,#242834,#10131A)"
       },
@@ -97,6 +103,7 @@ export const IDEA_PACK_SPECS_A = [
         id: "pack-cafe-chin",
         title: "Мягкая опора",
         framing: "closeup",
+        targetPitchDeg: 15,
         photoUrl: SUB_CAFE_SIP,
         bg: "radial-gradient(circle at 70% 24%, rgba(249,168,212,0.18), transparent 46%), radial-gradient(circle at 26% 78%, rgba(253,230,138,0.16), transparent 52%), linear-gradient(156deg,#252735,#11131B)"
       },
@@ -104,6 +111,7 @@ export const IDEA_PACK_SPECS_A = [
         id: "pack-cafe-table",
         title: "За столиком",
         framing: "waist",
+        targetPitchDeg: 15,
         photoUrl: PHOTO_CHAIR,
         bg: "radial-gradient(circle at 68% 24%, rgba(199,210,254,0.20), transparent 46%), radial-gradient(circle at 28% 80%, rgba(253,230,138,0.15), transparent 50%), linear-gradient(158deg,#212633,#101319)"
       }
@@ -128,6 +136,7 @@ export const IDEA_PACK_SPECS_A = [
         id: "pack-biz-confident",
         title: "Уверенный взгляд",
         framing: "closeup",
+        targetPitchDeg: 0,
         photoUrl: IDEA_BIZ,
         bg: "radial-gradient(circle at 30% 24%, rgba(199,210,254,0.24), transparent 46%), radial-gradient(circle at 74% 80%, rgba(186,230,253,0.16), transparent 50%), linear-gradient(156deg,#212838,#10131B)"
       },
@@ -135,6 +144,7 @@ export const IDEA_PACK_SPECS_A = [
         id: "pack-biz-three-quarter",
         title: "Плечи 3/4",
         framing: "closeup",
+        targetPitchDeg: 0,
         photoUrl: PHOTO_HALF,
         bg: "radial-gradient(circle at 72% 24%, rgba(199,210,254,0.22), transparent 46%), radial-gradient(circle at 26% 78%, rgba(186,230,253,0.16), transparent 50%), linear-gradient(156deg,#222938,#10131B)"
       },
@@ -142,6 +152,7 @@ export const IDEA_PACK_SPECS_A = [
         id: "pack-biz-crossed",
         title: "Собранный жест",
         framing: "waist",
+        targetPitchDeg: 0,
         photoUrl: PHOTO_CHAIR,
         bg: "radial-gradient(circle at 30% 22%, rgba(226,232,240,0.18), transparent 46%), radial-gradient(circle at 76% 78%, rgba(199,210,254,0.20), transparent 50%), linear-gradient(160deg,#1F2635,#10131A)"
       },
@@ -149,6 +160,7 @@ export const IDEA_PACK_SPECS_A = [
         id: "pack-biz-glasses",
         title: "Акцент у лица",
         framing: "closeup",
+        targetPitchDeg: 0,
         photoUrl: PHOTO_CLOSEUP,
         bg: "radial-gradient(circle at 68% 22%, rgba(199,210,254,0.24), transparent 46%), radial-gradient(circle at 24% 80%, rgba(253,230,138,0.14), transparent 50%), linear-gradient(156deg,#232939,#11131B)"
       }
@@ -173,6 +185,7 @@ export const IDEA_PACK_SPECS_A = [
         id: "pack-street-stride",
         title: "Свободный шаг",
         framing: "full",
+        targetPitchDeg: -15,
         photoUrl: IDEA_STREET,
         bg: "radial-gradient(circle at 70% 20%, rgba(186,230,253,0.18), transparent 46%), radial-gradient(circle at 26% 78%, rgba(199,210,254,0.20), transparent 52%), linear-gradient(160deg,#1F2735,#10131A)"
       },
@@ -180,6 +193,7 @@ export const IDEA_PACK_SPECS_A = [
         id: "pack-street-arch",
         title: "У каменной арки",
         framing: "full",
+        targetPitchDeg: -15,
         photoUrl: PHOTO_WALL,
         bg: "radial-gradient(circle at 26% 24%, rgba(249,168,212,0.18), transparent 46%), radial-gradient(circle at 76% 76%, rgba(199,210,254,0.18), transparent 52%), linear-gradient(156deg,#222635,#10131A)"
       },
@@ -187,6 +201,7 @@ export const IDEA_PACK_SPECS_A = [
         id: "pack-street-jacket",
         title: "Накинутый пиджак",
         framing: "full",
+        targetPitchDeg: -15,
         photoUrl: PHOTO_STAND,
         bg: "radial-gradient(circle at 74% 24%, rgba(199,210,254,0.22), transparent 46%), radial-gradient(circle at 24% 78%, rgba(251,207,232,0.16), transparent 52%), linear-gradient(158deg,#212735,#10131A)"
       },
@@ -194,6 +209,7 @@ export const IDEA_PACK_SPECS_A = [
         id: "pack-street-crosswalk",
         title: "На переходе",
         framing: "waist",
+        targetPitchDeg: 0,
         photoUrl: PHOTO_MOTION,
         bg: "radial-gradient(circle at 28% 22%, rgba(186,230,253,0.18), transparent 46%), radial-gradient(circle at 76% 78%, rgba(249,168,212,0.16), transparent 50%), linear-gradient(160deg,#202634,#10131A)"
       }
@@ -216,6 +232,7 @@ export const IDEA_PACK_SPECS_A = [
         id: "pack-couple-sync",
         title: "Шаг в такт",
         framing: "full",
+        targetPitchDeg: -15,
         photoUrl: IDEA_COUPLE_FRAMES,
         bg: "radial-gradient(circle at 28% 22%, rgba(249,168,212,0.20), transparent 46%), radial-gradient(circle at 74% 78%, rgba(199,210,254,0.22), transparent 52%), linear-gradient(158deg,#242636,#10131A)"
       },
@@ -223,6 +240,7 @@ export const IDEA_PACK_SPECS_A = [
         id: "pack-couple-wall",
         title: "Рядом у стены",
         framing: "full",
+        targetPitchDeg: -15,
         photoUrl: SUB_COUPLE_HUG,
         bg: "radial-gradient(circle at 72% 24%, rgba(249,168,212,0.18), transparent 46%), radial-gradient(circle at 26% 78%, rgba(199,210,254,0.18), transparent 52%), linear-gradient(156deg,#232635,#10131A)"
       },
@@ -230,6 +248,7 @@ export const IDEA_PACK_SPECS_A = [
         id: "pack-couple-turn",
         title: "Полоборота вдвоём",
         framing: "waist",
+        targetPitchDeg: 0,
         photoUrl: SUB_COUPLE_WALK,
         bg: "radial-gradient(circle at 30% 24%, rgba(199,210,254,0.22), transparent 46%), radial-gradient(circle at 74% 80%, rgba(249,168,212,0.18), transparent 50%), linear-gradient(158deg,#232736,#10131B)"
       },
@@ -237,6 +256,7 @@ export const IDEA_PACK_SPECS_A = [
         id: "pack-couple-evening",
         title: "Вечерний силуэт",
         framing: "full",
+        targetPitchDeg: -15,
         photoUrl: IDEA_COUPLE_CAFE,
         bg: "radial-gradient(circle at 70% 22%, rgba(253,230,138,0.16), transparent 46%), radial-gradient(circle at 24% 78%, rgba(249,168,212,0.18), transparent 52%), linear-gradient(160deg,#242636,#10131A)"
       }
@@ -259,6 +279,7 @@ export const IDEA_PACK_SPECS_A = [
         id: "pack-home-window-sill",
         title: "На подоконнике",
         framing: "waist",
+        targetPitchDeg: 0,
         photoUrl: IDEA_HOME_MORNING,
         bg: "radial-gradient(circle at 74% 22%, rgba(253,230,138,0.20), transparent 48%), radial-gradient(circle at 22% 80%, rgba(251,207,232,0.15), transparent 52%), linear-gradient(158deg,#242632,#10131A)"
       },
@@ -266,6 +287,7 @@ export const IDEA_PACK_SPECS_A = [
         id: "pack-home-armchair",
         title: "В мягком кресле",
         framing: "waist",
+        targetPitchDeg: 15,
         photoUrl: SUB_HOME_BOOK,
         bg: "radial-gradient(circle at 26% 22%, rgba(251,207,232,0.18), transparent 48%), radial-gradient(circle at 76% 78%, rgba(199,210,254,0.18), transparent 52%), linear-gradient(158deg,#232534,#10131A)"
       },
@@ -273,6 +295,7 @@ export const IDEA_PACK_SPECS_A = [
         id: "pack-home-plaid",
         title: "Утро с чашкой",
         framing: "closeup",
+        targetPitchDeg: 15,
         photoUrl: SUB_CAFE_SIP,
         bg: "radial-gradient(circle at 72% 24%, rgba(253,230,138,0.18), transparent 46%), radial-gradient(circle at 28% 76%, rgba(199,210,254,0.16), transparent 50%), linear-gradient(156deg,#242735,#11131B)"
       },
@@ -280,6 +303,7 @@ export const IDEA_PACK_SPECS_A = [
         id: "pack-home-book",
         title: "Страница у света",
         framing: "waist",
+        targetPitchDeg: 0,
         photoUrl: IDEA_HOME_MIRROR,
         bg: "radial-gradient(circle at 28% 24%, rgba(199,210,254,0.20), transparent 46%), radial-gradient(circle at 72% 80%, rgba(253,230,138,0.14), transparent 52%), linear-gradient(160deg,#222534,#10131A)"
       }

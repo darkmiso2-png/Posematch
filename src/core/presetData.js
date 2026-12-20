@@ -37,7 +37,8 @@ export const PRESET_DEFINITIONS = [
     favorite: true,
     bg: "radial-gradient(circle at 26% 22%, rgba(199,210,254,0.24), transparent 46%), radial-gradient(circle at 78% 74%, rgba(253,230,138,0.11), transparent 50%), linear-gradient(164deg,#222735,#11141B)",
     photoUrl: "./assets/images/pose-half-turn.webp",
-    accent: "#c7d2fe"
+    accent: "#c7d2fe",
+    targetPitchDeg: -15
   }),
   buildPresetDefinition({
     id: "wall-lean",
@@ -48,7 +49,8 @@ export const PRESET_DEFINITIONS = [
     favorite: true,
     bg: "radial-gradient(circle at 74% 22%, rgba(153,246,228,0.20), transparent 44%), radial-gradient(circle at 22% 76%, rgba(199,210,254,0.20), transparent 50%), linear-gradient(156deg,#1F2634,#10131A)",
     photoUrl: "./assets/images/pose-wall-lean.webp",
-    accent: "#99f6e4"
+    accent: "#99f6e4",
+    targetPitchDeg: -15
   }),
   buildPresetDefinition({
     id: "chair-sit",
@@ -59,7 +61,8 @@ export const PRESET_DEFINITIONS = [
     favorite: false,
     bg: "radial-gradient(circle at 30% 24%, rgba(153,246,228,0.20), transparent 46%), radial-gradient(circle at 74% 80%, rgba(199,210,254,0.18), transparent 50%), linear-gradient(158deg,#1E2632,#101319)",
     photoUrl: "./assets/images/pose-chair-sit.webp",
-    accent: "#fde68a"
+    accent: "#fde68a",
+    targetPitchDeg: 15
   }),
   buildPresetDefinition({
     id: "in-motion",
@@ -70,7 +73,8 @@ export const PRESET_DEFINITIONS = [
     favorite: false,
     bg: "radial-gradient(circle at 28% 20%, rgba(199,210,254,0.22), transparent 46%), radial-gradient(circle at 76% 74%, rgba(153,246,228,0.18), transparent 52%), linear-gradient(160deg,#232836,#11141B)",
     photoUrl: "./assets/images/pose-in-motion.webp",
-    accent: "#c7d2fe"
+    accent: "#c7d2fe",
+    targetPitchDeg: -15
   }),
   buildPresetDefinition({
     id: "closeup-portrait",
@@ -82,6 +86,7 @@ export const PRESET_DEFINITIONS = [
     bg: "radial-gradient(circle at 70% 24%, rgba(199,210,254,0.24), transparent 46%), radial-gradient(circle at 24% 80%, rgba(153,246,228,0.18), transparent 50%), linear-gradient(155deg,#232938,#11141B)",
     photoUrl: "./assets/images/pose-closeup-portrait.webp",
     accent: "#fda4af",
+    targetPitchDeg: 0,
     recommendedTrackingMode: "face",
     faceGuideStyle: "oval",
     faceData: {
