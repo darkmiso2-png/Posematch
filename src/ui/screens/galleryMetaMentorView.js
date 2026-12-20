@@ -152,7 +152,7 @@ export function syncGalleryMetaRow(dom, view, detailsLabel, burstMeta = null) {
  * @param {import("../../core/types.js").CapturedShot | null} shot
  * @returns {{ text: string, expression: import("../squircleMascot.js").PozyExpression }}
  */
-export function buildGalleryMentorTipCopy(kind, view, shot) {
+function buildGalleryMentorTipCopy(kind, view, shot) {
   if (kind === "best") {
     return {
       text:

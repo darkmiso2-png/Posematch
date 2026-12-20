@@ -344,6 +344,12 @@ describe("Basket 2 Gallery X-Ray Variant C: Glass whisper, clickable joints, 50/
     const xrayPill = /** @type {HTMLButtonElement} */ (root.querySelector("#gal-xray-pill"));
 
     expect(mentorTip.hidden).toBe(true);
+    // While X-Ray is inactive, #gal-xray-pill is unfocusable (tabIndex=-1) and ignores clicks
+    expect(xrayPill.tabIndex).toBe(-1);
+    xrayPill.click();
+    expect(mentorSpy).not.toHaveBeenCalled();
+    expect(mentorTip.hidden).toBe(true);
+
     bestBtn.click();
     expect(mentorSpy).toHaveBeenCalledWith(true);
     expect(mentorTip.hidden).toBe(false);
@@ -351,11 +357,12 @@ describe("Basket 2 Gallery X-Ray Variant C: Glass whisper, clickable joints, 50/
     expect(mentorText.textContent).not.toContain("·");
     expect(root.querySelector("#gal-mentor-tip-pozy .pozy-squircle")).not.toBeNull();
 
-    // Tap meta % opens X-Ray + switches mentor tip to accuracy copy
+    // Tap meta % opens X-Ray + switches mentor tip to accuracy copy & unlocks #gal-xray-pill focus
     mentorSpy.mockClear();
     metaScore.click();
     expect(mentorSpy).toHaveBeenCalledWith(true);
     expect(root.querySelector("#gal-stage")?.classList.contains("is-xray")).toBe(true);
+    expect(xrayPill.tabIndex).toBe(0);
     expect(mentorTip.dataset.mentorKind).toBe("score");
 
     // Tap #gal-xray-pill stops propagation and toggles score tip without closing PiP/X-Ray

@@ -52,16 +52,6 @@ function resolveShotPhotoAspect(shotId, src, img) {
 }
 
 /**
- * Возвращает закэшированный аспект фото кадра (дефолт `0.75`).
- * @param {import("../../core/types.js").CapturedShot | null | undefined} shot
- * @returns {number}
- */
-export function getCachedShotPhotoAspect(shot) {
-  if (!shot) return DEFAULT_PHOTO_ASPECT;
-  return shotAspectCache.get(aspectKey(shot.id, getShotImageSrc(shot))) ?? DEFAULT_PHOTO_ASPECT;
-}
-
-/**
  * @param {import("../../core/types.js").CapturedShot} shot
  * @param {string} title
  * @param {{ container: HTMLElement, isHostActive: (layer: HTMLElement) => boolean, findSkeletonHost: () => HTMLElement | null }} syncCtx

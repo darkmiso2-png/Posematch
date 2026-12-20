@@ -42,6 +42,7 @@ export function mountGalleryShell(root) {
 
   const xrayPill = mk("button", "gal-xray-pill clear-glass", "gal-xray-pill");
   xrayPill.type = "button";
+  xrayPill.tabIndex = -1;
   xrayPill.setAttribute("aria-hidden", "true");
   xrayPill.setAttribute("aria-expanded", "false");
   xrayPill.setAttribute("aria-label", "Пояснение точности от Пози");

@@ -93,6 +93,7 @@ export function applyGalleryStageState(dom, params) {
   dom.stage.classList.toggle("is-deleting", deletingId === shot.id);
 
   dom.xrayPill.hidden = !view.canXray || isSplit;
+  dom.xrayPill.tabIndex = xrayActive && !isSplit ? 0 : -1;
   dom.xrayPill.setAttribute("aria-hidden", String(!xrayActive || isSplit));
   dom.xrayPct.textContent = `${view.score}%`;
   dom.xrayLbl.textContent = view.score >= BREAKDOWN_HIDE_SCORE_THRESHOLD ? "Отлично" : "Точность";
@@ -197,7 +198,7 @@ export function bindGalleryStageControls(dom, ctx) {
 
   dom.xrayPill.addEventListener("click", (e) => {
     e.stopPropagation();
-    if (!ctx.getCurrentView()?.canXray) return;
+    if (!ctx.getCurrentView()?.canXray || !(ctx.getXrayHold() || ctx.getXrayPinned())) return;
     playMentorTip(true);
     Haptics.tick();
     ctx.onToggleMentorTip?.("score");
