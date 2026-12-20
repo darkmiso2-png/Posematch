@@ -181,7 +181,10 @@ export async function runCameraWaveBSteps({ page, baseUrl, snap }) {
     return Boolean(v && v.readyState >= 2 && v.videoWidth > 0);
   });
   await page.waitForFunction(
-    () => !document.querySelector(".deep-mist-overlay.is-visible, .mist-overlay.is-visible"),
+    () => {
+      const el = /** @type {HTMLElement | null} */ (document.querySelector(".deep-mist-overlay"));
+      return !el || el.dataset.phase === "idle";
+    },
     undefined,
     { timeout: 6_000 }
   );

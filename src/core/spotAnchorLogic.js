@@ -28,7 +28,7 @@ import { PLAYLIST_HINT_DICTIONARY } from "./voiceHintsCatalog.js";
 const SPOT_ANCHOR_MIN_X = 0.08;
 const SPOT_ANCHOR_MAX_X = 0.92;
 const SPOT_ANCHOR_MIN_Y = 0.22;
-const SPOT_ANCHOR_MAX_Y = 0.84;
+const SPOT_ANCHOR_MAX_Y = 0.69;
 const SPOT_DRIFT_ENTER_RADIUS = 0.14;
 const SPOT_DRIFT_EXIT_RADIUS = 0.1;
 const SPOT_DRIFT_ENTER_FRAMES = 3;
@@ -38,7 +38,7 @@ export const SPOT_TAG_DRAGGING = "Перетяни, где стоять";
 const SPOT_TAG_DRIFTED = "Вернись сюда";
 
 /** @type {Readonly<SpotAnchorPos>} */
-export const DEFAULT_SPOT_ANCHOR_POS = Object.freeze({ x: 0.5, y: 0.72 });
+export const DEFAULT_SPOT_ANCHOR_POS = Object.freeze({ x: 0.5, y: 0.68 });
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 
@@ -54,7 +54,7 @@ export function supportsSpotAnchor(pose) {
 }
 
 /**
- * Зажимает нормализованную позицию метки на полу в безопасной зоне `[0.08..0.92] × [0.22..0.84]`.
+ * Зажимает нормализованную позицию метки на полу в безопасной зоне `[0.08..0.92] × [0.22..0.69]` (строго выше дока и плейлиста).
  * @param {{ x?: unknown, y?: unknown } | null | undefined} pos
  * @returns {SpotAnchorPos}
  */
@@ -76,7 +76,7 @@ function isVisibleAnkle(pt) {
 }
 
 /**
- * Середина между щиколотками `27` и `28` (single-ankle fallback и дефолт `{0.5, 0.72}`), с учётом зеркала X.
+ * Середина между щиколотками `27` и `28` (single-ankle fallback и дефолт `{0.5, 0.68}`), с учётом зеркала X.
  * @param {readonly import("./types.js").JointPoint[] | null | undefined} userLandmarks
  * @param {boolean} [mirrorCamera]
  * @returns {AnkleMidpointResult}

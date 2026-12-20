@@ -65,8 +65,10 @@
   -webkit-user-select: none;
   transition: transform 0.18s var(--spring);
 }
-.seg-item:hover:not(:disabled):not(.is-active) {
-  color: var(--ink);
+@media (hover: hover) {
+  .seg-item:hover:not(:disabled):not(.is-active) {
+    color: var(--ink);
+  }
 }
 .seg-item.is-active,
 .seg-item.is-active:hover,

@@ -120,30 +120,30 @@ describe("Wave B [3.1] & [AI-24]: playlistSessionLogic & spotAnchorLogic", () =>
     expect(supportsSpotAnchor(makePose("c", "FaceFull", "full", "face"))).toBe(false);
     expect(supportsSpotAnchor(makePose("d", "Waist", "waist", "skeleton"))).toBe(false);
 
-    expect(clampSpotAnchorPos({ x: -1, y: 2 })).toEqual({ x: 0.08, y: 0.84 });
+    expect(clampSpotAnchorPos({ x: -1, y: 2 })).toEqual({ x: 0.08, y: 0.69 });
     expect(clampSpotAnchorPos({ x: NaN, y: Infinity })).toEqual(DEFAULT_SPOT_ANCHOR_POS);
 
-    const both = computeAnkleMidpoint(makeAnkleLandmarks(0.3, 0.7, 0.5, 0.74), false);
-    expect(both).toEqual({ x: 0.4, y: 0.72, detected: true });
+    const both = computeAnkleMidpoint(makeAnkleLandmarks(0.3, 0.64, 0.5, 0.68), false);
+    expect(both).toEqual({ x: 0.4, y: 0.66, detected: true });
 
-    const mirrored = computeAnkleMidpoint(makeAnkleLandmarks(0.3, 0.7, 0.5, 0.74), true);
+    const mirrored = computeAnkleMidpoint(makeAnkleLandmarks(0.3, 0.64, 0.5, 0.68), true);
     expect(mirrored.x).toBeCloseTo(0.6, 5);
     expect(mirrored.detected).toBe(true);
 
     const singleAnkle = makeAnkleLandmarks(0.25, 0.78, 0.9, 0.9, 0.8, 0.1);
-    expect(computeAnkleMidpoint(singleAnkle, false)).toEqual({ x: 0.25, y: 0.78, detected: true });
+    expect(computeAnkleMidpoint(singleAnkle, false)).toEqual({ x: 0.25, y: 0.69, detected: true });
 
-    const hiddenAnkles = makeAnkleLandmarks(0.2, 0.7, 0.3, 0.7, 0.1, 0.2);
+    const hiddenAnkles = makeAnkleLandmarks(0.2, 0.64, 0.3, 0.64, 0.1, 0.2);
     expect(computeAnkleMidpoint(hiddenAnkles, false)).toEqual({
       ...DEFAULT_SPOT_ANCHOR_POS,
       detected: false
     });
 
     const tracker = createSpotAnchorDriftTracker();
-    const anchorPos = { x: 0.5, y: 0.72 };
-    const far = makeAnkleLandmarks(0.7, 0.72, 0.7, 0.72);
-    const mid = makeAnkleLandmarks(0.62, 0.72, 0.62, 0.72);
-    const near = makeAnkleLandmarks(0.55, 0.72, 0.55, 0.72);
+    const anchorPos = { x: 0.5, y: 0.68 };
+    const far = makeAnkleLandmarks(0.7, 0.68, 0.7, 0.68);
+    const mid = makeAnkleLandmarks(0.62, 0.68, 0.62, 0.68);
+    const near = makeAnkleLandmarks(0.55, 0.68, 0.55, 0.68);
 
     // Enter requires 3 frames >= 0.14
     expect(tracker.update({ anchorPos, userLandmarks: far, active: true }).drifted).toBe(false);
