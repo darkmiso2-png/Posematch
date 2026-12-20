@@ -1,10 +1,10 @@
 import { SPEECH_STUCK_MS, VOICE_COOLDOWN_MS } from "../core/constants.js";
 import {
+  TIMER_HINT_DICTIONARY,
   VOICE_PRIME_TEXT,
   VOICE_PRIME_TEXT_EN,
   resolveVoiceHintText
 } from "../core/voiceHintsCatalog.js";
-import { AudioFX } from "./audioFx.js";
 import {
   cancelActiveUtterance,
   clearSpeechWatchdog,
@@ -25,7 +25,8 @@ export { ensureAudioContext, getActiveUtterance, playCountdownTick, playShutterS
 
 const GESTURE_UNLOCK_EVENTS = ["mousedown", "mouseup", "click", "touchend", "keydown"];
 
-let unlockInstalled = false;
+/** @type {Window | null} */
+let unlockInstalledWindow = null;
 let lastVoiceTime = 0;
 let activeSpeechStartAt = 0;
 let ttsRuntimeUnsupported = false;
@@ -52,12 +53,23 @@ function notifySpeechUnavailable() {
   }
 }
 
-function handleSpeechFallback() {
+/**
+ * @param {string | null | undefined} hintId
+ * @returns {boolean}
+ */
+function isTimerHint(hintId) {
+  return Boolean(hintId) && Object.prototype.hasOwnProperty.call(TIMER_HINT_DICTIONARY, hintId);
+}
+
+/** @param {boolean} [suppressFallbackTone] */
+function handleSpeechFallback(suppressFallbackTone = false) {
   ttsRuntimeUnsupported = true;
   activeSpeechStartAt = 0;
   resetUtteranceState();
   notifySpeechUnavailable();
-  playVoiceFallbackTone();
+  if (!suppressFallbackTone) {
+    playVoiceFallbackTone();
+  }
 }
 
 /**
@@ -119,7 +131,7 @@ export function primeSpeechSynthesis(options = {}) {
           onSettled: () => {
             activeSpeechStartAt = 0;
           },
-          onFallback: handleSpeechFallback
+          onFallback: () => handleSpeechFallback(false)
         },
         lang === "EN" ? "en-US" : "ru-RU"
       );
@@ -144,11 +156,18 @@ export function primeSpeechSynthesis(options = {}) {
  * @returns {void}
  */
 export function installAudioUnlockListener() {
-  if (unlockInstalled || typeof window === "undefined") return;
-  unlockInstalled = true;
+  if (typeof window === "undefined" || unlockInstalledWindow === window) return;
+  unlockInstalledWindow = window;
+  let fired = false;
   const onGesture = () => {
+    if (fired) return;
+    fired = true;
+    if (typeof window !== "undefined" && typeof window.removeEventListener === "function") {
+      for (const ev of GESTURE_UNLOCK_EVENTS) {
+        window.removeEventListener(ev, onGesture, { capture: true });
+      }
+    }
     ensureAudioContext();
-    AudioFX.unlock(true);
     primeSpeechSynthesis();
   };
   for (const ev of GESTURE_UNLOCK_EVENTS) {
@@ -159,10 +178,14 @@ export function installAudioUnlockListener() {
 /**
  * @param {number} now
  * @param {number} intervalMs
+ * @param {boolean} [suppressFallbackTone]
  * @returns {SpeakHintResult}
  */
-function runFallbackToneWithCooldown(now, intervalMs) {
+function runFallbackToneWithCooldown(now, intervalMs, suppressFallbackTone = false) {
   notifySpeechUnavailable();
+  if (suppressFallbackTone) {
+    return { ok: false, reason: "unsupported" };
+  }
   if (now - lastVoiceTime < intervalMs) {
     return { ok: false, reason: "cooldown" };
   }
@@ -225,8 +248,9 @@ export function speakRussianHint(
   if (typeof window === "undefined") return { ok: false, reason: "unsupported" };
 
   const effInterval = immediate ? 0 : intervalMs;
+  const suppressFallbackTone = isTimerHint(hintId);
   if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") {
-    return runFallbackToneWithCooldown(now, effInterval);
+    return runFallbackToneWithCooldown(now, effInterval, suppressFallbackTone);
   }
 
   const synth = window.speechSynthesis;
@@ -235,7 +259,7 @@ export function speakRussianHint(
     ensureVoicesChangedListener(synth);
     const { voices, voice } = findVoiceForLang(synth, lang);
     if (ttsRuntimeUnsupported || (voices.length > 0 && !voice)) {
-      return runFallbackToneWithCooldown(now, effInterval);
+      return runFallbackToneWithCooldown(now, effInterval, suppressFallbackTone);
     }
 
     if (!immediate && now - lastVoiceTime < intervalMs) {
@@ -263,15 +287,15 @@ export function speakRussianHint(
         onSettled: () => {
           activeSpeechStartAt = 0;
         },
-        onFallback: handleSpeechFallback
+        onFallback: () => handleSpeechFallback(suppressFallbackTone)
       },
       lang === "EN" ? "en-US" : "ru-RU"
     );
     return { ok: true };
   } catch (err) {
     console.warn("SpeechSynthesis skipped:", err);
-    handleSpeechFallback();
-    return { ok: true, fallback: "tone" };
+    handleSpeechFallback(suppressFallbackTone);
+    return suppressFallbackTone ? { ok: false, reason: "error" } : { ok: true, fallback: "tone" };
   }
 }
 

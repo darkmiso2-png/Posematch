@@ -2,7 +2,59 @@
  * Низкоуровневые примитивы синтеза Web Audio API и выходной лимитер.
  * Выделено из `audioEngine.js` для соблюдения бюджета строк.
  */
-const OUTPUT_BOOST_GAIN = 2.5;
+const OUTPUT_BOOST_GAIN = 1.5;
+
+/**
+ * Безопасно отсоединяет Web Audio узлы после завершения воспроизведения или сброса шины.
+ * @param {...(AudioNode | null | undefined)} nodes
+ * @returns {void}
+ */
+export function disconnectNodesSafe(...nodes) {
+  for (const node of nodes) {
+    if (!node || typeof node.disconnect !== "function") continue;
+    try {
+      node.disconnect();
+    } catch {
+      // Узел уже отсоединён или контекст закрыт
+    }
+  }
+}
+
+/**
+ * Безопасно закрывает устаревший AudioContext и отсоединяет узлы выходной шины.
+ * @param {AudioContext | null} staleCtx
+ * @param {AudioNode | null} outGain
+ * @param {AudioNode | null} outLimiter
+ * @returns {void}
+ */
+export function disposeStaleAudioContext(staleCtx, outGain, outLimiter) {
+  disconnectNodesSafe(outGain, outLimiter);
+  if (staleCtx && staleCtx.state !== "closed") {
+    staleCtx.onstatechange = null;
+    void staleCtx.close?.()?.catch?.(() => {});
+  }
+}
+
+/**
+ * Вешает глобальные слушатели разблокировки жестами и возврата фокуса/видимости.
+ * @param {readonly string[]} unlockEvents
+ * @param {() => void} onGesture
+ * @param {() => void} onFocusCheck
+ * @returns {void}
+ */
+export function bindGlobalAudioUnlockListeners(unlockEvents, onGesture, onFocusCheck) {
+  /** @type {AddEventListenerOptions} */
+  const opts = { capture: true, passive: true };
+  for (const ev of unlockEvents) {
+    window.addEventListener(ev, onGesture, opts);
+  }
+  window.addEventListener("focus", onFocusCheck, { passive: true });
+  if (typeof document !== "undefined") {
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") onFocusCheck();
+    });
+  }
+}
 
 /**
  * Возвращает конструктор Web Audio Context из глобального окна.
@@ -20,25 +72,28 @@ export function resolveAudioContextCtor() {
 /**
  * Создаёт выходную шину усиления с динамическим лимитером (или прямым выходом).
  * @param {AudioContext} ctx
- * @returns {GainNode}
+ * @returns {{ boost: GainNode, limiter: DynamicsCompressorNode | null }}
  */
 export function createOutputBus(ctx) {
   const boost = ctx.createGain();
   boost.gain.value = OUTPUT_BOOST_GAIN;
   boost.gain.setValueAtTime(OUTPUT_BOOST_GAIN, ctx.currentTime);
+  /** @type {DynamicsCompressorNode | null} */
+  let limiter = null;
   try {
-    const limiter = ctx.createDynamicsCompressor();
+    limiter = ctx.createDynamicsCompressor();
     limiter.threshold.setValueAtTime(-3, ctx.currentTime);
-    limiter.knee.setValueAtTime(6, ctx.currentTime);
-    limiter.ratio.setValueAtTime(10, ctx.currentTime);
-    limiter.attack.setValueAtTime(0.002, ctx.currentTime);
+    limiter.knee.setValueAtTime(3, ctx.currentTime);
+    limiter.ratio.setValueAtTime(16, ctx.currentTime);
+    limiter.attack.setValueAtTime(0.001, ctx.currentTime);
     limiter.release.setValueAtTime(0.08, ctx.currentTime);
     boost.connect(limiter);
     limiter.connect(ctx.destination);
   } catch {
+    limiter = null;
     boost.connect(ctx.destination);
   }
-  return boost;
+  return { boost, limiter };
 }
 
 /**
@@ -52,6 +107,7 @@ export function primeHardwareAudioBus(ctx) {
     const src = ctx.createBufferSource();
     src.buffer = buf;
     src.connect(ctx.destination);
+    src.onended = () => disconnectNodesSafe(src);
     src.start(0);
     return true;
   } catch {
@@ -114,6 +170,7 @@ export function scheduleHighPassedBurst(
   hp.connect(bp);
   bp.connect(g);
   g.connect(outputBus);
+  src.onended = () => disconnectNodesSafe(src, hp, bp, g);
   src.start(startTime);
   src.stop(startTime + durationSec + 0.005);
 }
@@ -154,6 +211,7 @@ export function scheduleTone(
   g.gain.exponentialRampToValueAtTime(0.0001, startTime + durationSec);
   osc.connect(g);
   g.connect(outputBus);
+  osc.onended = () => disconnectNodesSafe(osc, g);
   osc.start(startTime);
   osc.stop(startTime + durationSec + 0.01);
 }

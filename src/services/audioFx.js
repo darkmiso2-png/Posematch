@@ -49,7 +49,10 @@ class AudioFXFacade {
   /** @param {boolean} next */
   setEnabled(next) {
     this.audioFxEnabled = Boolean(next);
-    if (!this.audioFxEnabled) this.xraySuedeStop();
+    if (!this.audioFxEnabled) {
+      this.xraySuedeStop();
+      this.engine.clearPendingPlay();
+    }
   }
 
   /** @param {ShutterSoundId} id */
@@ -120,11 +123,11 @@ class AudioFXFacade {
   /** @param {boolean} selected */
   poseSelect(selected) {
     if (!this.audioFxEnabled) return;
+    if (!selected) {
+      this.softDismiss();
+      return;
+    }
     this.engine.withContext(true, (ctx) => {
-      if (!selected) {
-        this.softDismiss();
-        return;
-      }
       schedulePoseSelectCue(this.engine, ctx, this.soundProfile);
     });
   }
@@ -194,7 +197,9 @@ class AudioFXFacade {
   shutter(fromGesture = true, force = false, overrideId) {
     if (!this.audioFxEnabled && !force) return;
     this.engine.withContext(fromGesture, (ctx) => {
-      scheduleShutterAt(this.engine, ctx, overrideId ?? this.shutterSoundId, this.engine.now(ctx));
+      const now = this.engine.now(ctx);
+      scheduleShutterAt(this.engine, ctx, overrideId ?? this.shutterSoundId, now);
+      this.engine.markCueEnd(ctx, now + 0.11);
     });
   }
 
@@ -204,40 +209,56 @@ class AudioFXFacade {
    * @param {boolean} parktronicEnabled
    * @param {boolean} [fromGesture]
    * @param {boolean} [bypassCooldown]
-   * @returns {void}
+   * @returns {boolean | void}
    */
   proximityPing(match, threshold, parktronicEnabled, fromGesture = true, bypassCooldown = false) {
-    if (!this.audioFxEnabled || !parktronicEnabled || match <= 0) {
-      if (match <= 0) this.lastParkStep = -1;
-      return;
+    if (!this.audioFxEnabled || !parktronicEnabled) return false;
+    if (!fromGesture && this.engine.ctx?.state !== "running") return false;
+    if (match <= 0) {
+      this.lastParkStep = -1;
+      this.lastProximityLocked = false;
+      return false;
     }
     const thr = threshold || 85;
+    const exitThr = Math.max(0, thr - 5);
     const isLock = match >= thr;
     const nowMs = Date.now();
+    if (this.lastProximityLocked && !bypassCooldown) {
+      if (match > exitThr) return false;
+      this.lastProximityLocked = false;
+    }
     if (!bypassCooldown) {
       const enteringLock = isLock && !this.lastProximityLocked;
       if (!enteringLock) {
         const tooSoon = nowMs - this.lastProximityAt < 210;
         const smallDelta =
           this.lastProximityScore >= 0 && Math.abs(match - this.lastProximityScore) < 8;
-        if (tooSoon || (smallDelta && !isLock)) return;
+        if (tooSoon || smallDelta) return false;
       }
     }
-    this.engine.withContext(fromGesture, (ctx) => {
+    let played = false;
+    if (isLock) {
       this.lastProximityAt = nowMs;
       this.lastProximityScore = match;
-      this.lastProximityLocked = isLock;
-      const now = this.engine.now(ctx);
-      if (isLock) {
-        scheduleMatchChimeAt(this.engine, ctx, this.soundProfile, now);
-      } else if (match >= 20) {
-        const step = Math.min(4, Math.floor((match - 20) / 14));
-        if (bypassCooldown || step !== this.lastParkStep) {
-          this.lastParkStep = step;
-          scheduleNoteAt(this.engine, ctx, this.soundProfile, PENTA[step], 0.14, now);
-        }
-      }
+      this.lastProximityLocked = true;
+      this.engine.withContext(fromGesture, (ctx) => {
+        played = true;
+        scheduleMatchChimeAt(this.engine, ctx, this.soundProfile, this.engine.now(ctx));
+      });
+      return played;
+    }
+    if (match < 20) return false;
+    const step = Math.min(4, Math.floor((match - 20) / 14));
+    if (!bypassCooldown && step === this.lastParkStep) return false;
+    this.lastProximityAt = nowMs;
+    this.lastProximityScore = match;
+    this.lastProximityLocked = false;
+    this.lastParkStep = step;
+    this.engine.withContext(fromGesture, (ctx) => {
+      played = true;
+      scheduleNoteAt(this.engine, ctx, this.soundProfile, PENTA[step], 0.14, this.engine.now(ctx));
     });
+    return played;
   }
 
   /** Короткий глухой импульс ~38мс без pitch-sweep для удержания в Галерее. */
