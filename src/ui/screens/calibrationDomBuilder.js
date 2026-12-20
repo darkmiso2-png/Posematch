@@ -171,10 +171,12 @@ export function mountCalibrationScreenDom(root) {
 
   stageEl.append(
     framingBarEl,
+    modeUi.pitchBtn,
     modeUi.statusChipEl,
     modeUi.unclumpPillEl,
     canvasSlotEl,
     modeUi.sparseCardEl,
+    modeUi.faceErrorCardEl,
     framingHintEl,
     loupeEl
   );

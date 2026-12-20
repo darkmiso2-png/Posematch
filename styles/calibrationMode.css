@@ -1,5 +1,7 @@
-/* Screen 2: Calibration Tracking Mode (v1.3 [0.13] — Skeleton | Silhouette, Zero-CLS 88px) */
-.calib-mode-track.seg-track.seg-track--2 {
+/* Screen 2: Calibration Tracking Mode (v1.3 [0.13]/[AI-40]/[2.7] — 3 Tabs, Zero-CLS 88px) */
+.calib-mode-track.seg-track.seg-track--2,
+.calib-mode-track.seg-track.seg-track--3,
+.calib-face-style.seg-track.seg-track--2 {
   flex: 0 0 auto;
   width: 100%;
   height: 38px;
@@ -8,7 +10,8 @@
   border: var(--glass-border);
   box-shadow: var(--glass-shadow);
 }
-.calib-mode-track .seg-item {
+.calib-mode-track .seg-item,
+.calib-face-style .seg-item {
   height: 28px;
   font-size: 12.5px;
 }
@@ -81,20 +84,21 @@
   height: 100%;
 }
 
-.calib-sparse-card {
+.calib-sparse-card,
+.calib-face-error-card {
   position: absolute;
   left: 50%;
   bottom: 36px;
   transform: translateX(-50%);
   z-index: 11;
-  max-width: calc(100% - 24px);
+  max-width: calc(100% - 20px);
   min-height: 34px;
-  padding: 4px 5px 4px 12px;
+  padding: 4px 5px 4px 10px;
   border-radius: var(--r-full);
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  background: rgba(14, 17, 24, 0.88);
+  background: rgba(14, 17, 24, 0.9);
   border: 1px solid rgba(245, 158, 11, 0.36);
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.44);
   color: var(--ink);
@@ -102,8 +106,19 @@
   font-weight: 500;
   white-space: nowrap;
 }
-.calib-sparse-card[hidden] {
+.calib-face-error-card {
+  padding-left: 7px;
+  gap: 7px;
+}
+.calib-sparse-card[hidden],
+.calib-face-error-card[hidden] {
   display: none;
+}
+.calib-face-error-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
 }
 .calib-sparse-btn {
   height: 26px;
@@ -123,7 +138,53 @@
   transform: scale(0.96);
 }
 
-.calib-stage.is-silhouette-mode #calib-canvas {
+.calib-pitch-btn {
+  position: absolute;
+  right: 10px;
+  top: 52px;
+  z-index: 12;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: var(--r-full);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: rgba(14, 17, 24, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.38);
+  color: rgba(248, 250, 252, 0.88);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    top 220ms var(--spring),
+    border-color 180ms ease,
+    background 180ms ease,
+    color 180ms ease,
+    transform 160ms var(--spring);
+}
+.calib-stage.is-no-framing-bar .calib-pitch-btn {
+  top: 12px;
+}
+.calib-pitch-btn.is-active {
+  background: color-mix(in srgb, var(--coat-c1) 20%, rgba(14, 17, 24, 0.86));
+  border-color: var(--coat-rim-1);
+  box-shadow:
+    0 4px 14px rgba(0, 0, 0, 0.42),
+    0 0 12px var(--coat-glow-soft);
+  color: var(--ink);
+  font-weight: 600;
+}
+.calib-pitch-btn:active {
+  transform: scale(0.96);
+}
+.calib-pitch-btn svg {
+  flex-shrink: 0;
+}
+
+.calib-stage.is-silhouette-mode #calib-canvas,
+.calib-stage.is-face-mode #calib-canvas {
   cursor: default;
 }
 
@@ -137,6 +198,7 @@
 }
 .calib-layer-dock[hidden],
 .calib-sil-opacity-bar[hidden],
+.calib-face-style[hidden],
 .calib-tool-btn[hidden] {
   display: none;
 }
@@ -198,7 +260,8 @@
 @media (prefers-reduced-motion: reduce) {
   .calib-canvas-slot,
   .calib-framing-bar,
-  .calib-sparse-btn {
+  .calib-sparse-btn,
+  .calib-pitch-btn {
     transition: none;
   }
 }

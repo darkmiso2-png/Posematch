@@ -1,10 +1,12 @@
 import { DEFAULT_SILHOUETTE_OPACITY } from "../../core/trackingModeLogic.js";
 import { createSquircleMascot } from "../squircleMascot.js";
+import { createCalibrationPortraitDom } from "./calibrationPortraitDom.js";
 
 /** @type {readonly [import("../../core/types.js").TrackingMode, string][]} */
 export const CALIBRATION_TRACKING_MODES = [
   ["skeleton", "Скелет"],
-  ["silhouette", "Силуэт"]
+  ["silhouette", "Силуэт"],
+  ["face", "Портрет"]
 ];
 
 /**
@@ -24,6 +26,13 @@ export const CALIBRATION_TRACKING_MODES = [
  * @property {HTMLInputElement} silOpacityInput
  * @property {HTMLElement} silOpacityFillEl
  * @property {HTMLElement} silOpacityValEl
+ * @property {HTMLElement} faceStyleTrackEl
+ * @property {Record<import("../../core/faceTypes.js").FaceGuideStyle, HTMLButtonElement>} faceStyleButtons
+ * @property {HTMLElement} faceErrorCardEl
+ * @property {HTMLButtonElement} faceSwitchSkeletonBtn
+ * @property {(visible: boolean) => void} setFaceErrorVisible
+ * @property {HTMLButtonElement} pitchBtn
+ * @property {HTMLElement} pitchLabelEl
  * @property {() => void} destroy
  */
 
@@ -81,8 +90,9 @@ function createUnclumpPillDom() {
 }
 
 /**
- * Создаёт DOM-элементы переключения режимов трекинга (`Скелет | Силуэт`),
- * статус-чипа и пилюли раздвижки с мини-сквирклом Pozy, карточки `< 2` сегментов и бара видимости.
+ * Создаёт DOM-элементы 3-вкладочного переключения режимов (`Скелет | Силуэт | Портрет`),
+ * статус-чипа и пилюли раздвижки с мини-сквирклом Pozy, карточки `< 2` сегментов,
+ * бара видимости силуэта, портретных контролов `[AI-40]` и кнопки ракурса `[2.7]`.
  * @param {HTMLElement} layerDockEl
  * @param {HTMLElement} dockEl
  * @returns {CalibrationModeDomRefs}
@@ -90,10 +100,10 @@ function createUnclumpPillDom() {
 export function createCalibrationModeDom(layerDockEl, dockEl) {
   const modeTrackEl = document.createElement("div");
   modeTrackEl.id = "calib-mode-track";
-  modeTrackEl.className = "calib-mode-track seg-track seg-track--2 glass opal";
+  modeTrackEl.className = "calib-mode-track seg-track seg-track--3 glass opal";
   modeTrackEl.setAttribute("role", "tablist");
   modeTrackEl.setAttribute("aria-label", "Режим трекинга позы");
-  modeTrackEl.style.setProperty("--seg-count", "2");
+  modeTrackEl.style.setProperty("--seg-count", "3");
   modeTrackEl.style.setProperty("--seg-index", "0");
 
   const modeThumb = document.createElement("span");
@@ -105,13 +115,14 @@ export function createCalibrationModeDom(layerDockEl, dockEl) {
   const modeButtonsMap = {};
   for (const [modeKey, label] of CALIBRATION_TRACKING_MODES) {
     const btn = document.createElement("button");
-    btn.id = modeKey === "skeleton" ? "calib-mode-skeleton" : "calib-mode-silhouette";
+    btn.id = `calib-mode-${modeKey}`;
     btn.type = "button";
     btn.className =
       modeKey === "skeleton" ? "seg-item calib-mode-btn is-active" : "seg-item calib-mode-btn";
     btn.setAttribute("role", "tab");
     btn.setAttribute("aria-selected", modeKey === "skeleton" ? "true" : "false");
     btn.dataset.trackingMode = modeKey;
+    btn.setAttribute("data-tracking-mode", modeKey);
     btn.textContent = label;
     modeButtonsMap[modeKey] = btn;
     modeTrackEl.appendChild(btn);
@@ -226,9 +237,11 @@ export function createCalibrationModeDom(layerDockEl, dockEl) {
   silOpacityValEl.textContent = `${DEFAULT_SILHOUETTE_OPACITY}%`;
   silOpacityBarEl.append(silLabel, rangeWrap, silOpacityValEl);
 
+  const portraitDom = createCalibrationPortraitDom();
+
   const controlsEl = document.createElement("div");
   controlsEl.className = "calib-mode-controls";
-  controlsEl.append(layerDockEl, silOpacityBarEl, dockEl);
+  controlsEl.append(layerDockEl, silOpacityBarEl, portraitDom.faceStyleTrackEl, dockEl);
 
   return {
     modeTrackEl,
@@ -249,10 +262,18 @@ export function createCalibrationModeDom(layerDockEl, dockEl) {
     silOpacityInput,
     silOpacityFillEl,
     silOpacityValEl,
+    faceStyleTrackEl: portraitDom.faceStyleTrackEl,
+    faceStyleButtons: portraitDom.faceStyleButtons,
+    faceErrorCardEl: portraitDom.faceErrorCardEl,
+    faceSwitchSkeletonBtn: portraitDom.faceSwitchSkeletonBtn,
+    setFaceErrorVisible: portraitDom.setFaceErrorVisible,
+    pitchBtn: portraitDom.pitchBtn,
+    pitchLabelEl: portraitDom.pitchLabelEl,
     destroy: () => {
       mascot.destroy();
       unclumpDom.destroyMascot();
       hintMascot.destroy();
+      portraitDom.destroy();
     }
   };
 }
