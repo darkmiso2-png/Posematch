@@ -178,7 +178,7 @@ export function resolveGalleryShotView(shot, presets, savedCalibrations, myPacks
 }
 
 /**
- * Контекстный подзаголовок в шапке Галереи v1.2.
+ * Контекстный подзаголовок в шапке Галереи v1.3.
  * @param {GalleryShotView | null} view
  * @param {GalleryCompareMode} compareMode
  * @returns {string}
@@ -199,22 +199,35 @@ export function getGallerySubhint(view, compareMode) {
     return "Поза в кадре не распознана — сравни с эталоном";
   }
   if (compareMode === "split") {
-    return "Сравнение с эталоном — нажми «Эталон», чтобы свернуть";
+    return "Сравнение 50/50 — нажми «50/50», чтобы свернуть";
   }
-  return "Зажми кадр или закрепи скелет кнопкой ниже";
+  return "Зажми кадр или открой «Разбор» кнопкой ниже";
+}
+
+/**
+ * Подпись кнопки сравнения «Эталон» для текущего режима (`off | pip | split`).
+ * @param {GalleryCompareMode} compareMode
+ * @returns {string}
+ */
+export function getCompareButtonLabel(compareMode) {
+  if (compareMode === "pip") return "Эталон: PiP";
+  if (compareMode === "split") return "50/50";
+  return "Эталон";
 }
 
 /**
  * Переход состояния сравнения «Эталон ↔ Твой кадр»:
- * - кнопка «Эталон»: off -> pip, pip -> off, split -> off;
- * - тап по PiP-карточке: pip -> split, split -> pip.
+ * - кнопка «Эталон»: off -> pip -> split -> off;
+ * - тап по PiP-карточке (вкл. бейдж `⤢ 50/50`): pip -> split, split -> pip.
  * @param {GalleryCompareMode} current
  * @param {"button" | "pip"} trigger
  * @returns {GalleryCompareMode}
  */
 export function nextCompareMode(current, trigger) {
   if (trigger === "button") {
-    return current === "off" ? "pip" : "off";
+    if (current === "off") return "pip";
+    if (current === "pip") return "split";
+    return "off";
   }
   return current === "pip" ? "split" : "pip";
 }

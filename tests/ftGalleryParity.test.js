@@ -185,9 +185,9 @@ describe("FT-19: stable header height and subhints on free/deleted shots", () =>
       "Поза в кадре не распознана — сравни с эталоном"
     );
     expect(getGallerySubhint(detView, "split")).toBe(
-      "Сравнение с эталоном — нажми «Эталон», чтобы свернуть"
+      "Сравнение 50/50 — нажми «50/50», чтобы свернуть"
     );
-    expect(getGallerySubhint(detView, "off")).toBe("Зажми кадр или закрепи скелет кнопкой ниже");
+    expect(getGallerySubhint(detView, "off")).toBe("Зажми кадр или открой «Разбор» кнопкой ниже");
   });
 
   it("sets min-height: 16px on .gal-subhint and keeps #gal-subhint visible across free/deleted shots", () => {

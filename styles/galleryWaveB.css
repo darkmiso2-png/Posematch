@@ -1,4 +1,4 @@
-/* Экран 4 v1.3: [2.2] Группа серии и инлайн-бейдж + [2.10] Карточка разбора и ореолы X-Ray */
+/* Экран 4 v1.3: [2.2] Группа серии, 1-тап ментор Пози и ореолы суставов X-Ray */
 .gal-meta-subrow {
   display: flex;
   align-items: center;
@@ -11,18 +11,80 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  padding: 2px 0;
+  border: none;
+  background: transparent;
   font-size: 12px;
   font-weight: 600;
   line-height: 1.3;
   color: var(--coat-c2);
   white-space: nowrap;
   flex-shrink: 0;
+  cursor: pointer;
+  transition: opacity 0.16s ease;
 }
 .gal-best-inline[hidden] {
   display: none;
 }
+.gal-best-inline:focus-visible {
+  outline: 2px solid var(--coat-c2);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+@media (hover: hover) {
+  .gal-best-inline:hover {
+    opacity: 0.86;
+  }
+}
 .gal-best-inline svg {
   filter: drop-shadow(0 0 6px var(--coat-glow-soft));
+}
+.gal-mentor-tip {
+  width: 100%;
+  margin-top: 4px;
+  padding: 6px 9px;
+  border-radius: 12px;
+  background: var(--coat-ambient-1);
+  border: 1px solid var(--coat-rim-1);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  text-align: left;
+  color: var(--ink);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.35;
+  cursor: pointer;
+  transition:
+    background 0.16s ease,
+    border-color 0.16s ease;
+}
+.gal-mentor-tip[hidden] {
+  display: none;
+}
+.gal-mentor-tip:focus-visible {
+  outline: 2px solid var(--coat-c1);
+  outline-offset: 2px;
+}
+@media (hover: hover) {
+  .gal-mentor-tip:hover {
+    border-color: var(--coat-c1);
+  }
+}
+.gal-mentor-tip-pozy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.gal-mentor-tip-pozy .pozy-squircle--mini {
+  width: 20px;
+  height: 20px;
+  border-radius: 6.5px;
+}
+.gal-mentor-tip-text {
+  flex: 1;
+  min-width: 0;
 }
 .gal-burst-group {
   display: inline-flex;
@@ -40,127 +102,77 @@
   height: 64px;
   flex: 0 0 52px;
 }
-
-.gal-xray-card.glass.opal {
+.gal-xray-whisper {
   position: absolute;
-  left: 12px;
-  right: 12px;
-  bottom: 50px;
-  z-index: 7;
-  padding: 10px 11px;
-  border-radius: 18px;
-  background: rgba(14, 17, 24, 0.88);
-  -webkit-backdrop-filter: blur(16px);
-  backdrop-filter: blur(16px);
+  left: 10px;
+  right: 10px;
+  bottom: 48px;
+  z-index: 8;
+  min-height: 36px;
+  padding: 5px 10px 5px 7px;
+  border-radius: var(--r-full);
+  background: rgba(14, 17, 24, 0.56);
+  -webkit-backdrop-filter: blur(14px) saturate(170%);
+  backdrop-filter: blur(14px) saturate(170%);
   border: 1px solid var(--coat-rim-1);
   box-shadow:
-    0 12px 28px rgba(0, 0, 0, 0.52),
-    0 0 16px var(--coat-glow-soft);
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
-.gal-xray-card[hidden] {
-  display: none;
-}
-.gal-xray-card-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.gal-xray-card-title {
-  flex: 1;
-  min-width: 0;
-  font-size: 12px;
-  font-weight: 600;
-  color: #f8fafc;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.gal-xray-card-close {
-  position: relative;
-  width: 44px;
-  height: 44px;
-  margin: -11px -11px -11px -6px;
-  padding: 0;
-  border-radius: 50%;
-  border: none;
-  background: transparent;
-  color: rgba(248, 250, 252, 0.78);
-  font-size: 12px;
-  line-height: 1;
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-  flex-shrink: 0;
-  isolation: isolate;
-}
-.gal-xray-card-close::before {
-  content: "";
-  position: absolute;
-  width: 22px;
-  height: 22px;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.09);
-  z-index: -1;
-  pointer-events: none;
-}
-.gal-xray-reasons {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-.gal-xray-reason-btn {
-  width: 100%;
-  min-height: 28px;
-  padding: 4px 8px;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  background: rgba(255, 255, 255, 0.04);
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 8px 20px rgba(0, 0, 0, 0.34);
   display: flex;
   align-items: center;
   gap: 8px;
   text-align: left;
+  color: #f8fafc;
   cursor: pointer;
-  color: rgba(241, 245, 249, 0.92);
-  font-size: 11.5px;
-  font-weight: 500;
-  line-height: 1.25;
   transition:
-    background 0.16s ease,
-    border-color 0.16s ease,
-    color 0.16s ease;
+    border-color 160ms ease,
+    background 160ms ease,
+    transform 150ms var(--spring);
 }
-.gal-xray-reason-btn.is-focused {
-  background: color-mix(in srgb, var(--coat-c2) 16%, rgba(255, 255, 255, 0.06));
-  border-color: var(--coat-rim-2);
-  color: #ffffff;
+.gal-xray-whisper[hidden] {
+  display: none;
+}
+.gal-xray-whisper:active {
+  transform: scale(0.985);
 }
 @media (hover: hover) {
-  .gal-xray-reason-btn:hover {
-    background: color-mix(in srgb, var(--coat-c2) 16%, rgba(255, 255, 255, 0.06));
-    border-color: var(--coat-rim-2);
-    color: #ffffff;
+  .gal-xray-whisper:hover {
+    background: rgba(18, 22, 32, 0.68);
+    border-color: var(--coat-c1);
   }
 }
-.gal-xray-reason-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--coat-c2);
-  box-shadow: 0 0 8px var(--coat-c2);
+.gal-xray-whisper-pozy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
 }
-.gal-xray-reason-text {
+.gal-xray-whisper-pozy .pozy-squircle--mini {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+}
+.gal-xray-whisper-text {
   flex: 1;
   min-width: 0;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.25;
+  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
+}
+.gal-xray-whisper-step {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--coat-c1);
+}
+.gal-xray-whisper-step[hidden] {
+  display: none;
 }
 .gal-xray-halo,
 .gal-xray-halo-ring {
@@ -175,8 +187,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .gal-xray-card,
-  .gal-xray-reason-btn,
+  .gal-best-inline,
+  .gal-mentor-tip,
+  .gal-xray-whisper,
   .gal-xray-halo,
   .gal-xray-halo-ring {
     animation: none;

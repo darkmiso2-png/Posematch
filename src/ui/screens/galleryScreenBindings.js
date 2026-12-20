@@ -1,33 +1,26 @@
 import { buildShotDownloadFilename } from "../../core/galleryLogic.js";
-import { getGallerySubhint, nextCompareMode } from "../../core/galleryV2Logic.js";
-import { BREAKDOWN_HIDE_SCORE_THRESHOLD } from "../../core/shotBreakdownLogic.js";
+import {
+  getCompareButtonLabel,
+  getGallerySubhint,
+  nextCompareMode
+} from "../../core/galleryV2Logic.js";
+import {
+  BREAKDOWN_HIDE_SCORE_THRESHOLD,
+  shouldShowShotBreakdown
+} from "../../core/shotBreakdownLogic.js";
 import { AudioFX } from "../../services/audioFx.js";
-import { playXrayFocusTick } from "../../services/audioFxV13.js";
+import { playMentorTip } from "../../services/audioFxBasket2.js";
 import { Haptics } from "../../services/hapticsService.js";
 import { createShotDownloadUrl } from "../../services/shotMediaService.js";
 import { clearActivePose, navigateTo, selectShot, setActiveReference } from "../../state/store.js";
 import { bindGalleryStageGestures } from "./galleryDomBuilder.js";
 import { renderGalleryStageMedia } from "./galleryViewHelpers.js";
-import { syncGalleryBreakdownCard } from "./galleryXrayView.js";
+import { syncGalleryXrayWhisper } from "./galleryXrayView.js";
 
 /** @typedef {ReturnType<typeof import("./galleryDomBuilder.js").mountGalleryShell>} GalleryDomRefs */
 
 /** @param {Event} e */
 const stopEvent = (e) => e.stopPropagation();
-
-/**
- * @param {Element | null} target
- * @param {HTMLElement} boundary
- * @returns {HTMLElement | null}
- */
-function findReasonButton(target, boundary) {
-  const hit = target?.closest?.(".gal-xray-reason-btn");
-  if (hit) return /** @type {HTMLElement} */ (hit);
-  for (let cur = target; cur && cur !== boundary; cur = cur.parentElement) {
-    if (cur.classList?.contains("gal-xray-reason-btn")) return /** @type {HTMLElement} */ (cur);
-  }
-  return null;
-}
 
 /**
  * Управляет временным ObjectURL для скачивания кадра и его очисткой при уходе со страницы.
@@ -82,36 +75,39 @@ export function createGalleryDownloadManager() {
 }
 
 /**
- * Синхронизирует DOM-состояние сцены Галереи, пилюль X-Ray, карточки разбора и слоя сравнения.
+ * Синхронизирует DOM-состояние сцены Галереи, пилюль X-Ray, Clear Glass полосы-шёпота и слоя сравнения.
  * @param {GalleryDomRefs} dom
- * @param {{ shot: import("../../core/types.js").CapturedShot, view: import("../../core/galleryV2Logic.js").GalleryShotView, compareMode: import("../../core/galleryV2Logic.js").GalleryCompareMode, xrayHold: boolean, xrayPinned: boolean, xrayScanSeq: number, deletingId: string | null, showBreakdown?: boolean, focusedReasonIdx?: number, xrayCardMascot?: { el: HTMLElement } | null, onCycleCompareLayout: () => void }} params
+ * @param {{ shot: import("../../core/types.js").CapturedShot, view: import("../../core/galleryV2Logic.js").GalleryShotView, compareMode: import("../../core/galleryV2Logic.js").GalleryCompareMode, xrayHold: boolean, xrayPinned: boolean, xrayScanSeq: number, deletingId: string | null, showBreakdown?: boolean, focusedReasonIdx?: number, whisperMascot?: { el: HTMLElement } | null, onSelectJoint?: ((jointIndex: number) => void) | null, onCycleCompareLayout: () => void }} params
  */
 export function applyGalleryStageState(dom, params) {
   const { shot, view, compareMode, xrayHold, xrayPinned, xrayScanSeq, deletingId } = params;
   const showBreakdown = Boolean(params.showBreakdown);
   const focusedReasonIdx = params.focusedReasonIdx ?? 0;
   const xrayActive = view.canXray && (xrayHold || xrayPinned);
+  const isSplit = compareMode === "split";
 
   dom.stage.dataset.xrayTier = view.tier;
   dom.stage.classList.toggle("is-xray", xrayActive);
-  dom.stage.classList.toggle("is-split-compare", compareMode === "split");
+  dom.stage.classList.toggle("is-split-compare", isSplit);
   dom.stage.classList.toggle("has-ref-pip", compareMode === "pip" && Boolean(view.pose));
   dom.stage.classList.toggle("is-deleting", deletingId === shot.id);
 
-  dom.xrayPill.hidden = !view.canXray;
-  dom.xrayPill.setAttribute("aria-hidden", String(!xrayActive));
+  dom.xrayPill.hidden = !view.canXray || isSplit;
+  dom.xrayPill.setAttribute("aria-hidden", String(!xrayActive || isSplit));
   dom.xrayPct.textContent = `${view.score}%`;
   dom.xrayLbl.textContent = view.score >= BREAKDOWN_HIDE_SCORE_THRESHOLD ? "Отлично" : "Точность";
-  dom.unrecognizedPill.hidden = !view.isUnrecognized || compareMode === "split";
+  dom.unrecognizedPill.hidden = !view.isUnrecognized || isSplit;
 
   dom.stageTools.hidden = !view.canCompareRef;
   dom.btnCompare.hidden = !view.canCompareRef;
+  dom.compareLbl.textContent = getCompareButtonLabel(compareMode);
   dom.btnCompare.classList.toggle("is-active", compareMode !== "off");
   dom.btnCompare.setAttribute("aria-pressed", String(compareMode !== "off"));
 
   dom.btnSkeleton.hidden = !view.canXray;
   dom.btnSkeleton.classList.toggle("is-active", xrayPinned && view.canXray);
   dom.btnSkeleton.setAttribute("aria-pressed", String(xrayPinned && view.canXray));
+  dom.btnSkeletonDot.hidden = !(view.canXray && !xrayPinned && shouldShowShotBreakdown(shot));
 
   const subhint = getGallerySubhint(view, compareMode);
   dom.subhintEl.textContent = subhint;
@@ -125,20 +121,21 @@ export function applyGalleryStageState(dom, params) {
     xrayScanSeq,
     showBreakdown,
     focusedReasonIdx,
+    onSelectJoint: params.onSelectJoint ?? null,
     onCycleCompareLayout: params.onCycleCompareLayout
   });
-  syncGalleryBreakdownCard(dom, {
+  syncGalleryXrayWhisper(dom, {
     shot,
     visible: Boolean(xrayActive && showBreakdown),
     focusedIdx: focusedReasonIdx,
-    mascot: params.xrayCardMascot ?? null
+    mascot: params.whisperMascot ?? null
   });
 }
 
 /**
- * Подключает жесты сцены, кнопки X-Ray/Эталон, карточку разбора и пересъёмку.
+ * Подключает жесты сцены, кнопки Эталон/Разбор, полосу-шёпот, 1-тап ментор-пилюли и пересъёмку.
  * @param {GalleryDomRefs} dom
- * @param {{ getLastState: () => import("../../core/types.js").AppState | null, getCurrentShot: () => import("../../core/types.js").CapturedShot | null, getCurrentView: () => import("../../core/galleryV2Logic.js").GalleryShotView | null, getDeletingId: () => string | null, getCompareMode: () => import("../../core/galleryV2Logic.js").GalleryCompareMode, setCompareMode: (next: import("../../core/galleryV2Logic.js").GalleryCompareMode) => void, getXrayHold: () => boolean, setXrayHold: (next: boolean) => void, getXrayPinned: () => boolean, setXrayPinned: (next: boolean) => void, bumpXrayScanSeq: () => void, resetBreakdownState?: () => void, onFocusBreakdownReason?: (idx: number) => void, onDismissBreakdown?: () => void, syncStageView: () => void }} ctx
+ * @param {{ getLastState: () => import("../../core/types.js").AppState | null, getCurrentShot: () => import("../../core/types.js").CapturedShot | null, getCurrentView: () => import("../../core/galleryV2Logic.js").GalleryShotView | null, getDeletingId: () => string | null, getCompareMode: () => import("../../core/galleryV2Logic.js").GalleryCompareMode, setCompareMode: (next: import("../../core/galleryV2Logic.js").GalleryCompareMode) => void, getXrayHold: () => boolean, setXrayHold: (next: boolean) => void, getXrayPinned: () => boolean, setXrayPinned: (next: boolean) => void, bumpXrayScanSeq: () => void, resetBreakdownState?: () => void, onCycleWhisperReason?: () => void, onTapMetaScore?: () => void, onToggleMentorTip?: (kind: import("./galleryMetaMentorView.js").GalleryMentorTipKind) => void, onDismissMentorTip?: () => void, syncStageView: () => void }} ctx
  * @returns {{ reset: () => void }}
  */
 export function bindGalleryStageControls(dom, ctx) {
@@ -186,45 +183,74 @@ export function bindGalleryStageControls(dom, ctx) {
     }
   });
 
-  for (const el of [dom.stageTools, dom.xrayCard, dom.btnXrayCardClose, dom.xrayReasons]) {
+  for (const el of [dom.stageTools, dom.xrayWhisper, dom.xrayPill, dom.unrecognizedPill]) {
     el.addEventListener("pointerdown", stopEvent);
   }
   dom.stageTools.addEventListener("click", stopEvent);
-  dom.xrayCard.addEventListener("click", stopEvent);
 
-  dom.btnXrayCardClose.addEventListener("click", (e) => {
+  dom.xrayWhisper.addEventListener("click", (e) => {
+    e.stopPropagation();
+    playMentorTip(true);
+    Haptics.tick();
+    ctx.onCycleWhisperReason?.();
+  });
+
+  dom.xrayPill.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (!ctx.getCurrentView()?.canXray) return;
+    playMentorTip(true);
+    Haptics.tick();
+    ctx.onToggleMentorTip?.("score");
+  });
+
+  dom.unrecognizedPill.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (!ctx.getCurrentView()?.isUnrecognized) return;
+    playMentorTip(true);
+    Haptics.tick();
+    ctx.onToggleMentorTip?.("unrecognized");
+  });
+
+  dom.metaScore.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (!ctx.getCurrentView()) return;
+    playMentorTip(true);
+    Haptics.tick();
+    ctx.onTapMetaScore?.();
+  });
+
+  dom.metaBestInline.addEventListener("click", (e) => {
+    e.stopPropagation();
+    playMentorTip(true);
+    Haptics.tick();
+    ctx.onToggleMentorTip?.("best");
+  });
+
+  dom.mentorTip.addEventListener("click", (e) => {
     e.stopPropagation();
     AudioFX.softDismiss();
     Haptics.tick();
-    ctx.onDismissBreakdown?.();
-  });
-
-  dom.xrayReasons.addEventListener("click", (e) => {
-    e.stopPropagation();
-    const btn = findReasonButton(/** @type {Element | null} */ (e.target), dom.xrayReasons);
-    if (!btn) return;
-    const idx = Number(btn.dataset?.reasonIdx ?? btn.getAttribute("data-reason-idx"));
-    if (!Number.isInteger(idx) || idx < 0) return;
-    playXrayFocusTick(true);
-    Haptics.tick();
-    ctx.onFocusBreakdownReason?.(idx);
+    ctx.onDismissMentorTip?.();
   });
 
   dom.btnCompare.addEventListener("click", (e) => {
     e.stopPropagation();
     if (!ctx.getCurrentView()?.canCompareRef) return;
-    AudioFX.tabClick();
+    const next = nextCompareMode(ctx.getCompareMode(), "button");
+    if (next === "off") AudioFX.softDismiss();
+    else AudioFX.tabClick();
     Haptics.tick();
-    ctx.setCompareMode(nextCompareMode(ctx.getCompareMode(), "button"));
+    ctx.setCompareMode(next);
     ctx.syncStageView();
   });
 
   dom.btnSkeleton.addEventListener("click", (e) => {
     e.stopPropagation();
     if (!ctx.getCurrentView()?.canXray) return;
-    AudioFX.tabClick();
-    Haptics.tick();
     const nextPinned = !ctx.getXrayPinned();
+    if (nextPinned) AudioFX.tabClick();
+    else AudioFX.softDismiss();
+    Haptics.tick();
     ctx.setXrayPinned(nextPinned);
     if (nextPinned) {
       ctx.resetBreakdownState?.();

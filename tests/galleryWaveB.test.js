@@ -239,7 +239,7 @@ describe("galleryScreen Wave B UI: burst groups, X-Ray breakdown in-place focus,
     screen.cleanup();
   });
 
-  it("updates breakdown focus and dismiss in-place without remounting <img> or scanner, includes joint 0, handles face mode & lifecycle", () => {
+  it("updates whisper and joint focus in-place without remounting <img> or scanner, includes joint 0, handles face mode & lifecycle", () => {
     const root = setupGalleryDom();
     const focusAudioSpy = vi.spyOn(audioFxV13, "playXrayFocusTick").mockImplementation(() => {});
     const hapticSpy = vi.spyOn(Haptics, "tick").mockImplementation(() => {});
@@ -286,54 +286,50 @@ describe("galleryScreen Wave B UI: burst groups, X-Ray breakdown in-place focus,
     const btnSkel = /** @type {HTMLButtonElement} */ (root.querySelector("#gal-btn-skeleton"));
     btnSkel.click();
 
-    const card = /** @type {HTMLElement} */ (root.querySelector("#gal-xray-card"));
-    expect(card.hidden).toBe(false);
-    expect(root.querySelector("#gal-xray-pozy .pozy-squircle")).not.toBeNull();
+    expect(root.querySelector("#gal-xray-card")).toBeNull();
+    const whisper = /** @type {HTMLButtonElement} */ (root.querySelector("#gal-xray-whisper"));
+    expect(whisper.hidden).toBe(false);
+    expect(root.querySelector("#gal-xray-whisper-pozy .pozy-squircle")).not.toBeNull();
     expect(root.querySelector(".gal-xray-skeleton svg")?.getAttribute("viewBox")).toBe(
       "0 0 300 400"
     );
     const halos = Array.from(root.querySelectorAll(".gal-xray-halo"));
     expect(halos.map((h) => h.getAttribute("data-joint-idx"))).toEqual(["12", "0"]);
+    const jointHits = Array.from(root.querySelectorAll(".gal-xray-joint-hit"));
+    expect(jointHits.map((g) => g.getAttribute("data-joint-idx"))).toEqual(["12", "0"]);
+    expect(jointHits[0].classList.contains("is-focused")).toBe(true);
 
     const imgBefore = root.querySelector(".gal-photo-img");
     const scannerBefore = root.querySelector(".gal-xray-scanner");
-    const reasonBtns = root.querySelectorAll(".gal-xray-reason-btn");
-    expect(reasonBtns[0].classList.contains("is-focused")).toBe(true);
 
-    const reasonsHost = /** @type {HTMLElement} */ (root.querySelector("#gal-xray-reasons"));
     const stopSpy = vi.fn();
-    reasonsHost.dispatchEvent(
-      /** @type {any} */ ({ type: "click", target: reasonBtns[1], stopPropagation: stopSpy })
-    );
+    jointHits[1].dispatchEvent(/** @type {any} */ ({ type: "click", stopPropagation: stopSpy }));
     expect(stopSpy).toHaveBeenCalled();
     expect(focusAudioSpy).toHaveBeenCalledWith(true);
     expect(hapticSpy).toHaveBeenCalled();
     expect(root.querySelector(".gal-photo-img")).toBe(imgBefore);
     expect(root.querySelector(".gal-xray-scanner")).toBe(scannerBefore);
-    expect(reasonBtns[1].classList.contains("is-focused")).toBe(true);
     expect(halos[1].classList.contains("is-focused")).toBe(true);
     expect(halos[0].classList.contains("is-focused")).toBe(false);
+    expect(root.querySelector(".gal-xray-whisper-step-count")?.textContent).toBe("2/2");
 
-    /** @type {HTMLButtonElement} */ (root.querySelector("#gal-xray-card-close")).click();
-    expect(card.hidden).toBe(true);
-    expect(root.querySelector(".gal-photo-img")).toBe(imgBefore);
-    expect(root.querySelector(".gal-xray-scanner")).toBe(scannerBefore);
-    expect(root.querySelectorAll(".gal-xray-halo")).toHaveLength(0);
-
+    // Toggle off & back on resets focus to 1/2
     btnSkel.click();
+    expect(whisper.hidden).toBe(true);
     btnSkel.click();
-    expect(card.hidden).toBe(false);
+    expect(whisper.hidden).toBe(false);
+    expect(root.querySelector(".gal-xray-whisper-step-count")?.textContent).toBe("1/2");
 
     screen.render({ ...baseState, selectedShotId: perfectShot.id });
-    expect(card.hidden).toBe(true);
+    expect(whisper.hidden).toBe(true);
     expect(root.querySelector(".gal-xray-lbl")?.textContent).toBe("Отлично");
 
     screen.render({ ...baseState, selectedShotId: faceShot.id });
-    expect(card.hidden).toBe(false);
+    expect(whisper.hidden).toBe(false);
     expect(root.querySelectorAll(".gal-xray-skeleton line")).toHaveLength(0);
-    const faceBtn = root.querySelector(".gal-xray-reason-btn");
-    reasonsHost.dispatchEvent(/** @type {any} */ ({ type: "click", target: faceBtn }));
-    expect(faceBtn?.classList.contains("is-focused")).toBe(true);
+    expect(/** @type {HTMLElement} */ (root.querySelector("#gal-xray-whisper-step")).hidden).toBe(
+      true
+    );
 
     const btnDel = /** @type {HTMLButtonElement} */ (root.querySelector("#gal-btn-delete"));
     btnDel.disabled = true;
@@ -342,9 +338,9 @@ describe("galleryScreen Wave B UI: burst groups, X-Ray breakdown in-place focus,
 
     screen.render({ ...baseState, selectedShotId: bodyShot.id });
     btnSkel.click();
-    expect(card.hidden).toBe(false);
+    expect(whisper.hidden).toBe(false);
     screen.render({ ...baseState, shots: [], selectedShotId: null });
-    expect(card.hidden).toBe(true);
+    expect(whisper.hidden).toBe(true);
     screen.cleanup();
   });
 

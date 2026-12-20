@@ -3,6 +3,7 @@ import { evaluatePose } from "./poseEvaluator.js";
 import { clamp, isJointActive, midpoint } from "./poseMath.js";
 
 export const BREAKDOWN_HIDE_SCORE_THRESHOLD = 96;
+export const MAX_BREAKDOWN_REASONS = 3;
 
 /** @typedef {import("./runtimeTypes.js").ShotBreakdownReasonId} ReasonId */
 /** @typedef {import("./runtimeTypes.js").ShotBreakdownCategory} ReasonCategory */
@@ -10,39 +11,50 @@ export const BREAKDOWN_HIDE_SCORE_THRESHOLD = 96;
 
 /** @type {readonly (readonly [ReasonId, string, string])[]} */
 const REASON_ENTRIES = [
-  ["left_shoulder_high", "Левое плечо чуть выше эталона", "Left shoulder is slightly higher"],
-  ["left_shoulder_low", "Левое плечо чуть ниже эталона", "Left shoulder is slightly lower"],
-  ["right_shoulder_high", "Правое плечо чуть выше эталона", "Right shoulder is slightly higher"],
-  ["right_shoulder_low", "Правое плечо чуть ниже эталона", "Right shoulder is slightly lower"],
-  ["left_arm_higher", "Левая рука поднята чуть выше", "Left arm is slightly higher"],
-  ["left_arm_lower", "Левая рука опущена чуть ниже", "Left arm is slightly lower"],
-  ["right_arm_higher", "Правая рука поднята чуть выше", "Right arm is slightly higher"],
-  ["right_arm_lower", "Правая рука опущена чуть ниже", "Right arm is slightly lower"],
-  ["left_elbow_bent", "Левый локоть сильнее согнут", "Left elbow is bent more"],
-  ["left_elbow_straight", "Левый локоть слишком выпрямлен", "Left elbow is too straight"],
-  ["right_elbow_bent", "Правый локоть сильнее согнут", "Right elbow is bent more"],
-  ["right_elbow_straight", "Правый локоть слишком выпрямлен", "Right elbow is too straight"],
-  ["torso_turned", "Корпус слегка развёрнут", "Torso is slightly turned"],
-  ["torso_leaning", "Корпус немного наклонён", "Torso is slightly leaning"],
-  ["posture_slouched", "Спина чуть скруглена", "Back is slightly rounded"],
-  ["head_tilted_left", "Голова наклонена влево", "Head is tilted left"],
-  ["head_tilted_right", "Голова наклонена вправо", "Head is tilted right"],
-  ["left_leg_wider", "Левая нога чуть шире", "Left leg is slightly wider"],
-  ["right_leg_wider", "Правая нога чуть шире", "Right leg is slightly wider"],
-  ["left_knee_angle", "Левое колено под другим углом", "Left knee angle differs"],
-  ["right_knee_angle", "Правое колено под другим углом", "Right knee angle differs"],
-  ["legs_narrower", "Ноги стоят чуть уже эталона", "Legs are slightly closer together"],
-  ["camera_pitch_high", "Камера была чуть выше", "Camera angle was slightly high"],
-  ["camera_pitch_low", "Камера была чуть ниже", "Camera angle was slightly low"],
-  ["face_yaw_left", "Лицо повёрнуто чуть влево", "Face is turned slightly left"],
-  ["face_yaw_right", "Лицо повёрнуто чуть вправо", "Face is turned slightly right"],
-  ["face_pitch_up", "Подбородок чуть выше эталона", "Chin is slightly higher"],
-  ["face_pitch_down", "Подбородок чуть ниже эталона", "Chin is slightly lower"],
-  ["face_roll_left", "Голова наклонена чуть влево", "Head is tilted slightly left"],
-  ["face_roll_right", "Голова наклонена чуть вправо", "Head is tilted slightly right"],
-  ["face_too_far", "Лицо чуть дальше эталона", "Face is slightly too far"],
-  ["face_too_close", "Лицо чуть ближе эталона", "Face is slightly too close"]
+  ["left_shoulder_high", "Опусти левое плечо чуть ниже", "Lower left shoulder a touch"],
+  ["left_shoulder_low", "Приподними левое плечо чуть выше", "Lift left shoulder a touch"],
+  ["right_shoulder_high", "Опусти правое плечо чуть ниже", "Lower right shoulder a touch"],
+  ["right_shoulder_low", "Приподними правое плечо чуть выше", "Lift right shoulder a touch"],
+  ["left_arm_higher", "Опусти левую руку чуть ниже", "Lower left arm a little"],
+  ["left_arm_lower", "Приподними левую руку чуть выше", "Raise left arm a little"],
+  ["right_arm_higher", "Опусти правую руку чуть ниже", "Lower right arm a little"],
+  ["right_arm_lower", "Приподними правую руку чуть выше", "Raise right arm a little"],
+  ["left_elbow_bent", "Разогни левый локоть свободнее", "Relax left elbow a bit"],
+  ["left_elbow_straight", "Согни левый локоть мягче", "Bend left elbow softly"],
+  ["right_elbow_bent", "Разогни правый локоть свободнее", "Relax right elbow a bit"],
+  ["right_elbow_straight", "Согни правый локоть мягче", "Bend right elbow softly"],
+  ["torso_turned", "Разверни корпус ближе к эталону", "Turn torso closer to pose"],
+  ["torso_leaning", "Выровняй наклон корпуса по эталону", "Align torso lean to pose"],
+  ["posture_slouched", "Расправь плечи и вытяни спину", "Open shoulders and lengthen back"],
+  ["head_tilted_left", "Наклони голову чуть правее", "Tilt head slightly right"],
+  ["head_tilted_right", "Наклони голову чуть левее", "Tilt head slightly left"],
+  ["left_leg_wider", "Поставь левую ногу ближе к центру", "Bring left leg closer"],
+  ["right_leg_wider", "Поставь правую ногу ближе к центру", "Bring right leg closer"],
+  ["left_knee_angle", "Смягчи угол левого колена", "Adjust left knee angle"],
+  ["right_knee_angle", "Смягчи угол правого колена", "Adjust right knee angle"],
+  ["legs_narrower", "Поставь ноги чуть шире", "Step feet slightly wider"],
+  ["camera_pitch_high", "Опусти телефон чуть ниже по ракурсу", "Tilt camera slightly lower"],
+  ["camera_pitch_low", "Приподними телефон чуть выше", "Tilt camera slightly higher"],
+  ["face_yaw_left", "Поверни лицо чуть правее", "Turn face slightly right"],
+  ["face_yaw_right", "Поверни лицо чуть левее", "Turn face slightly left"],
+  ["face_pitch_up", "Опусти подбородок на пару градусов", "Lower chin a couple degrees"],
+  ["face_pitch_down", "Приподними подбородок чуть выше", "Lift chin a couple degrees"],
+  ["face_roll_left", "Выровняй наклон головы вправо", "Level head slightly right"],
+  ["face_roll_right", "Выровняй наклон головы влево", "Level head slightly left"],
+  ["face_too_far", "Подойди чуть ближе к камере", "Step slightly closer"],
+  ["face_too_close", "Сделай полшага дальше от камеры", "Step slightly back"]
 ];
+
+/** @param {ReasonId} id @returns {number | null} */
+function defaultAnchorForReason(id) {
+  if (id.startsWith("face_") || id.startsWith("camera_")) return null;
+  if (id.startsWith("head_") || id === "posture_slouched") return 0;
+  if (id.startsWith("left_shoulder_") || id.startsWith("torso_")) return 11;
+  if (id.startsWith("right_shoulder_")) return 12;
+  if (id.startsWith("left_arm_") || id.startsWith("left_elbow_")) return 13;
+  if (id.startsWith("right_arm_") || id.startsWith("right_elbow_")) return 14;
+  return id.startsWith("right_") ? 26 : 25;
+}
 
 /** @param {1 | 2} col @returns {Readonly<Record<ReasonId, string>>} */
 const buildDict = (col) =>
@@ -54,6 +66,12 @@ const buildDict = (col) =>
 
 export const SHOT_BREAKDOWN_REASONS_RU = buildDict(1);
 export const SHOT_BREAKDOWN_REASONS_EN = buildDict(2);
+/** @type {Readonly<Record<ReasonId, number | null>>} */
+export const BREAKDOWN_JOINT_ANCHORS = Object.freeze(
+  /** @type {Record<ReasonId, number | null>} */ (
+    Object.fromEntries(REASON_ENTRIES.map((e) => [e[0], defaultAnchorForReason(e[0])]))
+  )
+);
 
 /** @type {Map<number, number>} */
 const MIRROR_MAP = new Map();
@@ -88,7 +106,64 @@ export function getBreakdownReasonText(reasonId, lang = "RU") {
 }
 
 /**
- * Проверяет, нужно ли показывать карточку разбора `[2.10]` для снимка.
+ * Возвращает канонический индекс сустава на X-Ray SVG для ключа причины (или null для face/camera).
+ * @param {ReasonId} reasonId
+ * @returns {number | null}
+ */
+export function getBreakdownJointAnchor(reasonId) {
+  return Object.prototype.hasOwnProperty.call(BREAKDOWN_JOINT_ANCHORS, reasonId)
+    ? BREAKDOWN_JOINT_ANCHORS[reasonId]
+    : null;
+}
+
+/**
+ * Разрешает индекс сустава для причины разбора с сохранением явного `jointIndex` (в т.ч. `null`).
+ * @param {import("./runtimeTypes.js").ShotBreakdownReason | null | undefined} reason
+ * @returns {number | null}
+ */
+export function resolveBreakdownJointAnchor(reason) {
+  if (!reason) return null;
+  if (typeof reason.jointIndex === "number" && Number.isInteger(reason.jointIndex)) {
+    return reason.jointIndex;
+  }
+  if (reason.jointIndex === null) return null;
+  return getBreakdownJointAnchor(reason.reasonId);
+}
+
+/**
+ * Находит индекс причины разбора для тапнутого сустава (циклит, если несколько причин делят сустав).
+ * @param {readonly import("./runtimeTypes.js").ShotBreakdownReason[] | null | undefined} reasons
+ * @param {number} jointIndex
+ * @param {number} [currentIdx]
+ * @returns {number}
+ */
+export function findBreakdownReasonIndexByJoint(reasons, jointIndex, currentIdx = -1) {
+  if (!Array.isArray(reasons) || !Number.isInteger(jointIndex)) return -1;
+  /** @type {number[]} */
+  const matches = [];
+  for (let i = 0; i < Math.min(reasons.length, MAX_BREAKDOWN_REASONS); i += 1) {
+    if (resolveBreakdownJointAnchor(reasons[i]) === jointIndex) matches.push(i);
+  }
+  if (matches.length === 0) return -1;
+  const pos = matches.indexOf(currentIdx);
+  return pos >= 0 && matches.length > 1 ? matches[(pos + 1) % matches.length] : matches[0];
+}
+
+/**
+ * Безопасно переключает индекс совета в полосе-шёпоте по кругу (`0 -> 1 -> 2 -> 0`).
+ * @param {number} currentIdx
+ * @param {number} count
+ * @returns {number}
+ */
+export function nextBreakdownReasonIndex(currentIdx, count) {
+  const safeCount = Number.isInteger(count) ? Math.min(count, MAX_BREAKDOWN_REASONS) : 0;
+  if (safeCount <= 0) return -1;
+  if (!Number.isInteger(currentIdx) || currentIdx < 0 || currentIdx >= safeCount) return 0;
+  return (currentIdx + 1) % safeCount;
+}
+
+/**
+ * Проверяет, нужно ли показывать разбор `[2.10]` для снимка.
  * @param {import("./types.js").CapturedShot | null | undefined} shot
  * @returns {boolean}
  */
@@ -192,7 +267,7 @@ function collectFace(out, factors, metrics) {
 }
 
 /**
- * Детерминированно вычисляет топ 1–2 причины потерь точности (`[2.10]`).
+ * Детерминированно вычисляет топ 1–3 причины потерь точности (`[2.10]`).
  * При `cameraMirrored === true` однократно перебрасывает `jointIndex` через `LR_SWAP_PAIRS`.
  * @param {import("./runtimeTypes.js").ShotBreakdownContext & { score: number, trackingMode?: import("./types.js").TrackingMode, framing?: import("./types.js").PoseFraming, userLandmarks?: import("./types.js").JointPoint[] | null, refLandmarks?: import("./types.js").JointPoint[] | null, refAspect?: number, cameraMirrored?: boolean }} input
  * @returns {import("./runtimeTypes.js").ShotBreakdown | null}
@@ -260,6 +335,6 @@ export function computeShotBreakdown(input) {
   }
   const reasons = [...deduped.values()]
     .sort((a, b) => b.lossWeight - a.lossWeight || a.reasonId.localeCompare(b.reasonId))
-    .slice(0, 2);
+    .slice(0, MAX_BREAKDOWN_REASONS);
   return reasons.length > 0 ? { version: 1, reasons } : null;
 }

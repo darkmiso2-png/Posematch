@@ -1,4 +1,4 @@
-/* Экран 4: Галерея v1.2 — Lens Coating Liquid Glass, оболочка, метаданные и плёнка */
+/* Экран 4: Галерея v1.3 — Lens Coating Liquid Glass, оболочка, метаданные и плёнка */
 .app-shell.is-gallery-screen .topbar {
   display: none;
 }
@@ -99,6 +99,17 @@
     0 0 14px var(--coat-glow-soft),
     0 4px 14px rgba(0, 0, 0, 0.38);
 }
+.gal-chip-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--coat-c2);
+  box-shadow: 0 0 8px var(--coat-c2);
+  flex-shrink: 0;
+}
+.gal-chip-dot[hidden] {
+  display: none;
+}
 .gal-meta-row {
   display: flex;
   flex-direction: column;
@@ -126,22 +137,55 @@
   min-width: 0;
 }
 .gal-meta-score {
-  font-size: 12.5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: var(--r-full);
+  background: var(--coat-ambient-1);
+  border: 1px solid var(--coat-rim-1);
+  color: var(--coat-c1);
+  font-size: 12px;
   font-weight: 700;
+  line-height: 1.25;
   flex-shrink: 0;
+  cursor: pointer;
+  transition:
+    background 0.16s ease,
+    border-color 0.16s ease,
+    transform 0.14s var(--spring);
+}
+.gal-meta-score[hidden] {
+  display: none;
+}
+.gal-meta-score:active {
+  transform: scale(0.95);
+}
+.gal-meta-score:focus-visible {
+  outline: 2px solid var(--coat-c1);
+  outline-offset: 2px;
+}
+@media (hover: hover) {
+  .gal-meta-score:hover {
+    background: color-mix(in srgb, var(--coat-c1) 18%, rgba(255, 255, 255, 0.06));
+  }
 }
 .gal-meta-score[data-tier="lock"] {
+  background: rgba(52, 211, 153, 0.14);
+  border-color: rgba(52, 211, 153, 0.52);
   color: #34d399;
 }
 .gal-meta-score[data-tier="hint"] {
   color: #fcd34d;
 }
 .gal-meta-score[data-tier="neutral"] {
-  color: rgba(248, 250, 252, 0.78);
+  color: rgba(248, 250, 252, 0.84);
 }
 .gal-meta-score.is-muted {
-  color: rgba(244, 246, 250, 0.42);
-  font-weight: 500;
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: rgba(244, 246, 250, 0.62);
+  font-weight: 600;
 }
 .gal-meta-details {
   display: block;
