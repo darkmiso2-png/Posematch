@@ -141,6 +141,7 @@ export function createCameraTopControls(els) {
     cycleTimer,
     cycleFlash,
     setCameraList,
-    setCameraSwitchState
+    setCameraSwitchState,
+    getActiveFacingMode: () => activeFacingMode
   };
 }

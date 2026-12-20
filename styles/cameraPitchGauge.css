@@ -1,0 +1,173 @@
+/* Шкала целевого наклона камеры [2.7] и iOS-пилюля разрешения датчика */
+.cam-pitch-wrap {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-56%);
+  z-index: 12;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.22s ease;
+}
+.cam-pitch-wrap[hidden],
+.cam-pitch-dot[hidden],
+.cam-pitch-perm-wrap[hidden] {
+  display: none;
+}
+.cam-pitch-wrap.is-ready {
+  opacity: 1;
+}
+.cam-pitch-tag {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: var(--r-full);
+  display: inline-flex;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 600;
+  color: #f8fafc;
+  white-space: nowrap;
+  pointer-events: none;
+  transition: opacity 0.28s ease;
+}
+.cam-pitch-tag.is-faded {
+  opacity: 0;
+}
+.cam-pitch-gauge {
+  position: relative;
+  width: 32px;
+  height: 152px;
+  border-radius: var(--r-full);
+  background: rgba(14, 16, 20, 0.5);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.42);
+  pointer-events: none;
+}
+.cam-pitch-track {
+  position: absolute;
+  left: 50%;
+  top: 14px;
+  bottom: 14px;
+  width: 2px;
+  transform: translateX(-50%);
+  border-radius: 99px;
+  background: rgba(248, 250, 252, 0.22);
+}
+.cam-pitch-zone {
+  position: absolute;
+  left: 50%;
+  width: 18px;
+  height: 24px;
+  transform: translate(-50%, -50%);
+  border-radius: 6px;
+  border: 1.5px solid var(--coat-c1);
+  background: color-mix(in srgb, var(--coat-c1) 18%, transparent);
+  box-shadow: 0 0 10px var(--coat-glow-soft);
+  transition: border-color 0.18s ease;
+}
+.cam-pitch-dot {
+  position: absolute;
+  left: 50%;
+  width: 10px;
+  height: 10px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 0 0 2px rgba(12, 14, 20, 0.68);
+  transition: top 0.14s ease;
+}
+.cam-pitch-deg {
+  position: absolute;
+  bottom: -20px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 10px;
+  font-weight: 700;
+  color: rgba(248, 250, 252, 0.88);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+  white-space: nowrap;
+}
+
+/* Священный #34D399 строго внутри .cam-pitch-wrap.is-locked */
+.cam-pitch-wrap.is-locked .cam-pitch-tag {
+  color: #34d399;
+  border-color: rgba(52, 211, 153, 0.65);
+}
+.cam-pitch-wrap.is-locked .cam-pitch-zone {
+  border-color: #34d399;
+  background: rgba(52, 211, 153, 0.22);
+  box-shadow: 0 0 12px rgba(52, 211, 153, 0.55);
+}
+.cam-pitch-wrap.is-locked .cam-pitch-dot {
+  background: #34d399;
+  box-shadow: 0 0 10px rgba(52, 211, 153, 0.8);
+}
+.cam-pitch-wrap.is-locked .cam-pitch-deg {
+  color: #34d399;
+}
+
+/* iOS-пилюля датчика наклона (строго без #34D399) */
+.cam-pitch-perm-wrap {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  pointer-events: none;
+}
+.cam-pitch-perm-wrap .cam-pozy-pill {
+  pointer-events: auto;
+  height: 36px;
+  max-width: 100%;
+  padding: 0 10px 0 7px;
+  border-radius: var(--r-full);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #f8fafc;
+  white-space: nowrap;
+}
+.cam-pitch-perm-wrap .cam-pozy-pill.is-warn {
+  border-color: rgba(245, 158, 11, 0.5);
+  background: rgba(26, 20, 14, 0.82);
+}
+.cam-pitch-perm-wrap .cam-pozy-pill-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cam-pitch-perm-wrap .cam-pozy-pill-cta {
+  height: 24px;
+  padding: 0 9px;
+  border-radius: var(--r-full);
+  border: 1px solid var(--coat-rim-1);
+  background: color-mix(in srgb, var(--coat-c1) 22%, rgba(255, 255, 255, 0.08));
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.18s var(--spring);
+}
+.cam-pitch-perm-wrap .cam-pozy-pill-cta:active:not(:disabled) {
+  transform: scale(0.95);
+}
+.cam-pitch-perm-wrap .cam-pozy-pill-cta:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cam-pitch-wrap,
+  .cam-pitch-tag,
+  .cam-pitch-zone,
+  .cam-pitch-dot,
+  .cam-pitch-perm-wrap .cam-pozy-pill-cta {
+    transition: none;
+  }
+}

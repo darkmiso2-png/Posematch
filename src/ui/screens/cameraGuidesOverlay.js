@@ -1,9 +1,11 @@
 import { computeAspectCrop } from "../../core/aspectCropLogic.js";
+import { sanitizeTargetPitchDeg } from "../../core/pitchGuidanceLogic.js";
 import { Haptics } from "../../services/hapticsService.js";
 import {
   createOrientationService,
-  requestOrientationPermission
+  needsOrientationPermission
 } from "../../services/orientationService.js";
+import { createCameraPitchGauge } from "./cameraPitchGauge.js";
 
 const HORIZON_HAPTIC_COOLDOWN_MS = 450;
 const FALLBACK_VIEWPORT_W = 390;
@@ -11,10 +13,16 @@ const FALLBACK_VIEWPORT_H = 844;
 
 /**
  * Изолированный слой оверлеев Камеры: маска формата, сетка 3×3 (строго внутри кропа),
- * уровень горизонта 0° (#34D399 + одиночный Haptics.tick), отсчёт таймера и экранная вспышка.
- * @param {{ viewportBox: HTMLElement, video: HTMLVideoElement }} deps
+ * уровень горизонта 0° (#34D399 + одиночный Haptics.tick), вертикальная шкала целевого наклона,
+ * отсчёт таймера и экранная вспышка.
+ * @param {{
+ *   viewportBox: HTMLElement,
+ *   video: HTMLVideoElement,
+ *   bottomEl?: HTMLElement | null,
+ *   dockEl?: HTMLElement | null
+ * }} deps
  */
-export function createCameraGuidesOverlay({ viewportBox, video }) {
+export function createCameraGuidesOverlay({ viewportBox, video, bottomEl = null, dockEl = null }) {
   const gridEl = document.createElement("div");
   gridEl.className = "cam-grid";
   gridEl.setAttribute("aria-hidden", "true");
@@ -60,6 +68,8 @@ export function createCameraGuidesOverlay({ viewportBox, video }) {
   let currentAspect = "full";
   let gridEnabled = false;
   let horizonEnabled = false;
+  /** @type {number | null} */
+  let targetPitchDeg = null;
   let suppressed = false;
   let wasLevel = false;
   let lastLevelTickMs = 0;
@@ -72,24 +82,41 @@ export function createCameraGuidesOverlay({ viewportBox, video }) {
     horizonCenter.style.transform = "rotate(0deg)";
   }
 
+  /** @type {() => void} */
+  let startOrientationIfNeeded = () => {};
+  const pitchGauge = createCameraPitchGauge({
+    viewportBox,
+    bottomEl,
+    dockEl,
+    onPermissionGranted: () => startOrientationIfNeeded()
+  });
+
   const orientation = createOrientationService({
     onChange: (reading) => {
-      if (suppressed || !horizonEnabled || !reading.hasData) return;
-      const deg = Number.isFinite(reading.angleDeg) ? reading.angleDeg : 0;
-      const visualDeg = Math.max(-45, Math.min(45, -deg));
-      horizonCenter.style.transform = `rotate(${visualDeg.toFixed(1)}deg)`;
-      horizonEl.classList.toggle("is-level", reading.isLevel);
+      if (suppressed || !reading.hasData) return;
+      if (horizonEnabled) {
+        const deg = Number.isFinite(reading.angleDeg) ? reading.angleDeg : 0;
+        const visualDeg = Math.max(-45, Math.min(45, -deg));
+        horizonCenter.style.transform = `rotate(${visualDeg.toFixed(1)}deg)`;
+        horizonEl.classList.toggle("is-level", reading.isLevel);
 
-      if (reading.isLevel && !wasLevel) {
-        const now = Date.now();
-        if (now - lastLevelTickMs >= HORIZON_HAPTIC_COOLDOWN_MS) {
-          lastLevelTickMs = now;
-          Haptics.tick();
+        if (reading.isLevel && !wasLevel) {
+          const now = Date.now();
+          if (now - lastLevelTickMs >= HORIZON_HAPTIC_COOLDOWN_MS) {
+            lastLevelTickMs = now;
+            Haptics.tick();
+          }
         }
+        wasLevel = reading.isLevel;
       }
-      wasLevel = reading.isLevel;
+      if (targetPitchDeg !== null) pitchGauge.updateReading(reading);
     }
   });
+  startOrientationIfNeeded = () => {
+    if (!suppressed && (horizonEnabled || targetPitchDeg !== null) && !orientation.isActive()) {
+      orientation.start();
+    }
+  };
 
   function readBoxSize() {
     const rect =
@@ -204,17 +231,27 @@ export function createCameraGuidesOverlay({ viewportBox, video }) {
    *   horizonLevel: boolean,
    *   aspectRatio: import("../../core/types.js").AspectRatio,
    *   hasCameraError: boolean,
-   *   isCameraScreen: boolean
+   *   isCameraScreen: boolean,
+   *   targetPitchDeg?: number | null,
+   *   facingMode?: "user" | "environment" | "",
+   *   hidePermissionPill?: boolean
    * }} next
    */
   function sync(next) {
     currentAspect = next.aspectRatio || "full";
     gridEnabled = Boolean(next.grid);
     horizonEnabled = Boolean(next.horizonLevel);
+    targetPitchDeg = sanitizeTargetPitchDeg(next.targetPitchDeg ?? null);
     suppressed = Boolean(next.hasCameraError) || !next.isCameraScreen;
 
     gridEl.classList.toggle("is-on", gridEnabled && !suppressed);
     horizonEl.classList.toggle("is-on", horizonEnabled && !suppressed);
+    pitchGauge.sync({
+      targetPitchDeg,
+      facingMode: next.facingMode ?? "",
+      suppressed,
+      hidePermissionPill: Boolean(next.hidePermissionPill)
+    });
 
     if (suppressed) {
       orientation.stop();
@@ -222,14 +259,12 @@ export function createCameraGuidesOverlay({ viewportBox, video }) {
       if (currentTimerSec !== null) setTimerCountdown(null);
     } else {
       attachObservers();
-      if (horizonEnabled) {
-        if (!orientation.isActive()) {
-          void requestOrientationPermission();
-          orientation.start();
-        }
+      if (!horizonEnabled) resetHorizonVisual();
+      const wantSensor = horizonEnabled || targetPitchDeg !== null;
+      if (wantSensor && !needsOrientationPermission()) {
+        if (!orientation.isActive()) orientation.start();
       } else {
         orientation.stop();
-        resetHorizonVisual();
       }
     }
 
@@ -274,10 +309,20 @@ export function createCameraGuidesOverlay({ viewportBox, video }) {
   function cleanup() {
     orientation.stop();
     resetHorizonVisual();
+    pitchGauge.cleanup();
     setTimerCountdown(null);
     setScreenFlash(false);
     detachObservers();
   }
 
-  return { sync, updateGeometry, setTimerCountdown, setScreenFlash, cleanup };
+  return {
+    sync,
+    updateGeometry,
+    setTimerCountdown,
+    setScreenFlash,
+    getPitchSnapshot: () => pitchGauge.getSnapshot(),
+    isPitchPermissionPillVisible: () => pitchGauge.isPermissionPillVisible(),
+    pitchGauge,
+    cleanup
+  };
 }
