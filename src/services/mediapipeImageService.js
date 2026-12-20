@@ -52,14 +52,7 @@ const safeClose = (x) => {
  * @param {MediapipeImageServiceDeps} deps
  */
 export function createMediapipeImageService(deps) {
-  const {
-    videoState,
-    getVideoLandmarker,
-    getVisionFileset,
-    createLandmarkerWithDelegateFallback,
-    attachWorldLandmarks,
-    getWorldLandmarksForPose
-  } = deps;
+  const { videoState, attachWorldLandmarks, getWorldLandmarksForPose } = deps;
   /** @type {{ heavy: ImageSlot, cutout: ImageSlot }} */
   const slots = {
     heavy: { inst: null, promise: null, url: HEAVY_MODEL_URL, seg: false },
@@ -71,9 +64,10 @@ export function createMediapipeImageService(deps) {
     const s = slots[key];
     if (s.inst) return Promise.resolve(s.inst);
     if (!s.promise) {
-      s.promise = getVisionFileset()
+      s.promise = deps
+        .getVisionFileset()
         .then((v) =>
-          createLandmarkerWithDelegateFallback(
+          deps.createLandmarkerWithDelegateFallback(
             v,
             getImagePoseOptions(IMAGE_POSE_CONFIDENCE, s.seg),
             s.url,
@@ -120,9 +114,9 @@ export function createMediapipeImageService(deps) {
 
   /** @param {HTMLImageElement | HTMLCanvasElement} img */
   async function detectWithLiteImage(img) {
-    if (!getVideoLandmarker()) return null;
+    if (!deps.getVideoLandmarker()) return null;
     return videoState.enqueueOp(async () => {
-      const active = getVideoLandmarker();
+      const active = deps.getVideoLandmarker();
       if (!active) return null;
       try {
         await active.setOptions(getImagePoseOptions(IMAGE_POSE_CONFIDENCE));
@@ -236,7 +230,10 @@ export function createMediapipeImageService(deps) {
       }
       // Загрузка Heavy выполняется ВНЕ videoState.enqueueOp (не блокирует VIDEO-цикл)
       const heavy = await getImageSlotLandmarker("heavy");
-      if (!heavy) return finalize(base.candidate?.landmarks || null);
+      if (!heavy) {
+        const bestBase = base.candidate ? selectBestSweepCandidate([base.candidate], aspect) : null;
+        return bestBase?.anatomyValid ? finalize(bestBase.landmarks) : null;
+      }
       const validHeavy = await runHeavy(heavy, src, null, false);
       if (validHeavy) return finalize(validHeavy);
 
@@ -253,7 +250,7 @@ export function createMediapipeImageService(deps) {
       const swept = await videoState.enqueueOp(async () =>
         runOrientationSweepFallback(src, (c) => heavy.detect(c), base.candidate)
       );
-      if (!swept) return null;
+      if (!swept?.anatomyValid) return null;
       let pose = attachWorldLandmarks(cloneLandmarks(swept.landmarks), swept.worldLandmarks);
       if (enableFlipTta && shouldRunFlipTta(pose, { force: forceHeavy, aspect })) {
         const rot = buildRotatedPreprocessedCanvas(src, swept.angleDeg, {

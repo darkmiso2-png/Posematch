@@ -7,21 +7,16 @@ import {
   PHOTO_UPLOAD_MAX_BYTES,
   computeCropPixelRect,
   createFullCropRect,
-  detectCollageGrid,
   fitAspectCropRect,
-  formatCollageHeaderTitle,
   formatPreCropCtaText,
-  getCollageCells,
-  pluralizePoseAccusative,
+  getPreCropMentorTip,
+  panCropRect,
   resizeCropRectByCorner,
   validatePhotoDimensions,
   validatePhotoUploadEntry
 } from "../src/core/preCropLogic.js";
 import * as cameraService from "../src/services/cameraService.js";
-import {
-  cropImageToLoadedResult,
-  sampleImageCollageProbe
-} from "../src/services/imageFileService.js";
+import { cropImageToLoadedResult } from "../src/services/imageFileService.js";
 import * as mediapipeService from "../src/services/mediapipeService.js";
 import {
   deleteCustomPose,
@@ -38,23 +33,7 @@ import { createDeepEveningMistLoader } from "../src/ui/mistLoader.js";
 import { createPreCropOverlay } from "../src/ui/preCropOverlay.js";
 import { installPosesMinimalDom } from "./posesDomMock.js";
 
-/** @param {number} w @param {number} h @param {(x: number, y: number) => [number, number, number]} paint */
-function makeRgba(w, h, paint) {
-  const buf = new Uint8ClampedArray(w * h * 4);
-  for (let y = 0; y < h; y += 1) {
-    for (let x = 0; x < w; x += 1) {
-      const [r, g, b] = paint(x, y);
-      const p = (y * w + x) * 4;
-      buf[p] = r;
-      buf[p + 1] = g;
-      buf[p + 2] = b;
-      buf[p + 3] = 255;
-    }
-  }
-  return buf;
-}
-
-describe("[0.12] preCropLogic: limits, crop math, <96px guard & AI-35 collage detector", () => {
+describe("[0.12] preCropLogic: limits, crop math, pan & <96px guard", () => {
   it("validates photo MIME, <=20MB (with MockFile without .size) and <=24MP dimensions", () => {
     expect(validatePhotoUploadEntry({ name: "a.jpg", type: "image/jpeg" }).ok).toBe(true);
     expect(
@@ -90,7 +69,7 @@ describe("[0.12] preCropLogic: limits, crop math, <96px guard & AI-35 collage de
     expect(validatePhotoDimensions(5000, 5000)).toMatchObject({ ok: false, reason: "pixels" });
   });
 
-  it("computes aspect presets, 4-corner drags, <96px protection and Russian pluralization", () => {
+  it("computes aspect presets, 4-corner drags, pan clamping, <96px guard & mentor tips", () => {
     const r34 = fitAspectCropRect(16 / 9, "3:4");
     expect(r34.h).toBe(1);
     expect(r34.w).toBeCloseTo(3 / 4 / (16 / 9), 4);
@@ -109,57 +88,14 @@ describe("[0.12] preCropLogic: limits, crop math, <96px guard & AI-35 collage de
     });
     expect(locked.w).toBeCloseTo(locked.h, 3);
 
-    expect([1, 2, 3, 4, 5].map(pluralizePoseAccusative)).toEqual([
-      "1 позу",
-      "2 позы",
-      "3 позы",
-      "4 позы",
-      "5 поз"
-    ]);
-    expect(formatPreCropCtaText("crop", 1, true)).toBe("Раздвинь рамку");
-    expect(formatPreCropCtaText("splitter", 0)).toBe("Выбери хотя бы один кадр");
-    expect(formatPreCropCtaText("splitter", 3)).toBe("Найти 3 позы");
-    expect(formatCollageHeaderTitle(3, 4)).toBe("Коллаж: 3 из 4");
-    expect(formatCollageHeaderTitle(4, 4)).toBe("Коллаж из 4 кадров");
-  });
+    const panned = panCropRect({ x: 0.1, y: 0.1, w: 0.5, h: 0.4 }, 0.6, -0.3);
+    expect(panned).toEqual({ x: 0.5, y: 0, w: 0.5, h: 0.4 });
 
-  it("AI-35 detects 2x2, 1x2, 2x1 and 3-panel collages while rejecting single photos", () => {
-    const [w, h] = [64, 64];
-    const flat = makeRgba(w, h, () => [120, 125, 130]);
-    expect(detectCollageGrid(flat, w, h).isCollage).toBe(false);
-
-    const grad = makeRgba(w, h, (x, y) => [80 + x, 90 + y, 140]);
-    expect(detectCollageGrid(grad, w, h).isCollage).toBe(false);
-
-    const grid2x2 = makeRgba(w, h, (x, y) => {
-      if (Math.abs(x - 32) <= 1 || Math.abs(y - 32) <= 1) return [250, 250, 250];
-      if (x < 32 && y < 32) return [30, 60, 110];
-      if (x >= 32 && y < 32) return [180, 70, 50];
-      if (x < 32 && y >= 32) return [40, 140, 90];
-      return [120, 50, 140];
-    });
-    expect(detectCollageGrid(grid2x2, w, h)).toMatchObject({ isCollage: true, layout: "2x2" });
-
-    const borderless1x2 = makeRgba(w, h, (x) => (x < 32 ? [40, 60, 130] : [210, 140, 70]));
-    expect(detectCollageGrid(borderless1x2, w, h)).toMatchObject({
-      isCollage: true,
-      layout: "1x2"
-    });
-
-    const split2x1 = makeRgba(w, h, (_x, y) =>
-      Math.abs(y - 32) <= 1 ? [10, 10, 10] : y < 32 ? [200, 160, 110] : [60, 110, 180]
-    );
-    expect(detectCollageGrid(split2x1, w, h)).toMatchObject({ isCollage: true, layout: "2x1" });
-
-    const layout3 = makeRgba(w, h, (x, y) => {
-      if (Math.abs(x - 32) <= 1) return [255, 255, 255];
-      if (x < 32) return [50 + (y % 7), 80, 130];
-      if (Math.abs(y - 32) <= 1) return [255, 255, 255];
-      return y < 32 ? [200, 90, 60] : [60, 150, 100];
-    });
-    expect(detectCollageGrid(layout3, w, h)).toMatchObject({ isCollage: true, layout: "3" });
-    expect(getCollageCells("3")).toHaveLength(3);
-    expect(getCollageCells("2x2")).toHaveLength(4);
+    expect(formatPreCropCtaText(false)).toBe("Найти позу");
+    expect(formatPreCropCtaText(true)).toBe("Раздвинь рамку");
+    expect(getPreCropMentorTip("free")).toContain("одного человека");
+    expect(getPreCropMentorTip("3:4")).toContain("3:4");
+    expect(getPreCropMentorTip("free", true)).toContain("слишком маленькая");
   });
 });
 
@@ -200,8 +136,7 @@ describe("[0.12] imageFileService guards & canvas 0x0 cleanup", () => {
         /** @type {any} */ (el).getContext = () => ({
           translate: vi.fn(),
           scale: vi.fn(),
-          drawImage: vi.fn(),
-          getImageData: () => ({ data: new Uint8ClampedArray(16 * 16 * 4) })
+          drawImage: vi.fn()
         });
         /** @type {any} */ (el).toDataURL = () => {
           if (throwToDataUrl) throw new Error("SecurityError");
@@ -233,7 +168,6 @@ describe("[0.12] imageFileService guards & canvas 0x0 cleanup", () => {
     expect(revokeUrl).toHaveBeenCalledWith("blob:photo-1");
     expect(canvases).toHaveLength(0);
 
-    // Timeout 10s cleans up URL and handlers
     vi.useFakeTimers();
     /** @type {any} */
     let hangingImg = null;
@@ -258,7 +192,6 @@ describe("[0.12] imageFileService guards & canvas 0x0 cleanup", () => {
     expect(hangingImg.onerror).toBeNull();
     vi.useRealTimers();
 
-    // captureVideoFrame + cropImageToLoadedResult reset canvas 0x0 even if toDataURL throws
     throwToDataUrl = true;
     expect(
       cameraService.captureVideoFrame(/** @type {any} */ ({ videoWidth: 640, videoHeight: 480 }))
@@ -287,14 +220,10 @@ describe("[0.12] imageFileService guards & canvas 0x0 cleanup", () => {
     );
     expect(cropped.dataUrl).toBe("data:image/jpeg;base64,OK");
     expect(canvases.at(-1)).toMatchObject({ width: 0, height: 0 });
-    expect(
-      sampleImageCollageProbe(/** @type {any} */ ({ naturalWidth: 64, naturalHeight: 64 }))
-    ).not.toBeNull();
-    expect(canvases.at(-1)).toMatchObject({ width: 0, height: 0 });
   });
 });
 
-describe("[0.12] Pre-Crop UI, pointerCapture, collage batch & quota preservation", () => {
+describe("[0.12] Pre-Crop single-pose UI, pointerCapture, pan & Share Target batch", () => {
   beforeEach(() => {
     installPosesMinimalDom();
     /** @type {Record<string, Array<(e?: any) => void>>} */
@@ -325,7 +254,7 @@ describe("[0.12] Pre-Crop UI, pointerCapture, collage batch & quota preservation
     vi.unstubAllGlobals();
   });
 
-  it("handles corner drag + pointerCapture release, <96px block and AI-35 collage selection", () => {
+  it("handles corner drag + pointerCapture release, frame pan, <96px block & 0 collage UI", () => {
     const root = document.createElement("div");
     const onConfirm = vi.fn();
     const overlay = createPreCropOverlay(root, { onConfirm });
@@ -337,12 +266,12 @@ describe("[0.12] Pre-Crop UI, pointerCapture, collage batch & quota preservation
       height: 400
     };
 
-    overlay.open({
-      loaded,
-      detection: { isCollage: false, layout: null, confidence: 0, seamX: 0.5, seamY: 0.5 }
-    });
+    overlay.open({ loaded });
     expect(overlay.isOpen()).toBe(true);
-    expect(root.querySelector("#precrop-title")?.textContent).toBe("Обрезка");
+    expect(root.querySelector("#precrop-title")?.textContent).toBe("Выдели позу");
+    expect(root.querySelector("#precrop-mode-track")).toBeNull();
+    expect(root.querySelector("#precrop-splitter-wrap")).toBeNull();
+    expect(root.querySelector("#precrop-grid-bar")).toBeNull();
 
     const frame = /** @type {any} */ (root.querySelector("#precrop-photo-frame"));
     frame.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 200 });
@@ -367,25 +296,20 @@ describe("[0.12] Pre-Crop UI, pointerCapture, collage batch & quota preservation
     overlay.close(false);
     expect(br.releasePointerCapture).toHaveBeenCalledWith(9);
 
-    // Collage auto-selects Коллаж tab and toggles cells with 0 CLS
-    overlay.open({
-      loaded,
-      detection: { isCollage: true, layout: "2x2", confidence: 0.9, seamX: 0.5, seamY: 0.5 }
-    });
-    expect(root.querySelector("#precrop-title")?.textContent).toBe("Коллаж из 4 кадров");
-    expect(root.querySelector("#precrop-cta")?.textContent).toBe("Найти 4 позы");
-    const cells = root.querySelectorAll(".precrop-cell");
-    /** @type {HTMLButtonElement} */ (cells[2]).click();
-    expect(root.querySelector("#precrop-title")?.textContent).toBe("Коллаж: 3 из 4");
-    expect(root.querySelector("#precrop-cta")?.textContent).toBe("Найти 3 позы");
-    expect(root.querySelectorAll(".precrop-cell")[2].classList.contains("is-excluded")).toBe(true);
+    // Re-open, pick 3:4 and confirm single rect
+    overlay.open({ loaded });
+    const ratio34 = Array.from(root.querySelectorAll(".precrop-chip")).find(
+      (b) => /** @type {HTMLElement} */ (b).dataset.ratio === "3:4"
+    );
+    /** @type {HTMLButtonElement} */ (ratio34).click();
+    expect(overlay.getStateSnapshot().ratioId).toBe("3:4");
     /** @type {HTMLButtonElement} */ (root.querySelector("#precrop-cta")).click();
     expect(onConfirm).toHaveBeenCalledTimes(1);
-    expect(onConfirm.mock.calls[0][0].rects).toHaveLength(3);
+    expect(onConfirm.mock.calls[0][0].rect.w).toBeCloseTo(0.75, 2);
     overlay.cleanup();
   });
 
-  it("batch 2..4 preserves cells on quotaExceeded, saves atomically on success & bans #34D399", async () => {
+  it("Share Target batch 2..4 saves atomically, reports quota cleanly & enforces CSS hygiene", async () => {
     const preCropRoot = document.createElement("div");
     const mistLoader = createDeepEveningMistLoader(document.createElement("div"), {
       playAppearSound: () => false,
@@ -395,30 +319,14 @@ describe("[0.12] Pre-Crop UI, pointerCapture, collage batch & quota preservation
     const openSheet = vi.fn(() => true);
     let failQuota = true;
 
+    vi.spyOn(cameraService, "loadImageFile").mockImplementation(async () => ({
+      img: /** @type {any} */ ({ naturalWidth: 300, naturalHeight: 400 }),
+      dataUrl: "data:image/jpeg;base64,SHARED",
+      aspect: 0.75,
+      width: 300,
+      height: 400
+    }));
     vi.spyOn(mediapipeService, "detectPoseOnImage").mockResolvedValue(createDefaultSkeleton());
-    const origCreate = document.createElement.bind(document);
-    vi.spyOn(document, "createElement").mockImplementation((tag) => {
-      const el = origCreate(tag);
-      if (tag === "canvas") {
-        /** @type {any} */ (el).getContext = () => ({ drawImage: vi.fn() });
-        /** @type {any} */ (el).toDataURL = () => "data:image/jpeg;base64,CELL";
-      }
-      return el;
-    });
-    const origImage = globalThis.Image;
-    globalThis.Image = /** @type {any} */ (
-      class {
-        constructor() {
-          this.naturalWidth = 300;
-          this.naturalHeight = 400;
-          /** @type {(() => void) | null} */
-          this.onload = null;
-        }
-        set src(_v) {
-          queueMicrotask(() => this.onload?.());
-        }
-      }
-    );
 
     const flow = createImportFlowController({
       preCropContainer: preCropRoot,
@@ -438,36 +346,18 @@ describe("[0.12] Pre-Crop UI, pointerCapture, collage batch & quota preservation
       mistLoader
     });
 
-    await flow.openPreCrop(
-      {
-        img: /** @type {any} */ ({ naturalWidth: 600, naturalHeight: 600 }),
-        dataUrl: "data:image/jpeg;base64,COLLAGE",
-        aspect: 1,
-        width: 600,
-        height: 600
-      },
-      { initialMode: "splitter" }
-    );
-    // Exclude cell 4 -> 3 active cells
-    /** @type {HTMLButtonElement} */ (preCropRoot.querySelectorAll(".precrop-cell")[3]).click();
-    /** @type {HTMLButtonElement} */ (preCropRoot.querySelector("#precrop-cta")).click();
-
-    await vi.waitFor(() =>
-      expect(preCropRoot.querySelector("#precrop-quota-slot")?.hasAttribute("hidden")).toBe(false)
-    );
-    expect(flow.isPreCropOpen()).toBe(true);
-    expect(preCropRoot.querySelectorAll(".precrop-cell")[3].classList.contains("is-excluded")).toBe(
-      true
-    );
+    const files = [
+      new File(["1"], "a.jpg", { type: "image/jpeg" }),
+      new File(["2"], "b.jpg", { type: "image/jpeg" }),
+      new File(["3"], "c.jpg", { type: "image/jpeg" })
+    ];
+    await flow.handleShareTargetConfirm(files);
+    expect(openSheet).toHaveBeenCalledWith("uploadPhoto", { initialAlert: "quota" });
     expect(getState().savedCalibrations).toHaveLength(0);
 
-    // Retry when storage has space -> atomic save + hub(mine) + toast
     failQuota = false;
-    /** @type {HTMLButtonElement} */ (preCropRoot.querySelector("#precrop-cta")).click();
-    await vi.waitFor(() => expect(flow.isPreCropOpen()).toBe(false));
+    await flow.handleShareTargetConfirm(files);
     expect(getState().savedCalibrations).toHaveLength(3);
-    expect(getState().currentScreen).toBe("hub");
-    expect(getState().hubFilter).toBe("mine");
     expect(onToast).toHaveBeenCalledWith("Добавлено поз: 3", { star: true });
 
     for (const cssPath of ["styles/preCrop.css", "styles/importSheets.css"]) {
@@ -475,9 +365,10 @@ describe("[0.12] Pre-Crop UI, pointerCapture, collage batch & quota preservation
       expect(css).not.toMatch(/#34d399|52,\s*211,\s*153/i);
     }
     const importCss = readFileSync(resolve(process.cwd(), "styles/importSheets.css"), "utf8");
-    expect(importCss).toMatch(/\.precrop-dock\s+\.seg-track--2\s*\{[^}]*flex:\s*0\s+0\s+auto/s);
+    expect(importCss).not.toContain(".precrop-dock .seg-track--2");
+    expect(importCss).not.toContain(".upload-share-tip");
+    expect(importCss.trimEnd().split("\n").length).toBeLessThan(343);
 
-    globalThis.Image = origImage;
     flow.cleanup();
     mistLoader.destroy();
   });

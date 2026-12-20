@@ -3,7 +3,6 @@
  * Реэкспортируется через `cameraService.js` для сохранения `vi.spyOn`.
  */
 import {
-  COLLAGE_PROBE_MAX_SIDE,
   PHOTO_DECODE_TIMEOUT_MS,
   computeCropPixelRect,
   validatePhotoDimensions,
@@ -176,34 +175,6 @@ export async function loadImageFile(fileOrBlob, options = {}) {
     );
   }
   return { img, dataUrl, aspect: iw / ih, width: iw, height: ih };
-}
-
-/**
- * Снимает уменьшенную RGBA-пробу (`<= 160px`) для детектора коллажей `AI-35`.
- * @param {HTMLImageElement | HTMLCanvasElement} source
- * @param {number} [maxSide]
- * @returns {{ rgba: Uint8ClampedArray, width: number, height: number } | null}
- */
-export function sampleImageCollageProbe(source, maxSide = COLLAGE_PROBE_MAX_SIDE) {
-  const sw = ("naturalWidth" in source ? source.naturalWidth : 0) || source.width || 0;
-  const sh = ("naturalHeight" in source ? source.naturalHeight : 0) || source.height || 0;
-  if (sw < 16 || sh < 16) return null;
-  const scale = Math.min(1, maxSide / Math.max(sw, sh));
-  const [w, h] = [Math.max(16, Math.round(sw * scale)), Math.max(16, Math.round(sh * scale))];
-  const c = document.createElement("canvas");
-  c.width = w;
-  c.height = h;
-  try {
-    const ctx = c.getContext("2d", { willReadFrequently: true });
-    if (!ctx) return null;
-    ctx.drawImage(source, 0, 0, w, h);
-    return { rgba: ctx.getImageData(0, 0, w, h).data, width: w, height: h };
-  } catch {
-    return null;
-  } finally {
-    c.width = 0;
-    c.height = 0;
-  }
 }
 
 /**

@@ -83,14 +83,15 @@ export function createPosesScreen(root, actions) {
       actions.onOpenUploadPhoto();
     },
     () => {
-      AudioFX.playTick();
+      const nextFav = !getState().hubFavOnly;
+      AudioFX.toggleSwitch(nextFav);
       Haptics.tick();
-      setHubFavOnly(!getState().hubFavOnly);
+      setHubFavOnly(nextFav);
     }
   );
 
   const { filterRow, filterBtns } = buildPosesFilterRow(FILTER_TABS, (key) => {
-    AudioFX.playTick();
+    AudioFX.tabClick(1.04);
     Haptics.tick();
     setHubFilter(key);
   });
@@ -110,11 +111,16 @@ export function createPosesScreen(root, actions) {
   seriesTriggerTxt.textContent = "Собрать серию";
   seriesTriggerBtn.append(createUiIcon("layers", 14, 1.9), seriesTriggerTxt);
   seriesTriggerBtn.addEventListener("click", () => {
-    AudioFX.playTick();
-    Haptics.tick();
     const s = getState();
-    if (s.seriesMode) clearSeriesSelection();
-    else setSeriesMode(true);
+    if (s.seriesMode) {
+      AudioFX.softDismiss();
+      Haptics.tick();
+      clearSeriesSelection();
+    } else {
+      AudioFX.opticalDroplet(true);
+      Haptics.tap();
+      setSeriesMode(true);
+    }
   });
 
   subbar.append(countEl, seriesTriggerBtn);
@@ -213,21 +219,30 @@ export function createPosesScreen(root, actions) {
       hubFilter: state.hubFilter,
       sweepTimers,
       onToggleFavorite: (p) => {
-        AudioFX.playTick();
-        Haptics.tick();
+        const nextLiked = !p.favorite;
+        AudioFX.heartPluck(nextLiked, true);
+        if (nextLiked) Haptics.tap();
+        else Haptics.tick();
         togglePoseFavorite(p.id);
       },
       onPrimaryClick: (p) => {
-        AudioFX.playTick();
-        Haptics.tick();
         const s = getState();
         if (s.seriesMode) {
           toggleSeriesPose(p.id);
+          const after = getState().seriesIds;
+          const added = after.includes(p.id);
+          AudioFX.seriesStep(after.length, added, true);
+          if (added) Haptics.tap();
+          else Haptics.tick();
           return;
         }
-        if (s.activeReference?.id === p.id) {
+        const deselecting = s.activeReference?.id === p.id;
+        AudioFX.poseSelect(!deselecting);
+        if (deselecting) {
+          Haptics.tick();
           clearActivePose();
         } else {
+          Haptics.tap();
           if (s.poseQueue.length > 0) clearPoseQueue();
           setActiveReference(p);
         }

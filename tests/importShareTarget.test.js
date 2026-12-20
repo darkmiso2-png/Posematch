@@ -332,10 +332,11 @@ describe("[0.15] BottomSheet registerCleanup, paste UX, JSON quota card & ShareT
     });
 
     sheet.open("uploadPhoto");
-    expect(sheetEl.innerHTML).toContain("Снимок остаётся только у тебя");
     expect(sheetEl.innerHTML).toContain("Выбрать фото из галереи");
-    expect(sheetEl.innerHTML).toContain("Поделиться");
+    expect(sheetEl.innerHTML).toContain("В полный рост или крупный портрет");
+    expect(sheetEl.innerHTML).toContain("Фото остаётся только у тебя на телефоне");
     expect(sheetEl.innerHTML).not.toContain("Вставить из буфера");
+    expect(sheetEl.querySelector(".upload-share-tip")).toBeNull();
     expect(winListeners.paste).toHaveLength(1);
 
     const pasted = new File(["img"], "clip.png", { type: "image/png" });

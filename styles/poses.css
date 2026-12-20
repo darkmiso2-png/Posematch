@@ -118,12 +118,10 @@
   flex-shrink: 0;
   overflow-x: auto;
   overflow-y: hidden;
-  padding: 2px 32px 4px 16px;
+  padding: 2px 16px 4px 16px;
   margin-bottom: 10px;
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
-  -webkit-mask-image: linear-gradient(to right, #000 0%, #000 88%, transparent 100%);
-  mask-image: linear-gradient(to right, #000 0%, #000 88%, transparent 100%);
 }
 #screen-hub .filter-row {
   flex-wrap: nowrap;

@@ -1,18 +1,18 @@
 /**
- * Оркестратор импорта `[0.12]` + `[0.15]`, вынесенный из `src/main.js`.
+ * Оркестратор импорта фото (Pre-Crop одной позы, JSON и PWA Web Share Target).
  */
-import { FRAMING_LABELS } from "../core/constants.js";
 import { MIST_COPY, resolvePhotoReadyText } from "../core/mistLoaderLogic.js";
-import { createDefaultSkeleton } from "../core/poseMath.js";
-import { resolveUploadedPoseName } from "../core/poseNamingLogic.js";
-import { detectCollageGrid, isFullCropRect } from "../core/preCropLogic.js";
+import { isFullCropRect } from "../core/preCropLogic.js";
 import { parseShareTargetUrl, stripShareTargetParamsFromUrl } from "../core/shareTargetLogic.js";
 import { AudioFX } from "../services/audioFx.js";
 import { playErrorThud } from "../services/audioFxV13.js";
 import { loadImageFile } from "../services/cameraService.js";
 import { Haptics } from "../services/hapticsService.js";
-import { cropImageToLoadedResult, sampleImageCollageProbe } from "../services/imageFileService.js";
-import { detectPoseOnImage, getWorldLandmarksForPose } from "../services/mediapipeService.js";
+import { cropImageToLoadedResult } from "../services/imageFileService.js";
+import {
+  buildImportedPoseReference,
+  runImportPoseCascade
+} from "../services/importPoseCascadeService.js";
 import { consumePendingSharedPhotos } from "../services/shareTargetService.js";
 import { createPreCropOverlay } from "./preCropOverlay.js";
 
@@ -39,38 +39,7 @@ const isLoadedResult = (v) =>
   Boolean(v && typeof v === "object" && "img" in v && "dataUrl" in v && "aspect" in v);
 
 /**
- * @param {import("../services/imageFileService.js").LoadedImageResult} loaded
- * @param {import("../core/types.js").JointPoint[] | null} detected
- * @param {readonly import("../core/types.js").PoseReference[]} existing
- * @param {string} id
- * @returns {import("../core/types.js").PoseReference}
- */
-function buildUploadedRef(loaded, detected, existing, id) {
-  const landmarks = detected || createDefaultSkeleton();
-  const worldLandmarks = detected ? getWorldLandmarksForPose(detected) : null;
-  return {
-    id,
-    name: resolveUploadedPoseName("", existing),
-    source: "upload",
-    category: "saved",
-    framing: "full",
-    framingLabel: FRAMING_LABELS.full,
-    favorite: false,
-    isCustom: true,
-    photoUrl: loaded.dataUrl,
-    imageDataUrl: loaded.dataUrl,
-    aspect: loaded.aspect,
-    landmarks,
-    autoLandmarks: landmarks,
-    ...(worldLandmarks ? { worldLandmarks } : {}),
-    autoDetected: Boolean(detected),
-    trackingMode: detected ? "skeleton" : "silhouette",
-    createdAt: Date.now()
-  };
-}
-
-/**
- * Создаёт контроллер импорта фото, коллажей, JSON и Web Share Target.
+ * Создаёт контроллер импорта фото (Pre-Crop + честный каскад), JSON и Web Share Target.
  * @param {ImportFlowControllerDeps} deps
  */
 export function createImportFlowController(deps) {
@@ -94,14 +63,15 @@ export function createImportFlowController(deps) {
   };
 
   /**
+   * Пакетный импорт `2..4` файлов из PWA Web Share Target через честный каскад `Pose -> Face`.
    * @param {number} seq
    * @param {readonly (() => Promise<import("../services/imageFileService.js").LoadedImageResult>)[]} loaders
-   * @param {number | undefined} pcSeq
    * @param {boolean} [playAppearSound]
    */
-  async function runBatch(seq, loaders, pcSeq, playAppearSound = false) {
+  async function runBatch(seq, loaders, playAppearSound = false) {
     /** @type {import("../core/types.js").PoseReference[]} */
     const built = [];
+    let skippedNoHuman = 0;
     const baseTs = Date.now();
     /** @type {number | undefined} */
     let lastToken;
@@ -113,89 +83,115 @@ export function createImportFlowController(deps) {
           playAppearSound: i === 0 && playAppearSound
         });
         const item = await loaders[i]();
-        if (!isStepAlive(seq, lastToken, pcSeq)) return;
-        const detected = await detectPoseOnImage(item.img);
-        if (!isStepAlive(seq, lastToken, pcSeq)) return;
+        if (!isStepAlive(seq, lastToken)) return;
+        const cascade = await runImportPoseCascade(item.img, {
+          aspect: item.aspect,
+          isStale: () => !isStepAlive(seq, lastToken),
+          isMpLoading: () => deps.getState().runtime.mpStatus === "loading"
+        });
+        if (!isStepAlive(seq, lastToken) || cascade.kind === "stale") return;
+        if (cascade.kind === "mp_loading") {
+          deps.mistLoader?.hideImmediate(lastToken);
+          playErrorThud(false);
+          Haptics.tick();
+          deps.onToast?.("Нейросеть ещё загружается — попробуй через пару секунд", {
+            tone: "error"
+          });
+          return;
+        }
+        if (cascade.kind === "no_human_detected") {
+          skippedNoHuman += 1;
+          continue;
+        }
         built.push(
-          buildUploadedRef(
+          buildImportedPoseReference(
             item,
-            detected,
+            cascade,
             [...deps.getState().savedCalibrations, ...built],
             `upload-${baseTs}-${i + 1}`
           )
         );
       }
-      const saved = deps.saveImportedPoseBatch(built);
+
       deps.mistLoader?.hideImmediate(lastToken);
+      if (built.length === 0) {
+        playErrorThud(false);
+        Haptics.tick();
+        deps.onToast?.("Не нашёл человека на выбранных фото — попробуй другие кадры", {
+          tone: "error"
+        });
+        return;
+      }
+
+      const saved = deps.saveImportedPoseBatch(built);
       if (!saved.ok) {
-        if (pcSeq !== undefined) {
-          if (saved.quotaExceeded) preCrop?.showQuotaError();
-          else preCrop?.showInlineError(saved.error || "Не удалось сохранить позы");
-        } else if (saved.quotaExceeded) {
-          playErrorThud(false);
-          Haptics.tick();
+        playErrorThud(false);
+        Haptics.tick();
+        if (saved.quotaExceeded) {
           deps.openSheet("uploadPhoto", { initialAlert: "quota" });
         } else {
-          playErrorThud(false);
-          Haptics.tick();
           deps.onToast?.(saved.error || "Не удалось сохранить позы", { tone: "error" });
         }
         return;
       }
-      if (pcSeq !== undefined) preCrop?.close(false);
       AudioFX.opticalDroplet(true);
       Haptics.tap();
-      deps.onToast?.(`Добавлено поз: ${saved.savedCount}`, { star: true });
+      const skipNote = skippedNoHuman > 0 ? ` (пропущено без человека: ${skippedNoHuman})` : "";
+      deps.onToast?.(`Добавлено поз: ${saved.savedCount}${skipNote}`, { star: true });
     } catch {
       deps.mistLoader?.hideImmediate(lastToken);
-      if (pcSeq !== undefined) preCrop?.showInlineError("Не удалось обработать один из кадров");
-      else {
-        playErrorThud(false);
-        Haptics.tick();
-        deps.onToast?.("Не удалось обработать выбранные фото", { tone: "error" });
-      }
+      playErrorThud(false);
+      Haptics.tick();
+      deps.onToast?.("Не удалось обработать выбранные фото", { tone: "error" });
     }
   }
 
   /** @param {import("./preCropOverlay.js").PreCropConfirmPayload} payload */
   async function onPreCropConfirm(payload) {
     const seq = ++flowSeq;
-    const { loaded, rects, sessionSeq } = payload;
-    if (!rects.length) return;
+    const { loaded, rect, sessionSeq } = payload;
+    if (!rect) return;
     preCrop?.setBusy(true);
-    if (rects.length > 1) {
-      return runBatch(
-        seq,
-        rects.map(
-          (r) => async () => (isFullCropRect(r) ? loaded : cropImageToLoadedResult(loaded.img, r))
-        ),
-        sessionSeq,
-        false
-      );
-    }
     const token = deps.mistLoader?.start({
       mode: "photo",
       text: MIST_COPY.photoAnalyze,
       playAppearSound: false
     });
     try {
-      const prepared = isFullCropRect(rects[0])
+      const prepared = isFullCropRect(rect)
         ? loaded
-        : await cropImageToLoadedResult(loaded.img, rects[0]);
+        : await cropImageToLoadedResult(loaded.img, rect);
       if (!isStepAlive(seq, token, sessionSeq)) return;
-      const detected = await detectPoseOnImage(prepared.img);
-      if (!isStepAlive(seq, token, sessionSeq)) return;
-      const st = deps.getState();
-      if (!detected && st.runtime.mpStatus === "loading") {
+      const cascade = await runImportPoseCascade(prepared.img, {
+        aspect: prepared.aspect,
+        isStale: () => !isStepAlive(seq, token, sessionSeq),
+        isMpLoading: () => deps.getState().runtime.mpStatus === "loading"
+      });
+      if (!isStepAlive(seq, token, sessionSeq) || cascade.kind === "stale") return;
+      if (cascade.kind === "mp_loading") {
         deps.mistLoader?.hideImmediate(token);
         return preCrop?.showInlineError("Нейросеть ещё загружается — попробуй через пару секунд");
       }
-      preCrop?.close(false);
-      deps.openCalibrationDraft(
-        buildUploadedRef(prepared, detected, st.savedCalibrations, `upload-${Date.now()}`)
+      const st = deps.getState();
+      const ref = buildImportedPoseReference(
+        prepared,
+        cascade,
+        st.savedCalibrations,
+        `upload-${Date.now()}`
       );
+      preCrop?.close(false);
+      if (cascade.kind === "no_human_detected") {
+        deps.mistLoader?.hideImmediate(token);
+        AudioFX.softDismiss();
+        Haptics.tick();
+        deps.openCalibrationDraft(ref);
+        return;
+      }
+      deps.openCalibrationDraft(ref);
       if (token !== undefined) {
-        deps.mistLoader?.complete(token, { readyText: resolvePhotoReadyText(Boolean(detected)) });
+        deps.mistLoader?.complete(token, {
+          readyText: resolvePhotoReadyText(true, cascade.kind)
+        });
       }
     } catch {
       deps.mistLoader?.hideImmediate(token);
@@ -214,7 +210,7 @@ export function createImportFlowController(deps) {
 
   /**
    * @param {File | Blob | import("../services/imageFileService.js").LoadedImageResult} fileOrLoaded
-   * @param {{ initialMode?: "crop" | "splitter", playAppearSound?: boolean }} [options]
+   * @param {{ playAppearSound?: boolean }} [options]
    */
   async function openPreCrop(fileOrLoaded, options = {}) {
     if (!preCrop) return;
@@ -248,9 +244,7 @@ export function createImportFlowController(deps) {
         return;
       }
     }
-    const probe = sampleImageCollageProbe(loaded.img);
-    const detection = probe ? detectCollageGrid(probe.rgba, probe.width, probe.height) : null;
-    preCrop.open({ loaded, detection, initialMode: options.initialMode });
+    preCrop.open({ loaded });
   }
 
   /** @param {readonly (File | Blob)[]} files */
@@ -260,7 +254,6 @@ export function createImportFlowController(deps) {
     await runBatch(
       ++flowSeq,
       files.map((f) => () => loadImageFile(f)),
-      undefined,
       false
     );
   }

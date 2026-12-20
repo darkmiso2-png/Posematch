@@ -189,9 +189,11 @@ export function createSeriesDockController(dockWrap, deps) {
       saveError,
       scrollChipsToEnd,
       onToggleSeriesPose: (id) => {
-        AudioFX.playTick();
-        Haptics.tick();
         deps.toggleSeriesPose(id);
+        const after = deps.getState().seriesIds;
+        const added = after.includes(id);
+        AudioFX.seriesStep(after.length, added, true);
+        Haptics.tick();
       },
       onCancelSeries: () => {
         AudioFX.softDismiss();
