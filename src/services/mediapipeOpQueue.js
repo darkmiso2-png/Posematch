@@ -23,8 +23,40 @@ export function getImagePoseOptions(confidence, outputSegmentationMasks = false)
   };
 }
 
+/** @type {Promise<void>} */
+let sharedWasmOpChain = Promise.resolve();
+let sharedWasmBusyCount = 0;
+
 /**
- * Создаёт состояние VIDEO-опций и сериализованную очередь операций PoseLandmarker.
+ * Выполняет WASM-операцию (`PoseLandmarker` / `FaceLandmarker`, VIDEO & IMAGE) строго последовательно,
+ * синхронно помечая общую очередь занятой до постановки в Promise-цепочку.
+ * @template T
+ * @param {() => Promise<T> | T} fn
+ * @returns {Promise<T>}
+ */
+export function enqueueSharedWasmOp(fn) {
+  sharedWasmBusyCount += 1;
+  const run = sharedWasmOpChain.then(fn).finally(() => {
+    sharedWasmBusyCount = Math.max(0, sharedWasmBusyCount - 1);
+  });
+  sharedWasmOpChain = run.then(
+    () => undefined,
+    () => undefined
+  );
+  return run;
+}
+
+/**
+ * Возвращает `true`, если в общей MediaPipe WASM-очереди есть активная или ожидающая операция.
+ * @returns {boolean}
+ */
+export function isSharedWasmQueueBusy() {
+  return sharedWasmBusyCount > 0;
+}
+
+/**
+ * Создаёт состояние VIDEO-опций и сериализованную очередь операций PoseLandmarker
+ * поверх общей WASM-очереди `enqueueSharedWasmOp`.
  * @param {Partial<typeof VIDEO_POSE_OPTIONS_BASE>} [baseOverrides]
  */
 export function createMediapipeVideoState(baseOverrides = {}) {
@@ -33,9 +65,6 @@ export function createMediapipeVideoState(baseOverrides = {}) {
   let desiredVideoNumPoses = getVideoNumPoses("basic");
   /** @type {number | null} */
   let appliedVideoNumPoses = null;
-  /** @type {Promise<void>} */
-  let landmarkerOpChain = Promise.resolve();
-  let landmarkerBusyCount = 0;
 
   /** @param {number} [numPoses] */
   const getVideoPoseOptions = (numPoses = desiredVideoNumPoses) => ({
@@ -44,22 +73,13 @@ export function createMediapipeVideoState(baseOverrides = {}) {
   });
 
   /**
-   * Выполняет операцию с PoseLandmarker строго последовательно,
-   * синхронно помечая очередь занятой до постановки в Promise-цепочку.
+   * Выполняет операцию с PoseLandmarker строго последовательно через общую WASM-очередь.
    * @template T
-   * @param {() => Promise<T>} fn
+   * @param {() => Promise<T> | T} fn
    * @returns {Promise<T>}
    */
   function enqueueOp(fn) {
-    landmarkerBusyCount += 1;
-    const run = landmarkerOpChain.then(fn).finally(() => {
-      landmarkerBusyCount = Math.max(0, landmarkerBusyCount - 1);
-    });
-    landmarkerOpChain = run.then(
-      () => undefined,
-      () => undefined
-    );
-    return run;
+    return enqueueSharedWasmOp(fn);
   }
 
   /**
@@ -105,7 +125,7 @@ export function createMediapipeVideoState(baseOverrides = {}) {
     enqueueOp,
     syncDesiredNumPoses,
     restoreVideoMode,
-    isBusy: () => landmarkerBusyCount > 0,
+    isBusy: () => isSharedWasmQueueBusy(),
     getDesiredNumPoses: () => desiredVideoNumPoses,
     /** @param {number} n */
     setDesiredNumPoses: (n) => {

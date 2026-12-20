@@ -128,6 +128,7 @@ export function applyCameraScreenHud(p) {
  *   seriesBar: ReturnType<import("./cameraSeriesBar.js").createCameraSeriesBar>,
  *   captureFx: ReturnType<import("./cameraCaptureFx.js").createCameraCaptureFx>,
  *   topControls: ReturnType<import("./cameraTopControls.js").createCameraTopControls>,
+ *   waveB?: ReturnType<import("./cameraWaveBSlot.js").createCameraWaveBSlot>,
  *   syncNoPoseUi: (state: import("../../core/types.js").AppState) => import("../../core/cameraFreeShotLogic.js").CameraNoPoseUiState,
  *   getGestures: () => ReturnType<import("../cameraOverlayGestures.js").createCameraOverlayGestures> | null,
  *   getCameraErrorInfo: () => import("../../core/cameraHudLogic.js").CameraErrorInfo | null,
@@ -148,6 +149,7 @@ export function renderCameraScreenState(deps, state) {
     seriesBar,
     captureFx,
     topControls,
+    waveB,
     syncNoPoseUi,
     getGestures,
     getCameraErrorInfo,
@@ -181,6 +183,7 @@ export function renderCameraScreenState(deps, state) {
   dock.setHidden(!noPoseUi.showDock);
   getGestures()?.syncHint();
   seriesBar.render(state);
+  waveB?.syncFromState(state);
   captureFx.syncGalleryThumb(state.shots);
   if (state.currentScreen === "camera") captureFx.ensureListeners?.();
   if (state.currentScreen !== "camera") dock.close();
@@ -188,13 +191,20 @@ export function renderCameraScreenState(deps, state) {
 
   bottom.btnShutter.disabled = !streamReady || r.isRecordingPose;
   topControls.syncSwitchControl();
-  guides.sync({
-    grid: state.settings.grid,
-    horizonLevel: state.settings.horizonLevel,
-    aspectRatio: state.settings.aspectRatio,
-    hasCameraError,
-    isCameraScreen: state.currentScreen === "camera"
-  });
+  if (waveB) {
+    waveB.syncGuidesPitch(state);
+  } else {
+    guides.sync({
+      grid: state.settings.grid,
+      horizonLevel: state.settings.horizonLevel,
+      aspectRatio: state.settings.aspectRatio,
+      hasCameraError,
+      isCameraScreen: state.currentScreen === "camera",
+      targetPitchDeg: state.activeReference?.targetPitchDeg ?? null,
+      facingMode: topControls.getActiveFacingMode?.() || "",
+      hidePermissionPill: dock.isOpen() || seriesBar.hasBurstStatus()
+    });
+  }
 
   denied.overlay.hidden = !hasCameraError;
   denied.mascot.update({ active: hasCameraError && state.currentScreen === "camera" });

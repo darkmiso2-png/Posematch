@@ -38,7 +38,7 @@
 | `--calib-tool-disabled` | `rgba(162, 171, 188, 0.54)` | Выровненный disabled-контраст кнопок Калибровки (`opacity: 1`) |
 | `--accent-green` / `--accent-cyan` / `--accent-amber` / `--accent-red` | `#00e676` / `#00e5ff` / `#ffab40` / `#ff5252` | Статусные индикаторы (`.dot`, `.app-notice`) |
 
-> **Правило сигнального зелёного:** `#34D399` используется строго для оптического подтверждения (`locked` / совпадение `>= 85%` в Камере и Галерее, уровень горизонта `0°` `.is-level`). В Калибровке и опциях поз `#34D399` не применяется — там используются цвета покрытия `--coat-*`.
+> **Правило сигнального зелёного:** `#34D399` используется строго для оптического подтверждения (`locked` / совпадение `>= 85%` в Камере и Галерее, портретный `is-lock` `[AI-40]`, уровень горизонта `0°` `.is-level` и попадание в целевой наклон `.cam-pitch-wrap.is-locked` `[2.7]`). В Калибровке, опциях поз, `Best-Shot Burst` (`[2.2]`), плейлистах (`[3.1]`), «Якоре точки» (`[AI-24]`) и разборе X-Ray (`[2.10]`) `#34D399` не применяется — там используются цвета покрытия `--coat-*`.
 
 ### Стекло, радиусы и пружины
 | Группа | Переменные и значения |
@@ -105,9 +105,10 @@
 | `4` | `.cam-vignette-top`, `.cam-vignette-bottom` | `styles/camera.css` |
 | `5` | `.cam-grid` (сетка `3×3`) | `styles/cameraGuides.css` |
 | `6` | `.cam-aspect-mask` (маска формата кадра) | `styles/cameraGuides.css` |
-| `7` | `.cam-horizon` (уровень горизонта `0°`) | `styles/cameraGuides.css` |
+| `7` | `.cam-horizon` (уровень горизонта `0°`), `.gal-xray-card` (карточка разбора X-Ray `[2.10]`) | `styles/cameraGuides.css`, `styles/galleryWaveB.css` |
 | `8` | `.shutter-flash` (вспышка спуска) | `styles/layout.css` |
-| `12` | `.viewport-box::after` (кроссфейд смены камеры) | `styles/camera.css` |
+| `9` | `.cam-spot-anchor` (перетаскиваемый «Якорь точки» `[AI-24]`) | `styles/cameraWaveBBurstPlaylist.css` |
+| `12` | `.viewport-box::after` (кроссфейд камеры), `.cam-pitch-wrap` (`[2.7]`), `.calib-pitch-btn` | `styles/camera.css`, `styles/cameraPitchGauge.css`, `styles/calibrationMode.css` |
 | `22` | Оптическая лупа `112px` в Калибровке | `styles/calibration.css` |
 | `28` | `.cam-bottom` (док и строка затвора Камеры) | `styles/camera.css` |
 | `30` | `.cam-top` (однострочная шапка Камеры) | `styles/cameraHeader.css` |
@@ -210,12 +211,19 @@
 - **Инварианты:** 0 `#34D399` (готовность строится строго через `--coat-*`), 0 тостов, ровная плотность тёмной вуали (`0.90/0.94/0.97`) между фазой 1 и фазой 2 без скачка яркости и со стартовым `.is-boot` слоем, `backdrop-filter` активен на `.is-active` и `[data-phase="dissolving"]`, полная остановка анимаций в `@media (prefers-reduced-motion: reduce)`.
 - **Производительность скролла и тач-поведение (`styles/layout.css`):** на скроллящихся карточках, списках, чипсах (`:not(.is-active)`) и бейджах `backdrop-filter` отключён в пользу лёгких полупрозрачных слоёв палитры Lens Coating; глобально заданы `-webkit-tap-highlight-color: transparent` и `user-select: none` (выделение сохранено для `input`, `textarea`, `[contenteditable="true"]` и области лога «Диагностики»).
 
-### Компонент 5: Режимы трекинга Калибровки и Zero-CLS панель (`styles/calibrationMode.css`, `[0.13]`)
-- **2-вкладочный сегмент `.calib-mode-track.seg-track.seg-track--2.glass.opal`:** в вертикальном flex-контейнере обязательно переопределяет `flex: 0 0 auto; width: 100%; height: 38px;` (`.seg-item` `28px`, 0 `#34D399`).
-- **Zero-CLS док `.calib-mode-controls` (`height: 88px`):** в `Скелет` содержит `.calib-layer-dock` (`38px`) + `.calib-dock` (`42px`), в `Силуэт` — `.calib-sil-opacity-bar` (`38px`, ползунок «Видимость 62%») + `.calib-dock.calib-dock--2` (`42px`, `Отразить | Сброс`), давая `0px` сдвига высоты `.calib-stage`.
-- **Живые пилюли Pozy (`.calib-status-chip`, `bottom: 36px`, `z-index: 11`):** без верхнего бейджа над фото; `.calib-canvas-slot.is-no-framing-bar` сокращает `padding-top` до `12px`, обёртка `.pozy-squircle--chip` (`22×22px`, `border-radius: 7.5px`) оборачивает `createSquircleMascot({ size: "mini", interactive: false, active: false })`, карточка спасения `< 2` сегментов `.calib-sparse-card` (`bottom: 36px`, `z-index: 11`) плавает над `--vig-bottom`, а загрузка вырезки использует штатный Deep Mist Loader (`styles/mistLoader.css`) без CSS-шиммеров.
+### Компонент 5: Режимы трекинга Калибровки и Zero-CLS панель (`styles/calibrationMode.css`, `[0.13]` / `[AI-40]` / `[2.7]`)
+- **3-вкладочный сегмент `.calib-mode-track.seg-track.seg-track--3.glass.opal`:** в вертикальном flex-контейнере переопределяет `flex: 0 0 auto; width: 100%; height: 38px;` (`Скелет | Силуэт | Портрет`, `.seg-item` `28px`, 0 `#34D399`).
+- **Zero-CLS док `.calib-mode-controls` (`height: 88px`):** в `Скелет` содержит `.calib-layer-dock` (`38px`) + `.calib-dock` (`42px`), в `Силуэт` — `.calib-sil-opacity-bar` (`38px`, ползунок «Видимость 62%`) + `.calib-dock.calib-dock--2` (`42px`), в `Портрет` — `.calib-face-style` (`38px`, `Фото | Контур`) + `.calib-dock.calib-dock--2` (`42px`), давая `0px` сдвига высоты `.calib-stage`.
+- **Чип целевого наклона `.calib-pitch-btn` (`z-index: 12`, `top: 52px` / `12px` в `.is-no-framing-bar`):** циклический выбор `Авто -> Снизу -15° -> Уровень глаз 0° -> Сверху +15°` в `--coat-*` (0 `#34D399`).
+- **Живые пилюли Pozy (`.calib-status-chip`, `.calib-sparse-card`, `.calib-face-error-card`, `bottom: 36px`, `z-index: 11`):** без верхнего бейджа над фото; `.calib-canvas-slot.is-no-framing-bar` сокращает `padding-top` до `12px`, обёртка `.pozy-squircle--chip` (`22×22px`) оборачивает `createSquircleMascot({ size: "mini", interactive: false, active: false })`, а загрузка вырезки/лица использует штатный Deep Mist Loader (`styles/mistLoader.css`) без CSS-шиммеров.
 
 ### Компонент 6: Волна A — Pre-Crop (`[0.12]`), Import/Share (`[0.15]`) и Калибровка `[AI-45]`
 - **Pre-Crop / AI-35 Collage Splitter (`styles/preCrop.css`, `z-index: 54`):** полноэкранный darkroom-этап с рамкой `0..100%`, 4 опаловыми L-уголками (`44×44px`), сеткой третей, панелью `Свободно | 3:4 | 4:3 | 1:1`, сетками коллажа `2×2 | 1×2 | 2×1 | 3` (снятие кадра до `opacity: 0.35` без сдвига и пересоздания `<img>`) и 1 Pearl CTA.
 - **Шторки импорта и Web Share Target (`styles/importSheets.css`):** карточки ошибок `.upload-alert-card--danger` / `--warn` (`Мало места для новых поз` + `Открыть «Мои»`), чистое 4:3 превью `shareTarget` (`1..4` фото без сырых имён/МБ), 0 `#34D399`.
 - **Калибровка `[AI-45]` (`styles/calibrationUnclump.css`):** 4-кнопочный тулбар `.calib-dock--4` (`Отменить | Л ↔ П | Отразить | Сброс`) с выровненным disabled-контрастом (`--calib-tool-disabled`), цветовая кодировка сторон `--coat-c1`/`--coat-c2` + плечевые бейджи `Л`/`П`, тихая встроенная пилюля `.calib-unclump-pill` (`.pozy-squircle--chip`, `bottom: 34px`, 0 `.app-toast`) и фиксированная строка подсказки `.calib-framing-hint` (`height: 34px`, `.pozy-squircle--inline`).
+
+### Компонент 7: Волна B — Наклон (`[2.7]`), Burst (`[2.2]`), Плейлист + Якорь (`[3.1]`/`[AI-24]`) и X-Ray Разбор (`[2.10]`)
+- **Шкала целевого наклона (`styles/cameraPitchGauge.css`, `z-index: 12`):** правая вертикальная Clear Glass капсула `.cam-pitch-gauge` (`32×152px`) с целевой зоной `--coat-c1` и живой точкой; `#34D399` разрешён строго внутри `.cam-pitch-wrap.is-locked`. iOS-пилюля разрешения `.cam-pitch-perm-wrap` оформлена в `--coat-*` (0 `#34D399`).
+- **Умная серия, плейлист и единый слот над затвором (`styles/cameraWaveBBurstPlaylist.css`):** 3-сегментное кольцо `.shutter .burst-seg` (`--coat-c1`/`--coat-c2`), in-place бейдж `.thumb-count-badge`, арбитр слота `(1) .cam-burst-pill > (2) .cam-pitch-perm-wrap > (3) .cam-series-row` (`cameraWaveBSlot.js`), капсула `.cam-playlist-pill` (`42px`) и круглая кнопка `.cam-anchor-btn` (`40×40px`).
+- **«Якорь точки» `.cam-spot-anchor` (`z-index: 9`):** перетаскиваемая опаловая метка `72×26px` с клампом `min(y%, calc(100% - 250px - var(--safe-bottom, 0px)))` (без перекрытия дока на `375×667` и `390×844`) и предупреждением дрейфа в `--warn-amber` (0 `#34D399`).
+- **Галерея Burst + Разбор X-Ray (`styles/galleryWaveB.css`):** рамка серии `.gal-burst-group` + инлайн-бейдж `.gal-best-inline` (`★ Лучший кадр серии` в `--coat-c2`), карточка `.gal-xray-card.glass.opal` (`z-index: 7`, `bottom: 50px`, топ-2 причины с тапом фокусировки) и ореолы отстающих суставов `.gal-xray-halo` в `--coat-c2` (0 `#34D399`, скрыта при `score >= 96%`).

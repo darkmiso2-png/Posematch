@@ -132,12 +132,15 @@ describe("BUG-70: All 57 stock poses pass presetAuditLogic invariants", () => {
     expect(initialAudit.ok).toBe(true);
   });
 
-  it("marks closeup-portrait with recommendedTrackingMode='face' while keeping trackingMode='skeleton'", () => {
+  it("marks closeup-portrait with recommendedTrackingMode='face' and activates trackingMode='face' with faceData", () => {
     const def = PRESET_DEFINITIONS.find((p) => p.id === "closeup-portrait");
     expect(def?.recommendedTrackingMode).toBe("face");
+    expect(def?.faceData).toBeTruthy();
     const built = buildInitialPresets().find((p) => p.id === "closeup-portrait");
     expect(built?.recommendedTrackingMode).toBe("face");
-    expect(built?.trackingMode).toBe("skeleton");
+    expect(built?.trackingMode).toBe("face");
+    expect(built?.faceData).toBeTruthy();
+    expect(built?.faceGuideStyle).toBe("oval");
     expect(built?.aspect).toBeCloseTo(538 / 720, 6);
   });
 

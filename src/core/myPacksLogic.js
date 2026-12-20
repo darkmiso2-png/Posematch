@@ -18,6 +18,11 @@ import {
 } from "./poseSanitizer.js";
 import { PRESET_DEFINITIONS } from "./presetData.js";
 import { normalizeTrackingMode } from "./trackingModeLogic.js";
+import {
+  sanitizeFaceGuideStyle,
+  sanitizeFaceReferencePose,
+  sanitizeTargetPitchDeg
+} from "./waveBSanitizerHelpers.js";
 
 export const MY_PACKS_STORAGE_KEY = "pozy_my_packs_v1";
 
@@ -186,6 +191,10 @@ function sanitizePackPose(raw, knownPhotoMap) {
   const autoLandmarks = sanitizePoseLandmarks(obj.autoLandmarks) || cloneLandmarks(landmarks);
   const worldLandmarks = sanitizePoseLandmarks(obj.worldLandmarks, { isWorld: true });
   const createdAt = sanitizeTimestampMs(obj.createdAt, 0);
+  const faceData = sanitizeFaceReferencePose(obj.faceData);
+  const faceGuideStyle =
+    obj.faceGuideStyle !== undefined ? sanitizeFaceGuideStyle(obj.faceGuideStyle) : undefined;
+  const targetPitchDeg = sanitizeTargetPitchDeg(obj.targetPitchDeg);
 
   return {
     id,
@@ -206,6 +215,9 @@ function sanitizePackPose(raw, knownPhotoMap) {
     ...(worldLandmarks ? { worldLandmarks } : {}),
     autoDetected: obj.autoDetected !== false,
     trackingMode: normalizeTrackingMode(obj.trackingMode),
+    ...(faceData ? { faceData } : {}),
+    ...(faceGuideStyle ? { faceGuideStyle } : {}),
+    ...(targetPitchDeg !== null ? { targetPitchDeg } : {}),
     createdAt
   };
 }

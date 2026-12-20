@@ -6,7 +6,8 @@ export const VALID_SCREENS = /** @type {const} */ ([
   "ideas",
   "settings",
   "gallery",
-  "calibration"
+  "calibration",
+  "camera"
 ]);
 
 /** @typedef {(typeof VALID_SCREENS)[number]} ScreenName */

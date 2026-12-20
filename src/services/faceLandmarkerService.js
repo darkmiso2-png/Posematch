@@ -1,55 +1,47 @@
-import { FaceLandmarker, FilesetResolver } from "@mediapipe/tasks-vision";
-import { FACE_LANDMARKER_MODEL_URL, WASM_URL } from "../core/constants.js";
+import { FaceLandmarker } from "@mediapipe/tasks-vision";
+import { FACE_LANDMARKER_MODEL_URL } from "../core/constants.js";
+import { enqueueSharedWasmOp, isSharedWasmQueueBusy } from "./mediapipeOpQueue.js";
+import { getVisionFileset as getSharedVisionFileset } from "./mediapipeService.js";
 
-/** @type {Promise<Awaited<ReturnType<typeof FilesetResolver.forVisionTasks>>> | null} */
-let sharedVisionFilesetPromise = null;
-
-/**
- * Переиспользует единый FilesetResolver из @mediapipe/tasks-vision@0.10.14 со сбросом при ошибке.
- * @returns {Promise<Awaited<ReturnType<typeof FilesetResolver.forVisionTasks>>>}
- */
-function getDefaultVisionFileset() {
-  if (!sharedVisionFilesetPromise) {
-    sharedVisionFilesetPromise = FilesetResolver.forVisionTasks(WASM_URL).catch((err) => {
-      sharedVisionFilesetPromise = null;
-      throw err;
-    });
-  }
-  return sharedVisionFilesetPromise;
-}
-
-/**
- * Проверяет готовность видеокадра или offscreen canvas перед подачей в FaceLandmarker.
- * @param {HTMLVideoElement | HTMLCanvasElement | null | undefined} source
- */
+/** @param {HTMLVideoElement | HTMLCanvasElement | null | undefined} source */
 function isSourceReady(source) {
   if (!source) return false;
   if ("videoWidth" in source) {
-    const readyStateOk = typeof source.readyState !== "number" || source.readyState >= 2;
-    return readyStateOk && source.videoWidth > 0 && source.videoHeight > 0;
+    return (
+      (typeof source.readyState !== "number" || source.readyState >= 2) &&
+      source.videoWidth > 0 &&
+      source.videoHeight > 0
+    );
   }
   return source.width > 0 && source.height > 0;
 }
 
 /** @param {{ close?: () => void } | null | undefined} inst */
-function safeClose(inst) {
+const safeClose = (inst) => {
   try {
     inst?.close?.();
   } catch {}
+};
+
+/** @param {{ close?: () => void } | null | undefined} inst */
+function closeRespectingWasmQueue(inst) {
+  if (!inst) return;
+  if (isSharedWasmQueueBusy()) void enqueueSharedWasmOp(() => safeClose(inst));
+  else safeClose(inst);
 }
 
 /**
- * Создаёт ленивый сервис Face Landmarker (VIDEO, outputFaceBlendshapes: true) с GPU -> CPU fallback.
- * Модель НЕ загружается при создании сервиса — инициализация стартует только при первом вызове `detectForVideo`.
+ * Создаёт ленивый сервис Face Landmarker (VIDEO, blendshapes + 4×4 matrix) с GPU -> CPU fallback.
  * @param {{
- *   getVisionFileset?: typeof getDefaultVisionFileset,
+ *   getVisionFileset?: typeof getSharedVisionFileset,
+ *   loadVision?: typeof getSharedVisionFileset,
  *   createFromOptions?: typeof FaceLandmarker.createFromOptions,
  *   modelAssetPath?: string
  * }} [options]
  * @returns {import("../core/engineTypes.js").FaceLandmarkerService}
  */
 export function createFaceLandmarkerService(options = {}) {
-  const getVisionFileset = options.getVisionFileset || getDefaultVisionFileset;
+  const loadVision = options.getVisionFileset || options.loadVision || getSharedVisionFileset;
   const createFromOptions = options.createFromOptions || FaceLandmarker.createFromOptions;
   const modelAssetPath = options.modelAssetPath || FACE_LANDMARKER_MODEL_URL;
 
@@ -63,32 +55,29 @@ export function createFaceLandmarkerService(options = {}) {
   let sessionGen = 0;
   let lastTimestampMs = 0;
 
-  /** @param {Awaited<ReturnType<typeof FilesetResolver.forVisionTasks>>} vision @param {"GPU" | "CPU"} delegate */
-  function buildLandmarker(vision, delegate) {
-    return createFromOptions(vision, {
+  /** @param {Awaited<ReturnType<typeof getSharedVisionFileset>>} vision @param {"GPU" | "CPU"} delegate */
+  const buildLandmarker = (vision, delegate) =>
+    createFromOptions(vision, {
       baseOptions: { modelAssetPath, delegate },
       runningMode: "VIDEO",
       numFaces: 1,
       outputFaceBlendshapes: true,
-      outputFacialTransformationMatrixes: false,
+      outputFacialTransformationMatrixes: true,
       minFaceDetectionConfidence: 0.5,
       minFacePresenceConfidence: 0.5,
       minTrackingConfidence: 0.5
     });
-  }
 
   /** @returns {Promise<FaceLandmarker | null>} */
   function ensureInit() {
     if (instance) return Promise.resolve(instance);
     if (initPromise) return initPromise;
     if (failed) return Promise.resolve(null);
-
     const gen = sessionGen;
     status = "loading";
-
     initPromise = (async () => {
       try {
-        const vision = await getVisionFileset();
+        const vision = await loadVision();
         if (gen !== sessionGen) return null;
         /** @type {"gpu" | "cpu"} */
         let mode = "gpu";
@@ -102,7 +91,7 @@ export function createFaceLandmarkerService(options = {}) {
           created = await buildLandmarker(vision, "CPU");
         }
         if (gen !== sessionGen) {
-          safeClose(created);
+          closeRespectingWasmQueue(created);
           return null;
         }
         instance = created;
@@ -116,30 +105,32 @@ export function createFaceLandmarkerService(options = {}) {
         }
         return null;
       } finally {
-        if (gen === sessionGen) {
-          initPromise = null;
-        }
+        if (gen === sessionGen) initPromise = null;
       }
     })();
-
     return initPromise;
   }
 
+  /** @param {boolean} attempted @returns {import("../core/engineTypes.js").FaceLandmarkerDetectResult} */
+  const empty = (attempted) => ({
+    blendshapes: null,
+    faceLandmarks: null,
+    transformationMatrix: null,
+    attempted,
+    status
+  });
+
   /**
-   * Запускает инференс мимики по видеопотоку; при первом обращении инициирует ленивую загрузку.
+   * Запускает инференс лица по видеопотоку; пропускает кадр при занятой WASM-очереди.
    * @param {HTMLVideoElement | HTMLCanvasElement} source
    * @param {number} timestampMs
    * @returns {import("../core/engineTypes.js").FaceLandmarkerDetectResult}
    */
   function detectForVideo(source, timestampMs) {
-    if (!isSourceReady(source)) {
-      return { blendshapes: null, attempted: false, status };
-    }
+    if (!isSourceReady(source) || isSharedWasmQueueBusy()) return empty(false);
     if (!instance) {
-      if (!initPromise && !failed) {
-        void ensureInit();
-      }
-      return { blendshapes: null, attempted: false, status };
+      if (!initPromise && !failed) void ensureInit();
+      return empty(false);
     }
     const baseTs = Number.isFinite(timestampMs) ? Math.round(timestampMs) : lastTimestampMs + 1;
     const ts = Math.max(lastTimestampMs + 1, baseTs);
@@ -147,24 +138,30 @@ export function createFaceLandmarkerService(options = {}) {
     try {
       const res = instance.detectForVideo(source, ts);
       const cats = res?.faceBlendshapes?.[0]?.categories;
+      const lms = res?.faceLandmarks?.[0];
+      const rawMat = res?.facialTransformationMatrixes?.[0];
+      const mat = rawMat && typeof rawMat === "object" && "data" in rawMat ? rawMat.data : rawMat;
       return {
         blendshapes: Array.isArray(cats) && cats.length > 0 ? cats : null,
+        faceLandmarks: Array.isArray(lms) && lms.length > 0 ? lms : null,
+        transformationMatrix: mat && mat.length >= 16 ? mat : null,
         attempted: true,
         status
       };
     } catch {
-      return { blendshapes: null, attempted: true, status };
+      return empty(true);
     }
   }
 
   function dispose() {
     sessionGen += 1;
-    safeClose(instance);
+    const prev = instance;
     instance = null;
     initPromise = null;
     failed = false;
     lastTimestampMs = 0;
     status = "idle";
+    closeRespectingWasmQueue(prev);
   }
 
   return {

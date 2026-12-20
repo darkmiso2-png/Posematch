@@ -149,9 +149,10 @@ describe("trackingMode [0.13] — calibration UI, camera, gallery & static contr
 
     expect(Array.from(root.querySelectorAll(".calib-mode-btn")).map((b) => b.textContent)).toEqual([
       "Скелет",
-      "Силуэт"
+      "Силуэт",
+      "Портрет"
     ]);
-    expect(root.querySelector('[data-mode="face"]')).toBeNull();
+    expect(root.querySelector('[data-tracking-mode="face"]')).not.toBeNull();
 
     const draft = makePose({ id: "calib-ui-1", autoDetected: false, trackingMode: "skeleton" });
     openCalibrationDraft(draft);

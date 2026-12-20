@@ -33,7 +33,7 @@ describe("voiceHintsCatalog: pure DOM-free catalog and hintId resolution", () =>
     expect(Object.keys(PHOTOBOMBER_HINT_DICTIONARY)).toHaveLength(1);
     expect(Object.keys(FACE_HINT_DICTIONARY)).toHaveLength(4);
     expect(Object.keys(SHUTTER_QUALITY_HINT_DICTIONARY)).toHaveLength(1);
-    expect(Object.keys(VOICE_HINTS_CATALOG)).toHaveLength(51);
+    expect(Object.keys(VOICE_HINTS_CATALOG)).toHaveLength(64);
     expect(Object.isFrozen(POSE_HINT_DICTIONARY)).toBe(true);
     expect(Object.isFrozen(TIMER_HINT_DICTIONARY)).toBe(true);
     expect(Object.isFrozen(LIGHT_HINT_DICTIONARY)).toBe(true);

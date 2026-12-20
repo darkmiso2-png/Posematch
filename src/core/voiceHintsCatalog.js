@@ -7,7 +7,13 @@
 import { VOICE_HINTS_CATALOG_EN, VOICE_PRIME_TEXT_EN } from "./voiceHintsEn.js";
 
 /** @typedef {"shutter_hold_still"} ShutterQualityHintId */
-/** @typedef {import("./engineTypes.js").ExtendedVoiceHintId | ShutterQualityHintId} AnyVoiceHintId */
+/**
+ * @typedef {"face_come_closer" | "face_turn_left" | "face_turn_right" | "face_chin_up" | "face_chin_down" | "face_hold"} PortraitHintId
+ * @typedef {"gaze_look_lens"} GazeHintId
+ * @typedef {"pitch_lower_phone" | "pitch_raise_phone"} PitchHintId
+ * @typedef {"playlist_next_pose" | "playlist_complete" | "spot_return_anchor" | "burst_hold_still"} PlaylistBurstHintId
+ * @typedef {import("./engineTypes.js").ExtendedVoiceHintId | ShutterQualityHintId | PortraitHintId | GazeHintId | PitchHintId | PlaylistBurstHintId} AnyVoiceHintId
+ */
 
 export { VOICE_PRIME_TEXT_EN };
 
@@ -128,6 +134,35 @@ export const SHUTTER_QUALITY_HINT_DICTIONARY = Object.freeze({
   shutter_hold_still: "Не двигайся, снимаю"
 });
 
+/** @type {Readonly<Record<PortraitHintId, string>>} */
+export const PORTRAIT_HINT_DICTIONARY = Object.freeze({
+  face_come_closer: "Подойди чуть ближе к камере",
+  face_turn_left: "Чуть поверни голову влево",
+  face_turn_right: "Чуть поверни голову вправо",
+  face_chin_up: "Слегка подними подбородок",
+  face_chin_down: "Слегка опусти подбородок",
+  face_hold: "Идеально, замри"
+});
+
+/** @type {Readonly<Record<GazeHintId, string>>} */
+export const GAZE_HINT_DICTIONARY = Object.freeze({
+  gaze_look_lens: "Посмотри в объектив"
+});
+
+/** @type {Readonly<Record<PitchHintId, string>>} */
+export const PITCH_HINT_DICTIONARY = Object.freeze({
+  pitch_lower_phone: "Опусти телефон чуть ниже",
+  pitch_raise_phone: "Подними телефон чуть выше"
+});
+
+/** @type {Readonly<Record<PlaylistBurstHintId, string>>} */
+export const PLAYLIST_HINT_DICTIONARY = Object.freeze({
+  playlist_next_pose: "Следующая поза",
+  playlist_complete: "Вся подборка готова",
+  spot_return_anchor: "Вернись на отметку",
+  burst_hold_still: "Не двигайся, снимаю серию"
+});
+
 /** @type {Readonly<Record<AnyVoiceHintId, string>>} */
 export const VOICE_HINTS_CATALOG = Object.freeze({
   enter_frame: POSE_HINT_DICTIONARY.enter_frame.text,
@@ -171,7 +206,11 @@ export const VOICE_HINTS_CATALOG = Object.freeze({
   ...LIGHT_HINT_DICTIONARY,
   ...PHOTOBOMBER_HINT_DICTIONARY,
   ...FACE_HINT_DICTIONARY,
-  ...SHUTTER_QUALITY_HINT_DICTIONARY
+  ...SHUTTER_QUALITY_HINT_DICTIONARY,
+  ...PORTRAIT_HINT_DICTIONARY,
+  ...GAZE_HINT_DICTIONARY,
+  ...PITCH_HINT_DICTIONARY,
+  ...PLAYLIST_HINT_DICTIONARY
 });
 
 /**

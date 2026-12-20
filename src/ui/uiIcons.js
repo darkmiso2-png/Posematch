@@ -173,11 +173,31 @@ const ICON_SPECS = {
   link: [
     { tag: "path", attrs: { d: "M10 13a5 5 0 0 0 7.1 0l2.1-2.1a5 5 0 0 0-7.1-7.1L10.8 5" } },
     { tag: "path", attrs: { d: "M14 11a5 5 0 0 0-7.1 0l-2.1 2.1a5 5 0 0 0 7.1 7.1L13.2 19" } }
+  ],
+  star: [
+    {
+      tag: "path",
+      attrs: {
+        d: "M12 3.2l2.65 5.36 5.92.86-4.28 4.18 1.01 5.9L12 16.72 6.7 19.5l1.01-5.9-4.28-4.18 5.92-.86L12 3.2z"
+      }
+    }
+  ],
+  mapPin: [
+    {
+      tag: "path",
+      attrs: { d: "M12 21s-6-5.2-6-10.2a6 6 0 1 1 12 0C18 15.8 12 21 12 21z" }
+    },
+    { tag: "circle", attrs: { cx: "12", cy: "10.5", r: "2.2" } }
+  ],
+  tiltAngle: [
+    { tag: "path", attrs: { d: "M5 18h14" } },
+    { tag: "path", attrs: { d: "M7 18L16 6" } },
+    { tag: "path", attrs: { d: "M12.5 18a5.5 5.5 0 0 0-2.1-4.3" } }
   ]
 };
 
 /**
- * @typedef {"shield" | "check" | "x" | "next" | "arrowRight" | "camera" | "download" | "upload" | "plus" | "heart" | "layers" | "moreVertical" | "pencil" | "trash" | "skeletonNodes" | "gridCatalog" | "timer" | "flash" | "flashOff" | "settings" | "switchCam" | "gallery" | "manual" | "sparkle" | "burst" | "opacity" | "back" | "undo" | "reset" | "flip" | "qr" | "link"} UiIconName
+ * @typedef {"shield" | "check" | "x" | "next" | "arrowRight" | "camera" | "download" | "upload" | "plus" | "heart" | "layers" | "moreVertical" | "pencil" | "trash" | "skeletonNodes" | "gridCatalog" | "timer" | "flash" | "flashOff" | "settings" | "switchCam" | "gallery" | "manual" | "sparkle" | "burst" | "opacity" | "back" | "undo" | "reset" | "flip" | "qr" | "link" | "star" | "mapPin" | "tiltAngle"} UiIconName
  */
 
 /**

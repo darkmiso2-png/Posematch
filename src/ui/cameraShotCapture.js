@@ -14,11 +14,16 @@ import { addCapturedShot, getState } from "../state/store.js";
  * @property {boolean} [skipFlash]
  * @property {() => boolean} [isStreamReady]
  *
+ * @typedef {Object} ShotCaptureMeta
+ * @property {import("../core/runtimeTypes.js").BurstMetaInput | null} [burstMeta]
+ * @property {(shot: import("../core/types.js").CapturedShot) => void} [onShotRecord]
+ *
  * @typedef {Object} CameraShotCaptureOptions
  * @property {() => import("../core/types.js").FlashMode} [getFlashMode]
  * @property {() => "user" | "environment" | ""} [getFacingMode]
  * @property {() => MediaStreamTrack | null} [getTrack]
  * @property {() => import("../core/engineTypes.js").FrameLightAnalysisResult | null} [getLightAnalysis]
+ * @property {() => import("../core/runtimeTypes.js").ShotBreakdownContext | null} [getBreakdownContext]
  * @property {number} [delayMs]
  * @property {() => boolean} [isStreamReady]
  */
@@ -40,14 +45,30 @@ export function createCameraShotCapture(cameraView, getUserLandmarks, options = 
    * @param {boolean} mirrorCamera
    * @param {boolean} [fromGesture]
    * @param {ShotFlashContext | null} [flashCtx]
+   * @param {ShotCaptureMeta | null} [captureMeta]
    * @returns {Promise<boolean>}
    */
-  async function takeShot(score, mirrorCamera, fromGesture = true, flashCtx = null) {
+  async function takeShot(
+    score,
+    mirrorCamera,
+    fromGesture = true,
+    flashCtx = null,
+    captureMeta = null
+  ) {
     const st = getState();
     const activeRef = st.activeReference;
     const mirrorRefSetting = st.settings.mirrorRef;
     const overlayFlipX = st.overlayTransform?.flipX;
     const snapUserLandmarks = getUserLandmarks();
+    const snapBreakdown = options.getBreakdownContext?.() ?? null;
+    const pitchSnap =
+      /** @type {{ getPitchSnapshot?: () => import("../core/pitchGuidanceLogic.js").PitchGuidanceSnapshot | null }} */ (
+        cameraView
+      ).getPitchSnapshot?.() ?? null;
+    const cameraPitchDiffDeg =
+      pitchSnap?.active && pitchSnap.hasData && typeof pitchSnap.deltaDeg === "number"
+        ? pitchSnap.deltaDeg
+        : (snapBreakdown?.cameraPitchDiffDeg ?? null);
     if (isCapturing) return false;
 
     const flashMode = flashCtx?.flashMode ?? options.getFlashMode?.() ?? "off";
@@ -103,10 +124,17 @@ export function createCameraShotCapture(cameraView, getUserLandmarks, options = 
         userLandmarks: snapUserLandmarks,
         mirrorCamera,
         score,
-        frame
+        frame,
+        burstMeta: captureMeta?.burstMeta ?? null,
+        breakdownContext: snapBreakdown
+          ? { ...snapBreakdown, cameraPitchDiffDeg }
+          : cameraPitchDiffDeg !== null
+            ? { cameraPitchDiffDeg }
+            : null
       });
       addCapturedShot(shot);
       saved = true;
+      captureMeta?.onShotRecord?.(shot);
       cameraView.onShotCaptured?.(shot, getState().shots);
       return true;
     } catch (err) {

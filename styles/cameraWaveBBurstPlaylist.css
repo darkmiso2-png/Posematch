@@ -1,0 +1,292 @@
+/* Камера v1.3 Волна B: [2.2] Best-Shot Burst, [3.1] Guided Pose Playlists и [AI-24] Spot Anchor */
+
+.shutter.is-burst-mode .track,
+.shutter.is-burst-mode.is-locking .track {
+  opacity: 0;
+}
+.shutter .burst-seg {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.22);
+  stroke-width: 3.4;
+  stroke-linecap: round;
+  transition:
+    stroke 0.2s ease,
+    filter 0.2s ease;
+}
+.shutter .burst-seg.is-done {
+  stroke: var(--coat-c1);
+  filter: drop-shadow(0 0 5px var(--coat-glow-soft));
+}
+.shutter .burst-seg.is-done-2 {
+  stroke: var(--coat-c2);
+}
+
+.thumb-count-badge {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  z-index: 4;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--coat-c2);
+  color: #0e1014;
+  font-size: 10px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.46);
+  pointer-events: none;
+}
+
+.cam-series-row {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  pointer-events: none;
+}
+.cam-pozy-pill,
+.cam-burst-pill {
+  pointer-events: auto;
+  height: 36px;
+  max-width: 100%;
+  padding: 0 12px 0 7px;
+  border-radius: var(--r-full);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #f8fafc;
+  white-space: nowrap;
+  user-select: none;
+}
+.cam-pozy-pill.is-warn,
+.cam-burst-pill.is-warn {
+  border-color: rgba(245, 158, 11, 0.5);
+  background: rgba(26, 20, 14, 0.82);
+}
+.cam-pozy-pill-cta {
+  height: 24px;
+  padding: 0 9px;
+  border-radius: var(--r-full);
+  border: 1px solid var(--coat-rim-1);
+  background: color-mix(in srgb, var(--coat-c1) 22%, rgba(255, 255, 255, 0.08));
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    transform 0.16s var(--spring),
+    background 0.18s ease;
+}
+.cam-pozy-pill-cta:active {
+  transform: scale(0.94);
+}
+.cam-burst-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.cam-burst-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.24);
+  transition:
+    background 0.18s ease,
+    box-shadow 0.18s ease;
+}
+.cam-burst-dot.is-filled {
+  background: var(--coat-c1);
+  box-shadow: 0 0 6px var(--coat-glow-soft);
+}
+.cam-burst-label,
+.cam-playlist-banner-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cam-playlist-pill {
+  pointer-events: auto;
+  height: 42px;
+  max-width: 288px;
+  padding: 0 5px;
+  border-radius: var(--r-full);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  user-select: none;
+}
+.cam-playlist-pill .queue-pill-side {
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
+  padding: 0;
+}
+.cam-playlist-pill .queue-pill-side:disabled {
+  opacity: 0.34;
+  cursor: default;
+  pointer-events: none;
+}
+.cam-playlist-mid {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 0 7px;
+}
+.cam-playlist-steps {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.cam-playlist-seg {
+  width: 12px;
+  height: 3px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.2);
+}
+.cam-playlist-seg.is-done {
+  background: rgba(248, 250, 252, 0.72);
+}
+.cam-playlist-seg.is-cur {
+  width: 18px;
+  background: linear-gradient(90deg, var(--coat-c1), var(--coat-c2));
+  box-shadow: 0 0 8px var(--coat-glow-soft);
+}
+.cam-playlist-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #f8fafc;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 196px;
+}
+.cam-playlist-count {
+  color: var(--coat-c1);
+  margin-right: 5px;
+}
+
+.cam-anchor-btn {
+  pointer-events: auto;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  color: rgba(248, 250, 252, 0.84);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease,
+    transform 0.16s var(--spring);
+}
+.cam-anchor-btn:active {
+  transform: scale(0.92);
+}
+.cam-anchor-btn.is-active {
+  background: color-mix(in srgb, var(--coat-c1) 24%, rgba(14, 16, 20, 0.72));
+  border-color: var(--coat-rim-1);
+  color: #ffffff;
+  box-shadow:
+    0 0 14px var(--coat-glow-soft),
+    0 4px 14px rgba(0, 0, 0, 0.4);
+}
+.cam-spot-anchor {
+  position: absolute;
+  z-index: 9;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.cam-spot-anchor[hidden] {
+  display: none;
+}
+.cam-spot-anchor:active,
+.cam-spot-anchor.is-dragging {
+  cursor: grabbing;
+}
+.cam-spot-ring {
+  position: relative;
+  width: 72px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1.6px solid var(--coat-c1);
+  background: radial-gradient(
+    ellipse at center,
+    color-mix(in srgb, var(--coat-c1) 30%, transparent) 0%,
+    color-mix(in srgb, var(--coat-c2) 10%, transparent) 55%,
+    transparent 76%
+  );
+  box-shadow:
+    0 0 16px var(--coat-glow-soft),
+    0 3px 12px rgba(0, 0, 0, 0.45);
+  display: grid;
+  place-items: center;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    transform 0.2s var(--spring);
+}
+.cam-spot-ring::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow:
+    0 0 0 2px rgba(14, 16, 20, 0.75),
+    0 0 8px var(--coat-c1);
+}
+.cam-spot-anchor.is-dragging .cam-spot-ring {
+  border-color: var(--coat-c2);
+  transform: scale(1.06);
+}
+.cam-spot-anchor.is-drifted .cam-spot-ring,
+.cam-spot-anchor.is-warn .cam-spot-ring {
+  border-color: var(--warn-amber);
+  background: radial-gradient(ellipse at center, rgba(245, 158, 11, 0.28) 0%, transparent 74%);
+  box-shadow: 0 0 16px rgba(245, 158, 11, 0.45);
+}
+.cam-spot-tag {
+  height: 22px;
+  padding: 0 9px;
+  border-radius: var(--r-full);
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #f8fafc;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+.cam-spot-anchor.is-drifted .cam-spot-tag,
+.cam-spot-anchor.is-warn .cam-spot-tag {
+  color: #fde68a;
+  border-color: rgba(245, 158, 11, 0.48);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shutter .burst-seg,
+  .cam-pozy-pill-cta,
+  .cam-burst-dot,
+  .cam-anchor-btn,
+  .cam-spot-ring {
+    transition: none;
+  }
+}

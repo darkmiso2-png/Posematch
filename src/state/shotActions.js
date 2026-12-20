@@ -69,11 +69,58 @@ export function createShotActions(state, notify) {
     notify();
   }
 
+  /**
+   * Помечает все сохранённые дубли одной серии (`[2.2]`): проставляет `burstGroupId`,
+   * 1-based `burstIndex`, `burstCount`, `isBurstBest` и `burstQualityScore` без удаления дублей,
+   * и переводит `selectedShotId` на лучший кадр серии.
+   * @param {string} burstGroupId
+   * @param {string} bestShotId
+   * @param {number} burstCount
+   * @param {Readonly<Record<string, number>>} [scoreByShotId]
+   * @returns {boolean}
+   */
+  function annotateBurstGroup(burstGroupId, bestShotId, burstCount, scoreByShotId = {}) {
+    if (!burstGroupId || !bestShotId || !Number.isInteger(burstCount) || burstCount < 2) {
+      return false;
+    }
+    const safeScores =
+      scoreByShotId && typeof scoreByShotId === "object"
+        ? scoreByShotId
+        : /** @type {const} */ ({});
+    let matched = 0;
+    let hasBest = false;
+    const nextShots = state.shots.map((shot) => {
+      if (shot.burstGroupId !== burstGroupId) return shot;
+      matched += 1;
+      const isBest = shot.id === bestShotId;
+      if (isBest) hasBest = true;
+      const rawQuality = Object.prototype.hasOwnProperty.call(safeScores, shot.id)
+        ? safeScores[shot.id]
+        : shot.burstQualityScore;
+      const burstQualityScore =
+        typeof rawQuality === "number" && Number.isFinite(rawQuality)
+          ? Math.max(0, Math.min(100, Math.round(rawQuality)))
+          : undefined;
+      return {
+        ...shot,
+        burstCount,
+        isBurstBest: isBest,
+        ...(burstQualityScore !== undefined ? { burstQualityScore } : {})
+      };
+    });
+    if (matched === 0) return false;
+    state.shots = nextShots;
+    if (hasBest) state.selectedShotId = bestShotId;
+    notify();
+    return true;
+  }
+
   return {
     addCapturedShot,
     selectShot,
     deleteShot,
     clearShots,
-    setShowSkeletonOverlay
+    setShowSkeletonOverlay,
+    annotateBurstGroup
   };
 }

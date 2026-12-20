@@ -268,65 +268,22 @@
  * @property {(input: PhotobomberGateInput) => PhotobomberGateResult} evaluate - Оценивает необходимость паузы автозатвора
  * @property {() => void} reset - Сбрасывает таймеры и гистерезис гейта
  *
- * @typedef {"ok" | "tense_brows" | "tense_jaw" | "closed_eyes" | "missing_smile"} FaceExpressionStatus
- * @typedef {"neutral" | "serious" | "dramatic" | "smile"} FaceReferenceMood
- * @typedef {{ categoryName: string, score: number }} FaceBlendshapeCategory
- * @typedef {readonly FaceBlendshapeCategory[] | Readonly<Record<string, number>>} FaceBlendshapesInput
- *
- * @typedef {Object} FaceExpressionOptions
- * @property {number} [readyScoreThreshold] - Порог готовности позы для запуска Face Landmarker (85)
- * @property {number} [inferenceIntervalMs] - Окно троттлинга инференса в мс (по умолчанию 180)
- * @property {number} [frownThreshold] - Порог напряжения бровей/переносицы [0..1]
- * @property {number} [tensionThreshold] - Порог сжатия челюсти/губ [0..1]
- * @property {number} [blinkThreshold] - Порог закрытых глаз [0..1]
- * @property {number} [refSeriousThreshold] - Порог серьёзной/драматичной мимики референса [0..1]
- * @property {number} [refSmileThreshold] - Порог улыбки в референсе [0..1]
- * @property {number} [userSmileMin] - Минимальная улыбка при улыбающемся референсе [0..1]
- * @property {number} [enterSamples] - Число сэмплов для включения подсказки мимики
- * @property {number} [exitSamples] - Число сэмплов для снятия подсказки мимики
- * @property {number} [maxTemporalGapMs] - Пауза сброса гистерезиса анализатора (мс)
- *
- * @typedef {Object} FaceExpressionMetrics
- * @property {number} frown - Оценка хмурости [0..1]
- * @property {number} tension - Оценка зажатости губ/челюсти [0..1]
- * @property {number} smile - Оценка улыбки [0..1]
- * @property {number} eyesClosed - Минимальная оценка закрытия обоих глаз [0..1]
- * @property {boolean} refIsSerious - Закладывает ли референс серьёзную/драматичную мимику
- * @property {boolean} refExpectsSmile - Закладывает ли референс улыбку
- *
- * @typedef {Object} FaceExpressionResult
- * @property {FaceExpressionStatus} status - Стабильный статус мимики (с гистерезисом)
- * @property {FaceExpressionStatus} rawStatus - Мгновенный статус сэмпла
- * @property {FaceHintId | null} hintId - Ключ подсказки мимики или null
- * @property {string} hint - Текст подсказки или ""
- * @property {boolean} valid - Валидность входных blendshapes
- * @property {FaceExpressionMetrics} metrics - Вычисленные метрики мимики
- *
- * @typedef {{ score: number, now: number, isBlocked?: boolean }} FaceExpressionGateInput
- *
- * @typedef {Object} FaceExpressionAnalyzeInput
- * @property {FaceBlendshapesInput | null | undefined} blendshapes - 52 blendshapes пользователя
- * @property {FaceBlendshapesInput | null} [refBlendshapes] - Эталонные blendshapes (опционально)
- * @property {FaceReferenceMood | null} [refMood] - Настроение референса (опционально)
- * @property {number} [now] - Временная метка кадра в мс
- *
- * @typedef {import("./types.js").PoseReference & {
- *   faceBlendshapes?: FaceBlendshapesInput | null,
- *   expressionMood?: FaceReferenceMood | null
- * }} PoseReferenceWithFace
- *
- * @typedef {"idle" | "loading" | "gpu" | "cpu" | "error" | "disposed"} FaceLandmarkerStatus
- *
- * @typedef {Object} FaceLandmarkerDetectResult
- * @property {FaceBlendshapeCategory[] | null} blendshapes - 52 blendshapes или null
- * @property {boolean} attempted - Был ли реально вызван инференс на кадре
- * @property {FaceLandmarkerStatus} status - Текущее состояние сервиса
- *
- * @typedef {Object} FaceLandmarkerService
- * @property {(video: HTMLVideoElement | HTMLCanvasElement, timestampMs: number) => FaceLandmarkerDetectResult} detectForVideo
- * @property {() => FaceLandmarkerStatus} getStatus
- * @property {() => boolean} isInitialized
- * @property {() => void} dispose
+ * @typedef {import("./faceTypes.js").FaceExpressionStatus} FaceExpressionStatus
+ * @typedef {import("./faceTypes.js").FaceReferenceMood} FaceReferenceMood
+ * @typedef {import("./faceTypes.js").FaceBlendshapeCategory} FaceBlendshapeCategory
+ * @typedef {import("./faceTypes.js").FaceBlendshapesInput} FaceBlendshapesInput
+ * @typedef {import("./faceTypes.js").FaceExpressionOptions} FaceExpressionOptions
+ * @typedef {import("./faceTypes.js").FaceExpressionMetrics} FaceExpressionMetrics
+ * @typedef {import("./faceTypes.js").FaceExpressionResult} FaceExpressionResult
+ * @typedef {import("./faceTypes.js").FaceExpressionGateInput} FaceExpressionGateInput
+ * @typedef {import("./faceTypes.js").FaceExpressionAnalyzeInput} FaceExpressionAnalyzeInput
+ * @typedef {import("./faceTypes.js").PoseReferenceWithFace} PoseReferenceWithFace
+ * @typedef {import("./faceTypes.js").FaceLandmarkerStatus} FaceLandmarkerStatus
+ * @typedef {import("./faceTypes.js").FaceLandmarkerDetectResult} FaceLandmarkerDetectResult
+ * @typedef {import("./faceTypes.js").FaceLandmarkerService} FaceLandmarkerService
+ * @typedef {import("./faceTypes.js").FaceGuideStyle} FaceGuideStyle
+ * @typedef {import("./faceTypes.js").FaceReferencePose} FaceReferencePose
+ * @typedef {import("./faceTypes.js").FacePoseEvaluation} FacePoseEvaluation
  *
  * @typedef {EffectiveFrameHintResult & { isFaceHint: boolean }} EffectiveFrameHintWithFaceResult
  *

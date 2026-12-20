@@ -1,4 +1,5 @@
 import {
+  isFaceTrackingMode,
   isSilhouetteTrackingMode,
   resolveEffectiveCameraOverlayStyle
 } from "../../core/trackingModeLogic.js";
@@ -235,6 +236,7 @@ export function createCameraViewDock(callbacks) {
     }
     const { overlayStyle, overlayOpacity } = state.settings;
     const isSilhouette = isSilhouetteTrackingMode(state.activeReference);
+    const isFace = isFaceTrackingMode(state.activeReference);
     const effectiveStyle = resolveEffectiveCameraOverlayStyle(state.activeReference, overlayStyle);
     const styleIdx = Math.max(
       0,
@@ -242,7 +244,11 @@ export function createCameraViewDock(callbacks) {
     );
     segTrack.style.setProperty("--seg-index", String(styleIdx));
     for (const [key, btn] of styleButtons) {
-      const isDisabled = isSilhouette && (key === "skeleton" || key === "outline");
+      const isDisabled = isSilhouette
+        ? key === "skeleton" || key === "outline"
+        : isFace
+          ? key === "skeleton" || key === "ghost"
+          : false;
       btn.disabled = isDisabled;
       btn.setAttribute("aria-disabled", String(isDisabled));
       const active = !isDisabled && key === effectiveStyle;

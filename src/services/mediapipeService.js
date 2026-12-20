@@ -43,10 +43,10 @@ export function getWorldLandmarksForPose(pose) {
 }
 
 /**
- * Переиспользует единый инициализированный FilesetResolver для всех детекторов.
+ * Переиспользует единый инициализированный FilesetResolver для всех детекторов (Pose и Face).
  * @returns {Promise<Awaited<ReturnType<typeof FilesetResolver.forVisionTasks>>>}
  */
-function getVisionFileset() {
+export function getVisionFileset() {
   if (!visionFilesetPromise) {
     visionFilesetPromise = FilesetResolver.forVisionTasks(WASM_URL).catch((err) => {
       visionFilesetPromise = null;

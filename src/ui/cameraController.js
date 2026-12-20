@@ -11,6 +11,10 @@ import {
 import { createFrameLightSamplerService } from "../services/frameLightSamplerService.js";
 import { setVideoEngineProfile } from "../services/mediapipeService.js";
 import { getState, resetCameraRuntime } from "../state/store.js";
+import {
+  createBurstFrameCapture,
+  createCameraBurstPlaylistFlow
+} from "./cameraBurstPlaylistFlow.js";
 import { createCameraBurstRunner } from "./cameraBurstRunner.js";
 import {
   createCameraFrameProcessor,
@@ -40,11 +44,7 @@ export function createCameraController(cameraView, deps = {}) {
     startStream = startCameraStream,
     stopStream = stopCameraStream
   } = deps;
-
-  let lastFrameTime = performance.now();
-  let isActive = false;
-  let rafId = 0;
-  let sessionToken = 0;
+  let [lastFrameTime, isActive, rafId, sessionToken] = [performance.now(), false, 0, 0];
   /** @type {import("../core/types.js").FlashMode} */
   let flashMode = "off";
   let lastEngineProfile = getState().settings.engineProfile;
@@ -65,9 +65,18 @@ export function createCameraController(cameraView, deps = {}) {
 
   /** @type {ReturnType<typeof createCameraBurstRunner> | null} */
   let burstRunner = null;
+  const burstPlaylistFlow = createCameraBurstPlaylistFlow({
+    isCameraViewActive,
+    setBurstStatus: (s) => cameraView.setBurstStatus?.(s),
+    setBurstRingState: (mode, count) => cameraView.setBurstRingState?.(mode, count),
+    setBurstThumbCount: (count) => cameraView.setBurstThumbCount?.(count),
+    setPlaylistBanner: (b) => cameraView.setPlaylistBanner?.(b),
+    onAutoAdvancePose: () => onSeriesPoseStep()
+  });
 
   function cancelBurst() {
     const hadBurst = Boolean(burstRunner?.cancel());
+    burstPlaylistFlow.clearBurstStatus(true);
     resetFlashHardware();
     if (hadBurst) deps.onCancelToasts?.();
   }
@@ -130,29 +139,26 @@ export function createCameraController(cameraView, deps = {}) {
     };
   }
 
-  /**
-   * Захватывает 1 кадр (`manual`/`auto`) или серию из 3 кадров (`burst`, шаг 125 мс)
-   * с защитой от повторного клика, отменой при потере потока и cooldown после серии.
-   * @param {number} score
-   * @param {boolean} mirrorCamera
-   * @param {boolean} fromGesture
-   * @returns {Promise<boolean>}
-   */
+  /** @param {number} score @param {boolean} mirrorCamera @param {boolean} fromGesture @returns {Promise<boolean>} */
   async function triggerCapture(score, mirrorCamera, fromGesture) {
     if (!isVideoStreamReady() || burstRunner?.isBursting()) return false;
     const st = getState();
     st.runtime.holdMs = 0;
     st.runtime.shutterCooldownMs = SHUTTER_COOLDOWN_MS;
-    /** @param {number} s @param {boolean} m @param {boolean} g @param {boolean} skip */
-    const capture = (s, m, g, skip) => frameProcessor.takeShot(s, m, g, buildFlashContext(skip));
 
     if (st.settings.captureMode !== "burst") {
-      const saved = await capture(score, mirrorCamera, fromGesture, false);
+      const saved = await frameProcessor.takeShot(
+        score,
+        mirrorCamera,
+        fromGesture,
+        buildFlashContext(false)
+      );
       if (saved) {
         if (st.activeReference) cameraView.updateHud(score, "Снимок сохранён!", 0);
         if (!cameraView.isDockOpen?.()) {
           deps.onShotSaved?.({ mode: st.settings.captureMode, score });
         }
+        burstPlaylistFlow.handleSingleShotFinished();
       }
       return saved;
     }
@@ -161,16 +167,28 @@ export function createCameraController(cameraView, deps = {}) {
   }
 
   burstRunner = createCameraBurstRunner({
-    capture: (s, m, g, skip) => frameProcessor.takeShot(s, m, g, buildFlashContext(skip)),
+    capture: createBurstFrameCapture({
+      video: cameraView.video,
+      getUserLandmarks: frameProcessor.getUserLandmarks,
+      getLastFaceBlendshapes: (now) => frameProcessor.getLastFaceBlendshapes(now),
+      takeShot: frameProcessor.takeShot,
+      buildFlashContext
+    }),
     isStreamReady: isVideoStreamReady,
     isCameraViewActive,
     getLastScore: frameProcessor.getLastScore,
     getMirror: streamActions.getEffectiveMirrorCamera,
-    onFinish: (savedCount, lastBurstScore) => {
-      const cur = getState();
-      cur.runtime.holdMs = 0;
-      cur.runtime.shutterCooldownMs = SHUTTER_COOLDOWN_MS;
-      if (cur.activeReference) cameraView.updateHud(lastBurstScore, "Снимок сохранён!", 0);
+    onProgress: (completed, total) => burstPlaylistFlow.onBurstProgress(completed, total),
+    onScoringStart: (savedCount) => burstPlaylistFlow.onBurstScoringStart(savedCount),
+    onCancel: () => burstPlaylistFlow.clearBurstStatus(true),
+    onFinish: (savedCount, lastBurstScore, frames, cancelled = false) => {
+      if (!cancelled) {
+        const cur = getState();
+        cur.runtime.holdMs = 0;
+        cur.runtime.shutterCooldownMs = SHUTTER_COOLDOWN_MS;
+        burstPlaylistFlow.handleBurstFinished(savedCount, frames);
+        if (cur.activeReference) cameraView.updateHud(lastBurstScore, "Снимок сохранён!", 0);
+      }
       if (!cameraView.isDockOpen?.()) {
         deps.onShotSaved?.({ mode: "burst", score: lastBurstScore, burstCount: savedCount });
       }
@@ -246,6 +264,7 @@ export function createCameraController(cameraView, deps = {}) {
     cleanupPanelWatch = null;
     timerRunner?.cancel();
     cancelBurst();
+    burstPlaylistFlow.deactivate();
     resetFlashHardware();
     streamActions.resetSession();
     if (rafId) cancelAnimationFrame(rafId);
@@ -264,6 +283,7 @@ export function createCameraController(cameraView, deps = {}) {
   function onSeriesPoseStep() {
     timerRunner?.cancel();
     cancelBurst();
+    burstPlaylistFlow.onManualPoseStep();
     const st = getState();
     st.runtime.holdMs = 0;
     st.runtime.shutterCooldownMs = 0;

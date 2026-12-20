@@ -26,7 +26,9 @@ const RASTER_EXT_TO_MIME = Object.freeze({
  * @returns {import("./types.js").TrackingMode}
  */
 export function normalizeTrackingMode(raw) {
-  return raw === "silhouette" ? "silhouette" : DEFAULT_TRACKING_MODE;
+  if (raw === "silhouette") return "silhouette";
+  if (raw === "face") return "face";
+  return DEFAULT_TRACKING_MODE;
 }
 
 /**
@@ -48,6 +50,24 @@ export function isSilhouetteTrackingMode(pose) {
 }
 
 /**
+ * Возвращает `true`, если поза работает в портретном режиме Face-Only (`[AI-40]`).
+ * @param {{ trackingMode?: unknown } | null | undefined} pose
+ * @returns {boolean}
+ */
+export function isFaceTrackingMode(pose) {
+  return resolvePoseTrackingMode(pose) === "face";
+}
+
+/**
+ * Возвращает `true`, если поза работает в классическом скелетном режиме.
+ * @param {{ trackingMode?: unknown } | null | undefined} pose
+ * @returns {boolean}
+ */
+export function isSkeletonTrackingMode(pose) {
+  return resolvePoseTrackingMode(pose) === "skeleton";
+}
+
+/**
  * Определяет начальный режим трекинга при открытии черновика на экране Калибровки:
  * уважает явный `trackingMode`, legacy-позы открывает в `"skeleton"`,
  * а загруженные фото без распознанного скелета переводит в `"silhouette"`.
@@ -56,7 +76,11 @@ export function isSilhouetteTrackingMode(pose) {
  */
 export function resolveInitialCalibrationTrackingMode(draft) {
   if (!draft) return DEFAULT_TRACKING_MODE;
-  if (draft.trackingMode === "silhouette" || draft.trackingMode === "skeleton") {
+  if (
+    draft.trackingMode === "silhouette" ||
+    draft.trackingMode === "skeleton" ||
+    draft.trackingMode === "face"
+  ) {
     return draft.trackingMode;
   }
   if (draft.source === "upload" && draft.autoDetected === false) {
@@ -67,14 +91,26 @@ export function resolveInitialCalibrationTrackingMode(draft) {
 
 /**
  * Проверяет достаточность калибровки для выбранного режима трекинга.
- * В `"silhouette"` сохранение разрешено всегда, даже при `< 2` активных сегментах.
+ * В `"silhouette"` сохранение разрешено всегда; в `"face"` требуется распознанное лицо `faceData`.
  * @param {import("./types.js").JointPoint[]} landmarks
  * @param {unknown} trackingMode
+ * @param {import("./faceTypes.js").FaceReferencePose | null} [faceData]
  * @returns {{ ok: true, activeSegments: number } | { ok: false, activeSegments: number, error: string }}
  */
-export function validateCalibrationForMode(landmarks, trackingMode) {
-  if (normalizeTrackingMode(trackingMode) === "silhouette") {
+export function validateCalibrationForMode(landmarks, trackingMode, faceData = null) {
+  const mode = normalizeTrackingMode(trackingMode);
+  if (mode === "silhouette") {
     return { ok: true, activeSegments: countActiveSegments(landmarks) };
+  }
+  if (mode === "face") {
+    if (faceData && faceData.autoDetected !== false) {
+      return { ok: true, activeSegments: 1 };
+    }
+    return {
+      ok: false,
+      activeSegments: 0,
+      error: "Лицо не видно в кадре — выбери другой режим или другое фото."
+    };
   }
   return validateCalibrationSkeleton(landmarks);
 }
@@ -123,14 +159,16 @@ export function validateUploadPhotoMime(file) {
 
 /**
  * Возвращает эффективный стиль оверлея камеры для текущей позы:
- * в `"silhouette"` сохраняет `"photo"`, иначе форсирует `"ghost"` (без скелета и контура).
+ * в `"silhouette"` сохраняет `"photo"`, иначе форсирует `"ghost"`;
+ * в `"face"` сохраняет `"photo"`, иначе форсирует `"outline"` (без скелета и «Призрака»).
  * @param {{ trackingMode?: unknown } | null | undefined} ref
  * @param {import("./types.js").OverlayStyle} requestedStyle
  * @returns {import("./types.js").OverlayStyle}
  */
 export function resolveEffectiveCameraOverlayStyle(ref, requestedStyle) {
-  if (!isSilhouetteTrackingMode(ref)) return requestedStyle;
-  return requestedStyle === "photo" ? "photo" : "ghost";
+  if (isSilhouetteTrackingMode(ref)) return requestedStyle === "photo" ? "photo" : "ghost";
+  if (isFaceTrackingMode(ref)) return requestedStyle === "photo" ? "photo" : "outline";
+  return requestedStyle;
 }
 
 /**

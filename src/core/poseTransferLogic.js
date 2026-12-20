@@ -21,6 +21,11 @@ import {
   getUtf8ByteLength
 } from "./shareTargetLogic.js";
 import { normalizeTrackingMode, resolvePoseTrackingMode } from "./trackingModeLogic.js";
+import {
+  sanitizeFaceGuideStyle,
+  sanitizeFaceReferencePose,
+  sanitizeTargetPitchDeg
+} from "./waveBSanitizerHelpers.js";
 
 const VALID_APPS = new Set(["Pozy", "PoseMatch"]);
 const FRAMING_CAT = /** @type {const} */ ({
@@ -103,6 +108,9 @@ export function serializePosesCollection(poses, options = {}) {
         ...(safePhotoUrl ? { photoUrl: safePhotoUrl } : {}),
         ...(safePhotoPos ? { photoPosition: safePhotoPos } : {}),
         trackingMode: resolvePoseTrackingMode(pose),
+        ...(pose.faceData ? { faceData: pose.faceData } : {}),
+        ...(pose.faceGuideStyle ? { faceGuideStyle: pose.faceGuideStyle } : {}),
+        ...(typeof pose.targetPitchDeg === "number" ? { targetPitchDeg: pose.targetPitchDeg } : {}),
         landmarks: pose.landmarks,
         ...(pose.worldLandmarks ? { worldLandmarks: pose.worldLandmarks } : {})
       };
@@ -239,10 +247,22 @@ export function parseImportedPosesJsonWithReason(raw, catalog) {
       const isCustom = existing ? Boolean(existing.isCustom) : item.isCustom !== false;
       const bg = sanitizeCssBackground(item.bg) || sanitizeCssBackground(existing?.bg);
       const rawTrackingMode =
-        item.trackingMode === "skeleton" || item.trackingMode === "silhouette"
+        item.trackingMode === "skeleton" ||
+        item.trackingMode === "silhouette" ||
+        item.trackingMode === "face"
           ? item.trackingMode
           : existing?.trackingMode;
       const trackingMode = normalizeTrackingMode(rawTrackingMode);
+      const faceData =
+        sanitizeFaceReferencePose(item.faceData) || sanitizeFaceReferencePose(existing?.faceData);
+      const faceGuideStyle =
+        item.faceGuideStyle !== undefined
+          ? sanitizeFaceGuideStyle(item.faceGuideStyle)
+          : existing?.faceGuideStyle;
+      const targetPitchDeg =
+        item.targetPitchDeg !== undefined
+          ? sanitizeTargetPitchDeg(item.targetPitchDeg)
+          : sanitizeTargetPitchDeg(existing?.targetPitchDeg);
 
       hydrated.push({
         id,
@@ -263,6 +283,9 @@ export function parseImportedPosesJsonWithReason(raw, catalog) {
         ...(worldLandmarks ? { worldLandmarks } : {}),
         autoDetected: existing ? existing.autoDetected : Boolean(lm),
         trackingMode,
+        ...(faceData ? { faceData } : {}),
+        ...(faceGuideStyle ? { faceGuideStyle } : {}),
+        ...(targetPitchDeg !== null ? { targetPitchDeg } : {}),
         createdAt: existing?.createdAt || Date.now()
       });
     }

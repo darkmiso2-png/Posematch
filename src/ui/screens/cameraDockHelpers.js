@@ -7,24 +7,35 @@ export const MODE_OPTIONS = [
 
 const THRESH_TICKS = [70, 75, 80, 85, 90, 95];
 
-/**
- * @param {import("../../core/types.js").CaptureMode} mode
- * @param {number} autoThreshold
- * @returns {string}
- */
+/** Классы интерактивных контролов Камеры, исключённые из Focus Mode, свайпа и подгонки оверлея. */
+const CAMERA_CONTROL_CLASSES = Object.freeze(
+  "cam-top cam-bottom morph-dock-wrap cam-queue-pill-wrap cam-denied-overlay cam-nopose-stage cam-nopose-card countdown-overlay cam-spot-anchor cam-anchor-btn cam-series-row cam-burst-pill cam-pozy-pill cam-pitch-perm-wrap".split(
+    " "
+  )
+);
+
+/** Безопасный обход предков без опоры на `Element.closest` (совместимость с DOM-моками). @param {EventTarget | null} target @returns {boolean} */
+export function isCameraControlTarget(target) {
+  let cur = /** @type {any} */ (target);
+  while (cur && typeof cur === "object") {
+    const tag = String(cur.tagName || "").toUpperCase();
+    if (tag === "BUTTON" || tag === "INPUT" || tag === "SELECT" || tag === "A") return true;
+    const role = typeof cur.getAttribute === "function" ? cur.getAttribute("role") : null;
+    if (role === "button" || role === "slider" || role === "radio" || role === "tab") return true;
+    if (CAMERA_CONTROL_CLASSES.some((c) => cur.classList?.contains?.(c))) return true;
+    cur = cur.parentElement || null;
+  }
+  return false;
+}
+
+/** @param {import("../../core/types.js").CaptureMode} mode @param {number} autoThreshold @returns {string} */
 export function getModeDescription(mode, autoThreshold) {
   if (mode === "manual") return "Снимаешь сам по нажатию на затвор";
   if (mode === "burst") return "3 быстрых кадра одной позы — выберешь лучший";
   return `Снимет сам через 0,8 с при ${autoThreshold}%`;
 }
 
-/**
- * @template {keyof HTMLElementTagNameMap} K
- * @param {K} tag
- * @param {string} [cls]
- * @param {string} [text]
- * @returns {HTMLElementTagNameMap[K]}
- */
+/** @template {keyof HTMLElementTagNameMap} K @param {K} tag @param {string} [cls] @param {string} [text] @returns {HTMLElementTagNameMap[K]} */
 export function mkEl(tag, cls = "", text = "") {
   const node = document.createElement(tag);
   if (cls) node.className = cls;
@@ -32,9 +43,7 @@ export function mkEl(tag, cls = "", text = "") {
   return node;
 }
 
-/**
- * Собирает секцию ползунка порога автозатвора для панели дока «Режим съёмки».
- */
+/** Собирает секцию ползунка порога автозатвора для панели дока «Режим съёмки». */
 export function buildDockThresholdSection() {
   const threshShell = mkEl("div", "thresh-shell");
   const threshInner = mkEl("div", "thresh-inner");

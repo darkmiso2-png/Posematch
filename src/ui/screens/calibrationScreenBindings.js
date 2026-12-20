@@ -5,12 +5,14 @@ import {
   createCalibrationSnapshot
 } from "../../core/calibrationLoupeLogic.js";
 import { FRAMING_LABELS } from "../../core/constants.js";
+import { nextTargetPitchPreset } from "../../core/pitchGuidanceLogic.js";
 import { DEFAULT_SILHOUETTE_OPACITY } from "../../core/trackingModeLogic.js";
 import { AudioFX } from "../../services/audioFx.js";
 import { Haptics } from "../../services/hapticsService.js";
 import { CALIBRATION_LAYER_MODES } from "./calibrationDomBuilder.js";
 import { CALIBRATION_TRACKING_MODES } from "./calibrationModeDom.js";
 import { createCalibrationNameSync } from "./calibrationNameSync.js";
+import { CALIBRATION_FACE_STYLES } from "./calibrationPortraitDom.js";
 import { bindCalibrationToolButtons } from "./calibrationToolBindings.js";
 import { bindCalibrationCanvasGestures } from "./calibrationViewHelpers.js";
 
@@ -33,7 +35,16 @@ import { bindCalibrationCanvasGestures } from "./calibrationViewHelpers.js";
  * @property {(next: import("../../core/types.js").TrackingMode) => void} setTrackingMode
  * @property {() => number} getSilOpacity
  * @property {(next: number) => void} setSilOpacity
+ * @property {() => import("../../core/faceTypes.js").FaceGuideStyle} getFaceGuideStyle
+ * @property {(next: import("../../core/faceTypes.js").FaceGuideStyle) => void} setFaceGuideStyle
+ * @property {() => import("../../core/faceTypes.js").FaceGuideStyle} getInitialFaceGuideStyle
+ * @property {() => import("../../core/faceTypes.js").FaceReferencePose | null} getFaceData
+ * @property {() => void} syncDraftFaceForMirror
+ * @property {() => number | null} getTargetPitchDeg
+ * @property {(next: number | null) => void} setTargetPitchDeg
+ * @property {() => number | null} getInitialTargetPitchDeg
  * @property {() => void} ensureCutoutLoaded
+ * @property {() => void} ensureFaceLoaded
  * @property {() => HTMLImageElement | null} getLoadedImg
  * @property {() => boolean} hasHistory
  * @property {(draft: import("../../core/types.js").PoseReference) => void} pushHistory
@@ -52,7 +63,8 @@ import { bindCalibrationCanvasGestures } from "./calibrationViewHelpers.js";
  */
 
 /**
- * Подключает жесты холста, режимы `Скелет | Силуэт`, слои, тулбар, кадрирование, QR и сохранение.
+ * Подключает жесты холста, режимы `Скелет | Силуэт | Портрет`, стиль `Овал | Оси`,
+ * кнопку ракурса `[2.7]`, слои, тулбар, кадрирование, QR и сохранение.
  * @param {CalibrationBindingsContext} ctx
  * @returns {{
  *   reset: (draft?: import("../../core/types.js").PoseReference | null) => void,
@@ -73,7 +85,7 @@ export function bindCalibrationScreenEvents(ctx) {
 
   const gestures = bindCalibrationCanvasGestures(dom.canvas, {
     getLandmarks: () => ctx.getDraft()?.landmarks || null,
-    isDisabled: () => ctx.getTrackingMode() === "silhouette",
+    isDisabled: () => ctx.getTrackingMode() !== "skeleton",
     onDragStart: () => {
       const draft = ctx.getDraft();
       pendingDragSnapshot = draft
@@ -115,12 +127,13 @@ export function bindCalibrationScreenEvents(ctx) {
     ctx.setTrackingMode(nextMode);
     ctx.dismissUnclump();
     ctx.setSwapHintVisible(false);
-    if (nextMode === "silhouette") {
+    if (nextMode !== "skeleton") {
       pendingDragSnapshot = null;
       gestures.reset();
       ctx.hideLoupe();
     }
     ctx.ensureCutoutLoaded();
+    ctx.ensureFaceLoaded();
     ctx.clearNotice();
     AudioFX.tabClick(1.04);
     Haptics.tick();
@@ -134,8 +147,32 @@ export function bindCalibrationScreenEvents(ctx) {
     });
   }
 
+  for (const [styleKey] of CALIBRATION_FACE_STYLES) {
+    dom.modeUi.faceStyleButtons[styleKey]?.addEventListener("click", () => {
+      if (ctx.getFaceGuideStyle() === styleKey) return;
+      ctx.setFaceGuideStyle(styleKey);
+      ctx.clearNotice();
+      AudioFX.tabClick(1.04);
+      Haptics.tick();
+      ctx.draw();
+    });
+  }
+
   dom.modeUi.sparseSwitchBtn.addEventListener("click", () => {
     switchTrackingMode("silhouette");
+  });
+
+  dom.modeUi.faceSwitchSkeletonBtn.addEventListener("click", () => {
+    switchTrackingMode("skeleton");
+  });
+
+  dom.modeUi.pitchBtn.addEventListener("click", () => {
+    const next = nextTargetPitchPreset(ctx.getTargetPitchDeg());
+    ctx.setTargetPitchDeg(next);
+    ctx.clearNotice();
+    AudioFX.playTick(next === null ? 0.94 : 1.06);
+    Haptics.tick();
+    ctx.draw();
   });
 
   dom.modeUi.silOpacityInput.addEventListener("input", () => {
@@ -155,7 +192,7 @@ export function bindCalibrationScreenEvents(ctx) {
 
   for (const opt of CALIBRATION_FRAMING_SELECTOR_OPTIONS) {
     dom.framingButtons[opt.key]?.addEventListener("click", () => {
-      if (ctx.getTrackingMode() === "silhouette" || ctx.getCurrentFraming() === opt.key) return;
+      if (ctx.getTrackingMode() !== "skeleton" || ctx.getCurrentFraming() === opt.key) return;
       ctx.setCurrentFraming(opt.key);
       ctx.setSwapHintVisible(false);
       const effectiveFraming = ctx.getEffectiveFraming();

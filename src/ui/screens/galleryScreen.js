@@ -1,14 +1,16 @@
+import { computeEffectiveBestShotIds, resolveShotBurstMeta } from "../../core/galleryBurstLogic.js";
 import { formatGalleryMetaDetails, resolveSelectedShot } from "../../core/galleryLogic.js";
 import {
-  computeBestTakeShotIds,
   formatGalleryMetaTime,
   nextCompareMode,
   resolveGalleryShotView,
   shouldResetGalleryOverlays
 } from "../../core/galleryV2Logic.js";
+import { shouldShowShotBreakdown } from "../../core/shotBreakdownLogic.js";
 import { AudioFX } from "../../services/audioFx.js";
 import { Haptics } from "../../services/hapticsService.js";
 import { deleteShot, navigateTo, selectShot } from "../../state/store.js";
+import { createSquircleMascot } from "../squircleMascot.js";
 import { mountGalleryShell } from "./galleryDomBuilder.js";
 import {
   applyGalleryStageState,
@@ -20,11 +22,12 @@ import {
   renderGalleryFilmstrip,
   syncGalleryMetaRow
 } from "./galleryViewHelpers.js";
+import { clearGalleryXrayBreakdownInPlace, updateGalleryXrayFocus } from "./galleryXrayView.js";
 
 /**
- * Экран 4 v1.2: полноэкранная Галерея Lens Coating Liquid Glass,
- * Hold/Pin X-Ray, сравнение «Эталон ↔ Твой кадр» (PiP / 50-50),
- * плёнка миниатюр с «Лучшим дублем» и пустое состояние с Pozy.
+ * Экран 4: полноэкранная Галерея Lens Coating Liquid Glass,
+ * Hold/Pin X-Ray с разбором `[2.10]`, сравнение «Эталон ↔ Твой кадр» (PiP / 50-50),
+ * плёнка миниатюр с группами серий `[2.2]` и пустое состояние с Pozy.
  * @param {HTMLElement} root
  * @param {{ onToast?: (text: string, opts?: import("../toastController.js").ToastShowOptions) => void }} [options]
  * @returns {{ render: (state: import("../../core/types.js").AppState) => void, cleanup: () => void }}
@@ -47,22 +50,46 @@ export function createGalleryScreen(root, options = {}) {
   let xrayHold = false;
   let xrayPinned = false;
   let xrayScanSeq = 0;
+  let breakdownDismissed = false;
+  let focusedReasonIdx = 0;
   /** @type {string | null} */
   let deletingId = null;
   /** @type {number | null} */
   let deleteTimerId = null;
   /** @type {{ destroy: () => void } | null} */
   let emptyMascot = null;
+  /** @type {ReturnType<typeof createSquircleMascot> | null} */
+  let xrayCardMascot = null;
 
-  function destroyEmptyMascot() {
-    if (emptyMascot) {
-      emptyMascot.destroy();
-      emptyMascot = null;
-    }
-  }
+  const destroyEmptyMascot = () => {
+    emptyMascot?.destroy();
+    emptyMascot = null;
+  };
+  const destroyXrayCardMascot = () => {
+    xrayCardMascot?.destroy();
+    xrayCardMascot = null;
+  };
+  const resetBreakdownState = () => {
+    breakdownDismissed = false;
+    focusedReasonIdx = 0;
+  };
+  const ensureXrayCardMascot = () =>
+    (xrayCardMascot ||= createSquircleMascot({
+      size: "mini",
+      interactive: false,
+      active: false,
+      fixedExpression: "idle"
+    }));
 
   function syncStageView() {
     if (!currentShot || !currentView) return;
+    const xrayActive = currentView.canXray && (xrayHold || xrayPinned);
+    const showBreakdown = Boolean(
+      xrayActive &&
+      compareMode !== "split" &&
+      !breakdownDismissed &&
+      shouldShowShotBreakdown(currentShot)
+    );
     applyGalleryStageState(dom, {
       shot: currentShot,
       view: currentView,
@@ -71,6 +98,9 @@ export function createGalleryScreen(root, options = {}) {
       xrayPinned,
       xrayScanSeq,
       deletingId,
+      showBreakdown,
+      focusedReasonIdx,
+      xrayCardMascot: showBreakdown ? ensureXrayCardMascot() : null,
       onCycleCompareLayout: () => {
         if (!currentView?.canCompareRef) return;
         AudioFX.tabClick();
@@ -87,19 +117,21 @@ export function createGalleryScreen(root, options = {}) {
     getCurrentView: () => currentView,
     getDeletingId: () => deletingId,
     getCompareMode: () => compareMode,
-    setCompareMode: (next) => {
-      compareMode = next;
-    },
+    setCompareMode: (next) => (compareMode = next),
     getXrayHold: () => xrayHold,
-    setXrayHold: (next) => {
-      xrayHold = next;
-    },
+    setXrayHold: (next) => (xrayHold = next),
     getXrayPinned: () => xrayPinned,
-    setXrayPinned: (next) => {
-      xrayPinned = next;
+    setXrayPinned: (next) => (xrayPinned = next),
+    bumpXrayScanSeq: () => (xrayScanSeq += 1),
+    resetBreakdownState,
+    onFocusBreakdownReason: (idx) => {
+      focusedReasonIdx = idx;
+      updateGalleryXrayFocus(dom.stage, dom, focusedReasonIdx);
     },
-    bumpXrayScanSeq: () => {
-      xrayScanSeq += 1;
+    onDismissBreakdown: () => {
+      breakdownDismissed = true;
+      focusedReasonIdx = 0;
+      clearGalleryXrayBreakdownInPlace(dom.stage, dom, currentView);
     },
     syncStageView
   });
@@ -130,9 +162,7 @@ export function createGalleryScreen(root, options = {}) {
       deleteTimerId = null;
       deletingId = null;
       dom.btnDelete.disabled = false;
-      if (deleteShot(targetId)) {
-        options.onToast?.("Кадр удалён");
-      }
+      if (deleteShot(targetId)) options.onToast?.("Кадр удалён");
     }, 170);
   });
 
@@ -147,6 +177,10 @@ export function createGalleryScreen(root, options = {}) {
       compareMode = "off";
       xrayHold = false;
       xrayPinned = false;
+      resetBreakdownState();
+      destroyXrayCardMascot();
+      dom.xrayCard.hidden = true;
+      dom.xrayReasons.replaceChildren();
       dom.counterEl.textContent = "";
       dom.counterEl.hidden = true;
       dom.subhintEl.textContent = "";
@@ -154,9 +188,7 @@ export function createGalleryScreen(root, options = {}) {
       dom.contentBox.hidden = true;
       dom.emptyBox.hidden = false;
       dom.strip.replaceChildren();
-      if (!emptyMascot) {
-        emptyMascot = mountGalleryEmptyState(dom.emptyBox, () => navigateTo("camera"));
-      }
+      emptyMascot ||= mountGalleryEmptyState(dom.emptyBox, () => navigateTo("camera"));
       return;
     }
 
@@ -176,6 +208,7 @@ export function createGalleryScreen(root, options = {}) {
     currentView = nextView;
 
     if (shotChanged) {
+      resetBreakdownState();
       const reset = shouldResetGalleryOverlays(nextView);
       if (reset.resetCompare) compareMode = "off";
       if (reset.resetXray) {
@@ -198,6 +231,7 @@ export function createGalleryScreen(root, options = {}) {
     dom.counterEl.textContent = `${activeIdx + 1} / ${state.shots.length}`;
     dom.counterEl.hidden = false;
 
+    const burstMeta = resolveShotBurstMeta(currentShot, state.shots);
     syncGalleryMetaRow(
       dom,
       nextView,
@@ -205,7 +239,8 @@ export function createGalleryScreen(root, options = {}) {
         formatGalleryMetaTime(currentShot.createdAt),
         currentShot,
         state.settings
-      )
+      ),
+      burstMeta
     );
     syncStageView();
 
@@ -214,9 +249,10 @@ export function createGalleryScreen(root, options = {}) {
       activeId: currentShot.id,
       presets: state.presets,
       savedCalibrations: state.savedCalibrations,
-      bestShotIds: computeBestTakeShotIds(state.shots),
-      onSelect: (shotId) => {
-        if (shotId !== currentShot?.id) {
+      myPacks: state.myPacks,
+      bestShotIds: computeEffectiveBestShotIds(state.shots),
+      onSelect: (shotId, selectMeta) => {
+        if (shotId !== currentShot?.id && !selectMeta?.isBurstSiblingSwitch) {
           AudioFX.tabClick();
           Haptics.tick();
         }
@@ -232,16 +268,17 @@ export function createGalleryScreen(root, options = {}) {
     xrayHold = false;
     xrayPinned = false;
     compareMode = "off";
+    resetBreakdownState();
     deletingId = null;
+    dom.btnDelete.disabled = false;
     if (deleteTimerId !== null) {
       window.clearTimeout(deleteTimerId);
       deleteTimerId = null;
     }
     stageGestures.reset();
+    destroyXrayCardMascot();
     destroyEmptyMascot();
-    if (currentShot && currentView) {
-      syncStageView();
-    }
+    if (currentShot && currentView) syncStageView();
   }
 
   return { render, cleanup };
