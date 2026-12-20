@@ -119,8 +119,10 @@
 .btn-pearl--pill {
   border-radius: var(--r-full);
 }
-.btn-pearl:hover {
-  transform: translateY(-1px);
+@media (hover: hover) {
+  .btn-pearl:hover {
+    transform: translateY(-1px);
+  }
 }
 
 .pozy-squircle-wave {

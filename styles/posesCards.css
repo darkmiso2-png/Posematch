@@ -22,8 +22,10 @@
   opacity: 0.44;
   transition: opacity 0.24s ease;
 }
-.pose-card:hover {
-  transform: translateY(-2px);
+@media (hover: hover) {
+  .pose-card:hover {
+    transform: translateY(-2px);
+  }
 }
 .pose-card:active {
   transform: scale(0.98);
@@ -216,9 +218,11 @@
 .fav-heart-icon svg {
   transform: translateY(0.5px);
 }
-.fav-dot:hover {
-  background: rgba(10, 12, 17, 0.86);
-  color: rgba(240, 138, 154, 0.9);
+@media (hover: hover) {
+  .fav-dot:hover {
+    background: rgba(10, 12, 17, 0.86);
+    color: rgba(240, 138, 154, 0.9);
+  }
 }
 .fav-dot:active {
   transform: scale(0.9);

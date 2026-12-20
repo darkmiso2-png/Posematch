@@ -61,8 +61,10 @@
 .ideas-hero-photo.is-loaded {
   opacity: 1;
 }
-.ideas-hero.has-photo:hover .ideas-hero-photo {
-  transform: scale(1.03);
+@media (hover: hover) {
+  .ideas-hero.has-photo:hover .ideas-hero-photo {
+    transform: scale(1.03);
+  }
 }
 .ideas-hero-scrim {
   position: absolute;

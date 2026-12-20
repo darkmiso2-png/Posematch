@@ -16,11 +16,13 @@
     transform 0.22s var(--spring),
     box-shadow 0.22s ease;
 }
-.ideas-shelf-card:hover {
-  transform: translateY(-1px);
-  box-shadow:
-    0 10px 24px rgba(0, 0, 0, 0.34),
-    0 0 16px -6px var(--coat-glow-soft);
+@media (hover: hover) {
+  .ideas-shelf-card:hover {
+    transform: translateY(-1px);
+    box-shadow:
+      0 10px 24px rgba(0, 0, 0, 0.34),
+      0 0 16px -6px var(--coat-glow-soft);
+  }
 }
 .ideas-shelf-card:active {
   transform: scale(0.975);
@@ -198,8 +200,10 @@
     transform 0.22s var(--spring),
     background 0.22s ease;
 }
-.idea-pack-card:hover {
-  transform: translateY(-1px);
+@media (hover: hover) {
+  .idea-pack-card:hover {
+    transform: translateY(-1px);
+  }
 }
 .idea-pack-card:active {
   transform: scale(0.98);
@@ -279,7 +283,9 @@
   font-weight: 500;
   color: var(--coat-c1);
 }
-.idea-pack-card:hover .pose-ref-photo,
-.ideas-shelf-card:hover .pose-ref-photo {
-  transform: scale(1.07);
+@media (hover: hover) {
+  .idea-pack-card:hover .pose-ref-photo,
+  .ideas-shelf-card:hover .pose-ref-photo {
+    transform: scale(1.07);
+  }
 }

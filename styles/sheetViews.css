@@ -53,8 +53,10 @@
     border-color 0.2s ease,
     transform 0.16s var(--spring);
 }
-.lang-opt-row:hover {
-  background: rgba(255, 255, 255, 0.1);
+@media (hover: hover) {
+  .lang-opt-row:hover {
+    background: rgba(255, 255, 255, 0.1);
+  }
 }
 .lang-opt-row.is-active {
   background: linear-gradient(135deg, var(--coat-ambient-1), rgba(255, 255, 255, 0.08));
@@ -113,8 +115,10 @@
   opacity: 0.56;
   cursor: not-allowed;
 }
-.lang-opt-row.is-disabled:hover {
-  background: rgba(255, 255, 255, 0.055);
+@media (hover: hover) {
+  .lang-opt-row.is-disabled:hover {
+    background: rgba(255, 255, 255, 0.055);
+  }
 }
 .lang-opt-badge {
   padding: 3px 8px;

@@ -75,6 +75,7 @@
 }
 
 :root {
+  color-scheme: dark;
   --bg-outer: #07090c;
   --bg-app: #0e1014;
   --bg-panel: #131720;
@@ -86,7 +87,6 @@
   --text-main: #f3f6fc;
   --text-muted: #9aa5b8;
   --text-dim: #667287;
-  --accent-green: #00e676;
   --accent-cyan: #00e5ff;
   --accent-red: #ff5252;
   --accent-amber: #ffab40;

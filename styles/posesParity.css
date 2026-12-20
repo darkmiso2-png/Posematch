@@ -1,8 +1,10 @@
 /* Poses Screen Parity (FT-01, FT-03, FT-04, FT-06, FT-10) — Coating tokens only, no blur on cards */
 
 /* FT-01: Opal hover, 1px optical rim sweep & pearl-opal active/series selection */
-.pose-card:hover.opal::before {
-  opacity: 0.72;
+@media (hover: hover) {
+  .pose-card:hover.opal::before {
+    opacity: 0.72;
+  }
 }
 
 .card-rim-sweep {
@@ -128,6 +130,30 @@
 #screen-hub .filter-row {
   -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 34px), transparent 100%);
   mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 34px), transparent 100%);
+}
+#screen-hub .filter-row.is-fade-none {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+#screen-hub .filter-row.is-fade-left {
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 22px, #000 100%);
+  mask-image: linear-gradient(to right, transparent 0%, #000 22px, #000 100%);
+}
+#screen-hub .filter-row.is-fade-both {
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    #000 22px,
+    #000 calc(100% - 34px),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    #000 22px,
+    #000 calc(100% - 34px),
+    transparent 100%
+  );
 }
 
 /* FT-10: Layering for My Packs shelf silhouette fallback */

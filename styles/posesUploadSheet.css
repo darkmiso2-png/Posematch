@@ -21,7 +21,12 @@
     background 0.2s ease,
     transform 0.18s var(--spring);
 }
-.upload-dropzone:hover:not(:disabled),
+@media (hover: hover) {
+  .upload-dropzone:hover:not(:disabled) {
+    border-color: var(--coat-rim-1);
+    background: var(--coat-ambient-1);
+  }
+}
 .upload-dropzone.is-dragover {
   border-color: var(--coat-rim-1);
   background: var(--coat-ambient-1);

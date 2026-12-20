@@ -234,10 +234,12 @@
     border-color 0.2s ease,
     transform 0.18s var(--spring);
 }
-.data-io-btn:hover {
-  background: rgba(255, 255, 255, 0.14);
-  border-color: var(--coat-rim-1);
-  box-shadow: 0 4px 14px var(--coat-glow-sec);
+@media (hover: hover) {
+  .data-io-btn:hover {
+    background: rgba(255, 255, 255, 0.14);
+    border-color: var(--coat-rim-1);
+    box-shadow: 0 4px 14px var(--coat-glow-sec);
+  }
 }
 .data-io-btn:active {
   transform: scale(0.97);

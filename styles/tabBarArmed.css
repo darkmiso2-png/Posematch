@@ -2,8 +2,10 @@
 .tab-cam-btn.is-armed {
   transform: translateY(-7px);
 }
-.tab-cam-btn.is-armed:hover {
-  transform: translateY(-8px) scale(1.03);
+@media (hover: hover) {
+  .tab-cam-btn.is-armed:hover {
+    transform: translateY(-8px) scale(1.03);
+  }
 }
 .tab-cam-btn.is-armed:active {
   transform: translateY(-5px) scale(0.92);
@@ -93,8 +95,10 @@
   .tab-cam-btn.is-armed {
     transform: translateY(-5px);
   }
-  .tab-cam-btn.is-armed:hover {
-    transform: translateY(-6px) scale(1.03);
+  @media (hover: hover) {
+    .tab-cam-btn.is-armed:hover {
+      transform: translateY(-6px) scale(1.03);
+    }
   }
   .tab-cam-btn.is-armed:active {
     transform: translateY(-3px) scale(0.92);

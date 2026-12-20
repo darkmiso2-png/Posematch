@@ -25,9 +25,7 @@
   height: 32px;
   padding: 0 11px 0 9px;
   border-radius: var(--r-full);
-  background: var(--clear-bg);
-  -webkit-backdrop-filter: var(--clear-blur);
-  backdrop-filter: var(--clear-blur);
+  background: rgba(20, 24, 34, 0.84);
   border: var(--clear-border);
   box-shadow: var(--clear-shadow);
   color: rgba(255, 255, 255, 0.92);
@@ -44,9 +42,11 @@
     border-color 0.2s ease,
     transform 0.18s var(--spring);
 }
-.privacy-badge:hover {
-  background: var(--clear-bg-hover);
-  border-color: rgba(255, 255, 255, 0.22);
+@media (hover: hover) {
+  .privacy-badge:hover {
+    background: var(--clear-bg-hover);
+    border-color: rgba(255, 255, 255, 0.22);
+  }
 }
 .privacy-badge:active {
   transform: scale(0.96);
@@ -101,16 +101,20 @@
 .set-row:last-child {
   border-bottom: none;
 }
-.set-row:hover {
-  background: rgba(255, 255, 255, 0.04);
+@media (hover: hover) {
+  .set-row:hover {
+    background: rgba(255, 255, 255, 0.04);
+  }
 }
 .set-row--static,
 .set-row--stack {
   cursor: default;
 }
-.set-row--static:hover,
-.set-row--stack:not(.set-voice-subrow):hover {
-  background: transparent;
+@media (hover: hover) {
+  .set-row--static:hover,
+  .set-row--stack:not(.set-voice-subrow):hover {
+    background: transparent;
+  }
 }
 .set-row--stack {
   flex-direction: column;
@@ -267,8 +271,10 @@
     transform 0.18s var(--spring),
     background 0.18s ease;
 }
-.set-combo-btn:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.14);
+@media (hover: hover) {
+  .set-combo-btn:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.14);
+  }
 }
 .set-combo-btn:active:not(:disabled) {
   transform: scale(0.94);

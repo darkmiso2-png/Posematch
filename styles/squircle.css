@@ -136,172 +136,178 @@
 }
 .pozy-eyes-group {
   transition: transform 260ms var(--spring);
+}
 
-  .pozy-sparkles {
-    pointer-events: none;
+.pozy-sparkles {
+  pointer-events: none;
+}
+.pozy-sparkle-stage {
+  opacity: 0;
+  transform: scale(0.3);
+  transform-box: view-box;
+  transform-origin: 0 0;
+  will-change: transform, opacity;
+  transition:
+    opacity 180ms var(--spring),
+    transform 180ms var(--spring);
+}
+.pozy-sparkle-stage.is-visible {
+  opacity: 1;
+  transform: scale(1);
+}
+.pozy-sparkle-stage.is-visible.is-wink {
+  animation: pozySparkleWinkBurst 320ms var(--spring) both;
+}
+.pozy-sparkle-stage.is-visible.is-mini-ready {
+  animation: pozySparkleMiniFlash 320ms var(--spring) both;
+}
+
+.pozy-sparkle-twinkle {
+  transform-box: view-box;
+  transform-origin: 0 0;
+  will-change: transform, opacity;
+}
+.pozy-sparkle-twinkle--primary.is-active {
+  animation: pozySparkleBreathe 2s ease-in-out infinite;
+}
+.pozy-sparkle-twinkle--primary.is-active.is-wink-delay {
+  animation: pozySparkleBreathe 1.95s ease-in-out 0.32s infinite;
+}
+.pozy-sparkle-twinkle--secondary.is-active {
+  animation: pozySparkleBreathe 2.15s ease-in-out 0.45s infinite;
+}
+
+.pozy-sparkle-glyph {
+  filter: drop-shadow(0 0 1.8px rgba(255, 255, 255, 0.55))
+    drop-shadow(0 0 3.2px rgba(253, 230, 138, 0.42));
+}
+.pozy-sparkle-glyph--mini {
+  filter: drop-shadow(0 0 1.1px rgba(253, 230, 138, 0.65));
+}
+
+@keyframes pozySparkleBreathe {
+  0%,
+  100% {
+    opacity: 0.96;
+    transform: scale(1) rotate(0deg);
   }
-  .pozy-sparkle-stage {
-    opacity: 0;
-    transform: scale(0.3);
-    transform-box: view-box;
-    transform-origin: 0 0;
-    will-change: transform, opacity;
-    transition:
-      opacity 180ms var(--spring),
-      transform 180ms var(--spring);
+  38% {
+    opacity: 0.45;
+    transform: scale(0.82) rotate(-8deg);
   }
-  .pozy-sparkle-stage.is-visible {
+  74% {
     opacity: 1;
-    transform: scale(1);
+    transform: scale(1.08) rotate(8deg);
   }
-  .pozy-sparkle-stage.is-visible.is-wink {
-    animation: pozySparkleWinkBurst 320ms var(--spring) both;
+}
+@keyframes pozySparkleWinkBurst {
+  0% {
+    opacity: 0;
+    transform: scale(0.2) rotate(-25deg);
   }
-  .pozy-sparkle-stage.is-visible.is-mini-ready {
-    animation: pozySparkleMiniFlash 320ms var(--spring) both;
+  62% {
+    opacity: 1;
+    transform: scale(1.18) rotate(3deg);
   }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+@keyframes pozySparkleMiniFlash {
+  0% {
+    opacity: 0;
+    transform: scale(0.2) rotate(-20deg);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.16) rotate(4deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
 
-  .pozy-sparkle-twinkle {
-    transform-box: view-box;
-    transform-origin: 0 0;
-    will-change: transform, opacity;
+.pozy-squircle.is-sleeping .pozy-squircle-body::before {
+  animation: pozySleepRimBreathe 4s ease-in-out infinite;
+}
+.pozy-squircle.is-sleeping .pozy-inner-frame {
+  animation: pozySleepInnerBreathe 4s ease-in-out infinite;
+}
+@keyframes pozySleepRimBreathe {
+  0%,
+  100% {
+    opacity: 0.34;
+    filter: brightness(0.84) saturate(0.85);
   }
-  .pozy-sparkle-twinkle--primary.is-active {
-    animation: pozySparkleBreathe 2s ease-in-out infinite;
+  50% {
+    opacity: 0.88;
+    filter: brightness(1.06) saturate(1.06);
   }
-  .pozy-sparkle-twinkle--primary.is-active.is-wink-delay {
-    animation: pozySparkleBreathe 1.95s ease-in-out 0.32s infinite;
+}
+@keyframes pozySleepInnerBreathe {
+  0%,
+  100% {
+    opacity: 0.56;
   }
-  .pozy-sparkle-twinkle--secondary.is-active {
-    animation: pozySparkleBreathe 2.15s ease-in-out 0.45s infinite;
+  50% {
+    opacity: 0.96;
   }
+}
 
-  .pozy-sparkle-glyph {
-    filter: drop-shadow(0 0 1.8px rgba(255, 255, 255, 0.55))
-      drop-shadow(0 0 3.2px rgba(253, 230, 138, 0.42));
-  }
-  .pozy-sparkle-glyph--mini {
-    filter: drop-shadow(0 0 1.1px rgba(253, 230, 138, 0.65));
-  }
-
-  @keyframes pozySparkleBreathe {
-    0%,
-    100% {
-      opacity: 0.96;
-      transform: scale(1) rotate(0deg);
-    }
-    38% {
-      opacity: 0.45;
-      transform: scale(0.82) rotate(-8deg);
-    }
-    74% {
-      opacity: 1;
-      transform: scale(1.08) rotate(8deg);
-    }
-  }
-  @keyframes pozySparkleWinkBurst {
-    0% {
-      opacity: 0;
-      transform: scale(0.2) rotate(-25deg);
-    }
-    62% {
-      opacity: 1;
-      transform: scale(1.18) rotate(3deg);
-    }
-    100% {
-      opacity: 1;
-      transform: scale(1) rotate(0deg);
-    }
-  }
-  @keyframes pozySparkleMiniFlash {
-    0% {
-      opacity: 0;
-      transform: scale(0.2) rotate(-20deg);
-    }
-    60% {
-      opacity: 1;
-      transform: scale(1.16) rotate(4deg);
-    }
-    100% {
-      opacity: 1;
-      transform: scale(1) rotate(0deg);
-    }
-  }
-
-  .pozy-squircle.is-sleeping .pozy-squircle-body::before {
-    animation: pozySleepRimBreathe 4s ease-in-out infinite;
-  }
-  .pozy-squircle.is-sleeping .pozy-inner-frame {
-    animation: pozySleepInnerBreathe 4s ease-in-out infinite;
-  }
-  @keyframes pozySleepRimBreathe {
-    0%,
-    100% {
-      opacity: 0.34;
-      filter: brightness(0.84) saturate(0.85);
-    }
-    50% {
-      opacity: 0.88;
-      filter: brightness(1.06) saturate(1.06);
-    }
-  }
-  @keyframes pozySleepInnerBreathe {
-    0%,
-    100% {
-      opacity: 0.56;
-    }
-    50% {
-      opacity: 0.96;
-    }
-  }
-
-  .pozy-squircle:hover .pozy-squircle-body::before,
-  .pozy-squircle:active .pozy-squircle-body::before,
-  .pozy-squircle-body.is-glowing::before {
+@media (hover: hover) {
+  .pozy-squircle:hover .pozy-squircle-body::before {
     animation: none;
     opacity: 1;
     filter: brightness(1.16) saturate(1.18);
   }
-  .pozy-squircle:active .pozy-squircle-body {
+}
+.pozy-squircle:active .pozy-squircle-body::before,
+.pozy-squircle-body.is-glowing::before {
+  animation: none;
+  opacity: 1;
+  filter: brightness(1.16) saturate(1.18);
+}
+.pozy-squircle:active .pozy-squircle-body {
+  transform: scale(0.92);
+}
+.pozy-squircle-body.is-bouncing {
+  animation: pozySpringBounce 340ms var(--spring);
+}
+@keyframes pozySpringBounce {
+  0% {
+    transform: scale(1);
+  }
+  24% {
     transform: scale(0.92);
   }
-  .pozy-squircle-body.is-bouncing {
-    animation: pozySpringBounce 340ms var(--spring);
+  68% {
+    transform: scale(1.03);
   }
-  @keyframes pozySpringBounce {
-    0% {
-      transform: scale(1);
-    }
-    24% {
-      transform: scale(0.92);
-    }
-    68% {
-      transform: scale(1.03);
-    }
-    100% {
-      transform: scale(1);
-    }
+  100% {
+    transform: scale(1);
   }
+}
 
-  @media (prefers-reduced-motion: reduce) {
-    .pozy-sparkle-stage.is-visible.is-wink,
-    .pozy-sparkle-stage.is-visible.is-mini-ready,
-    .pozy-sparkle-twinkle--primary.is-active,
-    .pozy-sparkle-twinkle--primary.is-active.is-wink-delay,
-    .pozy-sparkle-twinkle--secondary.is-active,
-    .pozy-squircle.is-sleeping .pozy-squircle-body::before,
-    .pozy-squircle.is-sleeping .pozy-inner-frame,
-    .pozy-squircle-body.is-bouncing,
-    .pozy-squircle-wave {
-      animation: none;
-    }
-    .pozy-sparkle-stage {
-      transition: opacity 120ms ease;
-      transform: scale(1);
-    }
-    .pozy-sparkle-stage.is-visible {
-      opacity: 0.95;
-    }
+@media (prefers-reduced-motion: reduce) {
+  .pozy-sparkle-stage.is-visible.is-wink,
+  .pozy-sparkle-stage.is-visible.is-mini-ready,
+  .pozy-sparkle-twinkle--primary.is-active,
+  .pozy-sparkle-twinkle--primary.is-active.is-wink-delay,
+  .pozy-sparkle-twinkle--secondary.is-active,
+  .pozy-squircle.is-sleeping .pozy-squircle-body::before,
+  .pozy-squircle.is-sleeping .pozy-inner-frame,
+  .pozy-squircle-body.is-bouncing,
+  .pozy-squircle-wave {
+    animation: none;
+  }
+  .pozy-sparkle-stage {
+    transition: opacity 120ms ease;
+    transform: scale(1);
+  }
+  .pozy-sparkle-stage.is-visible {
+    opacity: 0.95;
   }
 }
 .pozy-squircle--tab .pozy-eyes-group {

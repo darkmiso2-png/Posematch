@@ -90,9 +90,11 @@
   background: linear-gradient(135deg, var(--coat-ambient-1), rgba(18, 22, 30, 0.66));
   border-color: var(--coat-rim-1);
 }
-.pose-opt-row.is-coating:hover {
-  background: linear-gradient(135deg, var(--coat-glow-soft), rgba(22, 26, 36, 0.74));
-  border-color: var(--coat-c1);
+@media (hover: hover) {
+  .pose-opt-row.is-coating:hover {
+    background: linear-gradient(135deg, var(--coat-glow-soft), rgba(22, 26, 36, 0.74));
+    border-color: var(--coat-c1);
+  }
 }
 .pose-opt-row.is-danger {
   background: rgba(248, 113, 113, 0.09);

@@ -36,6 +36,9 @@
   max-width: var(--app-max-width);
   max-height: 88dvh;
   overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
   padding: 14px 16px calc(26px + var(--safe-bottom));
   border-radius: 28px 28px 0 0;
   background: #141822;
@@ -48,6 +51,13 @@
   align-items: center;
   text-align: center;
   gap: 12px;
+}
+.sheet::-webkit-scrollbar {
+  display: none;
+}
+.sheet.opal::before {
+  inset: 0;
+  padding: 1px;
 }
 .sheet-bg.is-open .sheet {
   transform: translateY(0);
@@ -101,9 +111,11 @@
     color 0.18s ease,
     transform 0.16s var(--spring);
 }
-.sheet-close-btn:hover {
-  background: rgba(255, 255, 255, 0.16);
-  color: var(--ink);
+@media (hover: hover) {
+  .sheet-close-btn:hover {
+    background: rgba(255, 255, 255, 0.16);
+    color: var(--ink);
+  }
 }
 .sheet-close-btn:active {
   transform: scale(0.92);
@@ -139,8 +151,10 @@
     color 0.2s ease,
     opacity 0.2s ease;
 }
-.act-btn:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.13);
+@media (hover: hover) {
+  .act-btn:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.13);
+  }
 }
 .act-btn:disabled {
   opacity: 0.42;
@@ -151,8 +165,10 @@
   color: var(--pearl-ink);
   border-color: transparent;
 }
-.act-btn--pearl:hover:not(:disabled) {
-  background: #ffffff;
+@media (hover: hover) {
+  .act-btn--pearl:hover:not(:disabled) {
+    background: #ffffff;
+  }
 }
 .act-btn--pearl:disabled {
   opacity: 1;
@@ -167,8 +183,6 @@
   height: 38px;
   border-radius: 12px;
   background: var(--clear-bg);
-  -webkit-backdrop-filter: var(--clear-blur);
-  backdrop-filter: var(--clear-blur);
   border: 1px solid rgba(255, 255, 255, 0.14);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
   color: #ffffff;
