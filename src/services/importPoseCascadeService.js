@@ -3,7 +3,10 @@
  * `Pose (anatomyValid === true) -> Face (detectFaceOnImage) -> no_human_detected`.
  */
 import { FRAMING_LABELS } from "../core/constants.js";
-import { isPoseValidForStaticImage } from "../core/orientationSweepLogic.js";
+import {
+  isForeshortenedStaticPose,
+  isPoseValidForStaticImage
+} from "../core/orientationSweepLogic.js";
 import { createDefaultSkeleton } from "../core/poseMath.js";
 import { resolveUploadedPoseName } from "../core/poseNamingLogic.js";
 import { detectFaceOnImage } from "./faceImageService.js";
@@ -53,7 +56,11 @@ export async function runImportPoseCascade(img, options = {}) {
   const detectedPose = await detectPoseOnImage(img);
   if (checkStale()) return { kind: "stale" };
 
-  if (detectedPose && isPoseValidForStaticImage(detectedPose, aspect)) {
+  const poseOk =
+    detectedPose &&
+    (isPoseValidForStaticImage(detectedPose, aspect) ||
+      isForeshortenedStaticPose(detectedPose, aspect));
+  if (detectedPose && poseOk) {
     return {
       kind: "pose",
       detected: true,

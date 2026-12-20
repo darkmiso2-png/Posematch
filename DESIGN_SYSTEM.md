@@ -107,7 +107,7 @@
 | `4` | `.cam-vignette-top`, `.cam-vignette-bottom` | `styles/camera.css` |
 | `5` | `.cam-grid` (сетка `3×3`) | `styles/cameraGuides.css` |
 | `6` | `.cam-aspect-mask` (маска формата кадра) | `styles/cameraGuides.css` |
-| `7` | `.cam-horizon` (уровень горизонта `0°`), `.gal-xray-card` (карточка разбора X-Ray `[2.10]`) | `styles/cameraGuides.css`, `styles/galleryWaveB.css` |
+| `7` | `.cam-horizon` (уровень горизонта `0°`), `.gal-xray-whisper` (Clear Glass полоса-шёпот X-Ray, Корзина 2) | `styles/cameraGuides.css`, `styles/galleryWaveB.css` |
 | `8` | `.shutter-flash` (вспышка спуска) | `styles/layout.css` |
 | `9` | `.cam-spot-anchor` (перетаскиваемый «Якорь точки» `[AI-24]`) | `styles/cameraWaveBBurstPlaylist.css` |
 | `12` | `.viewport-box::after` (кроссфейд камеры), `.cam-pitch-wrap` (`[2.7]`), `.calib-pitch-btn` | `styles/camera.css`, `styles/cameraPitchGauge.css`, `styles/calibrationMode.css` |
@@ -122,7 +122,7 @@
 | `40` | `.tab-wrap` (плавающий концентрический таб-бар) | `styles/tabBar.css` |
 | `45` | `.cam-screen-flash` (экранная вспышка передней камеры) | `styles/cameraGuides.css` |
 | `48` | `.app-toast` (системный тост, не рисуется поверх шторок) | `styles/controls.css` |
-| `54` | `.precrop-screen` (полноэкранный darkroom Pre-Crop / сплиттер коллажей `AI-35`) | `styles/preCrop.css` |
+| `54` | `.precrop-screen` (полноэкранный darkroom Pre-Crop одной позы) | `styles/preCrop.css` |
 | `60` | `.sheet-bg` (нижние шторки `BottomSheet`, верхний модальный слой) | `styles/sheet.css` |
 | `62` | `.deep-mist-overlay` (Deep Evening Ambient Mist Loader) | `styles/mistLoader.css` |
 
@@ -220,7 +220,8 @@
 - **Живые пилюли Pozy (`.calib-status-chip`, `.calib-sparse-card`, `.calib-face-error-card`, `bottom: 36px`, `z-index: 11`):** без верхнего бейджа над фото; `.calib-canvas-slot.is-no-framing-bar` сокращает `padding-top` до `12px`, обёртка `.pozy-squircle--chip` (`22×22px`) оборачивает `createSquircleMascot({ size: "mini", interactive: false, active: false })`, а загрузка вырезки/лица использует штатный Deep Mist Loader (`styles/mistLoader.css`) без CSS-шиммеров.
 
 ### Компонент 6: Волна A — Pre-Crop (`[0.12]`), Import/Share (`[0.15]`) и Калибровка `[AI-45]`
-- **Pre-Crop / AI-35 Collage Splitter (`styles/preCrop.css`, `z-index: 54`):** полноэкранный darkroom-этап с рамкой `0..100%`, 4 опаловыми L-уголками (`44×44px`), сеткой третей, панелью `Свободно | 3:4 | 4:3 | 1:1`, сетками коллажа `2×2 | 1×2 | 2×1 | 3` (снятие кадра до `opacity: 0.35` без сдвига и пересоздания `<img>`) и 1 Pearl CTA.
+- **Pre-Crop одной позы (`styles/preCrop.css`, `z-index: 54`, Корзина 2 — Коллаж `AI-35` удалён):** полноэкранный darkroom-этап `‹ Назад | Выдели позу | Сброс` с рамкой `0..100%` (pan перетаскиванием внутри), 4 опаловыми L-уголками (`44×44px`), сеткой третей, кликабельной строкой Пози `.precrop-pozy-whisper`, Opal Layer 2 чипами `Свободно | 3:4 | 4:3 | 1:1` и 1 Pearl CTA «Найти позу».
+- **Шторка «Новая поза из фото» (Компромисс C, `styles/posesUploadSheet.css`):** 1 воздушная Opal-карточка `.upload-dropzone` («Выбрать фото из галереи», иконка `gallery`, 0 пунктира, 0 облака `↑`, `.is-dragover`) + 1 безрамочная кликабельная строка Пози `.upload-pozy-whisper` (мини-сквиркл, `wink`, `playMentorTip`).
 - **Шторки импорта и Web Share Target (`styles/importSheets.css`):** карточки ошибок `.upload-alert-card--danger` / `--warn` (`Мало места для новых поз` + `Открыть «Мои»`), чистое 4:3 превью `shareTarget` (`1..4` фото без сырых имён/МБ), 0 `#34D399`.
 - **Калибровка `[AI-45]` (`styles/calibrationUnclump.css`):** 4-кнопочный тулбар `.calib-dock--4` (`Отменить | Л ↔ П | Отразить | Сброс`) с выровненным disabled-контрастом (`--calib-tool-disabled`), цветовая кодировка сторон `--coat-c1`/`--coat-c2` + плечевые бейджи `Л`/`П`, тихая встроенная пилюля `.calib-unclump-pill` (`.pozy-squircle--chip`, `bottom: 34px`, 0 `.app-toast`) и фиксированная строка подсказки `.calib-framing-hint` (`height: 34px`, `.pozy-squircle--inline`).
 
@@ -228,4 +229,12 @@
 - **Шкала целевого наклона (`styles/cameraPitchGauge.css`, `z-index: 12`):** правая вертикальная Clear Glass капсула `.cam-pitch-gauge` (`32×152px`) с целевой зоной `--coat-c1` и живой точкой; `#34D399` разрешён строго внутри `.cam-pitch-wrap.is-locked`. iOS-пилюля разрешения `.cam-pitch-perm-wrap` оформлена в `--coat-*` (0 `#34D399`).
 - **Умная серия, плейлист и единый слот над затвором (`styles/cameraWaveBBurstPlaylist.css`):** 3-сегментное кольцо `.shutter .burst-seg` (`--coat-c1`/`--coat-c2`), in-place бейдж `.thumb-count-badge`, арбитр слота `(1) .cam-burst-pill > (2) .cam-pitch-perm-wrap > (3) .cam-series-row` (`cameraWaveBSlot.js`), капсула `.cam-playlist-pill` (`42px`) и круглая кнопка `.cam-anchor-btn` (`40×40px`).
 - **«Якорь точки» `.cam-spot-anchor` (`z-index: 9`):** перетаскиваемая опаловая метка `72×26px` с клампом `min(y%, calc(100% - 250px - var(--safe-bottom, 0px)))` (без перекрытия дока на `375×667` и `390×844`) и предупреждением дрейфа в `--warn-amber` (0 `#34D399`).
-- **Галерея Burst + Разбор X-Ray (`styles/galleryWaveB.css`):** рамка серии `.gal-burst-group` + инлайн-бейдж `.gal-best-inline` (`★ Лучший кадр серии` в `--coat-c2`), карточка `.gal-xray-card.glass.opal` (`z-index: 7`, `bottom: 50px`, топ-2 причины с тапом фокусировки) и ореолы отстающих суставов `.gal-xray-halo` в `--coat-c2` (0 `#34D399`, скрыта при `score >= 96%`).
+- **Галерея Burst + X-Ray Вариант C — Glass (`styles/galleryWaveB.css`, `styles/galleryXray.css`, `styles/galleryCompare.css`):** рамка серии `.gal-burst-group` + инлайн-бейдж `.gal-best-inline` (`★ Лучший кадр серии` в `--coat-c2`); тяжёлая карточка `#gal-xray-card` удалена (Корзина 2) — вместо неё кликабельные светящиеся суставы `.gal-xray-joint-hit` (`--coat-c2`, `pointer-events: auto` только на суставах) и 1-строчная Clear Glass полоса-шёпот `.gal-xray-whisper` (мини-Пози + `(1/3 ›)`) над `Эталон | Разбор`, обновляемая in-place без перезапуска `.gal-xray-scanner`; PiP с бейджем `⤢ 50/50`, штампы 50/50 `7px`, чип `Разбор` с микро-точкой `.gal-chip-dot` (0 `#34D399` вне `[data-xray-tier="lock"]`).
+
+### Компонент 8: Корзина 2 — Камера, Калибровка и Пози-наставник (`basket_two_redesign_v13`)
+- **Оптический HUD `%` (`styles/cameraHeader.css`):** `<button id="hud-pill" class="hud-pill is-optical">` без внешней капсулы (`24×24` SVG-кольцо + белая риска порога + `15px` `tabular-nums`, `backdrop-filter: none`) и парящий `#hud-hint`; кликабельные пилюли HUD открывают 1-тап шёпот Пози `#cam-hud-whisper` (`3.5s`).
+- **Арбитраж слоёв A:** `.has-morph-open` скрывает шкалу наклона, плейлист, метку на полу и HUD-шёпот.
+- **Симметричный док `Вид` (`styles/cameraDock.css`, `styles/cameraStyleOverlay.css`):** 4 ряда без скачка высоты (`[Стиль | Подгонка] + [×]` с `gap: 8px` → кнопки `37px` → слайдер `28px` без `−/+` с лейблом `min-width: 64px` → 1 строка Пози `.dock-mentor-bar`).
+- **Карточка «Поза не выбрана» (`styles/cameraNoPose.css`):** сияющая AI-кнопка «✦ Подкинь идею» (`camAiSheen`, без тёмного `drop-shadow`) → `Выбрать позу | Из фото` (`grid-template-columns: 1.22fr 1fr`) → «Снимать без позы».
+- **Калибровка A+B (`styles/calibration*.css`):** Empty-state `#calib-no-human-card` (`puzzled`-Пози, Pearl «Выбрать другое фото» + opt-in «Расставить вручную»), full-bleed сцена (`+40px`), Clear Glass `∠ Ракурс` (`top: 12px`, 0 CLS), живая строка `.calib-pozy-strip`, soft-disabled `.is-soft-disabled` `QR` и 4 кнопки `↩ Отменить | Л ↔ П | Отразить | ↺ Сброс`.
+- **Бейдж «Скоро» (`.lang-opt-badge`, `styles/sheetViews.css`):** нейтральный приглушённый штамп `6.5px` без `--coat-rim-1`.
