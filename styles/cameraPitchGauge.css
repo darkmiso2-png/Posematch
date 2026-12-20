@@ -11,7 +11,17 @@
   gap: 8px;
   pointer-events: none;
   opacity: 0;
-  transition: opacity 0.22s ease;
+  transition:
+    opacity 0.2s ease,
+    transform 0.22s var(--spring);
+}
+#screen-camera.has-morph-open .cam-pitch-wrap {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-56%) translateX(8px);
+}
+#screen-camera.has-morph-open .cam-pitch-tag {
+  pointer-events: none;
 }
 .cam-pitch-wrap[hidden],
 .cam-pitch-dot[hidden],
@@ -31,11 +41,22 @@
   font-weight: 600;
   color: #f8fafc;
   white-space: nowrap;
-  pointer-events: none;
-  transition: opacity 0.28s ease;
+  pointer-events: auto;
+  cursor: pointer;
+  transition:
+    opacity 0.28s ease,
+    transform 0.16s var(--spring);
+}
+.cam-pitch-tag:active {
+  transform: scale(0.95);
+}
+.cam-pitch-tag:focus-visible {
+  outline: 2px solid var(--coat-c1);
+  outline-offset: 2px;
 }
 .cam-pitch-tag.is-faded {
   opacity: 0;
+  pointer-events: none;
 }
 .cam-pitch-gauge {
   position: relative;

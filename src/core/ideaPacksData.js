@@ -46,6 +46,7 @@ function buildIdeaPose(spec) {
     autoLandmarks: cloneLandmarks(landmarks),
     autoDetected: true,
     trackingMode: /** @type {const} */ ("skeleton"),
+    ...(typeof spec.targetPitchDeg === "number" ? { targetPitchDeg: spec.targetPitchDeg } : {}),
     createdAt: 0
   };
 }
@@ -86,6 +87,7 @@ const DEMO_REFERENCE_SPECS = [
     id: "demo-window",
     title: "У окна",
     framing: "waist",
+    targetPitchDeg: 0,
     photoUrl: "./assets/images/pose-chair-sit.webp",
     bg: "radial-gradient(circle at 78% 20%, rgba(253,230,138,0.18), transparent 46%), radial-gradient(circle at 20% 78%, rgba(199,210,254,0.20), transparent 52%), linear-gradient(158deg,#222836,#10131A)"
   },
@@ -93,6 +95,7 @@ const DEMO_REFERENCE_SPECS = [
     id: "demo-soft-tilt",
     title: "Мягкий наклон",
     framing: "closeup",
+    targetPitchDeg: 15,
     photoUrl: "./assets/images/pose-closeup-portrait.webp",
     bg: "radial-gradient(circle at 30% 22%, rgba(199,210,254,0.24), transparent 46%), radial-gradient(circle at 76% 78%, rgba(153,246,228,0.18), transparent 50%), linear-gradient(156deg,#242A39,#10131B)"
   },
@@ -100,6 +103,7 @@ const DEMO_REFERENCE_SPECS = [
     id: "demo-light-step",
     title: "Лёгкий шаг",
     framing: "full",
+    targetPitchDeg: -15,
     photoUrl: "./assets/images/pose-in-motion.webp",
     bg: "radial-gradient(circle at 70% 22%, rgba(153,246,228,0.20), transparent 46%), radial-gradient(circle at 26% 76%, rgba(199,210,254,0.22), transparent 52%), linear-gradient(162deg,#212736,#10131A)"
   }

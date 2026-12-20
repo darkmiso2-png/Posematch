@@ -1,4 +1,6 @@
 /** DOM-рендерер Wave B слота над доком: `.cam-burst-pill`, `.cam-series-row`, `.cam-playlist-pill`, `.cam-anchor-btn`. */
+import { AudioFX } from "../../services/audioFx.js";
+import { Haptics } from "../../services/hapticsService.js";
 import { createSquircleMascot } from "../squircleMascot.js";
 import { createUiIcon } from "../uiIcons.js";
 
@@ -10,7 +12,8 @@ import { createUiIcon } from "../uiIcons.js";
  *   wrap: HTMLElement,
  *   onStep: (dir: 1 | -1) => void,
  *   onToggleAnchor?: () => void,
- *   onOpenGallery?: () => void
+ *   onOpenGallery?: () => void,
+ *   onPlaylistInfo?: (snapshot: PlaylistUiSnapshot) => void
  * }} CameraPlaylistDomOptions
  */
 
@@ -40,7 +43,7 @@ function makeBtn(id, cls, ariaLabel, onClick) {
  * @param {CameraPlaylistDomOptions} options
  */
 export function createCameraPlaylistDom(options) {
-  const { wrap, onStep, onToggleAnchor, onOpenGallery } = options;
+  const { wrap, onStep, onToggleAnchor, onOpenGallery, onPlaylistInfo } = options;
 
   const mascot = createSquircleMascot({
     size: "mini",
@@ -73,12 +76,21 @@ export function createCameraPlaylistDom(options) {
       return void wrap.replaceChildren(pill);
     }
     if (status.phase === "result") {
-      pill.className = "cam-burst-pill cam-pozy-pill glass opal";
-      pill.append(
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "cam-burst-pill cam-pozy-pill glass opal";
+      btn.setAttribute("aria-label", `Открыть лучший кадр серии из ${total} в галерее`);
+      btn.append(
         prepareMascot("happy"),
         makeSpan("cam-burst-label", `Выбрал лучший кадр из ${total}`)
       );
-      return void wrap.replaceChildren(pill);
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation?.();
+        AudioFX.tabClick();
+        Haptics.tick();
+        onOpenGallery?.();
+      });
+      return void wrap.replaceChildren(btn);
     }
 
     const isScoring = status.phase === "scoring";
@@ -128,8 +140,14 @@ export function createCameraPlaylistDom(options) {
     prevBtn.textContent = "‹";
     prevBtn.disabled = !snapshot.canPrev;
 
-    const mid = document.createElement("div");
+    const mid = document.createElement("button");
+    mid.type = "button";
     mid.className = "cam-playlist-mid";
+    mid.setAttribute("aria-label", `Подсказка по позе ${snapshot.labelText}`);
+    mid.addEventListener("click", (e) => {
+      e.stopPropagation?.();
+      onPlaylistInfo?.(snapshot);
+    });
 
     const stepsEl = document.createElement("div");
     stepsEl.className = "cam-playlist-steps";

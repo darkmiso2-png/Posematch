@@ -136,6 +136,12 @@
   color: rgba(248, 250, 252, 0.92);
   padding-left: 10px;
 }
+.morph-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
 .morph-close {
   width: 34px;
   height: 34px;
@@ -195,10 +201,88 @@
   align-items: center;
   justify-content: space-between;
 }
+.thresh-title-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
 .thresh-label {
   font-size: 11.5px;
   font-weight: 600;
   color: var(--ink-2);
+}
+.dock-info-btn {
+  position: relative;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--ink-2);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1;
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  transition:
+    background 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease;
+}
+.dock-info-btn::after {
+  content: "";
+  position: absolute;
+  inset: -11px;
+}
+.dock-info-btn.is-open {
+  background: var(--coat-ambient-1);
+  border-color: var(--coat-rim-1);
+  color: var(--coat-c1);
+}
+.dock-info-btn:focus-visible {
+  outline: 2px solid var(--coat-c1);
+  outline-offset: 2px;
+}
+.dock-mentor-bar {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 9px 6px 7px;
+  border-radius: 14px;
+  background: var(--coat-ambient-1);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 11px;
+  line-height: 1.32;
+  color: rgba(248, 250, 252, 0.9);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background 0.16s ease,
+    border-color 0.16s ease,
+    transform 0.16s var(--spring);
+}
+.dock-mentor-bar:active {
+  transform: scale(0.985);
+}
+.dock-mentor-bar:focus-visible {
+  outline: 2px solid var(--coat-c1);
+  outline-offset: 1px;
+}
+@media (hover: hover) {
+  .dock-info-btn:hover {
+    background: rgba(255, 255, 255, 0.15);
+    color: var(--ink);
+  }
+  .dock-mentor-bar:hover {
+    border-color: var(--coat-rim-1);
+  }
+}
+.dock-mentor-text {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 .ctl-val {
   font-size: 12px;
@@ -232,7 +316,9 @@
   .morph-triggers-shell,
   .morph-body-shell,
   .morph-close,
-  .thresh-shell {
+  .thresh-shell,
+  .dock-info-btn,
+  .dock-mentor-bar {
     transition: none;
   }
 }

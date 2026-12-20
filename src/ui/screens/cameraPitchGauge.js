@@ -46,7 +46,11 @@ export function createCameraPitchGauge({
   const wrapEl = makeNode("div", "cam-pitch-wrap", "cam-pitch-wrap");
   wrapEl.setAttribute("aria-hidden", "true");
   wrapEl.hidden = true;
-  const tagEl = makeNode("span", "cam-pitch-tag clear-glass", "cam-pitch-tag");
+  const tagEl = /** @type {HTMLButtonElement} */ (
+    makeNode("button", "cam-pitch-tag clear-glass", "cam-pitch-tag")
+  );
+  tagEl.type = "button";
+  tagEl.setAttribute("aria-label", "Подсказка по ракурсу камеры");
   const gaugeEl = makeNode("div", "cam-pitch-gauge", "cam-pitch-gauge");
   const trackEl = makeNode("span", "cam-pitch-track");
   trackEl.setAttribute("aria-hidden", "true");

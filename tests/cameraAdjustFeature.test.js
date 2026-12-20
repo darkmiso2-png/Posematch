@@ -106,148 +106,156 @@ describe("overlayTransformLogic (0.6a)", () => {
 
     expect(resolveEffectiveMirrorRef(false, true)).toBe(true);
     expect(resolveEffectiveMirrorRef(true, true)).toBe(false);
-
-    describe("cameraOverlayGestures & Вид -> Подгонка UI (0.6a)", () => {
-      beforeEach(() => {
-        installPosesMinimalDom();
-        setActiveReference(makeRef());
-        resetOverlayTransform();
-        updateRuntime({ cameraReady: true, cameraError: null });
-        updateSettings({ overlayStyle: "photo", mirrorRef: false });
-      });
-
-      it("handles drag, pinch-to-zoom, re-clamp and stays inactive when adjust tab is closed", () => {
-        try {
-          const box = document.createElement("div");
-          box.getBoundingClientRect = () =>
-            /** @type {any} */ ({ left: 0, top: 0, width: 390, height: 844 });
-          let adjustOpen = false;
-          const g = createCameraOverlayGestures({
-            viewportBox: box,
-            isAdjustActive: () => adjustOpen
-          });
-
-          // Inactive when adjust tab is closed (no conflict with series swipe / Focus Mode)
-          box.dispatchEvent(
-            Object.assign(new Event("pointerdown"), { pointerId: 1, clientX: 100, clientY: 200 })
-          );
-          box.dispatchEvent(
-            Object.assign(new Event("pointermove"), { pointerId: 1, clientX: 160, clientY: 240 })
-          );
-          expect(getState().overlayTransform).toEqual({
-            offsetX: 0,
-            offsetY: 0,
-            scale: 1,
-            flipX: false
-          });
-
-          // Open adjust tab -> hint shown -> drag hides hint & clamps offset
-          adjustOpen = true;
-          g.syncHint();
-          expect(g.el.classList.contains("is-show")).toBe(true);
-
-          box.dispatchEvent(
-            Object.assign(new Event("pointerdown"), { pointerId: 1, clientX: 100, clientY: 200 })
-          );
-          box.dispatchEvent(
-            Object.assign(new Event("pointermove"), { pointerId: 1, clientX: 600, clientY: -500 })
-          );
-          box.dispatchEvent(Object.assign(new Event("pointerup"), { pointerId: 1 }));
-
-          const afterDrag = getState().overlayTransform;
-          expect(afterDrag.offsetX).toBeGreaterThan(0);
-          expect(afterDrag.offsetX).toBeLessThanOrEqual(390);
-          expect(afterDrag.offsetY).toBeLessThan(0);
-          expect(g.el.classList.contains("is-show")).toBe(false);
-
-          // Pinch-to-zoom with 2 pointers updates scale in [0.6..1.5]
-          box.dispatchEvent(
-            Object.assign(new Event("pointerdown"), { pointerId: 1, clientX: 150, clientY: 400 })
-          );
-          box.dispatchEvent(
-            Object.assign(new Event("pointerdown"), { pointerId: 2, clientX: 250, clientY: 400 })
-          );
-          box.dispatchEvent(
-            Object.assign(new Event("pointermove"), { pointerId: 2, clientX: 300, clientY: 400 })
-          );
-          expect(getState().overlayTransform.scale).toBeCloseTo(1.5, 2);
-
-          g.cleanup();
-        } finally {
-          vi.unstubAllGlobals();
-        }
-      });
-
-      it("wires Вид -> Подгонка controls (Scale -/+, Flip, Reset) and syncs photo overlay transform", () => {
-        try {
-          const root = document.createElement("section");
-          const screen = createCameraScreen(root, {
-            onSwitchCamera: vi.fn(),
-            onRetryCamera: vi.fn(),
-            onManualShutter: vi.fn()
-          });
-          screen.render(getState());
-
-          const viewBtn = root.querySelector("#btn-morph-view");
-          const adjustTab = root.querySelector("#btn-view-tab-adjust");
-          const plusBtn = root.querySelector("#btn-scale-plus");
-          const flipBtn = root.querySelector("#btn-adjust-flip");
-          const resetBtn = /** @type {HTMLButtonElement | null} */ (
-            root.querySelector("#btn-adjust-reset")
-          );
-          const scaleVal = root.querySelector("#dock-scale-value");
-
-          viewBtn?.dispatchEvent(new Event("click"));
-          adjustTab?.dispatchEvent(new Event("click"));
-          expect(resetBtn?.disabled).toBe(true);
-
-          plusBtn?.dispatchEvent(new Event("click"));
-          screen.render(getState());
-          expect(getState().overlayTransform.scale).toBe(1.1);
-          expect(scaleVal?.textContent).toBe("1.1×");
-          expect(resetBtn?.disabled).toBe(false);
-
-          flipBtn?.dispatchEvent(new Event("click"));
-          screen.render(getState());
-          expect(getState().overlayTransform.flipX).toBe(true);
-
-          // Verify photo overlay applies single unified CSS transform without double flip
-          const box = document.createElement("div");
-          const canvas = document.createElement("canvas");
-          box.appendChild(canvas);
-          const photoOv = createCameraPhotoOverlay(box, canvas);
-          setOverlayTransform({ offsetX: 20, offsetY: -15, scale: 1.2, flipX: true });
-          photoOv.sync({
-            ref: getState().activeReference,
-            overlayStyle: "photo",
-            overlayOpacity: 70,
-            mirrorRef: false,
-            effectiveCameraMirror: false,
-            hasCameraError: false,
-            overlayTransform: getState().overlayTransform
-          });
-          expect(photoOv.img.style.transform).toBe("translate(20px, -15px) scale(1.2) scaleX(-1)");
-
-          // Reset clears transform back to default
-          resetBtn?.dispatchEvent(new Event("click"));
-          screen.render(getState());
-          expect(getState().overlayTransform).toEqual({
-            offsetX: 0,
-            offsetY: 0,
-            scale: 1,
-            flipX: false
-          });
-          expect(resetBtn?.disabled).toBe(true);
-
-          screen.cleanup();
-        } finally {
-          vi.unstubAllGlobals();
-        }
-      });
-    });
-
     expect(
       buildPhotoOverlayTransformCss({ offsetX: 25, offsetY: -10, scale: 1.2, flipX: true }, true)
     ).toBe("translate(25px, -10px) scale(1.2) scaleX(-1)");
+  });
+});
+
+describe("cameraOverlayGestures & Вид -> Подгонка UI (0.6a / v1.3)", () => {
+  beforeEach(() => {
+    installPosesMinimalDom();
+    setActiveReference(makeRef());
+    resetOverlayTransform();
+    updateRuntime({ cameraReady: true, cameraError: null });
+    updateSettings({ overlayStyle: "photo", mirrorRef: false });
+  });
+
+  it("handles drag, pinch-to-zoom, re-clamp without duplicate #cam-drag-hint and stays inactive when closed", () => {
+    try {
+      const box = document.createElement("div");
+      box.getBoundingClientRect = () =>
+        /** @type {any} */ ({ left: 0, top: 0, width: 390, height: 844 });
+      let adjustOpen = false;
+      const g = createCameraOverlayGestures({
+        viewportBox: box,
+        isAdjustActive: () => adjustOpen
+      });
+
+      expect(box.querySelector("#cam-drag-hint")).toBeNull();
+
+      // Inactive when adjust tab is closed (no conflict with series swipe / Focus Mode)
+      box.dispatchEvent(
+        Object.assign(new Event("pointerdown"), { pointerId: 1, clientX: 100, clientY: 200 })
+      );
+      box.dispatchEvent(
+        Object.assign(new Event("pointermove"), { pointerId: 1, clientX: 160, clientY: 240 })
+      );
+      expect(getState().overlayTransform).toEqual({
+        offsetX: 0,
+        offsetY: 0,
+        scale: 1,
+        flipX: false
+      });
+
+      // Open adjust tab -> drag clamps offset
+      adjustOpen = true;
+      g.syncHint();
+      expect(box.classList.contains("is-adjust-active")).toBe(true);
+
+      box.dispatchEvent(
+        Object.assign(new Event("pointerdown"), { pointerId: 1, clientX: 100, clientY: 200 })
+      );
+      box.dispatchEvent(
+        Object.assign(new Event("pointermove"), { pointerId: 1, clientX: 600, clientY: -500 })
+      );
+      box.dispatchEvent(Object.assign(new Event("pointerup"), { pointerId: 1 }));
+
+      const afterDrag = getState().overlayTransform;
+      expect(afterDrag.offsetX).toBeGreaterThan(0);
+      expect(afterDrag.offsetX).toBeLessThanOrEqual(390);
+      expect(afterDrag.offsetY).toBeLessThan(0);
+
+      // Pinch-to-zoom with 2 pointers updates scale in [0.6..1.5]
+      box.dispatchEvent(
+        Object.assign(new Event("pointerdown"), { pointerId: 1, clientX: 150, clientY: 400 })
+      );
+      box.dispatchEvent(
+        Object.assign(new Event("pointerdown"), { pointerId: 2, clientX: 250, clientY: 400 })
+      );
+      box.dispatchEvent(
+        Object.assign(new Event("pointermove"), { pointerId: 2, clientX: 300, clientY: 400 })
+      );
+      expect(getState().overlayTransform.scale).toBeCloseTo(1.5, 2);
+
+      g.cleanup();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("wires Вид -> Подгонка controls (clean Scale slider, Flip, Anchor, Reset) and syncs photo overlay transform", () => {
+    try {
+      const root = document.createElement("section");
+      const screen = createCameraScreen(root, {
+        onSwitchCamera: vi.fn(),
+        onRetryCamera: vi.fn(),
+        onManualShutter: vi.fn()
+      });
+      screen.render(getState());
+
+      const viewBtn = root.querySelector("#btn-morph-view");
+      const adjustTab = root.querySelector("#btn-view-tab-adjust");
+      const scaleSlider = /** @type {HTMLInputElement | null} */ (
+        root.querySelector("#dock-scale-slider")
+      );
+      const flipBtn = root.querySelector("#btn-adjust-flip");
+      const resetBtn = /** @type {HTMLButtonElement | null} */ (
+        root.querySelector("#btn-adjust-reset")
+      );
+      const scaleVal = root.querySelector("#dock-scale-value");
+
+      expect(root.querySelector("#btn-scale-plus")).toBeNull();
+      expect(root.querySelector("#btn-scale-minus")).toBeNull();
+
+      viewBtn?.dispatchEvent(new Event("click"));
+      adjustTab?.dispatchEvent(new Event("click"));
+      expect(resetBtn?.disabled).toBe(true);
+
+      if (scaleSlider) {
+        scaleSlider.value = "110";
+        scaleSlider.dispatchEvent(new Event("input"));
+      }
+      screen.render(getState());
+      expect(getState().overlayTransform.scale).toBe(1.1);
+      expect(scaleVal?.textContent).toBe("110%");
+      expect(resetBtn?.disabled).toBe(false);
+
+      flipBtn?.dispatchEvent(new Event("click"));
+      screen.render(getState());
+      expect(getState().overlayTransform.flipX).toBe(true);
+
+      // Verify photo overlay applies single unified CSS transform without double flip
+      const box = document.createElement("div");
+      const canvas = document.createElement("canvas");
+      box.appendChild(canvas);
+      const photoOv = createCameraPhotoOverlay(box, canvas);
+      setOverlayTransform({ offsetX: 20, offsetY: -15, scale: 1.2, flipX: true });
+      photoOv.sync({
+        ref: getState().activeReference,
+        overlayStyle: "photo",
+        overlayOpacity: 70,
+        mirrorRef: false,
+        effectiveCameraMirror: false,
+        hasCameraError: false,
+        overlayTransform: getState().overlayTransform
+      });
+      expect(photoOv.img.style.transform).toBe("translate(20px, -15px) scale(1.2) scaleX(-1)");
+
+      // Reset clears transform back to default
+      resetBtn?.dispatchEvent(new Event("click"));
+      screen.render(getState());
+      expect(getState().overlayTransform).toEqual({
+        offsetX: 0,
+        offsetY: 0,
+        scale: 1,
+        flipX: false
+      });
+      expect(resetBtn?.disabled).toBe(true);
+
+      screen.cleanup();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

@@ -100,6 +100,7 @@ export function drawStageOverlay(
   const containRect = computeObjectContainRect(frameRect, refAspect);
 
   if (styleOptions.trackingMode === "face") {
+    if (styleOptions.overlayStyle === "photo") return;
     const base =
       styleOptions.faceData || (refLms ? deriveFallbackFaceDataFromPoseLandmarks(refLms) : null);
     if (!base) return;

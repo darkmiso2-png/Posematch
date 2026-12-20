@@ -66,11 +66,12 @@ describe("Camera v2 UI: header, 4 HUD states, denied overlay, dock & toast safe 
     return view;
   }
 
-  it("renders single-line header ⊞ · ◯ % · [⏱|⚡|⚙] with non-interactive #hud-pill", () => {
+  it("renders single-line header with clickable optical #hud-pill", () => {
     const view = mountScreen();
     const hudPill = /** @type {HTMLElement} */ (root.querySelector("#hud-pill"));
     expect(hudPill).not.toBeNull();
-    expect(hudPill.tagName).toBe("DIV");
+    expect(hudPill.tagName).toBe("BUTTON");
+    expect(hudPill.classList.contains("is-optical")).toBe(true);
 
     const btnTimer = /** @type {HTMLButtonElement} */ (root.querySelector("#btn-cam-timer"));
     btnTimer.click();

@@ -1,13 +1,19 @@
 import { clampScalePct, isOverlayTransformModified } from "../../core/overlayTransformLogic.js";
+import { supportsSpotAnchor } from "../../core/spotAnchorLogic.js";
 import { AudioFX } from "../../services/audioFx.js";
 import { Haptics } from "../../services/hapticsService.js";
 import { getState, resetOverlayTransform, setOverlayTransform } from "../../state/store.js";
+import { createUiIcon } from "../uiIcons.js";
 
 /**
- * Подвкладка дока «Вид → Подгонка»: Масштаб (0.6×–1.5×), Отразить и Сброс (0 тостов).
+ * Подвкладка дока «Вид → Подгонка» (симметричная с «Стиль»):
+ * Ряд 2 — `Отразить | Метка на полу | Сброс` (37px),
+ * Ряд 3 — чистый ползунок `Масштаб` (28px, без `−/+`, лейбл `min-width: 64px`).
  * @param {{
  *   onApplyScale?: (nextScale: number) => void,
- *   onResetTransform?: () => void
+ *   onResetTransform?: () => void,
+ *   isSpotAnchorActive?: () => boolean,
+ *   onToggleSpotAnchor?: () => boolean
  * }} [callbacks]
  */
 export function createCameraAdjustDock(callbacks = {}) {
@@ -17,28 +23,45 @@ export function createCameraAdjustDock(callbacks = {}) {
   subpane.id = "ov-subpane-adjust";
   subpane.className = "ov-subpane";
 
-  const ctlRow = document.createElement("div");
-  ctlRow.className = "ctl-row";
+  const btnRow = document.createElement("div");
+  btnRow.className = "adj-btn-row";
 
-  const head = document.createElement("div");
-  head.className = "dock-slider-head";
+  const flipBtn = document.createElement("button");
+  flipBtn.type = "button";
+  flipBtn.id = "btn-adjust-flip";
+  flipBtn.className = "adj-chip";
+  flipBtn.setAttribute("aria-pressed", "false");
+  const flipLbl = document.createElement("span");
+  flipLbl.textContent = "Отразить";
+  flipBtn.append(createUiIcon("flip", 13, 1.9), flipLbl);
+
+  const anchorBtn = document.createElement("button");
+  anchorBtn.type = "button";
+  anchorBtn.id = "btn-adjust-anchor";
+  anchorBtn.className = "adj-chip adj-chip--wide";
+  anchorBtn.setAttribute("aria-pressed", "false");
+  anchorBtn.hidden = true;
+  const anchorLbl = document.createElement("span");
+  anchorLbl.textContent = "Метка на полу";
+  anchorBtn.append(createUiIcon("mapPin", 13, 1.9), anchorLbl);
+
+  const resetBtn = document.createElement("button");
+  resetBtn.type = "button";
+  resetBtn.id = "btn-adjust-reset";
+  resetBtn.className = "adj-chip";
+  resetBtn.disabled = true;
+  const resetLbl = document.createElement("span");
+  resetLbl.textContent = "Сброс";
+  resetBtn.append(createUiIcon("reset", 13, 1.9), resetLbl);
+
+  btnRow.append(flipBtn, anchorBtn, resetBtn);
+
+  const ctlRow = document.createElement("div");
+  ctlRow.className = "dock-slider-inline";
+
   const label = document.createElement("span");
   label.className = "dock-slider-label";
   label.textContent = "Масштаб";
-  const valEl = document.createElement("span");
-  valEl.id = "dock-scale-value";
-  valEl.className = "ctl-val tabnum";
-  head.append(label, valEl);
-
-  const trackRow = document.createElement("div");
-  trackRow.className = "ctl-slider-track";
-
-  const minusBtn = document.createElement("button");
-  minusBtn.type = "button";
-  minusBtn.id = "btn-scale-minus";
-  minusBtn.className = "step-btn";
-  minusBtn.setAttribute("aria-label", "Уменьшить масштаб");
-  minusBtn.textContent = "−";
 
   const rangeWrap = document.createElement("div");
   rangeWrap.className = "set-range-wrap";
@@ -58,35 +81,12 @@ export function createCameraAdjustDock(callbacks = {}) {
   slider.setAttribute("aria-label", "Масштаб силуэта");
   rangeWrap.append(rangeTrack, slider);
 
-  const plusBtn = document.createElement("button");
-  plusBtn.type = "button";
-  plusBtn.id = "btn-scale-plus";
-  plusBtn.className = "step-btn";
-  plusBtn.setAttribute("aria-label", "Увеличить масштаб");
-  plusBtn.textContent = "+";
+  const valEl = document.createElement("span");
+  valEl.id = "dock-scale-value";
+  valEl.className = "ctl-val tabnum";
 
-  trackRow.append(minusBtn, rangeWrap, plusBtn);
-  ctlRow.append(head, trackRow);
-
-  const btnRow = document.createElement("div");
-  btnRow.className = "adj-btn-row";
-
-  const flipBtn = document.createElement("button");
-  flipBtn.type = "button";
-  flipBtn.id = "btn-adjust-flip";
-  flipBtn.className = "adj-chip";
-  flipBtn.setAttribute("aria-pressed", "false");
-  flipBtn.textContent = "Отразить";
-
-  const resetBtn = document.createElement("button");
-  resetBtn.type = "button";
-  resetBtn.id = "btn-adjust-reset";
-  resetBtn.className = "adj-chip";
-  resetBtn.disabled = true;
-  resetBtn.textContent = "Сброс";
-
-  btnRow.append(flipBtn, resetBtn);
-  subpane.append(ctlRow, btnRow);
+  ctlRow.append(label, rangeWrap, valEl);
+  subpane.append(btnRow, ctlRow);
 
   /** @param {number} nextScale */
   function commitScale(nextScale) {
@@ -101,24 +101,6 @@ export function createCameraAdjustDock(callbacks = {}) {
   function syncFromState() {
     render(getState());
   }
-
-  minusBtn.addEventListener("click", () => {
-    const cur = getState().overlayTransform?.scale ?? 1;
-    const nextScale = clampScalePct(cur * 100 - 10);
-    lastScaleStep = Math.round(nextScale * 10);
-    AudioFX.playDetent((nextScale - 0.6) / 0.9, -1);
-    Haptics.tick();
-    commitScale(nextScale);
-  });
-
-  plusBtn.addEventListener("click", () => {
-    const cur = getState().overlayTransform?.scale ?? 1;
-    const nextScale = clampScalePct(cur * 100 + 10);
-    lastScaleStep = Math.round(nextScale * 10);
-    AudioFX.playDetent((nextScale - 0.6) / 0.9, 1);
-    Haptics.tick();
-    commitScale(nextScale);
-  });
 
   function applySliderScale() {
     const nextScale = clampScalePct(Number(slider.value));
@@ -143,29 +125,51 @@ export function createCameraAdjustDock(callbacks = {}) {
     syncFromState();
   });
 
+  anchorBtn.addEventListener("click", () => {
+    if (anchorBtn.hidden) return;
+    const next = Boolean(callbacks.onToggleSpotAnchor?.());
+    syncSpotAnchor(next);
+  });
+
   resetBtn.addEventListener("click", () => {
     if (resetBtn.disabled) return;
     lastScaleStep = 10;
-    AudioFX.toggleSwitch(false);
+    AudioFX.softDismiss();
     Haptics.tick();
     resetOverlayTransform();
     callbacks.onResetTransform?.();
     syncFromState();
   });
 
+  /** @param {boolean} active */
+  function syncSpotAnchor(active) {
+    const on = Boolean(active);
+    anchorBtn.classList.toggle("is-active", on);
+    anchorBtn.setAttribute("aria-pressed", String(on));
+  }
+
   /** @param {import("../../core/types.js").AppState} state */
   function render(state) {
     const t = state.overlayTransform || { offsetX: 0, offsetY: 0, scale: 1, flipX: false };
     const pct = Math.round(t.scale * 100);
     slider.value = String(pct);
-    valEl.textContent = `${t.scale.toFixed(1)}×`;
+    valEl.textContent = `${pct}%`;
     rangeFill.style.width = `${Math.max(0, Math.min(100, ((pct - 60) / 90) * 100))}%`;
     lastScaleStep = Math.round(t.scale * 10);
+
+    const canAnchor = Boolean(
+      state.activeReference &&
+      !state.runtime.cameraError &&
+      supportsSpotAnchor(state.activeReference)
+    );
+    anchorBtn.hidden = !canAnchor;
+    btnRow.classList.toggle("has-anchor-chip", canAnchor);
+    syncSpotAnchor(canAnchor && Boolean(callbacks.isSpotAnchorActive?.()));
 
     flipBtn.classList.toggle("is-active", Boolean(t.flipX));
     flipBtn.setAttribute("aria-pressed", String(Boolean(t.flipX)));
     resetBtn.disabled = !isOverlayTransformModified(t);
   }
 
-  return { el: subpane, render };
+  return { el: subpane, render, syncSpotAnchor };
 }

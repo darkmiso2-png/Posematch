@@ -74,7 +74,7 @@ export function mountCameraViewport(root) {
 }
 
 /**
- * Монтирует нижнюю панель Камеры: морфинг-док + строка затвора [Передняя/Задняя · Затвор · Галерея].
+ * Монтирует нижнюю панель Камеры: морфинг-док + строка затвора [Передняя/Задняя, Затвор, Галерея].
  * @param {HTMLElement} dockEl
  */
 export function mountShutterRow(dockEl) {

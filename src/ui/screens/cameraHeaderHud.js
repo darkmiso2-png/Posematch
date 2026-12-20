@@ -15,7 +15,7 @@ function svgEl(tag, attrs = {}) {
 }
 
 /**
- * Монтирует компактную однострочную шапку `⊞ · ◯ % · [⏱|⚡|⚙]` и парящую подсказку.
+ * Монтирует компактную однострочную шапку `⊞  ◯ %  [⏱|⚡|⚙]` и парящую подсказку.
  */
 export function mountCameraHeader() {
   const header = document.createElement("div");
@@ -35,10 +35,12 @@ export function mountCameraHeader() {
   btnHub.appendChild(createUiIcon("gridCatalog", 18, 1.9));
   leftSlot.appendChild(btnHub);
 
-  const hudPill = document.createElement("div");
+  const hudPill = document.createElement("button");
+  hudPill.type = "button";
   hudPill.id = "hud-pill";
-  hudPill.className = "hud-pill clear-glass is-hidden";
+  hudPill.className = "hud-pill is-optical is-hidden";
   hudPill.setAttribute("aria-live", "polite");
+  hudPill.setAttribute("aria-label", "Точность совпадения позы");
 
   const ringWrap = document.createElement("div");
   ringWrap.className = "hud-ring";
@@ -121,15 +123,18 @@ export function mountCameraHeader() {
   hudHint.id = "hud-hint";
   hudHint.className = "cam-hint is-hidden";
   hudHint.setAttribute("aria-live", "polite");
-  const parkMuted = document.createElement("div");
+  const parkMuted = document.createElement("button");
+  parkMuted.type = "button";
   parkMuted.id = "cam-park-muted";
   parkMuted.className = "cam-park-muted";
   parkMuted.textContent = "Парктроник выключен";
+  parkMuted.setAttribute("aria-label", "Парктроник выключен — нажми, чтобы включить");
   hintStack.append(hudHint, parkMuted);
 
   header.append(barRow, hintStack);
   return {
     header,
+    hintStack,
     btnHub,
     hudPill,
     fgCircle,

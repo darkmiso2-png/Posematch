@@ -202,8 +202,9 @@ describe("0.5a: OverlayStyle settings, Вид → Стиль dock & renderers", 
     expect(photoEl.hidden).toBe(false);
     expect(view.hasActivePhotoOverlay()).toBe(true);
 
+    const btnMode = /** @type {HTMLButtonElement} */ (root.querySelector("#btn-morph-mode"));
     const btnView = /** @type {HTMLButtonElement} */ (root.querySelector("#btn-morph-view"));
-    btnView.click();
+    btnMode.click();
     const clearBtn = /** @type {HTMLButtonElement} */ (root.querySelector("#btn-clear-pose"));
     clearBtn.click();
     view.render(getState());

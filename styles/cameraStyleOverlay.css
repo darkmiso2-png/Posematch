@@ -1,4 +1,4 @@
-/* Слой фото-референса (Фото / мягкий фоллбек Призрак) и контролы панели «Вид → Стиль» (0.5a) */
+/* Слой фото-референса и симметричная 4-рядная сетка дока «Вид» (Стиль <-> Подгонка, 0px скачка) */
 
 .cam-photo-overlay {
   position: absolute;
@@ -33,7 +33,7 @@
   opacity: 0;
 }
 
-/* Прозрачная монохромная cut-out вырезка человека для режима «Призрак» (0.5b, без live CSS filter) */
+/* Прозрачная монохромная cut-out вырезка человека для режима «Призрак» (без live CSS filter) */
 .cam-photo-overlay.is-ghost-cutout .cam-photo-overlay-img {
   opacity: 1;
   -webkit-mask-image: none;
@@ -81,46 +81,43 @@
   grid-template-columns: repeat(4, 1fr);
 }
 
-.ctl-slider-track {
+/* Ряд 2 («Стиль»): фиксированные 37px для 1:1 симметрии с рядом кнопок «Подгонка» */
+.ov-style-track {
+  flex: none;
+  height: 37px;
+  box-sizing: border-box;
+  align-items: center;
+}
+
+.ov-style-track .seg-item {
+  height: 29px;
+  font-size: 12px;
+}
+
+/* Ряд 2 («Подгонка»): 37px чипы Отразить | Метка на полу | Сброс */
+.adj-btn-row {
   display: flex;
   align-items: center;
-  gap: 8px;
-}
-
-.ctl-slider-track .set-range-wrap {
-  flex: 1;
-}
-
-.step-btn {
-  width: 28px;
-  height: 28px;
-  flex-shrink: 0;
-  border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--ink);
-  font-size: 16px;
-  line-height: 1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-}
-
-.adj-btn-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  gap: 6px;
+  height: 37px;
 }
 
 .adj-chip {
-  height: 34px;
-  border-radius: 20px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--ink-2);
-  font-size: 12.5px;
-  font-weight: 500;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 37px;
+  padding: 0 7px;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--ink);
+  font-size: 11.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  white-space: nowrap;
   cursor: pointer;
   transition:
     background 0.18s ease,
@@ -129,9 +126,17 @@
     transform 0.16s var(--spring);
 }
 
+.adj-chip--wide {
+  flex: 1.24 1 0;
+}
+
+.adj-chip[hidden] {
+  display: none;
+}
+
 @media (hover: hover) {
   .adj-chip:hover:not(:disabled) {
-    background: rgba(255, 255, 255, 0.11);
+    background: rgba(255, 255, 255, 0.14);
     color: var(--ink);
   }
 }
@@ -141,42 +146,22 @@
 }
 
 .adj-chip.is-active {
-  background: rgba(255, 255, 255, 0.16);
-  border-color: rgba(255, 255, 255, 0.28);
-  color: var(--ink);
+  background: var(--coat-ambient-1);
+  border-color: var(--coat-rim-1);
+  color: var(--coat-c1);
 }
 
 .adj-chip:disabled {
   opacity: 0.62;
-  color: rgba(203, 213, 225, 0.86);
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.08);
+  color: var(--calib-tool-disabled, rgba(203, 213, 225, 0.86));
   cursor: default;
 }
 
 .viewport-box.is-adjust-active {
   touch-action: none;
   cursor: grab;
-}
-
-.drag-center-hint {
-  position: absolute;
-  left: 50%;
-  top: 44%;
-  transform: translate(-50%, -50%);
-  z-index: 6;
-  padding: 8px 14px;
-  border-radius: 999px;
-  background: rgba(15, 20, 30, 0.62);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  color: rgba(248, 250, 252, 0.92);
-  font-size: 12.5px;
-  font-weight: 500;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.2s ease;
-}
-
-.drag-center-hint.is-show {
-  opacity: 1;
 }
 
 .ov-subpane {
@@ -189,40 +174,51 @@
   display: flex;
 }
 
-.ctl-row {
+/* Ряд 3 («Стиль» и «Подгонка»): единый чистый слайдер 28px без −/+ */
+.dock-slider-inline {
   display: flex;
-  flex-direction: column;
+  align-items: center;
   gap: 8px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0 4px;
   width: 100%;
   box-sizing: border-box;
-  padding: 9px 12px;
-  border-radius: 20px;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  color: var(--ink-2);
+}
+
+.dock-slider-inline .set-range-wrap {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.dock-slider-inline .ctl-val {
+  min-width: 38px;
+  text-align: right;
+  flex-shrink: 0;
 }
 
 .dock-slider-label {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  min-width: 0;
+  gap: 5px;
+  min-width: 64px;
+  flex-shrink: 0;
   font-size: 11.5px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--ink-2);
   white-space: nowrap;
 }
 
+/* Кнопка «Убрать позу» в компактной шапке дока «Режим съёмки» */
 .ov-clear-pose-btn {
-  width: 100%;
-  height: 34px;
-  padding: 0 12px;
-  border-radius: 20px;
-  font-size: 12.5px;
-  font-weight: 500;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: var(--r-full);
+  font-size: 11.5px;
+  font-weight: 600;
   letter-spacing: -0.01em;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.11);
   color: rgba(248, 250, 252, 0.9);
   display: inline-flex;
   align-items: center;
@@ -236,17 +232,21 @@
     transform 0.16s var(--spring);
 }
 
+.ov-clear-pose-btn[hidden] {
+  display: none;
+}
+
 @media (hover: hover) {
   .ov-clear-pose-btn:hover {
-    background: rgba(255, 255, 255, 0.11);
-    border-color: rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.12);
+    border-color: rgba(255, 255, 255, 0.18);
     color: var(--ink);
   }
 }
 
 .ov-clear-pose-btn:active {
-  transform: scale(0.98);
-  background: rgba(255, 255, 255, 0.14);
+  transform: scale(0.96);
+  background: rgba(255, 255, 255, 0.15);
 }
 
 @media (prefers-reduced-motion: reduce) {

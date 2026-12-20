@@ -163,14 +163,18 @@ describe("QA Wave 4 Regression: Camera Flow (BUG-48, BUG-58, BUG-63, BUG-03, BUG
     expect(card).not.toBeNull();
     expect(card?.querySelector(".pozy-squircle")).not.toBeNull();
 
+    const btnIdeas = /** @type {HTMLButtonElement | null} */ (
+      root.querySelector("#btn-nopose-ideas")
+    );
     const btnChoose = /** @type {HTMLButtonElement | null} */ (
       root.querySelector("#btn-nopose-choose")
     );
     const btnUpload = /** @type {HTMLButtonElement | null} */ (
       root.querySelector("#btn-nopose-upload")
     );
-    expect(btnChoose?.textContent).toContain("Выбрать позу");
-    expect(btnUpload?.querySelector("span")?.textContent).toContain("Загрузить фото");
+    expect(btnIdeas?.querySelector(".cam-ai-title")?.textContent).toContain("Подкинь идею");
+    expect(btnChoose?.querySelector("span")?.textContent).toContain("Выбрать позу");
+    expect(btnUpload?.querySelector("span")?.textContent).toContain("Из фото");
 
     const autoBtn = /** @type {HTMLButtonElement | null} */ (
       root.querySelector('button[data-mode="auto"]')
@@ -187,13 +191,13 @@ describe("QA Wave 4 Regression: Camera Flow (BUG-48, BUG-58, BUG-63, BUG-03, BUG
     btnChoose?.click();
     expect(getState().currentScreen).toBe("hub");
 
-    // Убрать позу в «Вид» переводит в свободную съёмку (+ Выбрать позу) без возврата карточки
+    // Убрать позу в «Режим» переводит в свободную съёмку (+ Выбрать позу) без возврата карточки
     navigateTo("camera");
     setActiveReference(makeRef("pose-clear-test"));
     view.render(getState());
     expect(root.querySelector("#cam-nopose-stage")?.hasAttribute("hidden")).toBe(true);
 
-    root.querySelector("#btn-morph-view")?.dispatchEvent(/** @type {any} */ ({ type: "click" }));
+    root.querySelector("#btn-morph-mode")?.dispatchEvent(/** @type {any} */ ({ type: "click" }));
     root.querySelector("#btn-clear-pose")?.dispatchEvent(/** @type {any} */ ({ type: "click" }));
     expect(getState().activeReference).toBeNull();
     expect(root.querySelector("#cam-nopose-stage")?.hasAttribute("hidden")).toBe(true);
