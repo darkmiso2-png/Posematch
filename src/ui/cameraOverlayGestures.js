@@ -5,31 +5,7 @@ import {
 } from "../core/overlayTransformLogic.js";
 import { clamp } from "../core/poseMath.js";
 import { getState, setOverlayTransform } from "../state/store.js";
-
-const CTRL_CLASSES = [
-  "cam-top",
-  "cam-bottom",
-  "morph-dock-wrap",
-  "cam-queue-pill-wrap",
-  "cam-denied-overlay",
-  "cam-nopose-stage",
-  "cam-nopose-card",
-  "countdown-overlay"
-];
-
-/** @param {EventTarget | null} target @returns {boolean} */
-function isControlTarget(target) {
-  let cur = /** @type {any} */ (target);
-  while (cur && typeof cur === "object") {
-    const tag = String(cur.tagName || "").toUpperCase();
-    if (tag === "BUTTON" || tag === "INPUT" || tag === "SELECT" || tag === "A") return true;
-    const role = typeof cur.getAttribute === "function" ? cur.getAttribute("role") : null;
-    if (role === "button" || role === "slider" || role === "radio" || role === "tab") return true;
-    if (CTRL_CLASSES.some((c) => cur.classList?.contains?.(c))) return true;
-    cur = cur.parentElement || null;
-  }
-  return false;
-}
+import { isCameraControlTarget } from "./screens/cameraDockHelpers.js";
 
 /**
  * Контроллер pointer-жестов «Вид → Подгонка»: drag, pinch-to-zoom и подсказка «Тяни кадр».
@@ -91,7 +67,7 @@ export function createCameraOverlayGestures(options) {
   /** @param {PointerEvent} e */
   function onDown(e) {
     if (!isAdjustActive() || !getState().activeReference || getState().runtime.cameraError) return;
-    if ((typeof e.button === "number" && e.button > 0) || isControlTarget(e.target)) return;
+    if ((typeof e.button === "number" && e.button > 0) || isCameraControlTarget(e.target)) return;
     const pid = typeof e.pointerId === "number" ? e.pointerId : 1;
     try {
       viewportBox.setPointerCapture?.(pid);

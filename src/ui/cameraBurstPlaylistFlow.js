@@ -1,0 +1,204 @@
+/** Оркестратор пост-скоринга серии (`[2.2]`) и автоперехода плейлиста (`[3.1]`). */
+import { selectBestBurstShot } from "../core/burstPostScoreLogic.js";
+import { BURST_SHOT_COUNT } from "../core/constants.js";
+import {
+  buildPlaylistUiSnapshot,
+  PLAYLIST_AUTO_ADVANCE_MS,
+  PLAYLIST_COMPLETE_TEXT,
+  resolvePlaylistPostShotAction
+} from "../core/playlistSessionLogic.js";
+import { PLAYLIST_HINT_DICTIONARY } from "../core/voiceHintsCatalog.js";
+import {
+  playBurstBestChime,
+  playPlaylistAdvanceStep,
+  playPlaylistCompleteChord
+} from "../services/audioFxV13.js";
+import { speakRussianHint } from "../services/audioVoiceService.js";
+import { annotateBurstGroup, getState, setPoseQueueIndex } from "../state/store.js";
+
+/**
+ * @typedef {"capturing" | "scoring" | "result" | "all_failed"} BurstPillPhase
+ * @typedef {{ phase: BurstPillPhase, completed: number, total: number, bestBurstIndex?: number | null }} BurstPillStatus
+ * @typedef {{ phase: "advancing" | "completed", text: string, nextIndex?: number }} PlaylistBannerState
+ * @typedef {"off" | "idle" | "capturing" | "done"} BurstRingMode
+ * @typedef {{
+ *   isCameraViewActive: () => boolean,
+ *   getState?: typeof getState,
+ *   setPoseQueueIndex?: typeof setPoseQueueIndex,
+ *   annotateBurstGroup?: typeof annotateBurstGroup,
+ *   setBurstStatus?: (status: BurstPillStatus | null) => void,
+ *   setBurstRingState?: (mode: BurstRingMode, completedCount?: number) => void,
+ *   setBurstThumbCount?: (count: number) => void,
+ *   setPlaylistBanner?: (banner: PlaylistBannerState | null) => void,
+ *   onAutoAdvancePose?: (nextIndex: number, dir: 1 | -1) => void,
+ *   speakHint?: (text: string, hintId: import("../core/voiceHintsCatalog.js").PlaylistBurstHintId) => void
+ * }} CameraBurstPlaylistFlowDeps
+ */
+
+export const BURST_RESULT_PILL_MS = 2400;
+
+/** @param {CameraBurstPlaylistFlowDeps} deps */
+export function createCameraBurstPlaylistFlow(deps) {
+  const [readState, applyIdx, annotate] = [
+    deps.getState || getState,
+    deps.setPoseQueueIndex || setPoseQueueIndex,
+    deps.annotateBurstGroup || annotateBurstGroup
+  ];
+  let advanceToken = 0;
+  /** @type {ReturnType<typeof setTimeout> | null} */
+  let advanceTimer = null;
+  /** @type {ReturnType<typeof setTimeout> | null} */
+  let burstPillTimer = null;
+  /** @type {import("../core/playlistSessionLogic.js").PlaylistPhase} */
+  let playlistPhase = "active";
+
+  const clearBurstTimer = () => {
+    if (burstPillTimer !== null) clearTimeout(burstPillTimer);
+    burstPillTimer = null;
+  };
+  const clearBurstStatus = (resetRing = true) => {
+    clearBurstTimer();
+    deps.setBurstStatus?.(null);
+    if (resetRing)
+      deps.setBurstRingState?.(readState().settings.captureMode === "burst" ? "idle" : "off", 0);
+  };
+  const cancelPlaylistAdvance = (clearBanner = true) => {
+    advanceToken += 1;
+    if (advanceTimer !== null) clearTimeout(advanceTimer);
+    advanceTimer = null;
+    playlistPhase = "active";
+    if (clearBanner) deps.setPlaylistBanner?.(null);
+  };
+
+  /** @param {string} text @param {import("../core/voiceHintsCatalog.js").PlaylistBurstHintId} hintId */
+  const emitVoice = (text, hintId) => {
+    if (deps.speakHint) return void deps.speakHint(text, hintId);
+    const st = readState();
+    if (!st.settings.voiceHints && !st.settings.voice) return;
+    const lang = st.settings.hintLang === "EN" ? "EN" : st.settings.lang;
+    const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+    speakRussianHint(text, true, now, 0, hintId, true, lang);
+  };
+
+  const scheduleBurstHide = () => {
+    clearBurstTimer();
+    burstPillTimer = setTimeout(() => {
+      burstPillTimer = null;
+      clearBurstStatus(true);
+    }, BURST_RESULT_PILL_MS);
+  };
+
+  /** @returns {boolean} */
+  function schedulePlaylistPostShot() {
+    if (!deps.isCameraViewActive()) return false;
+    const st = readState();
+    if (!st.activeReference || st.runtime.cameraError) return false;
+    const act = resolvePlaylistPostShotAction(st.poseQueue, st.poseQueueIndex);
+    if (act.action === "none") return false;
+    cancelPlaylistAdvance(false);
+    if (act.action === "complete") {
+      playlistPhase = "completed";
+      deps.setPlaylistBanner?.({ phase: "completed", text: PLAYLIST_COMPLETE_TEXT });
+      playPlaylistCompleteChord(false);
+      emitVoice(PLAYLIST_HINT_DICTIONARY.playlist_complete, "playlist_complete");
+      return true;
+    }
+    const snap = buildPlaylistUiSnapshot({
+      poseQueue: st.poseQueue,
+      poseQueueIndex: st.poseQueueIndex,
+      poses: [...(st.savedCalibrations || []), ...(st.presets || [])],
+      myPacks: st.myPacks,
+      phase: "advancing",
+      activeRef: st.activeReference
+    });
+    playlistPhase = "advancing";
+    deps.setPlaylistBanner?.({
+      phase: "advancing",
+      text: snap.bannerText,
+      nextIndex: act.nextIndex
+    });
+    playPlaylistAdvanceStep(false);
+    emitVoice(PLAYLIST_HINT_DICTIONARY.playlist_next_pose, "playlist_next_pose");
+    const token = ++advanceToken;
+    advanceTimer = setTimeout(() => {
+      advanceTimer = null;
+      if (token !== advanceToken || !deps.isCameraViewActive()) return;
+      clearBurstStatus(true);
+      playlistPhase = "active";
+      deps.setPlaylistBanner?.(null);
+      applyIdx(act.nextIndex);
+      deps.onAutoAdvancePose?.(act.nextIndex, 1);
+    }, PLAYLIST_AUTO_ADVANCE_MS);
+    return true;
+  }
+
+  /** @param {number} savedCount @param {readonly import("./cameraBurstRunner.js").BurstCapturedFrameInfo[] | undefined} [frames] @param {string} [groupIdArg] */
+  function handleBurstFinished(savedCount, frames = [], groupIdArg = "") {
+    clearBurstTimer();
+    const valid = Array.isArray(frames)
+      ? frames.filter((f) => Boolean(f && f.saved && f.shotId))
+      : [];
+    if (savedCount >= 2 && valid.length >= 2) {
+      const sel = selectBestBurstShot(
+        groupIdArg || valid[0].burstGroupId || "",
+        valid.map((f) => ({ ...f, shotId: /** @type {string} */ (f.shotId) }))
+      );
+      const count = sel.frames.length;
+      if (sel.bestShotId && sel.burstGroupId) {
+        annotate(sel.burstGroupId, sel.bestShotId, count, sel.scoreByShotId);
+      }
+      deps.setBurstThumbCount?.(count);
+      deps.setBurstRingState?.("done", count);
+      if (sel.allFailed) {
+        deps.setBurstStatus?.({ phase: "all_failed", completed: count, total: count });
+        scheduleBurstHide();
+        return { selection: sel, playlistScheduled: false };
+      }
+      playBurstBestChime(false);
+      deps.setBurstStatus?.({
+        phase: "result",
+        completed: count,
+        total: count,
+        bestBurstIndex: sel.bestBurstIndex
+      });
+      scheduleBurstHide();
+      return { selection: sel, playlistScheduled: schedulePlaylistPostShot() };
+    }
+    deps.setBurstThumbCount?.(0);
+    clearBurstStatus(true);
+    return {
+      selection: null,
+      playlistScheduled: savedCount > 0 ? schedulePlaylistPostShot() : false
+    };
+  }
+
+  const deactivate = () => {
+    cancelPlaylistAdvance(true);
+    clearBurstTimer();
+    deps.setBurstStatus?.(null);
+    deps.setBurstRingState?.("off", 0);
+    deps.setBurstThumbCount?.(0);
+  };
+
+  return {
+    onBurstProgress: (completed, total = BURST_SHOT_COUNT) => {
+      clearBurstTimer();
+      cancelPlaylistAdvance(true);
+      deps.setBurstRingState?.("capturing", completed);
+      deps.setBurstStatus?.({ phase: "capturing", completed, total });
+    },
+    onBurstScoringStart: (saved, total = BURST_SHOT_COUNT) => {
+      clearBurstTimer();
+      deps.setBurstStatus?.({ phase: "scoring", completed: saved, total });
+    },
+    handleBurstFinished,
+    handleSingleShotFinished: () => (deps.setBurstThumbCount?.(0), schedulePlaylistPostShot()),
+    schedulePlaylistPostShot,
+    onManualPoseStep: () => (cancelPlaylistAdvance(true), clearBurstStatus(true)),
+    cancelPlaylistAdvance,
+    clearBurstStatus,
+    deactivate,
+    cleanup: deactivate,
+    getPlaylistPhase: () => playlistPhase
+  };
+}
