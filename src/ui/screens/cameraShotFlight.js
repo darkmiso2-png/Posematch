@@ -63,20 +63,43 @@ export function createCameraShotFlight(options) {
       return;
     }
 
-    const img = document.createElement("img");
-    img.className = "thumb-preview-img";
-    img.src = src;
-    img.alt = "";
-    img.setAttribute("aria-hidden", "true");
+    const existingImg =
+      typeof btnGallery.querySelector === "function"
+        ? /** @type {HTMLImageElement | null} */ (btnGallery.querySelector(".thumb-preview-img"))
+        : null;
+    const reuseImg = Boolean(existingImg && existingImg.dataset?.shotSrc === src);
+    const img = reuseImg ? existingImg : document.createElement("img");
+    if (!reuseImg && img) {
+      img.className = "thumb-preview-img";
+      img.dataset.shotSrc = src;
+      img.src = src;
+      img.alt = "";
+      img.setAttribute("aria-hidden", "true");
+    }
 
-    if (badgeNum > 1) {
+    if (reuseImg) {
+      const existingBadge = btnGallery.querySelector?.("#cam-thumb-badge") || null;
+      if (badgeNum > 1) {
+        if (existingBadge) existingBadge.textContent = String(badgeNum);
+        else {
+          const badge = document.createElement("span");
+          badge.id = "cam-thumb-badge";
+          badge.className = "thumb-count-badge tabnum";
+          badge.textContent = String(badgeNum);
+          badge.setAttribute("aria-hidden", "true");
+          btnGallery.appendChild(badge);
+        }
+      } else if (existingBadge) {
+        removeDomNode(existingBadge);
+      }
+    } else if (badgeNum > 1 && img) {
       const badge = document.createElement("span");
       badge.id = "cam-thumb-badge";
       badge.className = "thumb-count-badge tabnum";
       badge.textContent = String(badgeNum);
       badge.setAttribute("aria-hidden", "true");
       btnGallery.replaceChildren(img, badge);
-    } else {
+    } else if (img) {
       btnGallery.replaceChildren(img);
     }
     btnGallery.setAttribute("aria-label", `Открыть галерею (${count})`);

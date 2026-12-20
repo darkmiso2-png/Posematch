@@ -75,7 +75,7 @@ export async function installCameraQaMocks(context) {
           value: undefined
         });
       } catch {
-        /* ignore non-configurable host */
+        /* ignore */
       }
     }
   });
@@ -133,37 +133,18 @@ export async function runGalleryWaveBSteps({ page, snap }) {
     });
     const baseTs = Date.now() - 4000;
     const mk = (/** @type {string} */ id, /** @type {Blob} */ blob, /** @type {Record<string, unknown>} */ ex) => ({
-      id,
-      imageBlob: blob,
-      imageUrl: URL.createObjectURL(blob),
-      createdAt: baseTs + Number(ex.offset || 0),
-      width: 538,
-      height: 720,
-      referenceId: "stand-straight",
-      referenceName: "Уличная стойка",
-      score: 94,
-      framing: "full",
-      trackingMode: "skeleton",
-      userLandmarks: refStand,
-      refLandmarks: refStand,
-      ...ex
+      id, imageBlob: blob, imageUrl: URL.createObjectURL(blob), createdAt: baseTs + Number(ex.offset || 0),
+      width: 538, height: 720, referenceId: "stand-straight", referenceName: "Уличная стойка",
+      score: 94, framing: "full", trackingMode: "skeleton", userLandmarks: refStand, refLandmarks: refStand, ...ex
     });
     store.addCapturedShot(mk("qa-b1", bWall, { offset: 100, score: 86, userLandmarks: refWall, burstGroupId: "burst-qa-1", burstIndex: 1, burstCount: 3 }));
     store.addCapturedShot(mk("qa-b2", bStand, { offset: 200, score: 94, burstGroupId: "burst-qa-1", burstIndex: 2, burstCount: 3 }));
     store.addCapturedShot(mk("qa-b3", bStand, { offset: 300, score: 84, userLandmarks: userBad, breakdown, burstGroupId: "burst-qa-1", burstIndex: 3, burstCount: 3 }));
     store.annotateBurstGroup("burst-qa-1", "qa-b2", 3, { "qa-b1": 86, "qa-b2": 94, "qa-b3": 84 });
-    store.addCapturedShot(
-      mk("qa-p4", bPort, {
-        offset: 400,
-        referenceId: "closeup-portrait",
-        referenceName: "Крупный портрет",
-        score: 97,
-        framing: "closeup",
-        trackingMode: "face",
-        userLandmarks: null,
-        refLandmarks: null
-      })
-    );
+    store.addCapturedShot(mk("qa-p4", bPort, {
+      offset: 400, referenceId: "closeup-portrait", referenceName: "Крупный портрет",
+      score: 97, framing: "closeup", trackingMode: "face", userLandmarks: null, refLandmarks: null
+    }));
     store.selectShot("qa-b2");
   });
 
@@ -211,18 +192,9 @@ export async function runCameraWaveBSteps({ page, baseUrl, snap }) {
     const store = await import(new URL("./src/state/store.js", window.location.href).href);
     const blob = await (await fetch("./assets/images/pose-stand-straight.webp")).blob();
     store.addCapturedShot({
-      id: "qa-cam-seed-1",
-      imageBlob: blob,
-      imageUrl: URL.createObjectURL(blob),
-      createdAt: Date.now() - 2000,
-      width: 538,
-      height: 720,
-      referenceId: "stand-straight",
-      referenceName: "Уличная стойка",
-      score: 91,
-      framing: "full",
-      userLandmarks: null,
-      refLandmarks: null
+      id: "qa-cam-seed-1", imageBlob: blob, imageUrl: URL.createObjectURL(blob),
+      createdAt: Date.now() - 2000, width: 538, height: 720, referenceId: "stand-straight",
+      referenceName: "Уличная стойка", score: 91, framing: "full", userLandmarks: null, refLandmarks: null
     });
     const preset = store.getState().presets.find((p) => p.id === "closeup-portrait");
     if (preset) store.setActiveReference(preset);
@@ -308,7 +280,8 @@ export async function runCameraWaveBSteps({ page, baseUrl, snap }) {
     undefined,
     { timeout: 6_000 }
   );
-  await sleep(120);
+  await sleep(520);
+  await resetImageObserver(page);
   await snap("v13-cam-smart-burst", "v1.3 Camera smart burst");
 
   // 4) [3.1] Guided Pose Playlist + [AI-24] Spot Anchor
@@ -318,13 +291,17 @@ export async function runCameraWaveBSteps({ page, baseUrl, snap }) {
     const presets = store.getState().presets;
     const queueIds = ["stand-straight", "wall-lean", "half-turn", "in-motion", "chair-sit"]
       .filter((id) => presets.some((p) => p.id === id));
-    store.updateSettings({ captureMode: "auto", horizonLevel: false });
+    store.updateSettings({ captureMode: "auto", threshold: 95, horizonLevel: false });
     store.startPoseQueue(queueIds);
     store.setPoseQueueIndex(1);
     const wall = presets.find((p) => p.id === "wall-lean");
     if (wall) {
       const live = wall.landmarks.map((p, i) =>
-        i === 14 ? { ...p, x: p.x - 0.035, y: p.y + 0.02 } : { ...p }
+        i === 13 || i === 15
+          ? { ...p, x: p.x + 0.05, y: p.y - 0.06 }
+          : i === 14 || i === 16
+            ? { ...p, x: p.x - 0.045, y: p.y + 0.04 }
+            : { ...p }
       );
       /** @type {any} */ (window).__pozyQaMpMock = {
         landmarks: [live],

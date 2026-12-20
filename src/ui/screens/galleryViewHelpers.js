@@ -110,9 +110,9 @@ export function renderGalleryStageMedia(container, params) {
   const firstChild = /** @type {HTMLElement | null} */ (container.children?.[0] || null);
   const canKeepPhoto = Boolean(
     firstChild &&
-      firstChild.classList?.contains?.("gal-photo-layer") &&
-      firstChild.dataset?.shotId === shot.id &&
-      firstChild.dataset?.shotSrc === src
+    firstChild.classList?.contains?.("gal-photo-layer") &&
+    firstChild.dataset?.shotId === shot.id &&
+    firstChild.dataset?.shotSrc === src
   );
 
   /** @type {HTMLElement[]} */
@@ -157,9 +157,13 @@ export function renderGalleryStageMedia(container, params) {
 
   if (canKeepPhoto) {
     while (container.children.length > 1) {
-      const last = container.children[container.children.length - 1];
+      const last = /** @type {any} */ (container.children[container.children.length - 1]);
       if (typeof last.remove === "function") last.remove();
-      else container.removeChild(last);
+      else if (typeof container.removeChild === "function") container.removeChild(last);
+      else if (Array.isArray(container.children)) {
+        container.children.pop();
+        last.parentElement = null;
+      } else break;
     }
     for (const node of overlays) container.appendChild(node);
     return;
