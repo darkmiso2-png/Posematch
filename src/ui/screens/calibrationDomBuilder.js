@@ -14,6 +14,7 @@ export { CALIBRATION_LAYER_MODES };
  * @typedef {Object} CalibrationDomRefs
  * @property {HTMLElement} noticeEl
  * @property {HTMLButtonElement} backBtn
+ * @property {HTMLElement} backLabelEl
  * @property {HTMLButtonElement} qrBtn
  * @property {HTMLElement} titleEl
  * @property {HTMLElement} subtitleEl
@@ -206,6 +207,7 @@ export function mountCalibrationScreenDom(root) {
   return {
     noticeEl,
     backBtn,
+    backLabelEl: backLabel,
     qrBtn,
     titleEl,
     subtitleEl,

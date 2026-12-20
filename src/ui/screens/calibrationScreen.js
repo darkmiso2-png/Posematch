@@ -13,7 +13,7 @@ import {
 } from "../../core/waveBSanitizerHelpers.js";
 import { AudioFX } from "../../services/audioFx.js";
 import { Haptics } from "../../services/hapticsService.js";
-import { getState } from "../../state/store.js";
+import { getCalibrationReturnScreen, getState } from "../../state/store.js";
 import { clearGhostSilhouetteCache } from "../ghostSilhouetteRenderer.js";
 import { createScreenNotice } from "../screenNotice.js";
 import { mountCalibrationScreenDom } from "./calibrationDomBuilder.js";
@@ -61,6 +61,7 @@ export function createCalibrationScreen(root, callbacks = {}) {
     currentLayerMode: "skeleton",
     trackingMode: "skeleton",
     silOpacity: DEFAULT_SILHOUETTE_OPACITY,
+    initialSilOpacity: DEFAULT_SILHOUETTE_OPACITY,
     faceGuideStyle: "oval",
     initialFaceGuideStyle: "oval",
     targetPitchDeg: null,
@@ -122,7 +123,7 @@ export function createCalibrationScreen(root, callbacks = {}) {
   const pushHistory = (draft) => {
     s.historyStack = pushCalibrationHistory(
       s.historyStack,
-      createCalibrationSnapshot(draft.landmarks, s.isMirrored, s.isSwappedLr)
+      createCalibrationSnapshot(draft.landmarks, s.isMirrored, s.isSwappedLr, s.targetPitchDeg)
     );
     syncUndoButton();
   };
@@ -175,7 +176,12 @@ export function createCalibrationScreen(root, callbacks = {}) {
   function toggleJoint(idx) {
     const draft = getState().draftCalibration;
     if (!draft || idx < 0 || s.trackingMode !== "skeleton") return;
-    const snap = createCalibrationSnapshot(draft.landmarks, s.isMirrored, s.isSwappedLr);
+    const snap = createCalibrationSnapshot(
+      draft.landmarks,
+      s.isMirrored,
+      s.isSwappedLr,
+      s.targetPitchDeg
+    );
     if (toggleJointVisibility(draft.landmarks, idx) === null) return;
     dismissUnclump();
     commitHistorySnapshot(snap);
@@ -201,6 +207,7 @@ export function createCalibrationScreen(root, callbacks = {}) {
     setTrackingMode: (next) => (s.trackingMode = next),
     getSilOpacity: () => s.silOpacity,
     setSilOpacity: (next) => (s.silOpacity = clamp(Math.round(next), 0, 100)),
+    getInitialSilOpacity: () => s.initialSilOpacity,
     getFaceGuideStyle: () => s.faceGuideStyle,
     setFaceGuideStyle: (next) => (s.faceGuideStyle = sanitizeFaceGuideStyle(next)),
     getInitialFaceGuideStyle: () => s.initialFaceGuideStyle,
@@ -244,6 +251,7 @@ export function createCalibrationScreen(root, callbacks = {}) {
   function render(state) {
     const draft = state.draftCalibration;
     if (!draft) return;
+    dom.backLabelEl.textContent = getCalibrationReturnScreen() === "camera" ? "Камера" : "Позы";
     if (draft !== activeDraftObj) {
       activeDraftObj = draft;
       clearGhostSilhouetteCache();
@@ -253,6 +261,7 @@ export function createCalibrationScreen(root, callbacks = {}) {
         isSwappedLr: false,
         showSwapHint: false
       });
+      draft.trackingMode = s.trackingMode;
       dom.nameInput.value = draft.name || "";
       dom.titleEl.textContent = draft.name || "Калибровка";
       dom.stageEl.style.background = draft.bg || "";
@@ -266,6 +275,7 @@ export function createCalibrationScreen(root, callbacks = {}) {
   }
 
   function cleanup() {
+    activeDraftObj = null;
     loaders.cleanup();
     gestures.cleanup();
     hideLoupe();

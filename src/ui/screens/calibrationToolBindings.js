@@ -13,11 +13,9 @@ import {
   swapLeftRightLandmarks
 } from "../../core/calibrationUnclumpLogic.js";
 import { FRAMING_LABELS } from "../../core/constants.js";
-import {
-  DEFAULT_SILHOUETTE_OPACITY,
-  validateCalibrationForMode
-} from "../../core/trackingModeLogic.js";
+import { validateCalibrationForMode } from "../../core/trackingModeLogic.js";
 import { AudioFX } from "../../services/audioFx.js";
+import { playErrorThud } from "../../services/audioFxV13.js";
 import { Haptics } from "../../services/hapticsService.js";
 import {
   cancelCalibrationDraft,
@@ -68,7 +66,8 @@ export function bindCalibrationToolButtons(ctx, helpers) {
     const snap = createCalibrationSnapshot(
       draft.landmarks,
       ctx.getIsMirrored(),
-      ctx.getIsSwappedLr()
+      ctx.getIsSwappedLr(),
+      ctx.getTargetPitchDeg()
     );
     const idx = Number(/** @type {HTMLElement} */ (chip).dataset.jointIndex);
     if (setJointVisibility(draft.landmarks, idx, true)) {
@@ -106,6 +105,9 @@ export function bindCalibrationToolButtons(ctx, helpers) {
       const restoredSwapped = Boolean(entry.isSwappedLr);
       ctx.setIsSwappedLr(restoredSwapped);
       ctx.setSwapHintVisible(restoredSwapped);
+      if ("targetPitchDeg" in entry) {
+        ctx.setTargetPitchDeg(entry.targetPitchDeg ?? null);
+      }
     }
     ctx.dismissUnclump();
     finishSoftDismiss();
@@ -129,8 +131,8 @@ export function bindCalibrationToolButtons(ctx, helpers) {
 
   dom.mirrorBtn.addEventListener("click", () => {
     const draft = ctx.getDraft();
-    if (!draft) return;
-    if (ctx.getTrackingMode() === "skeleton") ctx.pushHistory(draft);
+    if (!draft || dom.mirrorBtn.disabled) return;
+    ctx.pushHistory(draft);
     ctx.dismissUnclump();
     ctx.setSwapHintVisible(false);
     ctx.setIsMirrored(!ctx.getIsMirrored());
@@ -159,17 +161,14 @@ export function bindCalibrationToolButtons(ctx, helpers) {
     }
 
     if (mode === "silhouette") {
-      if (
-        !ctx.getIsMirrored() &&
-        ctx.getSilOpacity() === DEFAULT_SILHOUETTE_OPACITY &&
-        !pitchChanged
-      ) {
+      const initialSilOpacity = ctx.getInitialSilOpacity();
+      if (!ctx.getIsMirrored() && ctx.getSilOpacity() === initialSilOpacity && !pitchChanged) {
         return;
       }
       if (ctx.getIsMirrored()) draft.landmarks = mirrorCalibrationLandmarks(draft.landmarks);
       ctx.setIsMirrored(false);
       ctx.syncDraftFaceForMirror();
-      ctx.setSilOpacity(DEFAULT_SILHOUETTE_OPACITY);
+      ctx.setSilOpacity(initialSilOpacity);
       ctx.setTargetPitchDeg(ctx.getInitialTargetPitchDeg());
       ctx.dismissUnclump();
       helpers.resetDetentBucket();
@@ -210,6 +209,8 @@ export function bindCalibrationToolButtons(ctx, helpers) {
     const faceData = ctx.getFaceData();
     const skelCheck = validateCalibrationForMode(draft.landmarks, trackingMode, faceData);
     if (!skelCheck.ok) {
+      playErrorThud(true);
+      Haptics.tick();
       ctx.showNotice(skelCheck.error, "error");
       return;
     }
@@ -238,6 +239,8 @@ export function bindCalibrationToolButtons(ctx, helpers) {
     };
     const res = commitCalibrationDraft(payload, true);
     if (!res.ok) {
+      playErrorThud(true);
+      Haptics.tick();
       ctx.showNotice(res.error, "error");
       if (res.error.toLowerCase().includes("название")) dom.nameInput.focus();
       return;

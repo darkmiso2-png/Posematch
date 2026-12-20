@@ -42,9 +42,9 @@
 }
 
 .shutter-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  justify-content: space-between;
   padding: 0 18px;
   pointer-events: none;
 }
@@ -53,6 +53,8 @@
 }
 
 .cam-switch {
+  grid-column: 1;
+  justify-self: start;
   width: 46px;
   height: 46px;
   border-radius: 50%;
@@ -65,9 +67,11 @@
     background 0.2s ease,
     opacity 0.35s ease;
 }
-.cam-switch:hover:not(:disabled) {
-  transform: scale(1.06);
-  background: var(--clear-bg-hover);
+@media (hover: hover) {
+  .cam-switch:hover:not(:disabled) {
+    transform: scale(1.06);
+    background: var(--clear-bg-hover);
+  }
 }
 .cam-switch:disabled {
   opacity: 0.45;
@@ -118,8 +122,6 @@
     rgba(28, 32, 40, 0.72) 0%,
     rgba(12, 15, 20, 0.92) 100%
   );
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
   transition: opacity 0.55s ease;
 }
 .viewport-box.is-switching-camera::after {

@@ -1,5 +1,33 @@
 import { resolveEffectiveCameraOverlayStyle } from "../core/trackingModeLogic.js";
 import { drawStageOverlay } from "./overlayRenderer.js";
+import { readPortraitCoatingPalette } from "./portraitGuideRenderer.js";
+
+/**
+ * Кэш палитры покрытия (считывает CSS-переменные только при смене `settings.coating`, 0 `getComputedStyle` в rAF).
+ */
+export function createCoatingPaletteCache() {
+  let cachedCoating = "";
+  /** @type {{ c1: string, c2: string } | null} */
+  let cachedPalette = null;
+  return {
+    /**
+     * @param {HTMLCanvasElement | null | undefined} canvas
+     * @param {string | undefined} coating
+     * @returns {{ c1: string, c2: string }}
+     */
+    get(canvas, coating) {
+      const key = coating || "opal";
+      if (cachedPalette && cachedCoating === key) return cachedPalette;
+      cachedCoating = key;
+      cachedPalette = readPortraitCoatingPalette(canvas);
+      return cachedPalette;
+    },
+    reset() {
+      cachedCoating = "";
+      cachedPalette = null;
+    }
+  };
+}
 
 /**
  * Очищает canvas оверлея камеры.
@@ -127,13 +155,14 @@ export function evaluateCameraFrameDecision(p) {
  *   mirrorCamera: boolean,
  *   smoothing: import("../core/types.js").SmoothingState,
  *   settings: import("../core/types.js").AppSettings,
- *   overlayTransform: import("../core/types.js").OverlayTransform
+ *   overlayTransform: import("../core/types.js").OverlayTransform,
+ *   palette?: { c1: string, c2: string }
  * }} p
  */
 export function renderCameraFrameOverlay(p) {
   const { canvas: c, cameraView, ref, settings } = p;
-  const photoEl = c.parentElement?.querySelector?.("#cam-photo-overlay") || null;
   const hasPhotoLayer = Boolean(cameraView.hasActivePhotoOverlay?.());
+  const hasGhostCutout = Boolean(cameraView.hasGhostCutout?.());
   const rawOverlayStyle = resolveEffectiveCameraOverlayStyle(ref, settings.overlayStyle);
   drawStageOverlay(
     p.ctx,
@@ -152,10 +181,11 @@ export function renderCameraFrameOverlay(p) {
       faceGuideStyle: ref.faceGuideStyle || "oval",
       faceEvaluation: p.faceEvaluation,
       effectiveMirrorRef: p.effectiveMirrorRef,
+      palette: p.palette,
       overlayStyle: p.decisionMode === "silhouette" && !hasPhotoLayer ? "ghost" : rawOverlayStyle,
       overlayOpacity: settings.overlayOpacity,
       hasPhotoLayer,
-      hasGhostCutout: Boolean(photoEl?.classList?.contains("is-ghost-cutout")),
+      hasGhostCutout,
       overlayTransform: p.overlayTransform,
       effectiveCameraMirror: p.mirrorCamera,
       stageWidth: c.clientWidth || c.width,
@@ -163,4 +193,53 @@ export function renderCameraFrameOverlay(p) {
       aspectRatio: settings.aspectRatio
     }
   );
+}
+
+/**
+ * Согласует HUD-подсказку и речевую реплику с приоритетом дрейфа якоря `spot_return_anchor` (`AUD-07`).
+ * @param {{
+ *   anchorDrift: { drifted?: boolean, hint?: string, hintId?: "spot_return_anchor" | null } | null | undefined,
+ *   gateBlocked: boolean,
+ *   resolvedHint: { hint: string, hintId: string, isPitchHint: boolean },
+ *   shouldSpeakHint: boolean,
+ *   gazeVoiceHint: { hint: string, hintId: import("../core/voiceHintsCatalog.js").GazeHintId } | null,
+ *   hasVoicePresence: boolean,
+ *   suppressFeedback: boolean
+ * }} p
+ * @returns {{
+ *   displayHint: string,
+ *   activeSpeech: { text: string, id: import("../core/voiceHintsCatalog.js").AnyVoiceHintId | undefined, isGaze: boolean } | null
+ * }}
+ */
+export function resolveFrameHudAndSpeech(p) {
+  const { anchorDrift, resolvedHint } = p;
+  const useAnchor = Boolean(
+    anchorDrift?.drifted &&
+    !p.gateBlocked &&
+    !resolvedHint.isPitchHint &&
+    resolvedHint.hintId !== "enter_frame"
+  );
+  const displayHint = useAnchor ? anchorDrift?.hint || resolvedHint.hint : resolvedHint.hint;
+  if (useAnchor && anchorDrift?.hint && p.hasVoicePresence && !p.suppressFeedback) {
+    return {
+      displayHint,
+      activeSpeech: {
+        text: anchorDrift.hint,
+        id: anchorDrift.hintId || "spot_return_anchor",
+        isGaze: false
+      }
+    };
+  }
+  const activeSpeech = p.shouldSpeakHint
+    ? {
+        text: resolvedHint.hint,
+        id: /** @type {import("../core/voiceHintsCatalog.js").AnyVoiceHintId | undefined} */ (
+          resolvedHint.hintId || undefined
+        ),
+        isGaze: false
+      }
+    : p.gazeVoiceHint
+      ? { text: p.gazeVoiceHint.hint, id: p.gazeVoiceHint.hintId, isGaze: true }
+      : null;
+  return { displayHint, activeSpeech };
 }

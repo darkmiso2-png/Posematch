@@ -229,9 +229,13 @@ describe("Slice 3: QR codec bounds, degenerate skeletons, URL hygiene & save-bef
   it("rejects oversized v1 in O(1), <2 segments, control/bidi & clamps only in binary pack", () => {
     expect(decodePoseFromQrPayload(`v1.${"A".repeat(100_000)}`).ok).toBe(false);
     const hidden = createDefaultSkeleton().map((pt) => ({ ...pt, visibility: 0 }));
-    expect(decodePoseFromQrPayload(encodePoseToQrPayload(makePose({ landmarks: hidden }))).ok).toBe(
-      false
-    );
+    expect(() => encodePoseToQrPayload(makePose({ landmarks: hidden }))).toThrow();
+    const sparseName = new TextEncoder().encode("Sparse");
+    const sparseBuf = new Uint8Array(3 + sparseName.length + 165);
+    sparseBuf.set([1, 0, sparseName.length], 0);
+    sparseBuf.set(sparseName, 3);
+    packQrLandmarks(hidden, sparseBuf, 3 + sparseName.length);
+    expect(decodePoseFromQrPayload(`v1.${bytesToBase64Url(sparseBuf)}`).ok).toBe(false);
 
     const ctrl = decodePoseFromQrPayload(
       encodePoseToQrPayload(makePose({ name: "\u0000\u0001\u202e" }))

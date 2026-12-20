@@ -105,6 +105,7 @@ export function createCameraWaveBSlot(deps) {
     if (!seriesBar.hasBurstStatus()) {
       const mode =
         state.settings.captureMode === "burst" &&
+        Boolean(state.activeReference) &&
         !hasCameraError &&
         state.currentScreen === "camera"
           ? "idle"

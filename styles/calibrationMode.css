@@ -176,8 +176,13 @@
   color: var(--ink);
   font-weight: 600;
 }
-.calib-pitch-btn:active {
+.calib-pitch-btn:active:not(:disabled) {
   transform: scale(0.96);
+}
+.calib-pitch-btn:disabled {
+  opacity: 0.48;
+  color: var(--calib-tool-disabled);
+  cursor: not-allowed;
 }
 .calib-pitch-btn svg {
   flex-shrink: 0;
@@ -244,6 +249,13 @@
   cursor: not-allowed;
 }
 
+.calib-face-style.is-disabled {
+  opacity: 0.56;
+}
+.calib-face-style .seg-item:disabled {
+  color: var(--calib-tool-disabled);
+  cursor: not-allowed;
+}
 .calib-qr-btn:disabled {
   opacity: 1;
   color: var(--calib-tool-disabled);

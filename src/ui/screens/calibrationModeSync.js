@@ -80,6 +80,7 @@ export function resolveCalibrationStageHint(p) {
  *   unclumpPillVisible: boolean,
  *   showSwapHint: boolean,
  *   silOpacity: number,
+ *   initialSilOpacity?: number,
  *   cutoutStatus: import("./calibrationCutoutLoader.js").CutoutLoadStatus,
  *   faceGuideStyle?: import("../../core/faceTypes.js").FaceGuideStyle,
  *   initialFaceGuideStyle?: import("../../core/faceTypes.js").FaceGuideStyle,
@@ -141,11 +142,15 @@ export function syncCalibrationModeUi(p) {
   dom.layerDockEl.hidden = !isSkeleton;
   dom.modeUi.silOpacityBarEl.hidden = !isSilhouette;
   dom.modeUi.faceStyleTrackEl.hidden = !isFace;
+  const faceToolsDisabled = isFace && !hasReadyFace;
+  dom.modeUi.faceStyleTrackEl.classList.toggle("is-disabled", faceToolsDisabled);
   dom.modeUi.faceStyleTrackEl.style.setProperty("--seg-index", faceStyle === "axes" ? "1" : "0");
   for (const [styleKey] of CALIBRATION_FACE_STYLES) {
     const btn = dom.modeUi.faceStyleButtons[styleKey];
     if (!btn) continue;
     const selected = styleKey === faceStyle;
+    btn.disabled = faceToolsDisabled;
+    btn.setAttribute("aria-disabled", String(faceToolsDisabled));
     btn.classList.toggle("is-active", selected);
     btn.setAttribute("aria-selected", String(selected));
   }
@@ -161,6 +166,8 @@ export function syncCalibrationModeUi(p) {
   const swapActive = canSwapLr && isSwappedLr;
   dom.swapLrBtn.classList.toggle("is-active", swapActive);
   dom.swapLrBtn.setAttribute("aria-pressed", String(swapActive));
+  dom.mirrorBtn.disabled = faceToolsDisabled;
+  dom.mirrorBtn.setAttribute("aria-disabled", String(faceToolsDisabled));
 
   dom.modeUi.silOpacityInput.value = String(silOpacity);
   dom.modeUi.silOpacityFillEl.style.setProperty("--range-pct", `${silOpacity}%`);
@@ -171,6 +178,8 @@ export function syncCalibrationModeUi(p) {
   const pitchActive = cleanPitch !== null;
   const pitchText = pitchActive ? formatTargetPitchShortLabel(cleanPitch) : "Ракурс";
   dom.modeUi.pitchLabelEl.textContent = pitchText;
+  dom.modeUi.pitchBtn.disabled = faceToolsDisabled;
+  dom.modeUi.pitchBtn.setAttribute("aria-disabled", String(faceToolsDisabled));
   dom.modeUi.pitchBtn.classList.toggle("is-active", pitchActive);
   dom.modeUi.pitchBtn.setAttribute("aria-pressed", String(pitchActive));
   dom.modeUi.pitchBtn.setAttribute(
@@ -178,7 +187,7 @@ export function syncCalibrationModeUi(p) {
     pitchActive ? `Целевой ракурс камеры: ${pitchText}` : "Целевой ракурс камеры: любой"
   );
 
-  const qrDisabled = !isSkeleton;
+  const qrDisabled = !isSkeleton || isSparse;
   dom.qrBtn.disabled = qrDisabled;
   dom.qrBtn.setAttribute("aria-disabled", String(qrDisabled));
 
@@ -186,11 +195,15 @@ export function syncCalibrationModeUi(p) {
   dom.confirmBtn.disabled = confirmDisabled;
   dom.confirmBtn.setAttribute("aria-disabled", String(confirmDisabled));
 
+  const initialSilOpacity =
+    typeof p.initialSilOpacity === "number" && Number.isFinite(p.initialSilOpacity)
+      ? p.initialSilOpacity
+      : DEFAULT_SILHOUETTE_OPACITY;
   const pitchChanged = cleanPitch !== initialPitch;
   const hasResettable = isFace
     ? isMirrored || faceStyle !== initialFaceStyle || pitchChanged
     : isSilhouette
-      ? isMirrored || silOpacity !== DEFAULT_SILHOUETTE_OPACITY || pitchChanged
+      ? isMirrored || silOpacity !== initialSilOpacity || pitchChanged
       : Boolean(
           draft &&
           (haveLandmarksChanged(draft.landmarks, draft.autoLandmarks) ||

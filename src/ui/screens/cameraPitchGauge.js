@@ -26,9 +26,21 @@ function makeNode(tag, cls, id) {
  * Вертикальная шкала целевого наклона камеры (`[2.7]`) справа от видоискателя
  * и iOS-пилюля запроса датчика наклона (`#cam-pitch-grant`, строго по клику).
  * Зелёная подсветка попадания задаётся исключительно CSS-классом `.is-locked`.
- * @param {{ viewportBox: HTMLElement, bottomEl?: HTMLElement | null, dockEl?: HTMLElement | null, onPermissionGranted?: () => void }} deps
+ * @param {{
+ *   viewportBox: HTMLElement,
+ *   bottomEl?: HTMLElement | null,
+ *   dockEl?: HTMLElement | null,
+ *   onPermissionGranted?: () => void,
+ *   onPermissionDismissed?: () => void
+ * }} deps
  */
-export function createCameraPitchGauge({ viewportBox, bottomEl, dockEl, onPermissionGranted }) {
+export function createCameraPitchGauge({
+  viewportBox,
+  bottomEl,
+  dockEl,
+  onPermissionGranted,
+  onPermissionDismissed
+}) {
   const pitchState = createPitchGuidanceState();
 
   const wrapEl = makeNode("div", "cam-pitch-wrap", "cam-pitch-wrap");
@@ -67,7 +79,13 @@ export function createCameraPitchGauge({ viewportBox, bottomEl, dockEl, onPermis
   );
   btnGrant.type = "button";
   btnGrant.textContent = "Разрешить";
-  permPillEl.append(chipHostEl, permTextEl, btnGrant);
+  const btnDismiss = /** @type {HTMLButtonElement} */ (
+    makeNode("button", "cam-pozy-pill-close", "cam-pitch-dismiss")
+  );
+  btnDismiss.type = "button";
+  btnDismiss.textContent = "×";
+  btnDismiss.setAttribute("aria-label", "Скрыть");
+  permPillEl.append(chipHostEl, permTextEl, btnGrant, btnDismiss);
   permWrapEl.appendChild(permPillEl);
 
   if (bottomEl && dockEl && dockEl.parentElement === bottomEl) {
@@ -80,6 +98,7 @@ export function createCameraPitchGauge({ viewportBox, bottomEl, dockEl, onPermis
 
   let suppressed = false;
   let hidePermissionPill = false;
+  let permDismissed = false;
   let wasLocked = false;
   /** @type {number | null} */
   let lastTargetPitchDeg = null;
@@ -112,7 +131,13 @@ export function createCameraPitchGauge({ viewportBox, bottomEl, dockEl, onPermis
   function render() {
     const snap = pitchState.getSnapshot();
     const needsPerm = needsOrientationPermission();
-    permWrapEl.hidden = !(snap.active && !suppressed && needsPerm && !hidePermissionPill);
+    permWrapEl.hidden = !(
+      snap.active &&
+      !suppressed &&
+      needsPerm &&
+      !permDismissed &&
+      !hidePermissionPill
+    );
 
     if (!snap.active || suppressed || needsPerm) {
       clearTagFadeTimer();
@@ -159,16 +184,26 @@ export function createCameraPitchGauge({ viewportBox, bottomEl, dockEl, onPermis
     }
   }
 
+  function handleDismissClick() {
+    if (!isMounted || cleanedUp) return;
+    permDismissed = true;
+    Haptics.tick();
+    render();
+    onPermissionDismissed?.();
+  }
+
   function attachGrantListener() {
     if (grantListenerAttached) return;
     grantListenerAttached = true;
     btnGrant.addEventListener("click", handleGrantClick);
+    btnDismiss.addEventListener("click", handleDismissClick);
   }
 
   function detachGrantListener() {
     if (!grantListenerAttached) return;
     grantListenerAttached = false;
     btnGrant.removeEventListener("click", handleGrantClick);
+    btnDismiss.removeEventListener("click", handleDismissClick);
   }
 
   attachGrantListener();
@@ -207,6 +242,7 @@ export function createCameraPitchGauge({ viewportBox, bottomEl, dockEl, onPermis
     isMounted = false;
     cleanedUp = true;
     suppressed = true;
+    permDismissed = false;
     requestingPermission = false;
     btnGrant.disabled = false;
     wasLocked = false;
@@ -218,7 +254,7 @@ export function createCameraPitchGauge({ viewportBox, bottomEl, dockEl, onPermis
     permWrapEl.hidden = true;
     dotEl.hidden = true;
     degEl.textContent = "";
-    permMascot.destroy();
+    permMascot.update({ active: false });
   }
 
   return {

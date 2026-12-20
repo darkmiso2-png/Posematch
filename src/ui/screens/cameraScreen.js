@@ -324,6 +324,7 @@ export function createCameraScreen(root, actions) {
     isDockOpen: () => dock.isOpen(),
     isFocusMode: () => captureFx.isFocusMode(),
     hasActivePhotoOverlay: () => photoOverlay.hasActivePhoto(),
+    hasGhostCutout: () => photoOverlay.hasGhostCutout(),
     /** @param {boolean} next */
     setFocusMode(next) {
       captureFx.setFocusMode(next);

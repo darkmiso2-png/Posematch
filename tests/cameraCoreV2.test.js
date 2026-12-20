@@ -293,6 +293,7 @@ describe("cameraFrameProcessor free shooting & cameraController burst protection
       })
     ]);
 
+    setActiveReference(getState().presets[0]);
     updateSettings({ captureMode: "burst" });
     const controller = createCameraController(view, {
       listDevices,

@@ -161,13 +161,40 @@
   opacity: 0.55;
   cursor: default;
 }
+.cam-pitch-perm-wrap .cam-pozy-pill-close {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(248, 250, 252, 0.86);
+  font-size: 14px;
+  line-height: 1;
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background 0.18s ease,
+    transform 0.18s var(--spring);
+}
+.cam-pitch-perm-wrap .cam-pozy-pill-close:active {
+  transform: scale(0.92);
+}
+@media (hover: hover) {
+  .cam-pitch-perm-wrap .cam-pozy-pill-close:hover {
+    background: rgba(255, 255, 255, 0.16);
+  }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .cam-pitch-wrap,
   .cam-pitch-tag,
   .cam-pitch-zone,
   .cam-pitch-dot,
-  .cam-pitch-perm-wrap .cam-pozy-pill-cta {
+  .cam-pitch-perm-wrap .cam-pozy-pill-cta,
+  .cam-pitch-perm-wrap .cam-pozy-pill-close {
     transition: none;
   }
 }

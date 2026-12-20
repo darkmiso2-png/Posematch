@@ -6,7 +6,14 @@ import { createDefaultSkeleton } from "../src/core/poseMath.js";
 import { AudioFX } from "../src/services/audioFx.js";
 import * as audioVoiceService from "../src/services/audioVoiceService.js";
 import * as shotMediaService from "../src/services/shotMediaService.js";
-import { clearShots, getState, navigateTo, updateSettings } from "../src/state/store.js";
+import {
+  clearActivePose,
+  clearShots,
+  getState,
+  navigateTo,
+  setActiveReference,
+  updateSettings
+} from "../src/state/store.js";
 import { createCameraController } from "../src/ui/cameraController.js";
 import { createCameraFrameProcessor } from "../src/ui/cameraFrameProcessor.js";
 import { createCameraShotCapture } from "../src/ui/cameraShotCapture.js";
@@ -169,6 +176,7 @@ describe("Slice 2b: Sequential burst runner & camera exit toast guard", () => {
     vi.useFakeTimers();
     clearShots();
     navigateTo("camera");
+    setActiveReference(getState().presets[0]);
     updateSettings({ captureMode: "burst", timer: 0, voice: false });
     globalThis.requestAnimationFrame = vi.fn(() => 1);
     globalThis.cancelAnimationFrame = vi.fn();
@@ -180,6 +188,7 @@ describe("Slice 2b: Sequential burst runner & camera exit toast guard", () => {
     globalThis.requestAnimationFrame = origRaf;
     globalThis.cancelAnimationFrame = origCaf;
     clearShots();
+    clearActivePose();
     updateSettings({ captureMode: "auto" });
   });
 

@@ -36,7 +36,7 @@ function makeBtn(id, cls, ariaLabel, onClick) {
 
 /**
  * Управляет DOM капсулы плейлиста (`[3.1]`), кнопки метки (`[AI-24]`) и плашки серии (`[2.2]`).
- * Переиспользует единый мини-сквиркл Pozy с `.update()` и освобождает его через `.destroy()`.
+ * Переиспользует единый мини-сквиркл Pozy с `.update()` и останавливает его анимацию в `.cleanup()`.
  * @param {CameraPlaylistDomOptions} options
  */
 export function createCameraPlaylistDom(options) {
@@ -174,7 +174,7 @@ export function createCameraPlaylistDom(options) {
     renderPlaylistRow,
     clear: () => wrap.replaceChildren(),
     cleanup() {
-      mascot.destroy();
+      mascot.update({ active: false });
       wrap.replaceChildren();
     }
   };

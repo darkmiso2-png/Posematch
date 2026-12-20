@@ -126,9 +126,11 @@
     border-color 0.18s ease,
     transform 0.18s var(--spring);
 }
-.cam-nopose-cta-secondary:hover {
-  background: rgba(255, 255, 255, 0.14);
-  border-color: rgba(255, 255, 255, 0.22);
+@media (hover: hover) {
+  .cam-nopose-cta-secondary:hover {
+    background: rgba(255, 255, 255, 0.14);
+    border-color: rgba(255, 255, 255, 0.22);
+  }
 }
 .cam-nopose-cta-secondary:active {
   transform: scale(0.975);

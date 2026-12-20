@@ -98,6 +98,9 @@ export function createCameraGuidesOverlay({
     onPermissionGranted: () => {
       startOrientationIfNeeded();
       onPitchPermissionChange?.();
+    },
+    onPermissionDismissed: () => {
+      onPitchPermissionChange?.();
     }
   });
 

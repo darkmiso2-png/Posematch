@@ -23,6 +23,7 @@ import { playUnclumpSpark } from "../../services/audioFxV13.js";
  * @property {import("./calibrationSilhouetteHelper.js").CalibrationLayerMode} currentLayerMode
  * @property {import("../../core/types.js").TrackingMode} trackingMode
  * @property {number} silOpacity
+ * @property {number} initialSilOpacity
  * @property {import("../../core/faceTypes.js").FaceGuideStyle} faceGuideStyle
  * @property {import("../../core/faceTypes.js").FaceGuideStyle} initialFaceGuideStyle
  * @property {number | null} targetPitchDeg
@@ -81,7 +82,7 @@ export function initializeCalibrationDraftSession(draft, settings) {
   let unclumpPillVisible = false;
 
   if (draft.source === "upload" && draft.autoDetected === true && trackingMode === "skeleton") {
-    const preUnclumpSnap = createCalibrationSnapshot(draft.landmarks, false, false);
+    const preUnclumpSnap = createCalibrationSnapshot(draft.landmarks, false, false, targetPitchDeg);
     const unclumped = unclumpLandmarks(draft.landmarks);
     if (unclumped.unclumped) {
       historyStack = pushCalibrationHistory([], preUnclumpSnap);
@@ -97,6 +98,7 @@ export function initializeCalibrationDraftSession(draft, settings) {
     currentLayerMode,
     trackingMode,
     silOpacity,
+    initialSilOpacity: silOpacity,
     faceGuideStyle,
     initialFaceGuideStyle: faceGuideStyle,
     targetPitchDeg,

@@ -102,12 +102,13 @@ export function createCameraCaptureCoordinator(deps) {
     st.runtime.holdMs = 0;
     st.runtime.shutterCooldownMs = SHUTTER_COOLDOWN_MS;
 
-    if (st.settings.captureMode !== "burst") {
+    if (st.settings.captureMode !== "burst" || !st.activeReference) {
       const saved = await deps.takeShot(score, mirrorCamera, fromGesture, buildFlashContext(false));
       if (saved) {
         if (st.activeReference) cameraView.updateHud(score, "Снимок сохранён!", 0);
         if (!cameraView.isDockOpen?.()) {
-          deps.onShotSaved?.({ mode: st.settings.captureMode, score });
+          const toastMode = !st.activeReference ? "manual" : st.settings.captureMode;
+          deps.onShotSaved?.({ mode: toastMode, score });
         }
         burstPlaylistFlow.handleSingleShotFinished();
       }

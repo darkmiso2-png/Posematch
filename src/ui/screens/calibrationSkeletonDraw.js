@@ -15,6 +15,7 @@ const ACTIVE_JOINT_COLOR = "#FFFFFF";
 const HEAD_JOINT_COLOR = "#F4F6FA";
 const NECK_BONE_COLOR = "rgba(244, 246, 250, 0.88)";
 const DIM_STROKE_COLOR = "rgba(162, 171, 188, 0.36)";
+const DARK_HALO_STROKE = "rgba(10, 13, 20, 0.78)";
 const BADGE_BG_COLOR = "rgba(14, 16, 20, 0.82)";
 
 /**
@@ -132,6 +133,16 @@ export function drawCalibrationSkeletonAndHandles(
       const inZone =
         !isJointDimmedForFraming(b.a, framing) && !isJointDimmedForFraming(b.b, framing);
       const [ax, ay, bx, by] = [a.x * width, a.y * height, bp.x * width, bp.y * height];
+      if (on && inZone) {
+        ctx.globalAlpha = inLoupe ? 0.45 : 0.64;
+        ctx.setLineDash([]);
+        ctx.lineWidth = (inLoupe ? 4.4 : 6.2) * inv;
+        ctx.strokeStyle = DARK_HALO_STROKE;
+        ctx.beginPath();
+        ctx.moveTo(ax, ay);
+        ctx.lineTo(bx, by);
+        ctx.stroke();
+      }
       ctx.globalAlpha = inZone ? (inLoupe ? 0.72 : 1) : 0.16;
       ctx.setLineDash(on && inZone ? [] : [5 * inv, 5 * inv]);
       ctx.lineWidth = (on && inZone ? (inLoupe ? 2.4 : 3.5) : 1.6) * inv;
@@ -148,6 +159,16 @@ export function drawCalibrationSkeletonAndHandles(
       const headOn = isJointActive(lms[11]) && isJointActive(lms[12]) && isJointActive(lms[0]);
       const headInZone = ![0, 11, 12].some((i) => isJointDimmedForFraming(i, framing));
       const sh = midpoint(lms[11], lms[12]);
+      if (headOn && headInZone) {
+        ctx.globalAlpha = inLoupe ? 0.45 : 0.64;
+        ctx.setLineDash([]);
+        ctx.lineWidth = (inLoupe ? 4.4 : 6.2) * inv;
+        ctx.strokeStyle = DARK_HALO_STROKE;
+        ctx.beginPath();
+        ctx.moveTo(sh.x * width, sh.y * height);
+        ctx.lineTo(lms[0].x * width, lms[0].y * height);
+        ctx.stroke();
+      }
       ctx.globalAlpha = headInZone ? (inLoupe ? 0.72 : 1) : 0.16;
       ctx.setLineDash(headOn && headInZone ? [] : [5 * inv, 5 * inv]);
       ctx.lineWidth = (headOn && headInZone ? (inLoupe ? 2.4 : 3.5) : 1.6) * inv;

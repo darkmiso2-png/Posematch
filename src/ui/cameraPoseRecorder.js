@@ -9,8 +9,10 @@ import { POSE_RECORD_SECONDS } from "../core/constants.js";
 import { mirrorWorldLandmarks } from "../core/pose3dAnalyzer.js";
 import { cloneLandmarks } from "../core/poseMath.js";
 import { generateNextCustomPoseName } from "../core/poseNamingLogic.js";
-import { playCountdownTick, playShutterSound } from "../services/audioVoiceService.js";
+import { AudioFX } from "../services/audioFx.js";
+import { playErrorThud } from "../services/audioFxV13.js";
 import { captureVideoFrame } from "../services/cameraService.js";
+import { Haptics } from "../services/hapticsService.js";
 import { getState, openCalibrationDraft, updateRuntime } from "../state/store.js";
 
 /**
@@ -28,11 +30,14 @@ export function createPoseRecorder(deps) {
   let countdownState = createIdleCountdown();
   let pendingRequest = false;
 
-  function startNow() {
+  /** @param {boolean} [fromGesture] */
+  function startNow(fromGesture = false) {
     if (countdownState.status === "running") return;
     if (!deps.isStreamReady()) {
       pendingRequest = false;
-      deps.cameraView.showNotice("Подключите камеру перед записью позы.", "error");
+      playErrorThud(fromGesture);
+      Haptics.tick();
+      deps.cameraView.showNotice("Подключи камеру перед записью позы.", "error");
       return;
     }
 
@@ -44,20 +49,25 @@ export function createPoseRecorder(deps) {
       countdownSec: countdownState.displaySec,
       holdMs: 0
     });
-    playCountdownTick();
+    AudioFX.countdownTick(fromGesture);
+    Haptics.tick();
   }
 
   function finish() {
     updateRuntime({ isRecordingPose: false, countdownSec: 0 });
     if (!deps.isStreamReady()) {
+      playErrorThud(false);
+      Haptics.tick();
       deps.cameraView.showNotice("Камера не готова — запись позы отменена.", "error");
       return;
     }
 
     const userLms = deps.getUserLandmarks();
     if (!userLms) {
+      playErrorThud(false);
+      Haptics.tick();
       deps.cameraView.showNotice("Человек не найден в кадре — запись позы отменена.", "error");
-      deps.cameraView.updateHud(0, "Встаньте в кадр полностью и повторите запись", 0);
+      deps.cameraView.updateHud(0, "Встань в кадр полностью и повтори запись", 0);
       return;
     }
 
@@ -66,7 +76,8 @@ export function createPoseRecorder(deps) {
     const dataUrl = captureVideoFrame(video, mirrored, "image/jpeg", 0.9);
     if (!dataUrl) return;
 
-    playShutterSound();
+    AudioFX.shutter(false);
+    Haptics.shutter();
     deps.cameraView.triggerFlash();
     const captured = transformShotLandmarksForCapture(userLms, mirrored);
     if (!captured) return;
@@ -95,7 +106,7 @@ export function createPoseRecorder(deps) {
     request() {
       if (countdownState.status === "running") return;
       if (deps.isStreamReady()) {
-        startNow();
+        startNow(true);
         return;
       }
       pendingRequest = true;
@@ -118,7 +129,7 @@ export function createPoseRecorder(deps) {
     /** @param {number} dtMs */
     step(dtMs) {
       if (pendingRequest && deps.isStreamReady()) {
-        startNow();
+        startNow(false);
       }
       if (countdownState.status !== "running") return;
 
@@ -126,7 +137,8 @@ export function createPoseRecorder(deps) {
       countdownState = nextCd.state;
       if (nextCd.tickChanged) {
         updateRuntime({ countdownSec: countdownState.displaySec });
-        playCountdownTick();
+        AudioFX.countdownTick(false);
+        Haptics.tick();
       }
       if (nextCd.finished) {
         countdownState = createIdleCountdown();

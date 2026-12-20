@@ -170,7 +170,13 @@ export function createCameraController(cameraView, deps = {}) {
     stopStream(cameraView.video);
     frameProcessor.resetForSession();
     frameProcessor.clearOverlay();
-    deps.mistLoader?.hideImmediate();
+    if (!(
+      getState().currentScreen === "calibration" &&
+      deps.mistLoader?.isActive?.() &&
+      deps.mistLoader?.getState?.()?.mode === "photo"
+    )) {
+      deps.mistLoader?.hideImmediate?.();
+    }
     deps.onCancelToasts?.();
     cameraView.updateHud(0, "Камера на паузе", 0);
     resetCameraRuntime();

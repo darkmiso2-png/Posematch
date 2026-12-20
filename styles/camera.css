@@ -37,6 +37,8 @@
 }
 
 .shutter {
+  grid-column: 2;
+  justify-self: center;
   position: relative;
   width: 72px;
   height: 72px;
@@ -98,6 +100,8 @@
 }
 
 .thumb-btn {
+  grid-column: 3;
+  justify-self: end;
   width: 46px;
   height: 46px;
   border-radius: var(--r-ctl);
@@ -174,9 +178,11 @@
     border-color 0.2s ease,
     transform 0.2s var(--spring);
 }
-.cam-denied-secondary:hover {
-  background: var(--clear-bg-hover);
-  border-color: rgba(255, 255, 255, 0.18);
+@media (hover: hover) {
+  .cam-denied-secondary:hover {
+    background: var(--clear-bg-hover);
+    border-color: rgba(255, 255, 255, 0.18);
+  }
 }
 .cam-denied-secondary:active {
   transform: scale(0.96);

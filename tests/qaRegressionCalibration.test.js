@@ -14,6 +14,7 @@ import {
   cancelCalibrationDraft,
   deleteSavedCalibration,
   getState,
+  navigateTo,
   openCalibrationDraft
 } from "../src/state/store.js";
 import {
@@ -271,10 +272,17 @@ describe("QA Wave 4 Calibration regressions (BUG-55, BUG-56, BUG-49, BUG-50)", (
     }
   });
 
-  it("BUG-50: restores < Позы, QR-поза callback, layer switcher Контур|Скелет|Призрак, camera CTA, and zero #34D399", () => {
+  it("BUG-50: restores < Позы / < Камера, QR-поза callback, layer switcher Контур|Скелет|Призрак, camera CTA, and zero #34D399", () => {
     const onOpenShareQr = vi.fn();
     const screen = createCalibrationScreen(root, { onOpenShareQr });
     const preset = getState().presets[0];
+    navigateTo("camera");
+    openCalibrationDraft(preset);
+    screen.render(getState());
+    expect(root.querySelector("#calib-btn-cancel")?.innerHTML).toContain("Камера");
+    cancelCalibrationDraft();
+
+    navigateTo("hub");
     openCalibrationDraft(preset);
     screen.render(getState());
 
