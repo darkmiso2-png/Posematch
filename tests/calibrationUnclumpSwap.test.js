@@ -310,23 +310,29 @@ describe("calibrationScreen [AI-45] — 4-button dock, L/R swap, side badges, qu
     expect(root.querySelector("#calib-btn-mirror").classList.contains("is-active")).toBe(false);
     expect(toggleSoundSpy).toHaveBeenCalledWith(true);
     expect([undoBtn.disabled, resetBtn.disabled]).toEqual([false, false]);
-    expect(hintText.textContent).toBe("Поменял лево и право местами");
+    expect(hintText.textContent).toBe(
+      "Поменял левую и правую руку местами без разворота фото — выручает в позах со спины"
+    );
     expect(hintPozy.hidden).toBe(false);
+    expect(root.querySelector("#calib-info-label").classList.contains("is-explaining")).toBe(true);
     expect(root.querySelector(".app-toast")).toBeNull();
 
     // Undo restores landmarks & isSwappedLr; Reset clears swap + hint
     undoBtn.click();
     expect(draft.landmarks[11].x).toBe(origL);
-    expect([swapBtn.classList.contains("is-active"), hintPozy.hidden]).toEqual([false, true]);
+    expect([
+      swapBtn.classList.contains("is-active"),
+      root.querySelector("#calib-info-label").classList.contains("is-explaining")
+    ]).toEqual([false, false]);
 
     swapBtn.click();
     resetBtn.click();
     expect(draft.landmarks[11].x).toBe(origAutoL);
-    expect([swapBtn.classList.contains("is-active"), hintPozy.hidden, resetBtn.disabled]).toEqual([
-      false,
-      true,
-      true
-    ]);
+    expect([
+      swapBtn.classList.contains("is-active"),
+      root.querySelector("#calib-info-label").classList.contains("is-explaining"),
+      resetBtn.disabled
+    ]).toEqual([false, false, true]);
 
     // Silhouette switches dock--2 & hides swap; sparse disables swap
     root.querySelector("#calib-mode-silhouette").click();
@@ -356,7 +362,7 @@ describe("calibrationScreen [AI-45] — 4-button dock, L/R swap, side badges, qu
     const sparkSpy = vi.spyOn(audioFxV13, "playUnclumpSpark").mockImplementation(() => {});
 
     const screen = createCalibrationScreen(root);
-    expect(destroySpies).toHaveLength(3);
+    expect(destroySpies).toHaveLength(2);
 
     // Saved pose with clumped joints -> NEVER unclumps
     openCalibrationDraft(
@@ -390,7 +396,7 @@ describe("calibrationScreen [AI-45] — 4-button dock, L/R swap, side badges, qu
     const pill = root.querySelector("#calib-unclump-pill");
     const undoBtn = root.querySelector("#calib-btn-undo");
     expect(pill.hidden).toBe(false);
-    expect(root.querySelector("#calib-status-chip").hidden).toBe(true);
+    expect(root.querySelector("#calib-status-chip")).toBeNull();
     expect(pill.innerHTML).toContain("Развёл близкие точки");
     expect(undoBtn.disabled).toBe(false);
     expect(sparkSpy).toHaveBeenCalledTimes(1);
@@ -429,7 +435,7 @@ describe("calibrationScreen [AI-45] — 4-button dock, L/R swap, side badges, qu
     expect(css).toContain(".calib-dock.calib-dock--4");
     expect(css).toContain("var(--calib-tool-disabled)");
     expect(css).toContain(".calib-unclump-pill");
-    expect(css).toContain("height: 34px");
-    expect(css).toContain(".pozy-squircle--inline");
+    expect(css).toContain(".calib-pozy-strip");
+    expect(css).toContain(".calib-no-human-card");
   });
 });

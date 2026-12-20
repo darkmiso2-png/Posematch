@@ -301,7 +301,7 @@ describe("QA Wave 4 Calibration regressions (BUG-55, BUG-56, BUG-49, BUG-50)", (
     const layerBtns = root.querySelectorAll(".calib-layer-btn");
     expect(layerBtns.map((/** @type {any} */ b) => b.textContent)).toEqual([
       "Контур",
-      "Скелет",
+      "Линии",
       "Призрак"
     ]);
     expect(root.innerHTML).not.toContain("Подписи");

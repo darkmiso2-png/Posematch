@@ -244,7 +244,8 @@ describe("calibrationScreen [AI-40] & [2.7] — 3 tabs, Овал|Оси, error r
       qEl(root, "#calib-sil-opacity-bar").hidden,
       qEl(root, "#calib-face-style-track").hidden,
       qEl(root, ".calib-dock").classList.contains("calib-dock--2"),
-      qBtn(root, "#calib-btn-qr").disabled,
+      qBtn(root, "#calib-btn-qr").getAttribute("aria-disabled"),
+      qBtn(root, "#calib-btn-qr").classList.contains("is-soft-disabled"),
       qBtn(root, "#calib-btn-confirm").disabled,
       qEl(root, "#calib-framing-hint-text").textContent
     ]).toEqual([
@@ -254,9 +255,10 @@ describe("calibrationScreen [AI-40] & [2.7] — 3 tabs, Овал|Оси, error r
       true,
       false,
       true,
+      "true",
       true,
       false,
-      "Повторяй наклон и поворот головы по овалу"
+      "Овал показывает границы лица, линию глаз и поворот головы в Камере"
     ]);
     expect(detectSpy).not.toHaveBeenCalled();
     expect(stageCtx.dashes.some((d) => d[0] === 7 && d[1] === 5)).toBe(true);
@@ -269,7 +271,12 @@ describe("calibrationScreen [AI-40] & [2.7] — 3 tabs, Овал|Оси, error r
       qBtn(root, "#calib-face-style-axes").classList.contains("is-active"),
       qEl(root, "#calib-framing-hint-text").textContent,
       qBtn(root, "#calib-btn-reset").disabled
-    ]).toEqual(["1", true, "Повторяй наклон и поворот головы по осям", false]);
+    ]).toEqual([
+      "1",
+      true,
+      "Оси показывают только линию глаз и поворот носа, чтобы не загораживать лицо",
+      false
+    ]);
     expect(tabClickSpy).toHaveBeenCalledWith(1.04);
     expect(hapticSpy).toHaveBeenCalled();
 
@@ -284,13 +291,7 @@ describe("calibrationScreen [AI-40] & [2.7] — 3 tabs, Овал|Оси, error r
       pitchBtn.click();
       seqLabels.push(pitchLabel.textContent);
     }
-    expect(seqLabels).toEqual([
-      "Ракурс",
-      "Нижний −15°",
-      "Уровень глаз 0°",
-      "Верхний +15°",
-      "Ракурс"
-    ]);
+    expect(seqLabels).toEqual(["Ракурс", "−15°", "0°", "+15°", "Ракурс"]);
 
     pitchBtn.click();
     expect(pitchBtn.classList.contains("is-active")).toBe(true);
@@ -376,7 +377,12 @@ describe("calibrationScreen [AI-40] & [2.7] — 3 tabs, Овал|Оси, error r
       qEl(root, ".calib-face-error-text").textContent,
       qEl(root, "#calib-framing-hint-text").textContent,
       qBtn(root, "#calib-btn-confirm").disabled
-    ]).toEqual(["puzzled", "Лицо не видно в кадре", "Выбери другой режим или другое фото", true]);
+    ]).toEqual([
+      "puzzled",
+      "Лицо не видно в кадре",
+      "Лицо не видно на этом фото — выбери другой режим или другой кадр",
+      true
+    ]);
     qBtn(root, "#calib-btn-switch-skeleton").click();
     expect([
       getCssVar(qEl(root, "#calib-mode-track"), "--seg-index"),
@@ -385,14 +391,15 @@ describe("calibrationScreen [AI-40] & [2.7] — 3 tabs, Овал|Оси, error r
       qBtn(root, "#calib-btn-confirm").disabled
     ]).toEqual(["0", true, false, false]);
 
-    expect(destroySpies).toHaveLength(4);
+    expect(destroySpies).toHaveLength(3);
     screen.cleanup();
     expect(destroySpies.every((s) => s.mock.calls.length === 1)).toBe(true);
     expect(disposeSpy).toHaveBeenCalledTimes(1);
 
+    const mainCss = fs.readFileSync(path.resolve("styles/calibration.css"), "utf8");
     const modeCss = fs.readFileSync(path.resolve("styles/calibrationMode.css"), "utf8");
-    expect(modeCss).not.toMatch(/#34d399|52,\s*211,\s*153|top:\s*10px/i);
-    expect(modeCss.includes("top: 52px") && modeCss.includes("top: 12px")).toBe(true);
+    expect(modeCss).not.toMatch(/#34d399|52,\s*211,\s*153|top:\s*10px|top:\s*52px/i);
+    expect(mainCss).toContain("top: 12px");
     const screenSrc = fs.readFileSync(path.resolve("src/ui/screens/calibrationScreen.js"), "utf8");
     expect(screenSrc).not.toMatch(/onToast\s*\(|toast\??\.show\(/);
     const hintArg = /** @type {any} */ ({
@@ -401,11 +408,11 @@ describe("calibrationScreen [AI-40] & [2.7] — 3 tabs, Овал|Оси, error r
       faceStatus: "ready"
     });
     expect(resolveCalibrationStageHint(hintArg).text).toBe(
-      "Повторяй наклон и поворот головы по овалу"
+      "Овал показывает границы лица, линию глаз и поворот головы в Камере"
     );
 
     const uiFiles =
-      "calibrationModeSync calibrationFaceLoader calibrationPortraitDom calibrationModeDom calibrationStageSync calibrationCanvasRenderer calibrationScreen calibrationScreenBindings calibrationToolBindings".split(
+      "calibrationModeSync calibrationFaceLoader calibrationPortraitDom calibrationModeDom calibrationMentorView calibrationStageSync calibrationCanvasRenderer calibrationScreen calibrationScreenBindings calibrationToolBindings".split(
         " "
       );
     for (const name of uiFiles) {

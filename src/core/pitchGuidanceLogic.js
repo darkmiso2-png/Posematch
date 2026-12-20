@@ -33,7 +33,7 @@ export function nextTargetPitchPreset(cur) {
   return null;
 }
 
-/** Короткая подпись ракурса для Калибровки (строго без `·`). @param {number | null | undefined} deg @returns {string} */
+/** Короткая подпись ракурса для Калибровки (строго без средних точек). @param {number | null | undefined} deg @returns {string} */
 export function formatTargetPitchShortLabel(deg) {
   const clean = sanitizeTargetPitchDeg(deg);
   if (clean === null) return "Любой";
@@ -42,7 +42,16 @@ export function formatTargetPitchShortLabel(deg) {
   return "Уровень глаз 0°";
 }
 
-/** Компактная подпись бейджа рядом со шкалой в Камере (строго без `·`). @param {number | null | undefined} deg @returns {string} */
+/** Ультра-компактная подпись плавающей Clear Glass пилюли Ракурс в Калибровке. @param {number | null | undefined} deg @returns {string} */
+export function formatTargetPitchPillLabel(deg) {
+  const clean = sanitizeTargetPitchDeg(deg);
+  if (clean === null) return "Ракурс";
+  if (clean < 0) return `−${Math.abs(clean)}°`;
+  if (clean > 0) return `+${clean}°`;
+  return "0°";
+}
+
+/** Компактная подпись бейджа рядом со шкалой в Камере (строго без средних точек). @param {number | null | undefined} deg @returns {string} */
 export function formatTargetPitchCameraBadge(deg) {
   const clean = sanitizeTargetPitchDeg(deg);
   if (clean === null) return "";

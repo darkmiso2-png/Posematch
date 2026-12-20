@@ -3,6 +3,7 @@ import {
   formatCalibrationHeaderSubtitle
 } from "../../core/calibrationFramingLogic.js";
 import { CALIBRATION_FRAMING_SELECTOR_OPTIONS } from "../../core/calibrationLoupeLogic.js";
+import { isDraftNoHumanBlocked } from "../../core/trackingModeLogic.js";
 import {
   readCalibrationCoatingPalette,
   renderCalibrationStageCanvas,
@@ -29,9 +30,10 @@ export function syncCalibrationFramingUi({
   resolvedFraming,
   trackingMode = "skeleton"
 }) {
-  const isSilhouette = trackingMode === "silhouette";
-  const isFace = trackingMode === "face";
-  const hideFraming = isSilhouette || isFace;
+  const noHumanBlocked = isDraftNoHumanBlocked(draft);
+  const isSilhouette = !noHumanBlocked && trackingMode === "silhouette";
+  const isFace = !noHumanBlocked && trackingMode === "face";
+  const hideFraming = noHumanBlocked || isSilhouette || isFace;
   for (const item of CALIBRATION_FRAMING_SELECTOR_OPTIONS) {
     const btn = dom.framingButtons[item.key];
     if (!btn) continue;
@@ -47,11 +49,13 @@ export function syncCalibrationFramingUi({
   } else {
     dom.canvasSlotEl.style.transformOrigin = "";
   }
-  dom.subtitleEl.textContent = isFace
-    ? "Портрет"
-    : isSilhouette
-      ? "По силуэту"
-      : formatCalibrationHeaderSubtitle(currentFraming, resolvedFraming);
+  dom.subtitleEl.textContent = noHumanBlocked
+    ? "Человек не найден"
+    : isFace
+      ? "Портрет"
+      : isSilhouette
+        ? "По силуэту"
+        : formatCalibrationHeaderSubtitle(currentFraming, resolvedFraming);
 
   const activeBtn = dom.framingButtons[currentFraming];
   if (activeBtn && activeBtn.offsetWidth > 0) {
@@ -91,10 +95,12 @@ export function syncCalibrationLayerUi(dom, currentLayerMode) {
  *   draft: import("../../core/types.js").PoseReference,
  *   trackingMode: import("../../core/types.js").TrackingMode,
  *   currentFraming: import("../../core/calibrationLoupeLogic.js").CalibrationFramingSelection,
+ *   initialFraming?: import("../../core/calibrationLoupeLogic.js").CalibrationFramingSelection,
  *   effectiveFraming: import("../../core/types.js").PoseFraming,
  *   currentLayerMode: import("./calibrationSilhouetteHelper.js").CalibrationLayerMode,
  *   isMirrored: boolean,
  *   isSwappedLr?: boolean,
+ *   hasHistory?: boolean,
  *   unclumpPillVisible?: boolean,
  *   unclumpedJointIndices?: readonly number[],
  *   showSwapHint?: boolean,
@@ -114,12 +120,13 @@ export function syncCalibrationLayerUi(dom, currentLayerMode) {
  */
 export function renderCalibrationFrame(p) {
   const { dom, draft, trackingMode, effectiveFraming, activeJointIdx, isMirrored, silOpacity } = p;
-  const isSilhouette = trackingMode === "silhouette";
-  const isFace = trackingMode === "face";
-  const hideSkeletonUi = isSilhouette || isFace;
+  const noHumanBlocked = isDraftNoHumanBlocked(draft);
+  const isSilhouette = !noHumanBlocked && trackingMode === "silhouette";
+  const isFace = !noHumanBlocked && trackingMode === "face";
+  const hideSkeletonUi = noHumanBlocked || isSilhouette || isFace;
 
-  dom.mirrorBtn.classList.toggle("is-active", isMirrored);
-  dom.mirrorBtn.setAttribute("aria-pressed", String(isMirrored));
+  dom.mirrorBtn.classList.toggle("is-active", !noHumanBlocked && isMirrored);
+  dom.mirrorBtn.setAttribute("aria-pressed", String(!noHumanBlocked && isMirrored));
 
   const hiddenCount = hideSkeletonUi
     ? 0
@@ -148,10 +155,12 @@ export function renderCalibrationFrame(p) {
     draft,
     trackingMode,
     currentFraming: p.currentFraming,
+    initialFraming: p.initialFraming,
     resolvedFraming: effectiveFraming,
     currentLayerMode: p.currentLayerMode,
     isMirrored,
     isSwappedLr: Boolean(p.isSwappedLr),
+    hasHistory: Boolean(p.hasHistory),
     unclumpPillVisible: Boolean(p.unclumpPillVisible),
     showSwapHint: Boolean(p.showSwapHint),
     silOpacity,
@@ -169,8 +178,8 @@ export function renderCalibrationFrame(p) {
     img: p.loadedImg,
     cutoutImg: p.cutoutImg,
     landmarks: draft.landmarks,
-    activeJointIdx,
-    isMirrored,
+    activeJointIdx: noHumanBlocked ? -1 : activeJointIdx,
+    isMirrored: noHumanBlocked ? false : isMirrored,
     palette: readCalibrationCoatingPalette(p.root),
     framing: effectiveFraming,
     layerMode: p.currentLayerMode,
@@ -184,8 +193,13 @@ export function renderCalibrationFrame(p) {
       height: dom.canvas.height,
       unclumpedJointIndices: p.unclumpedJointIndices || [],
       faceData: p.faceData ?? null,
-      faceGuideStyle: p.faceGuideStyle
+      faceGuideStyle: p.faceGuideStyle,
+      noHumanDetected: noHumanBlocked
     });
+  }
+  if (noHumanBlocked) {
+    dom.loupeEl.hidden = true;
+    return;
   }
   updateCalibrationLoupeOverlay({
     ...shared,

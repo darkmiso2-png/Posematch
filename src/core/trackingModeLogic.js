@@ -68,14 +68,25 @@ export function isSkeletonTrackingMode(pose) {
 }
 
 /**
+ * Возвращает `true`, если черновик Калибровки находится в состоянии «0 людей на фото»
+ * и требует выбора другого фото или осознанного opt-in «Расставить вручную».
+ * @param {{ noHumanDetected?: boolean } | null | undefined} draft
+ * @returns {boolean}
+ */
+export function isDraftNoHumanBlocked(draft) {
+  return Boolean(draft && draft.noHumanDetected === true);
+}
+
+/**
  * Определяет начальный режим трекинга при открытии черновика на экране Калибровки:
- * уважает явный `trackingMode`, legacy-позы открывает в `"skeleton"`,
- * а загруженные фото без распознанного скелета переводит в `"silhouette"`.
+ * при `noHumanDetected === true` удерживает `"skeleton"`, уважает явный `trackingMode`,
+ * legacy-позы открывает в `"skeleton"`, а загруженные фото без распознанного скелета переводит в `"silhouette"`.
  * @param {import("./types.js").PoseReference | null | undefined} draft
  * @returns {import("./types.js").TrackingMode}
  */
 export function resolveInitialCalibrationTrackingMode(draft) {
   if (!draft) return DEFAULT_TRACKING_MODE;
+  if (draft.noHumanDetected) return DEFAULT_TRACKING_MODE;
   if (
     draft.trackingMode === "silhouette" ||
     draft.trackingMode === "skeleton" ||
@@ -91,13 +102,27 @@ export function resolveInitialCalibrationTrackingMode(draft) {
 
 /**
  * Проверяет достаточность калибровки для выбранного режима трекинга.
- * В `"silhouette"` сохранение разрешено всегда; в `"face"` требуется распознанное лицо `faceData`.
+ * При `noHumanDetected === true` сохранение заблокировано; в `"silhouette"` сохранение разрешено;
+ * в `"face"` требуется распознанное лицо `faceData`.
  * @param {import("./types.js").JointPoint[]} landmarks
  * @param {unknown} trackingMode
  * @param {import("./faceTypes.js").FaceReferencePose | null} [faceData]
+ * @param {boolean} [noHumanDetected]
  * @returns {{ ok: true, activeSegments: number } | { ok: false, activeSegments: number, error: string }}
  */
-export function validateCalibrationForMode(landmarks, trackingMode, faceData = null) {
+export function validateCalibrationForMode(
+  landmarks,
+  trackingMode,
+  faceData = null,
+  noHumanDetected = false
+) {
+  if (noHumanDetected) {
+    return {
+      ok: false,
+      activeSegments: 0,
+      error: "Не нашёл человека на фото — выбери другой кадр или нажми «Расставить вручную»."
+    };
+  }
   const mode = normalizeTrackingMode(trackingMode);
   if (mode === "silhouette") {
     return { ok: true, activeSegments: countActiveSegments(landmarks) };

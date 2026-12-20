@@ -298,9 +298,9 @@ describe("Wave 3 Calibration Parity (FT-23..FT-30, FT-32)", () => {
     expect(root.querySelector("#calib-hidden-count").textContent).toBe("2");
     expect(hiddenBox.classList.contains("is-collapsed")).toBe(false);
 
-    // Portrait mode sets dynamic transformOrigin for right-shifted subject
+    // Closeup framing sets dynamic transformOrigin for right-shifted subject
     framingBtns.find((/** @type {any} */ b) => b.dataset.framing === "closeup").click();
-    expect(root.querySelector("#calib-subtitle").textContent).toBe("Портрет");
+    expect(root.querySelector("#calib-subtitle").textContent).toBe("Крупно");
     const slotStyle = root.querySelector(".calib-canvas-slot").style.transformOrigin;
     expect(slotStyle).toMatch(/^7\d(\.\d)?%\s+\d+(\.\d)?%$/);
 

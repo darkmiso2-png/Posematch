@@ -1,4 +1,4 @@
-/* Screen 2: Calibration [AI-45] — 4-Button Toolbar, L/R Swap Colors & Quiet Unclump Pill */
+/* Screen 2: Calibration — 4-Button Dock, Interactive Unclump Pill, Pozy Mentor Strip & 0-Human Card */
 .calib-dock.calib-dock--4 {
   grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.78fr) minmax(0, 1.14fr) minmax(0, 0.96fr);
   gap: 3px;
@@ -61,18 +61,18 @@
   color: var(--calib-tool-disabled);
 }
 
-/* Built-in quiet unclump pill inside .calib-stage (0 .app-toast, 0px CLS) */
+/* Interactive Unclump Pill (tap explains via Pozy, 44px close hitbox) */
 .calib-unclump-pill {
   position: absolute;
   left: 50%;
-  bottom: 34px;
+  bottom: 42px;
   transform: translateX(-50%);
-  z-index: 11;
+  z-index: 13;
   height: 30px;
   max-width: calc(100% - 20px);
   padding: 0 5px 0 6px;
   border-radius: var(--r-full);
-  background: rgba(14, 17, 24, 0.88);
+  background: rgba(14, 17, 24, 0.9);
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
   border: 1px solid var(--coat-rim-1);
@@ -81,25 +81,35 @@
     0 0 14px var(--coat-glow-soft);
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  font-size: 11.5px;
-  font-weight: 500;
-  color: var(--ink);
+  gap: 6px;
   white-space: nowrap;
   animation: calibUnclumpRise 240ms var(--spring) both;
 }
 .calib-unclump-pill[hidden],
-.pozy-squircle--inline[hidden] {
+.calib-no-human-card[hidden] {
   display: none;
 }
-.calib-unclump-text,
-.calib-framing-hint-text {
+.calib-unclump-body {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  min-width: 0;
+}
+.calib-unclump-text {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   min-width: 0;
 }
 .calib-unclump-close {
+  position: relative;
   width: 22px;
   height: 22px;
   border-radius: 50%;
@@ -117,38 +127,160 @@
     color 160ms ease,
     transform 160ms var(--spring);
 }
+.calib-unclump-close::after {
+  content: "";
+  position: absolute;
+  inset: -11px;
+}
 .calib-unclump-close:active {
   transform: scale(0.92);
   background: rgba(255, 255, 255, 0.16);
   color: var(--ink);
 }
 
-/* Fixed-height framing hint line (0px CLS) with inline 18px Pozy squircle */
-.calib-framing-hint {
-  inset: auto 12px 0 12px;
-  height: 34px;
-  min-height: 34px;
+/* Live 1-Tap Pozy Mentor Strip inside .calib-stage */
+.calib-pozy-strip {
+  position: relative;
+  z-index: 10;
+  flex-shrink: 0;
+  width: 100%;
+  min-height: 36px;
+  padding: 5px 10px 6px;
+  border: none;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  background: linear-gradient(0deg, rgba(10, 13, 20, 0.88) 0%, rgba(10, 13, 20, 0.34) 100%);
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 6px;
+  gap: 8px;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background 180ms ease,
+    border-color 180ms ease;
 }
-.pozy-squircle--inline {
+.calib-pozy-strip.is-explaining {
+  background: color-mix(in srgb, var(--coat-c1) 12%, rgba(12, 15, 22, 0.94));
+  border-top-color: var(--coat-rim-1);
+}
+.calib-pozy-slot {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 18px;
-  height: 18px;
+  width: 22px;
+  height: 22px;
   flex-shrink: 0;
 }
-.pozy-squircle--inline > .pozy-squircle--mini {
-  width: 18px;
-  height: 18px;
-  border-radius: 6px;
+.calib-pozy-slot > .pozy-squircle--mini {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
 }
-.pozy-squircle--inline > .pozy-squircle--mini .pozy-squircle-svg {
+.calib-pozy-slot > .pozy-squircle--mini .pozy-squircle-svg {
   width: 100%;
   height: 100%;
+}
+.calib-pozy-text {
+  min-width: 0;
+  flex: 1;
+  font-size: 11px;
+  line-height: 1.28;
+  color: rgba(248, 250, 252, 0.9);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Variant A: Honest 0-Human Empty-State Card over clean photo (no live backdrop-filter) */
+.calib-no-human-card {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 15;
+  padding: 15px 14px 14px;
+  border-radius: 20px;
+  background: rgba(16, 20, 29, 0.94);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.62);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+}
+.calib-no-human-mascot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.calib-no-human-title {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #ffffff;
+}
+.calib-no-human-sub {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.38;
+  color: rgba(248, 250, 252, 0.78);
+}
+.calib-no-human-btns {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 2px;
+}
+.calib-no-human-primary {
+  width: 100%;
+  height: 38px;
+  padding: 0 14px;
+  font-size: 12.5px;
+}
+.calib-no-human-secondary {
+  width: 100%;
+  height: 38px;
+  padding: 0 14px;
+  border-radius: var(--r-full);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background 180ms ease,
+    border-color 180ms ease,
+    transform 160ms var(--spring);
+}
+.calib-no-human-secondary:active {
+  transform: scale(0.97);
+}
+.calib-pozy-strip:focus-visible,
+.calib-unclump-body:focus-visible,
+.calib-unclump-close:focus-visible,
+.calib-no-human-primary:focus-visible,
+.calib-no-human-secondary:focus-visible {
+  outline: 2px solid var(--coat-c1);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .calib-pozy-strip:hover {
+    background: color-mix(in srgb, var(--coat-c1) 14%, rgba(12, 15, 22, 0.96));
+  }
+  .calib-no-human-secondary:hover {
+    background: rgba(255, 255, 255, 0.12);
+    border-color: rgba(255, 255, 255, 0.24);
+  }
+  .calib-dock .calib-tool-btn:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.08);
+  }
 }
 
 @keyframes calibUnclumpRise {
@@ -166,7 +298,9 @@
     animation: none;
   }
   .calib-dock .calib-tool-btn,
-  .calib-unclump-close {
+  .calib-unclump-close,
+  .calib-pozy-strip,
+  .calib-no-human-secondary {
     transition: none;
   }
 }

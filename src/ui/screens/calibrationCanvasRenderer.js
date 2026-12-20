@@ -56,7 +56,8 @@ export function readCalibrationCoatingPalette(el = null) {
  *   ghostOpacity?: number,
  *   unclumpedJointIndices?: readonly number[],
  *   faceData?: import("../../core/faceTypes.js").FaceReferencePose | null,
- *   faceGuideStyle?: import("../../core/faceTypes.js").FaceGuideStyle
+ *   faceGuideStyle?: import("../../core/faceTypes.js").FaceGuideStyle,
+ *   noHumanDetected?: boolean
  * }} params
  */
 export function renderCalibrationStageCanvas(ctx, params) {
@@ -75,12 +76,17 @@ export function renderCalibrationStageCanvas(ctx, params) {
     ghostOpacity = 85,
     unclumpedJointIndices = [],
     faceData = null,
-    faceGuideStyle = "oval"
+    faceGuideStyle = "oval",
+    noHumanDetected = false
   } = params;
   if (!width || !height) return;
   const isSilhouette = trackingMode === "silhouette";
   const isFace = trackingMode === "face";
   ctx.clearRect(0, 0, width, height);
+  if (noHumanDetected) {
+    drawCalibrationBackdrop(ctx, img, width, height, [], isMirrored, 0);
+    return;
+  }
   drawCalibrationBackdrop(ctx, img, width, height, landmarks, isMirrored, 0);
   if (isFace) {
     if (faceData) {

@@ -44,7 +44,7 @@ export const CALIBRATION_FRAMING_OPTIONS = [
   },
   {
     key: "closeup",
-    label: "Портрет",
+    label: "Крупно",
     hint: "Голова и плечи, только крупный план"
   }
 ];
@@ -73,19 +73,8 @@ export const CALIBRATION_FRAMING_SELECTOR_OPTIONS = [
  * @property {boolean} isMirrored
  * @property {boolean} [isSwappedLr]
  * @property {number | null} [targetPitchDeg]
+ * @property {CalibrationFramingSelection} [currentFraming]
  */
-
-/**
- * Возвращает описание выбранного режима кадрирования для экрана калибровки.
- * @param {CalibrationFramingSelection} framing
- * @returns {CalibrationFramingSelectorOption}
- */
-function getCalibrationFramingOption(framing) {
-  return (
-    CALIBRATION_FRAMING_SELECTOR_OPTIONS.find((opt) => opt.key === framing) ||
-    CALIBRATION_FRAMING_OPTIONS[0]
-  );
-}
 
 /**
  * Разрешает выбранный режим кадрирования («Авто» -> full/waist/closeup) по точкам позы.
@@ -106,23 +95,6 @@ export function resolveCalibrationFraming(selection, landmarks, options = {}) {
 }
 
 /**
- * Возвращает заголовок и подсказку для выбранного режима кадрирования.
- * @param {CalibrationFramingSelection} selection
- * @param {import("./types.js").PoseFraming} resolvedFraming
- * @returns {{ label: string, hint: string }}
- */
-export function getCalibrationFramingDisplay(selection, resolvedFraming) {
-  if (selection === "auto") {
-    return {
-      label: "Авто",
-      hint: getCalibrationFramingOption(resolvedFraming).hint
-    };
-  }
-  const opt = getCalibrationFramingOption(resolvedFraming);
-  return { label: opt.label, hint: opt.hint };
-}
-
-/**
  * Возвращает множество индексов суставов, исключённых для данного кадрирования.
  * @param {import("./types.js").PoseFraming} framing
  * @returns {ReadonlySet<number>}
@@ -132,7 +104,7 @@ export function getExcludedJointsForFraming(framing) {
 }
 
 /**
- * Вычисляет нормализованную Y-границу отсечения для режимов «По пояс» и «Портрет».
+ * Вычисляет нормализованную Y-границу отсечения для режимов «По пояс» и «Крупно».
  * @param {import("./types.js").JointPoint[] | null | undefined} landmarks
  * @param {import("./types.js").PoseFraming} framing
  * @returns {number | null}
@@ -255,19 +227,22 @@ export function computeLoupeSampleViewport(
  * @param {boolean} isMirrored
  * @param {boolean} [isSwappedLr]
  * @param {number | null} [targetPitchDeg]
+ * @param {CalibrationFramingSelection} [currentFraming]
  * @returns {CalibrationHistoryEntry}
  */
 export function createCalibrationSnapshot(
   landmarks,
   isMirrored,
   isSwappedLr = false,
-  targetPitchDeg
+  targetPitchDeg,
+  currentFraming
 ) {
   return {
     landmarks: cloneLandmarks(landmarks),
     isMirrored: Boolean(isMirrored),
     isSwappedLr: Boolean(isSwappedLr),
-    ...(targetPitchDeg !== undefined ? { targetPitchDeg } : {})
+    ...(targetPitchDeg !== undefined ? { targetPitchDeg } : {}),
+    ...(currentFraming !== undefined ? { currentFraming } : {})
   };
 }
 
