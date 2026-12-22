@@ -23,24 +23,35 @@ npm run format && npm run verify
 2. `lint` — ESLint без предупреждений и ошибок;
 3. `typecheck` — `tsc --noEmit --allowJs --checkJs` по JSDoc-контрактам;
 4. `test` — все юнит- и интеграционные тесты Vitest;
-5. `deadcode` — `knip` (`0 issues`).
+5. `deadcode` — `knip` (`0 issues`);
+6. `guardrails` — 6 детерминированных детекторов (`PRECACHE_URLS`, AST-чистота `src/core/`, бюджет строк, гигиена тестов/ключей, запрет сетевого egress в `src/`, неизменность замороженных `AC-n`).
 
-Дополнительно перед релизом:
+Дополнительно перед ревью и релизом:
+- `npm run ac:check` — сверка таблицы `Acceptance Cases (frozen)` в `.agents/handoff/TASK_PLAN.md` с замороженными `test(ac):`-коммитами ветки.
 - `npm run audit` — аудит dev-зависимостей (`--audit-level=high`).
-- Контроль лимита размера: каждый файл в `src/`, `styles/`, `tests/` и `index.html` должен быть `<= 350` строк.
+- Контроль лимита размера: файлы в `src/`, `styles/`, `scripts/`, `index.html` и доках `<= 350` строк, в `tests/` и `e2e/` — `<= 500` строк.
+
+### CI и локальные git-хуки
+- **CI (`.github/workflows/verify.yml`):** запускает `npm run verify` на `push` и `pull_request` в `master` (Node 26, `contents: read`, actions закреплены по commit SHA, `GUARDRAILS_BASE_REF=origin/master`).
+- **Git-хуки (`.githooks/`):** `pre-commit` прогоняет `format:check`, `lint`, `guardrails`; `pre-push` — полный `npm run verify`. Флаг `--no-verify` запрещён.
+- **Разовая активация хуков (общий `.git/config` для всех worktree):**
+  ```powershell
+  git -C C:\Antigravity config core.hooksPath .githooks
+  ```
+- **Защита ветки `master` в GitHub (ручная настройка PM):** Settings → Branches/Rulesets → запретить `force-push` и удаление ветки `master` (обязательный PR не включаем, т.к. `/ship` вливает и пушит в `master` напрямую; превентивный гейт — `pre-push`, пост-мерж контроль — CI).
 
 ---
 
 ## 2. Деплой на GitHub Pages и быстрый откат
 
 ### Деплой (`darkmiso2-png/Posematch`)
-1. Убедись, что ветка `main` прошла `npm run format && npm run verify` с кодом выхода `0`.
+1. Убедись, что ветка `master` прошла `npm run format && npm run verify` с кодом выхода `0`.
 2. При обновлении файлов оболочки (`index.html`, `styles/*`, `src/*`) подними `SHELL_CACHE_NAME` в `src/core/pwaLogic.js` (например, `posematch-shell-v2` → `posematch-shell-v3`). `CDN_CACHE_NAME` меняй только при обновлении версии `@mediapipe/tasks-vision`.
-3. Зафиксируй изменения и отправь в `main`:
+3. Зафиксируй изменения и отправь в `master`:
    ```powershell
    git add -A
    git commit -m "chore: release <версия>"
-   git push origin main
+   git push origin master
    ```
 4. Проверь публикацию на `https://darkmiso2-png.github.io/Posematch/` (открой в инкогнито или после обновления SW, проверь статус MediaPipe и отсутствие ошибок в Console).
 
@@ -48,13 +59,13 @@ npm run format && npm run verify
 - **Безопасный откат последнего коммита без переписывания истории:**
   ```powershell
   git revert HEAD --no-edit
-  git push origin main
+  git push origin master
   ```
 - **Откат к известному рабочему тегу (например, `v1.2.0`):**
   ```powershell
   git revert --no-commit <bad-commit-sha>..HEAD
   git commit -m "revert: rollback to v1.2.0"
-  git push origin main
+  git push origin master
   ```
 - После отката также подними `SHELL_CACHE_NAME`, чтобы клиенты с активным Service Worker гарантированно обновили кэш оболочки.
 

@@ -64,7 +64,7 @@ afterEach(() => {
 });
 
 describe("Repository Guardrails: live repository", () => {
-  it("passes all 4 deterministic detectors with 0 violations on real repo", () => {
+  it("passes all 6 deterministic detectors with 0 violations on real repo", () => {
     const res = runAllGuardrails(ROOT);
     expect(res.precache.violations).toEqual([]);
     expect(res.precache.sourceFile).toBe("src/core/pwaPrecacheList.js");
@@ -74,11 +74,15 @@ describe("Repository Guardrails: live repository", () => {
     expect(res.lineBudgets.violations).toEqual([]);
     expect(res.lineBudgets.exemptions.some((e) => e.file === "SPEC.md")).toBe(true);
     expect(res.testHygiene.violations).toEqual([]);
+    expect(res.egress.violations).toEqual([]);
+    expect(res.frozen.violations).toEqual([]);
     expect(res.ok).toBe(true);
     expect(res.totalViolations).toBe(0);
 
     const report = formatGuardrailsReport(res);
     expect(report).toContain("[guardrails] PASS (0 violations)");
+    expect(report).toContain("5. src/ Network Egress: PASS");
+    expect(report).toContain("6. Frozen AC: PASS");
     expect(report).toContain("Yellow-zone radar");
   }, 15_000);
 });

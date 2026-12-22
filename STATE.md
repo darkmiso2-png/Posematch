@@ -6,6 +6,11 @@
 
 ## Задачи QA-полировки и перфоманса (Epic E1 / E2 / E4 / E5 / T01 / R1 / R2 / R3)
 
+- [x] **Процесс: правила и механизмы по DS-930 (`[PROC-DS930]`, `arzy_best_practices_pozy`):**
+  - Правила в `GEMINI.md` (10–14), `.agents/invariants.md` (Срез 3: «Фото остаются на устройстве») и скиллах `architect`, `plan`, `code`, `review`, `visual-qa`, `ship`.
+  - Автоматика: детекторы 5 (`scripts/guardrails-egress.mjs`, 0 нарушений на 250 файлах `src/`) и 6 (`scripts/guardrails-frozen.mjs`, защита замороженных `AC-n` в `test(ac):`), CLI `npm run ac:check` (`scripts/ac-check.mjs`), CI `.github/workflows/verify.yml` (SHA-пины `checkout@v7.0.1` и `setup-node@v7.2.0`, Node 26), хуки `.githooks/{pre-commit,pre-push}` (`100755`, `core.hooksPath=.githooks`), тесты `tests/guardrailsEgress.test.js` и `tests/guardrailsFrozen.test.js` (`AC-1..AC-19`), синхронизация `RUNBOOK.md` и `ARCHITECTURE.md`.
+  - **Остаток бэклога механизмов:** защита ветки `master` в GitHub (ручной шаг PM по `RUNBOOK.md`); `Stryker + fast-check` для `src/core`; `gitleaks`.
+
 - [x] **Редизайн Liquid Glass «Корзина 2» (`basket_two_redesign_v13`, Pre-Echelon + 5-трековый ролевой `/swarm` + 2 верификатора + стерильные суды):**
   - **Pre-Echelon (`753e40d`):** контракты `SPEC.md`/`types.js` (`noHumanDetected`, `cameraFaceGuideStyle` со сбросом в 8 точках замены `activeReference`, `targetPitchDeg` для стока, `ShotBreakdown` 1..3), 6 `pre-extract` (`cameraScreenMounts.js`, `cameraHorizonOverlay.js`, `cameraFrameFeedback.js`, `galleryMetaMentorView.js`, `styles/galleryCompare.css`, `scripts/visual-qa-v13-steps.mjs`), фикс иконки `undo`, заглушка `audioFxBasket2.js` и полное удаление «Записи позы 3с» (`cameraPoseRecorder.js`, `isRecordingPose`/`countdownSec`, 22 теста; `"recorded"` сохранён для обратной совместимости).
   - **`@audio-haptics`:** 11 рецептов `kalimba`/`studio` (`shutter_crystal`, `shutter_drop`, `burst_tick`, `burst_best +170ms`, `pose_lock` 1× без `B5`, `pitch_lock`, `parktronic_step`, `pose_select + G6`, `heart_pluck + E6`, `error_thud`, `mentor_tip`) + `seriesStep` + квинта Mist `C5→G5`; 3 правила (строго `0 voices` при Mute без `force`, iOS-шёпот горизонта `18ms` через `isHapticsVibrationSupported()`, мотор-привод Burst `tik-tik-TAK` + TTS плейлиста `580ms`).

@@ -9,8 +9,10 @@ import {
   toRel,
   walkFiles
 } from "./guardrails-ast.mjs";
+import { checkNetworkEgress } from "./guardrails-egress.mjs";
+import { checkFrozenAcceptance, cleanGitEnv } from "./guardrails-frozen.mjs";
 
-export { checkCorePurity };
+export { checkCorePurity, checkFrozenAcceptance, checkNetworkEgress };
 
 const [CODE_MAX, CODE_WARN, TEST_MAX, TEST_WARN] = [350, 321, 500, 451];
 const SCHEMA_EXEMPTIONS = new Set(["SPEC.md"]);
@@ -165,7 +167,7 @@ export function checkTestHygieneAndKeys(rootDir, options = {}) {
   const tracked = Array.isArray(options.trackedFiles)
     ? options.trackedFiles
     : fs.existsSync(path.join(rootDir, ".git"))
-      ? execFileSync("git", ["ls-files"], { cwd: rootDir, encoding: "utf8" })
+      ? execFileSync("git", ["ls-files"], { cwd: rootDir, encoding: "utf8", env: cleanGitEnv() })
           .replace(/\r\n/g, "\n")
           .split("\n")
           .filter(Boolean)
@@ -187,37 +189,46 @@ export function checkTestHygieneAndKeys(rootDir, options = {}) {
   return { ok: violations.length === 0, checkedTestFiles: onlySkip.checkedFiles, violations };
 }
 
-/** Runs all 4 deterministic repository guardrail detectors. @param {string} rootDir @param {{ trackedFiles?: readonly string[] }} [options] */
+/** Runs all 6 deterministic repository guardrail detectors. @param {string} rootDir @param {{ trackedFiles?: readonly string[], baseRef?: string }} [options] */
 export function runAllGuardrails(rootDir, options = {}) {
   const precache = checkPrecacheIntegrity(rootDir);
   const corePurity = checkCorePurity(rootDir);
   const lineBudgets = checkLineBudgets(rootDir);
   const testHygiene = checkTestHygieneAndKeys(rootDir, options);
+  const egress = checkNetworkEgress(rootDir);
+  const frozen = checkFrozenAcceptance(rootDir, options);
   const totalViolations =
     precache.violations.length +
     corePurity.violations.length +
     lineBudgets.violations.length +
-    testHygiene.violations.length;
+    testHygiene.violations.length +
+    egress.violations.length +
+    frozen.violations.length;
   return {
     ok: totalViolations === 0,
     totalViolations,
     precache,
     corePurity,
     lineBudgets,
-    testHygiene
+    testHygiene,
+    egress,
+    frozen
   };
 }
 
 /** Formats concise CLI output for guardrails result. @param {ReturnType<typeof runAllGuardrails>} res */
 export function formatGuardrailsReport(res) {
-  const { precache: p, corePurity: c, lineBudgets: b, testHygiene: t } = res;
+  const { precache: p, corePurity: c, lineBudgets: b, testHygiene: t, egress: e, frozen: f } = res;
   const tag = (/** @type {boolean} */ ok) => (ok ? "PASS" : "FAIL");
+  const frozenDetail = f.skipped ? "skipped" : `${f.frozenCount} frozen`;
   const lines = [
     `[guardrails] ${res.ok ? "PASS (0 violations)" : `FAIL (${res.totalViolations} violations)`}`,
     `  1. PRECACHE_URLS (${p.sourceFile}): ${tag(p.ok)} (${p.precacheCount}/${p.expectedCount})`,
     `  2. src/core/ AST purity: ${tag(c.ok)} (${c.checkedFiles} files)`,
     `  3. Line budgets (<=350 code/docs, <=500 tests): ${tag(b.ok)} (${b.checkedFiles} files, yellow=${b.yellowZone.length})`,
-    `  4. Test hygiene & Zero Ambient Keys: ${tag(t.ok)} (${t.checkedTestFiles} test files)`
+    `  4. Test hygiene & Zero Ambient Keys: ${tag(t.ok)} (${t.checkedTestFiles} test files)`,
+    `  5. src/ Network Egress: ${tag(e.ok)} (${e.checkedFiles} files)`,
+    `  6. Frozen AC: ${tag(f.ok)} (${frozenDetail})`
   ];
   if (!res.ok) {
     lines.push("", "Violations:");
@@ -225,7 +236,9 @@ export function formatGuardrailsReport(res) {
       ["PRECACHE_URLS", p.violations],
       ["src/core/ purity", c.violations],
       ["Line budgets", b.violations],
-      ["Test hygiene & keys", t.violations]
+      ["Test hygiene & keys", t.violations],
+      ["Network egress", e.violations],
+      ["Frozen AC", f.violations]
     ]);
     for (const [label, list] of groups) for (const v of list) lines.push(`  - [${label}] ${v}`);
   } else if (b.yellowZone.length > 0) {
