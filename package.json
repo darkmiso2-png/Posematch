@@ -14,6 +14,7 @@
     "qa:visual": "node scripts/visual-qa.mjs",
     "qa:presets": "node scripts/qa-presets.mjs",
     "guardrails": "node scripts/guardrails.mjs",
+    "ac:check": "node scripts/ac-check.mjs",
     "deadcode": "knip",
     "audit": "npm audit --audit-level=high",
     "verify": "npm run format:check && npm run lint && npm run typecheck && npm run test && npm run deadcode && npm run guardrails"

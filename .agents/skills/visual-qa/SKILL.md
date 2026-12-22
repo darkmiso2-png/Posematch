@@ -48,6 +48,8 @@ npm run qa:visual -- --screen=poses
 - `--no-burst` — отключить серию `t0 / +60ms / +250ms` после тапа карточки.
 - `--strict` — вернуть `exit 1`, если DOM-телеметрия, датчики Уровня 2 (`tabBarDeltaPx`, `clsScore`, `toastHygiene`) или `runtimeErrors` нашли хотя бы одну аномалию.
 
+**Детерминированный гейт перед судом (правило 10 `GEMINI.md`):** финальный прогон для вердикта идёт с `--strict`. При `exit != 0` итог = `FIX` без запуска ИИ-судьи: судья не может переквалифицировать числовую аномалию в допустимую. Исключение даёт только PM явным решением с записью в `VISUAL_QA_REPORT.md` (метрика, значение, причина). ИИ-судья оценивает то, что не измеряется: иерархию, типографику, контраст, соответствие эталону и `Intentional Deltas`.
+
 Результат Шага 1 (папка `.agents/handoff/` находится в `.gitignore`):
 - PNG-кадры и парные коллажи `REF | ACTUAL` (`*-compare.png`, если есть baseline): `.agents/handoff/qa-media/<screen>/`
 - Пакет телеметрии Уровня 1 + Уровня 2 (`audioScore`, `motionInventory`, `tabBarDeltaPx`, `clsScore`, `toastHygiene`, `INFO (coldSheetMount)`, дифф с `REF` и список медиа для судьи): `.agents/handoff/VISUAL_QA_PACKET.md`
@@ -108,6 +110,7 @@ npm run qa:presets
 
 ## Критерий завершения
 - Заполнены `.agents/handoff/VISUAL_QA_PACKET.md` и медиа `.agents/handoff/qa-media/<screen>/` (`*-compare.png` + необходимые одиночные PNG).
+- Финальный `npm run qa:visual -- --strict` завершился с `exit 0` (или каждая аномалия снята решением PM, записанным в `VISUAL_QA_REPORT.md`).
 - При правках стоковых фото/каталогов пройден `npm run qa:presets` (`exit 0`) и проверен `.agents/handoff/qa-media/presets/presets-contact-sheet.png`.
 - Стерильный ревьюер сформировал `.agents/handoff/VISUAL_QA_REPORT.md` с явным вердиктом `SHIP` / `FIX`.
 - При вердикте `FIX` — верни список `P0`/`P1` на исправление через стандартный цикл `/plan` → `/code`.
