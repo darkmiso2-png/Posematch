@@ -52,6 +52,7 @@ export const PRECACHE_CORE_SERVICE_URLS = [
   "./src/core/orientationSweepLogic.js",
   "./src/core/overlayGeometryLogic.js",
   "./src/core/overlayTransformLogic.js",
+  "./src/core/packPhotoCalibrations.js",
   "./src/core/photobomberGateLogic.js",
   "./src/core/pitchGuidanceLogic.js",
   "./src/core/playlistSessionLogic.js",

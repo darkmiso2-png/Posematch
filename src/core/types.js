@@ -33,6 +33,7 @@
  * @property {JointPoint[] | null} [worldLandmarks] - 3D-точки MediaPipe в метрах относительно таза (опционально)
  * @property {boolean} autoDetected - true, если поза найдена нейросетью
  * @property {TrackingMode} [trackingMode] - Режим трекинга референса ("skeleton" по умолчанию | "silhouette" | "face")
+ * @property {boolean} [isBackView] - Честный ракурс со спины (анатомическое 11.x < 12.x)
  * @property {"skeleton" | "silhouette" | "face"} [recommendedTrackingMode] - Рекомендуемый режим трекинга для стоковых поз (напр. "face" под [AI-40])
  * @property {import("./faceTypes.js").FaceReferencePose | null} [faceData] - Компактный портретный эталон головы (~220B JSON, [AI-40])
  * @property {import("./faceTypes.js").FaceGuideStyle} [faceGuideStyle] - Стиль портретной направляющей ("oval" | "axes")

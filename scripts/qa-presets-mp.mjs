@@ -3,7 +3,7 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { chromium } from "@playwright/test";
-import { HEAVY_MODEL_URL, WASM_URL } from "../src/core/constants.js";
+import { FACE_LANDMARKER_MODEL_URL, HEAVY_MODEL_URL, WASM_URL } from "../src/core/constants.js";
 
 export const DEFAULT_MP_CACHE_DIR = "C:\\Antigravity-ref\\pozy-moc-baseline\\_mp-cache";
 export const VISION_BUNDLE_URL =
@@ -30,6 +30,11 @@ export const MP_CACHE_ASSETS = [
   {
     file: "pose_landmarker_heavy.task",
     url: HEAVY_MODEL_URL,
+    contentType: "application/octet-stream"
+  },
+  {
+    file: "face_landmarker.task",
+    url: FACE_LANDMARKER_MODEL_URL,
     contentType: "application/octet-stream"
   }
 ];
@@ -147,7 +152,8 @@ export function startWorkspaceHttpServer(rootDir) {
  *   page: import("@playwright/test").Page,
  *   baseUrl: string,
  *   blockedExternalUrls: string[],
- *   detectStockPhoto: (photoUrl: string, opts?: { forceHeavy?: boolean, enableFlipTta?: boolean }) => Promise<{ photoUrl: string, w: number, h: number, landmarks: Array<{ x: number, y: number, z?: number, visibility?: number }> | null }>
+ *   detectStockPhoto: (photoUrl: string, opts?: { forceHeavy?: boolean, enableFlipTta?: boolean }) => Promise<{ photoUrl: string, w: number, h: number, landmarks: Array<{ x: number, y: number, z?: number, visibility?: number }> | null }>,
+ *   detectStockFace: (photoUrl: string) => Promise<{ photoUrl: string, w: number, h: number, faceData: import("../src/core/faceTypes.js").FaceReferencePose | null }>
  * }) => Promise<T>} callback
  * @param {{ cacheDir?: string }} [options]
  * @returns {Promise<T>}
@@ -235,8 +241,52 @@ export async function withPresetsMpBrowser(rootDir, callback, options = {}) {
         }
       );
 
-    return await callback({ page, baseUrl: srv.baseUrl, blockedExternalUrls, detectStockPhoto });
+    /** @param {string} photoUrl */
+    const detectStockFace = (photoUrl) =>
+      page.evaluate(
+        async ({ relUrl, srcPath }) => {
+          const img = await new Promise((resolve, reject) => {
+            const el = new Image();
+            const timer = setTimeout(() => reject(new Error(`Timeout loading ${srcPath}`)), 15_000);
+            el.onload = () => (clearTimeout(timer), (el.onload = el.onerror = null), resolve(el));
+            el.onerror = () => (
+              clearTimeout(timer),
+              (el.onload = el.onerror = null),
+              reject(new Error(`Failed ${srcPath}`))
+            );
+            el.src = srcPath;
+          });
+          const win = /** @type {any} */ (window);
+          if (!win.__qaPresetsFaceMod) {
+            win.__qaPresetsFaceMod = await import("/src/services/faceImageService.js");
+          }
+          const res = await win.__qaPresetsFaceMod.detectFaceOnImage(img);
+          return {
+            photoUrl: relUrl,
+            w: img.naturalWidth,
+            h: img.naturalHeight,
+            faceData: res?.found && res?.faceData ? res.faceData : null
+          };
+        },
+        { relUrl: photoUrl, srcPath: `/${photoUrl.replace(/^\.\//, "")}` }
+      );
+
+    return await callback({
+      page,
+      baseUrl: srv.baseUrl,
+      blockedExternalUrls,
+      detectStockPhoto,
+      detectStockFace
+    });
   } finally {
+    await page
+      .evaluate(async () => {
+        const win = /** @type {any} */ (window);
+        if (win.__qaPresetsFaceMod?.disposeFaceImageLandmarker) {
+          await win.__qaPresetsFaceMod.disposeFaceImageLandmarker();
+        }
+      })
+      .catch(() => {});
     await page.close().catch(() => {});
     await browser.close().catch(() => {});
     await srv.close();
