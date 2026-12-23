@@ -68,11 +68,17 @@ export function createBottomSheetController(options) {
     return handle;
   }
 
+  const BASE_PANEL_CLASS = "sheet glass glass--strong opal";
+
+  function resetPanelClass() {
+    panel.className = BASE_PANEL_CLASS;
+  }
+
   container.className = "sheet-bg";
   container.setAttribute("aria-hidden", "true");
 
   const panel = document.createElement("div");
-  panel.className = "sheet glass glass--strong opal";
+  resetPanelClass();
   panel.setAttribute("role", "dialog");
   panel.setAttribute("aria-modal", "false");
   panel.appendChild(createSheetHandle());
@@ -84,6 +90,7 @@ export function createBottomSheetController(options) {
    */
   function close(explicit = false) {
     runActiveCleanups();
+    resetPanelClass();
     if (!openState) return;
     if (explicit) {
       AudioFX.softDismiss();
@@ -108,6 +115,7 @@ export function createBottomSheetController(options) {
 
     runActiveCleanups();
     onBeforeOpen?.();
+    resetPanelClass();
     panel.scrollTop = 0;
     panel.replaceChildren(createSheetHandle());
 
@@ -126,6 +134,7 @@ export function createBottomSheetController(options) {
 
     if (closedInRender) {
       runActiveCleanups();
+      resetPanelClass();
       openState = false;
       activeKind = null;
       container.classList.remove("is-open");
