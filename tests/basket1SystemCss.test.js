@@ -209,25 +209,22 @@ describe("Basket 1 System CSS: scrollbars, hover guards, backdrop leaks, legacy 
     const squircle = parseCssBlocks(readCss("styles/squircle.css"));
     const eyes = findExactRule(squircle.rules, ".pozy-eyes-group");
     expect(eyes?.body).toBe("transition: transform 260ms var(--spring);");
-    const activeGlow = squircle.rules.find(
-      (r) =>
-        r.selector.includes(".pozy-squircle:active .pozy-squircle-body::before") &&
-        r.selector.includes(".pozy-squircle-body.is-glowing::before")
+    const activeGlow = findExactRule(
+      squircle.rules,
+      ".pozy-squircle-body.is-glowing .pozy-squircle-svg"
     );
-    expect(activeGlow).toBeDefined();
+    const activePress = findExactRule(
+      squircle.rules,
+      ".pozy-squircle:not(.is-static):active .pozy-squircle-svg"
+    );
     expect(activeGlow?.atRules).toEqual([]);
-    expect(activeGlow?.selector).not.toContain(":hover");
+    expect(activePress?.atRules).toEqual([]);
 
     const tabBar = parseCssBlocks(readCss("styles/tabBar.css"));
-    const flashBefore = tabBar.rules.find(
-      (r) =>
-        r.selector.includes(".tab-cam-btn:active .pozy-squircle-body::before") &&
-        r.selector.includes(".tab-cam-btn.is-flashing .pozy-squircle-body::before")
-    );
-    expect(flashBefore?.atRules).toEqual([]);
-    expect(flashBefore?.selector).not.toContain(":hover");
-    const flashBody = findExactRule(tabBar.rules, ".tab-cam-btn.is-flashing .pozy-squircle-body");
-    expect(flashBody?.atRules).toEqual([]);
+    const activeSvg = findExactRule(tabBar.rules, ".tab-cam-btn:active .pozy-squircle-svg");
+    expect(activeSvg?.atRules).toEqual([]);
+    const flashSvg = findExactRule(tabBar.rules, ".tab-cam-btn.is-flashing .pozy-squircle-svg");
+    expect(flashSvg?.atRules).toEqual([]);
 
     const hoverIdx = tabBar.rules.findIndex((r) => r.selector === ".tab-cam-btn:hover");
     const activeIdx = tabBar.rules.findIndex((r) => r.selector === ".tab-cam-btn:active");

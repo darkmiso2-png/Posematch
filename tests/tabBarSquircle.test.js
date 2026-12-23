@@ -109,10 +109,16 @@ describe("opalGlint & squircleMascot & floatingTabBar", () => {
     installMinimalDom();
     const mascot = createSquircleMascot({ size: "tab", enableMicroEmotions: true });
     expect(mascot.el.dataset.emotion).toBe("idle");
+    expect(mascot.el.dataset.size).toBe("tab");
 
     mascot.update({ sleeping: true });
     expect(mascot.el.dataset.sleeping).toBe("true");
     expect(mascot.el.dataset.emotion).toBe("squint");
+
+    mascot.update({ sleeping: false, fixedExpression: "squint" });
+    expect(mascot.el.dataset.sleeping).toBe("false");
+    expect(mascot.el.dataset.emotion).toBe("squint");
+    mascot.update({ fixedExpression: null });
 
     mascot.update({ sleeping: false });
     mascot.triggerWakeBlink();

@@ -229,15 +229,9 @@
 .mist-mini-pozy-wrap.is-ready {
   transform: scale(1.04);
 }
-.mist-mini-pozy-wrap.is-ready .pozy-squircle-body::before {
-  opacity: 0.96;
-  background: conic-gradient(
-    from 315deg,
-    var(--coat-c1) 0deg,
-    var(--coat-c2) 115deg,
-    var(--coat-c4) 235deg,
-    var(--coat-c1) 360deg
-  );
+.mist-mini-pozy-wrap.is-ready .pozy-squircle-svg {
+  filter: drop-shadow(0 2px 6px rgba(6, 8, 13, 0.56)) drop-shadow(0 0 10px var(--coat-glow-soft))
+    drop-shadow(0 0 6px var(--coat-glow-sec));
 }
 
 .deep-mist-text {
