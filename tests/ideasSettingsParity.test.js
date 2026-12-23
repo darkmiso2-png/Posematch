@@ -21,10 +21,13 @@ describe("Ideas, Settings & Calibration Visual Parity", () => {
     const legacy = IDEA_PACKS.filter((p) => /Крупный план/i.test(p.framingSummary));
     expect(legacy).toHaveLength(0);
 
-    const editorial = IDEA_PACKS.find((p) => p.id === "pack-editorial-closeup");
-    const business = IDEA_PACKS.find((p) => p.id === "pack-business-portrait");
-    expect(editorial?.framingSummary).toBe("Портрет");
-    expect(business?.framingSummary).toBe("Портрет");
+    const portraitPacks = IDEA_PACKS.filter((p) => p.tags.includes("portrait"));
+    expect(portraitPacks.length).toBeGreaterThanOrEqual(9);
+    for (const pack of portraitPacks) {
+      expect(pack.framingSummary.trim().length, pack.id).toBeGreaterThan(0);
+      expect(pack.framingSummary, pack.id).not.toMatch(/Крупный план/i);
+    }
+    expect(portraitPacks.some((p) => /Портрет/i.test(p.framingSummary))).toBe(true);
   });
 
   it("styles/ideasParity.css: compact card meta & subtitle without truncation or #34D399", () => {

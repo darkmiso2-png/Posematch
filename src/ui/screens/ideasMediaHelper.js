@@ -20,6 +20,7 @@ export function preloadIdeaCoverImages(urls) {
     img.referrerPolicy = "no-referrer";
     img.addEventListener("load", () => {
       loadedCoverUrls.add(url);
+      preloadedImages.delete(url);
     });
     img.addEventListener("error", () => {
       preloadedImages.delete(url);
@@ -28,6 +29,7 @@ export function preloadIdeaCoverImages(urls) {
     img.src = url;
     if (img.complete && img.naturalWidth > 0) {
       loadedCoverUrls.add(url);
+      preloadedImages.delete(url);
     }
   }
 }
@@ -37,7 +39,10 @@ export function preloadIdeaCoverImages(urls) {
  * @param {string} url
  */
 export function markIdeaImageLoaded(url) {
-  if (url) loadedCoverUrls.add(url);
+  if (url) {
+    loadedCoverUrls.add(url);
+    preloadedImages.delete(url);
+  }
 }
 
 /**
@@ -106,6 +111,7 @@ export function createIdeaCoverMedia(options) {
   const alreadyLoaded = isIdeaImageLoaded(src) || (img.complete && img.naturalWidth > 0);
   if (alreadyLoaded) {
     loadedCoverUrls.add(src);
+    preloadedImages.delete(src);
     img.classList.add("is-loaded");
     return frag;
   }
@@ -122,6 +128,7 @@ export function createIdeaCoverMedia(options) {
 
   img.addEventListener("load", () => {
     loadedCoverUrls.add(src);
+    preloadedImages.delete(src);
     img.classList.remove("is-loading");
     img.classList.add("is-loaded");
     removeDomNode(fallbackWrap);

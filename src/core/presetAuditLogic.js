@@ -1,21 +1,26 @@
 import { createAnatomyValidator } from "./anatomyValidator.js";
 import { EDITABLE_JOINTS, TOTAL_LANDMARKS } from "./constants.js";
 import { OVERLAY_JOINT_VISIBILITY_THRESHOLD } from "./overlayGeometryLogic.js";
+import {
+  checkLiveDimensions,
+  checkStockLrConvention,
+  validateStockFaceData
+} from "./presetAuditHelpers.js";
 import { STOCK_PHOTO_CALIBRATIONS, decodeStockPhotoLandmarks } from "./stockPhotoCatalog.js";
 import { computeVisibilityMask } from "./visibilityMasking.js";
 
 const VIS_THR = OVERLAY_JOINT_VISIBILITY_THRESHOLD;
 const ASPECT_TOL = 0.002;
 const COORD_EPS = 1e-4;
+const FRONT_LR_MIN_SPAN = 0.04;
 export const PRESET_LIVE_DRIFT_THRESHOLD = 0.035;
 
 const CLOSEUP_FORBIDDEN = [25, 26, 27, 28];
 const WAIST_FORBIDDEN = [27, 28];
-const FRONT_LR_MIN_SPAN = 0.04;
-const TORSO_SIGN_MIN_SPAN = 0.05;
 
 /**
- * @typedef {{ id: string, framing?: import("./types.js").PoseFraming | string, photoUrl?: string, aspect: number, landmarks: import("./types.js").JointPoint[], autoLandmarks?: import("./types.js").JointPoint[] }} AuditableStockPose
+ * @typedef {{ readonly w: number, readonly h: number, readonly data: string, readonly detected?: boolean }} StockCalibrationEntry
+ * @typedef {{ id: string, framing?: import("./types.js").PoseFraming | string, photoUrl?: string, aspect: number, landmarks: import("./types.js").JointPoint[], autoLandmarks?: import("./types.js").JointPoint[], trackingMode?: import("./types.js").TrackingMode, isBackView?: boolean, faceData?: import("./faceTypes.js").FaceReferencePose | null }} AuditableStockPose
  * @typedef {{ ok: boolean, poseId: string, violations: string[] }} SinglePoseAuditResult
  * @typedef {{ ok: boolean, checkedCount: number, violations: string[] }} CatalogAuditResult
  * @typedef {{ ok: boolean, photoUrl: string, maxDrift: number, meanDrift: number, worstJoint: number | null, lrInverted: boolean, reasons: string[] }} LivePoseDriftResult
@@ -25,10 +30,10 @@ const TORSO_SIGN_MIN_SPAN = 0.05;
 const visOf = (pt) => (pt && typeof pt.visibility === "number" ? pt.visibility : 0);
 
 /**
- * Audits a single stock pose: 33 finite landmarks, no 0 < vis < 0.5, framing <-> visibility,
- * AI-34 static anatomy, anatomical L/R shoulder/hip convention, and exact photo aspect.
+ * Audits a single stock pose across skeleton, silhouette and face tracking modes.
+ * Always verifies 33 finite landmarks, framing <-> visibility, known photoUrl and exact aspect.
  * @param {AuditableStockPose} pose
- * @param {Readonly<Record<string, { w: number, h: number, data: string }>>} [calibrations]
+ * @param {Readonly<Record<string, StockCalibrationEntry>>} [calibrations]
  * @returns {SinglePoseAuditResult}
  */
 export function auditSingleStockPose(pose, calibrations = STOCK_PHOTO_CALIBRATIONS) {
@@ -63,11 +68,6 @@ export function auditSingleStockPose(pose, calibrations = STOCK_PHOTO_CALIBRATIO
     }
   }
 
-  const validF =
-    framing === "full" || framing === "waist" || framing === "closeup" ? framing : null;
-  const mask = computeVisibilityMask(lms, { framing: validF, visibilityThreshold: VIS_THR });
-  if (!mask.isValid) violations.push(`${id}: invalid visibility mask (${mask.activeSegmentCount})`);
-
   const entry = pose.photoUrl ? calibrations[pose.photoUrl] : null;
   if (!pose.photoUrl || !entry) {
     violations.push(`${id}: unknown photoUrl "${pose.photoUrl || ""}"`);
@@ -78,34 +78,33 @@ export function auditSingleStockPose(pose, calibrations = STOCK_PHOTO_CALIBRATIO
     violations.push(`${id}: aspect ${pose.aspect} mismatches ${entry.w}/${entry.h}`);
   }
 
-  const ar = Number.isFinite(pose.aspect) && pose.aspect > 0 ? pose.aspect : 1;
-  const anatomy = createAnatomyValidator({ minJointAngleDeg: 1 }).validate(lms, 0, ar);
-  if (!anatomy.valid) violations.push(`${id}: AI-34 rejected (${anatomy.reasons.join(", ")})`);
+  const mode = pose.trackingMode || "skeleton";
+  if (mode === "skeleton" && entry && entry.detected === false) {
+    violations.push(`${id}: skeleton pose requires detected calibration`);
+  }
+  if (mode === "face") {
+    violations.push(...validateStockFaceData(id, pose.faceData));
+  }
 
-  const [nose, lSh, rSh, lHip, rHip] = [lms[0], lms[11], lms[12], lms[23], lms[24]];
-  const hasSh = visOf(lSh) >= VIS_THR && visOf(rSh) >= VIS_THR;
-  if (hasSh && visOf(nose) >= VIS_THR && lSh.x - rSh.x <= -FRONT_LR_MIN_SPAN) {
-    violations.push(
-      `${id}: L/R shoulder inversion (11.x=${lSh.x.toFixed(3)} < 12.x=${rSh.x.toFixed(3)})`
-    );
+  if (mode === "skeleton" || entry?.detected !== false) {
+    const validF =
+      framing === "full" || framing === "waist" || framing === "closeup" ? framing : null;
+    const mask = computeVisibilityMask(lms, { framing: validF, visibilityThreshold: VIS_THR });
+    if (!mask.isValid)
+      violations.push(`${id}: invalid visibility mask (${mask.activeSegmentCount})`);
+    const ar = Number.isFinite(pose.aspect) && pose.aspect > 0 ? pose.aspect : 1;
+    const anatomy = createAnatomyValidator({ minJointAngleDeg: 1 }).validate(lms, 0, ar);
+    if (!anatomy.valid) violations.push(`${id}: AI-34 rejected (${anatomy.reasons.join(", ")})`);
+    violations.push(...checkStockLrConvention(id, lms, VIS_THR, Boolean(pose.isBackView)));
   }
-  if (hasSh && visOf(lHip) >= VIS_THR && visOf(rHip) >= VIS_THR) {
-    const [shDx, hipDx] = [lSh.x - rSh.x, lHip.x - rHip.x];
-    if (
-      Math.abs(shDx) >= TORSO_SIGN_MIN_SPAN &&
-      Math.abs(hipDx) >= TORSO_SIGN_MIN_SPAN &&
-      shDx * hipDx < 0
-    ) {
-      violations.push(`${id}: L/R twist between shoulders and hips`);
-    }
-  }
+
   return { ok: violations.length === 0, poseId: id, violations };
 }
 
 /**
  * Audits all stock poses collectively (individual invariants + shared photoUrl/framing parity).
  * @param {readonly AuditableStockPose[]} poses
- * @param {Readonly<Record<string, { w: number, h: number, data: string }>>} [calibrations]
+ * @param {Readonly<Record<string, StockCalibrationEntry>>} [calibrations]
  * @returns {CatalogAuditResult}
  */
 export function auditStockPoseCatalog(poses, calibrations = STOCK_PHOTO_CALIBRATIONS) {
@@ -149,10 +148,10 @@ export function auditStockPoseCatalog(poses, calibrations = STOCK_PHOTO_CALIBRAT
 
 /**
  * Compares live MediaPipe Heavy+FlipTTA landmarks against calibrated catalog entry.
- * Fails on coordinate drift > threshold, L/R shoulder inversion, or dimension mismatch.
+ * Always verifies optional live dimensions before handling `detected: false` entries.
  * @param {string} photoUrl
  * @param {import("./types.js").JointPoint[] | null | undefined} liveLandmarks
- * @param {{ w: number, h: number, data: string }} [catalogEntry]
+ * @param {StockCalibrationEntry} [catalogEntry]
  * @param {{ maxDriftThreshold?: number, liveW?: number, liveH?: number }} [options]
  * @returns {LivePoseDriftResult}
  */
@@ -162,32 +161,31 @@ export function compareLivePoseToCatalog(
   catalogEntry = STOCK_PHOTO_CALIBRATIONS[photoUrl],
   options = {}
 ) {
-  const fail = (/** @type {string} */ msg) => ({
-    ok: false,
+  const makeRes = (
+    /** @type {string[]} */ reasons,
+    maxDrift = 1,
+    meanDrift = 1,
+    /** @type {number | null} */ worstJoint = null,
+    lrInverted = false
+  ) => ({
+    ok: reasons.length === 0,
     photoUrl,
-    maxDrift: 1,
-    meanDrift: 1,
-    worstJoint: null,
-    lrInverted: false,
-    reasons: [msg]
+    maxDrift,
+    meanDrift,
+    worstJoint,
+    lrInverted,
+    reasons
   });
-  if (!catalogEntry) return fail("missing catalog entry");
+  if (!catalogEntry) return makeRes(["missing catalog entry"]);
+
+  const dimReasons = checkLiveDimensions(catalogEntry, options);
+  if (catalogEntry.detected === false) return makeRes(dimReasons, 0, 0);
   if (!Array.isArray(liveLandmarks) || liveLandmarks.length < TOTAL_LANDMARKS) {
-    return fail("live pose not detected");
+    return makeRes([...dimReasons, "live pose not detected"]);
   }
 
   const maxThr = options.maxDriftThreshold ?? PRESET_LIVE_DRIFT_THRESHOLD;
-  /** @type {string[]} */
-  const reasons = [];
-  if (
-    (typeof options.liveW === "number" && options.liveW !== catalogEntry.w) ||
-    (typeof options.liveH === "number" && options.liveH !== catalogEntry.h)
-  ) {
-    reasons.push(
-      `dimension mismatch: live ${options.liveW}x${options.liveH} vs ${catalogEntry.w}x${catalogEntry.h}`
-    );
-  }
-
+  const reasons = [...dimReasons];
   const catLms = decodeStockPhotoLandmarks(photoUrl, "full");
   let [maxDrift, sumDrift, compared] = [0, 0, 0];
   /** @type {number | null} */
@@ -225,13 +223,5 @@ export function compareLivePoseToCatalog(
     }
   }
   const meanDrift = compared > 0 ? sumDrift / compared : 1;
-  return {
-    ok: reasons.length === 0,
-    photoUrl,
-    maxDrift,
-    meanDrift,
-    worstJoint,
-    lrInverted,
-    reasons
-  };
+  return makeRes(reasons, maxDrift, meanDrift, worstJoint, lrInverted);
 }

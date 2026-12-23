@@ -205,11 +205,11 @@ describe("0.18b: ideaPack / userPack BottomSheets & полка «Мои подб
   it("Surprise deck UX: round-robin по пакам, мгновенная скорость флика, диагональный свайп по всей сцене и touch-action: none", () => {
     vi.useFakeTimers();
     try {
-      // 1) Round-robin: первые 12 поз в «Где угодно» идут из 12 разных паков, signature всегда первыми
+      // 1) Round-robin: первые 25 поз в «Где угодно» идут из 25 разных Signature-паков, base в конце
       const pool = buildSurprisePool(IDEA_PACKS, "anywhere", null);
-      expect(pool.length).toBeGreaterThanOrEqual(12);
-      const first12Packs = new Set(pool.slice(0, 12).map((item) => item.pack.id));
-      expect(first12Packs.size).toBe(12);
+      expect(pool).toHaveLength(115);
+      const first25Packs = new Set(pool.slice(0, 25).map((item) => item.pack.id));
+      expect(first25Packs.size).toBe(25);
 
       const sigA = /** @type {import("../src/core/ideasTypes.js").IdeaPack} */ ({
         ...IDEA_PACKS[0],
@@ -221,10 +221,14 @@ describe("0.18b: ideaPack / userPack BottomSheets & полка «Мои подб
         id: "sig-b",
         tier: "signature"
       });
-      const mixed = buildSurprisePool([IDEA_PACKS[2], sigA, sigB], "anywhere", null);
+      const basePack = IDEA_PACKS[25];
+      expect(basePack.tier).toBe("base");
+      const mixed = buildSurprisePool([basePack, sigA, sigB], "anywhere", null);
+      const sigTotal = sigA.poses.length + sigB.poses.length;
       expect(mixed[0].pack.id).toBe("sig-a");
       expect(mixed[1].pack.id).toBe("sig-b");
-      expect(mixed.slice(0, 8).every((it) => it.pack.tier === "signature")).toBe(true);
+      expect(mixed.slice(0, sigTotal).every((it) => it.pack.tier === "signature")).toBe(true);
+      expect(mixed.slice(sigTotal).every((it) => it.pack.tier === "base")).toBe(true);
 
       // 2) Мгновенная скорость за последние 85ms: долгая пауза + резкий короткий флик
       const flickVx = computeRecentFlickVelocity(

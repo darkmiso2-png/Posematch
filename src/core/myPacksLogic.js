@@ -1,5 +1,6 @@
 import { FRAMING_LABELS } from "./constants.js";
 import { IDEA_PACKS } from "./ideaPacksData.js";
+import { resolveLegacyIdeaPackId } from "./legacyMigrationLogic.js";
 import { pluralPoses } from "./poseCatalogLogic.js";
 import { clamp, cloneLandmarks } from "./poseMath.js";
 import {
@@ -261,7 +262,7 @@ export function parseMyPacksJson(rawJson, ideaPacks = IDEA_PACKS, knownPoses = P
     const createdAt = sanitizeTimestampMs(candidate.createdAt, Date.now());
 
     if (candidate.source === "idea") {
-      const lookupId = sanitizeSafeId(candidate.ideaPackId) || id;
+      const lookupId = resolveLegacyIdeaPackId(sanitizeSafeId(candidate.ideaPackId) || id);
       const ideaSource = ideaPacks.find((pack) => pack.id === lookupId);
       if (ideaSource) {
         if (seenIds.has(ideaSource.id)) continue;

@@ -79,12 +79,20 @@
  * @typedef {Object} IdeaPoseSpec
  * @property {string} id
  * @property {string} title
+ * @property {string} [titleEn]
  * @property {import("./types.js").PoseFraming} framing
+ * @property {import("./types.js").TrackingMode} [trackingMode]
+ * @property {boolean} [isBackView]
  * @property {string} bg
  * @property {string} photoUrl
  * @property {string} [photoPosition]
  * @property {number | null} [targetPitchDeg] - Целевой наклон камеры в градусах ([-45..45] или null)
- * @property {string} coords - 26 чисел [x, y, ...] через запятую в [0..100] для EDITABLE_JOINTS
+ * @property {IdeaConditionId[]} [conditions]
+ * @property {SurpriseContext[]} [contexts]
+ * @property {SurpriseHomeProp | null} [homeProp]
+ * @property {string} [coachTip]
+ * @property {string} [coachTipEn]
+ * @property {string} [coords] - Устаревшее поле; координаты берутся из stockPhotoCatalog.js
  *
  * @typedef {Object} IdeaPackSpec
  * @property {string} id
@@ -102,6 +110,8 @@
  * @property {string} [teaserEn]
  * @property {string} [coachTip]
  * @property {string} [coachTipEn]
+ * @property {SurpriseContext[]} [contexts]
+ * @property {SurpriseHomeProp | null} [homeProp]
  * @property {boolean} [isHero]
  * @property {string} [heroBadge]
  * @property {IdeaPackTag[]} tags

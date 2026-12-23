@@ -462,7 +462,11 @@ describe("Basket 2 Track 4 (@camera-redesign): Optical HUD, Arbitration, Symmetr
     expect(
       new Set(builtPresets.map((p) => p.targetPitchDeg).filter((v) => typeof v === "number"))
     ).toEqual(new Set([-15, 0, 15]));
-    expect(IDEA_PACKS.flatMap((pack) => pack.poses).every(validPitch)).toBe(true);
+    const ideaPitchOk = (/** @type {any} */ p) =>
+      p.targetPitchDeg === undefined ||
+      p.targetPitchDeg === null ||
+      (Number.isFinite(p.targetPitchDeg) && p.targetPitchDeg >= -45 && p.targetPitchDeg <= 45);
+    expect(IDEA_PACKS.flatMap((pack) => pack.poses).every(ideaPitchOk)).toBe(true);
     expect(DEMO_REFERENCE_POSES.every(validPitch)).toBe(true);
 
     const cssFiles =
@@ -483,7 +487,9 @@ describe("Basket 2 Track 4 (@camera-redesign): Optical HUD, Arbitration, Symmetr
       /drop-shadow|rgba\(0,\s*0,\s*0/
     );
 
-    for (const f of "presetData ideaPacksCatalogA ideaPacksCatalogB ideaPacksData".split(" ")) {
+    for (const f of "presetData ideaCatalogHelpers ideaPacksCatalogA ideaPacksCatalogB ideaPacksCatalogC ideaPacksCatalogD ideaPacksData".split(
+      " "
+    )) {
       const stripped = rd(`src/core/${f}.js`).replace(/"[^"]*"|'[^']*'/g, "");
       expect(stripped, f).not.toMatch(/\b(document|window|navigator|localStorage)\b/);
     }

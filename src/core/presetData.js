@@ -1,5 +1,9 @@
 import { FRAMING_LABELS } from "./constants.js";
-import { decodeStockPhotoLandmarks, getStockPhotoAspect } from "./stockPhotoCatalog.js";
+import {
+  decodeStockPhotoLandmarks,
+  getStockPhotoAspect,
+  getStockPhotoFaceData
+} from "./stockPhotoCatalog.js";
 
 /**
  * Собирает встроенный пресет с точными Heavy+FlipTTA координатами и реальным aspect из каталога.
@@ -89,18 +93,6 @@ export const PRESET_DEFINITIONS = [
     targetPitchDeg: 0,
     recommendedTrackingMode: "face",
     faceGuideStyle: "oval",
-    faceData: {
-      yawDeg: -8,
-      pitchDeg: 2,
-      rollDeg: -15,
-      centerX: 0.49,
-      centerY: 0.415,
-      radiusX: 0.21,
-      radiusY: 0.175,
-      eyeLineY: -0.1,
-      noseOffsetX: -0.08,
-      isProfile: false,
-      autoDetected: true
-    }
+    faceData: getStockPhotoFaceData("./assets/images/pose-closeup-portrait.webp")
   })
 ];

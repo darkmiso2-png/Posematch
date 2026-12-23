@@ -1,316 +1,266 @@
-const PHOTO_STAND = "./assets/images/pose-stand-straight.webp";
-const PHOTO_HALF = "./assets/images/pose-half-turn.webp";
-const PHOTO_WALL = "./assets/images/pose-wall-lean.webp";
-const PHOTO_CHAIR = "./assets/images/pose-chair-sit.webp";
-const PHOTO_MOTION = "./assets/images/pose-in-motion.webp";
-const PHOTO_CLOSEUP = "./assets/images/pose-closeup-portrait.webp";
-const IDEA_CINEMA = "./assets/images/pose-idea-cinema-90s.webp";
-const IDEA_CAFE = "./assets/images/pose-idea-cafe-daylight.webp";
-const IDEA_ESPRESSO = "./assets/images/pose-idea-espresso-minimal.webp";
-const IDEA_BIZ = "./assets/images/pose-idea-business-portrait.webp";
-const IDEA_STREET = "./assets/images/pose-idea-street-style.webp";
-const IDEA_COUPLE_FRAMES = "./assets/images/pose-idea-couple-frames.webp";
-const IDEA_COUPLE_CAFE = "./assets/images/pose-idea-couple-cafe.webp";
-const IDEA_HOME_MORNING = "./assets/images/pose-idea-home-morning.webp";
-const IDEA_HOME_MIRROR = "./assets/images/pose-idea-home-mirror.webp";
-const SUB_CINEMA_COAT = "./assets/images/pose-idea-sub-cinema-coat.webp";
-const SUB_CAFE_SIP = "./assets/images/pose-idea-sub-cafe-sip.webp";
-const SUB_HOME_BOOK = "./assets/images/pose-idea-sub-home-book.webp";
-const SUB_COUPLE_HUG = "./assets/images/pose-idea-sub-couple-hug.webp";
-const SUB_COUPLE_WALK = "./assets/images/pose-idea-sub-couple-walk.webp";
+import { makePack, makePose as p } from "./ideaCatalogHelpers.js";
 
-/** @type {readonly import("./ideaPacksData.js").StockIdeaPackSpec[]} */
+/** @type {readonly import("./ideaCatalogHelpers.js").StockIdeaPackSpec[]} */
 export const IDEA_PACK_SPECS_A = [
-  {
-    id: "pack-cinema-90s",
-    title: "Кино 90\u2011х Улица",
-    framingSummary: "Полный рост и по пояс",
-    description:
-      "Кинематографичные уличные силуэты в духе плёнки 90\u2011х: свободный шаг, поворот через плечо и мягкая опора.",
-    tier: "base",
-    author: "Редакция Pozy",
-    priceRub: null,
-    isHero: true,
-    heroBadge: "Выбор Pozy",
-    tags: ["all", "street"],
-    accentBg:
-      "radial-gradient(circle at 82% 24%, var(--coat-ambient-1), transparent 48%), radial-gradient(circle at 26% 84%, var(--coat-ambient-2), transparent 54%), radial-gradient(circle at 68% 76%, rgba(199,210,254,0.14), transparent 48%), linear-gradient(148deg, #212636 0%, #141722 52%, #0E1016 100%)",
-    coverPhotoUrl: IDEA_CINEMA,
-    photoPosition: "71% 24%",
-    poses: [
-      {
-        id: "pack-90s-neon-step",
-        title: "Неоновый шаг",
-        framing: "full",
-        targetPitchDeg: -15,
-        photoUrl: IDEA_CINEMA,
-        photoPosition: "71% 24%",
-        bg: "radial-gradient(circle at 72% 22%, rgba(199,210,254,0.22), transparent 46%), radial-gradient(circle at 24% 78%, rgba(253,230,138,0.12), transparent 52%), linear-gradient(158deg,#222738,#10131B)"
-      },
-      {
-        id: "pack-90s-over-shoulder",
-        title: "Через плечо",
-        framing: "waist",
-        targetPitchDeg: 0,
-        photoUrl: SUB_CINEMA_COAT,
-        bg: "radial-gradient(circle at 28% 20%, rgba(249,168,212,0.18), transparent 46%), radial-gradient(circle at 74% 78%, rgba(199,210,254,0.20), transparent 50%), linear-gradient(160deg,#232636,#10131A)"
-      },
-      {
-        id: "pack-90s-arcade",
-        title: "У витрины",
-        framing: "full",
-        targetPitchDeg: -15,
-        photoUrl: PHOTO_WALL,
-        bg: "radial-gradient(circle at 74% 24%, rgba(226,232,240,0.18), transparent 46%), radial-gradient(circle at 24% 76%, rgba(199,210,254,0.20), transparent 50%), linear-gradient(156deg,#1F2533,#10131A)"
-      },
-      {
-        id: "pack-90s-coat",
-        title: "Ворот пальто",
-        framing: "waist",
-        targetPitchDeg: 0,
-        photoUrl: PHOTO_HALF,
-        bg: "radial-gradient(circle at 30% 24%, rgba(253,230,138,0.16), transparent 46%), radial-gradient(circle at 74% 78%, rgba(199,210,254,0.18), transparent 50%), linear-gradient(162deg,#222734,#10131A)"
-      }
+  makePack(
+    "pack-edit-silhouette|b01-silhouette|Архитектура силуэта|opal|signature|bare_wall|all,signature,home,street,portrait|silhouette,bare_wall,home,low_angle",
+    [
+      "Чистый журнальный силуэт с первой попытки — от графичного пальто до спокойного портрета.",
+      "Чистый журнальный силуэт с первого дубля",
+      "Clean editorial silhouettes from the very first take",
+      "Встань на полшага от спокойного фона и раскрой линию плеч — силуэт сразу сложится как на обложке",
+      "Step half a pace from a calm backdrop and open your shoulders so the silhouette reads like a cover"
+    ],
+    [
+      p(
+        "edit-sil-coat|full|silhouette|-8||bare_wall,home,low_angle,silhouette|Силуэт в пальто|Coat Silhouette",
+        "Вытяни спину и дай пальто свободно лечь по плечам — чистый контрастный контур сделает кадр журнальным",
+        "Lengthen your spine and let the coat drape cleanly so a crisp outline sells the cover look"
+      ),
+      p(
+        "edit-sil-back|full|skeleton|-5|04-back-silhouette.webp|bare_wall,home,back_view,silhouette|Силуэт со спины|Back Silhouette",
+        "Развернись спиной и мягко отведи подбородок в сторону — линия шеи и плеч прочитается идеально",
+        "Turn away and angle your chin gently to the side so your neckline and shoulders stay crisp",
+        { isBackView: true }
+      ),
+      p(
+        "edit-sil-shoulder|waist|skeleton|0|01-shoulder-architecture.webp|bare_wall,home,portrait|Архитектура плеч|Shoulder Architecture",
+        "Поверни корпус в три четверти и опусти дальнее плечо — геометрия сразу добавит кадру уверенности",
+        "Angle your torso three-quarters and drop the far shoulder for crisp editorial geometry"
+      ),
+      p(
+        "edit-sil-lookdown|closeup|face|0|05-look-down-cool.webp|no_props,home,portrait|Спокойный взгляд вниз|Cool Look Down",
+        "Опусти взгляд чуть ниже камеры и расслабь губы — спокойный крупный план выглядит дороже натянутой улыбки",
+        "Lower your gaze just below the lens and soften your lips for an effortless editorial close-up"
+      )
+    ],
+    { isHero: true, heroBadge: "Выбор Pozy", photoPosition: "50% 18%" }
+  ),
+  makePack(
+    "pack-sig-contrapposto|s01-contrapposto|Подиум и маньеризм|lilac|signature||all,signature,street|no_props,street,low_angle",
+    [
+      "Сломанные оси, S-изгибы и подиумная пластика высокой моды 90-х.",
+      "S-изгибы и подиумная графика в полный рост",
+      "Broken diagonals and dramatic 90s runway S-curves",
+      "Перенеси вес на одну ногу и уведи бедро чуть в сторону — простая стойка сразу станет подиумной",
+      "Shift your weight onto one leg and pop the hip slightly to turn a simple stance runway-ready"
+    ],
+    [
+      p(
+        "sig-con-skyward|full|skeleton|-10||no_props,street,low_angle|Стрела в небо|Skyward Arch",
+        "Вытяни руку высоко вверх и перенеси вес на опорную ногу — диагональ мгновенно вытянет силуэт",
+        "Reach one arm skyward and settle onto your anchor leg so the diagonal lengthens your stance"
+      ),
+      p(
+        "sig-con-aframe|full|skeleton|-12|02-wide-power-aframe.webp|no_props,street,low_angle|Широкая A-стойка|Wide Power A-Frame",
+        "Поставь стопы шире плеч и опусти камеру к поясу — устойчивая A-геометрия добавит кадру масштаба",
+        "Plant your feet wider than shoulders and drop the lens to waist height for iconic presence"
+      ),
+      p(
+        "sig-con-crown|waist|skeleton|0|03-overhead-crown-frame.webp|no_props,street|Арка над головой|Over-Head Crown Frame",
+        "Подними руки аркой над макушкой и слегка разверни локти наружу — лицо окажется в чистой рамке",
+        "Lift your arms into a clean arch overhead and open your elbows so your face sits framed inside"
+      ),
+      p(
+        "sig-con-windclasp|full|silhouette|-8|04-couture-wind-clasp.webp|no_props,street,low_angle,silhouette|Руки за спиной на ветру|Couture Wind Clasp",
+        "Убери кисти за спину и раскрой грудь навстречу ветру — длинная линия пальто сработает сама",
+        "Clasp your hands behind your back and lean gently into the breeze so your coat creates drama"
+      ),
+      p(
+        "sig-con-skylean|full|skeleton|-20|05-low-angle-sky-lean.webp|no_props,street,low_angle|Диагональ в небо|Low-Angle Sky Lean",
+        "Снимай максимально снизу на фоне чистого неба и подай плечи чуть назад — выйдет журнальный постер",
+        "Shoot low against an open sky and lean your shoulders slightly back for a poster-grade frame"
+      )
     ]
-  },
-  {
-    id: "pack-cafe-window",
-    title: "У окна в кофейне",
-    framingSummary: "По пояс",
-    description:
-      "Тёплые кадры за столиком у мягкого бокового света: чашка в руках, лёгкий наклон корпуса и расслабленные плечи.",
-    tier: "base",
-    author: "Редакция Pozy",
-    priceRub: null,
-    tags: ["all", "portrait"],
-    accentBg:
-      "radial-gradient(circle at 74% 22%, rgba(253,230,138,0.20), transparent 48%), radial-gradient(circle at 24% 80%, rgba(199,210,254,0.18), transparent 52%), linear-gradient(160deg, #252632 0%, #13151D 100%)",
-    coverPhotoUrl: IDEA_CAFE,
-    poses: [
-      {
-        id: "pack-cafe-latte",
-        title: "Утренний латте",
-        framing: "waist",
-        targetPitchDeg: 15,
-        photoUrl: IDEA_CAFE,
-        bg: "radial-gradient(circle at 76% 22%, rgba(253,230,138,0.18), transparent 46%), radial-gradient(circle at 22% 78%, rgba(199,210,254,0.18), transparent 52%), linear-gradient(158deg,#242632,#11131A)"
-      },
-      {
-        id: "pack-cafe-light",
-        title: "Свет из окна",
-        framing: "waist",
-        targetPitchDeg: 0,
-        photoUrl: IDEA_ESPRESSO,
-        bg: "radial-gradient(circle at 24% 22%, rgba(253,230,138,0.20), transparent 46%), radial-gradient(circle at 78% 76%, rgba(199,210,254,0.16), transparent 52%), linear-gradient(160deg,#242834,#10131A)"
-      },
-      {
-        id: "pack-cafe-chin",
-        title: "Мягкая опора",
-        framing: "closeup",
-        targetPitchDeg: 15,
-        photoUrl: SUB_CAFE_SIP,
-        bg: "radial-gradient(circle at 70% 24%, rgba(249,168,212,0.18), transparent 46%), radial-gradient(circle at 26% 78%, rgba(253,230,138,0.16), transparent 52%), linear-gradient(156deg,#252735,#11131B)"
-      },
-      {
-        id: "pack-cafe-table",
-        title: "За столиком",
-        framing: "waist",
-        targetPitchDeg: 15,
-        photoUrl: PHOTO_CHAIR,
-        bg: "radial-gradient(circle at 68% 24%, rgba(199,210,254,0.20), transparent 46%), radial-gradient(circle at 28% 80%, rgba(253,230,138,0.15), transparent 50%), linear-gradient(158deg,#212633,#101319)"
-      }
+  ),
+  makePack(
+    "pack-sig-hands|s02-hands|Архитектура рук|blush|signature|no_props|all,signature,home,portrait|no_props,home,portrait,silhouette",
+    [
+      "Крупные планы, где пальцы строят геометрию прямо вокруг лица и глаз.",
+      "Графика кистей и пальцев прямо у лица",
+      "Sculptural fingers building clean frames around your eyes",
+      "Не прижимай ладони к щекам — держи пальцы чуть на весу, чтобы в кадре оставался воздух и чистая геометрия",
+      "Keep your palms hovering slightly off your cheeks so air and crisp finger geometry lead the shot"
+    ],
+    [
+      p(
+        "sig-hnd-window|closeup|silhouette|0||no_props,home,portrait,silhouette|Рамка пальцами|Finger Window Frame",
+        "Сложи пальцы ровной рамкой перед глазами и оставь запястья лёгкими — взгляд станет главным акцентом",
+        "Build a crisp finger frame in front of your eyes with light wrists so your gaze locks the shot"
+      ),
+      p(
+        "sig-hnd-visor|closeup|silhouette|0|02-double-blade-visor.webp|no_props,home,portrait,silhouette|Двойной козырёк|Double Blade Visor",
+        "Проведи две ровные ладони параллельно линии бровей и подбородка — глаза окажутся в узком кинокадре",
+        "Hold both flat hands parallel above and below your eyes to create a widescreen cinema crop"
+      ),
+      p(
+        "sig-hnd-axis|closeup|silhouette|0|03-cross-forearm-axis.webp|no_props,home,portrait,silhouette|Симметрия и ось|Cross-Forearm Axis",
+        "Скрести предплечья ровно по центру и выпрями шею — строгая симметрия делает портрет собранным",
+        "Cross your forearms along the center line and lengthen your neck for calm graphic symmetry"
+      ),
+      p(
+        "sig-hnd-neonseal|closeup|face|0|04-neon-finger-seal.webp|no_props,home,portrait|Неоновый замок|Neon Finger Seal",
+        "Коснись кончиками пальцев у губ или подбородка и смотри прямо в объектив — мягкий жест снимет зажим",
+        "Rest extended fingertips softly near your lips and look straight into the lens with calm eyes"
+      ),
+      p(
+        "sig-hnd-monocle|waist|silhouette|0|05-monocle-finger-ring.webp|no_props,home,portrait,silhouette|Кольцо у глаза («Монокль»)|Monocle Finger Ring",
+        "Собери пальцы в лёгкое кольцо на расстоянии ладони от глаза — ироничный жест мгновенно оживляет кадр",
+        "Form a relaxed ring a palm away from your eye for a witty editorial frame without trying hard"
+      )
     ]
-  },
-  {
-    id: "pack-business-portrait",
-    title: "Деловой портрет",
-    framingSummary: "Портрет",
-    description:
-      "Собранные ракурсы для личного бренда, интервью и профиля: чёткая линия плеч, лёгкий разворот 3/4 и спокойный взгляд.",
-    tier: "base",
-    author: "Редакция Pozy",
-    priceRub: null,
-    tags: ["all", "portrait"],
-    accentBg:
-      "radial-gradient(circle at 28% 22%, rgba(199,210,254,0.24), transparent 46%), radial-gradient(circle at 76% 80%, rgba(186,230,253,0.18), transparent 52%), linear-gradient(156deg, #202737 0%, #10131B 100%)",
-    coverPhotoUrl: IDEA_BIZ,
-    poses: [
-      {
-        id: "pack-biz-confident",
-        title: "Уверенный взгляд",
-        framing: "closeup",
-        targetPitchDeg: 0,
-        photoUrl: IDEA_BIZ,
-        bg: "radial-gradient(circle at 30% 24%, rgba(199,210,254,0.24), transparent 46%), radial-gradient(circle at 74% 80%, rgba(186,230,253,0.16), transparent 50%), linear-gradient(156deg,#212838,#10131B)"
-      },
-      {
-        id: "pack-biz-three-quarter",
-        title: "Плечи 3/4",
-        framing: "closeup",
-        targetPitchDeg: 0,
-        photoUrl: PHOTO_HALF,
-        bg: "radial-gradient(circle at 72% 24%, rgba(199,210,254,0.22), transparent 46%), radial-gradient(circle at 26% 78%, rgba(186,230,253,0.16), transparent 50%), linear-gradient(156deg,#222938,#10131B)"
-      },
-      {
-        id: "pack-biz-crossed",
-        title: "Собранный жест",
-        framing: "waist",
-        targetPitchDeg: 0,
-        photoUrl: PHOTO_CHAIR,
-        bg: "radial-gradient(circle at 30% 22%, rgba(226,232,240,0.18), transparent 46%), radial-gradient(circle at 76% 78%, rgba(199,210,254,0.20), transparent 50%), linear-gradient(160deg,#1F2635,#10131A)"
-      },
-      {
-        id: "pack-biz-glasses",
-        title: "Акцент у лица",
-        framing: "closeup",
-        targetPitchDeg: 0,
-        photoUrl: PHOTO_CLOSEUP,
-        bg: "radial-gradient(circle at 68% 22%, rgba(199,210,254,0.24), transparent 46%), radial-gradient(circle at 24% 80%, rgba(253,230,138,0.14), transparent 50%), linear-gradient(156deg,#232939,#11131B)"
-      }
+  ),
+  makePack(
+    "pack-sig-wideangle|s03-wideangle|Ширик и напор|ice|signature||all,signature,street|wide_05x,street,low_angle,silhouette",
+    [
+      "Агрессивная оптика 16–24 мм, форшортинг рук в объектив и глубокие приседы.",
+      "Ультраширик 0.5x, руки в объектив и приседы",
+      "Bold 0.5x wide distortion, hands at the lens and deep squats",
+      "Переключи камеру на 0.5x и смело тяни ладони или колено ближе к объективу — оптика сама сделает драйв",
+      "Switch to 0.5x ultra-wide and push a palm or knee close to the glass — perspective builds the energy"
+    ],
+    [
+      p(
+        "sig-wid-palms|waist|silhouette|10||wide_05x,street,silhouette|Две ладони в линзу|Wide-Angle Double Palms",
+        "Подай обе ладони к объективу на 0.5x, а корпус чуть откинь назад — перспектива сразу усилит объём",
+        "Reach both palms toward the 0.5x lens while leaning back slightly for dramatic wide perspective"
+      ),
+      p(
+        "sig-wid-dutch|full|skeleton|-15|02-dutch-angle-lunge.webp|wide_05x,street,low_angle|Выпад под завал 30°|Dutch-Angle Lunge",
+        "Сделай широкий выпад в сторону и слегка завали горизонт камеры — кадр сразу получит энергию клипа",
+        "Drop into a wide side lunge and tilt the phone slightly for instant music-video momentum"
+      ),
+      p(
+        "sig-wid-kneel|full|silhouette|-18|03-low-angle-wide-kneel.webp|wide_05x,street,low_angle,silhouette|На коленях снизу вверх|Low-Angle Wide Kneel",
+        "Опустись на одно колено и держи телефон почти у земли на 0.5x — взгляд сверху вниз выйдет мощным",
+        "Drop onto one knee with the 0.5x lens near ground level so your gaze commands the frame"
+      ),
+      p(
+        "sig-wid-predator|full|silhouette|-20|04-predator-crouch.webp|wide_05x,street,low_angle,silhouette|Хищный присед|Worm's-Eye Predator Crouch",
+        "Сядь в низкий присед, колено выведи вперёд к линзе и наклони подбородок — оптика усилит динамику",
+        "Crouch low with one knee aimed at the lens and drop your chin slightly for sharp wide-angle power"
+      ),
+      p(
+        "sig-wid-squat|full|silhouette|-8|05-couture-deep-squat.webp|wide_05x,street,low_angle,silhouette|Широкий присед 90-х|90s Couture Deep Squat",
+        "Расставь колени широко, спину держи ровно, а кисти свободно опусти по центру — классика глянца 90-х",
+        "Open your knees wide with a tall spine and let your wrists rest calmly at center for 90s poise"
+      )
     ]
-  },
-  {
-    id: "pack-street-style",
-    title: "Уличный стиль",
-    framingSummary: "Полный рост",
-    description:
-      "Авторская подборка для городских прогулок: свободная осанка, акцент на силуэт верхней одежды и естественное движение.",
-    tier: "base",
-    author: "Редакция Pozy",
-    priceRub: null,
-    tags: ["all", "street"],
-    accentBg:
-      "radial-gradient(circle at 72% 24%, rgba(199,210,254,0.22), transparent 46%), radial-gradient(circle at 22% 78%, rgba(249,168,212,0.16), transparent 52%), linear-gradient(158deg, #1E2733 0%, #10131A 100%)",
-    coverPhotoUrl: IDEA_STREET,
-    poses: [
-      {
-        id: "pack-street-stride",
-        title: "Свободный шаг",
-        framing: "full",
-        targetPitchDeg: -15,
-        photoUrl: IDEA_STREET,
-        bg: "radial-gradient(circle at 70% 20%, rgba(186,230,253,0.18), transparent 46%), radial-gradient(circle at 26% 78%, rgba(199,210,254,0.20), transparent 52%), linear-gradient(160deg,#1F2735,#10131A)"
-      },
-      {
-        id: "pack-street-arch",
-        title: "У каменной арки",
-        framing: "full",
-        targetPitchDeg: -15,
-        photoUrl: PHOTO_WALL,
-        bg: "radial-gradient(circle at 26% 24%, rgba(249,168,212,0.18), transparent 46%), radial-gradient(circle at 76% 76%, rgba(199,210,254,0.18), transparent 52%), linear-gradient(156deg,#222635,#10131A)"
-      },
-      {
-        id: "pack-street-jacket",
-        title: "Накинутый пиджак",
-        framing: "full",
-        targetPitchDeg: -15,
-        photoUrl: PHOTO_STAND,
-        bg: "radial-gradient(circle at 74% 24%, rgba(199,210,254,0.22), transparent 46%), radial-gradient(circle at 24% 78%, rgba(251,207,232,0.16), transparent 52%), linear-gradient(158deg,#212735,#10131A)"
-      },
-      {
-        id: "pack-street-crosswalk",
-        title: "На переходе",
-        framing: "waist",
-        targetPitchDeg: 0,
-        photoUrl: PHOTO_MOTION,
-        bg: "radial-gradient(circle at 28% 22%, rgba(186,230,253,0.18), transparent 46%), radial-gradient(circle at 76% 78%, rgba(249,168,212,0.16), transparent 50%), linear-gradient(160deg,#202634,#10131A)"
-      }
+  ),
+  makePack(
+    "pack-sig-noir|s04-noir|Тёмный глянец и нуар|pearl|signature|bare_wall|all,signature,home,portrait|bare_wall,home,hard_light,portrait",
+    [
+      "Зернистая 35mm ч/б плёнка и киношный характер — без единой стоковой улыбки.",
+      "Киношный нуар у стены и контрастный свет",
+      "Grainy 35mm monochrome character with zero stock smiles",
+      "Выключи лишние лампы и оставь один боковой источник света у стены — полутень сразу добавит глубины",
+      "Switch off overhead bulbs and keep one side light near a plain wall so shadows style the frame"
+    ],
+    [
+      p(
+        "sig-noi-lapel|waist|silhouette|0||bare_wall,home,hard_light,silhouette|Кожа и кисти на лацкане|Monochrome Lapel Tension",
+        "Возьмись пальцами за край лацкана и поверни голову в полупрофиль — спокойное напряжение держит кадр",
+        "Hook your fingers gently on your lapel and turn into half-profile for quiet film-noir tension"
+      ),
+      p(
+        "sig-noi-wetplate|closeup|face|0|02-wetplate-hand-fan.webp|bare_wall,home,hard_light,portrait|Веер у скулы|Wet-Plate Hand Fan",
+        "Раскрой пальцы веером вдоль скулы без нажима и поймай боковой свет — портрет выйдет как на старой плёнке",
+        "Fan your fingers gently beside your cheekbone in side light for a timeless monochrome close-up"
+      ),
+      p(
+        "sig-noi-tiepull|waist|skeleton|-8|03-tie-pull-hairsweep.webp|bare_wall,home,low_angle,portrait|Ослабить галстук|Tie Pull & Hair Sweep",
+        "Поймай живое движение у воротника или волос — не замирай заранее, снимай прямо в момент жеста",
+        "Shoot mid-gesture as you adjust your collar or brush your hair so the frame stays alive"
+      ),
+      p(
+        "sig-noi-hempinch|waist|silhouette|0|04-90s-bw-hem-pinch.webp|bare_wall,home,hard_light,silhouette|Ч/б минимализм у талии|90s B&W Hem Pinch",
+        "Слегка прихвати край ткани у талии и освободи плечи — чистая линия рук соберёт весь силуэт",
+        "Pinch the hem lightly at waist height and drop your shoulders for minimalist 90s geometry"
+      ),
+      p(
+        "sig-noi-glass|closeup|face|0|05-noir-glass-gaze.webp|bare_wall,home,hard_light,portrait|Бокал у губ|Noir Glass Gaze",
+        "Поднеси бокал чуть ниже линии глаз и смотри поверх него — блик на стекле сделает взгляд глубже",
+        "Raise a glass just below eye level and look past the rim so subtle reflections deepen your gaze"
+      )
     ]
-  },
-  {
-    id: "pack-couple-frames",
-    title: "Парные кадры",
-    framingSummary: "Полный рост",
-    description:
-      "Живые композиции для съёмки вдвоём без скованности: синхронный шаг, полуоборот плечом к плечу и мягкая дистанция.",
-    tier: "base",
-    author: "Редакция Pozy",
-    priceRub: null,
-    tags: ["all", "duo", "street"],
-    accentBg:
-      "radial-gradient(circle at 30% 22%, rgba(249,168,212,0.20), transparent 46%), radial-gradient(circle at 76% 78%, rgba(199,210,254,0.22), transparent 52%), linear-gradient(156deg, #242535 0%, #10131B 100%)",
-    coverPhotoUrl: IDEA_COUPLE_FRAMES,
-    poses: [
-      {
-        id: "pack-couple-sync",
-        title: "Шаг в такт",
-        framing: "full",
-        targetPitchDeg: -15,
-        photoUrl: IDEA_COUPLE_FRAMES,
-        bg: "radial-gradient(circle at 28% 22%, rgba(249,168,212,0.20), transparent 46%), radial-gradient(circle at 74% 78%, rgba(199,210,254,0.22), transparent 52%), linear-gradient(158deg,#242636,#10131A)"
-      },
-      {
-        id: "pack-couple-wall",
-        title: "Рядом у стены",
-        framing: "full",
-        targetPitchDeg: -15,
-        photoUrl: SUB_COUPLE_HUG,
-        bg: "radial-gradient(circle at 72% 24%, rgba(249,168,212,0.18), transparent 46%), radial-gradient(circle at 26% 78%, rgba(199,210,254,0.18), transparent 52%), linear-gradient(156deg,#232635,#10131A)"
-      },
-      {
-        id: "pack-couple-turn",
-        title: "Полоборота вдвоём",
-        framing: "waist",
-        targetPitchDeg: 0,
-        photoUrl: SUB_COUPLE_WALK,
-        bg: "radial-gradient(circle at 30% 24%, rgba(199,210,254,0.22), transparent 46%), radial-gradient(circle at 74% 80%, rgba(249,168,212,0.18), transparent 50%), linear-gradient(158deg,#232736,#10131B)"
-      },
-      {
-        id: "pack-couple-evening",
-        title: "Вечерний силуэт",
-        framing: "full",
-        targetPitchDeg: -15,
-        photoUrl: IDEA_COUPLE_CAFE,
-        bg: "radial-gradient(circle at 70% 22%, rgba(253,230,138,0.16), transparent 46%), radial-gradient(circle at 24% 78%, rgba(249,168,212,0.18), transparent 52%), linear-gradient(160deg,#242636,#10131A)"
-      }
+  ),
+  makePack(
+    "pack-sig-zerog|s05-zerog|Без гравитации|slate|signature||all,signature,street|no_props,street,jump_burst,acrobatics",
+    [
+      "Стойки на руках, парение в прыжке и перевёрнутые прогибы — для Силуэта и Smart Burst. Перед трюками разомнись и проверь опору.",
+      "Стойки на руках и полёт в прыжке для Smart Burst",
+      "Handstands and mid-air arches built for Silhouette & Smart Burst",
+      "Сначала разомни кисти и спину на ровной опоре, а прыжки снимай серией — лучший момент выберем вместе",
+      "Warm up your wrists and back on safe ground first, then shoot jumps in burst mode to nail the peak"
+    ],
+    [
+      p(
+        "sig-zg-handstand|full|silhouette|0||no_props,street,silhouette,acrobatics|Обложка вниз головой|Editorial Handstand Z-Legs",
+        "Разомни кисти и пробуй у стены: согни колени в чёткую Z-линию — перевёрнутый силуэт читается мгновенно",
+        "Warm up wrists near a wall first and bend your knees into a clean Z-shape for an instant cover line"
+      ),
+      p(
+        "sig-zg-split|full|silhouette|0|02-terrace-split-handstand.webp|no_props,street,silhouette,acrobatics|Шпагат на руках на террасе|Terrace Split Handstand",
+        "Проверь нескользящую опору, вытяни носки и держи корпус ровно — широкий размах ног даст эффект полёта",
+        "Check your grip on non-slip ground, point your toes and hold steady so the split reads weightless"
+      ),
+      p(
+        "sig-zg-drift|full|silhouette|-12|03-zerog-diagonal-drift.webp|no_props,street,low_angle,jump_burst,acrobatics|Невесомый прыжок|Zero-G Diagonal Drift",
+        "Сделай короткий лёгкий прыжок в серии и расслабь лицо — диагональ рук и ног создаст иллюзию невесомости",
+        "Use a light burst hop with a calm face — diagonal limbs create the illusion of floating mid-air"
+      ),
+      p(
+        "sig-zg-arch|full|silhouette|-10|04-weightless-midair-arch.webp|no_props,street,low_angle,jump_burst,acrobatics|Полёт с прогибом|Weightless Mid-Air Arch",
+        "Раскрой грудь в верхней точке прыжка и уведи кисти чуть назад — серия поймает чистый воздушный изгиб",
+        "Open your chest at the apex of a small jump and sweep hands back so burst captures the arch"
+      ),
+      p(
+        "sig-zg-bridge|full|silhouette|0|05-upside-down-deep-arch.webp|no_props,street,silhouette,acrobatics|Перевёрнутый мост|Upside-Down Deep Arch",
+        "Обязательно разогрей спину и плечи заранее, ставь стопы плотно и снимай в профиль для чистой дуги",
+        "Warm up your back and shoulders well, plant both feet firmly and shoot sideways for a crisp arch"
+      )
     ]
-  },
-  {
-    id: "pack-home-morning",
-    title: "Утренний свет дома",
-    framingSummary: "По пояс и крупный",
-    description:
-      "Спокойные домашние ракурсы у мягкого света из окна: уютный силуэт в кресле, на подоконнике и с любимой книгой.",
-    tier: "base",
-    author: "Редакция Pozy",
-    priceRub: null,
-    tags: ["all", "home"],
-    accentBg:
-      "radial-gradient(circle at 76% 24%, rgba(253,230,138,0.20), transparent 48%), radial-gradient(circle at 24% 78%, rgba(251,207,232,0.16), transparent 54%), linear-gradient(158deg, #252532 0%, #11131B 100%)",
-    coverPhotoUrl: IDEA_HOME_MORNING,
-    poses: [
-      {
-        id: "pack-home-window-sill",
-        title: "На подоконнике",
-        framing: "waist",
-        targetPitchDeg: 0,
-        photoUrl: IDEA_HOME_MORNING,
-        bg: "radial-gradient(circle at 74% 22%, rgba(253,230,138,0.20), transparent 48%), radial-gradient(circle at 22% 80%, rgba(251,207,232,0.15), transparent 52%), linear-gradient(158deg,#242632,#10131A)"
-      },
-      {
-        id: "pack-home-armchair",
-        title: "В мягком кресле",
-        framing: "waist",
-        targetPitchDeg: 15,
-        photoUrl: SUB_HOME_BOOK,
-        bg: "radial-gradient(circle at 26% 22%, rgba(251,207,232,0.18), transparent 48%), radial-gradient(circle at 76% 78%, rgba(199,210,254,0.18), transparent 52%), linear-gradient(158deg,#232534,#10131A)"
-      },
-      {
-        id: "pack-home-plaid",
-        title: "Утро с чашкой",
-        framing: "closeup",
-        targetPitchDeg: 15,
-        photoUrl: SUB_CAFE_SIP,
-        bg: "radial-gradient(circle at 72% 24%, rgba(253,230,138,0.18), transparent 46%), radial-gradient(circle at 28% 76%, rgba(199,210,254,0.16), transparent 50%), linear-gradient(156deg,#242735,#11131B)"
-      },
-      {
-        id: "pack-home-book",
-        title: "Страница у света",
-        framing: "waist",
-        targetPitchDeg: 0,
-        photoUrl: IDEA_HOME_MIRROR,
-        bg: "radial-gradient(circle at 28% 24%, rgba(199,210,254,0.20), transparent 46%), radial-gradient(circle at 72% 80%, rgba(253,230,138,0.14), transparent 52%), linear-gradient(160deg,#222534,#10131A)"
-      }
+  ),
+  makePack(
+    "pack-sig-zerog-drift|s05b-zerog-drift|Невесомость — уличный дрифт|ice|signature||all,signature,street|no_props,street,jump_burst,acrobatics",
+    [
+      "Шесть живых уличных прыжков в оверсайзе — свободное парение, завалы корпуса и диагональный дрифт у земли.",
+      "Шесть лёгких уличных прыжков в оверсайзе",
+      "Six weightless street-style mid-air drifts in oversized layers",
+      "Не прыгай слишком высоко — важнее расслабленное лицо и чёткий жест рук в верхней точке серии",
+      "Height matters less than a calm expression and crisp arm geometry at the top of your burst"
+    ],
+    [
+      p(
+        "sig-zg-sheet-01|full|silhouette|-10||no_props,street,low_angle,jump_burst,acrobatics|Звезда в невесомости|Star Zero-G Drift",
+        "Раскрой руки и ноги звездой на лёгком подскоке, снимай снизу в серии — силуэт сразу зависнет в воздухе",
+        "Spread arms and legs into a loose star on a small burst hop from below to look truly suspended"
+      ),
+      p(
+        "sig-zg-sheet-02|full|silhouette|-10|02-tucked-peace.webp|no_props,street,low_angle,jump_burst,acrobatics|Свёрнутый прыжок с V-жестом|Tucked Mid-Air Peace",
+        "Подтяни колени чуть вверх и покажи спокойный V-жест рукой — контраст спокойствия и полёта работает безотказно",
+        "Tuck your knees gently and flash a relaxed peace sign — calm attitude mid-air steals the shot"
+      ),
+      p(
+        "sig-zg-sheet-03|full|silhouette|-10|03-collar-float.webp|no_props,street,low_angle,jump_burst,acrobatics|Парящий шаг с рукой у ворота|Collar-Touch Float",
+        "Коснись ворота одной рукой на лёгком шаге-прыжке — поза выглядит так, будто гравитацию просто выключили",
+        "Touch your collar mid-hop as if walking through air — subtle styling makes the jump look effortless"
+      ),
+      p(
+        "sig-zg-sheet-04|full|silhouette|-10|04-crossed-drift.webp|no_props,street,low_angle,jump_burst,acrobatics|Диагональный дрифт со скрестом|Crossed-Leg Zero-G Drift",
+        "Скрести лодыжки в воздухе и слегка наклони корпус по диагонали — свободный оверсайз красиво подхватит движение",
+        "Cross your ankles mid-air and tilt slightly along the diagonal so loose clothing amplifies the drift"
+      ),
+      p(
+        "sig-zg-sheet-05|full|silhouette|-10|05-pockets-tilt45.webp|no_props,street,low_angle,jump_burst,acrobatics|Завал 45° руки в карманах|45° Hands-In-Pockets Drift",
+        "Оставь руки в карманах на коротком подскоке и наклонись чуть вбок — получится дерзкий эффект зависания",
+        "Keep hands in pockets on a light hop with a subtle lean — effortless mid-air gravity trick"
+      ),
+      p(
+        "sig-zg-sheet-08|full|silhouette|-10|08-loose-float.webp|no_props,street,low_angle,jump_burst,acrobatics|Свободный дрифт в оверсайзе|Loose Oversized Drift",
+        "Отпусти плечи и кисти на выдохе в верхней точке — чем меньше напряжения в теле, тем чище ощущение парения",
+        "Let shoulders and hands go totally loose at the peak — zero tension sells the floating feeling"
+      )
     ]
-  }
+  )
 ];

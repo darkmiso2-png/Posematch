@@ -60,3 +60,38 @@ export function normalizeLegacyAssetPhotoUrl(url) {
   if (!match) return url;
   return `${match[1]}.webp${match[2] ?? ""}`;
 }
+
+/**
+ * Lossless-карта миграции 12 устаревших ID подборок Идей (Часть 1)
+ * в актуальные ID продового каталога (`IDEA_PACKS`, 26 паков).
+ * @type {Readonly<Record<string, string>>}
+ */
+export const LEGACY_IDEA_PACK_ID_MAP = Object.freeze({
+  "pack-cinema-90s": "pack-sig-streetcinema",
+  "pack-cafe-window": "pack-sig-chair",
+  "pack-business-portrait": "pack-sig-big-guy",
+  "pack-street-style": "pack-edit-city-angles",
+  "pack-couple-frames": "pack-sig-boldduos",
+  "pack-home-morning": "pack-sig-curvy-editorial",
+  "pack-golden-hour": "pack-sig-contrapposto",
+  "pack-espresso-minimal": "pack-sig-noir",
+  "pack-editorial-closeup": "pack-sig-hands",
+  "pack-home-mirror": "pack-sig-alterego",
+  "pack-couple-cafe": "pack-sig-boldduos",
+  "pack-couple-home": "pack-sig-alterego"
+});
+
+/**
+ * Резолвит устаревший ID подборки Идей в актуальный ID продового каталога.
+ * Для не-строк и пустых строк возвращает `""`; неизвестные непустые ID возвращает как есть.
+ * @param {unknown} packId
+ * @returns {string}
+ */
+export function resolveLegacyIdeaPackId(packId) {
+  if (typeof packId !== "string") return "";
+  const trimmed = packId.trim();
+  if (!trimmed) return "";
+  return Object.prototype.hasOwnProperty.call(LEGACY_IDEA_PACK_ID_MAP, trimmed)
+    ? LEGACY_IDEA_PACK_ID_MAP[trimmed]
+    : trimmed;
+}

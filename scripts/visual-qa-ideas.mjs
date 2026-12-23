@@ -1,5 +1,5 @@
 /**
- * Live Visual QA scenarios for `[IDEAS-V13 / Часть 1]` (`ideas` screen and sheets).
+ * Live Visual QA scenarios for `[IDEAS-V13]` (`ideas` screen, Signature shelf/filter, and sheets).
  * Runs through real UI controllers in mode `Все` without bypassing `src/`.
  */
 import { evaluateStepDynamics } from "./visual-qa-dynamics.mjs";
@@ -97,6 +97,47 @@ async function exerciseSurpriseDeckControls(page) {
 }
 
 /**
+ * Verifies the live `Золотой стандарт` (`signature`) shelf and `★ Signature` filter (25 packs),
+ * then cleanly returns to mode `Все` before opening the Hero sheet.
+ * @param {import("@playwright/test").Page} page
+ */
+async function verifySignatureShelfAndFilter(page) {
+  const sigShelf = page.locator('#screen-ideas .ideas-shelf[data-shelf="signature"]');
+  await sigShelf.waitFor({ state: "visible", timeout: 4_000 });
+  const shelfTitle = (await sigShelf.locator(".ideas-section-title").textContent()) || "";
+  if (!shelfTitle.includes("Золотой стандарт")) {
+    throw new Error(`Expected Signature shelf title «Золотой стандарт», got "${shelfTitle}"`);
+  }
+  const shelfCards = await sigShelf.locator(".ideas-shelf-card").count();
+  if (shelfCards < 24) {
+    throw new Error(`Expected >= 24 cards in Signature shelf, got ${shelfCards}`);
+  }
+
+  const sigChip = page.locator('#screen-ideas .ideas-filter-chip[data-filter="signature"]');
+  await sigChip.click();
+  await sleep(220);
+  await waitUiSettled(page);
+  const sigPressed = await sigChip.getAttribute("aria-pressed");
+  const filteredCards = await page
+    .locator("#screen-ideas .ideas-filtered-view .idea-pack-card")
+    .count();
+  const emptyBoxes = await page.locator("#screen-ideas .ideas-state-box").count();
+  if (sigPressed !== "true" || emptyBoxes > 0 || filteredCards < 25) {
+    throw new Error(
+      `Signature filter check failed (pressed=${sigPressed}, cards=${filteredCards}, empty=${emptyBoxes})`
+    );
+  }
+
+  await page.locator('#screen-ideas .ideas-filter-chip[data-filter="all"]').click();
+  await page.locator("#screen-ideas .ideas-hero .ideas-hero-title").waitFor({
+    state: "visible",
+    timeout: 4_000
+  });
+  await sleep(220);
+  await waitUiSettled(page);
+}
+
+/**
  * Runs the 4 `V13_ONLY_STEPS` captures and interactive checks for screen `ideas`.
  * @param {{
  *   page: import("@playwright/test").Page,
@@ -109,7 +150,9 @@ export async function runIdeasV13Steps({ page, snap }) {
   await snap("01-initial", "01 Initial", { keepBuffer: true });
   await snap("v13-ideas-home", "v1.3 Ideas editorial home");
 
-  // Open Hero directly (filter chip index 1 is empty `★ Signature` in Part 1)
+  await verifySignatureShelfAndFilter(page);
+
+  // Open Hero pack sheet cleanly after resetting observer/dynamics from filter verification
   await resetImageObserver(page);
   await markDynamicsStep(page);
   await page.locator(".ideas-hero .ideas-hero-title").click();

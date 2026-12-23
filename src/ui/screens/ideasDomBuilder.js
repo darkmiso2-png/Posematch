@@ -163,13 +163,13 @@ export function buildIdeasAllFlow(params) {
 
   const allSection = document.createElement("section");
   allSection.className = "ideas-all-section";
-  allSection.setAttribute("aria-label", "На каждый день");
+  allSection.setAttribute("aria-label", "Все подборки");
 
   const head = document.createElement("div");
   head.className = "ideas-section-head";
   const h2 = document.createElement("h2");
   h2.className = "ideas-section-title";
-  h2.textContent = "На каждый день";
+  h2.textContent = "Все подборки";
   const count = document.createElement("span");
   count.className = "ideas-section-count tabnum";
   count.textContent = String(params.allCollectionPacks.length);

@@ -1,5 +1,5 @@
-import { readFileSync, readdirSync } from "node:fs";
-import { resolve } from "node:path";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { join, relative, resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { EDITABLE_JOINTS } from "../src/core/constants.js";
 import { DEMO_REFERENCE_POSES, IDEA_PACKS } from "../src/core/ideaPacksData.js";
@@ -29,6 +29,23 @@ import { buildInitialPresets } from "../src/ui/presetRenderer.js";
 
 const ROOT = resolve(process.cwd());
 const IMAGES_DIR = resolve(ROOT, "assets", "images");
+const PACKS_DIR = resolve(ROOT, "assets", "packs");
+
+/** @param {string} dir @returns {string[]} */
+function walkWebp(dir) {
+  if (!existsSync(dir)) return [];
+  /** @type {string[]} */
+  const out = [];
+  const visit = (/** @type {string} */ cur) => {
+    for (const e of readdirSync(cur, { withFileTypes: true })) {
+      const full = join(cur, e.name);
+      if (e.isDirectory()) visit(full);
+      else if (/\.webp$/i.test(e.name)) out.push(`./${relative(ROOT, full).replace(/\\/g, "/")}`);
+    }
+  };
+  visit(dir);
+  return out.sort((a, b) => a.localeCompare(b));
+}
 
 /**
  * Parses binary WebP image dimensions from RIFF/WEBP header supporting VP8, VP8L, and VP8X.
@@ -88,43 +105,47 @@ describe("BUG-70: WebP binary headers vs STOCK_PHOTO_CALIBRATIONS", () => {
     expect(parseWebpDimensions(vp8l)).toEqual({ format: "VP8L", width: 720, height: 538 });
   });
 
-  it("matches binary w x h and exact aspect for all 24 assets/images/pose-*.webp files", () => {
-    const webps = readdirSync(IMAGES_DIR)
-      .filter((f) => /^pose-.*\.webp$/i.test(f))
-      .sort((a, b) => a.localeCompare(b));
-    expect(webps).toHaveLength(24);
-    expect(Object.keys(STOCK_PHOTO_CALIBRATIONS).sort()).toEqual(
-      webps.map((f) => `./assets/images/${f}`)
-    );
+  it("matches binary w x h and exact aspect for all 121 assets/images & assets/packs WebP files", () => {
+    const imageWebps = readdirSync(IMAGES_DIR)
+      .filter((f) => /\.webp$/i.test(f))
+      .map((f) => `./assets/images/${f}`);
+    const packWebps = walkWebp(PACKS_DIR);
+    const webps = [...imageWebps, ...packWebps].sort((a, b) => a.localeCompare(b));
+    expect(imageWebps).toHaveLength(32);
+    expect(packWebps).toHaveLength(89);
+    expect(webps).toHaveLength(121);
+    expect(Object.keys(STOCK_PHOTO_CALIBRATIONS).sort((a, b) => a.localeCompare(b))).toEqual(webps);
 
-    for (const file of webps) {
-      const photoUrl = `./assets/images/${file}`;
-      const parsed = parseWebpDimensions(readFileSync(resolve(IMAGES_DIR, file)));
+    for (const photoUrl of webps) {
+      const parsed = parseWebpDimensions(readFileSync(resolve(ROOT, photoUrl.slice(2))));
       const entry = STOCK_PHOTO_CALIBRATIONS[photoUrl];
-      expect(entry.w).toBe(parsed.width);
-      expect(entry.h).toBe(parsed.height);
-      expect(getStockPhotoAspect(photoUrl)).toBeCloseTo(parsed.width / parsed.height, 6);
+      expect(entry.w, photoUrl).toBe(parsed.width);
+      expect(entry.h, photoUrl).toBe(parsed.height);
+      expect(getStockPhotoAspect(photoUrl), photoUrl).toBeCloseTo(parsed.width / parsed.height, 6);
       const nums = entry.data.split(",").map(Number);
-      expect(nums).toHaveLength(EDITABLE_JOINTS.length * 3);
-      expect(nums.every((n) => Number.isFinite(n))).toBe(true);
+      expect(nums, photoUrl).toHaveLength(EDITABLE_JOINTS.length * 3);
+      expect(
+        nums.every((n) => Number.isFinite(n)),
+        photoUrl
+      ).toBe(true);
     }
   });
 });
 
-describe("BUG-70: All 57 stock poses pass presetAuditLogic invariants", () => {
+describe("BUG-70: All 124 stock poses pass presetAuditLogic invariants", () => {
   const ideaPoses = IDEA_PACKS.flatMap((pack) => pack.poses);
-  const all57 = [...PRESET_DEFINITIONS, ...ideaPoses, ...DEMO_REFERENCE_POSES];
+  const all124 = [...PRESET_DEFINITIONS, ...ideaPoses, ...DEMO_REFERENCE_POSES];
 
-  it("audits all 57 stock poses (6 presets + 48 idea poses + 3 demo poses) with 0 violations", () => {
+  it("audits all 124 stock poses (6 presets + 115 idea poses + 3 demo poses) with 0 violations", () => {
     expect(PRESET_DEFINITIONS).toHaveLength(6);
-    expect(ideaPoses).toHaveLength(48);
+    expect(ideaPoses).toHaveLength(115);
     expect(DEMO_REFERENCE_POSES).toHaveLength(3);
-    expect(all57).toHaveLength(57);
+    expect(all124).toHaveLength(124);
 
-    const res = auditStockPoseCatalog(all57);
+    const res = auditStockPoseCatalog(all124);
     expect(res.violations).toEqual([]);
     expect(res.ok).toBe(true);
-    expect(res.checkedCount).toBe(57);
+    expect(res.checkedCount).toBe(124);
 
     const initialPresets = buildInitialPresets();
     const initialAudit = auditStockPoseCatalog(initialPresets);
@@ -147,8 +168,11 @@ describe("BUG-70: All 57 stock poses pass presetAuditLogic invariants", () => {
   it("removes hardcoded aspect: 0.75 and manual coords arrays from stock catalog modules", () => {
     for (const rel of [
       "src/core/presetData.js",
+      "src/core/ideaCatalogHelpers.js",
       "src/core/ideaPacksCatalogA.js",
       "src/core/ideaPacksCatalogB.js",
+      "src/core/ideaPacksCatalogC.js",
+      "src/core/ideaPacksCatalogD.js",
       "src/core/ideaPacksData.js"
     ]) {
       const code = readFileSync(resolve(ROOT, rel), "utf8");

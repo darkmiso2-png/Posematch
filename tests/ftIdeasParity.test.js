@@ -141,7 +141,7 @@ describe("Ideas Screen Parity (FT-08, FT-09, FT-10, FT-11)", () => {
     expect(onOpenPack).toHaveBeenCalledWith(hero.id);
   });
 
-  it("FT-10: Hero и полки показывают SVG-фолбэк до загрузки, убирают на load, сохраняют на error, все 24 .webp валидны", () => {
+  it("FT-10: Hero и полки показывают SVG-фолбэк до загрузки, убирают на load, сохраняют на error, все 121 .webp валидны", () => {
     const hero = getHeroPack();
     const uncachedHero = { ...hero, coverPhotoUrl: "./assets/images/uncached-hero-test.webp" };
 
@@ -202,13 +202,13 @@ describe("Ideas Screen Parity (FT-08, FT-09, FT-10, FT-11)", () => {
     expect(freshHost.classList.contains("has-photo")).toBe(false);
     expect(freshHost.querySelector(".pose-fallback-svg")).not.toBeNull();
 
-    // 5) Все 24 .webp в assets/images валидны (RIFF + WEBP), .jpg отсутствуют, каталог без .jpg
+    // 5) Все 32 .webp в assets/images (6 пресетов + 26 обложек) и 89 в assets/packs валидны (RIFF + WEBP), .jpg отсутствуют
     const imagesDir = resolve(ROOT, "assets/images");
     const files = readdirSync(imagesDir);
     const jpgs = files.filter((f) => f.toLowerCase().endsWith(".jpg"));
     const webps = files.filter((f) => f.toLowerCase().endsWith(".webp"));
     expect(jpgs).toEqual([]);
-    expect(webps).toHaveLength(24);
+    expect(webps).toHaveLength(32);
     for (const file of webps) {
       const buf = readFileSync(resolve(imagesDir, file));
       expect(buf.subarray(0, 4).toString("ascii")).toBe("RIFF");
@@ -220,6 +220,11 @@ describe("Ideas Screen Parity (FT-08, FT-09, FT-10, FT-11)", () => {
       expect(existsSync(resolve(ROOT, String(pack.coverPhotoUrl).replace(/^\.\//, "")))).toBe(true);
       for (const pose of pack.poses) {
         expect(pose.photoUrl?.endsWith(".webp")).toBe(true);
+        const absPose = resolve(ROOT, String(pose.photoUrl).replace(/^\.\//, ""));
+        expect(existsSync(absPose)).toBe(true);
+        const buf = readFileSync(absPose);
+        expect(buf.subarray(0, 4).toString("ascii")).toBe("RIFF");
+        expect(buf.subarray(8, 12).toString("ascii")).toBe("WEBP");
       }
     }
     for (const pose of [...DEMO_REFERENCE_POSES, ...PRESET_DEFINITIONS]) {
@@ -248,8 +253,8 @@ describe("Ideas Screen Parity (FT-08, FT-09, FT-10, FT-11)", () => {
     );
 
     const hero = getHeroPack();
-    expect(hero.id).toBe("pack-cinema-90s");
-    expect(hero.title).toBe("Кино 90\u2011х Улица");
+    expect(hero.id).toBe("pack-edit-silhouette");
+    expect(hero.title).toBe("Архитектура силуэта");
     expect(hero.heroBadge).toBe("Выбор Pozy");
     expect(hero.priceRub).toBeNull();
 
@@ -260,10 +265,12 @@ describe("Ideas Screen Parity (FT-08, FT-09, FT-10, FT-11)", () => {
       expect(pack.title, pack.id).not.toContain("\u00b7");
     }
 
-    const cafeWindow = IDEA_PACKS.find((p) => p.id === "pack-cafe-window");
-    const espresso = IDEA_PACKS.find((p) => p.id === "pack-espresso-minimal");
-    expect(cafeWindow?.tags).toEqual(["all", "portrait"]);
-    expect(espresso?.tags).toEqual(["all", "portrait"]);
+    const hands = IDEA_PACKS.find((p) => p.id === "pack-sig-hands");
+    const sculpture = IDEA_PACKS.find((p) => p.id === "pack-sig-sculpture");
+    expect(hands?.tags).toHaveLength(4);
+    expect(hands?.tags).toEqual(expect.arrayContaining(["all", "signature", "home", "portrait"]));
+    expect(sculpture?.tags).toHaveLength(3);
+    expect(sculpture?.tags).toEqual(expect.arrayContaining(["all", "signature", "portrait"]));
 
     const editorialPack = IDEA_PACKS[1];
     const card = buildIdeaPosterCard(editorialPack, new Set(), {
