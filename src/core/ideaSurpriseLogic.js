@@ -1,0 +1,191 @@
+import { getIdeaPackMeta, getIdeaPoseMetaEntry } from "./ideaPacksMeta.js";
+
+export const SURPRISE_SWIPE_THRESHOLD_PX = 74;
+export const SURPRISE_SWIPE_AXIS_LOCK_PX = 7;
+export const SURPRISE_FLICK_VELOCITY_PX_MS = 0.45;
+export const SURPRISE_HISTORY_LIMIT = 20;
+
+/** @type {readonly [import("./ideasTypes.js").SurpriseContext, string][]} */
+export const SURPRISE_CONTEXT_CHIPS = Object.freeze([
+  ["anywhere", "Где угодно"],
+  ["home", "Дома"],
+  ["street", "Улица"],
+  ["duo", "Вдвоём"]
+]);
+
+/** @type {readonly [import("./ideasTypes.js").SurpriseHomeProp, string][]} */
+export const SURPRISE_HOME_PROP_CHIPS = Object.freeze([
+  ["no_props", "Без всего"],
+  ["chair", "Есть стул"],
+  ["mirror", "Зеркало"],
+  ["bare_wall", "Стена"]
+]);
+
+/**
+ * Вычисляет контексты пака из тегов, если явные метаданные не заданы.
+ * @param {import("./ideasTypes.js").IdeaPack} pack
+ * @returns {import("./ideasTypes.js").SurpriseContext[]}
+ */
+function inferContextsFromTags(pack) {
+  /** @type {import("./ideasTypes.js").SurpriseContext[]} */
+  const contexts = ["anywhere"];
+  const tags = Array.isArray(pack.tags) ? pack.tags : [];
+  if (tags.includes("home")) contexts.push("home");
+  if (tags.includes("street")) contexts.push("street");
+  if (tags.includes("duo") || tags.includes("couple")) contexts.push("duo");
+  return contexts;
+}
+
+/**
+ * Собирает пул карточек для колоды «Подкинь идею» (Signature всегда первыми).
+ * При context !== "home" параметр homeProp игнорируется.
+ * @param {readonly import("./ideasTypes.js").IdeaPack[]} packs
+ * @param {import("./ideasTypes.js").SurpriseContext} [context]
+ * @param {import("./ideasTypes.js").SurpriseHomeProp | null} [homeProp]
+ * @returns {import("./ideasTypes.js").SurprisePoolItem[]}
+ */
+export function buildSurprisePool(packs, context = "anywhere", homeProp = null) {
+  if (!Array.isArray(packs) || packs.length === 0) return [];
+  const activeProp = context === "home" ? homeProp : null;
+
+  /** @type {Array<{ item: import("./ideasTypes.js").SurprisePoolItem, tierRank: number, order: number }>} */
+  const matched = [];
+  let order = 0;
+
+  for (const pack of packs) {
+    if (!pack || !Array.isArray(pack.poses)) continue;
+    const packMeta = getIdeaPackMeta(pack.id);
+    const packContexts = packMeta?.contexts ? [...packMeta.contexts] : inferContextsFromTags(pack);
+    const tierRank = pack.tier === "signature" ? 0 : 1;
+
+    for (const pose of pack.poses) {
+      if (!pose) continue;
+      const poseMeta = getIdeaPoseMetaEntry(pose.id);
+      const contexts = poseMeta ? [...poseMeta.contexts] : [...packContexts];
+      const itemHomeProp = poseMeta ? poseMeta.homeProp : (packMeta?.homeProp ?? null);
+      if (context !== "anywhere" && !contexts.includes(context)) continue;
+      if (activeProp && itemHomeProp !== activeProp) continue;
+
+      const conditions = poseMeta
+        ? [...poseMeta.conditions]
+        : pack.conditions
+          ? [...pack.conditions]
+          : packMeta
+            ? [...packMeta.conditions]
+            : /** @type {import("./ideasTypes.js").IdeaConditionId[]} */ (["no_props"]);
+
+      matched.push({
+        tierRank,
+        order: order++,
+        item: {
+          pack,
+          pose,
+          contexts,
+          homeProp: itemHomeProp,
+          conditions,
+          coachTip: poseMeta?.coachTip || pack.coachTip || packMeta?.coachTip || pack.description,
+          coachTipEn:
+            poseMeta?.coachTipEn ||
+            pack.coachTipEn ||
+            packMeta?.coachTipEn ||
+            "Keep your shoulders relaxed and trust the frame"
+        }
+      });
+    }
+  }
+
+  return matched
+    .sort((a, b) => a.tierRank - b.tierRank || a.order - b.order)
+    .map((entry) => entry.item);
+}
+
+/**
+ * Возвращает следующий индекс колоды без повтора текущей карточки при poolLength > 1.
+ * @param {number} poolLength
+ * @param {number} currentIndex
+ * @returns {number}
+ */
+export function pickNextDeckIndex(poolLength, currentIndex) {
+  if (!Number.isFinite(poolLength) || poolLength <= 0) return -1;
+  const len = Math.floor(poolLength);
+  if (len === 1) return 0;
+  const safeCur = Number.isFinite(currentIndex) ? Math.trunc(currentIndex) : -1;
+  if (safeCur < 0 || safeCur >= len) return 0;
+  return (safeCur + 1) % len;
+}
+
+/**
+ * Классифицирует отпускание жеста свайпа/тапа на верхней карточке колоды.
+ * @param {number} dx
+ * @param {number} vx
+ * @param {boolean} [axisLocked]
+ * @param {number} [thresholdPx]
+ * @param {number} [flickVelocity]
+ * @returns {"right" | "left" | "tap" | "snapback"}
+ */
+export function classifySurpriseSwipeRelease(
+  dx,
+  vx,
+  axisLocked = true,
+  thresholdPx = SURPRISE_SWIPE_THRESHOLD_PX,
+  flickVelocity = SURPRISE_FLICK_VELOCITY_PX_MS
+) {
+  if (!Number.isFinite(dx) || !Number.isFinite(vx)) return "snapback";
+  if (!axisLocked && Math.abs(dx) < SURPRISE_SWIPE_AXIS_LOCK_PX) return "tap";
+
+  const safeThreshold =
+    Number.isFinite(thresholdPx) && thresholdPx > 0 ? thresholdPx : SURPRISE_SWIPE_THRESHOLD_PX;
+  const safeFlick =
+    Number.isFinite(flickVelocity) && flickVelocity > 0
+      ? flickVelocity
+      : SURPRISE_FLICK_VELOCITY_PX_MS;
+
+  if (Math.abs(dx) >= safeThreshold) return dx > 0 ? "right" : "left";
+  if (Math.abs(vx) >= safeFlick) return vx > 0 ? "right" : "left";
+  return "snapback";
+}
+
+/**
+ * Рассчитывает визуальные параметры перетаскивания верхней и следующей карточек.
+ * @param {number} dx
+ * @param {number} [thresholdPx]
+ * @returns {{
+ *   rotateDeg: number,
+ *   progress01: number,
+ *   dir: "left" | "right" | "none",
+ *   armed: boolean,
+ *   nextScale: number,
+ *   nextOpacity: number,
+ *   nextRotateDeg: number,
+ *   nextOffsetX: number
+ * }}
+ */
+export function computeSwipeVisuals(dx, thresholdPx = SURPRISE_SWIPE_THRESHOLD_PX) {
+  const safeDx = Number.isFinite(dx) ? dx : 0;
+  const safeThreshold =
+    Number.isFinite(thresholdPx) && thresholdPx > 0 ? thresholdPx : SURPRISE_SWIPE_THRESHOLD_PX;
+  const absDx = Math.abs(safeDx);
+  const progress01 = Math.max(0, Math.min(1, absDx / safeThreshold));
+  const rotateDeg = Math.max(-16, Math.min(16, (safeDx / safeThreshold) * 12));
+  const dir = absDx <= 16 ? "none" : safeDx > 0 ? "right" : "left";
+  const armed = absDx >= safeThreshold;
+  const nextScale = 0.935 + (1 - 0.935) * progress01;
+  const nextOpacity = 0.44 + (1 - 0.44) * progress01;
+  const nextRotateDeg = 2.5 * (1 - progress01);
+  const nextOffsetX = 18 * (1 - progress01);
+  return { rotateDeg, progress01, dir, armed, nextScale, nextOpacity, nextRotateDeg, nextOffsetX };
+}
+
+/**
+ * Иммутабельно добавляет запись в историю свайпов с ограничением глубины.
+ * @param {readonly import("./ideasTypes.js").SurpriseHistoryEntry[]} history
+ * @param {import("./ideasTypes.js").SurpriseHistoryEntry} entry
+ * @param {number} [limit]
+ * @returns {import("./ideasTypes.js").SurpriseHistoryEntry[]}
+ */
+export function pushSurpriseHistory(history, entry, limit = SURPRISE_HISTORY_LIMIT) {
+  const base = Array.isArray(history) ? history : [];
+  const safeLimit =
+    Number.isFinite(limit) && limit > 0 ? Math.floor(limit) : SURPRISE_HISTORY_LIMIT;
+  return [...base, entry].slice(-safeLimit);
+}

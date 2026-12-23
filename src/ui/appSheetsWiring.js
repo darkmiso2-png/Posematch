@@ -5,18 +5,22 @@ import { copyTextSafe } from "../services/clipboardService.js";
 import { Haptics } from "../services/hapticsService.js";
 import {
   addIdeaPack,
+  addIdeaSetPose,
   deleteCustomPose,
   getState,
   importPosesCollection,
   importSharedPose,
   navigateTo,
   openCalibrationDraft,
+  removeIdeaSetPose,
   removeUserPack,
   renameCustomPose,
   saveImportedPoseBatch,
+  setActiveReference,
   setHubFavOnly,
   setHubFilter,
   startPoseQueue,
+  toggleIdeaSetPose,
   updateSettings
 } from "../state/store.js";
 import { createBottomSheetController } from "./bottomSheet.js";
@@ -85,6 +89,7 @@ export function createAppSheetsWiring(deps) {
     addIdeaPack,
     removeUserPack,
     startPoseQueue,
+    setActiveReference,
     navigateTo,
     closeSheet: () => bottomSheet?.close(false),
     onToast: deps.onToast
@@ -115,7 +120,13 @@ export function createAppSheetsWiring(deps) {
       onAddIdeaPack: (pack) => ideasSheetHandlers.handleAddIdeaPack(pack, false),
       onShootIdeaPack: (pack) => ideasSheetHandlers.handleShootIdeaPack(pack, false),
       onShootUserPack: ideasSheetHandlers.handleShootUserPack,
-      onRemoveUserPack: (packId) => ideasSheetHandlers.handleRemoveUserPack(packId)
+      onRemoveUserPack: (packId) => ideasSheetHandlers.handleRemoveUserPack(packId),
+      onAddIdeaSetPose: addIdeaSetPose,
+      onRemoveIdeaSetPose: removeIdeaSetPose,
+      onToggleIdeaSetPose: toggleIdeaSetPose,
+      onShootSinglePose: ideasSheetHandlers.handleShootSinglePose,
+      onShootIdeaSet: ideasSheetHandlers.handleShootIdeaSet,
+      onSetActiveReference: setActiveReference
     });
   }
 

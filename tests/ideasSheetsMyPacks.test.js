@@ -65,7 +65,7 @@ describe("0.18b: ideaPack / userPack BottomSheets & полка «Мои подб
     return { container, bottomSheet, handlers, onToast };
   }
 
-  it("ideaPack шторка: превью 4:3, «+ К себе в Позы» без дублей -> «Уже в Позах» и ошибка квоты", () => {
+  it("ideaPack шторка: плитки поз, «Добавить подборку (4)» без дублей -> «В Позах» и ошибка квоты", () => {
     const { container, bottomSheet } = setupSheet();
     const pack = IDEA_PACKS[0];
 
@@ -75,17 +75,13 @@ describe("0.18b: ideaPack / userPack BottomSheets & полка «Мои подб
     bottomSheet.open("ideaPack", { packId: pack.id });
     expect(bottomSheet.isOpen()).toBe(true);
     expect(container.querySelector(".pack-sheet-title")?.textContent).toBe(pack.title);
-    expect(container.querySelectorAll(".pack-preview-card")).toHaveLength(pack.poses.length);
+    expect(container.querySelectorAll(".pack-pose-tile")).toHaveLength(pack.poses.length);
 
     const saveBtn = /** @type {HTMLButtonElement | null} */ (
       container.querySelector(".pack-sheet-save-btn")
     );
     expect(saveBtn).toBeTruthy();
-    expect(
-      Array.from(saveBtn?.children ?? [])
-        .map((c) => c.textContent)
-        .join("")
-    ).toContain("Добавить в Позы");
+    expect(saveBtn?.textContent).toContain(`Добавить подборку (${pack.poses.length})`);
 
     // Проверяем ошибку QuotaExceededError при сохранении
     const setItemSpy = vi.spyOn(localStorage, "setItem").mockImplementationOnce(() => {
@@ -106,17 +102,9 @@ describe("0.18b: ideaPack / userPack BottomSheets & полка «Мои подб
       container.querySelector(".pack-sheet-added-btn")
     );
     expect(addedBtn).toBeTruthy();
-    expect(
-      Array.from(addedBtn?.children ?? [])
-        .map((c) => c.textContent)
-        .join("")
-    ).toContain("В Позах");
+    expect(addedBtn?.textContent).toContain("В Позах");
     expect(container.querySelector(".pack-sheet-shoot-btn")).toBeTruthy();
-    expect(
-      Array.from(container.querySelector(".pack-sheet-price--added")?.children ?? [])
-        .map((c) => c.textContent)
-        .join("")
-    ).toContain("В Позах");
+    expect(container.querySelector(".pack-sheet-price--added")?.textContent).toContain("В Позах");
 
     // Повторное открытие шторки сразу показывает пару с «В Позах», дубль не создаётся
     bottomSheet.open("ideaPack", { packId: pack.id });

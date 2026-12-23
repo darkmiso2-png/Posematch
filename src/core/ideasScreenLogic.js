@@ -2,25 +2,8 @@ import { IDEA_PACKS } from "./ideaPacksData.js";
 
 export const FEED_BATCH_SIZE = 4;
 
-/** @type {readonly string[]} */
-const CREATOR_PACK_ORDER = [
-  "pack-business-portrait",
-  "pack-espresso-minimal",
-  "pack-golden-hour",
-  "pack-home-mirror",
-  "pack-couple-home",
-  "pack-street-style"
-];
-
-/** @type {readonly string[]} */
-const FREE_START_PACK_ORDER = [
-  "pack-cafe-window",
-  "pack-editorial-closeup",
-  "pack-couple-cafe",
-  "pack-home-morning",
-  "pack-street-style",
-  "pack-golden-hour"
-];
+/** @type {readonly import("./ideasTypes.js").IdeaShelfId[]} */
+const SHELF_ORDER = ["signature", "home", "duo"];
 
 /** @type {readonly string[]} */
 const ALL_COLLECTION_PACK_ORDER = [
@@ -52,18 +35,7 @@ export function pluralCollections(count) {
 }
 
 /**
- * Первая буква никнейма фотографа для аватара полки «От фотографов».
- * @param {string | undefined} handle
- * @returns {string}
- */
-export function getHandleInitial(handle) {
-  if (typeof handle !== "string") return "P";
-  const clean = handle.replace(/^@/, "").trim();
-  return clean ? clean[0].toUpperCase() : "P";
-}
-
-/**
- * Возвращает Hero-подборку («Выбор недели»).
+ * Возвращает Hero-подборку («Выбор Pozy»).
  * @param {readonly import("./ideasTypes.js").IdeaPack[]} [packs]
  * @returns {import("./ideasTypes.js").IdeaPack}
  */
@@ -83,27 +55,94 @@ function sortPacksByOrder(packs, order) {
 }
 
 /**
- * Подборки для полки «От фотографов».
+ * Подборки уровня Signature для полки «Золотой стандарт».
  * @param {readonly import("./ideasTypes.js").IdeaPack[]} [packs]
  * @returns {import("./ideasTypes.js").IdeaPack[]}
  */
-export function getCreatorPacks(packs = IDEA_PACKS) {
+export function getSignaturePacks(packs = IDEA_PACKS) {
   return sortPacksByOrder(
-    packs.filter((p) => Boolean(p.authorHandle)),
-    CREATOR_PACK_ORDER
+    packs.filter((p) => p.tier === "signature"),
+    ALL_COLLECTION_PACK_ORDER
   );
 }
 
 /**
- * Подборки для полки «Бесплатный старт».
+ * Подборки для полки «Дома без студии».
  * @param {readonly import("./ideasTypes.js").IdeaPack[]} [packs]
  * @returns {import("./ideasTypes.js").IdeaPack[]}
  */
-export function getFreeStartPacks(packs = IDEA_PACKS) {
+export function getHomeShelfPacks(packs = IDEA_PACKS) {
   return sortPacksByOrder(
-    packs.filter((p) => p.priceRub === null && !p.isHero),
-    FREE_START_PACK_ORDER
+    packs.filter(
+      (p) => (Array.isArray(p.shelves) && p.shelves.includes("home")) || p.tags.includes("home")
+    ),
+    ALL_COLLECTION_PACK_ORDER
   );
+}
+
+/**
+ * Подборки для полки «Снимаем вдвоём».
+ * @param {readonly import("./ideasTypes.js").IdeaPack[]} [packs]
+ * @returns {import("./ideasTypes.js").IdeaPack[]}
+ */
+export function getDuoShelfPacks(packs = IDEA_PACKS) {
+  return sortPacksByOrder(
+    packs.filter(
+      (p) =>
+        (Array.isArray(p.shelves) && p.shelves.includes("duo")) ||
+        p.tags.includes("duo") ||
+        p.tags.includes("couple")
+    ),
+    ALL_COLLECTION_PACK_ORDER
+  );
+}
+
+/**
+ * Заголовок и подзаголовок полки / подэкрана (`signature` | `home` | `duo`).
+ * @param {import("./ideasTypes.js").IdeaShelfId} shelf
+ * @param {number} count
+ * @returns {{ title: string, subtitle: string }}
+ */
+export function getShelfMeta(shelf, count) {
+  if (shelf === "signature") {
+    return {
+      title: "Золотой стандарт",
+      subtitle: `Редакционные подборки Signature, ${pluralCollections(count)}`
+    };
+  }
+  if (shelf === "home") {
+    return {
+      title: "Дома без студии",
+      subtitle: `Для съёмки у окна и дома, ${pluralCollections(count)}`
+    };
+  }
+  return {
+    title: "Снимаем вдвоём",
+    subtitle: `Парные кадры без скованности, ${pluralCollections(count)}`
+  };
+}
+
+/**
+ * Собирает непустые полки витрины в порядке ["signature", "home", "duo"].
+ * @param {readonly import("./ideasTypes.js").IdeaPack[]} [packs]
+ * @returns {Array<{ id: import("./ideasTypes.js").IdeaShelfId, title: string, packs: import("./ideasTypes.js").IdeaPack[] }>}
+ */
+export function buildIdeasShelves(packs = IDEA_PACKS) {
+  if (!Array.isArray(packs) || packs.length === 0) return [];
+  /** @type {Record<import("./ideasTypes.js").IdeaShelfId, import("./ideasTypes.js").IdeaPack[]>} */
+  const grouped = {
+    signature: getSignaturePacks(packs),
+    home: getHomeShelfPacks(packs),
+    duo: getDuoShelfPacks(packs)
+  };
+  /** @type {Array<{ id: import("./ideasTypes.js").IdeaShelfId, title: string, packs: import("./ideasTypes.js").IdeaPack[] }>} */
+  const shelves = [];
+  for (const id of SHELF_ORDER) {
+    const shelfPacks = grouped[id];
+    if (shelfPacks.length === 0) continue;
+    shelves.push({ id, title: getShelfMeta(id, shelfPacks.length).title, packs: shelfPacks });
+  }
+  return shelves;
 }
 
 /**
@@ -126,6 +165,10 @@ export function getAllCollectionPacks(packs = IDEA_PACKS) {
  */
 export function getFilteredIdeaPacks(filter, packs = IDEA_PACKS) {
   if (filter === "all") return getAllCollectionPacks(packs);
+  if (filter === "signature") return packs.filter((p) => p.tier === "signature");
+  if (filter === "duo") {
+    return packs.filter((p) => p.tags.includes("duo") || p.tags.includes("couple"));
+  }
   return packs.filter((p) => p.tags.includes(filter));
 }
 
@@ -143,25 +186,6 @@ export function getAddedIdeaPackIds(myPacks) {
     }
   }
   return ids;
-}
-
-/**
- * Заголовок и подзаголовок подэкрана полки (`creators` | `free`).
- * @param {import("./ideasTypes.js").IdeaShelfId} shelf
- * @param {number} creatorCount
- * @returns {{ title: string, subtitle: string }}
- */
-export function getShelfMeta(shelf, creatorCount) {
-  if (shelf === "creators") {
-    return {
-      title: "От фотографов",
-      subtitle: `Авторские подборки · ${pluralCollections(creatorCount)}`
-    };
-  }
-  return {
-    title: "Бесплатный старт",
-    subtitle: "Бесплатные подборки · работают офлайн"
-  };
 }
 
 /**

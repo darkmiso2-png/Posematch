@@ -195,7 +195,7 @@ describe("IDEAS-V13 Part 1 — Frozen UI, State, Audio & SW Acceptance Cases", (
 
     await import("../sw.js");
 
-    /** @param {string} url */
+    /** @param {string} url @returns {Promise<any>} */
     const dispatchFetch = async (url) => {
       /** @type {Promise<any> | null} */
       let out = null;

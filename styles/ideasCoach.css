@@ -1,0 +1,178 @@
+/* Interactive Mentor Condition Pills & Pozy Director Strip (IDEAS-V13) */
+.pozy-squircle--director {
+  width: 24px;
+  height: 24px;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.pozy-squircle--director .pozy-squircle--mini {
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+}
+.pozy-squircle--director .pozy-squircle-svg {
+  width: 19px;
+  height: 19px;
+}
+.idea-cond-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.idea-cond-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 10px 0 8px;
+  border-radius: var(--r-full);
+  background: rgba(255, 255, 255, 0.065);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1;
+  color: rgba(248, 250, 252, 0.88);
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition:
+    transform 0.16s var(--spring),
+    background 0.18s ease,
+    border-color 0.18s ease;
+}
+.idea-cond-chip:active {
+  transform: scale(0.95);
+}
+.idea-cond-chip svg {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+  color: rgba(248, 250, 252, 0.66);
+}
+.idea-cond-chip.is-active {
+  background: linear-gradient(135deg, var(--coat-ambient-1), rgba(255, 255, 255, 0.1));
+  border-color: var(--coat-rim-1);
+  color: #fff;
+  font-weight: 600;
+  box-shadow: 0 4px 14px -4px var(--coat-glow-soft);
+}
+.idea-cond-chip.is-active svg {
+  color: var(--coat-c1);
+}
+.idea-cond-chip--warn {
+  background: var(--warn-amber-bg);
+  border-color: rgba(245, 158, 11, 0.36);
+  color: rgba(254, 243, 199, 0.96);
+}
+.idea-cond-chip--warn svg {
+  color: var(--warn-amber);
+}
+.idea-cond-chip--warn.is-active {
+  background: rgba(245, 158, 11, 0.24);
+  border-color: rgba(245, 158, 11, 0.72);
+  color: #fef3c7;
+}
+.idea-cond-chip:focus-visible {
+  outline: 2px solid var(--coat-c1);
+  outline-offset: 2px;
+}
+.pozy-warmup-note,
+.pozy-director-strip {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  text-align: left;
+}
+.pozy-warmup-note {
+  padding: 7px 10px;
+  border-radius: 12px;
+  background: rgba(245, 158, 11, 0.11);
+  border: 1px solid rgba(245, 158, 11, 0.3);
+}
+.pozy-warmup-ic {
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+  color: var(--warn-amber);
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+}
+.pozy-warmup-text {
+  margin: 0;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.34;
+  color: rgba(254, 243, 199, 0.94);
+}
+.pozy-director-strip {
+  gap: 9px;
+  padding: 8px 11px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.085);
+  transition:
+    background 0.22s ease,
+    border-color 0.22s ease;
+}
+.pozy-director-strip.is-explaining {
+  background: linear-gradient(135deg, var(--coat-ambient-1), rgba(255, 255, 255, 0.05));
+  border-color: var(--coat-rim-1);
+}
+.pozy-director-strip.is-warmup {
+  background: var(--warn-amber-bg);
+  border-color: rgba(245, 158, 11, 0.42);
+}
+.pozy-director-text {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.38;
+  color: rgba(248, 250, 252, 0.88);
+}
+.pozy-director-text.is-swapping {
+  animation: pozyCoachFade 220ms var(--spring) both;
+}
+@keyframes pozyCoachFade {
+  from {
+    opacity: 0.2;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.pozy-coach-topic,
+.pozy-director-warmup-tag {
+  display: inline-block;
+  margin-right: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--coat-c1);
+}
+.pozy-coach-topic--warn,
+.pozy-director-warmup-tag {
+  color: var(--warn-amber);
+}
+@media (hover: hover) {
+  .idea-cond-chip:hover:not(.is-active) {
+    background: rgba(255, 255, 255, 0.11);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .idea-cond-chip,
+  .pozy-director-strip,
+  .pozy-director-text.is-swapping {
+    transition: none;
+    animation: none;
+  }
+}

@@ -1,150 +1,97 @@
-import { getHandleInitial, getShelfMeta, pluralCollections } from "../../core/ideasScreenLogic.js";
+import { IDEA_CONDITIONS, pickCardConditionBadge } from "../../core/ideasConditions.js";
+import { getShelfMeta, pluralCollections } from "../../core/ideasScreenLogic.js";
 import { pluralPoses } from "../../core/poseCatalogLogic.js";
-import { createPoseRefMedia } from "../poseRefMedia.js";
 import { createUiIcon } from "../uiIcons.js";
-import { buildIdeaGridCard, formatPackChipLabel } from "./ideasDomBuilder.js";
-import {
-  createIdeaCoverMedia,
-  isIdeaImageLoaded,
-  markIdeaImageLoaded,
-  removeDomNode
-} from "./ideasMediaHelper.js";
+import { createIdeaCoverMedia } from "./ideasMediaHelper.js";
 
 /**
- * Создаёт мгновенный силуэт-фолбэк для Hero-карточки.
- * @param {readonly import("../../core/types.js").JointPoint[] | undefined} landmarks
- * @returns {HTMLSpanElement}
- */
-function buildHeroFallback(landmarks) {
-  const wrap = document.createElement("span");
-  wrap.className = "idea-cover-fallback ideas-hero-fallback";
-  wrap.setAttribute("aria-hidden", "true");
-  wrap.appendChild(createPoseRefMedia({ src: "", alt: "", landmarks }));
-  return wrap;
-}
-
-/**
- * Строит Hero-карточку («Выбор недели») в верхней части режима «Все».
- * @param {import("../../core/ideasTypes.js").IdeaPack} heroPack
- * @param {boolean} isAdded
+ * Создаёт полноформатную 3:4 постер-карточку подборки (полки, сетка и подэкран полки).
+ * Показывает максимум 1 короткий бейдж условия слева сверху и статус «✓ В Позах» справа сверху.
+ * @param {import("../../core/ideasTypes.js").IdeaPack} pack
+ * @param {ReadonlySet<string>} addedIds
  * @param {{
- *   onOpenPack: (packId: string) => void,
- *   onQuickAddPack: (pack: import("../../core/ideasTypes.js").IdeaPack) => { ok?: boolean } | void,
- *   onShootPack: (pack: import("../../core/ideasTypes.js").IdeaPack) => void
- * }} handlers
- * @returns {HTMLElement}
+ *   variantClass?: "ideas-shelf-card" | "idea-pack-card",
+ *   insideHomeShelf?: boolean,
+ *   role?: string,
+ *   onOpenPack: (packId: string) => void
+ * }} opts
+ * @returns {HTMLButtonElement}
  */
-export function buildHeroCard(heroPack, isAdded, handlers) {
-  const coverUrl = heroPack.coverPhotoUrl || heroPack.poses[0]?.photoUrl || "";
-  const article = document.createElement("article");
-  article.className = `ideas-hero glass opal${coverUrl ? " has-photo" : ""}`;
-  article.style.background = heroPack.accentBg;
-  article.setAttribute("role", "button");
-  article.tabIndex = 0;
-  article.setAttribute("aria-label", `Открыть подборку «${heroPack.title}»`);
+export function buildIdeaPosterCard(pack, addedIds, opts) {
+  const variantClass = opts.variantClass || "idea-pack-card";
+  const isAdded = addedIds.has(pack.id);
+  const coverUrl = pack.coverPhotoUrl || pack.poses[0]?.photoUrl || "";
+  const isSignature = pack.tier === "signature";
 
-  const openHero = () => handlers.onOpenPack(heroPack.id);
-  article.addEventListener("click", (e) => {
-    if (/** @type {Element | null} */ (e.target)?.closest?.(".ideas-hero-cta")) return;
-    openHero();
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = `${variantClass} ideas-poster-card opal`;
+  btn.dataset.packId = pack.id;
+  if (opts.role) btn.setAttribute("role", opts.role);
+  btn.setAttribute(
+    "aria-label",
+    isSignature ? `Signature подборка «${pack.title}»` : `Открыть подборку «${pack.title}»`
+  );
+  btn.addEventListener("click", () => opts.onOpenPack(pack.id));
+
+  const stage = document.createElement("span");
+  const stageBase = variantClass === "ideas-shelf-card" ? "ideas-shelf-stage" : "idea-pack-stage";
+  stage.className = `${stageBase}${coverUrl ? " has-photo" : ""}`;
+  stage.style.background = pack.accentBg;
+  stage.appendChild(
+    createIdeaCoverMedia({
+      src: coverUrl,
+      alt: pack.title,
+      framing: pack.poses[0]?.framing,
+      photoPosition: pack.photoPosition || pack.poses[0]?.photoPosition,
+      landmarks: pack.poses[0]?.landmarks,
+      eager: true
+    })
+  );
+  btn.appendChild(stage);
+
+  const scrim = document.createElement("span");
+  scrim.className = "idea-card-scrim";
+  scrim.setAttribute("aria-hidden", "true");
+  btn.appendChild(scrim);
+
+  const badgeId = pickCardConditionBadge(pack.conditions || [], {
+    insideHomeShelf: Boolean(opts.insideHomeShelf)
   });
-  article.addEventListener("keydown", (e) => {
-    if (/** @type {Element | null} */ (e.target)?.closest?.(".ideas-hero-cta")) return;
-    if (e.key === "Enter" || e.key === " ") {
-      e.preventDefault();
-      openHero();
+  const condMeta = badgeId ? IDEA_CONDITIONS[badgeId] : null;
+  if (condMeta) {
+    const condLabel = condMeta.shortRu || condMeta.ru;
+    if (condLabel) {
+      const badge = document.createElement("span");
+      badge.className = `idea-cond-badge${condMeta.warn ? " idea-cond-badge--warn" : ""}`;
+      badge.textContent = condLabel;
+      btn.appendChild(badge);
     }
-  });
-
-  const copy = document.createElement("div");
-  copy.className = "ideas-hero-copy";
-
-  if (coverUrl) {
-    const img = document.createElement("img");
-    img.className = "ideas-hero-photo";
-    img.src = coverUrl;
-    img.alt = heroPack.title;
-    img.loading = "eager";
-    img.decoding = "async";
-    img.referrerPolicy = "no-referrer";
-    const alreadyLoaded = isIdeaImageLoaded(coverUrl) || (img.complete && img.naturalWidth > 0);
-    /** @type {HTMLSpanElement | null} */
-    let fallbackWrap = null;
-    if (alreadyLoaded) {
-      markIdeaImageLoaded(coverUrl);
-      img.classList.add("is-loaded");
-    } else {
-      fallbackWrap = buildHeroFallback(heroPack.poses[0]?.landmarks);
-      article.appendChild(fallbackWrap);
-      img.classList.add("is-loading");
-      img.addEventListener("load", () => {
-        markIdeaImageLoaded(coverUrl);
-        img.classList.remove("is-loading");
-        img.classList.add("is-loaded");
-        removeDomNode(fallbackWrap);
-        fallbackWrap = null;
-      });
-    }
-    const scrim = document.createElement("span");
-    scrim.className = "ideas-hero-scrim";
-    scrim.setAttribute("aria-hidden", "true");
-    img.addEventListener("error", () => {
-      article.classList.remove("has-photo");
-      removeDomNode(img);
-      removeDomNode(scrim);
-      if (!fallbackWrap) {
-        fallbackWrap = buildHeroFallback(heroPack.poses[0]?.landmarks);
-        article.insertBefore(fallbackWrap, copy);
-      }
-    });
-    article.append(img, scrim);
   }
 
-  const badge = document.createElement("span");
-  badge.className = "ideas-hero-badge";
-  badge.textContent = heroPack.heroBadge || "Выбор недели · Бесплатно";
+  if (isAdded) {
+    const addedChip = document.createElement("span");
+    addedChip.className = "idea-pack-chip tabnum is-added";
+    addedChip.textContent = "✓ В Позах";
+    btn.appendChild(addedChip);
+  }
 
-  const title = document.createElement("h2");
-  title.className = "ideas-hero-title";
-  title.textContent = heroPack.title;
+  const overlay = document.createElement("span");
+  overlay.className = "idea-card-overlay";
+  const titleEl = document.createElement("span");
+  titleEl.className = "idea-card-title";
+  titleEl.textContent = pack.title;
+  const subEl = document.createElement("span");
+  subEl.className = "idea-card-sub tabnum";
+  subEl.textContent = pluralPoses(pack.poseCount);
+  overlay.append(titleEl, subEl);
+  btn.appendChild(overlay);
 
-  const meta = document.createElement("p");
-  meta.className = "ideas-hero-meta tabnum";
-  meta.textContent = `${pluralPoses(heroPack.poseCount)} · ${heroPack.framingSummary}`;
-
-  let added = isAdded;
-  const cta = document.createElement("button");
-  cta.type = "button";
-  const ctaLabel = document.createElement("span");
-  cta.appendChild(ctaLabel);
-  const syncCta = () => {
-    cta.className = `ideas-hero-cta${added ? " is-added" : ""}`;
-    cta.setAttribute("aria-pressed", String(added));
-    ctaLabel.textContent = added ? "✓ В Позах" : "Добавить в Позы";
-  };
-  syncCta();
-
-  cta.addEventListener("pointerdown", (e) => e.stopPropagation());
-  cta.addEventListener("keydown", (e) => e.stopPropagation());
-  cta.addEventListener("click", (e) => {
-    e.stopPropagation();
-    if (added) {
-      handlers.onShootPack(heroPack);
-      return;
-    }
-    const res = handlers.onQuickAddPack(heroPack);
-    if (res && res.ok === false) return;
-    added = true;
-    syncCta();
-  });
-
-  copy.append(badge, title, meta, cta);
-  article.appendChild(copy);
-  return article;
+  return btn;
 }
 
 /**
- * Создаёт горизонтальную полку («От фотографов» / «Бесплатный старт»).
+ * Создаёт горизонтальную полку витрины. Возвращает null, если список паков пуст.
  * @param {{
  *   shelfId: import("../../core/ideasTypes.js").IdeaShelfId,
  *   title: string,
@@ -153,11 +100,11 @@ export function buildHeroCard(heroPack, isAdded, handlers) {
  *   onOpenShelf: (shelf: import("../../core/ideasTypes.js").IdeaShelfId) => void,
  *   onOpenPack: (packId: string) => void
  * }} params
- * @returns {HTMLElement}
+ * @returns {HTMLElement | null}
  */
 export function buildShelfSection(params) {
   const { shelfId, title, packs, addedIds, onOpenShelf, onOpenPack } = params;
-  const isCreators = shelfId === "creators";
+  if (!packs || packs.length === 0) return null;
 
   const section = document.createElement("section");
   section.className = "ideas-shelf";
@@ -168,17 +115,21 @@ export function buildShelfSection(params) {
   head.className = "ideas-section-head";
   const titleEl = document.createElement("h2");
   titleEl.className = "ideas-section-title";
-  titleEl.textContent = title;
+  if (shelfId === "signature") {
+    const star = document.createElement("span");
+    star.className = "ideas-sig-star";
+    star.setAttribute("aria-hidden", "true");
+    star.textContent = "★";
+    titleEl.appendChild(star);
+  }
+  const titleText = document.createElement("span");
+  titleText.textContent = title;
+  titleEl.appendChild(titleText);
 
   const allBtn = document.createElement("button");
   allBtn.type = "button";
   allBtn.className = "ideas-shelf-all-btn tabnum";
-  allBtn.setAttribute(
-    "aria-label",
-    isCreators
-      ? `Все ${pluralCollections(packs.length)} от фотографов`
-      : `Все ${pluralCollections(packs.length)} в разделе Бесплатный старт`
-  );
+  allBtn.setAttribute("aria-label", `Все ${pluralCollections(packs.length)} в разделе ${title}`);
   const allLabel = document.createElement("span");
   allLabel.textContent = `Все ${packs.length}`;
   allBtn.append(allLabel, createUiIcon("next", 11.5, 2.15));
@@ -189,80 +140,28 @@ export function buildShelfSection(params) {
   row.className = "ideas-shelf-row";
   row.setAttribute("role", "list");
 
+  const isHomeShelf = shelfId === "home";
   for (const pack of packs) {
-    const isAdded = addedIds.has(pack.id);
-    const coverUrl = pack.coverPhotoUrl || pack.poses[0]?.photoUrl || "";
-    const card = document.createElement("button");
-    card.type = "button";
-    card.setAttribute("role", "listitem");
-    card.className = `ideas-shelf-card${isCreators ? " ideas-creator-card" : ""} glass opal`;
-    card.setAttribute(
-      "aria-label",
-      isCreators && pack.authorHandle
-        ? `Авторская подборка «${pack.title}» от ${pack.authorHandle}`
-        : `Бесплатная подборка «${pack.title}»`
-    );
-    card.addEventListener("click", () => onOpenPack(pack.id));
-
-    const stage = document.createElement("div");
-    stage.className = `ideas-shelf-stage${coverUrl ? " has-photo" : ""}`;
-    stage.style.background = pack.accentBg;
-    stage.appendChild(
-      createIdeaCoverMedia({
-        src: coverUrl,
-        alt: pack.title,
-        framing: pack.poses[0]?.framing,
-        photoPosition: pack.photoPosition || pack.poses[0]?.photoPosition,
-        landmarks: pack.poses[0]?.landmarks,
-        eager: true
+    row.appendChild(
+      buildIdeaPosterCard(pack, addedIds, {
+        variantClass: "ideas-shelf-card",
+        insideHomeShelf: isHomeShelf,
+        role: "listitem",
+        onOpenPack
       })
     );
-
-    const chip = document.createElement("span");
-    chip.className = `idea-pack-chip tabnum${isAdded ? " is-added" : ""}`;
-    chip.textContent = formatPackChipLabel(pack, isAdded);
-    stage.appendChild(chip);
-
-    const meta = document.createElement("div");
-    meta.className = "ideas-shelf-meta";
-    if (isCreators && pack.authorHandle) {
-      const byline = document.createElement("div");
-      byline.className = "ideas-creator-byline";
-      const avatar = document.createElement("span");
-      avatar.className = "ideas-creator-avatar";
-      avatar.setAttribute("aria-hidden", "true");
-      avatar.textContent = getHandleInitial(pack.authorHandle);
-      const handle = document.createElement("span");
-      handle.className = "ideas-creator-handle";
-      handle.textContent = pack.authorHandle;
-      byline.append(avatar, handle);
-      meta.appendChild(byline);
-    }
-
-    const cardTitle = document.createElement("span");
-    cardTitle.className = "ideas-shelf-title";
-    cardTitle.textContent = pack.title;
-    const cardSub = document.createElement("span");
-    cardSub.className = "ideas-shelf-sub tabnum";
-    cardSub.textContent = isCreators
-      ? pack.authorStyle || pack.framingSummary
-      : `${pluralPoses(pack.poseCount)} · ${pack.framingSummary}`;
-    meta.append(cardTitle, cardSub);
-    card.append(stage, meta);
-    row.appendChild(card);
   }
 
   const moreBtn = document.createElement("button");
   moreBtn.type = "button";
   moreBtn.setAttribute("role", "listitem");
-  moreBtn.className = "ideas-shelf-more-card glass opal";
+  moreBtn.className = "ideas-shelf-more-card opal";
   moreBtn.setAttribute(
     "aria-label",
-    isCreators
-      ? `Открыть все ${pluralCollections(packs.length)} от фотографов`
-      : `Открыть все ${pluralCollections(packs.length)} бесплатных подборок`
+    `Открыть все ${pluralCollections(packs.length)} в разделе ${title}`
   );
   moreBtn.addEventListener("click", () => onOpenShelf(shelfId));
+
   const moreIcon = document.createElement("span");
   moreIcon.className = "ideas-shelf-more-icon";
   moreIcon.setAttribute("aria-hidden", "true");
@@ -271,32 +170,32 @@ export function buildShelfSection(params) {
   moreLabel.className = "ideas-shelf-more-label tabnum";
   moreLabel.textContent = `Все ${pluralCollections(packs.length)} →`;
   moreBtn.append(moreIcon, moreLabel);
+
   row.appendChild(moreBtn);
   section.append(head, row);
   return section;
 }
 
 /**
- * Рендерит содержимое подэкрана полки («От фотографов» / «Бесплатный старт»).
+ * Рендерит содержимое выезжающего подэкрана выбранной полки.
  * @param {HTMLElement} subLayer
  * @param {{
  *   renderedShelf: import("../../core/ideasTypes.js").IdeaShelfId | null,
- *   creatorPacks: readonly import("../../core/ideasTypes.js").IdeaPack[],
- *   freeStartPacks: readonly import("../../core/ideasTypes.js").IdeaPack[],
+ *   shelves: readonly { id: import("../../core/ideasTypes.js").IdeaShelfId, title: string, packs: import("../../core/ideasTypes.js").IdeaPack[] }[],
  *   addedIds: ReadonlySet<string>,
  *   onClose: () => void,
  *   onOpenPack: (packId: string) => void
  * }} params
  */
 export function renderIdeasSubscreenContent(subLayer, params) {
-  const { renderedShelf, creatorPacks, freeStartPacks, addedIds, onClose, onOpenPack } = params;
-  if (!renderedShelf) {
+  const { renderedShelf, shelves, addedIds, onClose, onOpenPack } = params;
+  const activeShelf = renderedShelf ? shelves.find((shelf) => shelf.id === renderedShelf) : null;
+  if (!renderedShelf || !activeShelf || activeShelf.packs.length === 0) {
     subLayer.replaceChildren();
     return;
   }
-  const isCreators = renderedShelf === "creators";
-  const packs = isCreators ? creatorPacks : freeStartPacks;
-  const { title, subtitle } = getShelfMeta(renderedShelf, creatorPacks.length);
+
+  const { title, subtitle } = getShelfMeta(renderedShelf, activeShelf.packs.length);
 
   const head = document.createElement("div");
   head.className = "ideas-subscreen-head";
@@ -322,10 +221,15 @@ export function renderIdeasSubscreenContent(subLayer, params) {
 
   const grid = document.createElement("div");
   grid.className = "ideas-grid";
-  packs.forEach((pack, idx) => {
+  const isHomeShelf = renderedShelf === "home";
+  for (const pack of activeShelf.packs) {
     grid.appendChild(
-      buildIdeaGridCard(pack, idx, addedIds, { showCreatorStyle: isCreators, onOpenPack })
+      buildIdeaPosterCard(pack, addedIds, {
+        variantClass: "idea-pack-card",
+        insideHomeShelf: isHomeShelf,
+        onOpenPack
+      })
     );
-  });
+  }
   subLayer.replaceChildren(head, grid);
 }

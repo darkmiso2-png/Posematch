@@ -97,7 +97,7 @@ const cameraView = createCameraScreen(screens.camera, {
   },
   onSeriesPoseStep: () => camController?.onSeriesPoseStep(),
   onFlashModeChange: (mode) => camController?.setFlashMode(mode),
-  onOpenIdeas: () => navigateTo("ideas"),
+  onOpenIdeas: () => bottomSheet?.open("ideaSurprise"),
   onOpenUploadPhoto: () => bottomSheet?.open("uploadPhoto"),
   onCancelToasts: () => toast?.dismiss()
 });
@@ -124,11 +124,7 @@ const ideasView = createIdeasScreen(screens.ideas, {
   },
   onQuickAddPack: (pack) => ideasSheetHandlers.handleAddIdeaPack(pack, true),
   onShootPack: ideasSheetHandlers.handleShootIdeaPack,
-  onSuggestPack: () => {
-    AudioFX.playTick();
-    Haptics.tap();
-    toast?.show("Приём авторских подборок откроется совсем скоро");
-  }
+  onOpenSurprise: () => bottomSheet?.open("ideaSurprise")
 });
 const calibView = createCalibrationScreen(screens.calibration, {
   onOpenShareQr: (poseId) => bottomSheet?.open("poseQr", { poseId }),

@@ -49,7 +49,14 @@ export function installPosesMinimalDom() {
       value: "",
       hidden: false,
       disabled: false,
-      textContent: "",
+      _text: "",
+      get textContent() {
+        return el._text || el.children.map((c) => c.textContent || "").join("");
+      },
+      set textContent(v) {
+        el._text = String(v ?? "");
+        el.children = [];
+      },
       parentElement: /** @type {any} */ (null),
       children: /** @type {any[]} */ ([]),
       dataset: /** @type {Record<string, string>} */ ({}),
@@ -135,7 +142,7 @@ export function installPosesMinimalDom() {
       get innerHTML() {
         /** @param {any} n @returns {string} */
         const ser = (n) =>
-          `${JSON.stringify(n.attrs || {})}${n.textContent || ""}${(n.children || []).map(ser).join("")}`;
+          `${JSON.stringify(n.attrs || {})}${n._text || ""}${(n.children || []).map(ser).join("")}`;
         return ser(el);
       }
     };

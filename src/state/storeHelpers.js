@@ -62,6 +62,7 @@ export function createInitialState() {
     presets,
     savedCalibrations,
     myPacks,
+    ideaSetIds: [],
     activeReference: null,
     draftCalibration: null,
     shots: [],

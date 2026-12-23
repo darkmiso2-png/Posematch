@@ -82,20 +82,28 @@ async function handleNetworkFirst(request, cacheName) {
 }
 
 /**
- * Стратегия Cache-First для тяжелых ресурсов CDN MediaPipe.
+ * Стратегия Cache-First для тяжелых ресурсов CDN MediaPipe и фото паков `/assets/packs/`.
  * @param {Request} request
  * @param {string} cacheName
  * @returns {Promise<Response>}
  */
 async function handleCacheFirst(request, cacheName) {
-  const cache = await caches.open(cacheName);
-  const cached = await cache.match(request);
-  if (cached) {
-    return cached;
+  try {
+    const cache = await caches.open(cacheName);
+    const cached = await cache.match(request);
+    if (cached) {
+      return cached;
+    }
+  } catch (err) {
+    console.warn("SW cache read skipped:", err);
   }
   const networkResponse = await fetch(request);
   if (isCacheableResponse(networkResponse)) {
-    await safeCachePut(cacheName, request, networkResponse.clone());
+    try {
+      await safeCachePut(cacheName, request, networkResponse.clone());
+    } catch (err) {
+      console.warn("SW cache clone/put skipped:", err);
+    }
   }
   return networkResponse;
 }
@@ -106,7 +114,8 @@ async function handleCacheFirst(request, cacheName) {
  * @returns {Response}
  */
 function buildShareRedirect(errorCode = null) {
-  const scope = self.registration?.scope || new URL("./", self.location.href).href;
+  const sw = /** @type {any} */ (self);
+  const scope = sw.registration?.scope || new URL("./", sw.location.href).href;
   const targetUrl = new URL(buildShareTargetRedirectPath(errorCode), scope).href;
   return Response.redirect(targetUrl, 303);
 }
@@ -118,7 +127,8 @@ function buildShareRedirect(errorCode = null) {
  * @returns {Promise<Response>}
  */
 async function handleShareTargetPost(request) {
-  const scope = self.registration?.scope || new URL("./", self.location.href).href;
+  const sw = /** @type {any} */ (self);
+  const scope = sw.registration?.scope || new URL("./", sw.location.href).href;
   /** @type {Blob[]} */
   const rawFiles = [];
   try {
@@ -202,49 +212,55 @@ async function handleShareTargetPost(request) {
 }
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(
+  const sw = /** @type {any} */ (self);
+  const ev = /** @type {any} */ (event);
+  ev.waitUntil(
     (async () => {
       await precacheShell();
-      await self.skipWaiting();
+      await sw.skipWaiting();
     })()
   );
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(
+  const sw = /** @type {any} */ (self);
+  const ev = /** @type {any} */ (event);
+  ev.waitUntil(
     (async () => {
       const existingNames = await caches.keys();
       const obsolete = getObsoleteCacheNames(existingNames);
       await Promise.all(obsolete.map((name) => caches.delete(name)));
-      await self.clients.claim();
+      await sw.clients.claim();
     })()
   );
 });
 
 self.addEventListener("fetch", (event) => {
+  const sw = /** @type {any} */ (self);
+  const ev = /** @type {any} */ (event);
   if (
     isShareTargetPostRequest({
-      method: event.request.method,
-      url: event.request.url,
-      appOrigin: self.location.origin
+      method: ev.request.method,
+      url: ev.request.url,
+      appOrigin: sw.location.origin
     })
   ) {
-    event.respondWith(handleShareTargetPost(event.request));
+    ev.respondWith(handleShareTargetPost(ev.request));
     return;
   }
   const { strategy, cacheName } = classifyFetchRequest({
-    method: event.request.method,
-    url: event.request.url,
-    appOrigin: self.location.origin
+    method: ev.request.method,
+    url: ev.request.url,
+    appOrigin: sw.location.origin
   });
   if (strategy === "bypass" || !cacheName || !ACTIVE_CACHE_NAMES.includes(cacheName)) {
     return;
   }
   if (strategy === "network-first") {
-    event.respondWith(handleNetworkFirst(event.request, cacheName));
+    ev.respondWith(handleNetworkFirst(ev.request, cacheName));
     return;
   }
   if (strategy === "cache-first") {
-    event.respondWith(handleCacheFirst(event.request, cacheName));
+    ev.respondWith(handleCacheFirst(ev.request, cacheName));
   }
 });

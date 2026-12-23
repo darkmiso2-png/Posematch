@@ -255,10 +255,15 @@ export const {
   importSharedPose
 } = createPoseCatalogActions(state, notify);
 
-export const { addIdeaPack, addCustomUserPack, removeUserPack } = createMyPacksActions(
-  state,
-  notify
-);
+export const {
+  addIdeaPack,
+  addCustomUserPack,
+  removeUserPack,
+  addIdeaSetPose,
+  removeIdeaSetPose,
+  toggleIdeaSetPose,
+  clearIdeaSet
+} = createMyPacksActions(state, notify);
 
 /**
  * Поиск позы по ID в текущем состоянии AppState (`poses → myPacks → IDEA_PACKS → draft → DEMO_REFERENCE_POSES`).

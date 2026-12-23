@@ -26,9 +26,8 @@ export const IDEA_PACK_SPECS_B = [
     framingSummary: "Полный рост и по пояс",
     description:
       "Тёплые закатные силуэты в контровом свете: плавные линии плеч, лёгкий ветер и свободное движение вдоль набережной.",
-    author: "от @d.orlov",
-    authorHandle: "@d.orlov",
-    authorStyle: "Тёплый контровой",
+    tier: "base",
+    author: "Редакция Pozy",
     priceRub: null,
     tags: ["all", "street", "portrait"],
     accentBg:
@@ -75,11 +74,10 @@ export const IDEA_PACK_SPECS_B = [
     framingSummary: "По пояс",
     description:
       "Графичные кадры в кофейнях с чистой архитектурой: ровная осанка у барной стойки, спокойные руки и акцент на профиль.",
-    author: "от @lisa.film",
-    authorHandle: "@lisa.film",
-    authorStyle: "Редакционный свет",
-    priceRub: 199,
-    tags: ["all", "cafe", "portrait"],
+    tier: "base",
+    author: "Редакция Pozy",
+    priceRub: null,
+    tags: ["all", "portrait"],
     accentBg:
       "radial-gradient(circle at 26% 24%, rgba(226,232,240,0.20), transparent 46%), radial-gradient(circle at 76% 78%, rgba(253,230,138,0.16), transparent 52%), linear-gradient(156deg, #212531 0%, #101219 100%)",
     coverPhotoUrl: IDEA_ESPRESSO,
@@ -124,6 +122,7 @@ export const IDEA_PACK_SPECS_B = [
     framingSummary: "Портрет",
     description:
       "Выразительные крупные планы для аватара и портретной серии: мягкая пластика кистей, наклон головы и чистые линии шеи.",
+    tier: "base",
     author: "Редакция Pozy",
     priceRub: null,
     tags: ["all", "portrait"],
@@ -171,10 +170,9 @@ export const IDEA_PACK_SPECS_B = [
     framingSummary: "Полный рост и по пояс",
     description:
       "Эстетичные домашние кадры у высокого зеркала и в дверном проёме — чистые вертикали и расслабленная пластика.",
-    author: "от @k.volkova",
-    authorHandle: "@k.volkova",
-    authorStyle: "Домашний уют",
-    priceRub: 199,
+    tier: "base",
+    author: "Редакция Pozy",
+    priceRub: null,
     tags: ["all", "home", "portrait"],
     accentBg:
       "radial-gradient(circle at 28% 22%, rgba(251,207,232,0.20), transparent 46%), radial-gradient(circle at 76% 80%, rgba(199,210,254,0.20), transparent 52%), linear-gradient(156deg, #242535 0%, #10131B 100%)",
@@ -220,9 +218,10 @@ export const IDEA_PACK_SPECS_B = [
     framingSummary: "По пояс",
     description:
       "Живые кадры вдвоём за столиком и на прогулке после кофе: естественные жесты, смех и лёгкий контакт плечом к плечу.",
+    tier: "base",
     author: "Редакция Pozy",
     priceRub: null,
-    tags: ["all", "couple", "cafe"],
+    tags: ["all", "duo"],
     accentBg:
       "radial-gradient(circle at 74% 22%, rgba(253,230,138,0.18), transparent 48%), radial-gradient(circle at 24% 80%, rgba(249,168,212,0.18), transparent 52%), linear-gradient(158deg, #252534 0%, #10131A 100%)",
     coverPhotoUrl: IDEA_COUPLE_CAFE,
@@ -267,11 +266,10 @@ export const IDEA_PACK_SPECS_B = [
     framingSummary: "По пояс и полный",
     description:
       "Камерные домашние кадры вдвоём без постановочной натянутости: на диване, у вечерней лампы и в мягких объятиях.",
-    author: "от @roma.lens",
-    authorHandle: "@roma.lens",
-    authorStyle: "Камерное кино",
-    priceRub: 199,
-    tags: ["all", "couple", "home"],
+    tier: "base",
+    author: "Редакция Pozy",
+    priceRub: null,
+    tags: ["all", "duo", "home"],
     accentBg:
       "radial-gradient(circle at 28% 22%, rgba(253,230,138,0.18), transparent 46%), radial-gradient(circle at 76% 78%, rgba(251,207,232,0.20), transparent 52%), linear-gradient(156deg, #252434 0%, #10121A 100%)",
     coverPhotoUrl: IDEA_COUPLE_HOME,

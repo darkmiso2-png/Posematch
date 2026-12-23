@@ -90,7 +90,6 @@ export function createBottomSheetController(options) {
    */
   function close(explicit = false) {
     runActiveCleanups();
-    resetPanelClass();
     if (!openState) return;
     if (explicit) {
       AudioFX.softDismiss();

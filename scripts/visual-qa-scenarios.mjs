@@ -10,6 +10,7 @@ import {
   runCameraBasket2Steps,
   runGalleryBasket2Steps
 } from "./visual-qa-basket2.mjs";
+import { runIdeasV13Steps } from "./visual-qa-ideas.mjs";
 import { runCalibrationWaveASteps, runPosesWaveASteps } from "./visual-qa-wave-a.mjs";
 import {
   runCalibrationWaveBSteps,
@@ -216,18 +217,7 @@ export async function runScreenScenario(ctx) {
     await runPosesWaveASteps({ page, baseUrl, snap });
   } else if (screen === "ideas") {
     await openTabScreen(page, baseUrl, "ideas");
-    await resetImageObserver(page);
-    await markDynamicsStep(page);
-    await snap("01-initial", "01 Initial");
-    await markDynamicsStep(page);
-    await page.locator(".ideas-filter-chip").nth(1).click();
-    await sleep(220);
-    await resetImageObserver(page);
-    await page.locator(".idea-pack-card, .ideas-hero").first().click();
-    await page.locator("#bottom-sheet-root.is-open .sheet").waitFor({ state: "visible" });
-    await sleep(360);
-    await waitUiSettled(page);
-    await snap("02-idea-pack-sheet", "02 Idea pack sheet");
+    await runIdeasV13Steps({ page, snap });
   } else if (screen === "settings") {
     await openTabScreen(page, baseUrl, "settings");
     await resetImageObserver(page);

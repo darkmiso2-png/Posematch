@@ -115,6 +115,11 @@ describe("0.18a: ideaPacksData, myPacks (pozy_my_packs_v1), findPoseById & 5-slo
 
     const coreModules = [
       "./src/core/ideasTypes.js",
+      "./src/core/ideasConditions.js",
+      "./src/core/ideaSurpriseLogic.js",
+      "./src/core/ideaPacksMeta.js",
+      "./src/core/ideaPosesMetaA.js",
+      "./src/core/ideaPosesMetaB.js",
       "./src/core/ideaPacksCatalogA.js",
       "./src/core/ideaPacksCatalogB.js",
       "./src/core/ideaPacksData.js",
@@ -324,7 +329,7 @@ describe("0.18a: ideaPacksData, myPacks (pozy_my_packs_v1), findPoseById & 5-slo
     expect(getState().activeReference?.id).toBe(ideaPoseId);
   });
 
-  it("0.18b cleanup: ideasScreenStub.js удалён, в tabBar и стилях Идей нет #34D399", () => {
+  it("0.18b / v1.3 cleanup: ideasScreenStub.js удалён, в tabBar и всех файлах Идей нет #34D399 / rgb(52,211,153)", () => {
     expect(existsSync(resolve(ROOT, "src/ui/screens/ideasScreenStub.js"))).toBe(false);
 
     const files = [
@@ -333,12 +338,34 @@ describe("0.18a: ideaPacksData, myPacks (pozy_my_packs_v1), findPoseById & 5-slo
       "styles/ideas.css",
       "styles/ideasHeroShelves.css",
       "styles/ideasCards.css",
+      "styles/ideasParity.css",
       "styles/ideasSheets.css",
-      "styles/posesMyPacks.css"
+      "styles/ideasCoach.css",
+      "styles/ideasPoseDetail.css",
+      "styles/ideasSurprise.css",
+      "styles/ideasSurpriseDeck.css",
+      "styles/posesMyPacks.css",
+      "src/core/ideasConditions.js",
+      "src/core/ideaSurpriseLogic.js",
+      "src/core/ideaPacksMeta.js",
+      "src/ui/ideasConditionIcons.js",
+      "src/ui/screens/ideasHeroBuilder.js",
+      "src/ui/screens/ideasShelfBuilder.js",
+      "src/ui/screens/ideasDomBuilder.js",
+      "src/ui/screens/ideasScreen.js",
+      "src/ui/ideasCoachView.js",
+      "src/ui/ideasPackSheetView.js",
+      "src/ui/ideasPoseDetailView.js",
+      "src/ui/ideasSurpriseChrome.js",
+      "src/ui/ideasSurpriseDeck.js",
+      "src/ui/ideasSurpriseSheetView.js",
+      "src/ui/ideasSheetViews.js",
+      "src/ui/ideasSheetHandlers.js"
     ];
     for (const rel of files) {
       const content = readFileSync(resolve(ROOT, rel), "utf8");
-      expect(content.toUpperCase()).not.toContain("#34D399");
+      expect(content.toUpperCase(), rel).not.toContain("#34D399");
+      expect(content, rel).not.toMatch(/52,\s*211,\s*153/);
     }
   });
 });

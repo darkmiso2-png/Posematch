@@ -1,13 +1,9 @@
-import { getAddedIdeaPackIds } from "../core/ideasScreenLogic.js";
 import { AudioFX } from "../services/audioFx.js";
 import { playErrorThud } from "../services/audioFxV13.js";
 import { Haptics } from "../services/hapticsService.js";
 
-const PAID_PACK_GATE_MSG =
-  "Оплата авторских подборок откроется совсем скоро — пока доступны бесплатные подборки.";
-
 /**
- * Создаёт обработчики сценариев подборок для `main.js` и тестов.
+ * Создаёт обработчики сценариев подборок и сета «Подкинь идею» (без mistLoader и pay-gate).
  * @param {{
  *   getState: () => import("../core/types.js").AppState,
  *   addIdeaPack: (pack: import("../core/ideasTypes.js").IdeaPack) => { ok: true, added: boolean } | { ok: false, added: false, error: string },
@@ -15,30 +11,16 @@ const PAID_PACK_GATE_MSG =
  *   startPoseQueue: (poseIds: readonly string[], startIndex?: number) => void,
  *   navigateTo: (screen: import("../core/types.js").ScreenId) => void,
  *   closeSheet: () => void,
+ *   setActiveReference?: (pose: import("../core/types.js").PoseReference) => void,
  *   onToast?: (text: string, opts?: { tone?: "default" | "error", star?: boolean }) => void
  * }} deps
  */
 export function createIdeasSheetHandlers(deps) {
   /**
    * @param {import("../core/ideasTypes.js").IdeaPack} pack
-   * @returns {boolean}
-   */
-  function isPaidLocked(pack) {
-    if (pack.priceRub === null) return false;
-    return !getAddedIdeaPackIds(deps.getState().myPacks).has(pack.id);
-  }
-
-  /**
-   * @param {import("../core/ideasTypes.js").IdeaPack} pack
    * @param {boolean} [showToastOnSuccess]
    */
   function handleAddIdeaPack(pack, showToastOnSuccess = false) {
-    if (isPaidLocked(pack)) {
-      AudioFX.softDismiss();
-      Haptics.tick();
-      if (showToastOnSuccess) deps.onToast?.(PAID_PACK_GATE_MSG);
-      return { ok: false, added: false, error: PAID_PACK_GATE_MSG };
-    }
     const res = deps.addIdeaPack(pack);
     if (!res.ok) {
       playErrorThud(true);
@@ -49,10 +31,9 @@ export function createIdeasSheetHandlers(deps) {
     AudioFX.opticalDroplet(true);
     Haptics.tap();
     if (showToastOnSuccess) {
-      deps.onToast?.(
-        res.added ? "Подборка добавлена в «Мои подборки»" : "Подборка уже в «Моих подборках»",
-        { star: true }
-      );
+      deps.onToast?.(res.added ? "Подборка добавлена в «Позы»" : "Подборка уже в «Позах»", {
+        star: true
+      });
     }
     return res;
   }
@@ -60,16 +41,10 @@ export function createIdeasSheetHandlers(deps) {
   /**
    * @param {import("../core/ideasTypes.js").IdeaPack} pack
    * @param {boolean} [showToastOnError]
-   * @returns {{ ok: true } | { ok: false, error: string, reason?: "paid" | "storage" }}
+   * @returns {{ ok: true } | { ok: false, error: string, reason?: "storage" }}
    */
   function handleShootIdeaPack(pack, showToastOnError = true) {
     if (!pack.poses.length) return { ok: false, error: "В подборке пока нет поз." };
-    if (isPaidLocked(pack)) {
-      AudioFX.softDismiss();
-      Haptics.tick();
-      if (showToastOnError) deps.onToast?.(PAID_PACK_GATE_MSG);
-      return { ok: false, error: PAID_PACK_GATE_MSG, reason: "paid" };
-    }
     const res = deps.addIdeaPack(pack);
     if (!res.ok) {
       playErrorThud(true);
@@ -77,7 +52,7 @@ export function createIdeasSheetHandlers(deps) {
       if (showToastOnError) deps.onToast?.(res.error, { tone: "error" });
       return { ok: false, error: res.error, reason: "storage" };
     }
-    AudioFX.tabClick();
+    AudioFX.poseSelect(true);
     Haptics.tap();
     deps.closeSheet();
     deps.startPoseQueue(
@@ -124,10 +99,57 @@ export function createIdeasSheetHandlers(deps) {
     return { ok: true, removed: res.removed };
   }
 
+  /**
+   * Запускает съёмку одной позы в Камере без сохранения в «Мои подборки».
+   * @param {import("../core/types.js").PoseReference} pose
+   * @returns {{ ok: true } | { ok: false, error: string }}
+   */
+  function handleShootSinglePose(pose) {
+    if (!pose || !pose.id) {
+      playErrorThud(true);
+      Haptics.tick();
+      return { ok: false, error: "Не удалось открыть эту позу." };
+    }
+    AudioFX.poseSelect(true);
+    Haptics.tap();
+    deps.closeSheet();
+    if (deps.setActiveReference) {
+      deps.setActiveReference(pose);
+    } else {
+      deps.startPoseQueue([pose.id], 0);
+    }
+    deps.navigateTo("camera");
+    return { ok: true };
+  }
+
+  /**
+   * Запускает очередь сета «Подкинь идею» в Камере без загрязнения `myPacks`.
+   * @param {readonly string[]} poseIds
+   * @returns {{ ok: true } | { ok: false, error: string }}
+   */
+  function handleShootIdeaSet(poseIds) {
+    const cleanIds = Array.isArray(poseIds)
+      ? poseIds.filter((id) => typeof id === "string" && id.length > 0)
+      : [];
+    if (cleanIds.length === 0) {
+      playErrorThud(true);
+      Haptics.tick();
+      return { ok: false, error: "В твоём сете пока нет поз." };
+    }
+    AudioFX.poseSelect(true);
+    Haptics.tap();
+    deps.closeSheet();
+    deps.startPoseQueue(cleanIds, 0);
+    deps.navigateTo("camera");
+    return { ok: true };
+  }
+
   return {
     handleAddIdeaPack,
     handleShootIdeaPack,
     handleShootUserPack,
-    handleRemoveUserPack
+    handleRemoveUserPack,
+    handleShootSinglePose,
+    handleShootIdeaSet
   };
 }

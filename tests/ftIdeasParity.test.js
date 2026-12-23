@@ -13,10 +13,10 @@ import {
   removeUserPack
 } from "../src/state/store.js";
 import { createIdeasSheetHandlers } from "../src/ui/ideasSheetHandlers.js";
-import { buildIdeaGridCard } from "../src/ui/screens/ideasDomBuilder.js";
+import { buildHeroCard } from "../src/ui/screens/ideasHeroBuilder.js";
 import { createIdeaCoverMedia, markIdeaImageLoaded } from "../src/ui/screens/ideasMediaHelper.js";
 import { createIdeasScreen } from "../src/ui/screens/ideasScreen.js";
-import { buildHeroCard } from "../src/ui/screens/ideasShelfBuilder.js";
+import { buildIdeaPosterCard } from "../src/ui/screens/ideasShelfBuilder.js";
 import { installPosesMinimalDom } from "./posesDomMock.js";
 
 const ROOT = resolve(process.cwd());
@@ -56,7 +56,7 @@ describe("Ideas Screen Parity (FT-08, FT-09, FT-10, FT-11)", () => {
       onOpenPack: vi.fn(),
       onQuickAddPack: vi.fn(),
       onShootPack: vi.fn(),
-      onSuggestPack: vi.fn()
+      onOpenSurprise: vi.fn()
     });
     screen.render(getState());
 
@@ -228,7 +228,7 @@ describe("Ideas Screen Parity (FT-08, FT-09, FT-10, FT-11)", () => {
     }
   });
 
-  it("FT-11: CSS ellipsis + min-width: 0 и класс .has-creator-pill в карточках Идей", () => {
+  it("FT-11: CSS ellipsis + min-width: 0, отсутствие authorHandle/priceRub/· и миграция cafe в карточках Идей", () => {
     const parityCss = readRepoFile("styles/ideasParity.css");
     expect(parityCss).toMatch(
       /\.ideas-grid\s*\{\s*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\);/s
@@ -247,28 +247,34 @@ describe("Ideas Screen Parity (FT-08, FT-09, FT-10, FT-11)", () => {
       /\.ideas-shelf-sub\s*\{[^}]*white-space:\s*nowrap;[^}]*overflow:\s*hidden;[^}]*text-overflow:\s*ellipsis;/s
     );
 
-    const creatorPack = IDEA_PACKS.find((p) => Boolean(p.authorHandle));
-    const editorialPack = IDEA_PACKS.find((p) => !p.authorHandle);
-    expect(creatorPack).toBeTruthy();
-    expect(editorialPack).toBeTruthy();
+    const hero = getHeroPack();
+    expect(hero.id).toBe("pack-cinema-90s");
+    expect(hero.title).toBe("Кино 90\u2011х Улица");
+    expect(hero.heroBadge).toBe("Выбор Pozy");
+    expect(hero.priceRub).toBeNull();
 
-    if (creatorPack) {
-      const card = buildIdeaGridCard(creatorPack, 0, new Set(), {
-        showCreatorStyle: false,
-        onOpenPack: vi.fn()
-      });
-      const sub = card.querySelector(".idea-pack-sub");
-      expect(sub?.classList.contains("has-creator-pill")).toBe(true);
-      expect(sub?.querySelector(".idea-creator-pill")?.textContent).toBe(creatorPack.authorHandle);
+    for (const pack of IDEA_PACKS) {
+      expect(pack.authorHandle, pack.id).toBeFalsy();
+      expect(pack.priceRub, pack.id).toBeNull();
+      expect(pack.tags, pack.id).not.toContain("cafe");
+      expect(pack.title, pack.id).not.toContain("\u00b7");
     }
-    if (editorialPack) {
-      const card = buildIdeaGridCard(editorialPack, 1, new Set(), {
-        showCreatorStyle: false,
-        onOpenPack: vi.fn()
-      });
-      expect(card.querySelector(".idea-pack-sub")?.classList.contains("has-creator-pill")).toBe(
-        false
-      );
-    }
+
+    const cafeWindow = IDEA_PACKS.find((p) => p.id === "pack-cafe-window");
+    const espresso = IDEA_PACKS.find((p) => p.id === "pack-espresso-minimal");
+    expect(cafeWindow?.tags).toEqual(["all", "portrait"]);
+    expect(espresso?.tags).toEqual(["all", "portrait"]);
+
+    const editorialPack = IDEA_PACKS[1];
+    const card = buildIdeaPosterCard(editorialPack, new Set(), {
+      variantClass: "idea-pack-card",
+      insideHomeShelf: false,
+      onOpenPack: vi.fn()
+    });
+    expect(card.classList.contains("ideas-poster-card")).toBe(true);
+    expect(card.querySelector(".idea-pack-stage")).not.toBeNull();
+    expect(card.querySelector(".idea-creator-pill")).toBeNull();
+    expect(card.textContent).not.toContain("\u00b7");
+    expect(card.textContent).not.toContain("₽");
   });
 });
