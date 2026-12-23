@@ -49,6 +49,10 @@ description: >-
    ```powershell
    git push origin master
    ```
+6. **Пост-пуш контроль GitHub Pages и CI (обязательно):** после `git push origin master` проверь через GitHub API статус запусков для свежего коммита `HEAD` (`https://api.github.com/repos/darkmiso2-png/Posematch/actions/runs?per_page=5` и `check-runs`):
+   - `pages build and deployment` должен завершиться `conclusion=success` (если `failure` — прочитай `annotations` и немедленно сообщи PM);
+   - проверь живой `https://darkmiso2-png.github.io/Posematch/index.html` (`HTTP 200`, актуальный `Last-Modified`/содержимое);
+   - проверь статус `Verify` в CI (если упал — диагностируй и доложи PM).
 
 ## 3. Безопасная уборка worktree на Windows (строгий порядок)
 
@@ -77,6 +81,6 @@ description: >-
 
 Выведи компактную сводку:
 
-- Хэш merge-коммита на `master` и статус `git push origin master`.
+- Хэш merge-коммита на `master`, статус `git push origin master`, статус `pages build and deployment` / живого `https://darkmiso2-png.github.io/Posematch/` и CI `Verify`.
 - Результаты 4 гейтов на `master` (`guardrails`, `vitest`, `deadcode`, `test:e2e`).
 - Подтверждение отметки `[DONE]` в `ROADMAP_V13.md`, очистки `SCOPE_NOTES.md`, целостности `C:\Antigravity\node_modules` и вывод `git worktree list`.
