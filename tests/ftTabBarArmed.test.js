@@ -134,8 +134,8 @@ describe("FT-07: Floating TabBar Pozy Armed Choreography", () => {
       (/** @type {any} */ n) => n.tagName === "PATH"
     );
     expect(eyePaths).toHaveLength(2);
-    expect(eyePaths[0].getAttribute("d")).toBe("M19.4 29.5 Q22.6 24.8 25.8 29.5");
-    expect(eyePaths[1].getAttribute("d")).toBe("M30.2 29.5 Q33.4 24.8 36.6 29.5");
+    expect(eyePaths[0].getAttribute("d")).toBe("M 16.3 37.4 C 18.6 31.2 24.4 31.2 26.7 37.0");
+    expect(eyePaths[1].getAttribute("d")).toBe("M 47.7 37.4 C 45.4 31.2 39.6 31.2 37.3 37.0");
 
     const visibleSparkles = collectElements(squircle).filter(
       (n) => n.classList?.contains("pozy-sparkle-stage") && n.classList?.contains("is-visible")

@@ -83,6 +83,7 @@ export const PRECACHE_CORE_SERVICE_URLS = [
   "./src/core/shotBreakdownLogic.js",
   "./src/core/shotRecordLogic.js",
   "./src/core/spotAnchorLogic.js",
+  "./src/core/squircleMascotLogic.js",
   "./src/core/stockPhotoCatalog.js",
   "./src/core/subjectLock.js",
   "./src/core/trackingModeLogic.js",

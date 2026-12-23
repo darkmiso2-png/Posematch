@@ -1,6 +1,6 @@
 # DESIGN_SYSTEM.md — Дизайн-система Pozy (Lens Coating Liquid Glass)
 
-Документ составлен строго по реальным CSS-файлам проекта (`styles/tokens.css`, `styles/glass.css`, `styles/controls.css`, `styles/layout.css`, `styles/tabBar.css`, `styles/sheet.css`, `styles/mistLoader.css`, `styles/camera*.css`, `styles/calibration.css`, `styles/gallery*.css`).
+Документ составлен строго по реальным CSS-файлам проекта (`styles/tokens.css`, `styles/glass.css`, `styles/controls.css`, `styles/layout.css`, `styles/squircle.css`, `styles/tabBar.css`, `styles/tabBarArmed.css`, `styles/sheet.css`, `styles/mistLoader.css`, `styles/camera*.css`, `styles/calibration.css`, `styles/gallery*.css`).
 
 ---
 
@@ -205,7 +205,7 @@
   overflow: visible;
 }
 ```
-*Использование:* 5-слотовая нижняя навигация (`Позы`, `Идеи` со sparkle-иконкой на `--coat-*` без `#34D399`, центральный слот сквиркла `Pozy` / Камера `52×52px` с вылетом `margin-top: -20px` и состоянием `.is-armed`, `Галерея`, `Настройки`) на слое `z-index: 40` над затемняющей подложкой `.tab-bottom-scrim` (`z-index: 32`).
+*Использование:* 5-слотовая нижняя навигация (`Позы`, `Идеи` со sparkle-иконкой на `--coat-*` без `#34D399`, центральный слот Пози / Камера `52×52px` с вылетом `margin-top: -20px`, круглым утопленным оптическим гнездом `.tab-cam-btn::before` (`border-radius: 50%`), тактильным прожатием `translateY(2px) scale(0.94)` и круглым ореолом `.is-armed::after` с `tabBarDeltaPx = 0px`, `Галерея`, `Настройки`) на слое `z-index: 40` над затемняющей подложкой `.tab-bottom-scrim` (`z-index: 32`).
 
 ### Компонент 4: Deep Evening Ambient Mist Loader (`.deep-mist-overlay` и `.mist-pill` — `styles/mistLoader.css`)
 - **3 GPU-слоя тумана (`.deep-mist-blob--1..3`):** радиальные градиенты на `--coat-c1..c4`, анимируются строго через `transform` и `opacity` (`animation-play-state: paused` в скрытом состоянии).
@@ -244,3 +244,8 @@
 - **Витрина (`styles/ideas.css`, `ideasHeroShelves.css`, `ideasCards.css`, `ideasParity.css`):** живая оптическая пилюля `.ideas-surprise-btn.opal` (Deep Mist sheen DNA), асимметричная обсидиановая Hero-карточка (`#0C0F16`, плоский кикер `Выбор Pozy`, `★ Signature` только при `tier === "signature"`, чистое `3:4` фото справа, `0` текста поверх кадра, тизер `rgba(248, 250, 252, 0.7)`), автоскрытие пустых полок без заглушек, full-bleed постеры `3:4`, `0` `backdrop-filter: blur` на карточках/чипах/бейджах, `0` `·` и `0` `#34D399`.
 - **Шторки и интерактивный наставник (`styles/ideasSheets.css`, `ideasCoach.css`, `ideasPoseDetail.css`):** плотное тело `.sheet--v13`, 17 интерактивных пилюль `<button class="idea-cond-chip" aria-pressed>` (`.pozy-squircle--director` `24×24px`, 1-тап объяснение на «ты» прямо в плашке Пози, `wink` `680ms`, `acrobatics` с `.is-warmup` и `warmupNote`, `0` тостов), сетка `2×2` / `2+3` (`data-count`).
 - **Tinder-колода «Подкинь идею» (`styles/ideasSurprise.css`, `ideasSurpriseDeck.css`):** карточки `228×304px` (`180×240px` SE), `.pozy-squircle--head` `28×28px`, свайп вправо `+ В мой сет` + шапка `✓ В сете N` и `↩ Undo`, свайп влево `Дальше`, 2 нижних CTA `Ещё вариант` / `Снять сейчас` (без режима «Сет из 3»).
+
+### Компонент 10: Маскот Пози — Вариант D («Кнопка-Чиби», `styles/squircle.css`, `src/ui/squircleSvg.js`)
+- **Геометрия и оптика (`viewBox="0 0 64 64"`):** обсидиановый 3D-кабошон оптической линзы `240°` с ушками Killer Queen, опаловыми гранями на `--coat-c1..c4`, внутренней 3D-фаской, выпуклым бликом, концентрическим кольцом объектива, ромбовидным носиком и 7 режимами глаз (раздельные дуги `sleeping` vs `squint`, зрачки и двойные блики).
+- **6 размеров и micro-LOD (`<= 30px`):** `lg 76px`, `sm 56px`, `tab 52px`, `mini 30px`, `director 24px`, `chip 22px`; на `<= 30px` скрываются 3D-ступенька, внутреннее кольцо, зрачки, носик и искра на `wink` ради чёткого силуэта на светлых фото и в однострочных плашках.
+- **Физика и инварианты:** тактильное прожатие `.pozy-squircle:not(.is-static):active { translateY(2px) scale(0.94) }`, `@media (hover: hover)` для lift, круглая волна `.pozy-squircle-wave` (`border-radius: 50%`), GPU-безопасное дыхание во сне (`opacity`-only без `filter` в `@keyframes`), полная остановка в `prefers-reduced-motion`, 0 `#34D399` и автономные PWA-иконки (`icons/icon.svg` + `icon-192`/`512`/`maskable-512`/`apple-touch-icon` без `var(--coat-*)`).

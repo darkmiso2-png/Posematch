@@ -2,7 +2,7 @@
 
 - `index.html` — точка входа, PWA-мета-теги, `<script type="importmap">` для `@mediapipe/tasks-vision`, Mobile-First каркас (включая `#screen-ideas`, стартовый `is-camera-screen` и boot-оверлей `#deep-mist-loader`).
 - `manifest.webmanifest` / `sw.js` — Web App Manifest (`standalone`, `share_target` POST `./?share-target=1` для `jpeg`/`png`/`webp`) и Service Worker (`posematch-shell-v3` Network-First, `posematch-cdn-v1` Cache-First, `posematch-share-target-v1` + 303 redirect с `share-error`).
-- `icons/icon.svg` / `icon-192.png` / `icon-512.png` / `icon-maskable-512.png` / `apple-touch-icon.png` — векторная favicon, PNG-иконки `any`/`maskable` и iOS Home Screen `180×180`.
+- `icons/icon.svg` / `icon-192.png` / `icon-512.png` / `icon-maskable-512.png` / `apple-touch-icon.png` — автономная векторная favicon (Вариант D без `var(--coat-*)`), PNG-иконки `any`/`maskable` и iOS Home Screen `180×180`.
 - `package.json` / `tsconfig.json` / `eslint.config.js` / `vitest.config.js` / `knip.json` / `.prettierrc` / `.gitattributes` / `.geminiignore` / `.github/workflows/verify.yml` / `.githooks/{pre-commit,pre-push}` — конвейер `npm run verify` (`format:check`, `lint`, `typecheck`, `test`, `deadcode`, `guardrails`), `ac:check`, `qa:visual`, `qa:presets`, `test:e2e`, CI на `master`, git-хуки и фиксация LF/binary.
 - `playwright.config.mjs` / `e2e/static-server.mjs` / `e2e/mobile-smoke.spec.js` — мобильный E2E smoke-тест Playwright (`390×844`, локальный HTTP-сервер, 0 ошибок консоли, стабильный `.tab-bar`, 0 overflow).
 - `scripts/visual-qa.mjs` / `visual-qa-checks.mjs` / `visual-qa-probe.mjs` / `visual-qa-dynamics.mjs` / `visual-qa-audio-probe.mjs` / `visual-qa-dynamics-probe.mjs` — офлайн-контур Visual & DOM QA Уровня 2 (`390×844 @2x`, DOM-телеметрия, Web Audio/TTS, motion, `tabBarDeltaPx`, `CLS`, `toastHygiene`, `VISUAL_QA_PACKET.md`).
@@ -15,9 +15,9 @@
 - `styles/tokens.css` — CSS-переменные, `@property --coat-*`, 3 палитры `data-coating` (`sakura`, `opal`, `mint`), радиусы, шрифты и safe-area.
 - `styles/glass.css` — примитивы Clear Glass, Lens Coating Liquid Glass (`.opal::before`), `.btn-pearl` и фоновое свечение `.ambient-bg`.
 - `styles/controls.css` — общие контролы (жидкие тумблеры `.switch`, скользящие сегменты `.seg-track`, ползунок порога `.set-range-*` и нижний системный тост `.app-toast`).
-- `styles/tabBar.css` — стили плавающего 5-слотового концентрического таб-бара (`Позы`, `Идеи`, `Камера/Pozy`, `Галерея`, `Настройки`), скользящей капсулы и слота Пози (`.is-armed`).
-- `styles/tabBarArmed.css` — стили состояния `isPozyArmed` (`FT-07`: приподнятие `-7px`, `pozyArmedBreath`, `pozyArmedPerk`, подпись `Снять` без изменения высоты таб-бара, `prefers-reduced-motion`, 0 `#34D399`).
-- `styles/squircle.css` — стили сквиркла Pozy (`lg/sm/tab/mini`), оптических искр, дыхания во сне, волны и `prefers-reduced-motion`.
+- `styles/tabBar.css` — стили плавающего 5-слотового концентрического таб-бара (`Позы`, `Идеи`, `Камера/Pozy`, `Галерея`, `Настройки`), скользящей капсулы, круглого утопленного оптического гнезда `.tab-cam-btn::before` (`border-radius: 50%`) и тактильного прожатия `translateY(2px) scale(0.94)`.
+- `styles/tabBarArmed.css` — стили состояния `isPozyArmed` (`FT-07`: приподнятие `-7px`, круглый ореол `::after`, `drop-shadow` на `.pozy-squircle-svg`, `pozyArmedBreath`, `pozyArmedPerk`, подпись `Снять` с `tabBarDeltaPx = 0px`, `prefers-reduced-motion`, 0 `#34D399`).
+- `styles/squircle.css` — стили маскота Pozy Вариант D (`lg/sm/tab/mini/director/chip`), кабошон `drop-shadow`, тактильное прожатие `:not(.is-static)`, оптические искры, `opacity`-only дыхание во сне, круглая волна и `prefers-reduced-motion`.
 - `styles/layout.css` — Mobile-First каркас (`.app-shell`, `.screen`, `.topbar`, `.app-notice*`, `#calib-canvas`, `.shutter-flash`, глобальный `-webkit-tap-highlight-color: transparent`, `user-select: none` с исключением для ввода/диагностики, снятие `backdrop-filter` со скроллящихся карточек/чипсов, `[hidden]`, 250 строк).
 - `styles/poses.css` — стили экрана «Позы»: шапка, фильтры, служебная строка и пустые состояния со сквирклом.
 - `styles/posesCards.css` — стили 2-колоночной сетки карточек, `PoseRefMedia` с `object-position` и вуалью, жемчужно-опалового выделения и 1-строчного подзаголовка.
@@ -111,8 +111,9 @@
 - `src/core/subjectLock.js` — чистый DOM-free модуль фиксации и удержания основного субъекта в кадре (IoU, центроид/масштаб торса, EMA-сглаживание, grace period 1000 мс и защита `closeup`).
 - `src/core/preCropLogic.js` / `src/core/shareTargetLogic.js` — DOM-free математика `[0.12]` (лимиты `20 МБ`/`24 Мп`, рамка одной позы, 4 угла, pan, `<96px`; Коллаж `AI-35` удалён в Корзине 2) и `[0.15]` (парсер `?share-target=1`, лимиты JSON `5 МБ` UTF-8 / `200` поз, `ImportPosesJsonResult`).
 - `src/core/stockPhotoCatalog.js` / `src/core/presetData.js` / `src/core/presetAuditLogic.js` — компактный Heavy+FlipTTA каталог 24 стоковых `.webp` (`w×h`, `applyFramingVisibilityMask`), 6 встроенных пресетов (`closeup-portrait` → `recommendedTrackingMode: "face"`) и DOM-free инварианты аудита 57 стоковых поз (`[BUG-70]`).
-- `src/core/pwaLogic.js` / `pwaPrecacheList.js` / `pwaPrecacheAssets.js` / `pwaPrecacheCore.js` / `pwaPrecacheUi.js` — чистая логика PWA (`posematch-shell-v3`, `posematch-share-target-v1`) и разбитый на 3 домена агрегатор статических рантайм-ресурсов оболочки (`331` запись, 0 dev-скриптов).
+- `src/core/pwaLogic.js` / `pwaPrecacheList.js` / `pwaPrecacheAssets.js` / `pwaPrecacheCore.js` / `pwaPrecacheUi.js` — чистая логика PWA (`posematch-shell-v3`, `posematch-share-target-v1`) и разбитый на 3 домена агрегатор статических рантайм-ресурсов оболочки (`349` записей, 0 dev-скриптов).
 - `src/core/mistLoaderLogic.js` — чистая DOM-free логика, тайминги, хореография глаз и копирайт Deep Evening Ambient Mist Loader.
+- `src/core/squircleMascotLogic.js` — DOM-free геометрия, SVG-пути (`64×64`), micro-LOD (`<= 30px`), матрица 6 размеров и расчёт 7 режимов глаз (`computeVariantDEyeLayout`) для маскота Пози Вариант D («Кнопка-Чиби»).
 - `src/services/shutterQualityGateService.js` — ленивый сервис гейта `AI-04` на едином мини-canvas `96×96` (создаётся только при `score >= 85%`, троттлинг резкости `130 мс`, `dispose()` с обнулением canvas).
 - `src/services/faceLandmarkerService.js` / `src/services/faceImageService.js` — ленивый MediaPipe `FaceLandmarker` в режимах `VIDEO` и `IMAGE` (`2.3` + `[AI-40]`, `outputFaceBlendshapes` + `outputFacialTransformationMatrixes`), общая очередь `mediapipeOpQueue.js` (1 активный граф даже в `basic`) и `dispose()`.
 - `src/services/burstSharpnessService.js` — оценка резкости (Лапласиан) кадров burst `[2.2]` на едином offscreen-canvas с `0×0` в `finally`.
@@ -151,8 +152,8 @@
 - `src/state/storeHelpers.js` — вспомогательные функции инициализации, клонирования и сборки калибровки для `store.js`.
 - `src/ui/router.js` — переключение видимости 4 экранов и жизненный цикл `onEnter` / `onLeave`.
 - `src/ui/opalGlint.js` — живой угол блика `--opal-angle` (`pointermove` + `DeviceOrientationEvent` + плавный дрейф с учётом `prefers-reduced-motion`).
-- `src/ui/squircleSvg.js` — генерация SVG-сцены сквиркла Pozy (опаловая рамка, глаза и оптические искры).
-- `src/ui/squircleMascot.js` — нативный компонент сквиркла Pozy (5 выражений, моргание, микро-эмоции, сон и пробуждение).
+- `src/ui/squircleSvg.js` — DOM-генератор SVG `64×64` маскота Pozy Вариант D через `createSvgEl` (0 `innerHTML`, уникальные `vd-${uid}-*` IDs, 11 градиентов `--coat-*`, micro-LOD `<= 30px`, `renderSquircleEyes` на 7 режимов и оптические искры).
+- `src/ui/squircleMascot.js` — нативный компонент маскота Pozy (обратная совместимость API и `dataset.{emotion,blinking,sleeping,size}`, 7 режимов глаз с раздельными `sleeping`/`squint`, очистка таймеров `activeWaves` в `destroy()`).
 - `src/ui/floatingTabBar.js` — 5-слотовый плавающий таб-бар со скользящей капсулой, sparkle-иконкой «Идей», колбэком повторного тапа `onReselectTab` и кнопкой-сквирклом Pozy (Позы, Идеи, Камера, Галерея, Настройки).
 - `src/ui/floatingTabBarArmed.js` — контроллер хореографии `isPozyArmed` (`FT-07`: подпись `Снять`, 1150 мс реакция `happy` + `pulse()`, `pulseSeq` и активность Pozy) и таймеров таб-бара.
 - `src/ui/poseRefMedia.js` — живая фото-карточка `PoseRefMedia` с `object-position`, вуалью `.pose-photo-scrim` и бесшовным fallback на SVG-силуэт.
@@ -239,6 +240,7 @@
 - `tests/ft*.test.js` (`PosesParity`, `IdeasParity`, `TabBarArmed`, `CameraFlow`, `CameraOverlays`, `CalibrationParity`, `PoseNaming`, `GalleryParity`, `SettingsVoiceFallback`) + `posesVisualParity.test.js` / `ideasSettingsParity.test.js` — паритет 5 экранов (`FT-01`–`FT-32`).
 - `tests/hardening*.test.js` (`Lifecycle`, `CameraMlRaces`, `CaptureMemory`, `StorageBlockers`, `Slice3Sanitizer`, `Slice3IdbQr`) + `slice3ReviewFixes.test.js` — Reliability Hardening Срезов 1–3.
 - `tests/ideasV13Part1Core.test.js` / `tests/ideasV13Part1Ui.test.js` — замороженные приёмочные тесты `AC-1..AC-12` (`[IDEAS-V13 / Часть 1]`: фильтры, полки, 17 пилюль, Tinder-колода + Undo, `surpriseCardFlick`, `#btn-nopose-ideas`, ленивый кэш `posematch-packs-v1` в `sw.js`).
+- `tests/squircleVariantD.test.js` — замороженные приёмочные тесты `AC-1..AC-8` редизайна маскота Пози Вариант D («Кнопка-Чиби»: `64×64` SVG-кабошон, micro-LOD `<= 30px`, уникальные `vd-*-*` IDs, 7 режимов глаз, круглое оптическое гнездо таб-бара, `opacity`-only сон, автономный `icons/icon.svg` и 4 PNG).
 - `scripts/visual-qa-ideas.mjs` — выделенный сценарий Visual QA для 4 `V13_ONLY_STEPS` экрана «Идеи», клика `.idea-cond-chip` (`allowToast: false`) и свайп/Undo/Next-цикла.
 - `tests/visualQaChecks.test.js` / `visualQaPacket.test.js` / `visualQaDynamics.test.js` / `visualQaRef.test.js` / `repoGuardrails.test.js` / `guardrailsEgress.test.js` / `guardrailsFrozen.test.js` — тесты Visual QA Уровня 2, 6 детекторов `npm run guardrails` и `npm run ac:check`.
 - `tests/trackingModeCalibration.test.js` / `trackingModeCalibrationUi.test.js` — юнит- и UI-тесты `[0.13]` (`trackingMode`, растровый силуэт, MIME whitelist).

@@ -58,7 +58,7 @@ export async function runCameraBasket2Steps({ page, snap }) {
     const store = await import(new URL("./src/state/store.js", window.location.href).href);
     const wall = store.getState().presets.find((p) => p.id === "wall-lean");
     if (wall) store.setActiveReference(wall);
-    store.updateSettings({ captureMode: "auto", threshold: 80, horizonLevel: false });
+    store.updateSettings({ captureMode: "auto", threshold: 85, horizonLevel: false });
   });
   await sleep(240);
   await page.locator("#btn-morph-view").click();

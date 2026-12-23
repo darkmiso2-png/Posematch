@@ -158,7 +158,10 @@ describe("Camera v2 UI: header, 4 HUD states, denied overlay, dock & toast safe 
     expect(fallback.hidden).toBe(false);
     expect(squircle).not.toBeNull();
     expect(squircle.classList.contains("pozy-squircle--lg")).toBe(true);
-    expect(squircle.querySelectorAll("line").length).toBeGreaterThan(0);
+    expect(squircle.dataset.emotion).toBe("puzzled");
+    expect(
+      squircle.querySelector(".pozy-eyes-group")?.querySelectorAll("path").length
+    ).toBeGreaterThanOrEqual(2);
     expect(title.textContent).toBe("Нет доступа к камере");
     expect(sub.textContent).toContain("Дай заглянуть в камеру");
     expect(btnRetry.textContent).toBe("Включить камеру");

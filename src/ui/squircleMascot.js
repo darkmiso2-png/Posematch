@@ -1,6 +1,7 @@
+import { computeVariantDEyeLayout } from "../core/squircleMascotLogic.js";
 import { playKalimbaNote } from "../services/audioFx.js";
 import { Haptics } from "../services/hapticsService.js";
-import { createSquircleSvg, createSvgEl } from "./squircleSvg.js";
+import { createSquircleSvg, renderSquircleEyes } from "./squircleSvg.js";
 
 const EMOTION_NAMES = /** @type {const} */ (["idle", "happy", "wink", "squint"]);
 const EMOTION_LABELS = [
@@ -11,8 +12,8 @@ const EMOTION_LABELS = [
 ];
 
 /**
- * @typedef {"lg" | "sm" | "tab" | "mini"} PozySquircleSize
- * @typedef {"idle" | "happy" | "wink" | "squint" | "puzzled"} PozyExpression
+ * @typedef {import("../core/squircleMascotLogic.js").PozySquircleSize} PozySquircleSize
+ * @typedef {import("../core/squircleMascotLogic.js").PozyExpression} PozyExpression
  *
  * @typedef {Object} SquircleOptions
  * @property {PozySquircleSize} [size]
@@ -26,7 +27,7 @@ const EMOTION_LABELS = [
  */
 
 /**
- * Создаёт нативный DOM-сквиркл Pozy с морганием, микро-эмоциями, сном и оптическими бликами.
+ * Создаёт нативный DOM-маскот Pozy Варианта D («Кнопка-Чиби») с морганием, микро-эмоциями, сном и оптическими бликами.
  * @param {SquircleOptions} [options]
  */
 export function createSquircleMascot(options = {}) {
@@ -60,6 +61,8 @@ export function createSquircleMascot(options = {}) {
   let microHoldId = null;
   /** @type {number | null} */
   let glowTimerId = null;
+  /** @type {Set<{ id: number, el: HTMLSpanElement }>} */
+  const activeWaves = new Set();
 
   const root = document.createElement(interactive ? "button" : "div");
   if (interactive) {
@@ -69,6 +72,7 @@ export function createSquircleMascot(options = {}) {
     root.setAttribute("aria-hidden", "true");
   }
   root.className = `pozy-squircle pozy-squircle--${size}${interactive ? "" : " is-static"}`;
+  root.dataset.size = size;
 
   const body = document.createElement("span");
   body.className = "pozy-squircle-body";
@@ -85,51 +89,6 @@ export function createSquircleMascot(options = {}) {
     return { expr: base, isSleep: false };
   }
 
-  /** @param {PozyExpression} expr */
-  function renderEyes(expr) {
-    scene.eyesGroup.replaceChildren();
-    const effectiveBlink = blinkingOverride !== null ? blinkingOverride : blinking;
-    const isBlink = expr === "idle" && effectiveBlink;
-    const leftArc = expr === "happy" || expr === "wink";
-    const leftDash = expr === "squint" || expr === "puzzled" || isBlink;
-    const rightArc = expr === "happy";
-    const rightDash = expr === "squint" || isBlink;
-
-    const addEye = (isArc, isDash, cx, pathD, x1, x2) => {
-      if (isArc) {
-        scene.eyesGroup.appendChild(
-          createSvgEl("path", {
-            d: pathD,
-            fill: "none",
-            stroke: "#FFFFFF",
-            "stroke-width": scene.strokeWidth,
-            "stroke-linecap": "round",
-            "stroke-linejoin": "round"
-          })
-        );
-      } else if (isDash) {
-        scene.eyesGroup.appendChild(
-          createSvgEl("line", {
-            x1,
-            y1: 28.1,
-            x2,
-            y2: 28.1,
-            stroke: "#FFFFFF",
-            "stroke-width": scene.strokeWidth,
-            "stroke-linecap": "round"
-          })
-        );
-      } else {
-        scene.eyesGroup.appendChild(
-          createSvgEl("circle", { cx, cy: 28.1, r: 2.65, fill: "#FFFFFF" })
-        );
-      }
-    };
-
-    addEye(leftArc, leftDash, 22.6, "M19.4 29.5 Q22.6 24.8 25.8 29.5", 19.6, 25.6);
-    addEye(rightArc, rightDash, 33.4, "M30.2 29.5 Q33.4 24.8 36.6 29.5", 30.4, 36.4);
-  }
-
   function render() {
     const { expr, isSleep } = getResolvedExpression();
     const effectiveBlink = blinkingOverride !== null ? blinkingOverride : blinking;
@@ -139,30 +98,35 @@ export function createSquircleMascot(options = {}) {
     root.dataset.sleeping = isSleep ? "true" : "false";
     if (interactive) root.setAttribute("aria-label", EMOTION_LABELS[emotionIdx]);
 
-    const shift = isSleep ? 0 : size === "mini" ? eyeShiftX * 1.25 : eyeShiftX;
-    scene.eyesGroup.style.transform = `translateX(${shift}px)`;
-    renderEyes(expr);
+    const layout = computeVariantDEyeLayout({
+      size,
+      expr,
+      isSleep,
+      blinking: effectiveBlink,
+      eyeShiftX
+    });
+    renderSquircleEyes(scene, layout);
 
-    const isMini = size === "mini";
-    const showPrimary = expr === "happy" || (!isMini && expr === "wink");
-    const showSecondary = !isMini && expr === "happy";
-    const isWink = !isMini && expr === "wink";
+    const isCompact = layout.metrics.isCompact;
     scene.pGlyph.setAttribute(
       "d",
-      isMini ? scene.SPARK_MINI : isWink ? scene.SPARK_WINK_1 : scene.SPARK_HAPPY_1
+      isCompact ? scene.SPARK_MINI : layout.isWinkSparkle ? scene.SPARK_WINK_1 : scene.SPARK_HAPPY_1
     );
     scene.pStage.setAttribute(
       "class",
-      `pozy-sparkle-stage${showPrimary ? " is-visible" : ""}${isWink ? " is-wink" : ""}${isMini && expr === "happy" ? " is-mini-ready" : ""}`
+      `pozy-sparkle-stage${layout.showPrimarySparkle ? " is-visible" : ""}${layout.isWinkSparkle ? " is-wink" : ""}${isCompact && expr === "happy" ? " is-mini-ready" : ""}`
     );
     scene.pTwinkle.setAttribute(
       "class",
-      `pozy-sparkle-twinkle pozy-sparkle-twinkle--primary${showPrimary ? " is-active" : ""}${isWink ? " is-wink-delay" : ""}`
+      `pozy-sparkle-twinkle pozy-sparkle-twinkle--primary${layout.showPrimarySparkle ? " is-active" : ""}${layout.isWinkSparkle ? " is-wink-delay" : ""}`
     );
-    scene.sStage.setAttribute("class", `pozy-sparkle-stage${showSecondary ? " is-visible" : ""}`);
+    scene.sStage.setAttribute(
+      "class",
+      `pozy-sparkle-stage${layout.showSecondarySparkle ? " is-visible" : ""}`
+    );
     scene.sTwinkle.setAttribute(
       "class",
-      `pozy-sparkle-twinkle pozy-sparkle-twinkle--secondary${showSecondary ? " is-active" : ""}`
+      `pozy-sparkle-twinkle pozy-sparkle-twinkle--secondary${layout.showSecondarySparkle ? " is-active" : ""}`
     );
   }
 
@@ -242,7 +206,12 @@ export function createSquircleMascot(options = {}) {
     wave.className = "pozy-squircle-wave";
     wave.setAttribute("aria-hidden", "true");
     root.insertBefore(wave, body);
-    window.setTimeout(() => wave.remove(), 540);
+    const waveRec = { id: 0, el: wave };
+    waveRec.id = window.setTimeout(() => {
+      activeWaves.delete(waveRec);
+      wave.remove?.();
+    }, 540);
+    activeWaves.add(waveRec);
     if (glowTimerId !== null) window.clearTimeout(glowTimerId);
     glowTimerId = window.setTimeout(() => {
       glowTimerId = null;
@@ -311,6 +280,14 @@ export function createSquircleMascot(options = {}) {
       if (wakeStartId !== null) window.clearTimeout(wakeStartId);
       if (wakeEndId !== null) window.clearTimeout(wakeEndId);
       if (glowTimerId !== null) window.clearTimeout(glowTimerId);
+      wakeStartId = null;
+      wakeEndId = null;
+      glowTimerId = null;
+      for (const w of activeWaves) {
+        window.clearTimeout(w.id);
+        w.el.remove?.();
+      }
+      activeWaves.clear();
     }
   };
 }

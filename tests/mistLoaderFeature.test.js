@@ -144,12 +144,12 @@ describe("0.10 mistLoader UI: eye choreography, morph, reduced-motion & cleanup"
     const eyesGroup = /** @type {any} */ (loader.el.querySelector(".pozy-eyes-group"));
 
     vi.advanceTimersByTime(240);
-    expect(eyesGroup.style.transform).toContain("-1.6875px");
+    expect(eyesGroup.style.transform).toContain("-1.1475px");
     vi.advanceTimersByTime(360);
     expect(mascot.dataset.blinking).toBe("true");
     vi.advanceTimersByTime(160);
     expect(mascot.dataset.blinking).toBe("false");
-    expect(eyesGroup.style.transform).toContain("1.6875px");
+    expect(eyesGroup.style.transform).toContain("1.1475px");
 
     expect(loader.complete(token, { readyText: "Готово — можно снимать" })).toBe(true);
     expect(readySpy).toHaveBeenCalledTimes(1);
