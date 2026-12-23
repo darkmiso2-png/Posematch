@@ -14,11 +14,17 @@
   align-items: center;
   justify-content: center;
   padding: 4px 0;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
   background: radial-gradient(
     ellipse 66% 74% at 50% 50%,
     var(--coat-ambient-1) 0%,
     transparent 72%
   );
+}
+.surprise-deck-stage.is-dragging {
+  cursor: grabbing;
 }
 .surprise-deck-ghost,
 .surprise-deck-next,
@@ -51,8 +57,8 @@
   pointer-events: none;
   will-change: transform, opacity;
   transition:
-    transform 0.26s var(--spring),
-    opacity 0.22s ease;
+    transform 0.18s var(--spring),
+    opacity 0.16s ease;
 }
 .surprise-deck-next::after {
   content: "";
@@ -80,7 +86,7 @@
   background: #0e1118;
   box-shadow: 0 14px 34px rgba(0, 0, 0, 0.52);
   cursor: grab;
-  touch-action: pan-y;
+  touch-action: none;
   user-select: none;
   will-change: transform, opacity;
   transition:
@@ -129,8 +135,8 @@
 .surprise-single-card.is-throwing-left,
 .surprise-single-card.is-throwing-right {
   transition:
-    transform 0.22s var(--spring),
-    opacity 0.18s ease;
+    transform 0.16s var(--spring),
+    opacity 0.14s ease;
   opacity: 0;
   pointer-events: none;
 }

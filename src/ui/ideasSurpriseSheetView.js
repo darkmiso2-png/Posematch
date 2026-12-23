@@ -254,6 +254,7 @@ export function renderIdeaSurpriseSheet(panel, payload, ctx, deps, navigateSheet
       render();
     };
     deckCtrl = createSurpriseDeckController({
+      stageEl: deckStage,
       cardEl,
       nextCardEl: nextCard,
       skipStampEl: skipStamp,

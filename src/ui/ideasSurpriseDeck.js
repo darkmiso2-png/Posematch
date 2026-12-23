@@ -1,8 +1,9 @@
 import {
-  SURPRISE_FLICK_VELOCITY_PX_MS,
-  SURPRISE_SWIPE_AXIS_LOCK_PX,
-  SURPRISE_SWIPE_THRESHOLD_PX,
+  SURPRISE_DRAG_FLICK_VELOCITY_PX_MS,
+  SURPRISE_DRAG_THRESHOLD_PX,
+  SURPRISE_TAP_SLOP_PX,
   classifySurpriseSwipeRelease,
+  computeRecentFlickVelocity,
   computeSwipeVisuals
 } from "../core/ideaSurpriseLogic.js";
 import { AudioFX } from "../services/audioFx.js";
@@ -10,25 +11,25 @@ import { surpriseCardFlick } from "../services/audioFxV13.js";
 import { Haptics } from "../services/hapticsService.js";
 
 const INTERACTIVE_TAGS = new Set(["BUTTON", "INPUT", "TEXTAREA", "SELECT", "A"]);
+const DRAG_START_PX = 4;
+const MAX_VELOCITY_SAMPLES = 8;
+const THROW_DELAY_MS = 145;
 
 /** @returns {number} */
-function nowMs() {
-  return typeof performance !== "undefined" ? performance.now() : Date.now();
-}
+const nowMs = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
 
-/**
- * @param {EventTarget | null} target
- * @returns {boolean}
- */
+/** @param {EventTarget | null} target @returns {boolean} */
 function isControlTarget(target) {
   if (!target || typeof target !== "object") return false;
   const el = /** @type {{ tagName?: string, isContentEditable?: boolean }} */ (target);
-  const tag = String(el.tagName || "").toUpperCase();
-  return INTERACTIVE_TAGS.has(tag) || Boolean(el.isContentEditable);
+  return (
+    INTERACTIVE_TAGS.has(String(el.tagName || "").toUpperCase()) || Boolean(el.isContentEditable)
+  );
 }
 
 /**
  * @typedef {Object} SurpriseDeckOptions
+ * @property {HTMLElement} [stageEl]
  * @property {HTMLElement} cardEl
  * @property {HTMLElement} nextCardEl
  * @property {HTMLElement} skipStampEl
@@ -42,12 +43,13 @@ function isControlTarget(target) {
  */
 
 /**
- * Контроллер воздушной Tinder-колоды «Подкинь идею» (pointer drag, axis lock,
- * pointercancel/lostpointercapture, keyboard guards, reduced motion и отмена таймеров).
+ * Контроллер Tinder-колоды «Подкинь идею»: вся ширина сцены (`touch-action: none`),
+ * 2D-следование, скорость флика за 85 мс и быстрый повторный сброс.
  * @param {SurpriseDeckOptions} options
  */
 export function createSurpriseDeckController(options) {
   const {
+    stageEl,
     cardEl,
     nextCardEl,
     skipStampEl,
@@ -60,6 +62,7 @@ export function createSurpriseDeckController(options) {
     getFlickIndex
   } = options;
 
+  const dragHost = stageEl || cardEl;
   const prefersReduced =
     typeof window !== "undefined" &&
     typeof window.matchMedia === "function" &&
@@ -68,21 +71,38 @@ export function createSurpriseDeckController(options) {
   let isDisposed = false;
   let isCommitting = false;
   let dragActive = false;
-  /** @type {"h" | "v" | null} */
-  let dragLock = null;
+  let hasDragged = false;
+  let startedOnCard = false;
   let activePointerId = -1;
   let startX = 0;
   let startY = 0;
-  let startTs = 0;
   let dx = 0;
   let dy = 0;
   let armedDetent = false;
+  /** @type {Array<{ x: number, t: number }>} */
+  let moveSamples = [];
   /** @type {number | null} */
   let throwTimerId = null;
+  /** @type {"left" | "right" | null} */
+  let pendingThrowDir = null;
+
+  /** @param {"left" | "right"} dir @param {number} alpha @param {boolean} armed */
+  function syncDirectionVisuals(dir, alpha, armed) {
+    const isLeft = dir === "left";
+    const activeStamp = isLeft ? skipStampEl : saveStampEl;
+    const otherStamp = isLeft ? saveStampEl : skipStampEl;
+    activeStamp.style.opacity = alpha.toFixed(3);
+    otherStamp.style.opacity = "0";
+    activeStamp.classList.toggle("is-armed", armed);
+    otherStamp.classList.remove("is-armed");
+    cardEl.classList.toggle(isLeft ? "is-swipe-left" : "is-swipe-right", alpha > 0.05);
+    cardEl.classList.remove(isLeft ? "is-swipe-right" : "is-swipe-left");
+  }
 
   function resetVisuals() {
     cardEl.style.transform = "";
     cardEl.classList.remove("is-dragging", "is-swipe-left", "is-swipe-right");
+    dragHost.classList.remove("is-dragging");
     skipStampEl.style.opacity = "0";
     saveStampEl.style.opacity = "0";
     skipStampEl.classList.remove("is-armed");
@@ -92,29 +112,51 @@ export function createSurpriseDeckController(options) {
     nextCardEl.classList.remove("is-dragging", "is-promoting");
   }
 
+  function clearThrowTimer() {
+    if (throwTimerId !== null) window.clearTimeout(throwTimerId);
+    throwTimerId = null;
+  }
+
   function cancelPendingThrow() {
-    if (throwTimerId !== null) {
-      window.clearTimeout(throwTimerId);
-      throwTimerId = null;
-    }
+    clearThrowTimer();
+    pendingThrowDir = null;
     isCommitting = false;
     dragActive = false;
-    dragLock = null;
+    hasDragged = false;
     activePointerId = -1;
+    moveSamples = [];
     cardEl.classList.remove("is-throwing-left", "is-throwing-right");
     resetVisuals();
   }
 
+  function flushPendingThrow() {
+    if (!isCommitting || !pendingThrowDir || isDisposed) return false;
+    const dir = pendingThrowDir;
+    clearThrowTimer();
+    pendingThrowDir = null;
+    isCommitting = false;
+    if (dir === "left") onSwipeLeft();
+    else onSwipeRight();
+    return true;
+  }
+
   /** @param {"left" | "right"} dir */
   function commitSwipe(dir) {
-    if (isDisposed || isCommitting) return;
+    if (isDisposed) return;
+    if (isCommitting) {
+      flushPendingThrow();
+      return;
+    }
     isCommitting = true;
+    pendingThrowDir = dir;
     dragActive = false;
-    dragLock = null;
+    hasDragged = false;
     activePointerId = -1;
+    moveSamples = [];
 
     cardEl.style.transform = "";
     cardEl.classList.remove("is-dragging", "is-nudging");
+    dragHost.classList.remove("is-dragging");
     nextCardEl.style.transform = "";
     nextCardEl.style.opacity = "";
     nextCardEl.classList.remove("is-dragging");
@@ -123,44 +165,50 @@ export function createSurpriseDeckController(options) {
     if (dir === "left") {
       surpriseCardFlick(getFlickIndex ? getFlickIndex() : 0, true);
       onBeforeLeftThrow?.();
-      skipStampEl.style.opacity = "1";
-      skipStampEl.classList.add("is-armed");
-      saveStampEl.style.opacity = "0";
-      cardEl.classList.remove("is-swipe-right");
-      cardEl.classList.add("is-swipe-left", "is-throwing-left");
     } else {
       onBeforeRightThrow?.();
-      saveStampEl.style.opacity = "1";
-      saveStampEl.classList.add("is-armed");
-      skipStampEl.style.opacity = "0";
-      cardEl.classList.remove("is-swipe-left");
-      cardEl.classList.add("is-swipe-right", "is-throwing-right");
     }
+    syncDirectionVisuals(dir, 1, true);
+    cardEl.classList.add(dir === "left" ? "is-throwing-left" : "is-throwing-right");
 
-    const delayMs = prefersReduced ? 0 : 195;
-    throwTimerId = window.setTimeout(() => {
-      throwTimerId = null;
-      if (isDisposed) return;
-      isCommitting = false;
-      if (dir === "left") onSwipeLeft();
-      else onSwipeRight();
-    }, delayMs);
+    throwTimerId = window.setTimeout(
+      () => {
+        throwTimerId = null;
+        const doneDir = pendingThrowDir || dir;
+        pendingThrowDir = null;
+        if (isDisposed) return;
+        isCommitting = false;
+        if (doneDir === "left") onSwipeLeft();
+        else onSwipeRight();
+      },
+      prefersReduced ? 0 : THROW_DELAY_MS
+    );
   }
 
   /** @param {PointerEvent} e */
   function handlePointerDown(e) {
-    if (isDisposed || isCommitting) return;
-    if (e.pointerType === "mouse" && e.button !== 0) return;
+    if (isDisposed || (e.pointerType === "mouse" && e.button !== 0)) return;
+    if (isCommitting) {
+      flushPendingThrow();
+      return;
+    }
+    const target = /** @type {Node | null} */ (e.target);
+    startedOnCard = target === cardEl || Boolean(target && cardEl.contains?.(target));
     dragActive = true;
-    dragLock = null;
+    hasDragged = false;
     activePointerId = e.pointerId;
     startX = e.clientX;
     startY = e.clientY;
-    startTs = nowMs();
     dx = 0;
     dy = 0;
     armedDetent = false;
+    moveSamples = [{ x: e.clientX, t: nowMs() }];
     cardEl.classList.remove("is-nudging");
+    try {
+      dragHost.setPointerCapture?.(e.pointerId);
+    } catch {
+      // ignore synthetic pointer capture failure
+    }
   }
 
   /** @param {PointerEvent} e */
@@ -170,54 +218,27 @@ export function createSurpriseDeckController(options) {
 
     dx = e.clientX - startX;
     dy = e.clientY - startY;
+    moveSamples.push({ x: e.clientX, t: nowMs() });
+    if (moveSamples.length > MAX_VELOCITY_SAMPLES) moveSamples.shift();
 
-    if (!dragLock) {
-      if (
-        Math.abs(dx) < SURPRISE_SWIPE_AXIS_LOCK_PX &&
-        Math.abs(dy) < SURPRISE_SWIPE_AXIS_LOCK_PX
-      ) {
-        return;
-      }
-      if (Math.abs(dx) >= Math.abs(dy)) {
-        dragLock = "h";
-        try {
-          cardEl.setPointerCapture?.(e.pointerId);
-        } catch {
-          // ignore capture failure on synthetic pointers
-        }
-        cardEl.classList.add("is-dragging");
-        nextCardEl.classList.add("is-dragging");
-      } else {
-        dragLock = "v";
-        return;
-      }
+    if (!hasDragged) {
+      if (Math.hypot(dx, dy) < DRAG_START_PX) return;
+      hasDragged = true;
+      cardEl.classList.add("is-dragging");
+      dragHost.classList.add("is-dragging");
+      nextCardEl.classList.add("is-dragging");
     }
 
-    if (dragLock !== "h") return;
     e.preventDefault();
 
-    const vis = computeSwipeVisuals(dx, SURPRISE_SWIPE_THRESHOLD_PX);
-    const liftY = Math.abs(dx) * 0.05;
-    cardEl.style.transform = `translate3d(${dx.toFixed(1)}px, ${liftY.toFixed(1)}px, 0) rotate(${vis.rotateDeg.toFixed(2)}deg)`;
+    const vis = computeSwipeVisuals(dx, SURPRISE_DRAG_THRESHOLD_PX);
+    const followY = Math.max(-44, Math.min(44, dy * 0.35));
+    cardEl.style.transform = `translate3d(${dx.toFixed(1)}px, ${followY.toFixed(1)}px, 0) rotate(${vis.rotateDeg.toFixed(2)}deg)`;
     nextCardEl.style.transform = `translate3d(${vis.nextOffsetX.toFixed(1)}px, 0, 0) rotate(${vis.nextRotateDeg.toFixed(2)}deg) scale(${vis.nextScale.toFixed(3)})`;
     nextCardEl.style.opacity = vis.nextOpacity.toFixed(3);
 
-    const stampAlpha = Math.max(0, Math.min(1, (Math.abs(dx) - 16) / 56));
-    if (dx < 0) {
-      skipStampEl.style.opacity = stampAlpha.toFixed(3);
-      saveStampEl.style.opacity = "0";
-      cardEl.classList.toggle("is-swipe-left", stampAlpha > 0.05);
-      cardEl.classList.remove("is-swipe-right");
-      skipStampEl.classList.toggle("is-armed", vis.armed);
-      saveStampEl.classList.remove("is-armed");
-    } else {
-      saveStampEl.style.opacity = stampAlpha.toFixed(3);
-      skipStampEl.style.opacity = "0";
-      cardEl.classList.toggle("is-swipe-right", stampAlpha > 0.05);
-      cardEl.classList.remove("is-swipe-left");
-      saveStampEl.classList.toggle("is-armed", vis.armed);
-      skipStampEl.classList.remove("is-armed");
-    }
+    const stampAlpha = Math.max(0, Math.min(1, (Math.abs(dx) - 12) / 42));
+    syncDirectionVisuals(dx < 0 ? "left" : "right", stampAlpha, vis.armed);
 
     if (vis.armed && !armedDetent) {
       armedDetent = true;
@@ -234,14 +255,17 @@ export function createSurpriseDeckController(options) {
     if (activePointerId >= 0 && e.pointerId !== undefined && e.pointerId !== activePointerId) {
       return;
     }
-    const wasLockedH = dragLock === "h";
+    const wasDragged = hasDragged;
+    const onCard = startedOnCard;
+    const samples = moveSamples;
     dragActive = false;
-    dragLock = null;
+    hasDragged = false;
     activePointerId = -1;
+    moveSamples = [];
 
     try {
-      if (e.pointerId !== undefined && cardEl.hasPointerCapture?.(e.pointerId)) {
-        cardEl.releasePointerCapture(e.pointerId);
+      if (e.pointerId !== undefined && dragHost.hasPointerCapture?.(e.pointerId)) {
+        dragHost.releasePointerCapture(e.pointerId);
       }
     } catch {
       // ignore already released pointer capture
@@ -251,60 +275,52 @@ export function createSurpriseDeckController(options) {
       resetVisuals();
       return;
     }
-
     if (isDisposed || isCommitting) return;
 
-    const elapsed = Math.max(16, nowMs() - startTs);
-    const vx = dx / elapsed;
+    if (!wasDragged && Math.hypot(dx, dy) < SURPRISE_TAP_SLOP_PX) {
+      resetVisuals();
+      if (onCard) onTap();
+      return;
+    }
+
+    const vx = computeRecentFlickVelocity(samples, nowMs());
     const action = classifySurpriseSwipeRelease(
       dx,
       vx,
-      wasLockedH,
-      SURPRISE_SWIPE_THRESHOLD_PX,
-      SURPRISE_FLICK_VELOCITY_PX_MS
+      true,
+      SURPRISE_DRAG_THRESHOLD_PX,
+      SURPRISE_DRAG_FLICK_VELOCITY_PX_MS
     );
-
     if (action === "left") commitSwipe("left");
     else if (action === "right") commitSwipe("right");
-    else if (action === "tap") onTap();
     else resetVisuals();
   }
 
-  /** @param {KeyboardEvent} e */
-  function handleCardKeyDown(e) {
-    if (isDisposed || isCommitting || isControlTarget(e.target)) return;
-    if (e.altKey || e.ctrlKey || e.metaKey) return;
-    if (e.key === "Enter" || e.key === " ") {
+  /** @param {KeyboardEvent} e @param {boolean} allowEnter */
+  function handleKey(e, allowEnter) {
+    if (isDisposed || e.altKey || e.ctrlKey || e.metaKey || isControlTarget(e.target)) return;
+    if (allowEnter && (e.key === "Enter" || e.key === " ")) {
       e.preventDefault();
-      onTap();
-    } else if (e.key === "ArrowLeft") {
+      if (!isCommitting) onTap();
+    } else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
       e.preventDefault();
-      commitSwipe("left");
-    } else if (e.key === "ArrowRight") {
-      e.preventDefault();
-      commitSwipe("right");
+      commitSwipe(e.key === "ArrowLeft" ? "left" : "right");
     }
   }
 
   /** @param {KeyboardEvent} e */
-  function handleDocumentKeyDown(e) {
-    if (isDisposed || isCommitting || !cardEl.isConnected) return;
-    if (e.altKey || e.ctrlKey || e.metaKey) return;
-    if (e.target === cardEl || isControlTarget(e.target)) return;
-    if (e.key === "ArrowLeft") {
-      e.preventDefault();
-      commitSwipe("left");
-    } else if (e.key === "ArrowRight") {
-      e.preventDefault();
-      commitSwipe("right");
-    }
-  }
+  const handleCardKeyDown = (e) => handleKey(e, true);
+  /** @param {KeyboardEvent} e */
+  const handleDocumentKeyDown = (e) => {
+    if (!cardEl.isConnected || e.target === cardEl) return;
+    handleKey(e, false);
+  };
 
-  cardEl.addEventListener("pointerdown", handlePointerDown);
-  cardEl.addEventListener("pointermove", handlePointerMove);
-  cardEl.addEventListener("pointerup", finishDrag);
-  cardEl.addEventListener("pointercancel", finishDrag);
-  cardEl.addEventListener("lostpointercapture", finishDrag);
+  dragHost.addEventListener("pointerdown", handlePointerDown);
+  dragHost.addEventListener("pointermove", handlePointerMove);
+  dragHost.addEventListener("pointerup", finishDrag);
+  dragHost.addEventListener("pointercancel", finishDrag);
+  dragHost.addEventListener("lostpointercapture", finishDrag);
   cardEl.addEventListener("keydown", handleCardKeyDown);
   document.addEventListener("keydown", handleDocumentKeyDown);
 
@@ -317,11 +333,11 @@ export function createSurpriseDeckController(options) {
     dispose() {
       isDisposed = true;
       cancelPendingThrow();
-      cardEl.removeEventListener("pointerdown", handlePointerDown);
-      cardEl.removeEventListener("pointermove", handlePointerMove);
-      cardEl.removeEventListener("pointerup", finishDrag);
-      cardEl.removeEventListener("pointercancel", finishDrag);
-      cardEl.removeEventListener("lostpointercapture", finishDrag);
+      dragHost.removeEventListener("pointerdown", handlePointerDown);
+      dragHost.removeEventListener("pointermove", handlePointerMove);
+      dragHost.removeEventListener("pointerup", finishDrag);
+      dragHost.removeEventListener("pointercancel", finishDrag);
+      dragHost.removeEventListener("lostpointercapture", finishDrag);
       cardEl.removeEventListener("keydown", handleCardKeyDown);
       document.removeEventListener("keydown", handleDocumentKeyDown);
     }

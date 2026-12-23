@@ -1,8 +1,11 @@
 import { getIdeaPackMeta, getIdeaPoseMetaEntry } from "./ideaPacksMeta.js";
 
-export const SURPRISE_SWIPE_THRESHOLD_PX = 74;
-export const SURPRISE_SWIPE_AXIS_LOCK_PX = 7;
-export const SURPRISE_FLICK_VELOCITY_PX_MS = 0.45;
+const SURPRISE_SWIPE_THRESHOLD_PX = 74;
+export const SURPRISE_DRAG_THRESHOLD_PX = 54;
+const SURPRISE_SWIPE_AXIS_LOCK_PX = 7;
+export const SURPRISE_TAP_SLOP_PX = 8;
+const SURPRISE_FLICK_VELOCITY_PX_MS = 0.45;
+export const SURPRISE_DRAG_FLICK_VELOCITY_PX_MS = 0.32;
 export const SURPRISE_HISTORY_LIMIT = 20;
 
 /** @type {readonly [import("./ideasTypes.js").SurpriseContext, string][]} */
@@ -37,7 +40,40 @@ function inferContextsFromTags(pack) {
 }
 
 /**
- * Собирает пул карточек для колоды «Подкинь идею» (Signature всегда первыми).
+ * Перемешивает позы разных паков по кругу (round-robin), чтобы подряд не шли позы одного пака.
+ * @param {readonly import("./ideasTypes.js").SurprisePoolItem[]} items
+ * @returns {import("./ideasTypes.js").SurprisePoolItem[]}
+ */
+function interleaveByPack(items) {
+  /** @type {Map<string, import("./ideasTypes.js").SurprisePoolItem[]>} */
+  const buckets = new Map();
+  for (const item of items) {
+    const key = item.pack.id;
+    const list = buckets.get(key);
+    if (list) list.push(item);
+    else buckets.set(key, [item]);
+  }
+  const queues = [...buckets.values()];
+  /** @type {import("./ideasTypes.js").SurprisePoolItem[]} */
+  const out = [];
+  let depth = 0;
+  let remaining = true;
+  while (remaining) {
+    remaining = false;
+    for (const q of queues) {
+      if (depth < q.length) {
+        out.push(q[depth]);
+        if (depth + 1 < q.length) remaining = true;
+      }
+    }
+    depth += 1;
+  }
+  return out;
+}
+
+/**
+ * Собирает пул карточек для колоды «Подкинь идею» (Signature всегда первыми,
+ * внутри каждого уровня паки чередуются round-robin).
  * При context !== "home" параметр homeProp игнорируется.
  * @param {readonly import("./ideasTypes.js").IdeaPack[]} packs
  * @param {import("./ideasTypes.js").SurpriseContext} [context]
@@ -48,15 +84,16 @@ export function buildSurprisePool(packs, context = "anywhere", homeProp = null) 
   if (!Array.isArray(packs) || packs.length === 0) return [];
   const activeProp = context === "home" ? homeProp : null;
 
-  /** @type {Array<{ item: import("./ideasTypes.js").SurprisePoolItem, tierRank: number, order: number }>} */
-  const matched = [];
-  let order = 0;
+  /** @type {import("./ideasTypes.js").SurprisePoolItem[]} */
+  const signatureItems = [];
+  /** @type {import("./ideasTypes.js").SurprisePoolItem[]} */
+  const baseItems = [];
 
   for (const pack of packs) {
     if (!pack || !Array.isArray(pack.poses)) continue;
     const packMeta = getIdeaPackMeta(pack.id);
     const packContexts = packMeta?.contexts ? [...packMeta.contexts] : inferContextsFromTags(pack);
-    const tierRank = pack.tier === "signature" ? 0 : 1;
+    const targetBucket = pack.tier === "signature" ? signatureItems : baseItems;
 
     for (const pose of pack.poses) {
       if (!pose) continue;
@@ -74,29 +111,23 @@ export function buildSurprisePool(packs, context = "anywhere", homeProp = null) 
             ? [...packMeta.conditions]
             : /** @type {import("./ideasTypes.js").IdeaConditionId[]} */ (["no_props"]);
 
-      matched.push({
-        tierRank,
-        order: order++,
-        item: {
-          pack,
-          pose,
-          contexts,
-          homeProp: itemHomeProp,
-          conditions,
-          coachTip: poseMeta?.coachTip || pack.coachTip || packMeta?.coachTip || pack.description,
-          coachTipEn:
-            poseMeta?.coachTipEn ||
-            pack.coachTipEn ||
-            packMeta?.coachTipEn ||
-            "Keep your shoulders relaxed and trust the frame"
-        }
+      targetBucket.push({
+        pack,
+        pose,
+        contexts,
+        homeProp: itemHomeProp,
+        conditions,
+        coachTip: poseMeta?.coachTip || pack.coachTip || packMeta?.coachTip || pack.description,
+        coachTipEn:
+          poseMeta?.coachTipEn ||
+          pack.coachTipEn ||
+          packMeta?.coachTipEn ||
+          "Keep your shoulders relaxed and trust the frame"
       });
     }
   }
 
-  return matched
-    .sort((a, b) => a.tierRank - b.tierRank || a.order - b.order)
-    .map((entry) => entry.item);
+  return [...interleaveByPack(signatureItems), ...interleaveByPack(baseItems)];
 }
 
 /**
@@ -174,6 +205,38 @@ export function computeSwipeVisuals(dx, thresholdPx = SURPRISE_SWIPE_THRESHOLD_P
   const nextRotateDeg = 2.5 * (1 - progress01);
   const nextOffsetX = 18 * (1 - progress01);
   return { rotateDeg, progress01, dir, armed, nextScale, nextOpacity, nextRotateDeg, nextOffsetX };
+}
+
+/**
+ * Вычисляет мгновенную горизонтальную скорость флика (px/ms) за последнее окно времени.
+ * Если палец замер дольше `staleMs` перед отпусканием, возвращает `0` (срабатывает только дистанция).
+ * @param {readonly { x: number, t: number }[]} samples
+ * @param {number} nowTs
+ * @param {number} [windowMs]
+ * @param {number} [staleMs]
+ * @returns {number}
+ */
+export function computeRecentFlickVelocity(samples, nowTs, windowMs = 85, staleMs = 120) {
+  if (!Array.isArray(samples) || samples.length < 2 || !Number.isFinite(nowTs)) return 0;
+  const last = samples[samples.length - 1];
+  if (!Number.isFinite(last?.x) || !Number.isFinite(last?.t)) return 0;
+  if (nowTs - last.t > staleMs) return 0;
+
+  /** @type {{ x: number, t: number } | null} */
+  let ref = null;
+  const cutoff = last.t - windowMs;
+  for (let i = samples.length - 2; i >= 0; i -= 1) {
+    const pt = samples[i];
+    if (!Number.isFinite(pt?.x) || !Number.isFinite(pt?.t)) continue;
+    if (pt.t < cutoff) {
+      if (!ref) ref = pt;
+      break;
+    }
+    ref = pt;
+  }
+  if (!ref) return 0;
+  const dt = Math.max(8, last.t - ref.t);
+  return (last.x - ref.x) / dt;
 }
 
 /**

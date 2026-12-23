@@ -1,6 +1,9 @@
 /* global document, localStorage */
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { IDEA_PACKS } from "../src/core/ideaPacksData.js";
+import { buildSurprisePool, computeRecentFlickVelocity } from "../src/core/ideaSurpriseLogic.js";
 import { MY_PACKS_STORAGE_KEY } from "../src/core/myPacksLogic.js";
 import {
   addIdeaPack,
@@ -16,6 +19,7 @@ import {
 import { createBottomSheetController } from "../src/ui/bottomSheet.js";
 import { createIdeasSheetHandlers } from "../src/ui/ideasSheetHandlers.js";
 import { registerIdeasSheetViews } from "../src/ui/ideasSheetViews.js";
+import { createSurpriseDeckController } from "../src/ui/ideasSurpriseDeck.js";
 import { createPosesScreen } from "../src/ui/screens/posesScreen.js";
 import { installPosesMinimalDom } from "./posesDomMock.js";
 
@@ -196,5 +200,146 @@ describe("0.18b: ideaPack / userPack BottomSheets & полка «Мои подб
 
     posesScreen.cleanup();
     bottomSheet.destroy();
+  });
+
+  it("Surprise deck UX: round-robin по пакам, мгновенная скорость флика, диагональный свайп по всей сцене и touch-action: none", () => {
+    vi.useFakeTimers();
+    try {
+      // 1) Round-robin: первые 12 поз в «Где угодно» идут из 12 разных паков, signature всегда первыми
+      const pool = buildSurprisePool(IDEA_PACKS, "anywhere", null);
+      expect(pool.length).toBeGreaterThanOrEqual(12);
+      const first12Packs = new Set(pool.slice(0, 12).map((item) => item.pack.id));
+      expect(first12Packs.size).toBe(12);
+
+      const sigA = /** @type {import("../src/core/ideasTypes.js").IdeaPack} */ ({
+        ...IDEA_PACKS[0],
+        id: "sig-a",
+        tier: "signature"
+      });
+      const sigB = /** @type {import("../src/core/ideasTypes.js").IdeaPack} */ ({
+        ...IDEA_PACKS[1],
+        id: "sig-b",
+        tier: "signature"
+      });
+      const mixed = buildSurprisePool([IDEA_PACKS[2], sigA, sigB], "anywhere", null);
+      expect(mixed[0].pack.id).toBe("sig-a");
+      expect(mixed[1].pack.id).toBe("sig-b");
+      expect(mixed.slice(0, 8).every((it) => it.pack.tier === "signature")).toBe(true);
+
+      // 2) Мгновенная скорость за последние 85ms: долгая пауза + резкий короткий флик
+      const flickVx = computeRecentFlickVelocity(
+        [
+          { x: 200, t: 0 },
+          { x: 198, t: 560 },
+          { x: 162, t: 620 }
+        ],
+        630
+      );
+      expect(flickVx).toBeLessThan(-0.45);
+      // Если палец замер >120ms перед отпусканием -> скорость 0
+      expect(
+        computeRecentFlickVelocity(
+          [
+            { x: 200, t: 0 },
+            { x: 160, t: 40 }
+          ],
+          220
+        )
+      ).toBe(0);
+
+      // 3) Диагональный свайп большим пальцем (сначала |dy| > |dx|, потом уходит влево) + захват по всей сцене
+      const stageEl = document.createElement("div");
+      const cardEl = document.createElement("div");
+      const nextCardEl = document.createElement("div");
+      const skipStampEl = document.createElement("div");
+      const saveStampEl = document.createElement("div");
+      stageEl.appendChild(cardEl);
+
+      const onSwipeLeft = vi.fn();
+      const onSwipeRight = vi.fn();
+      const onTap = vi.fn();
+      const ctrl = createSurpriseDeckController({
+        stageEl,
+        cardEl,
+        nextCardEl,
+        skipStampEl,
+        saveStampEl,
+        onSwipeLeft,
+        onSwipeRight,
+        onTap
+      });
+
+      // Короткий тап мимо карты (по пустой зоне сцены) НЕ вызывает onTap
+      stageEl.dispatchEvent(
+        /** @type {any} */ ({
+          type: "pointerdown",
+          pointerId: 1,
+          clientX: 20,
+          clientY: 120,
+          target: stageEl
+        })
+      );
+      stageEl.dispatchEvent(
+        /** @type {any} */ ({
+          type: "pointerup",
+          pointerId: 1,
+          clientX: 22,
+          clientY: 121,
+          target: stageEl
+        })
+      );
+      expect(onTap).not.toHaveBeenCalled();
+
+      // Диагональный свайп со стартом на сцене: сначала dy=12 > dx=-4, затем тянем влево до dx=-62
+      stageEl.dispatchEvent(
+        /** @type {any} */ ({
+          type: "pointerdown",
+          pointerId: 2,
+          clientX: 240,
+          clientY: 150,
+          target: stageEl
+        })
+      );
+      stageEl.dispatchEvent(
+        /** @type {any} */ ({
+          type: "pointermove",
+          pointerId: 2,
+          clientX: 236,
+          clientY: 162,
+          target: stageEl
+        })
+      );
+      stageEl.dispatchEvent(
+        /** @type {any} */ ({
+          type: "pointermove",
+          pointerId: 2,
+          clientX: 178,
+          clientY: 184,
+          target: stageEl
+        })
+      );
+      stageEl.dispatchEvent(
+        /** @type {any} */ ({
+          type: "pointerup",
+          pointerId: 2,
+          clientX: 178,
+          clientY: 184,
+          target: stageEl
+        })
+      );
+      // Быстрый повторный вызов во время анимации вылета мгновенно дожимает предыдущий свайп
+      expect(ctrl.isCommitting()).toBe(true);
+      ctrl.triggerSwipeLeft();
+      expect(onSwipeLeft).toHaveBeenCalledTimes(1);
+      ctrl.dispose();
+
+      // 4) CSS: touch-action: none на сцене и карте, 0 touch-action: pan-y
+      const deckCss = readFileSync(resolve(process.cwd(), "styles/ideasSurpriseDeck.css"), "utf8");
+      expect(deckCss).not.toMatch(/touch-action:\s*pan-y/i);
+      expect(deckCss).toMatch(/\.surprise-deck-stage\s*\{[^}]*touch-action:\s*none;/s);
+      expect(deckCss).toMatch(/\.surprise-single-card\s*\{[^}]*touch-action:\s*none;/s);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
