@@ -1,5 +1,6 @@
 import { buildCutoutCacheKey } from "../src/core/cutoutMaskLogic.js";
 import { EDITABLE_JOINTS } from "../src/core/constants.js";
+import { getIdeaPackById } from "../src/core/ideaPacksData.js";
 import { decodeStockPhotoLandmarks, getStockPhotoAspect } from "../src/core/stockPhotoCatalog.js";
 
 export const QA_CUSTOM_POSE_ID = "qa-custom-pose-1";
@@ -44,13 +45,16 @@ export function buildScreenStorageSeed(screen) {
   /** @type {Record<string, string>} */
   const seed = { posematch_calibrations_v1: JSON.stringify([customPose]) };
   if (screen === "poses") {
+    const heroPack = getIdeaPackById("pack-edit-silhouette");
     seed.pozy_my_packs_v1 = JSON.stringify([
       {
-        id: "pack-cinema-90s",
+        id: "pack-edit-silhouette",
         source: "idea",
-        ideaPackId: "pack-cinema-90s",
-        title: "Кино 90-х · Улица",
-        poses: [],
+        ideaPackId: "pack-edit-silhouette",
+        title: heroPack?.title || "Архитектура силуэта",
+        coverPhotoUrl: heroPack?.coverPhotoUrl || "./assets/images/pack-b01-silhouette.webp",
+        photoPosition: heroPack?.photoPosition || "50% 18%",
+        poses: heroPack ? heroPack.poses : [],
         createdAt: now
       }
     ]);

@@ -7,17 +7,31 @@ const SHELF_ORDER = ["signature", "home", "duo"];
 
 /** @type {readonly string[]} */
 const ALL_COLLECTION_PACK_ORDER = [
-  "pack-home-morning",
-  "pack-couple-frames",
-  "pack-home-mirror",
-  "pack-couple-home",
-  "pack-street-style",
-  "pack-couple-cafe",
-  "pack-golden-hour",
-  "pack-editorial-closeup",
-  "pack-cafe-window",
-  "pack-business-portrait",
-  "pack-espresso-minimal"
+  "pack-sig-contrapposto",
+  "pack-sig-hands",
+  "pack-sig-noir",
+  "pack-sig-wideangle",
+  "pack-sig-runway90s",
+  "pack-sig-streetcinema",
+  "pack-sig-alterego",
+  "pack-sig-boldduos",
+  "pack-sig-cybernoir",
+  "pack-sig-flash90s",
+  "pack-sig-chair",
+  "pack-sig-shadow",
+  "pack-sig-avant-hands",
+  "pack-sig-curvy-editorial",
+  "pack-sig-big-guy",
+  "pack-sig-neo-body",
+  "pack-sig-zerog",
+  "pack-sig-zerog-drift",
+  "pack-sig-zerog-flight",
+  "pack-sig-voguing",
+  "pack-sig-ultrawide",
+  "pack-sig-victory",
+  "pack-sig-sculpture",
+  "pack-sig-golden-era",
+  "pack-edit-city-angles"
 ];
 
 /**

@@ -15,6 +15,7 @@ import {
 import {
   buildIdeasShelves,
   getFilteredIdeaPacks,
+  getHeroPack,
   getShelfMeta
 } from "../src/core/ideasScreenLogic.js";
 import {
@@ -41,7 +42,7 @@ afterEach(() => {
 });
 
 describe("IDEAS-V13 Part 1 — Frozen Core Acceptance Cases", () => {
-  it("AC-1: IDEA_FILTERS (6) and getFilteredIdeaPacks (empty signature, cafe migration, legacy couple)", () => {
+  it("P1-AC-1: IDEA_FILTERS (6) and getFilteredIdeaPacks (25 signature packs, portrait/duo, legacy couple)", () => {
     expect(IDEA_FILTERS.map(([k]) => k)).toEqual([
       "all",
       "signature",
@@ -50,12 +51,14 @@ describe("IDEAS-V13 Part 1 — Frozen Core Acceptance Cases", () => {
       "portrait",
       "duo"
     ]);
-    expect(getFilteredIdeaPacks("signature", IDEA_PACKS)).toEqual([]);
+    const sigPacks = getFilteredIdeaPacks("signature", IDEA_PACKS);
+    expect(sigPacks).toHaveLength(25);
+    expect(sigPacks.every((p) => p.tier === "signature")).toBe(true);
 
     const portraitIds = getFilteredIdeaPacks("portrait", IDEA_PACKS).map((p) => p.id);
-    expect(portraitIds).toContain("pack-cafe-window");
-    expect(portraitIds).toContain("pack-espresso-minimal");
-    expect(getFilteredIdeaPacks("duo", IDEA_PACKS).map((p) => p.id)).toContain("pack-couple-cafe");
+    expect(portraitIds).toContain("pack-sig-hands");
+    expect(portraitIds).toContain("pack-sig-avant-hands");
+    expect(getFilteredIdeaPacks("duo", IDEA_PACKS).map((p) => p.id)).toContain("pack-sig-boldduos");
 
     const custom = /** @type {import("../src/core/ideasTypes.js").IdeaPack[]} */ ([
       { ...IDEA_PACKS[0], id: "sig-x", tier: "signature", tags: ["all", "street"] },
@@ -65,19 +68,26 @@ describe("IDEAS-V13 Part 1 — Frozen Core Acceptance Cases", () => {
     expect(getFilteredIdeaPacks("duo", custom).map((p) => p.id)).toEqual(["legacy-couple"]);
   });
 
-  it("AC-2: buildIdeasShelves auto-hides empty shelves without placeholders", () => {
+  it("P1-AC-2: Hero pack-edit-silhouette and buildIdeasShelves (3 live shelves + auto-hide empty)", () => {
+    expect(getHeroPack(IDEA_PACKS).id).toBe("pack-edit-silhouette");
     const shelves = buildIdeasShelves(IDEA_PACKS);
-    expect(shelves.map((s) => s.id)).toEqual(["home", "duo"]);
+    expect(shelves.map((s) => s.id)).toEqual(["signature", "home", "duo"]);
     expect(shelves.every((s) => s.packs.length > 0)).toBe(true);
     expect(buildIdeasShelves([])).toEqual([]);
 
-    const withSig = [
-      { ...IDEA_PACKS[0], id: "sig-1", tier: /** @type {const} */ ("signature"), shelves: [] }
-    ];
+    const withSig = /** @type {import("../src/core/ideasTypes.js").IdeaPack[]} */ ([
+      {
+        ...IDEA_PACKS[0],
+        id: "sig-1",
+        tier: "signature",
+        shelves: [],
+        tags: ["all", "street"]
+      }
+    ]);
     expect(buildIdeasShelves(withSig).map((s) => s.id)).toEqual(["signature"]);
   });
 
-  it("AC-3: zero middot, zero authorHandle, zero non-null priceRub, zero #34D399 in core data", () => {
+  it("P1-AC-3: zero middot, zero authorHandle, zero non-null priceRub, zero #34D399 in core data", () => {
     const checkNoBanned = (/** @type {string} */ text, /** @type {string} */ label) => {
       expect(text, label).not.toContain("\u00b7");
       expect(text.toUpperCase(), label).not.toContain("#34D399");
@@ -114,7 +124,7 @@ describe("IDEAS-V13 Part 1 — Frozen Core Acceptance Cases", () => {
     checkNoBanned(surpriseSrc, "ideaSurpriseLogic.js");
   });
 
-  it("AC-4: 17 condition tags, groupOrder 1..4, 13 showOnCard IDs, acrobatics kept", () => {
+  it("P1-AC-4: 17 condition tags, groupOrder 1..4, 13 showOnCard IDs, acrobatics kept", () => {
     expect(IDEA_CONDITION_COUNT).toBe(17);
     const entries = Object.values(IDEA_CONDITIONS);
     expect(entries).toHaveLength(17);
@@ -181,22 +191,27 @@ describe("IDEAS-V13 Part 1 — Frozen Core Acceptance Cases", () => {
     expect(pickCardConditionBadge(["chair", "duo"])).toBe("duo");
   });
 
-  it("AC-6: buildSurprisePool Signature-first, ignores homeProp outside home, pickNextDeckIndex", () => {
-    const baseHome = IDEA_PACKS.find((p) => p.id === "pack-home-morning");
-    const streetPack = IDEA_PACKS.find((p) => p.id === "pack-street-style");
-    expect(baseHome).toBeTruthy();
-    expect(streetPack).toBeTruthy();
+  it("P1-AC-6: buildSurprisePool Signature-first, ignores homeProp outside home, pickNextDeckIndex", () => {
+    const homeChairPack = IDEA_PACKS.find((p) => p.id === "pack-sig-chair");
+    const baseStreetPack = IDEA_PACKS.find((p) => p.id === "pack-edit-city-angles");
+    expect(homeChairPack).toBeTruthy();
+    expect(baseStreetPack?.tier).toBe("base");
 
     const sigPack = /** @type {import("../src/core/ideasTypes.js").IdeaPack} */ ({
       ...IDEA_PACKS[0],
       id: "sig-top",
       tier: "signature"
     });
-    const pool = buildSurprisePool([/** @type {any} */ (streetPack), sigPack], "anywhere", null);
+    const pool = buildSurprisePool(
+      [/** @type {any} */ (baseStreetPack), sigPack],
+      "anywhere",
+      null
+    );
     expect(pool.length).toBeGreaterThan(0);
     expect(pool[0].pack.tier).toBe("signature");
 
     const homeChair = buildSurprisePool(IDEA_PACKS, "home", "chair");
+    expect(homeChair.length).toBeGreaterThan(0);
     expect(homeChair.every((it) => it.homeProp === "chair" && it.contexts.includes("home"))).toBe(
       true
     );
@@ -216,7 +231,7 @@ describe("IDEAS-V13 Part 1 — Frozen Core Acceptance Cases", () => {
     expect(pickNextDeckIndex(0, 0)).toBe(-1);
   });
 
-  it("AC-7: classifySurpriseSwipeRelease, pushSurpriseHistory cap 20, computeSwipeVisuals", () => {
+  it("P1-AC-7: classifySurpriseSwipeRelease, pushSurpriseHistory cap 20, computeSwipeVisuals", () => {
     expect(classifySurpriseSwipeRelease(74, 0)).toBe("right");
     expect(classifySurpriseSwipeRelease(-74, 0)).toBe("left");
     expect(classifySurpriseSwipeRelease(20, 0.45)).toBe("right");
@@ -247,7 +262,7 @@ describe("IDEAS-V13 Part 1 — Frozen Core Acceptance Cases", () => {
     });
   });
 
-  it("AC-11: pwaLogic lazy posematch-packs-v1 cache routing and raw traversal rejection", () => {
+  it("P1-AC-11: pwaLogic lazy posematch-packs-v1 cache routing and raw traversal rejection", () => {
     const appOrigin = "https://user.github.io";
     expect(SHELL_CACHE_NAME).toBe("posematch-shell-v3");
     expect(PACKS_CACHE_NAME).toBe("posematch-packs-v1");

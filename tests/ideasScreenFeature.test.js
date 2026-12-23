@@ -52,12 +52,13 @@ describe("0.18b / v1.3: ideasScreenLogic & IdeasScreen", () => {
     const hero = getHeroPack();
     expect(hero.isHero).toBe(true);
     expect(hero.heroBadge).toBe("Выбор Pozy");
-    expect(getSignaturePacks()).toEqual([]);
+    expect(getSignaturePacks()).toHaveLength(25);
     expect(getHomeShelfPacks().length).toBeGreaterThan(0);
     expect(getDuoShelfPacks().length).toBeGreaterThan(0);
-    expect(buildIdeasShelves().map((s) => s.id)).toEqual(["home", "duo"]);
+    expect(buildIdeasShelves().map((s) => s.id)).toEqual(["signature", "home", "duo"]);
     expect(getAllCollectionPacks().some((p) => p.id === hero.id)).toBe(false);
-    expect(getFilteredIdeaPacks("signature")).toEqual([]);
+    expect(getFilteredIdeaPacks("signature")).toHaveLength(25);
+    expect(getFilteredIdeaPacks("signature").every((p) => p.tier === "signature")).toBe(true);
     expect(getFilteredIdeaPacks("portrait").every((p) => p.tags.includes("portrait"))).toBe(true);
     expect(
       getFilteredIdeaPacks("duo").every((p) => p.tags.includes("duo") || p.tags.includes("couple"))
@@ -73,7 +74,7 @@ describe("0.18b / v1.3: ideasScreenLogic & IdeasScreen", () => {
     expect(getShelfMeta("duo", 3).title).toBe("Снимаем вдвоём");
   });
 
-  it("IdeasScreen: рендерит шапку с «Подкинь идею», 6 фильтров, Hero, полки home/duo и пустое signature", () => {
+  it("IdeasScreen: рендерит шапку с «Подкинь идею», 6 фильтров, Hero, полки signature/home/duo и живой фильтр Signature", () => {
     const root = document.createElement("section");
     const onOpenPack = vi.fn();
     const onQuickAddPack = vi.fn();
@@ -114,23 +115,27 @@ describe("0.18b / v1.3: ideasScreenLogic & IdeasScreen", () => {
     expect(root.querySelector(".ideas-hero-title")?.textContent).toBe(getHeroPack().title);
 
     const shelves = Array.from(root.querySelectorAll(".ideas-shelf"));
-    expect(shelves).toHaveLength(2);
+    expect(shelves).toHaveLength(3);
     expect(shelves.map((el) => /** @type {HTMLElement} */ (el).dataset.shelf)).toEqual([
+      "signature",
       "home",
       "duo"
     ]);
 
-    // Без IntersectionObserver все 11 карточек показываются сразу без sentinel
+    // Без IntersectionObserver все 25 карточек показываются сразу без sentinel
     const allCards = root.querySelectorAll(".idea-pack-card");
     expect(allCards).toHaveLength(getAllCollectionPacks().length);
     expect(root.querySelector(".ideas-load-sentinel")).toBeNull();
 
-    // Фильтр «Signature» в Части 1 пуст -> empty state без карточек и с рабочей кнопкой сброса
+    // Фильтр «Signature» скрывает Hero/полки и показывает все 25 Signature-подборок
     const sigChip = chips.find((el) => el.dataset.filter === "signature");
     sigChip?.click();
     expect(root.querySelector(".ideas-hero")).toBeNull();
     expect(root.querySelectorAll(".ideas-shelf")).toHaveLength(0);
-    expect(root.querySelectorAll(".idea-pack-card")).toHaveLength(0);
+    expect(root.querySelector(".ideas-state-box")).toBeNull();
+    expect(root.querySelectorAll(".idea-pack-card")).toHaveLength(
+      getFilteredIdeaPacks("signature").length
+    );
 
     // Фильтр «Портрет» скрывает Hero и полки и показывает мигрированные подборки (в т.ч. cafe)
     const portraitChip = chips.find((el) => el.dataset.filter === "portrait");
@@ -189,10 +194,17 @@ describe("0.18b / v1.3: ideasScreenLogic & IdeasScreen", () => {
     vi.advanceTimersByTime(130);
     expect(root.querySelectorAll(".idea-pack-card")).toHaveLength(8);
 
-    // Очередное пересечение -> 11 карточек (финал, sentinel исчезает)
+    // Последовательные пересечения sentinel догружают все 25 карточек и убирают sentinel
+    const totalCards = getAllCollectionPacks().length;
+    for (let expected = 12; expected < totalCards; expected += FEED_BATCH_SIZE) {
+      notifyIntersect();
+      vi.advanceTimersByTime(130);
+      expect(root.querySelectorAll(".idea-pack-card")).toHaveLength(expected);
+      expect(root.querySelector(".ideas-load-sentinel")).not.toBeNull();
+    }
     notifyIntersect();
     vi.advanceTimersByTime(130);
-    expect(root.querySelectorAll(".idea-pack-card")).toHaveLength(getAllCollectionPacks().length);
+    expect(root.querySelectorAll(".idea-pack-card")).toHaveLength(totalCards);
     expect(root.querySelector(".ideas-load-sentinel")).toBeNull();
 
     const prevDisconnects = disconnectSpy.mock.calls.length;
@@ -212,7 +224,7 @@ describe("0.18b / v1.3: ideasScreenLogic & IdeasScreen", () => {
     state.currentScreen = "ideas";
     screen.render(state);
 
-    // Открываем полку «Дома без студии»
+    // Открываем полку «Золотой стандарт» (signature)
     const shelfBtn = /** @type {HTMLButtonElement | null} */ (
       root.querySelectorAll(".ideas-shelf-all-btn")[0]
     );
@@ -220,7 +232,7 @@ describe("0.18b / v1.3: ideasScreenLogic & IdeasScreen", () => {
     expect(screen.hasOpenShelf()).toBe(true);
     expect(root.querySelector(".ideas-main-layer")?.classList.contains("is-recessed")).toBe(true);
     expect(root.querySelector(".ideas-subscreen")?.classList.contains("is-open")).toBe(true);
-    expect(root.querySelector(".ideas-subscreen-title")?.textContent).toBe("Дома без студии");
+    expect(root.querySelector(".ideas-subscreen-title")?.textContent).toBe("Золотой стандарт");
     expect(root.querySelector(".ideas-subscreen")?.textContent).not.toContain("\u00b7");
 
     // Кнопка ‹ Идеи закрывает подэкран
@@ -229,11 +241,12 @@ describe("0.18b / v1.3: ideasScreenLogic & IdeasScreen", () => {
     expect(root.querySelector(".ideas-main-layer")?.classList.contains("is-recessed")).toBe(false);
     vi.advanceTimersByTime(250);
 
-    // Открываем снова и проверяем повторный тап по вкладке «Идеи» в таб-баре
+    // Открываем «Дома без студии» и проверяем повторный тап по вкладке «Идеи» в таб-баре
     /** @type {HTMLButtonElement | null} */ (
       root.querySelectorAll(".ideas-shelf-all-btn")[1]
     )?.click();
     expect(screen.hasOpenShelf()).toBe(true);
+    expect(root.querySelector(".ideas-subscreen-title")?.textContent).toBe("Дома без студии");
 
     const tabContainer = document.createElement("div");
     const onNavigate = vi.fn();

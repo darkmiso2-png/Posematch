@@ -15,7 +15,7 @@ vi.mock("@mediapipe/tasks-vision", () => ({
   FaceLandmarker: { createFromOptions: vi.fn() }
 }));
 
-const ESPRESSO = "./assets/images/pose-idea-espresso-minimal.webp";
+const FORESHORTENED_POSE = "./assets/packs/b01-silhouette/05-look-down-cool.webp";
 
 /** Комок суставов вокруг одной точки (анти-комок обязан отсеять даже на мягком пороге). */
 function makeClump() {
@@ -32,9 +32,9 @@ describe("Basket 2: final static fallback for 2D-foreshortened limbs", () => {
     vi.restoreAllMocks();
   });
 
-  it("accepts a real cup-to-shoulder pose only via the foreshortened check and still rejects clumps", () => {
-    const lms = decodeStockPhotoLandmarks(ESPRESSO);
-    const aspect = getStockPhotoAspect(ESPRESSO);
+  it("accepts a real 2D-foreshortened pose only via the foreshortened check and still rejects clumps", () => {
+    const lms = decodeStockPhotoLandmarks(FORESHORTENED_POSE);
+    const aspect = getStockPhotoAspect(FORESHORTENED_POSE);
     expect(isPoseValidForStaticImage(lms, aspect)).toBe(false);
     expect(isForeshortenedStaticPose(lms, aspect)).toBe(true);
     expect(isForeshortenedStaticPose(makeClump(), 0.75)).toBe(false);
@@ -42,14 +42,14 @@ describe("Basket 2: final static fallback for 2D-foreshortened limbs", () => {
   });
 
   it("routes a foreshortened pose to kind: pose without falling back to Face", async () => {
-    const lms = decodeStockPhotoLandmarks(ESPRESSO);
-    const aspect = getStockPhotoAspect(ESPRESSO);
+    const lms = decodeStockPhotoLandmarks(FORESHORTENED_POSE);
+    const aspect = getStockPhotoAspect(FORESHORTENED_POSE);
     vi.spyOn(mediapipeService, "detectPoseOnImage").mockResolvedValueOnce(lms);
     const faceSpy = vi
       .spyOn(faceImageService, "detectFaceOnImage")
       .mockResolvedValue({ found: false, faceData: null, blendshapes: null });
     const res = await runImportPoseCascade(
-      /** @type {any} */ ({ naturalWidth: 720, naturalHeight: 538 }),
+      /** @type {any} */ ({ naturalWidth: 600, naturalHeight: 800 }),
       { aspect }
     );
     expect(res.kind).toBe("pose");

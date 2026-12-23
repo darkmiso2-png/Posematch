@@ -89,22 +89,27 @@ describe("0.18a: ideaPacksData, myPacks (pozy_my_packs_v1), findPoseById & 5-slo
     vi.unstubAllGlobals();
   });
 
-  it("ideaPacksData: 12 подборок, синхронный poseCount, локальные фото без внешних URL и DOM-free чистота", () => {
+  it("ideaPacksData: 26 подборок (115 поз), синхронный poseCount, локальные фото (split-cache) и DOM-free чистота", () => {
     expect(IDEA_FILTERS).toHaveLength(6);
-    expect(IDEA_PACKS).toHaveLength(12);
+    expect(IDEA_PACKS).toHaveLength(26);
+    expect(IDEA_PACKS.flatMap((p) => p.poses)).toHaveLength(115);
     expect(DEMO_REFERENCE_POSES).toHaveLength(3);
 
     for (const pack of IDEA_PACKS) {
       expect(pack.poseCount).toBe(pack.poses.length);
-      expect(pack.poses.length).toBe(4);
-      expect(pack.coverPhotoUrl?.startsWith("./assets/images/pose-")).toBe(true);
+      expect(pack.poses.length).toBeGreaterThanOrEqual(2);
+      expect(pack.coverPhotoUrl?.startsWith("./assets/images/pack-")).toBe(true);
       expect(existsSync(resolve(ROOT, String(pack.coverPhotoUrl).replace(/^\.\//, "")))).toBe(true);
       expect(PRECACHE_URLS).toContain(pack.coverPhotoUrl);
 
       for (const pose of pack.poses) {
-        expect(pose.photoUrl?.startsWith("./assets/images/pose-")).toBe(true);
-        expect(existsSync(resolve(ROOT, String(pose.photoUrl).replace(/^\.\//, "")))).toBe(true);
-        expect(PRECACHE_URLS).toContain(pose.photoUrl);
+        const url = String(pose.photoUrl || "");
+        const isCover = url.startsWith("./assets/images/pack-");
+        const isInner = url.startsWith("./assets/packs/");
+        expect(isCover || isInner, pose.id).toBe(true);
+        expect(existsSync(resolve(ROOT, url.replace(/^\.\//, "")))).toBe(true);
+        if (isCover) expect(PRECACHE_URLS).toContain(url);
+        else expect(PRECACHE_URLS).not.toContain(url);
         expect(pose.landmarks).toHaveLength(33);
         expect(pose.autoLandmarks).toHaveLength(33);
         expect(pose.landmarks.every((pt) => Number.isFinite(pt.x) && Number.isFinite(pt.y))).toBe(
@@ -117,14 +122,18 @@ describe("0.18a: ideaPacksData, myPacks (pozy_my_packs_v1), findPoseById & 5-slo
       "./src/core/ideasTypes.js",
       "./src/core/ideasConditions.js",
       "./src/core/ideaSurpriseLogic.js",
+      "./src/core/ideaCatalogHelpers.js",
       "./src/core/ideaPacksMeta.js",
-      "./src/core/ideaPosesMetaA.js",
-      "./src/core/ideaPosesMetaB.js",
       "./src/core/ideaPacksCatalogA.js",
       "./src/core/ideaPacksCatalogB.js",
+      "./src/core/ideaPacksCatalogC.js",
+      "./src/core/ideaPacksCatalogD.js",
+      "./src/core/packPhotoCalibrations.js",
       "./src/core/ideaPacksData.js",
       "./src/core/myPacksLogic.js"
     ];
+    expect(PRECACHE_URLS).not.toContain("./src/core/ideaPosesMetaA.js");
+    expect(PRECACHE_URLS).not.toContain("./src/core/ideaPosesMetaB.js");
     for (const rel of coreModules) {
       expect(PRECACHE_URLS).toContain(rel);
       const code = readFileSync(resolve(ROOT, rel.replace(/^\.\//, "")), "utf8");
@@ -308,7 +317,9 @@ describe("0.18a: ideaPacksData, myPacks (pozy_my_packs_v1), findPoseById & 5-slo
       })?.id
     ).toBe(DEMO_REFERENCE_POSES[0].id);
 
-    const ideaPoseId = IDEA_PACKS[2].poses[0].id;
+    const ideaPoseId =
+      IDEA_PACKS.flatMap((p) => p.poses).find((p) => p.trackingMode === "skeleton")?.id ||
+      IDEA_PACKS[1].poses[0].id;
     expect(findPoseByIdInState(ideaPoseId)?.id).toBe(ideaPoseId);
 
     const shot = /** @type {any} */ ({

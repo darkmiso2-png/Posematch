@@ -188,12 +188,14 @@ describe("QA Wave 2 — Экран «Идеи» (BUG-59, BUG-12, BUG-60, BUG-61,
   });
 
   it("BUG-61: склонение «4 позы» (без «4 поз»), уникальные обложки в каталоге и мгновенный силуэт без голого alt", () => {
-    // 1) Уникальные обложки у всех 12 подборок и без дублей фото внутри каждой подборки
+    // 1) Уникальные обложки у всех 26 подборок и без дублей фото внутри каждой подборки
     const covers = IDEA_PACKS.map((p) => p.coverPhotoUrl);
     expect(new Set(covers).size).toBe(IDEA_PACKS.length);
-    const cafeWindow = IDEA_PACKS.find((p) => p.id === "pack-cafe-window");
-    const espresso = IDEA_PACKS.find((p) => p.id === "pack-espresso-minimal");
-    expect(cafeWindow?.coverPhotoUrl).not.toBe(espresso?.coverPhotoUrl);
+    const hands = IDEA_PACKS.find((p) => p.id === "pack-sig-hands");
+    const avantHands = IDEA_PACKS.find((p) => p.id === "pack-sig-avant-hands");
+    expect(hands?.coverPhotoUrl).toBeTruthy();
+    expect(avantHands?.coverPhotoUrl).toBeTruthy();
+    expect(hands?.coverPhotoUrl).not.toBe(avantHands?.coverPhotoUrl);
 
     for (const pack of IDEA_PACKS) {
       expect(existsSync(resolve(ROOT, String(pack.coverPhotoUrl).replace(/^\.\//, "")))).toBe(true);
@@ -225,12 +227,12 @@ describe("QA Wave 2 — Экран «Идеи» (BUG-59, BUG-12, BUG-60, BUG-61,
     screen.cleanup();
   });
 
-  it("BUG-42: Hero «Кино 90‑х Улица» использует чёткое широкоформатное фото высокого разрешения без размытия", () => {
+  it("BUG-42: Hero «Архитектура силуэта» использует чёткое фото высокого разрешения без размытия", () => {
     const hero = getHeroPack();
-    expect(hero.id).toBe("pack-cinema-90s");
-    expect(hero.title).toBe("Кино 90\u2011х Улица");
+    expect(hero.id).toBe("pack-edit-silhouette");
+    expect(hero.title).toBe("Архитектура силуэта");
     expect(hero.heroBadge).toBe("Выбор Pozy");
-    expect(hero.coverPhotoUrl).toBe("./assets/images/pose-idea-cinema-90s.webp");
+    expect(hero.coverPhotoUrl).toBe("./assets/images/pack-b01-silhouette.webp");
     expect(hero.coverPhotoUrl).toBe(hero.poses[0]?.photoUrl);
     expect(existsSync(resolve(ROOT, String(hero.coverPhotoUrl).replace(/^\.\//, "")))).toBe(true);
 
@@ -248,7 +250,7 @@ describe("QA Wave 2 — Экран «Идеи» (BUG-59, BUG-12, BUG-60, BUG-61,
     const heroImg = /** @type {HTMLImageElement | null} */ (
       root.querySelector(".ideas-hero-photo")
     );
-    expect(heroImg?.src).toContain("pose-idea-cinema-90s.webp");
+    expect(heroImg?.src).toContain("pack-b01-silhouette.webp");
     expect(heroImg?.loading).toBe("eager");
     screen.cleanup();
   });

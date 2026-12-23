@@ -29,7 +29,8 @@
 .pack-poses-grid-23[data-count="2"] .pack-pose-tile,
 .pack-poses-grid-23[data-count="4"] .pack-pose-tile,
 .pack-poses-grid-23[data-count="5"] .pack-pose-tile:nth-child(1),
-.pack-poses-grid-23[data-count="5"] .pack-pose-tile:nth-child(2) {
+.pack-poses-grid-23[data-count="5"] .pack-pose-tile:nth-child(2),
+.pack-poses-grid-23[data-count="7"] .pack-pose-tile:nth-child(-n + 4) {
   grid-column: span 3;
 }
 .pack-pose-tile:active {
@@ -124,7 +125,8 @@
 }
 .pack-poses-grid-23[data-count="4"] .pack-pose-name,
 .pack-poses-grid-23[data-count="5"] .pack-pose-tile:nth-child(1) .pack-pose-name,
-.pack-poses-grid-23[data-count="5"] .pack-pose-tile:nth-child(2) .pack-pose-name {
+.pack-poses-grid-23[data-count="5"] .pack-pose-tile:nth-child(2) .pack-pose-name,
+.pack-poses-grid-23[data-count="7"] .pack-pose-tile:nth-child(-n + 4) .pack-pose-name {
   font-size: 12px;
 }
 .pack-pose-chev {
