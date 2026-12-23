@@ -80,7 +80,7 @@ describe("QA Wave 2 — Экран «Идеи» (BUG-59, BUG-12, BUG-60, BUG-61,
       onOpenPack,
       onQuickAddPack: (pack) => handlers.handleAddIdeaPack(pack, true),
       onShootPack: handlers.handleShootIdeaPack,
-      onSuggestPack: vi.fn()
+      onOpenSurprise: vi.fn()
     });
 
     navigateTo("ideas");
@@ -131,40 +131,41 @@ describe("QA Wave 2 — Экран «Идеи» (BUG-59, BUG-12, BUG-60, BUG-61,
       onOpenPack: vi.fn(),
       onQuickAddPack: vi.fn(),
       onShootPack: vi.fn(),
-      onSuggestPack: vi.fn()
+      onOpenSurprise: vi.fn()
     });
     screen.render(getState());
 
     expect(root.querySelector(".ideas-filter-thumb")).toBeNull();
-    const cafeChip = /** @type {HTMLButtonElement | null} */ (
+    const portraitChip = /** @type {HTMLButtonElement | null} */ (
       Array.from(root.querySelectorAll(".ideas-filter-chip")).find(
-        (el) => /** @type {HTMLElement} */ (el).dataset.filter === "cafe"
+        (el) => /** @type {HTMLElement} */ (el).dataset.filter === "portrait"
       ) || null
     );
-    cafeChip?.click();
-    expect(cafeChip?.classList.contains("is-active")).toBe(true);
+    portraitChip?.click();
+    expect(portraitChip?.classList.contains("is-active")).toBe(true);
     const firstCard = /** @type {HTMLElement | null} */ (root.querySelector(".idea-pack-card"));
     expect(firstCard?.style.animationDelay || "").toBe("");
     screen.cleanup();
   });
 
-  it("BUG-60: шторка ideaPack — одна кнопка до добавления, горизонтальная пара после, честный гейтинг платной", () => {
+  it("BUG-60 / v1.3: шторка ideaPack — одна кнопка до добавления, горизонтальная пара после, без pay-gate", () => {
     const { container, bottomSheet } = setupIdeasSheet();
+    expect(IDEA_PACKS.every((p) => p.priceRub === null && !p.authorHandle)).toBe(true);
     const freePack = IDEA_PACKS.find((p) => p.priceRub === null && !p.isHero);
-    const paidPack = IDEA_PACKS.find((p) => p.priceRub !== null);
     expect(freePack).toBeTruthy();
-    expect(paidPack).toBeTruthy();
 
-    // 1) Бесплатная недобавленная: только одна кнопка «Добавить в Позы», без «Снимать подборку»
+    // 1) Недобавленная: только одна кнопка «Добавить подборку (4)», без «Снимать подборку» и pay-gate
     bottomSheet.open("ideaPack", { packId: freePack?.id });
     expect(container.querySelector(".pack-sheet-cta-split")).toBeNull();
     expect(container.querySelector(".pack-sheet-shoot-btn")).toBeNull();
+    expect(container.querySelector(".pack-sheet-pay-btn")).toBeNull();
+    expect(container.querySelector(".pack-sheet-gate-note")).toBeNull();
     const addBtn = /** @type {HTMLButtonElement | null} */ (
       container.querySelector(".pack-sheet-save-btn")
     );
-    expect(addBtn?.innerHTML).toContain("Добавить в Позы");
+    expect(addBtn?.textContent).toContain(`Добавить подборку (${freePack?.poses.length})`);
 
-    // После добавления: горизонтальная пара [ ✓ В Позах ] [ 📷 Снимать подборку ]
+    // После добавления: горизонтальная пара [ В Позах ] [ Снимать подборку ]
     addBtn?.click();
     expect(getState().myPacks).toHaveLength(1);
     const split = container.querySelector(".pack-sheet-cta-split");
@@ -175,33 +176,14 @@ describe("QA Wave 2 — Экран «Идеи» (BUG-59, BUG-12, BUG-60, BUG-61,
     const shootBtn = /** @type {HTMLButtonElement | null} */ (
       split?.querySelector(".pack-sheet-shoot-btn")
     );
-    expect(addedBtn?.innerHTML).toContain("В Позах");
-    expect(shootBtn?.innerHTML).toContain("Снимать подборку");
+    expect(addedBtn?.textContent).toContain("В Позах");
+    expect(shootBtn?.textContent).toContain("Снимать подборку");
 
     // Клик «Снимать подборку» запускает камеру с очередью поз
     shootBtn?.click();
     expect(bottomSheet.isOpen()).toBe(false);
     expect(getState().currentScreen).toBe("camera");
     expect(getState().poseQueue).toEqual(freePack?.poses.map((p) => p.id));
-
-    // 2) Платная подборка: кнопка «Открыть подборку · 199 ₽», честный гейтинг без добавления и камеры
-    navigateTo("ideas");
-    bottomSheet.open("ideaPack", { packId: paidPack?.id });
-    expect(container.querySelector(".pack-sheet-shoot-btn")).toBeNull();
-    const payBtn = /** @type {HTMLButtonElement | null} */ (
-      container.querySelector(".pack-sheet-pay-btn")
-    );
-    expect(payBtn?.innerHTML).toContain(`Открыть подборку · ${paidPack?.priceRub} ₽`);
-
-    const countBefore = getState().myPacks.length;
-    payBtn?.click();
-    expect(getState().myPacks).toHaveLength(countBefore);
-    expect(getState().currentScreen).toBe("ideas");
-    const gateNote = /** @type {HTMLElement | null} */ (
-      container.querySelector(".pack-sheet-gate-note")
-    );
-    expect(gateNote?.hidden).toBe(false);
-    expect(gateNote?.textContent).toBeTruthy();
     bottomSheet.destroy();
   });
 
@@ -225,11 +207,12 @@ describe("QA Wave 2 — Экран «Идеи» (BUG-59, BUG-12, BUG-60, BUG-61,
       onOpenPack: vi.fn(),
       onQuickAddPack: vi.fn(),
       onShootPack: vi.fn(),
-      onSuggestPack: vi.fn()
+      onOpenSurprise: vi.fn()
     });
     screen.render(getState());
 
     expect(root.querySelector(".ideas-hero-meta")?.textContent).toContain("4 позы");
+    expect(root.textContent).not.toContain("\u00b7");
     expect(root.innerHTML).not.toMatch(/\b4 поз(?:\s|$|·|<|\{)/);
 
     // 3) Незагруженные изображения скрыты классом is-loading поверх мгновенного силуэта-фолбэка
@@ -242,9 +225,11 @@ describe("QA Wave 2 — Экран «Идеи» (BUG-59, BUG-12, BUG-60, BUG-61,
     screen.cleanup();
   });
 
-  it("BUG-42: Hero «Кино 90-х · Улица» использует чёткое широкоформатное фото высокого разрешения без размытия", () => {
+  it("BUG-42: Hero «Кино 90‑х Улица» использует чёткое широкоформатное фото высокого разрешения без размытия", () => {
     const hero = getHeroPack();
     expect(hero.id).toBe("pack-cinema-90s");
+    expect(hero.title).toBe("Кино 90\u2011х Улица");
+    expect(hero.heroBadge).toBe("Выбор Pozy");
     expect(hero.coverPhotoUrl).toBe("./assets/images/pose-idea-cinema-90s.webp");
     expect(hero.coverPhotoUrl).toBe(hero.poses[0]?.photoUrl);
     expect(existsSync(resolve(ROOT, String(hero.coverPhotoUrl).replace(/^\.\//, "")))).toBe(true);
@@ -257,7 +242,7 @@ describe("QA Wave 2 — Экран «Идеи» (BUG-59, BUG-12, BUG-60, BUG-61,
       onOpenPack: vi.fn(),
       onQuickAddPack: vi.fn(),
       onShootPack: vi.fn(),
-      onSuggestPack: vi.fn()
+      onOpenSurprise: vi.fn()
     });
     screen.render(getState());
     const heroImg = /** @type {HTMLImageElement | null} */ (

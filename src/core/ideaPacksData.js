@@ -1,6 +1,7 @@
 import { FRAMING_LABELS } from "./constants.js";
 import { IDEA_PACK_SPECS_A } from "./ideaPacksCatalogA.js";
 import { IDEA_PACK_SPECS_B } from "./ideaPacksCatalogB.js";
+import { getIdeaPackMeta, getIdeaPoseMetaEntry } from "./ideaPacksMeta.js";
 import { cloneLandmarks } from "./poseMath.js";
 import { decodeStockPhotoLandmarks, getStockPhotoAspect } from "./stockPhotoCatalog.js";
 
@@ -12,11 +13,11 @@ import { decodeStockPhotoLandmarks, getStockPhotoAspect } from "./stockPhotoCata
 /** @type {readonly [import("./ideasTypes.js").IdeaFilter, string][]} */
 export const IDEA_FILTERS = [
   ["all", "Все"],
-  ["street", "Улица"],
-  ["cafe", "Кофейня"],
-  ["portrait", "Портрет"],
+  ["signature", "Signature"],
   ["home", "Дома"],
-  ["couple", "Вдвоём"]
+  ["street", "Улица"],
+  ["portrait", "Портрет"],
+  ["duo", "Вдвоём"]
 ];
 
 /**
@@ -40,6 +41,7 @@ function buildIdeaPose(spec) {
     isCustom: false,
     imageDataUrl: "",
     ...(spec.photoUrl ? { photoUrl: spec.photoUrl } : {}),
+    ...(spec.photoPosition ? { photoPosition: spec.photoPosition } : {}),
     bg: spec.bg,
     aspect: getStockPhotoAspect(spec.photoUrl),
     landmarks,
@@ -58,6 +60,14 @@ function buildIdeaPose(spec) {
  */
 function buildIdeaPack(spec) {
   const poses = spec.poses.map(buildIdeaPose);
+  const meta = getIdeaPackMeta(spec.id);
+  const tier = spec.tier || meta?.tier || "base";
+  const shelves = spec.shelves ? [...spec.shelves] : meta ? [...meta.shelves] : [];
+  const conditions = spec.conditions ? [...spec.conditions] : meta ? [...meta.conditions] : [];
+  const teaser = spec.teaser || meta?.teaser;
+  const teaserEn = spec.teaserEn || meta?.teaserEn;
+  const coachTip = spec.coachTip || meta?.coachTip;
+  const coachTipEn = spec.coachTipEn || meta?.coachTipEn;
   return {
     id: spec.id,
     title: spec.title,
@@ -65,9 +75,14 @@ function buildIdeaPack(spec) {
     framingSummary: spec.framingSummary,
     description: spec.description,
     author: spec.author,
-    ...(spec.authorHandle ? { authorHandle: spec.authorHandle } : {}),
-    ...(spec.authorStyle ? { authorStyle: spec.authorStyle } : {}),
-    priceRub: spec.priceRub,
+    priceRub: spec.priceRub ?? null,
+    tier,
+    shelves,
+    conditions,
+    ...(teaser ? { teaser } : {}),
+    ...(teaserEn ? { teaserEn } : {}),
+    ...(coachTip ? { coachTip } : {}),
+    ...(coachTipEn ? { coachTipEn } : {}),
     ...(spec.isHero ? { isHero: spec.isHero } : {}),
     ...(spec.heroBadge ? { heroBadge: spec.heroBadge } : {}),
     tags: [...spec.tags],
@@ -111,3 +126,48 @@ const DEMO_REFERENCE_SPECS = [
 
 /** @type {readonly import("./types.js").PoseReference[]} */
 export const DEMO_REFERENCE_POSES = DEMO_REFERENCE_SPECS.map(buildIdeaPose);
+
+/**
+ * Определяет корзину кэша для ассета подборки идей.
+ * @param {string | null | undefined} photoUrl
+ * @returns {"shell" | "packs"}
+ */
+export function resolveIdeaAssetCacheBucket(photoUrl) {
+  if (typeof photoUrl !== "string") return "shell";
+  const clean = photoUrl.trim();
+  return /^\.?\/assets\/packs\//i.test(clean) ? "packs" : "shell";
+}
+
+/**
+ * Возвращает подборку из каталога идей по её ID.
+ * @param {string | null | undefined} packId
+ * @returns {import("./ideasTypes.js").IdeaPack | null}
+ */
+export function getIdeaPackById(packId) {
+  if (typeof packId !== "string" || !packId.trim()) return null;
+  return IDEA_PACKS.find((p) => p.id === packId) || null;
+}
+
+/**
+ * Возвращает метаданные условий и советов для позы из каталога идей.
+ * @param {string | null | undefined} poseId
+ * @returns {import("./ideasTypes.js").IdeaPoseMetaEntry | null}
+ */
+export function getIdeaPoseMeta(poseId) {
+  return getIdeaPoseMetaEntry(poseId);
+}
+
+/**
+ * Находит подборку и позу по идентификатору позы внутри каталога идей.
+ * @param {string | null | undefined} poseId
+ * @returns {{ pack: import("./ideasTypes.js").IdeaPack, pose: import("./types.js").PoseReference } | null}
+ */
+export function findIdeaPoseLocation(poseId) {
+  const target = typeof poseId === "string" ? poseId.trim() : "";
+  if (!target) return null;
+  for (const pack of IDEA_PACKS) {
+    const pose = pack.poses.find((p) => p.id === target);
+    if (pose) return { pack, pose };
+  }
+  return null;
+}

@@ -1,7 +1,80 @@
 /**
- * @typedef {"all" | "street" | "cafe" | "portrait" | "home" | "couple"} IdeaFilter
- * @typedef {"creators" | "free"} IdeaShelfId
+ * @typedef {"all" | "signature" | "home" | "street" | "portrait" | "duo"} IdeaFilter
+ * @typedef {IdeaFilter | "couple"} IdeaPackTag
+ * @typedef {"signature" | "home" | "duo"} IdeaShelfId
+ * @typedef {"signature" | "base"} IdeaPackTier
+ * @typedef {"anywhere" | "home" | "street" | "duo"} SurpriseContext
+ * @typedef {"no_props" | "chair" | "mirror" | "bare_wall"} SurpriseHomeProp
  * @typedef {"idea" | "custom"} UserPackSource
+ *
+ * @typedef {(
+ *   | "home"
+ *   | "street"
+ *   | "evening_flash"
+ *   | "hard_light"
+ *   | "no_props"
+ *   | "chair"
+ *   | "mirror"
+ *   | "bare_wall"
+ *   | "duo"
+ *   | "wide_05x"
+ *   | "low_angle"
+ *   | "high_angle"
+ *   | "back_view"
+ *   | "jump_burst"
+ *   | "silhouette"
+ *   | "portrait"
+ *   | "acrobatics"
+ * )} IdeaConditionId
+ *
+ * @typedef {Object} IdeaConditionMeta
+ * @property {IdeaConditionId} id
+ * @property {1 | 2 | 3 | 4} groupOrder
+ * @property {string} ru
+ * @property {string} en
+ * @property {string} shortRu
+ * @property {string} shortEn
+ * @property {string} icon
+ * @property {boolean} showOnCard
+ * @property {number} cardPriority
+ * @property {boolean} warn
+ * @property {string} coachRu
+ * @property {string} coachEn
+ * @property {string | null} cameraHint
+ *
+ * @typedef {Object} SurpriseHistoryEntry
+ * @property {string} poseId
+ * @property {string} packId
+ * @property {"left" | "right"} direction
+ * @property {boolean} didAddToSet
+ *
+ * @typedef {Object} SurprisePoolItem
+ * @property {IdeaPack} pack
+ * @property {import("./types.js").PoseReference} pose
+ * @property {SurpriseContext[]} contexts
+ * @property {SurpriseHomeProp | null} homeProp
+ * @property {IdeaConditionId[]} conditions
+ * @property {string} coachTip
+ * @property {string} coachTipEn
+ *
+ * @typedef {Object} IdeaPackMetaEntry
+ * @property {IdeaPackTier} tier
+ * @property {IdeaShelfId[]} shelves
+ * @property {IdeaConditionId[]} conditions
+ * @property {string} teaser
+ * @property {string} teaserEn
+ * @property {string} coachTip
+ * @property {string} coachTipEn
+ * @property {SurpriseContext[]} contexts
+ * @property {SurpriseHomeProp | null} homeProp
+ *
+ * @typedef {Object} IdeaPoseMetaEntry
+ * @property {string} packId
+ * @property {IdeaConditionId[]} conditions
+ * @property {SurpriseContext[]} contexts
+ * @property {SurpriseHomeProp | null} homeProp
+ * @property {string} coachTip
+ * @property {string} coachTipEn
  *
  * @typedef {Object} IdeaPoseSpec
  * @property {string} id
@@ -9,6 +82,7 @@
  * @property {import("./types.js").PoseFraming} framing
  * @property {string} bg
  * @property {string} photoUrl
+ * @property {string} [photoPosition]
  * @property {number | null} [targetPitchDeg] - Целевой наклон камеры в градусах ([-45..45] или null)
  * @property {string} coords - 26 чисел [x, y, ...] через запятую в [0..100] для EDITABLE_JOINTS
  *
@@ -18,12 +92,19 @@
  * @property {string} framingSummary
  * @property {string} description
  * @property {string} author
- * @property {string} [authorHandle]
- * @property {string} [authorStyle]
- * @property {number | null} priceRub
+ * @property {string} [authorHandle] - Deprecated legacy field removed in v1.3
+ * @property {string} [authorStyle] - Deprecated legacy field removed in v1.3
+ * @property {number | null} [priceRub]
+ * @property {IdeaPackTier} [tier]
+ * @property {IdeaShelfId[]} [shelves]
+ * @property {IdeaConditionId[]} [conditions]
+ * @property {string} [teaser]
+ * @property {string} [teaserEn]
+ * @property {string} [coachTip]
+ * @property {string} [coachTipEn]
  * @property {boolean} [isHero]
  * @property {string} [heroBadge]
- * @property {IdeaFilter[]} tags
+ * @property {IdeaPackTag[]} tags
  * @property {string} accentBg
  * @property {string} [coverPhotoUrl]
  * @property {string} [photoPosition]
@@ -36,12 +117,19 @@
  * @property {string} framingSummary
  * @property {string} description
  * @property {string} author
- * @property {string} [authorHandle]
- * @property {string} [authorStyle]
- * @property {number | null} priceRub
+ * @property {string} [authorHandle] - Deprecated legacy field removed in v1.3
+ * @property {string} [authorStyle] - Deprecated legacy field removed in v1.3
+ * @property {number | null} [priceRub]
+ * @property {IdeaPackTier} [tier]
+ * @property {IdeaShelfId[]} [shelves]
+ * @property {IdeaConditionId[]} [conditions]
+ * @property {string} [teaser]
+ * @property {string} [teaserEn]
+ * @property {string} [coachTip]
+ * @property {string} [coachTipEn]
  * @property {boolean} [isHero]
  * @property {string} [heroBadge]
- * @property {IdeaFilter[]} tags
+ * @property {IdeaPackTag[]} tags
  * @property {string} accentBg
  * @property {string} [coverPhotoUrl]
  * @property {string} [photoPosition]

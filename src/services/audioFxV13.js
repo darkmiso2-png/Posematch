@@ -8,6 +8,8 @@ const PLAYLIST_STEP_DEBOUNCE_MS = 250;
 const PLAYLIST_DONE_DEBOUNCE_MS = 500;
 const ANCHOR_PIN_DEBOUNCE_MS = 80;
 const XRAY_FOCUS_DEBOUNCE_MS = 60;
+const SURPRISE_FLICK_DEBOUNCE_MS = 90;
+const FLICK_NOTES = [659.25, 783.99, 880.0, 587.33];
 
 let lastSnapAtMs = -Infinity;
 let lastErrorThudAtMs = -Infinity;
@@ -18,6 +20,7 @@ let lastPlaylistDoneAtMs = -Infinity;
 let lastAnchorPinAtMs = -Infinity;
 let lastXrayFocusAtMs = -Infinity;
 let lastUnclumpSparkAtMs = -Infinity;
+let lastSurpriseFlickAtMs = -Infinity;
 
 /** @returns {number} */
 function nowWallMs() {
@@ -269,6 +272,35 @@ export function playXrayFocusTick(fromGesture = true) {
       engine.playTone(ctx, t, 1046.5, 0.022, 0.075, "triangle", null, 0.001);
     } else {
       engine.playTone(ctx, t, 1046.5, 0.024, 0.08, "sine", null, 0.001);
+    }
+  });
+}
+
+/**
+ * Пентатонический звук пролистывания карты колоды «Подкинь идею» (debounce 90 мс).
+ * @param {number} [idx]
+ * @param {boolean} [fromGesture]
+ * @returns {void}
+ */
+export function surpriseCardFlick(idx = 0, fromGesture = true) {
+  if (!AudioFX.audioFxEnabled) return;
+  const engine = AudioFX.engine;
+  if (!fromGesture && engine.ctx?.state !== "running") return;
+  const nowWall = nowWallMs();
+  if (isDebounced(lastSurpriseFlickAtMs, nowWall, SURPRISE_FLICK_DEBOUNCE_MS)) return;
+  lastSurpriseFlickAtMs = nowWall;
+
+  const safeIdx = Number.isFinite(idx) ? Math.abs(Math.trunc(idx)) : 0;
+  const freq = FLICK_NOTES[safeIdx % FLICK_NOTES.length];
+
+  engine.withContext(fromGesture, (ctx) => {
+    const t = engine.now(ctx);
+    if (AudioFX.soundProfile === "studio") {
+      engine.playHighPassedBurst(ctx, t, 0.012, 2900, 2.0, 1300, 0.22);
+      engine.playTone(ctx, t + 0.006, freq, 0.056, 0.11, "triangle", null, 0.0012);
+    } else {
+      engine.playHighPassedBurst(ctx, t, 0.014, 2400, 1.5, 1100, 0.14);
+      engine.playTone(ctx, t + 0.012, freq, 0.108, 0.125, "sine", null, 0.002);
     }
   });
 }

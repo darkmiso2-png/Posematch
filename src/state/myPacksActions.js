@@ -70,9 +70,72 @@ export function createMyPacksActions(state, notify) {
     return { ok: true, removed: res.removed };
   }
 
+  /**
+   * Добавляет позу в эфемерный сессионный список «Мой сет» (не пишет в localStorage/myPacks).
+   * @param {string} poseId
+   * @returns {{ ok: boolean, added: boolean, ids: string[] }}
+   */
+  function addIdeaSetPose(poseId) {
+    const id = typeof poseId === "string" ? poseId.trim() : "";
+    const current = Array.isArray(state.ideaSetIds) ? state.ideaSetIds : [];
+    if (!id) return { ok: false, added: false, ids: [...current] };
+    if (current.includes(id)) return { ok: true, added: false, ids: [...current] };
+    const next = [...current, id];
+    state.ideaSetIds = next;
+    notify();
+    return { ok: true, added: true, ids: [...next] };
+  }
+
+  /**
+   * Удаляет позу из эфемерного сессионного списка «Мой сет».
+   * @param {string} poseId
+   * @returns {{ ok: boolean, removed: boolean, ids: string[] }}
+   */
+  function removeIdeaSetPose(poseId) {
+    const id = typeof poseId === "string" ? poseId.trim() : "";
+    const current = Array.isArray(state.ideaSetIds) ? state.ideaSetIds : [];
+    if (!id) return { ok: false, removed: false, ids: [...current] };
+    if (!current.includes(id)) return { ok: true, removed: false, ids: [...current] };
+    const next = current.filter((item) => item !== id);
+    state.ideaSetIds = next;
+    notify();
+    return { ok: true, removed: true, ids: [...next] };
+  }
+
+  /**
+   * Переключает наличие позы в эфемерном списке «Мой сет».
+   * @param {string} poseId
+   * @returns {{ ok: boolean, inSet: boolean, ids: string[] }}
+   */
+  function toggleIdeaSetPose(poseId) {
+    const id = typeof poseId === "string" ? poseId.trim() : "";
+    const current = Array.isArray(state.ideaSetIds) ? state.ideaSetIds : [];
+    if (!id) return { ok: false, inSet: false, ids: [...current] };
+    if (current.includes(id)) {
+      const res = removeIdeaSetPose(id);
+      return { ok: res.ok, inSet: false, ids: res.ids };
+    }
+    const res = addIdeaSetPose(id);
+    return { ok: res.ok, inSet: true, ids: res.ids };
+  }
+
+  /**
+   * Очищает эфемерный сессионный список «Мой сет».
+   * @returns {void}
+   */
+  function clearIdeaSet() {
+    const hadAny = Array.isArray(state.ideaSetIds) && state.ideaSetIds.length > 0;
+    state.ideaSetIds = [];
+    if (hadAny) notify();
+  }
+
   return {
     addIdeaPack,
     addCustomUserPack,
-    removeUserPack
+    removeUserPack,
+    addIdeaSetPose,
+    removeIdeaSetPose,
+    toggleIdeaSetPose,
+    clearIdeaSet
   };
 }

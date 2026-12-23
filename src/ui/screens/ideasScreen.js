@@ -1,29 +1,30 @@
 import { IDEA_FILTERS, IDEA_PACKS } from "../../core/ideaPacksData.js";
 import {
   FEED_BATCH_SIZE,
+  buildIdeasShelves,
   computeNextVisibleCount,
   getAddedIdeaPackIds,
   getAllCollectionPacks,
-  getCreatorPacks,
   getFilteredIdeaPacks,
-  getFreeStartPacks,
   getHeroPack
 } from "../../core/ideasScreenLogic.js";
 import { AudioFX } from "../../services/audioFx.js";
 import { Haptics } from "../../services/hapticsService.js";
+import { createSquircleMascot } from "../squircleMascot.js";
 import { buildIdeasAllFlow, buildIdeasFilteredView } from "./ideasDomBuilder.js";
 import { preloadIdeaCoverImages } from "./ideasMediaHelper.js";
 import { renderIdeasSubscreenContent } from "./ideasShelfBuilder.js";
 
 /**
- * Экран «Идеи» (#screen-ideas): Hero, горизонтальные полки, сетка 4:3 с батч-подгрузкой
- * через IntersectionObserver и recessed-подэкран полки (`activeShelf`).
+ * Экран «Идеи» (#screen-ideas): шапка с живой кнопкой «Подкинь идею»,
+ * 6 фильтров, Hero, динамические 3:4 полки, батч-сетка и выезжающий подэкран полки.
  * @param {HTMLElement} root
  * @param {{
  *   onOpenPack: (packId: string) => void,
  *   onQuickAddPack: (pack: import("../../core/ideasTypes.js").IdeaPack) => { ok?: boolean } | void,
  *   onShootPack: (pack: import("../../core/ideasTypes.js").IdeaPack) => void,
- *   onSuggestPack: () => void
+ *   onOpenSurprise: () => void,
+ *   onOpenMyPoses?: () => void
  * }} actions
  */
 export function createIdeasScreen(root, actions) {
@@ -44,28 +45,53 @@ export function createIdeasScreen(root, actions) {
   /** @type {number | null} */
   let shelfUnmountTimerId = null;
   /** @type {(() => void) | null} */
-  let emptyMascotCleanup = null;
+  let viewMascotCleanup = null;
+  let headerMascotActive = true;
 
-  const heroPack = getHeroPack();
-  const creatorPacks = getCreatorPacks();
-  const freeStartPacks = getFreeStartPacks();
-  const allCollectionPacks = getAllCollectionPacks();
+  const heroPack = getHeroPack(IDEA_PACKS);
+  const shelves = buildIdeasShelves(IDEA_PACKS);
+  const allCollectionPacks = getAllCollectionPacks(IDEA_PACKS);
   preloadIdeaCoverImages(
     IDEA_PACKS.map((pack) => pack.coverPhotoUrl || pack.poses[0]?.photoUrl || "").filter(Boolean)
   );
 
+  const openSurprise = () => {
+    AudioFX.opticalDroplet(true);
+    Haptics.tap();
+    actions.onOpenSurprise();
+  };
+
   const mainLayer = document.createElement("div");
   mainLayer.className = "ideas-scroll-body ideas-main-layer";
 
-  const headerBlock = document.createElement("div");
+  const headerBlock = document.createElement("header");
   headerBlock.className = "ideas-header-block";
   const titleEl = document.createElement("h1");
   titleEl.className = "hub-title";
   titleEl.textContent = "Идеи";
-  const subtitleEl = document.createElement("p");
-  subtitleEl.className = "ideas-subtitle";
-  subtitleEl.textContent = "Сюжеты для съёмки · забирай к себе";
-  headerBlock.append(titleEl, subtitleEl);
+
+  const surpriseBtn = document.createElement("button");
+  surpriseBtn.type = "button";
+  surpriseBtn.className = "ideas-surprise-btn opal";
+  const surpriseSheen = document.createElement("span");
+  surpriseSheen.className = "ideas-surprise-sheen";
+  surpriseSheen.setAttribute("aria-hidden", "true");
+  const headerMascotWrap = document.createElement("span");
+  headerMascotWrap.className = "pozy-squircle--chip";
+  headerMascotWrap.setAttribute("aria-hidden", "true");
+  const headerMascot = createSquircleMascot({
+    size: "mini",
+    interactive: false,
+    active: true,
+    fixedExpression: "happy"
+  });
+  headerMascotWrap.appendChild(headerMascot.el);
+  const surpriseLabel = document.createElement("span");
+  surpriseLabel.className = "ideas-surprise-label";
+  surpriseLabel.textContent = "Подкинь идею";
+  surpriseBtn.append(surpriseSheen, headerMascotWrap, surpriseLabel);
+  surpriseBtn.addEventListener("click", openSurprise);
+  headerBlock.append(titleEl, surpriseBtn);
 
   const filterRow = document.createElement("div");
   filterRow.className = "ideas-filter-row";
@@ -82,11 +108,18 @@ export function createIdeasScreen(root, actions) {
     chip.type = "button";
     chip.className = "ideas-filter-chip";
     chip.dataset.filter = key;
+    if (key === "signature") {
+      const star = document.createElement("span");
+      star.className = "ideas-sig-star";
+      star.setAttribute("aria-hidden", "true");
+      star.textContent = "★";
+      chip.appendChild(star);
+    }
     const span = document.createElement("span");
     span.textContent = label;
     chip.appendChild(span);
     chip.addEventListener("click", () => {
-      AudioFX.playTick();
+      AudioFX.tabClick(1.04);
       Haptics.tick();
       if (activeFilter !== key) {
         activeFilter = key;
@@ -127,16 +160,16 @@ export function createIdeasScreen(root, actions) {
     }
   }
 
-  function destroyMascot() {
-    if (emptyMascotCleanup) {
-      emptyMascotCleanup();
-      emptyMascotCleanup = null;
+  function destroyViewMascots() {
+    if (viewMascotCleanup) {
+      viewMascotCleanup();
+      viewMascotCleanup = null;
     }
   }
 
   /** @param {import("../../core/ideasTypes.js").IdeaShelfId} shelf */
   function openShelf(shelf) {
-    AudioFX.playTick();
+    AudioFX.playTick(1.06);
     Haptics.tick();
     if (shelfUnmountTimerId !== null) {
       window.clearTimeout(shelfUnmountTimerId);
@@ -151,7 +184,7 @@ export function createIdeasScreen(root, actions) {
   function closeShelf(silent = false) {
     if (activeShelf === null) return;
     if (!silent) {
-      AudioFX.playTick();
+      AudioFX.softDismiss();
       Haptics.tick();
     }
     activeShelf = null;
@@ -193,7 +226,11 @@ export function createIdeasScreen(root, actions) {
   /** @param {import("../../core/types.js").AppState} state */
   function render(state) {
     lastState = state;
-    destroyMascot();
+    if (!headerMascotActive) {
+      headerMascot.update({ active: true });
+      headerMascotActive = true;
+    }
+    destroyViewMascots();
     clearObserver();
 
     for (const [key, btn] of chipBtns.entries()) {
@@ -206,9 +243,9 @@ export function createIdeasScreen(root, actions) {
     if (activeFilter === "all") {
       const allView = buildIdeasAllFlow({
         heroPack,
-        creatorPacks,
-        freeStartPacks,
+        shelves,
         allCollectionPacks,
+        totalPackCount: IDEA_PACKS.length,
         visibleCount,
         supportsObserver: typeof IntersectionObserver !== "undefined",
         subscreenClosed: activeShelf === null,
@@ -217,26 +254,27 @@ export function createIdeasScreen(root, actions) {
         onQuickAddPack: actions.onQuickAddPack,
         onShootPack: actions.onShootPack,
         onOpenShelf: openShelf,
-        onSuggestPack: actions.onSuggestPack
+        onOpenSurprise: openSurprise
       });
+      viewMascotCleanup = allView.destroyMascot;
       feedHost.replaceChildren(allView.el);
       if (allView.sentinel) attachBatchObserver(allView.sentinel, state);
     } else {
       const filteredView = buildIdeasFilteredView({
         activeFilter,
-        filteredPacks: getFilteredIdeaPacks(activeFilter),
+        filteredPacks: getFilteredIdeaPacks(activeFilter, IDEA_PACKS),
         addedIds,
         onOpenPack: actions.onOpenPack,
-        onSuggestPack: actions.onSuggestPack,
+        onOpenSurprise: openSurprise,
         onResetFilter: () => {
-          AudioFX.playTick();
+          AudioFX.playTick(1.0);
           Haptics.tick();
           activeFilter = "all";
           visibleCount = FEED_BATCH_SIZE;
           if (lastState) render(lastState);
         }
       });
-      emptyMascotCleanup = filteredView.destroyMascot;
+      viewMascotCleanup = filteredView.destroyMascot;
       feedHost.replaceChildren(filteredView.el);
     }
 
@@ -247,8 +285,7 @@ export function createIdeasScreen(root, actions) {
     subLayer.setAttribute("aria-hidden", String(!isSubOpen));
     renderIdeasSubscreenContent(subLayer, {
       renderedShelf,
-      creatorPacks,
-      freeStartPacks,
+      shelves,
       addedIds,
       onClose: () => closeShelf(false),
       onOpenPack: actions.onOpenPack
@@ -257,7 +294,11 @@ export function createIdeasScreen(root, actions) {
 
   function cleanup() {
     clearObserver();
-    destroyMascot();
+    destroyViewMascots();
+    if (headerMascotActive) {
+      headerMascot.update({ active: false });
+      headerMascotActive = false;
+    }
     if (shelfUnmountTimerId !== null) {
       window.clearTimeout(shelfUnmountTimerId);
       shelfUnmountTimerId = null;

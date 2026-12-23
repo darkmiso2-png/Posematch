@@ -5,15 +5,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { IDEA_PACKS } from "../src/core/ideaPacksData.js";
 import {
   FEED_BATCH_SIZE,
+  buildIdeasShelves,
   computeNextVisibleCount,
   getAddedIdeaPackIds,
   getAllCollectionPacks,
-  getCreatorPacks,
+  getDuoShelfPacks,
   getFilteredIdeaPacks,
-  getFreeStartPacks,
-  getHandleInitial,
   getHeroPack,
+  getHomeShelfPacks,
   getShelfMeta,
+  getSignaturePacks,
   pluralCollections
 } from "../src/core/ideasScreenLogic.js";
 import { createUserPackFromIdea } from "../src/core/myPacksLogic.js";
@@ -24,7 +25,7 @@ import { installPosesMinimalDom } from "./posesDomMock.js";
 
 const ROOT = resolve(process.cwd());
 
-describe("0.18b: ideasScreenLogic & IdeasScreen", () => {
+describe("0.18b / v1.3: ideasScreenLogic & IdeasScreen", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     installPosesMinimalDom();
@@ -37,74 +38,107 @@ describe("0.18b: ideasScreenLogic & IdeasScreen", () => {
     vi.unstubAllGlobals();
   });
 
-  it("ideasScreenLogic: DOM-free чистота, сортировка полок, фильтры и плюрализация", () => {
+  it("ideasScreenLogic: DOM-free чистота, полки v1.3 (авто-скрытие пустых), фильтры и плюрализация", () => {
     const logicSrc = readFileSync(resolve(ROOT, "src/core/ideasScreenLogic.js"), "utf8");
     expect(logicSrc).not.toMatch(/\b(?:document|window|navigator|localStorage)\s*\./);
     expect(logicSrc).not.toMatch(/\btypeof\s+(?:document|window|navigator|localStorage)\b/);
+    expect(logicSrc).not.toContain("\u00b7");
 
     expect(pluralCollections(1)).toBe("1 подборка");
     expect(pluralCollections(2)).toBe("2 подборки");
     expect(pluralCollections(5)).toBe("5 подборок");
     expect(pluralCollections(11)).toBe("11 подборок");
-    expect(getHandleInitial("@m.sokolov")).toBe("M");
-    expect(getHandleInitial(undefined)).toBe("P");
 
     const hero = getHeroPack();
     expect(hero.isHero).toBe(true);
-    expect(getCreatorPacks().length).toBeGreaterThan(0);
-    expect(getFreeStartPacks().every((p) => p.priceRub === null && !p.isHero)).toBe(true);
+    expect(hero.heroBadge).toBe("Выбор Pozy");
+    expect(getSignaturePacks()).toEqual([]);
+    expect(getHomeShelfPacks().length).toBeGreaterThan(0);
+    expect(getDuoShelfPacks().length).toBeGreaterThan(0);
+    expect(buildIdeasShelves().map((s) => s.id)).toEqual(["home", "duo"]);
     expect(getAllCollectionPacks().some((p) => p.id === hero.id)).toBe(false);
-    expect(getFilteredIdeaPacks("cafe").every((p) => p.tags.includes("cafe"))).toBe(true);
+    expect(getFilteredIdeaPacks("signature")).toEqual([]);
+    expect(getFilteredIdeaPacks("portrait").every((p) => p.tags.includes("portrait"))).toBe(true);
+    expect(
+      getFilteredIdeaPacks("duo").every((p) => p.tags.includes("duo") || p.tags.includes("couple"))
+    ).toBe(true);
     expect(computeNextVisibleCount(4, 11, FEED_BATCH_SIZE)).toBe(8);
     expect(computeNextVisibleCount(8, 11, FEED_BATCH_SIZE)).toBe(11);
 
     const added = getAddedIdeaPackIds([createUserPackFromIdea(IDEA_PACKS[1], 100)]);
     expect(added.has(IDEA_PACKS[1].id)).toBe(true);
-    expect(getShelfMeta("creators", 4).subtitle).toContain("4 подборки");
-    expect(getShelfMeta("free", 4).title).toBe("Бесплатный старт");
+    expect(getShelfMeta("signature", 4).title).toBe("Золотой стандарт");
+    expect(getShelfMeta("home", 2).title).toBe("Дома без студии");
+    expect(getShelfMeta("home", 2).subtitle).not.toContain("\u00b7");
+    expect(getShelfMeta("duo", 3).title).toBe("Снимаем вдвоём");
   });
 
-  it("IdeasScreen: рендерит шапку, фильтры, Hero, полки и graceful fallback без IntersectionObserver", () => {
+  it("IdeasScreen: рендерит шапку с «Подкинь идею», 6 фильтров, Hero, полки home/duo и пустое signature", () => {
     const root = document.createElement("section");
     const onOpenPack = vi.fn();
     const onQuickAddPack = vi.fn();
     const onShootPack = vi.fn();
-    const onSuggestPack = vi.fn();
+    const onOpenSurprise = vi.fn();
 
     const screen = createIdeasScreen(root, {
       onOpenPack,
       onQuickAddPack,
       onShootPack,
-      onSuggestPack
+      onOpenSurprise
     });
     const state = createInitialState();
     state.currentScreen = "ideas";
     screen.render(state);
 
     expect(root.querySelector(".hub-title")?.textContent).toBe("Идеи");
-    expect(root.querySelector(".ideas-subtitle")?.textContent).toBe(
-      "Сюжеты для съёмки · забирай к себе"
+    expect(root.querySelector(".ideas-subtitle")).toBeNull();
+    const surpriseBtn = /** @type {HTMLButtonElement | null} */ (
+      root.querySelector(".ideas-surprise-btn")
     );
+    expect(surpriseBtn).not.toBeNull();
+    expect(root.textContent).not.toContain("\u00b7");
+    surpriseBtn?.click();
+    expect(onOpenSurprise).toHaveBeenCalledTimes(1);
 
     const chips = /** @type {HTMLButtonElement[]} */ (
       Array.from(root.querySelectorAll(".ideas-filter-chip"))
     );
-    expect(chips).toHaveLength(6);
+    expect(chips.map((el) => el.dataset.filter)).toEqual([
+      "all",
+      "signature",
+      "home",
+      "street",
+      "portrait",
+      "duo"
+    ]);
     expect(root.querySelector(".ideas-hero-title")?.textContent).toBe(getHeroPack().title);
-    expect(root.querySelectorAll(".ideas-shelf")).toHaveLength(2);
+
+    const shelves = Array.from(root.querySelectorAll(".ideas-shelf"));
+    expect(shelves).toHaveLength(2);
+    expect(shelves.map((el) => /** @type {HTMLElement} */ (el).dataset.shelf)).toEqual([
+      "home",
+      "duo"
+    ]);
 
     // Без IntersectionObserver все 11 карточек показываются сразу без sentinel
     const allCards = root.querySelectorAll(".idea-pack-card");
     expect(allCards).toHaveLength(getAllCollectionPacks().length);
     expect(root.querySelector(".ideas-load-sentinel")).toBeNull();
 
-    // Фильтр «Кофейня» скрывает Hero и полки и показывает только подходящие 4:3 подборки
-    const cafeChip = chips.find((el) => el.dataset.filter === "cafe");
-    cafeChip?.click();
+    // Фильтр «Signature» в Части 1 пуст -> empty state без карточек и с рабочей кнопкой сброса
+    const sigChip = chips.find((el) => el.dataset.filter === "signature");
+    sigChip?.click();
+    expect(root.querySelector(".ideas-hero")).toBeNull();
+    expect(root.querySelectorAll(".ideas-shelf")).toHaveLength(0);
+    expect(root.querySelectorAll(".idea-pack-card")).toHaveLength(0);
+
+    // Фильтр «Портрет» скрывает Hero и полки и показывает мигрированные подборки (в т.ч. cafe)
+    const portraitChip = chips.find((el) => el.dataset.filter === "portrait");
+    portraitChip?.click();
     expect(root.querySelector(".ideas-hero")).toBeNull();
     expect(root.querySelectorAll(".ideas-shelf")).toHaveLength(0);
     expect(root.querySelectorAll(".idea-pack-card")).toHaveLength(
-      getFilteredIdeaPacks("cafe").length
+      getFilteredIdeaPacks("portrait").length
     );
 
     // Клик по карточке открывает шторку ideaPack
@@ -136,7 +170,7 @@ describe("0.18b: ideasScreenLogic & IdeasScreen", () => {
       onOpenPack: vi.fn(),
       onQuickAddPack: vi.fn(),
       onShootPack: vi.fn(),
-      onSuggestPack: vi.fn()
+      onOpenSurprise: vi.fn()
     });
     const state = createInitialState();
     state.currentScreen = "ideas";
@@ -172,13 +206,13 @@ describe("0.18b: ideasScreenLogic & IdeasScreen", () => {
       onOpenPack: vi.fn(),
       onQuickAddPack: vi.fn(),
       onShootPack: vi.fn(),
-      onSuggestPack: vi.fn()
+      onOpenSurprise: vi.fn()
     });
     const state = createInitialState();
     state.currentScreen = "ideas";
     screen.render(state);
 
-    // Открываем полку «От фотографов»
+    // Открываем полку «Дома без студии»
     const shelfBtn = /** @type {HTMLButtonElement | null} */ (
       root.querySelectorAll(".ideas-shelf-all-btn")[0]
     );
@@ -186,7 +220,8 @@ describe("0.18b: ideasScreenLogic & IdeasScreen", () => {
     expect(screen.hasOpenShelf()).toBe(true);
     expect(root.querySelector(".ideas-main-layer")?.classList.contains("is-recessed")).toBe(true);
     expect(root.querySelector(".ideas-subscreen")?.classList.contains("is-open")).toBe(true);
-    expect(root.querySelector(".ideas-subscreen-title")?.textContent).toBe("От фотографов");
+    expect(root.querySelector(".ideas-subscreen-title")?.textContent).toBe("Дома без студии");
+    expect(root.querySelector(".ideas-subscreen")?.textContent).not.toContain("\u00b7");
 
     // Кнопка ‹ Идеи закрывает подэкран
     /** @type {HTMLButtonElement | null} */ (root.querySelector(".ideas-back-btn"))?.click();

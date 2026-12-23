@@ -9,8 +9,10 @@ const TAB_SCREENS = new Set(["hub", "ideas", "gallery", "settings"]);
 /** @type {Record<string, readonly Record<string, string>[]>} */
 const TAB_ICON_SPECS = {
   pose: [
-    { tag: "circle", cx: "12", cy: "5.2", r: "2.2" },
-    { tag: "path", d: "M7 10.5 L12 8.8 L17 10.5 M12 8.8 V15.2 M9 20.5 L12 15.2 L15 20.5" }
+    { tag: "rect", x: "3.5", y: "3.5", width: "7", height: "7", rx: "2" },
+    { tag: "rect", x: "13.5", y: "3.5", width: "7", height: "7", rx: "2" },
+    { tag: "rect", x: "3.5", y: "13.5", width: "7", height: "7", rx: "2" },
+    { tag: "rect", x: "13.5", y: "13.5", width: "7", height: "7", rx: "2" }
   ],
   sparkle: [
     {

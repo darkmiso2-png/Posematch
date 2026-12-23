@@ -20,5 +20,9 @@ export const V13_ONLY_STEPS = new Set([
   "camera:v13-camera-nopose-ideas",
   "gallery:v13-gal-burst-best",
   "gallery:v13-gal-xray-breakdown",
-  "gallery:v13-gallery-split-aligned"
+  "gallery:v13-gallery-split-aligned",
+  "ideas:v13-ideas-home",
+  "ideas:v13-ideas-pack-sheet",
+  "ideas:v13-ideas-pose-detail",
+  "ideas:v13-ideas-surprise-single"
 ]);

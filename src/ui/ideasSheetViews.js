@@ -1,15 +1,11 @@
 import { FRAMING_LABELS } from "../core/constants.js";
-import { IDEA_PACKS } from "../core/ideaPacksData.js";
-import { getAddedIdeaPackIds } from "../core/ideasScreenLogic.js";
 import { pluralPoses } from "../core/poseCatalogLogic.js";
-import { AudioFX } from "../services/audioFx.js";
-import { Haptics } from "../services/hapticsService.js";
+import { renderIdeaPackSheet } from "./ideasPackSheetView.js";
+import { renderIdeaPoseDetailSheet } from "./ideasPoseDetailView.js";
+import { renderIdeaSurpriseSheet } from "./ideasSurpriseSheetView.js";
 import { resolvePosePhotoSrc } from "./poseRefMedia.js";
 import { createIdeaCoverMedia } from "./screens/ideasMediaHelper.js";
 import { createUiIcon } from "./uiIcons.js";
-
-const PAID_GATE_MSG =
-  "Оплата авторских подборок откроется совсем скоро — пока доступны бесплатные подборки.";
 
 /**
  * @template {keyof HTMLElementTagNameMap} K
@@ -79,7 +75,7 @@ function buildPackSheetHead(
 }
 
 /**
- * Создаёт карточку превью 4:3 для списка поз внутри шторки подборки.
+ * Создаёт карточку превью 4:3 для списка поз внутри шторки пользовательской подборки `userPack`.
  * @param {import("../core/types.js").PoseReference} pose
  * @param {number} idx
  * @param {(() => void) | null} [onTap]
@@ -132,111 +128,40 @@ function buildPreviewCard(pose, idx, onTap = null) {
  * @property {(pack: import("../core/ideasTypes.js").IdeaPack) => void | { ok: boolean, error?: string, reason?: string }} onShootIdeaPack
  * @property {(pack: import("../core/ideasTypes.js").UserPack, startPoseId?: string) => void} onShootUserPack
  * @property {(packId: string) => void | { ok: boolean, error?: string }} onRemoveUserPack
+ * @property {(poseId: string) => { ok: boolean, added: boolean, ids: string[] }} [onAddIdeaSetPose]
+ * @property {(poseId: string) => { ok: boolean, removed: boolean, ids: string[] }} [onRemoveIdeaSetPose]
+ * @property {(poseId: string) => { ok: boolean, inSet: boolean, ids: string[] }} [onToggleIdeaSetPose]
+ * @property {(pose: import("../core/types.js").PoseReference) => void | { ok: boolean, error?: string }} [onShootSinglePose]
+ * @property {(poseIds: readonly string[]) => void | { ok: boolean, error?: string }} [onShootIdeaSet]
+ * @property {(pose: import("../core/types.js").PoseReference) => void} [onSetActiveReference]
  */
 
 /**
- * Регистрирует нижние шторки `ideaPack` и `userPack` в едином контроллере `BottomSheet`.
- * @param {{ registerView: (kind: string, renderer: import("./bottomSheet.js").SheetViewRenderer) => void }} bottomSheet
+ * Регистрирует нижние шторки `ideaPack`, `ideaPoseDetail`, `ideaSurprise` и `userPack` в `BottomSheet`.
+ * @param {{
+ *   registerView: (kind: string, renderer: import("./bottomSheet.js").SheetViewRenderer) => void,
+ *   open?: (kind: string, payload?: Record<string, unknown>) => boolean
+ * }} bottomSheet
  * @param {IdeasSheetDeps} deps
  */
 export function registerIdeasSheetViews(bottomSheet, deps) {
+  /**
+   * @param {string} kind
+   * @param {Record<string, unknown>} [nextPayload]
+   * @returns {boolean}
+   */
+  const navigateSheet = (kind, nextPayload = {}) => Boolean(bottomSheet.open?.(kind, nextPayload));
+
   bottomSheet.registerView("ideaPack", (panel, payload, ctx) => {
-    const packId = typeof payload?.packId === "string" ? payload.packId : "";
-    const pack = IDEA_PACKS.find((item) => item.id === packId);
-    if (!pack) {
-      ctx.close(false);
-      return;
-    }
+    renderIdeaPackSheet(panel, payload, ctx, deps, navigateSheet);
+  });
 
-    const isPaid = pack.priceRub !== null;
-    let isAdded = getAddedIdeaPackIds(deps.getState().myPacks).has(pack.id);
-    const initialBadge = isAdded ? "В Позах" : isPaid ? `${pack.priceRub} ₽` : "Бесплатно";
+  bottomSheet.registerView("ideaPoseDetail", (panel, payload, ctx) => {
+    renderIdeaPoseDetailSheet(panel, payload, ctx, deps, navigateSheet);
+  });
 
-    const { head, statusBadge } = buildPackSheetHead(
-      initialBadge,
-      pack.title,
-      "Закрыть просмотр подборки",
-      () => ctx.close(true),
-      isAdded,
-      false,
-      pack.author
-    );
-
-    const desc = mk("p", "pack-sheet-desc", pack.description);
-    const grid = mk("div", "pack-sheet-grid");
-    grid.setAttribute("role", "list");
-    grid.setAttribute("aria-label", `Позы подборки «${pack.title}»`);
-    pack.poses.forEach((pose, idx) => grid.appendChild(buildPreviewCard(pose, idx, null)));
-
-    const errBox = createSheetErrorBox();
-    const gateNote = mk("p", "pack-sheet-gate-note");
-    gateNote.hidden = true;
-    const footerWrap = mk("div", "pack-sheet-actions");
-
-    const renderFooter = () => {
-      if (isAdded) {
-        const split = mk("div", "pack-sheet-cta-split");
-        const addedBtn = mk("button", "pack-sheet-added-btn");
-        addedBtn.setAttribute("aria-label", "Подборка в Позах — закрыть");
-        const addedIc = mk("span", "pack-sheet-added-ic");
-        addedIc.setAttribute("aria-hidden", "true");
-        addedIc.appendChild(createUiIcon("check", 14, 2.4));
-        addedBtn.append(addedIc, mk("span", "", "В Позах"));
-        addedBtn.addEventListener("click", () => ctx.close(true));
-
-        const shootBtn = mk("button", "btn-pearl pack-sheet-cta pack-sheet-shoot-btn tabnum");
-        shootBtn.append(createUiIcon("camera", 16, 2), mk("span", "", "Снимать подборку"));
-        shootBtn.addEventListener("click", () => {
-          errBox.hidden = true;
-          gateNote.hidden = true;
-          const res = deps.onShootIdeaPack(pack);
-          if (!res || res.ok) return;
-          const target = res.reason === "paid" ? gateNote : errBox;
-          target.textContent =
-            res.error || (res.reason === "paid" ? PAID_GATE_MSG : "Не удалось запустить подборку.");
-          target.hidden = false;
-        });
-
-        split.append(addedBtn, shootBtn);
-        footerWrap.replaceChildren(split);
-        return;
-      }
-
-      if (isPaid) {
-        const payBtn = mk("button", "btn-pearl pack-sheet-cta pack-sheet-pay-btn tabnum");
-        payBtn.appendChild(mk("span", "", `Открыть подборку · ${pack.priceRub} ₽`));
-        payBtn.addEventListener("click", () => {
-          AudioFX.playTick();
-          Haptics.tick();
-          errBox.hidden = true;
-          gateNote.textContent = PAID_GATE_MSG;
-          gateNote.hidden = false;
-        });
-        footerWrap.replaceChildren(payBtn);
-        return;
-      }
-
-      const saveBtn = mk("button", "btn-pearl pack-sheet-cta pack-sheet-save-btn tabnum");
-      saveBtn.append(createUiIcon("plus", 16, 2.2), mk("span", "", "Добавить в Позы"));
-      saveBtn.addEventListener("click", () => {
-        errBox.hidden = true;
-        gateNote.hidden = true;
-        const res = deps.onAddIdeaPack(pack);
-        if (!res.ok) {
-          errBox.textContent = res.error || "Не удалось сохранить подборку.";
-          errBox.hidden = false;
-          return;
-        }
-        isAdded = true;
-        statusBadge.className = "pack-sheet-price pack-sheet-price--added tabnum";
-        statusBadge.replaceChildren(createUiIcon("check", 11, 2.4), mk("span", "", "В Позах"));
-        renderFooter();
-      });
-      footerWrap.replaceChildren(saveBtn);
-    };
-
-    renderFooter();
-    panel.append(head, desc, grid, errBox, gateNote, footerWrap);
+  bottomSheet.registerView("ideaSurprise", (panel, payload, ctx) => {
+    renderIdeaSurpriseSheet(panel, payload, ctx, deps, navigateSheet);
   });
 
   bottomSheet.registerView("userPack", (panel, payload, ctx) => {

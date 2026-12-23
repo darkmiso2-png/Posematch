@@ -1,98 +1,9 @@
 import { IDEA_FILTERS } from "../../core/ideaPacksData.js";
-import { getHandleInitial, pluralCollections } from "../../core/ideasScreenLogic.js";
-import { pluralPoses } from "../../core/poseCatalogLogic.js";
+import { pluralCollections } from "../../core/ideasScreenLogic.js";
 import { createSquircleMascot } from "../squircleMascot.js";
 import { createUiIcon } from "../uiIcons.js";
-import { createIdeaCoverMedia } from "./ideasMediaHelper.js";
-import { buildHeroCard, buildShelfSection } from "./ideasShelfBuilder.js";
-
-/**
- * @param {import("../../core/ideasTypes.js").IdeaPack} pack
- * @param {boolean} isAdded
- * @returns {string}
- */
-export function formatPackChipLabel(pack, isAdded) {
-  if (isAdded) return "В Позах ✓";
-  return pack.priceRub !== null ? `${pack.priceRub} ₽` : "Бесплатно";
-}
-
-/**
- * Создаёт карточку подборки 4:3 для 2-колоночной сетки.
- * @param {import("../../core/ideasTypes.js").IdeaPack} pack
- * @param {number} _idx
- * @param {ReadonlySet<string>} addedIds
- * @param {{ showCreatorStyle?: boolean, onOpenPack: (packId: string) => void }} opts
- * @returns {HTMLButtonElement}
- */
-export function buildIdeaGridCard(pack, _idx, addedIds, opts) {
-  const isAdded = addedIds.has(pack.id);
-  const coverUrl = pack.coverPhotoUrl || pack.poses[0]?.photoUrl || "";
-  const btn = document.createElement("button");
-  btn.type = "button";
-  btn.className = "idea-pack-card glass opal";
-  btn.dataset.packId = pack.id;
-  btn.setAttribute("aria-label", `Открыть подборку «${pack.title}»`);
-  btn.addEventListener("click", () => opts.onOpenPack(pack.id));
-
-  const stage = document.createElement("div");
-  stage.className = `idea-pack-stage${coverUrl ? " has-photo" : ""}`;
-  stage.style.background = pack.accentBg;
-  stage.appendChild(
-    createIdeaCoverMedia({
-      src: coverUrl,
-      alt: pack.title,
-      framing: pack.poses[0]?.framing,
-      photoPosition: pack.photoPosition || pack.poses[0]?.photoPosition,
-      landmarks: pack.poses[0]?.landmarks,
-      eager: true
-    })
-  );
-
-  const chip = document.createElement("span");
-  chip.className = `idea-pack-chip tabnum${isAdded ? " is-added" : ""}`;
-  chip.textContent = formatPackChipLabel(pack, isAdded);
-  stage.appendChild(chip);
-
-  const meta = document.createElement("div");
-  meta.className = "idea-pack-meta";
-  if (opts.showCreatorStyle && pack.authorHandle) {
-    const byline = document.createElement("div");
-    byline.className = "ideas-creator-byline";
-    const avatar = document.createElement("span");
-    avatar.className = "ideas-creator-avatar";
-    avatar.setAttribute("aria-hidden", "true");
-    avatar.textContent = getHandleInitial(pack.authorHandle);
-    const handle = document.createElement("span");
-    handle.className = "ideas-creator-handle";
-    handle.textContent = pack.authorHandle;
-    byline.append(avatar, handle);
-    meta.appendChild(byline);
-  }
-
-  const title = document.createElement("span");
-  title.className = "idea-pack-title";
-  title.textContent = pack.title;
-
-  const sub = document.createElement("span");
-  sub.className = "idea-pack-sub tabnum";
-  const posesCountLabel = pluralPoses(pack.poseCount);
-  if (opts.showCreatorStyle && pack.authorStyle) {
-    sub.textContent = `${posesCountLabel} · ${pack.authorStyle}`;
-  } else if (pack.authorHandle) {
-    sub.classList.add("has-creator-pill");
-    const countSpan = document.createElement("span");
-    countSpan.textContent = posesCountLabel;
-    const pill = document.createElement("span");
-    pill.className = "idea-creator-pill";
-    pill.textContent = pack.authorHandle;
-    sub.append(countSpan, pill);
-  } else {
-    sub.textContent = `${posesCountLabel} · ${pack.framingSummary}`;
-  }
-  meta.append(title, sub);
-  btn.append(stage, meta);
-  return btn;
-}
+import { buildHeroCard } from "./ideasHeroBuilder.js";
+import { buildIdeaPosterCard, buildShelfSection } from "./ideasShelfBuilder.js";
 
 /**
  * Индикатор догрузки следующего батча (IntersectionObserver sentinel).
@@ -111,83 +22,109 @@ function buildLoadSentinel() {
 }
 
 /**
- * Финальная карточка предложения авторской подборки.
+ * Финальная карточка «Пози подкинет идею» со сквиртлом Pozy.
+ * @param {number} totalPackCount
  * @param {boolean} showEndNote
- * @param {() => void} onSuggestPack
- * @returns {HTMLDivElement}
+ * @param {() => void} onOpenSurprise
+ * @returns {{ el: HTMLDivElement, destroy: () => void }}
  */
-function buildFinaleBlock(showEndNote, onSuggestPack) {
+function buildFinaleSurpriseBlock(totalPackCount, showEndNote, onOpenSurprise) {
   const finale = document.createElement("div");
   finale.className = "ideas-finale";
 
-  const suggestBtn = document.createElement("button");
-  suggestBtn.type = "button";
-  suggestBtn.className = "ideas-suggest-card glass opal";
-  suggestBtn.addEventListener("click", onSuggestPack);
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "ideas-finale-surprise opal";
+  btn.addEventListener("click", onOpenSurprise);
 
-  const copy = document.createElement("div");
-  copy.className = "ideas-suggest-copy";
+  const mascot = createSquircleMascot({
+    size: "mini",
+    interactive: false,
+    active: false,
+    fixedExpression: "happy"
+  });
+
+  const copy = document.createElement("span");
+  copy.className = "ideas-finale-copy";
   const kicker = document.createElement("span");
-  kicker.className = "ideas-suggest-kicker";
-  kicker.textContent = "Снимаешь крутые кадры?";
+  kicker.className = "ideas-finale-kicker";
+  kicker.textContent = "Не знаешь, с чего начать?";
   const action = document.createElement("span");
-  action.className = "ideas-suggest-action";
-  action.textContent = "Предложить подборку →";
+  action.className = "ideas-finale-action";
+  action.textContent = "Пози подкинет идею";
   copy.append(kicker, action);
 
-  const iconWrap = document.createElement("span");
-  iconWrap.className = "ideas-suggest-ic";
-  iconWrap.setAttribute("aria-hidden", "true");
-  iconWrap.appendChild(createUiIcon("sparkle", 16, 1.8));
+  const arrow = document.createElement("span");
+  arrow.className = "ideas-finale-arrow";
+  arrow.setAttribute("aria-hidden", "true");
+  arrow.appendChild(createUiIcon("arrowRight", 15, 2));
 
-  suggestBtn.append(copy, iconWrap);
-  finale.appendChild(suggestBtn);
+  btn.append(mascot.el, copy, arrow);
+  finale.appendChild(btn);
 
   if (showEndNote) {
     const note = document.createElement("p");
-    note.className = "ideas-end-note";
-    note.textContent = "Все подборки просмотрены";
+    note.className = "ideas-end-note tabnum";
+    note.textContent = `Все ${pluralCollections(totalPackCount)} просмотрены`;
     finale.appendChild(note);
   }
-  return finale;
+
+  return { el: finale, destroy: () => mascot.destroy() };
 }
 
 /**
- * Защитное пустое состояние при отсутствии подборок по сценарию.
+ * Пустое состояние фильтра с растерянным сквиртлом Пози и двумя действиями.
  * @param {() => void} onReset
+ * @param {() => void} onOpenSurprise
  * @returns {{ el: HTMLElement, destroy: () => void }}
  */
-function buildEmptyIdeasFilterState(onReset) {
+function buildEmptyIdeasFilterState(onReset, onOpenSurprise) {
   const box = document.createElement("div");
-  box.className = "empty-box glass opal";
+  box.className = "empty-box ideas-state-box opal";
 
   const mascot = createSquircleMascot({
     size: "sm",
-    active: true,
-    enableMicroEmotions: false,
+    interactive: false,
+    active: false,
     fixedExpression: "puzzled"
   });
 
-  const text = document.createElement("span");
-  text.textContent = "По этому сценарию подборок пока нет";
+  const title = document.createElement("h2");
+  title.className = "ideas-state-title";
+  title.textContent = "Пока здесь тихо";
+
+  const text = document.createElement("p");
+  text.className = "ideas-state-text";
+  text.textContent =
+    "По этому фильтру подборок не нашлось. Посмотри все идеи или попроси Пози выбрать кадр";
+
+  const actions = document.createElement("div");
+  actions.className = "ideas-state-actions";
 
   const resetBtn = document.createElement("button");
   resetBtn.type = "button";
-  resetBtn.className = "empty-reset-btn clear-glass";
+  resetBtn.className = "btn-pearl btn-pearl--pill empty-reset-btn";
   resetBtn.textContent = "Показать все";
   resetBtn.addEventListener("click", onReset);
 
-  box.append(mascot.el, text, resetBtn);
+  const surpriseBtn = document.createElement("button");
+  surpriseBtn.type = "button";
+  surpriseBtn.className = "ideas-state-secondary-btn";
+  surpriseBtn.textContent = "Подкинь идею";
+  surpriseBtn.addEventListener("click", onOpenSurprise);
+
+  actions.append(resetBtn, surpriseBtn);
+  box.append(mascot.el, title, text, actions);
   return { el: box, destroy: () => mascot.destroy() };
 }
 
 /**
- * Собирает поток режима «Все»: Hero, 2 полки и 2-колоночную сетку с sentinel.
+ * Собирает поток режима «Все»: Hero, непустые полки и 2-колоночную сетку 3:4 с sentinel.
  * @param {{
  *   heroPack: import("../../core/ideasTypes.js").IdeaPack,
- *   creatorPacks: readonly import("../../core/ideasTypes.js").IdeaPack[],
- *   freeStartPacks: readonly import("../../core/ideasTypes.js").IdeaPack[],
+ *   shelves: readonly { id: import("../../core/ideasTypes.js").IdeaShelfId, title: string, packs: import("../../core/ideasTypes.js").IdeaPack[] }[],
  *   allCollectionPacks: readonly import("../../core/ideasTypes.js").IdeaPack[],
+ *   totalPackCount: number,
  *   visibleCount: number,
  *   supportsObserver: boolean,
  *   subscreenClosed: boolean,
@@ -196,9 +133,9 @@ function buildEmptyIdeasFilterState(onReset) {
  *   onQuickAddPack: (pack: import("../../core/ideasTypes.js").IdeaPack) => { ok?: boolean } | void,
  *   onShootPack: (pack: import("../../core/ideasTypes.js").IdeaPack) => void,
  *   onOpenShelf: (shelf: import("../../core/ideasTypes.js").IdeaShelfId) => void,
- *   onSuggestPack: () => void
+ *   onOpenSurprise: () => void
  * }} params
- * @returns {{ el: HTMLElement, sentinel: HTMLElement | null }}
+ * @returns {{ el: HTMLElement, sentinel: HTMLElement | null, destroyMascot: (() => void) | null }}
  */
 export function buildIdeasAllFlow(params) {
   const flow = document.createElement("div");
@@ -211,36 +148,28 @@ export function buildIdeasAllFlow(params) {
       onShootPack: params.onShootPack
     })
   );
-  flow.appendChild(
-    buildShelfSection({
-      shelfId: "creators",
-      title: "От фотографов",
-      packs: params.creatorPacks,
+
+  for (const shelf of params.shelves) {
+    const section = buildShelfSection({
+      shelfId: shelf.id,
+      title: shelf.title,
+      packs: shelf.packs,
       addedIds: params.addedIds,
       onOpenShelf: params.onOpenShelf,
       onOpenPack: params.onOpenPack
-    })
-  );
-  flow.appendChild(
-    buildShelfSection({
-      shelfId: "free",
-      title: "Бесплатный старт",
-      packs: params.freeStartPacks,
-      addedIds: params.addedIds,
-      onOpenShelf: params.onOpenShelf,
-      onOpenPack: params.onOpenPack
-    })
-  );
+    });
+    if (section) flow.appendChild(section);
+  }
 
   const allSection = document.createElement("section");
   allSection.className = "ideas-all-section";
-  allSection.setAttribute("aria-label", "Все подборки");
+  allSection.setAttribute("aria-label", "На каждый день");
 
   const head = document.createElement("div");
   head.className = "ideas-section-head";
   const h2 = document.createElement("h2");
   h2.className = "ideas-section-title";
-  h2.textContent = "Все подборки";
+  h2.textContent = "На каждый день";
   const count = document.createElement("span");
   count.className = "ideas-section-count tabnum";
   count.textContent = String(params.allCollectionPacks.length);
@@ -254,35 +183,40 @@ export function buildIdeasAllFlow(params) {
 
   const grid = document.createElement("div");
   grid.className = "ideas-grid";
-  visiblePacks.forEach((pack, idx) =>
+  for (const pack of visiblePacks) {
     grid.appendChild(
-      buildIdeaGridCard(pack, idx, params.addedIds, {
-        showCreatorStyle: false,
+      buildIdeaPosterCard(pack, params.addedIds, {
+        variantClass: "idea-pack-card",
         onOpenPack: params.onOpenPack
       })
-    )
-  );
+    );
+  }
 
   allSection.append(head, grid);
+  /** @type {HTMLElement | null} */
   let sentinel = null;
+  /** @type {(() => void) | null} */
+  let destroyMascot = null;
   if (hasMore && params.subscreenClosed) {
     sentinel = buildLoadSentinel();
     allSection.appendChild(sentinel);
   } else {
-    allSection.appendChild(buildFinaleBlock(true, params.onSuggestPack));
+    const finale = buildFinaleSurpriseBlock(params.totalPackCount, true, params.onOpenSurprise);
+    destroyMascot = finale.destroy;
+    allSection.appendChild(finale.el);
   }
   flow.appendChild(allSection);
-  return { el: flow, sentinel };
+  return { el: flow, sentinel, destroyMascot };
 }
 
 /**
- * Собирает отфильтрованную сетку подборок по сценарию.
+ * Собирает отфильтрованную 3:4 сетку подборок по выбранному сценарию.
  * @param {{
  *   activeFilter: import("../../core/ideasTypes.js").IdeaFilter,
  *   filteredPacks: readonly import("../../core/ideasTypes.js").IdeaPack[],
  *   addedIds: ReadonlySet<string>,
  *   onOpenPack: (packId: string) => void,
- *   onSuggestPack: () => void,
+ *   onOpenSurprise: () => void,
  *   onResetFilter: () => void
  * }} params
  * @returns {{ el: HTMLElement, destroyMascot: (() => void) | null }}
@@ -303,21 +237,26 @@ export function buildIdeasFilteredView(params) {
   wrap.appendChild(head);
 
   if (params.filteredPacks.length === 0) {
-    const empty = buildEmptyIdeasFilterState(params.onResetFilter);
+    const empty = buildEmptyIdeasFilterState(params.onResetFilter, params.onOpenSurprise);
     wrap.appendChild(empty.el);
     return { el: wrap, destroyMascot: empty.destroy };
   }
 
   const grid = document.createElement("div");
   grid.className = "ideas-grid";
-  params.filteredPacks.forEach((pack, idx) =>
+  for (const pack of params.filteredPacks) {
     grid.appendChild(
-      buildIdeaGridCard(pack, idx, params.addedIds, {
-        showCreatorStyle: false,
+      buildIdeaPosterCard(pack, params.addedIds, {
+        variantClass: "idea-pack-card",
         onOpenPack: params.onOpenPack
       })
-    )
+    );
+  }
+  const finale = buildFinaleSurpriseBlock(
+    params.filteredPacks.length,
+    false,
+    params.onOpenSurprise
   );
-  wrap.append(grid, buildFinaleBlock(false, params.onSuggestPack));
-  return { el: wrap, destroyMascot: null };
+  wrap.append(grid, finale.el);
+  return { el: wrap, destroyMascot: finale.destroy };
 }

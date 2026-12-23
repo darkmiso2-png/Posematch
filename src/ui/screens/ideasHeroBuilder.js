@@ -1,0 +1,191 @@
+import { IDEA_CONDITIONS, pickCardConditionBadge } from "../../core/ideasConditions.js";
+import { pluralPoses } from "../../core/poseCatalogLogic.js";
+import { createConditionIcon } from "../ideasConditionIcons.js";
+import { createPoseRefMedia } from "../poseRefMedia.js";
+import { isIdeaImageLoaded, markIdeaImageLoaded, removeDomNode } from "./ideasMediaHelper.js";
+
+/**
+ * Создаёт мгновенный силуэт-фолбэк для правой 3:4 пластины Hero.
+ * @param {readonly import("../../core/types.js").JointPoint[] | undefined} landmarks
+ * @returns {HTMLSpanElement}
+ */
+function buildHeroFallback(landmarks) {
+  const wrap = document.createElement("span");
+  wrap.className = "idea-cover-fallback ideas-hero-fallback";
+  wrap.setAttribute("aria-hidden", "true");
+  wrap.appendChild(createPoseRefMedia({ src: "", alt: "", landmarks }));
+  return wrap;
+}
+
+/**
+ * Строит асимметричную редакционную Hero-карточку («Выбор Pozy»)
+ * в стиле Obsidian Opal Liquid Glass с чистым 3:4 фото справа (0 текста поверх кадра).
+ * @param {import("../../core/ideasTypes.js").IdeaPack} heroPack
+ * @param {boolean} isAdded
+ * @param {{
+ *   onOpenPack: (packId: string) => void,
+ *   onQuickAddPack: (pack: import("../../core/ideasTypes.js").IdeaPack) => { ok?: boolean } | void,
+ *   onShootPack: (pack: import("../../core/ideasTypes.js").IdeaPack) => void
+ * }} handlers
+ * @returns {HTMLElement}
+ */
+export function buildHeroCard(heroPack, isAdded, handlers) {
+  const coverUrl = heroPack.coverPhotoUrl || heroPack.poses[0]?.photoUrl || "";
+  const article = document.createElement("article");
+  article.className = `ideas-hero opal${coverUrl ? " has-photo" : ""}`;
+  article.setAttribute("role", "button");
+  article.tabIndex = 0;
+  article.setAttribute("aria-label", `Открыть подборку «${heroPack.title}»`);
+
+  const openHero = () => handlers.onOpenPack(heroPack.id);
+  article.addEventListener("click", (e) => {
+    if (/** @type {Element | null} */ (e.target)?.closest?.(".ideas-hero-cta")) return;
+    openHero();
+  });
+  article.addEventListener("keydown", (e) => {
+    if (/** @type {Element | null} */ (e.target)?.closest?.(".ideas-hero-cta")) return;
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      openHero();
+    }
+  });
+
+  const copy = document.createElement("div");
+  copy.className = "ideas-hero-copy";
+
+  const badges = document.createElement("div");
+  badges.className = "ideas-hero-badges";
+
+  const kicker = document.createElement("span");
+  kicker.className = "ideas-hero-kicker";
+  kicker.textContent = heroPack.heroBadge || "Выбор Pozy";
+  badges.appendChild(kicker);
+
+  if (heroPack.tier === "signature") {
+    const sigPill = document.createElement("span");
+    sigPill.className = "ideas-hero-sig-pill";
+    const star = document.createElement("span");
+    star.className = "ideas-sig-star";
+    star.setAttribute("aria-hidden", "true");
+    star.textContent = "★";
+    const sigText = document.createElement("span");
+    sigText.textContent = "Signature";
+    sigPill.append(star, sigText);
+    badges.appendChild(sigPill);
+  }
+
+  const title = document.createElement("h2");
+  title.className = "ideas-hero-title";
+  title.textContent = heroPack.title;
+
+  const meta = document.createElement("p");
+  meta.className = "ideas-hero-meta tabnum";
+  const countSpan = document.createElement("span");
+  countSpan.textContent = pluralPoses(heroPack.poseCount);
+  meta.appendChild(countSpan);
+
+  const badgeId = pickCardConditionBadge(heroPack.conditions || [], { insideHomeShelf: false });
+  const condMeta = badgeId ? IDEA_CONDITIONS[badgeId] : null;
+  if (condMeta) {
+    const condInline = document.createElement("span");
+    condInline.className = "ideas-hero-cond";
+    const condText = document.createElement("span");
+    condText.textContent = condMeta.shortRu || condMeta.ru;
+    condInline.append(createConditionIcon(condMeta.icon, 12), condText);
+    meta.appendChild(condInline);
+  } else if (heroPack.framingSummary) {
+    const framingInline = document.createElement("span");
+    framingInline.className = "ideas-hero-cond";
+    framingInline.textContent = heroPack.framingSummary;
+    meta.appendChild(framingInline);
+  }
+
+  const teaserText = heroPack.teaser || heroPack.description || "";
+  /** @type {HTMLParagraphElement | null} */
+  let teaser = null;
+  if (teaserText) {
+    teaser = document.createElement("p");
+    teaser.className = "ideas-hero-teaser";
+    teaser.textContent = teaserText;
+  }
+
+  let added = isAdded;
+  const cta = document.createElement("button");
+  cta.type = "button";
+  const ctaLabel = document.createElement("span");
+  cta.appendChild(ctaLabel);
+  const syncCta = () => {
+    cta.className = `ideas-hero-cta${added ? " is-added" : ""}`;
+    cta.setAttribute("aria-pressed", String(added));
+    ctaLabel.textContent = added ? "✓ В Позах" : "Добавить в Позы";
+  };
+  syncCta();
+
+  cta.addEventListener("pointerdown", (e) => e.stopPropagation());
+  cta.addEventListener("keydown", (e) => e.stopPropagation());
+  cta.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (added) {
+      handlers.onShootPack(heroPack);
+      return;
+    }
+    const res = handlers.onQuickAddPack(heroPack);
+    if (res && res.ok === false) return;
+    added = true;
+    syncCta();
+  });
+
+  if (teaser) {
+    copy.append(badges, title, meta, teaser, cta);
+  } else {
+    copy.append(badges, title, meta, cta);
+  }
+
+  const media = document.createElement("div");
+  media.className = "ideas-hero-media";
+
+  if (coverUrl) {
+    const img = document.createElement("img");
+    img.className = "ideas-hero-photo";
+    img.src = coverUrl;
+    img.alt = heroPack.title;
+    img.loading = "eager";
+    img.decoding = "async";
+    img.referrerPolicy = "no-referrer";
+    const pos = heroPack.photoPosition || heroPack.poses[0]?.photoPosition || "50% 20%";
+    img.style.objectPosition = pos;
+
+    const alreadyLoaded = isIdeaImageLoaded(coverUrl) || (img.complete && img.naturalWidth > 0);
+    /** @type {HTMLSpanElement | null} */
+    let fallbackWrap = null;
+    if (alreadyLoaded) {
+      markIdeaImageLoaded(coverUrl);
+      img.classList.add("is-loaded");
+    } else {
+      fallbackWrap = buildHeroFallback(heroPack.poses[0]?.landmarks);
+      media.appendChild(fallbackWrap);
+      img.classList.add("is-loading");
+      img.addEventListener("load", () => {
+        markIdeaImageLoaded(coverUrl);
+        img.classList.remove("is-loading");
+        img.classList.add("is-loaded");
+        removeDomNode(fallbackWrap);
+        fallbackWrap = null;
+      });
+    }
+    img.addEventListener("error", () => {
+      article.classList.remove("has-photo");
+      removeDomNode(img);
+      if (!fallbackWrap) {
+        fallbackWrap = buildHeroFallback(heroPack.poses[0]?.landmarks);
+        media.appendChild(fallbackWrap);
+      }
+    });
+    media.appendChild(img);
+  } else {
+    media.appendChild(buildHeroFallback(heroPack.poses[0]?.landmarks));
+  }
+
+  article.append(copy, media);
+  return article;
+}

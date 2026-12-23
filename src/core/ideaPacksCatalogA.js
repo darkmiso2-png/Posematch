@@ -23,18 +23,20 @@ const SUB_COUPLE_WALK = "./assets/images/pose-idea-sub-couple-walk.webp";
 export const IDEA_PACK_SPECS_A = [
   {
     id: "pack-cinema-90s",
-    title: "Кино 90-х · Улица",
+    title: "Кино 90\u2011х Улица",
     framingSummary: "Полный рост и по пояс",
     description:
-      "Кинематографичные уличные силуэты в духе плёнки 90-х: свободный шаг, поворот через плечо и мягкая опора.",
+      "Кинематографичные уличные силуэты в духе плёнки 90\u2011х: свободный шаг, поворот через плечо и мягкая опора.",
+    tier: "base",
     author: "Редакция Pozy",
     priceRub: null,
     isHero: true,
-    heroBadge: "Выбор недели · Бесплатно",
+    heroBadge: "Выбор Pozy",
     tags: ["all", "street"],
     accentBg:
       "radial-gradient(circle at 82% 24%, var(--coat-ambient-1), transparent 48%), radial-gradient(circle at 26% 84%, var(--coat-ambient-2), transparent 54%), radial-gradient(circle at 68% 76%, rgba(199,210,254,0.14), transparent 48%), linear-gradient(148deg, #212636 0%, #141722 52%, #0E1016 100%)",
     coverPhotoUrl: IDEA_CINEMA,
+    photoPosition: "71% 24%",
     poses: [
       {
         id: "pack-90s-neon-step",
@@ -42,6 +44,7 @@ export const IDEA_PACK_SPECS_A = [
         framing: "full",
         targetPitchDeg: -15,
         photoUrl: IDEA_CINEMA,
+        photoPosition: "71% 24%",
         bg: "radial-gradient(circle at 72% 22%, rgba(199,210,254,0.22), transparent 46%), radial-gradient(circle at 24% 78%, rgba(253,230,138,0.12), transparent 52%), linear-gradient(158deg,#222738,#10131B)"
       },
       {
@@ -76,9 +79,10 @@ export const IDEA_PACK_SPECS_A = [
     framingSummary: "По пояс",
     description:
       "Тёплые кадры за столиком у мягкого бокового света: чашка в руках, лёгкий наклон корпуса и расслабленные плечи.",
+    tier: "base",
     author: "Редакция Pozy",
     priceRub: null,
-    tags: ["all", "cafe"],
+    tags: ["all", "portrait"],
     accentBg:
       "radial-gradient(circle at 74% 22%, rgba(253,230,138,0.20), transparent 48%), radial-gradient(circle at 24% 80%, rgba(199,210,254,0.18), transparent 52%), linear-gradient(160deg, #252632 0%, #13151D 100%)",
     coverPhotoUrl: IDEA_CAFE,
@@ -123,10 +127,9 @@ export const IDEA_PACK_SPECS_A = [
     framingSummary: "Портрет",
     description:
       "Собранные ракурсы для личного бренда, интервью и профиля: чёткая линия плеч, лёгкий разворот 3/4 и спокойный взгляд.",
-    author: "от @m.sokolov",
-    authorHandle: "@m.sokolov",
-    authorStyle: "Личный бренд",
-    priceRub: 199,
+    tier: "base",
+    author: "Редакция Pozy",
+    priceRub: null,
     tags: ["all", "portrait"],
     accentBg:
       "radial-gradient(circle at 28% 22%, rgba(199,210,254,0.24), transparent 46%), radial-gradient(circle at 76% 80%, rgba(186,230,253,0.18), transparent 52%), linear-gradient(156deg, #202737 0%, #10131B 100%)",
@@ -172,9 +175,8 @@ export const IDEA_PACK_SPECS_A = [
     framingSummary: "Полный рост",
     description:
       "Авторская подборка для городских прогулок: свободная осанка, акцент на силуэт верхней одежды и естественное движение.",
-    author: "от @anna.ph",
-    authorHandle: "@anna.ph",
-    authorStyle: "Плёночный стрит",
+    tier: "base",
+    author: "Редакция Pozy",
     priceRub: null,
     tags: ["all", "street"],
     accentBg:
@@ -221,9 +223,10 @@ export const IDEA_PACK_SPECS_A = [
     framingSummary: "Полный рост",
     description:
       "Живые композиции для съёмки вдвоём без скованности: синхронный шаг, полуоборот плечом к плечу и мягкая дистанция.",
+    tier: "base",
     author: "Редакция Pozy",
-    priceRub: 199,
-    tags: ["all", "couple", "street"],
+    priceRub: null,
+    tags: ["all", "duo", "street"],
     accentBg:
       "radial-gradient(circle at 30% 22%, rgba(249,168,212,0.20), transparent 46%), radial-gradient(circle at 76% 78%, rgba(199,210,254,0.22), transparent 52%), linear-gradient(156deg, #242535 0%, #10131B 100%)",
     coverPhotoUrl: IDEA_COUPLE_FRAMES,
@@ -268,6 +271,7 @@ export const IDEA_PACK_SPECS_A = [
     framingSummary: "По пояс и крупный",
     description:
       "Спокойные домашние ракурсы у мягкого света из окна: уютный силуэт в кресле, на подоконнике и с любимой книгой.",
+    tier: "base",
     author: "Редакция Pozy",
     priceRub: null,
     tags: ["all", "home"],

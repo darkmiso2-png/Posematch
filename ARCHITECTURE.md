@@ -160,8 +160,10 @@
 - `src/ui/preCropOverlay.js` / `preCropInteractions.js` / `preCropDomBuilder.js` / `preCropDomSync.js` — полноэкранный darkroom Pre-Crop одной позы (`‹ Назад | Выдели позу | Сброс`, строка Пози, 4 чипа пропорций, pan рамки, 4 уголка, `Escape`, 1 Pearl CTA «Найти позу»).
 - `src/ui/shareTargetSheetView.js` / `src/ui/importAlertCard.js` — шторка приёма `1..4` фото Web Share Target (`revokeObjectURL` в cleanup) и общие карточки ошибок импорта/квоты.
 - `src/ui/posesSheetViews.js` / `posesUploadSheetView.js` / `posesOptionsSheetView.js` — шторки экрана «Позы» (`uploadPhoto` Компромисс C: 1 Opal-карточка + безрамочная строка Пози, тихий `paste` + drag-and-drop + cleanup, фолбэк через `importPoseCascadeService.js`; `poseOptions`).
-- `src/ui/ideasSheetViews.js` — шторки подборок (`ideaPack` и `userPack`), вынесенные из `posesSheetViews.js`.
-- `src/ui/ideasSheetHandlers.js` — обработчики добавления, съёмки и удаления подборок (`createIdeasSheetHandlers`).
+- `src/ui/ideasSheetViews.js` — регистратор нижних шторок `ideaPack`, `ideaPoseDetail`, `ideaSurprise` и `userPack` (с транзитивным `returnTo` и сохранением `userPack`).
+- `src/ui/ideasSheetHandlers.js` — обработчики добавления/съёмки/удаления подборок, `handleShootSinglePose` и `handleShootIdeaSet` (без `mistLoader` и pay-gate).
+- `src/ui/ideasConditionIcons.js` / `ideasCoachView.js` / `ideasPackSheetView.js` / `ideasPoseDetailView.js` — 14 SVG-иконок условий (плюс делегирование 3 в `uiIcons.js`), интерактивная полоса 17 живых пилюль Пози-наставника (`wink` `680ms`, `0` тостов), шторка пака (`2×2`/`2+3`) и детальная карточка позы (`+ В мой сет` / `Снять сейчас`).
+- `src/ui/ideasSurpriseChrome.js` / `ideasSurpriseDeck.js` / `ideasSurpriseSheetView.js` — шапка/фильтры/метаданные, контроллер Tinder-колоды `228×304px` (drag, `pointercancel`, `cancelPendingThrow`, keydown-guard с проверкой модификаторов, `surpriseCardFlick`) и шторка «Подкинь идею» (`✓ В сете N` + `↩ Undo`, без «Сет из 3»).
 - `src/ui/poseQrSheetView.js` — шторка «QR-поза» (`poseQr` с SVG-QR и копированием ссылки), общий `buildPoseSheetHead` и хелпер стартового импорта `handleStartupQrPoseImport`.
 - `src/ui/uiIcons.js` — компактные SVG-иконки для Настроек, экрана «Позы» и нижних шторок (без `innerHTML`).
 - `src/ui/toastController.js` — контроллер системных тостов с гигиеной отображения (не рисует поверх открытых шторок).
@@ -186,10 +188,12 @@
 - `src/ui/screens/posesScreen.js` — Экран 1 («Позы»): шапка, фильтры, `♡`, полка «Мои подборки», сборщик серий и жизненный цикл сквиркла.
 - `src/ui/screens/posesCardFx.js` — точечное обновление карточек экрана «Позы» без полной перерисовки сетки (`reconcilePoseGrid`, `triggerFavHeartBurst`, `clearFavHeartBurst`).
 - `src/ui/screens/posesMyPacksShelf.js` — полка «Мои подборки» со слоёными карточками 4:3 (`.my-pack-stack`), предзагрузкой обложек и фоллбэком вверху экрана «Позы».
-- `src/ui/screens/ideasDomBuilder.js` — DOM-строители экрана «Идеи» (карточки `4:3`, поток «Все», фильтрованный вид, sentinel, финал, пустое состояние).
+- `src/core/ideasConditions.js` / `ideaSurpriseLogic.js` / `ideaPacksMeta.js` / `ideaPosesMetaA.js` / `ideaPosesMetaB.js` — DOM-free словарь 17 условий (`groupOrder`, `13` `showOnCard`, тексты `coachRu`/`coachEn`), пул/свайп/история Tinder-колоды и метаданные 12 паков / 48 поз.
+- `src/ui/screens/ideasHeroBuilder.js` — выделенная обсидиановая Hero-карточка «Выбор Pozy» (разрывает циклический импорт `ideasShelfBuilder <-> ideasDomBuilder`).
+- `src/ui/screens/ideasDomBuilder.js` — DOM-строители потока «Все», фильтрованного вида, пустого состояния `puzzled`-Пози и финала «Подкинь идею».
 - `src/ui/screens/ideasMediaHelper.js` — предзагрузка обложек «Идей» в кэш сессии и мгновенный SVG-силуэт-фолбэк без мигания чёрных квадратов с `alt`-текстом (`BUG-61`).
-- `src/ui/screens/ideasShelfBuilder.js` — DOM-строители Hero-карточки, горизонтальных полок и подэкрана полки (`renderIdeasSubscreenContent`).
-- `src/ui/screens/ideasScreen.js` — полноценный экран «Идеи» (`#screen-ideas`): фильтры со скользящим ползунком, `IntersectionObserver` по 4, recessed-подэкран полки (`activeShelf`) и полный `cleanup()`.
+- `src/ui/screens/ideasShelfBuilder.js` — DOM-строители постеров `3:4`, горизонтальных полок (автоскрытие пустых) и подэкрана полки (`renderIdeasSubscreenContent`).
+- `src/ui/screens/ideasScreen.js` — экран «Идеи» (`#screen-ideas`): 6 фильтров (`all`, `signature`, `home`, `street`, `portrait`, `duo`), пилюля `.ideas-surprise-btn.opal`, recessed-подэкран полки и `cleanup()` маскотов.
 - `src/ui/screens/posesSeriesDock.js` / `posesSeriesSaveForm.js` — док сборки серии и вынесенная in-place форма сохранения подборки в `pozy_my_packs_v1` без сброса фокуса/каретки (`posesSeriesSaveForm.js`).
 - `src/ui/screens/posesShelfHelpers.js` — вспомогательные строители шапки/фильтров/пустых состояний экрана «Позы» и WeakMap-мемоизация полки «Мои подборки» (`FT-02`).
 - `src/ui/screens/posesViewHelpers.js` — Экран 1: рендер карточек с `PoseRefMedia` и пустых состояний со сквирклом.
@@ -234,6 +238,8 @@
 - `tests/qaRegression*.test.js` (`Perf`, `OverlaysSpacing`, `Audio`, `CameraOverlays`, `Ideas`, `EngineVoice`, `PosesP0`, `CameraFlow`, `PosesPolish`, `Calibration`, `CameraPolish`, `SettingsThemes`, `Gallery`, `CameraChrome`, `NavBranding`, `FirefoxCamera`) — регрессионный пакет `QA Waves 1–5` и хотфикс Firefox Android.
 - `tests/ft*.test.js` (`PosesParity`, `IdeasParity`, `TabBarArmed`, `CameraFlow`, `CameraOverlays`, `CalibrationParity`, `PoseNaming`, `GalleryParity`, `SettingsVoiceFallback`) + `posesVisualParity.test.js` / `ideasSettingsParity.test.js` — паритет 5 экранов (`FT-01`–`FT-32`).
 - `tests/hardening*.test.js` (`Lifecycle`, `CameraMlRaces`, `CaptureMemory`, `StorageBlockers`, `Slice3Sanitizer`, `Slice3IdbQr`) + `slice3ReviewFixes.test.js` — Reliability Hardening Срезов 1–3.
+- `tests/ideasV13Part1Core.test.js` / `tests/ideasV13Part1Ui.test.js` — замороженные приёмочные тесты `AC-1..AC-12` (`[IDEAS-V13 / Часть 1]`: фильтры, полки, 17 пилюль, Tinder-колода + Undo, `surpriseCardFlick`, `#btn-nopose-ideas`, ленивый кэш `posematch-packs-v1` в `sw.js`).
+- `scripts/visual-qa-ideas.mjs` — выделенный сценарий Visual QA для 4 `V13_ONLY_STEPS` экрана «Идеи», клика `.idea-cond-chip` (`allowToast: false`) и свайп/Undo/Next-цикла.
 - `tests/visualQaChecks.test.js` / `visualQaPacket.test.js` / `visualQaDynamics.test.js` / `visualQaRef.test.js` / `repoGuardrails.test.js` / `guardrailsEgress.test.js` / `guardrailsFrozen.test.js` — тесты Visual QA Уровня 2, 6 детекторов `npm run guardrails` и `npm run ac:check`.
 - `tests/trackingModeCalibration.test.js` / `trackingModeCalibrationUi.test.js` — юнит- и UI-тесты `[0.13]` (`trackingMode`, растровый силуэт, MIME whitelist).
 - `tests/preCropCollage.test.js` / `importShareTarget.test.js` — юнит- и интеграционные тесты `[0.12]` (Pre-Crop, `AI-35`, батч, квота) и `[0.15]` (тихий `paste`, Web Share Target `sw.js`/Cache API, JSON `5 МБ`/`200` поз).
@@ -252,4 +258,4 @@
    - Сегментация для стиля «Призрак» выполняется лениво в режиме `IMAGE` (не в `VIDEO`), с обязательным вызовом `mask.close()` для освобождения WebGL/WASM-памяти и двухуровневым кэшем (Memory LRU `ObjectURL` + IndexedDB `Blob`).
 4. **Память Галереи (`Blob` + `ObjectURL` + LRU 30):** снимки захватываются через `canvas.toBlob` в JPEG `Blob`, отображаются по `ObjectURL` и ограничиваются LRU-лимитом `30` кадров с гарантированным `URL.revokeObjectURL` при удалении, вытеснении и выгрузке страницы.
 5. **Офлайн-обмен `QR-поза` без фото:** поза сериализуется в компактный бинарный URL `#pose=v1.<base64url>` (только 33 нормализованные точки без изображений), а QR-матрица генерируется полностью офлайн (`qrReedSolomon.js` + `qrMatrixGenerator.js`, 0 CDN).
-6. **Лимит `<= 350` строк и Network-First SW:** каждый файл кода ограничен `350` строками (`tests/`/`e2e/` — `<= 500`) и проверяется конвейером `npm run verify` (Prettier + ESLint + `tsc --noEmit` + Vitest + Knip + `npm run guardrails`); Service Worker использует `Network-First` для оболочки (`SHELL_CACHE_NAME`) и `Cache-First` для тяжёлых ресурсов MediaPipe CDN (`CDN_CACHE_NAME`).
+6. **Лимит `<= 350` строк и 3-контурный SW:** каждый файл кода ограничен `350` строками (`tests/`/`e2e/` — `<= 500`) и проверяется `npm run verify` + `npm run guardrails`; Service Worker использует `Network-First` для оболочки (`posematch-shell-v3`), `Cache-First` для CDN MediaPipe (`CDN_CACHE_NAME`) и отдельный ленивый `Cache-First` контур `posematch-packs-v1` для внутренних фото паков `/assets/packs/` (вне `PRECACHE_URLS`, с защитой от path traversal по сырому URL и изоляцией ошибок квоты/чтения).

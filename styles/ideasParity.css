@@ -1,4 +1,4 @@
-/* Ideas Screen Parity (FT-08, FT-09, FT-10, FT-11) — Coating tokens only */
+/* Ideas Screen Parity (FT-08..FT-11) & v1.3 Surprise Pill / Squircle Sizes / Empty State */
 
 /* FT-08: Prevent #screen-ideas horizontal shift when clicking right filter chips */
 #screen-ideas,
@@ -32,8 +32,8 @@
   z-index: 0;
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  padding-right: 18px;
+  justify-content: center;
+  padding-right: 0;
   pointer-events: none;
 }
 .ideas-hero-fallback svg {
@@ -108,4 +108,220 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* v1.3: Living Optical "Подкинь идею" Pill (Deep Mist DNA, NOT a second Pearl) */
+.ideas-surprise-btn.opal {
+  position: relative;
+  height: 38px;
+  padding: 0 14px 0 6px;
+  border-radius: var(--r-full);
+  border: none;
+  overflow: hidden;
+  background: linear-gradient(
+    122deg,
+    color-mix(in srgb, var(--coat-c1) 24%, #101522) 0%,
+    rgba(16, 20, 31, 0.94) 52%,
+    color-mix(in srgb, var(--coat-c2) 22%, #101522) 100%
+  );
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    inset 0 -1px 0 var(--coat-rim-2),
+    0 0 22px var(--coat-glow-soft),
+    0 0 10px var(--coat-glow-sec),
+    0 8px 20px rgba(0, 0, 0, 0.44);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition:
+    transform 0.18s var(--spring),
+    box-shadow 0.24s ease;
+  animation: surpriseHaloBreath 5.6s ease-in-out 0.55s infinite;
+}
+.ideas-surprise-btn.opal::before {
+  inset: 0;
+  padding: 1.25px;
+  background: var(--opal-rim);
+  z-index: 3;
+}
+.ideas-surprise-sheen {
+  position: absolute;
+  inset: -24% auto -24% -65%;
+  width: 56%;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(
+    108deg,
+    transparent 0%,
+    var(--coat-glow-soft) 36%,
+    rgba(255, 255, 255, 0.34) 50%,
+    var(--coat-glow-sec) 64%,
+    transparent 100%
+  );
+  animation: surpriseSheenSweep 5.6s var(--spring) 0.55s infinite;
+}
+.ideas-surprise-btn > .pozy-squircle--chip,
+.ideas-surprise-label {
+  position: relative;
+  z-index: 2;
+}
+.ideas-surprise-btn > .pozy-squircle--chip {
+  filter: drop-shadow(0 0 8px var(--coat-glow-soft));
+}
+.ideas-surprise-btn:active {
+  transform: scale(0.96);
+}
+@keyframes surpriseSheenSweep {
+  0% {
+    transform: translateX(0);
+    opacity: 0;
+  }
+  4% {
+    opacity: 1;
+  }
+  20% {
+    transform: translateX(430%);
+    opacity: 0.95;
+  }
+  24%,
+  100% {
+    transform: translateX(430%);
+    opacity: 0;
+  }
+}
+@keyframes surpriseHaloBreath {
+  0%,
+  28%,
+  100% {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.38),
+      inset 0 -1px 0 var(--coat-rim-2),
+      0 0 20px var(--coat-glow-soft),
+      0 0 9px var(--coat-glow-sec),
+      0 8px 20px rgba(0, 0, 0, 0.44);
+  }
+  12% {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.5),
+      inset 0 -1px 0 var(--coat-rim-1),
+      0 0 30px var(--coat-glow-soft),
+      0 0 16px var(--coat-glow-sec),
+      0 8px 22px rgba(0, 0, 0, 0.46);
+  }
+}
+
+/* v1.3: Mini Pozy squircle overrides without mutating squircle.css */
+.pozy-squircle--chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+}
+.pozy-squircle--chip > .pozy-squircle--mini {
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+}
+.pozy-squircle--head {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+}
+.pozy-squircle--head > .pozy-squircle--mini {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+}
+.pozy-squircle--chip > .pozy-squircle--mini .pozy-squircle-svg,
+.pozy-squircle--head > .pozy-squircle--mini .pozy-squircle-svg {
+  width: 100%;
+  height: 100%;
+}
+
+/* v1.3: Empty filter state box (puzzled Pozy + 2 actions) */
+.ideas-state-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  padding: 26px 20px;
+  border-radius: 22px;
+  margin-top: 8px;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.ideas-state-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: #ffffff;
+}
+.ideas-state-text {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--ink-2);
+  max-width: 280px;
+}
+.ideas-state-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 4px;
+}
+.ideas-state-actions .btn-pearl {
+  width: auto;
+  height: 38px;
+  padding: 0 18px;
+  font-size: 13px;
+}
+.ideas-state-secondary-btn {
+  height: 38px;
+  padding: 0 16px;
+  border-radius: var(--r-full);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--coat-rim-1);
+  color: var(--coat-c1);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  transition:
+    transform 0.16s var(--spring),
+    background 0.2s ease;
+}
+.ideas-state-secondary-btn:active {
+  transform: scale(0.96);
+}
+:is(.ideas-surprise-btn, .ideas-state-secondary-btn):focus-visible {
+  outline: 2px solid var(--coat-c1);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ideas-surprise-btn.opal,
+  .ideas-surprise-sheen,
+  .ideas-state-secondary-btn {
+    transform: none;
+    transition: opacity 150ms ease;
+    animation: none;
+  }
 }

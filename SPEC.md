@@ -163,6 +163,7 @@
  * @property {PoseReference[]} presets - Встроенные пресеты
  * @property {PoseReference[]} savedCalibrations - Пользовательские калибровки (localStorage)
  * @property {UserPack[]} myPacks - Сохранённые подборки пользователя (`localStorage`, ключ `pozy_my_packs_v1`)
+ * @property {string[]} [ideaSetIds] - Эфемерный сессионный список ID поз «Мой сет» (`[IDEAS-V13]`, не пишется в `localStorage`)
  * @property {PoseReference | null} activeReference - Текущий выбранный эталон для съемки
  * @property {PoseReference | null} draftCalibration - Черновик позы на Экране 2 (до подтверждения)
  * @property {CapturedShot[]} shots - Лента снятых фото текущей сессии (Экран 4)
@@ -178,8 +179,18 @@
 
 ```js
 /**
- * @typedef {"all" | "street" | "cafe" | "portrait" | "home" | "couple"} IdeaFilter
- * @typedef {"creators" | "free"} IdeaShelfId
+ * @typedef {"all" | "signature" | "home" | "street" | "portrait" | "duo"} IdeaFilter
+ * @typedef {IdeaFilter | "couple"} IdeaPackTag
+ * @typedef {"signature" | "home" | "duo"} IdeaShelfId
+ * @typedef {"signature" | "base"} IdeaPackTier
+ * @typedef {"anywhere" | "home" | "street" | "duo"} SurpriseContext
+ * @typedef {"no_props" | "chair" | "mirror" | "bare_wall"} SurpriseHomeProp
+ * @typedef {
+ *   | "no_props" | "chair" | "mirror" | "bare_wall" | "duo"
+ *   | "home" | "street" | "evening_flash" | "hard_light"
+ *   | "wide_05x" | "low_angle" | "high_angle" | "back_view"
+ *   | "jump_burst" | "silhouette" | "portrait" | "acrobatics"
+ * } IdeaConditionId
  * @typedef {"idea" | "custom"} UserPackSource
  *
  * @typedef {Object} IdeaPack
@@ -188,13 +199,20 @@
  * @property {number} poseCount - Синхронизировано с реальным числом элементов в poses
  * @property {string} framingSummary
  * @property {string} description
- * @property {string} author
- * @property {string} [authorHandle]
- * @property {string} [authorStyle]
- * @property {number | null} priceRub
+ * @property {string} [teaser]
+ * @property {string} [teaserEn]
+ * @property {string} author - Кураторская подпись (по умолчанию «Редакция Pozy», 0 @handles)
+ * @property {string} [authorHandle] - Deprecated (legacy-совместимость, в UI не рендерится)
+ * @property {string} [authorStyle] - Deprecated (legacy-совместимость, в UI не рендерится)
+ * @property {number | null} priceRub - Всегда null в библиотеке v1.3 (0 pay-gate заглушек)
+ * @property {IdeaPackTier} [tier] - "signature" | "base" (дефолт "base")
+ * @property {IdeaShelfId[]} [shelves]
+ * @property {IdeaConditionId[]} [conditions]
+ * @property {string} [coachTip]
+ * @property {string} [coachTipEn]
  * @property {boolean} [isHero]
  * @property {string} [heroBadge]
- * @property {IdeaFilter[]} tags
+ * @property {IdeaPackTag[]} tags
  * @property {string} accentBg
  * @property {string} [coverPhotoUrl]
  * @property {string} [photoPosition]
@@ -483,3 +501,9 @@
 37. **Умная серийная съёмка (`2.2`, `src/core/burstPostScoreLogic.js`, `src/services/burstSharpnessService.js`, `src/core/galleryBurstLogic.js`):** последовательный отменяемый `async`-цикл поверх `await capture()` (`0` параллельных `takeShot`), синхронный разовый Лапласиан `96×96` вне `rAF` (`0×0` в `finally`, работает в `basic` и `advanced` и в портрете `AI-40`) + `extractBlinkMetrics` + точность позы/лица. Победитель отмечается `isBurstBest: true` (`burstIndex` 1-based `1..burstCount`) через `annotateBurstGroup` без автоудаления дублей (`0` `.app-toast` в Камере, `.cam-burst-pill` + 3-сегментное кольцо без `#34D399`). В Галерее `.gal-burst-group` объединяет 2–3 выживших дубля, переизбирает победителя при удалении и схлопывается в `Одиночный кадр` при `<= 1` выжившем.
 38. **Плейлисты поз и «Якорь точки» (`3.1 + AI-24`, `src/core/playlistSessionLogic.js`, `src/core/spotAnchorLogic.js`, `src/ui/screens/cameraSpotAnchor.js`):** расширенная капсула `.cam-playlist-pill` (`height: 42px`, штрихи прогресса без `#34D399`, `2 из 5 Название` без `·`), отменяемый автопереход через `1400 мс` после удачного кадра/серии (пропускается при `allFailed` серии) и финал `Вся подборка готова` + `В галерею`. Метка «Стой здесь» (`z-index: 9`) видна строго в активном плейлисте на ростовых позах (`framing === "full" && trackingMode !== "face"`), привязывается к середине щиколоток `27/28` (с зеркалированием и fallback `{0.5, 0.68}`, `maxY = 0.69` строго выше дока и плейлиста), перетаскивается через `pointerCapture` на `anchorEl` (не добавляя слушателей на `viewportBox`), сохраняется между ростовыми позами и подсвечивает уход в `--warn-amber` (`0` `#34D399`).
 39. **Разбор «Почему не 100%?» поверх X-Ray (`2.10`, `src/core/shotBreakdownLogic.js`, `src/ui/screens/galleryXrayView.js`):** детерминированный (`0` МБ, без LLM) снэпшот топ 1–2 причин потери точности в момент снимка (`CapturedShot.breakdown`, `version: 1`, словарные ключи RU/EN под `[4.5]`). Считается по сырым (pre-flip) `userLandmarks`, с однократным перебросом `jointIndex` по `LR_SWAP_PAIRS` при `cameraMirrored === true` для точного совпадения тёплого ореола `--coat-c2` (`0` `#34D399`) на фото. Строго скрыт при `score >= 96%` (`97% Отлично`), на нераспознанных/свободных/силуэтных и старых legacy-снимках без `breakdown`; тап по строке причины и `×` обновляют SVG/карточку in-place без перемонтажа `<img>` и без повторного запуска скан-линии. Для портретных снимков (`trackingMode: "face"`, `userLandmarks: null`) X-Ray не подставляет скелет тела (`xrayLandmarks: null`) и показывает пилюлю + карточку портретных причин.
+40. **Редизайн «Идей», 17 живых пилюль Пози, «Подкинь идею» и ленивый кэш `posematch-packs-v1` (`IDEAS-V13`, Часть 1):**
+    - Витрина использует 6 фильтров (`all | signature | home | street | portrait | duo`; legacy `couple` учитывается в `duo`), 3 полки (`signature`, `home`, `duo`) с **автоскрытием пустых без заглушек**, `0 ·` (`U+00B7`), `0 #34D399`, `0` `@handles` / `priceRub` («Оплата скоро»).
+    - В Части 1 все 12 стоковых паков (24 `.webp`, 48 поз) имеют `tier: "base"` — полка `★ Золотой стандарт` скрыта, Hero показывает `Выбор Pozy` без ложного `★ Signature`, `ideaPack` рисует симметричную `2×2` сетку (сетка `2+3` включается автоматически для 5 поз в Части 2).
+    - 17 интерактивных пилюль Пози (4 группы по `UI_SPEC.md` §2.2, `13` ID `showOnCard: true`: `12` с `Да` в §2.1 + `home` вне полки «Дома») переключают `.pozy-director-strip` на `coachRu`/`coachEn` и подмигивание `wink` (`680ms`), `acrobatics` всегда сохраняется в срезе из 4 чипов и включает `.pozy-warmup-note` (`--warn-amber`).
+    - `state.ideaSetIds` — эфемерный сессионный список поз «Мой сет» (не пишется в `localStorage`, не создаёт записи в `myPacks`); история свайпов `ideaSurprise` (`<= 20`) хранит `didAddToSet`, чтобы `Undo` не удалял позу, добавленную ранее. `handleShootSinglePose` вызывает `setActiveReference(pose)` (без `.cam-playlist-pill`), `handleShootIdeaSet` вызывает `startPoseQueue(poseIds, 0)`, а переход `navigateTo("camera")` пропускается при `currentScreen === "camera"`.
+    - `PACKS_CACHE_NAME = "posematch-packs-v1"` входит в `ACTIVE_CACHE_NAMES` (`SHELL_CACHE_NAME` остаётся `"posematch-shell-v3"`). Same-origin GET к `./assets/packs/<packId>/<file>.webp|png|jpg|jpeg` (вкл. подпуть GitHub Pages) обслуживается `cache-first` в `sw.js` и **не** попадает в `PRECACHE_URLS`; сырая `url` проверяется до `new URL()` (traversal/`%2e`/`%2f`/`%5c`/`%25`/`.svg` получают `bypass`), а `caches.open`/`match`/`clone`/`put` обёрнуты в `try/catch` (при офлайн-промахе промис отклоняется для силуэт-фолбэка в UI).
