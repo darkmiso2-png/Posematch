@@ -1,4 +1,4 @@
-/* global document, window */
+/* global document, Event, window */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -220,78 +220,116 @@ describe("WELCOME-V13 — UI Overlay, Views & CSS (Echelon 2A)", () => {
     overlay.destroy();
   });
 
-  it("Step 5 deviceorientation gates 2-arg AudioFX.playDetent strictly on ctx.state === 'running'", () => {
-    const root = document.createElement("div");
-    const detentSpy = vi.spyOn(AudioFX, "playDetent");
-    const overlay = createWelcomeOverlay(root, { onExit: vi.fn() });
-    overlay.open({ mode: "firstRun", initialStep: "v13-welcome-step5", matchScore: 68 });
+  it("Step 5 starts at 42%, cycles HUD 42%->68%->88% into 0.8s auto-shutter, and honors deterministic matchScore", () => {
+    /** @type {Map<number, (ts: number) => void>} */
+    const rafQueue = new Map();
+    let seq = 0;
+    const reqRaf = vi.fn((cb) => {
+      const id = (seq += 1);
+      rafQueue.set(id, cb);
+      return id;
+    });
+    const canRaf = vi.fn((id) => rafQueue.delete(id));
+    window.requestAnimationFrame = reqRaf;
+    window.cancelAnimationFrame = canRaf;
+    const flush = (/** @type {number} */ ts) => {
+      const list = Array.from(rafQueue.entries());
+      rafQueue.clear();
+      for (const [, cb] of list) cb(ts);
+    };
 
-    expect(root.querySelector("#wb-step3-wrapper")?.classList.contains("is-hint")).toBe(true);
+    const unlockSpy = vi.spyOn(AudioFX, "unlock");
+    const shutterSpy = vi.spyOn(AudioFX, "shutter");
+    const root = document.createElement("div");
+    const overlay = createWelcomeOverlay(root, { onExit: vi.fn() });
+    overlay.open({ mode: "firstRun", initialStep: "v13-welcome-step5" });
+    flush(0);
+
+    expect(winListeners.get("deviceorientation")?.size ?? 0).toBe(0);
+    expect(root.querySelector("#wb-hud-pct")?.textContent).toBe("42%");
+    expect(root.querySelector("#wb-hud-state")?.textContent).toBe("Наводим");
     expect(root.querySelector("#wb-step3-wrapper")?.classList.contains("is-locked")).toBe(false);
 
-    const listeners = Array.from(winListeners.get("deviceorientation") || []);
-    expect(listeners.length).toBe(1);
-    const fireGyro = (/** @type {number} */ gamma, /** @type {number} */ beta) =>
-      listeners.forEach((fn) => fn({ gamma, beta }));
+    // Slider pointerdown unlocks Web Audio
+    const slider = /** @type {HTMLInputElement | null} */ (root.querySelector("#wb-match-slider"));
+    slider?.dispatchEvent(new Event("pointerdown"));
+    expect(unlockSpy).toHaveBeenCalledWith(true);
 
-    // Suspended / null AudioContext -> 0 playDetent calls
-    AudioFX.engine.ctx = /** @type {any} */ ({ state: "suspended" });
-    fireGyro(14, 70);
-    expect(detentSpy).not.toHaveBeenCalled();
+    // HUD pill cycles 42% -> 68% -> 88% (0.8s hold -> captured)
+    const hudBtn = /** @type {HTMLButtonElement | null} */ (root.querySelector("#wb-hud-pill"));
+    hudBtn?.click();
+    expect(root.querySelector("#wb-hud-pct")?.textContent).toBe("68%");
+    expect(root.querySelector("#wb-hud-state")?.textContent).toBe("Почти!");
+    expect(root.querySelector("#wb-step3-wrapper")?.classList.contains("is-hint")).toBe(true);
 
-    // Running AudioContext -> invokes 2-arg playDetent(norm, dir)
-    AudioFX.engine.ctx = /** @type {any} */ ({ state: "running" });
-    fireGyro(8, 76);
-    expect(detentSpy).toHaveBeenCalledTimes(1);
-    expect(detentSpy.mock.calls[0].length).toBe(2);
-    expect(typeof detentSpy.mock.calls[0][0]).toBe("number");
-    expect([-1, 1]).toContain(detentSpy.mock.calls[0][1]);
+    hudBtn?.click();
+    expect(root.querySelector("#wb-hud-pct")?.textContent).toBe("88%");
+    expect(root.querySelector("#wb-hud-state")?.textContent).toBe("Замри");
+    expect(root.querySelector("#wb-step3-wrapper")?.classList.contains("is-holding")).toBe(true);
+    flush(100);
+    flush(900);
+    expect(root.querySelector("#wb-step3-wrapper")?.classList.contains("is-captured")).toBe(true);
+    expect(root.querySelector("#wb-captured-stamp-text")?.textContent).toBe("Снято 88%");
+    expect(shutterSpy).toHaveBeenCalledWith(false);
 
-    // Align to 0 deg / 86 deg -> locks
-    fireGyro(0, 86);
+    // Programmatic matchScore snapshot sets .is-locked.is-captured deterministically without shutter audio
+    shutterSpy.mockClear();
+    overlay.open({ mode: "firstRun", initialStep: "v13-welcome-step5", matchScore: 88 });
     expect(root.querySelector("#wb-step3-wrapper")?.classList.contains("is-locked")).toBe(true);
+    expect(root.querySelector("#wb-step3-wrapper")?.classList.contains("is-captured")).toBe(true);
+    expect(shutterSpy).not.toHaveBeenCalled();
 
     overlay.destroy();
-    expect(winListeners.get("deviceorientation")?.size ?? 0).toBe(0);
   });
 
-  it("Step 5 guards post-await iOS requestPermission leak and re-enables slider after pauseTransient", async () => {
-    /** @type {(value: string) => void} */
-    let resolvePerm = () => {};
-    vi.stubGlobal(
-      "DeviceOrientationEvent",
-      class MockIosDoe {
-        static requestPermission() {
-          return new Promise((resolve) => {
-            resolvePerm = resolve;
-          });
-        }
-      }
-    );
+  it("Step 5 degrades cleanly on ph.onerror, recovers on ph.onload, and resets photo layer on Step 4", () => {
     const root = document.createElement("div");
     const overlay = createWelcomeOverlay(root, { onExit: vi.fn() });
-    overlay.open({ mode: "firstRun", initialStep: "v13-welcome-step5", matchScore: 68 });
+    overlay.open({ mode: "firstRun", initialStep: "v13-welcome-step5" });
 
-    // Trigger iOS requestPermission via HUD pill, then destroy before resolution
-    /** @type {HTMLButtonElement | null} */ (root.querySelector("#wb-hud-pill"))?.click();
-    overlay.destroy();
-    resolvePerm("granted");
-    await Promise.resolve();
-    await Promise.resolve();
-    expect(winListeners.get("deviceorientation")?.size ?? 0).toBe(0);
+    const ov = root.querySelector(".welcome-cinema-overlay");
+    const photoLayer = /** @type {HTMLElement | null} */ (
+      root.querySelector("#wb-photo-cam-layer")
+    );
+    const heroImg = /** @type {any} */ (root.querySelector("#wb-hero-photo"));
+    expect(ov?.getAttribute("data-scene")).toBe("viewfinder");
+    expect(heroImg.classList.contains("is-cam-framed")).toBe(true);
+    expect(photoLayer?.style.transform).toContain("translate3d");
 
-    // Non-iOS gyro live -> pauseTransient resets gyroLive & re-enables fallback slider
-    vi.stubGlobal("DeviceOrientationEvent", class MockStdDoe {});
-    overlay.open({ mode: "firstRun", initialStep: "v13-welcome-step5", matchScore: 68 });
-    const listeners = Array.from(winListeners.get("deviceorientation") || []);
-    listeners.forEach((fn) => fn({ gamma: 8, beta: 76 }));
-    const slider = /** @type {HTMLInputElement} */ (root.querySelector("#wb-match-slider"));
-    expect(slider.disabled).toBe(true);
+    heroImg.onerror();
+    expect(ov?.getAttribute("data-scene")).toBe("offline");
+    expect(root.querySelector("#wb-hud-state")?.textContent).toBe("Офлайн");
+    expect(
+      root
+        .querySelector("#wb-s3-whisper-text")
+        ?.parentElement?.classList.contains("wb-mentor-strip--warn")
+    ).toBe(true);
 
-    overlay.pauseTransient();
-    expect(winListeners.get("deviceorientation")?.size ?? 0).toBe(0);
-    expect(slider.disabled).toBe(false);
-    expect(root.querySelector("#wb-gyro-meter")?.classList.contains("is-gyro-live")).toBe(false);
+    heroImg.onload();
+    expect(ov?.getAttribute("data-scene")).toBe("viewfinder");
+    expect(root.querySelector("#wb-hud-state")?.textContent).toBe("Наводим");
+
+    overlay.goToStep("v13-welcome-step4", -1);
+    expect(heroImg.classList.contains("is-cam-framed")).toBe(false);
+    expect(photoLayer?.style.transform).toBe("");
+    expect(heroImg.style.left).toBe("");
+
+    overlay.goToStep("v13-welcome-step5", 1);
+    expect(heroImg.classList.contains("is-cam-framed")).toBe(true);
+    expect(photoLayer?.style.transform).toContain("translate3d");
+
+    // Mid-hold Step 5 (88%) -> Step 4 -> Step 5 resets cleanly to 42% (never emerald 88% | Наводим)
+    const slider = /** @type {HTMLInputElement | null} */ (root.querySelector("#wb-match-slider"));
+    if (slider) {
+      slider.value = "88";
+      slider.dispatchEvent(new Event("input"));
+    }
+    overlay.goToStep("v13-welcome-step4", -1);
+    overlay.goToStep("v13-welcome-step5", 1);
+    expect(root.querySelector("#wb-hud-pct")?.textContent).toBe("42%");
+    expect(root.querySelector("#wb-hud-state")?.textContent).toBe("Наводим");
+    expect(root.querySelector("#wb-step3-wrapper")?.classList.contains("is-locked")).toBe(false);
+
     overlay.destroy();
   });
 
@@ -386,6 +424,7 @@ describe("WELCOME-V13 — UI Overlay, Views & CSS (Echelon 2A)", () => {
   it("static hygiene: 0 emerald in JS & non-trainer CSS, 0 @ts-ignore, 0 middots, 0 filter in @keyframes", () => {
     const jsFiles = [
       "src/ui/welcomeOverlay.js",
+      "src/ui/welcomeStageHelpers.js",
       "src/ui/welcomeIntroViews.js",
       "src/ui/welcomeStyleView.js",
       "src/ui/welcomeTrainerView.js",
@@ -404,6 +443,7 @@ describe("WELCOME-V13 — UI Overlay, Views & CSS (Echelon 2A)", () => {
     const cssFiles = [
       "styles/welcomeOverlay.css",
       "styles/welcomeTrainers.css",
+      "styles/welcomeAudioGame.css",
       "styles/welcomeExplore.css",
       "styles/welcomeStyle.css",
       "styles/welcomeFinishAndHints.css"
@@ -417,5 +457,8 @@ describe("WELCOME-V13 — UI Overlay, Views & CSS (Echelon 2A)", () => {
         expect(m[0], `${f} filter in @keyframes`).not.toMatch(/\bfilter\s*:/i);
       }
     }
+    const trainersCss = readRel("styles/welcomeTrainers.css");
+    expect(trainersCss).toContain(".wb-step3-stage .wb-mentor-strip.wb-s5-mentor");
+    expect(trainersCss).toContain(".wb-step3-stage .wb-tr-box.wb-mentor-strip--warn");
   });
 });

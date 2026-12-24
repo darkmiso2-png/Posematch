@@ -8,9 +8,9 @@ import {
   WELCOME_SEEN_KEY,
   WELCOME_STEP_IDS,
   applyWelcomeLimbDrag,
-  computeWelcomeCoverTransform,
-  computeWelcomeGyroScore,
   computeWelcomeAudioGameView,
+  computeWelcomeCoverTransform,
+  computeWelcomeStep5FrameTransform,
   createWelcomeAudioGameState,
   getNextWelcomeStep,
   resolveWelcomeExitRoute,
@@ -153,25 +153,50 @@ describe("WELCOME-V13 — Frozen Acceptance Cases (AC-1..AC-15)", () => {
     expect(walked).toEqual([...WELCOME_STEP_IDS]);
   });
 
-  it("AC-8: computeWelcomeGyroScore classifies lock, hint, search, and NaN/null safely", () => {
-    const locked = computeWelcomeGyroScore({ gamma: 0, beta: 86 });
+  it("AC-8: computeWelcomeStep5FrameTransform classifies lock, hint, search, and NaN/null safely", () => {
+    const locked = computeWelcomeStep5FrameTransform({
+      score: 88,
+      stageW: 390,
+      stageH: 844,
+      imgW: 600,
+      imgH: 800
+    });
     expect(locked.score).toBeGreaterThanOrEqual(85);
     expect(locked.tier).toBe("lock");
+    expect(locked.dx).toBe(0);
+    expect(locked.rollDeg).toBe(0);
+    expect(locked.camScale).toBe(1);
 
-    const hint = computeWelcomeGyroScore({ gamma: 9, beta: 74 });
+    const hint = computeWelcomeStep5FrameTransform({
+      score: 68,
+      stageW: 390,
+      stageH: 844,
+      imgW: 600,
+      imgH: 800
+    });
     expect(hint.score).toBeGreaterThanOrEqual(45);
     expect(hint.score).toBeLessThan(85);
     expect(hint.tier).toBe("hint");
 
-    const search = computeWelcomeGyroScore({ gamma: 24, beta: 54 });
+    const search = computeWelcomeStep5FrameTransform({
+      score: 42,
+      stageW: 390,
+      stageH: 844,
+      imgW: 600,
+      imgH: 800
+    });
     expect(search.score).toBeLessThan(45);
     expect(search.tier).toBe("search");
 
-    const fallback = computeWelcomeGyroScore({ gamma: Number.NaN, beta: null });
+    const fallback = computeWelcomeStep5FrameTransform({
+      score: Number.NaN,
+      stageW: null,
+      stageH: 0
+    });
     expect(fallback.score).toBe(42);
     expect(fallback.tier).toBe("search");
-    expect(Number.isFinite(fallback.horizonDeg)).toBe(true);
-    expect(Number.isFinite(fallback.pitchNorm)).toBe(true);
+    expect(Number.isFinite(fallback.rollDeg)).toBe(true);
+    expect(Number.isFinite(fallback.pitchDotTop)).toBe(true);
   });
 
   it("AC-9: Step 7 Variant A ignores premature drag of inactive limb legL before armR locks", () => {
@@ -336,6 +361,7 @@ describe("WELCOME-V13 — Frozen Acceptance Cases (AC-1..AC-15)", () => {
 
     for (const cssFile of [
       "styles/welcomeOverlay.css",
+      "styles/welcomeAudioGame.css",
       "styles/welcomeExplore.css",
       "styles/welcomeStyle.css",
       "styles/welcomeFinishAndHints.css"

@@ -80,8 +80,8 @@ export function createWelcomeOverlay(container, callbacks) {
       scene = ui.intro.isOffline() ? "offline" : ui.intro.getOverlayMode();
       if (!ui.intro.isOffline()) phSrc = WELCOME_IDEAS_POSE.photoUrl;
     } else if (activeStep === "v13-welcome-step5") {
-      scene = "viewfinder";
-      phSrc = WELCOME_TRAINER_POSE.photoUrl;
+      scene = ui.trainer.isOffline() ? "offline" : "viewfinder";
+      if (!ui.trainer.isOffline()) phSrc = WELCOME_TRAINER_POSE.photoUrl;
     } else if (activeStep === "v13-welcome-step7") scene = "audio-radar";
     if (phSrc) {
       ui.ph.style.opacity = "";
@@ -156,9 +156,23 @@ export function createWelcomeOverlay(container, callbacks) {
       if (activeStep === "v13-welcome-step4" && ui) {
         ui.intro.setOffline(true);
         syncSceneAndChrome();
+      } else if (activeStep === "v13-welcome-step5" && ui) {
+        ui.trainer.setOffline(true);
+        syncSceneAndChrome();
       }
     };
-    ph.onload = () => (ph.style.opacity = "");
+    ph.onload = () => {
+      ph.style.opacity = "";
+      const step5Asset = WELCOME_TRAINER_POSE.photoUrl.replace(/^\.\//, "");
+      if (
+        activeStep === "v13-welcome-step5" &&
+        ui?.trainer.isOffline() &&
+        ph.src.includes(step5Asset)
+      ) {
+        ui.trainer.setOffline(false);
+        syncSceneAndChrome();
+      }
+    };
     const hl = h("div.wb-lens-halo!A", { a: 1, s: "z-index:2" });
     const wSt = { s: "width:100%;height:100%;z-index:3" };
     const wrap = h("div#wb-step3-wrapper.wb-step3-stage!R", wSt);
@@ -202,7 +216,15 @@ export function createWelcomeOverlay(container, callbacks) {
     const iDeps = { go: goToStep, onHeroSrc, onMode: syncSceneAndChrome, onRetry };
     const intro = createWelcomeIntroViews(iDeps);
     const style = createWelcomeStyleView({ go: goToStep, callbacks });
-    const tDeps = { stageWrapEl: wrap, overlayEl: ov, skelSvgEl: skelSvg, go: goToStep };
+    const photoCamLayer = h("div#wb-photo-cam-layer.wb-photo-cam-layer", ph);
+    const tDeps = {
+      stageWrapEl: wrap,
+      overlayEl: ov,
+      skelSvgEl: skelSvg,
+      photoLayerEl: photoCamLayer,
+      photoImgEl: ph,
+      go: goToStep
+    };
     const trainer = createWelcomeTrainerView(tDeps);
     const explore = createWelcomeExploreViews({ go: goToStep });
     const audio = createWelcomeAudioGameView({ overlayEl: ov, go: goToStep });
@@ -213,7 +235,7 @@ export function createWelcomeOverlay(container, callbacks) {
     const p1 = [intro.step1Panel, intro.step2Panel, style.panel, intro.step4Panel, trainer.panel];
     const panels = [...p1, explore.step6Panel, audio.panel, explore.step8Panel, finish.panel];
     wrap.append(skelSvg, trainer.vfFrameEl, hdr, h("div!A", { s: "z-index:5" }, ...panels));
-    const bg = h("div!A", { s: "z-index:1;background:#0c0f16" }, ph);
+    const bg = h("div.wb-photo-bg!A", { s: "z-index:1;background:#0c0f16" }, photoCamLayer);
     ov.append(bg, h("div.wb-scrim-top!A", { a: 1, s: "z-index:2" }), hl, wrap);
     ov.addEventListener("pointerdown", (ev) => {
       const el = /** @type {HTMLElement | null} */ (ev.target);
