@@ -27,7 +27,7 @@ description: >-
 npm run qa:visual -- --capture-ref --screen=poses
 ```
 
-- Поддерживает `--screen=poses|ideas|settings|gallery|calibration|all` и опциональный `--ref-url=<http://...>`.
+- Поддерживает `--screen=poses|ideas|settings|gallery|calibration|camera|welcome|all` (7 экранов) и опциональный `--ref-url=<http://...>`.
 - При первом запуске однократно кэширует React 19 ESM из `esm.sh` в `C:\Antigravity-ref\pozy-moc-baseline\_runtime\` (таймаут `8000ms`); все последующие прогоны `--capture-ref` полностью офлайн.
 - **Эталоны новых экранов `v1.3` из `.agents/handoff/ui-preview.html?step=<stepId>`:**
   - Автоматически подхватываются при `--capture-ref`, если существует `.agents/handoff/ui-preview.html` и у экрана есть шаги в `V13_ONLY_STEPS`.
@@ -38,7 +38,7 @@ npm run qa:visual -- --capture-ref --screen=poses
 
 ## Шаг 1 — Сбор скриншотов, `REF | ACTUAL` коллажей и телеметрии Уровня 2
 
-Запусти офлайн-герметичный раннер Playwright для нужного экрана (`poses`, `ideas`, `settings`, `gallery`, `calibration` или `all`):
+Запусти офлайн-герметичный раннер Playwright для нужного экрана (`poses`, `ideas`, `settings`, `gallery`, `calibration`, `camera`, `welcome` или `all`):
 
 ```powershell
 npm run qa:visual -- --screen=poses
@@ -58,9 +58,9 @@ npm run qa:visual -- --screen=poses
 
 ## Шаг 2 — Стерильный визуальный `/review` (с экономией vision-контекста)
 
-### Вариант А — 1 экран (одиночный стерильный субагент)
+### Вариант А — 1 экран (одиночный стерильный аудитор)
 
-При аудите **одного** экрана запусти отдельного **стерильного субагента** (`invoke_subagent`, желательно другой моделью, чем модель разработки) со следующей инструкцией:
+При аудите **одного** экрана запусти отдельного **стерильного аудитора** (`invoke_subagent` другой моделью в Antigravity или `peer_consult(mode="read-only", ephemeral=true)` / изолированного read-only агента в Codex, см. `GEMINI.md` §6) со следующей инструкцией:
 
 1. Прочитай **только**:
    - `.agents/qa-auditor-prompt.md` (содержит реестр `Intentional Deltas`: `FT-07` `bottom: 5px` на «Снять» при `tabBarDeltaPx = 0`, элементы `v1.3`)
@@ -72,15 +72,13 @@ npm run qa:visual -- --screen=poses
 3. Проверь каждый кадр/коллаж и телеметрию Уровня 2 по чек-листу из `.agents/qa-auditor-prompt.md`.
 4. Запиши структурированный отчёт с классификацией `P0 / P1 / P2 / Косметика` и вердиктом `SHIP` или `FIX` в `.agents/handoff/VISUAL_QA_REPORT.md`.
 
-### Вариант Б — Мультиэкранный Swarm-суд (авто-порог: `>= 2` экранов или `--screen=all`)
+### Вариант Б — Мультиэкранный суд (авто-порог: `>= 2` экранов или `--screen=all`)
 
-Если в пакете `>= 2` экранов, запущен `--screen=all` или пользователь указал `/visual-qa swarm`, **явно запускай инструмент `swarm`** (`workspace: "inherit"`, **БЕЗ `fork`**, чтобы каждый судья стартовал полностью стерильно):
+Если в пакете `>= 2` экранов, запущен `--screen=all` или пользователь указал `/visual-qa swarm`, запусти многоагентный стерильный суд (`swarm` без `fork` в Antigravity либо последовательные/параллельные волны изолированных read-only судей в Codex, см. `GEMINI.md` §6):
 
-1. Координатор задаёт заголовок (`swarm(action: "title")`) и поднимает **до 6 стерильных ролей**:
-   - по одному судье на каждый проверяемый экран: `@qa-poses`, `@qa-ideas`, `@qa-calib`, `@qa-gallery`, `@qa-settings` (каждому в бриф передаются **только** медиа его экрана по правилу экономии vision-контекста);
-   - отдельный `@qa-dynamics` — аудит числовой телеметрии Уровня 2 из `.agents/handoff/VISUAL_QA_PACKET.md` (`audioScore`, `motionInventory`, `tabBarDeltaPx`, `clsScore`, `toastHygiene`, `runtimeErrors`).
-2. **Жёсткая стерильность доски:** в брифах на доске разрешены ТОЛЬКО пути к `.agents/qa-auditor-prompt.md`, `.agents/handoff/VISUAL_QA_PACKET.md` и целевым PNG/коллажам; **ЗАПРЕЩЕНО** публиковать `TASK_PLAN.md`, `STATE.md`, `src/`, `styles/`, `git diff` и авторские объяснения.
-3. После получения вердиктов от всех судей Координатор сводит единый `.agents/handoff/VISUAL_QA_REPORT.md` (`P0 / P1 / P2 / Косметика`, итоговый `SHIP` / `FIX`) и закрывает воркеров (`swarm(action: "kill")`).
+1. Координатор поднимает **до 6–7 стерильных ролей** (по судье на каждый проверяемый экран, вкл. `@qa-camera` и `@qa-welcome`, плюс отдельный `@qa-dynamics` для числовой телеметрии Уровня 2 из `.agents/handoff/VISUAL_QA_PACKET.md`). Каждому судье передаются **только** медиа его экрана по правилу экономии vision-контекста.
+2. **Жёсткая стерильность:** в брифах разрешены ТОЛЬКО пути к `.agents/qa-auditor-prompt.md`, `.agents/handoff/VISUAL_QA_PACKET.md` и целевым PNG/коллажам; **ЗАПРЕЩЕНО** передавать `TASK_PLAN.md`, `STATE.md`, `src/`, `styles/`, `git diff` и авторские объяснения.
+3. После получения вердиктов Координатор сводит единый `.agents/handoff/VISUAL_QA_REPORT.md` (`P0 / P1 / P2 / Косметика`, итоговый `SHIP` / `FIX`, с мета-строкой `taskId / HEAD`) и завершает временных воркеров.
 
 ## Чек-лист аудита живых `.mp4` скринкастов (Android 390×844)
 
@@ -98,19 +96,19 @@ npm run qa:visual -- --screen=poses
 
 ## Гейт сверки стоковых поз (`npm run qa:presets`)
 
-Обязателен при любых правках `assets/images/pose-*.webp`, `src/core/presetData.js`, `src/core/stockPhotoCatalog.js` или `src/core/ideaPacksCatalog*.js`:
+Обязателен при любых правках `assets/images/pose-*.webp`, `assets/images/pack-*.webp`, `assets/packs/**/*.webp`, `src/core/presetData.js`, `src/core/stockPhotoCatalog.js`, `src/core/packPhotoCalibrations.js` или `src/core/ideaPacksCatalog*.js`:
 
 ```powershell
 npm run qa:presets
 ```
 
-- Запускает офлайн-герметичную проверку всех 24 стоковых фото через реальный каскад MediaPipe Heavy + Flip TTA (кэш `C:\Antigravity-ref\pozy-moc-baseline\_mp-cache\`).
-- Генерирует единый Contact Sheet `.agents/handoff/qa-media/presets/presets-contact-sheet.png` (фото + скелет, контур и метки плеч `Л`/`П`) и падает с `exit != 0` при дрейфе координат выше порога или инверсии `Л`/`П`.
-- При обновлении стоковых фото сначала перегенерируй каталог командой `node scripts/calibrate-presets.mjs`, затем прогони `npm run qa:presets` и приложи Contact Sheet PNG стерильному визуальному ревьюеру.
+- Запускает офлайн-герметичную проверку всех `121` стоковых WebP / `124` поз (включая `11` портретных `faceData`) через реальный каскад MediaPipe Heavy + Flip TTA + FaceLandmarker (кэш `C:\Antigravity-ref\pozy-moc-baseline\_mp-cache\`).
+- Генерирует постраничные Contact Sheets `.agents/handoff/qa-media/presets/presets-sheet-01..05.png` (фото + скелет/лицо, контур и метки плеч `Л`/`П`) и падает с `exit != 0` при дрейфе координат выше порога или инверсии `Л`/`П`.
+- При обновлении стоковых фото сначала перегенерируй каталог командой `node scripts/calibrate-presets.mjs`, затем прогони `npm run qa:presets` и приложи все сгенерированные `presets-sheet-*.png` стерильному визуальному ревьюеру.
 
 ## Критерий завершения
 - Заполнены `.agents/handoff/VISUAL_QA_PACKET.md` и медиа `.agents/handoff/qa-media/<screen>/` (`*-compare.png` + необходимые одиночные PNG).
 - Финальный `npm run qa:visual -- --strict` завершился с `exit 0` (или каждая аномалия снята решением PM, записанным в `VISUAL_QA_REPORT.md`).
-- При правках стоковых фото/каталогов пройден `npm run qa:presets` (`exit 0`) и проверен `.agents/handoff/qa-media/presets/presets-contact-sheet.png`.
+- При правках стоковых фото/каталогов пройден `npm run qa:presets` (`exit 0`) и проверены все `.agents/handoff/qa-media/presets/presets-sheet-*.png`.
 - Стерильный ревьюер сформировал `.agents/handoff/VISUAL_QA_REPORT.md` с явным вердиктом `SHIP` / `FIX`.
 - При вердикте `FIX` — верни список `P0`/`P1` на исправление через стандартный цикл `/plan` → `/code`.

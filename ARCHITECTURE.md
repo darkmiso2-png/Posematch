@@ -23,11 +23,11 @@
 - `styles/posesCards.css` — стили 2-колоночной сетки карточек, `PoseRefMedia` с `object-position` и вуалью, жемчужно-опалового выделения и 1-строчного подзаголовка.
 - `styles/posesParity.css` — стили Wave 1 parity экрана «Позы» (`FT-01`..`FT-06`, `FT-10`: опаловый контур `.is-active-pose`/`.card-rim-sweep`, скрытие `♡` в серии, компактная мета-строка `390px`, правый фейд фильтров, слои фолбэка полок; 0 `#34D399`).
 - `styles/posesHeartFx.css` — эталонные GPU-анимации лайка `♡` (`@keyframes favHeartPop`, опаловое кольцо `favRingBurst`, искорки `favSpark1..3`, `prefers-reduced-motion`).
-- `styles/posesUploadSheet.css` / `styles/posesSheets.css` / `styles/importSheets.css` / `styles/preCrop.css` — стили шторок экрана «Позы» (`uploadPhoto` вынесен в `posesUploadSheet.css`), карточек ошибок и Web Share Target (`[0.15]`), а также полноэкранного darkroom Pre-Crop / коллажа `AI-35` (`[0.12]`, `z-index: 54`, 0 `#34D399`).
+- `styles/posesUploadSheet.css` / `styles/posesSheets.css` / `styles/importSheets.css` / `styles/preCrop.css` — стили шторок экрана «Позы» (`uploadPhoto` вынесен в `posesUploadSheet.css`), карточек ошибок и Web Share Target (`[0.15]`), а также полноэкранного darkroom Pre-Crop одной позы (`[0.12]` + Корзина 2, `z-index: 54`, 0 `#34D399`).
 - `styles/poseQrSheet.css` — стили шторки «QR-поза» (белая скруглённая подложка QR, SVG-матрица и кнопка копирования ссылки).
 - `styles/ideas.css` — стили экрана «Идеи» (`#screen-ideas`, слои recessed/subscreen, фильтры со скользящим ползунком, индикатор догрузки и финал, без `#34D399`).
-- `styles/ideasHeroShelves.css` — стили Hero-карточки и горизонтальных полок «От фотографов» / «Бесплатный старт» (без `#34D399`).
-- `styles/ideasCards.css` — стили 2-колоночной сетки карточек подборок `4:3` (`--ratio-card-pack`) и аватаров авторов (без `#34D399`).
+- `styles/ideasHeroShelves.css` — стили обсидиановой Hero-карточки «Выбор Pozy» и горизонтальных полок («Золотой стандарт», «Дома без студии», «Снимаем вдвоём», без `#34D399`).
+- `styles/ideasCards.css` — стили 2-колоночной сетки editorial-постеров подборок `3:4` (`--ratio-card-editorial`) без `backdrop-filter: blur` и `#34D399`.
 - `styles/ideasParity.css` — стили Wave 1 parity экрана «Идеи» (`FT-08`–`FT-11`: `overflow-x: clip`, контраст Hero CTA `.is-added`, слои силуэт-фолбэка, ellipsis с `min-width: 0`; 0 `#34D399`).
 - `styles/ideasSheets.css` / `ideasCoach.css` / `ideasPoseDetail.css` / `ideasSurprise.css` / `ideasSurpriseDeck.css` — стили шторок `ideaPack`/`userPack`, полосы 17 пилюль Пози, сетки `2..7` поз (`[data-count="7"]` `2+2+3`), карточки позы и Tinder-колоды «Подкинь идею» (без `#34D399`).
 - `styles/posesMyPacks.css` — стили полки «Мои подборки» со слоёными карточками на экране «Позы» (без `#34D399`).
@@ -151,7 +151,7 @@
 - `src/state/poseCatalogActions.js` — фабрика экшенов каталога «Позы», избранного, серий, очереди и переименования/удаления пользовательских поз.
 - `src/state/shotActions.js` — фабрика экшенов галереи и отснятых кадров сессии (`addCapturedShot`, `selectShot`, `deleteShot`, `clearShots`, `setShowSkeletonOverlay`).
 - `src/state/storeHelpers.js` — вспомогательные функции инициализации, клонирования и сборки калибровки для `store.js`.
-- `src/ui/router.js` — переключение видимости 4 экранов и жизненный цикл `onEnter` / `onLeave`.
+- `src/ui/router.js` — переключение маршрутов 6 экранов (`hub`/`ideas`/`calibration`/`camera`/`gallery`/`settings`) и жизненный цикл `onEnter` / `onLeave`.
 - `src/ui/opalGlint.js` — живой угол блика `--opal-angle` (`pointermove` + `DeviceOrientationEvent` + плавный дрейф с учётом `prefers-reduced-motion`).
 - `src/ui/squircleSvg.js` — DOM-генератор SVG `64×64` маскота Pozy Вариант D через `createSvgEl` (0 `innerHTML`, уникальные `vd-${uid}-*` IDs, 11 градиентов `--coat-*`, micro-LOD `<= 30px`, `renderSquircleEyes` на 7 режимов и оптические искры).
 - `src/ui/squircleMascot.js` — нативный компонент маскота Pozy (обратная совместимость API и `dataset.{emotion,blinking,sleeping,size}`, 7 режимов глаз с раздельными `sleeping`/`squint`, очистка таймеров `activeWaves` в `destroy()`).

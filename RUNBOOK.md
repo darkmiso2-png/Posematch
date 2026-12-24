@@ -6,17 +6,18 @@
 
 ### Запуск локально
 ```powershell
-# Вариант 1: встроенный сервер Node.js (рекомендуется)
-npx serve . -l 4173
+# Основной способ: встроенный статический сервер проекта (Cache-Control: no-store, отдает /.agents/handoff/ui-preview.html)
+node e2e/static-server.mjs
 
-# Вариант 2: Python 3
+# Оффлайн-резерв (если Node занят; без заголовка no-store):
 python -m http.server 4173
 ```
-Открыть в браузере: `http://localhost:4173/`.
+Открыть в браузере: `http://127.0.0.1:4173/` (порт по умолчанию `4173`, переопределяется через `$env:PORT`).
 
 ### Петля верификации перед коммитом
 ```powershell
-npm run format && npm run verify
+# Windows PowerShell 5.1 (без &&):
+npm run format; if ($LASTEXITCODE -eq 0) { npm run verify }
 ```
 Команда `npm run verify` последовательно проверяет:
 1. `format:check` — форматирование Prettier (`src/`, `tests/`, `styles/`, `sw.js`, `index.html`);
@@ -82,7 +83,7 @@ npm run format && npm run verify
 ### На смартфоне (Android Chrome / iOS Safari)
 - **Android Chrome:** Настройки сайта (иконка замка/настроек в адресной строке) → *Удалить данные и сбросить разрешения* (или *Настройки Chrome → Настройки сайтов → Все сайты → darkmiso2-png.github.io*).
 - **iOS Safari / PWA:** *Настройки iOS → Safari → Дополнения → Данные сайтов* → удалить запись для `github.io`, затем перезапустить PWA.
-- **Программный путь для пользователей (план `0.17b`):** в Настройках в блоке «Диагностика» будет доступна кнопка принудительного сброса кэша SW и перерегистрации без потери поз в `localStorage`.
+- **Программный путь для пользователей (реализовано, `settingsDiagnosticsSection.js`):** в Настройках сделай 5 тапов по карточке `Pozy v1.3` → откроется блок «Диагностика» с кнопкой принудительного сброса кэша SW и перерегистрации без потери пользовательских поз в `localStorage`.
 
 ---
 

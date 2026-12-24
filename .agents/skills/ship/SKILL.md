@@ -15,16 +15,16 @@ description: >-
 
 Проверь все пункты строго до `git commit`:
 
-1. **Чистый `master`:** в `C:\Antigravity` нет незакоммиченных изменений в отслеживаемых файлах (`git -C C:\Antigravity status -sb`).
-2. **Зелёные проверки в worktree:** пройдены `npm run verify`, `npm run ac:check` и `npm run test:e2e` с кодом выхода `0`.
-3. **Visual QA и живая проверка в браузере (при правках UI/CSS):** если `git diff master...HEAD --name-only` затрагивает `src/ui/` или `styles/`, проверь наличие `.agents/handoff/VISUAL_QA_REPORT.md` с итоговым вердиктом `SHIP` (`P0 = 0`, `P1 = 0`) и зелёным `npm run qa:visual -- --strict` (`exit 0` или записанное решение PM по каждой аномалии), а также факт живого видимого прогона инкремента на `390×844` через `browser`-субагента поверх `node e2e/static-server.mjs` (headless Playwright его не заменяет).
-4. **Гейт стоковых поз (`npm run qa:presets`):** если `git diff master...HEAD --name-only` затрагивает `assets/images/pose-*.webp`, `src/core/presetData.js`, `src/core/stockPhotoCatalog.js` или `src/core/ideaPacksCatalog*.js`, обязательно проверь зелёный прогон `npm run qa:presets` (`exit 0`, актуальный `.agents/handoff/qa-media/presets/presets-contact-sheet.png`).
-5. **Стерильное код-ревью (Правило 22 и правило 12 `GEMINI.md`):** если сработали триггеры Правила 22 (контракты, хранилища/IDB, камера/HAL, MediaPipe, безопасность/санитайзер или крупный дифф) или `git diff master...HEAD --name-only` затрагивает файлы Low-Diff/High-Impact из правила 12, проверь наличие пройденного ревью по `.agents/handoff/REVIEW_BUNDLE.md` (`.agents/handoff/CODE_REVIEW.md` = `SHIP` с заполненной секцией «Невидимые изменения» и таблицей `AC-n`).
+1. **Чистый `master` (отслеживаемые файлы):** в `C:\Antigravity` нет незакоммиченных изменений в отслеживаемых файлах (`git -C C:\Antigravity status -sb`; неотслеживаемые личные файлы пользователя не трогать и не добавлять в staging).
+2. **Зелёные проверки в worktree (до мержа):** пройдены `npm run verify`, **`npm run ac:check` (именно на рабочей ветке до мержа, т.к. на `master` Детектор 6 в `guardrails` показывает `SKIP`)** и `npm run test:e2e` с кодом выхода `0`. *(Успешный CI `verify.yml` подтверждает только `verify`, но не заменяет E2E, `qa:visual` и живой браузер.)*
+3. **Visual QA и живая проверка в браузере (при правках UI/CSS):** если `git diff master...HEAD --name-only` затрагивает `src/ui/` или `styles/`, проверь наличие `.agents/handoff/VISUAL_QA_REPORT.md` с итоговым вердиктом `SHIP` (`P0 = 0`, `P1 = 0`) и зелёным `npm run qa:visual -- --strict` (`exit 0` или записанное решение PM по каждой аномалии), а также факт живого видимого прогона инкремента на `390×844` поверх `node e2e/static-server.mjs` (кросс-агентные эквиваленты — см. `GEMINI.md` §6; headless Playwright его не заменяет).
+4. **Гейт стоковых поз (`npm run qa:presets`):** если `git diff master...HEAD --name-only` затрагивает `assets/images/pose-*.webp`, `assets/images/pack-*.webp`, `assets/packs/**`, `src/core/presetData.js`, `src/core/stockPhotoCatalog.js`, `src/core/packPhotoCalibrations.js` или `src/core/ideaPacksCatalog*.js`, обязательно проверь зелёный прогон `npm run qa:presets` (`exit 0`, актуальные `.agents/handoff/qa-media/presets/presets-sheet-*.png`).
+5. **Стерильное код-ревью (крупный/критичный срез и `GEMINI.md` §5 п. 9):** если дифф затрагивает `>= 5` файлов, волну `>= 2` задач `[ID]`, `>= 2` срезов `.agents/invariants.md` (контракты, хранилища/IDB, камера/HAL, MediaPipe, безопасность/санитайзер) или файлы `Low-Diff, High-Impact` из `GEMINI.md` §5 п. 9, проверь наличие `.agents/handoff/CODE_REVIEW.md` со статусом `SHIP`, заполненной секцией «Невидимые изменения» и таблицей `AC-n`.
 6. **Зависимости, лицензии и приватность:**
    - если в `git diff master...HEAD` есть новые пакеты в `package.json` или новые CDN-URL в `index.html`/`importmap` — у каждого есть строка в `TASK_PLAN.md` и лицензия MIT/BSD/Apache/ISC (проверка: `npm view <pkg> license`); GPL/AGPL/LGPL или отсутствие лицензии → стоп и вопрос PM;
    - `git diff master...HEAD -- src/` не добавляет `fetch`/`XMLHttpRequest`/`sendBeacon`/`WebSocket` и внешние URL сверх утверждённых в плане.
 7. **Отметка `[DONE]` в `ROADMAP_V13.md`, очистка `SCOPE_NOTES.md` и `DOCS SYNC`:** закрытый `[ID]` помечен `[DONE]` у заголовка задачи в `ROADMAP_V13.md`, его закрытые пункты удалены из `SCOPE_NOTES.md`, а `STATE.md` и `ARCHITECTURE.md` (при новых токенах — `DESIGN_SYSTEM.md`) синхронизированы в лимите `<= 350` строк.
-8. **Чистота staging:** проверь `git status -sb` и `git diff --cached --stat` — строго целевые файлы ветки, **0** файлов из `.agents/handoff/`, `test-results/`, `.env*` и `node_modules`.
+8. **Чистота staging (строго адресный `git add`):** проверь `git status -sb` и `git diff --cached --stat` — строго целевые файлы ветки, **0** файлов из `.agents/handoff/`, `test-results/`, `.env*`, `node_modules` и посторонних пользовательских файлов; `git add -A` запрещён.
 
 ## 2. Коммит, мерж в `master` и 4 контрольных гейта
 
@@ -59,11 +59,15 @@ description: >-
 Выполнять **строго после `git push origin master`** и в точном порядке:
 
 1. **Вне worktree:** убедись, что текущая директория — `C:\Antigravity` (не внутри удаляемого worktree).
-2. **Снятие ТОЛЬКО junction без рекурсии:** если в worktree есть `node_modules`, сними точку связи командой:
+2. **Проверка `LinkType == Junction` и снятие ТОЛЬКО ссылки без рекурсии:** если в worktree есть `node_modules`, сначала **обязательно** проверь, что это именно Junction внутри `<worktree_path>`, указывающий на `C:\Antigravity\node_modules`:
    ```powershell
-   cmd /c rmdir "<worktree_path>\node_modules"
+   $nm = Get-Item -LiteralPath "<worktree_path>\node_modules" -Force
+   if ($nm.LinkType -ne 'Junction' -or ($nm.Target -notcontains 'C:\Antigravity\node_modules')) {
+     throw "STOP: node_modules is NOT the expected Junction (LinkType=$($nm.LinkType), Target=$($nm.Target))!"
+   }
+   [System.IO.Directory]::Delete($nm.FullName, $false)
    ```
-   **СТРОГИЙ ЗАПРЕТ:** никогда не используй `/s` и не запускай `Remove-Item -Recurse` до снятия junction — иначе будут удалены общие зависимости в `C:\Antigravity\node_modules`.
+   **СТРОГИЙ ЗАПРЕТ:** при любом несовпадении `LinkType`/`Target` — немедленно остановись и позови PM; никогда не используй `/s` и не запускай `Remove-Item -Recurse` на `node_modules`.
 3. **Проверка общих зависимостей (жёсткий стоп при `False`):**
    ```powershell
    Test-Path "C:\Antigravity\node_modules\@playwright\test\package.json"

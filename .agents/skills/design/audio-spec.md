@@ -4,8 +4,8 @@
 
 ## 1. Архитектура продового аудио-слоя и лимит 350 строк
 - **Граница «0 внешних файлов»:** чистый Web Audio API синтез без аудиофайлов относится строго к тактильным UI-звукам и затворам (`AudioFX`). Голосовые подсказки коуча идут отдельным контуром (`src/services/audioVoiceService.js` и будущий офлайн-пак `[1.6]`).
-- **Текущие модули прода:** `src/services/audioEngine.js` (335/350), `src/services/audioProfiles.js`, `src/services/audioFx.js` (344/350 — у потолка!), `src/services/webAudioService.js`, `src/services/audioVoiceService.js`.
-- **Правило расширения под v1.3:** запрещено раздувать `audioFx.js` или `audioEngine.js` сверх 350 строк. Новые звуки v1.3 выноси через `pre-extract` или в отдельный модуль (`src/services/audioFxV13.js` и т.п.) с **обязательной регистрацией в `src/core/pwaPrecacheList.js`**.
+- **Текущие модули прода:** `src/services/audioEngine.js`, `audioSynthPrimitives.js`, `audioProfiles.js`, `audioFx.js`, `audioUiCues.js`, `audioFxV13.js`, `audioFxBasket2.js`, `webAudioService.js`, `audioVoiceService.js` (актуальные строки каждого модуля всегда сверяй живым `npm run guardrails` перед планированием).
+- **Правило расширения под v1.3:** запрещено раздувать аудио-модули сверх `350` строк (`pre-extract` при `> 320`). Новые звуки выноси в отдельный модуль с **обязательной регистрацией в `src/core/pwaPrecacheCore.js` / `pwaPrecache*.js`**.
 
 ## 2. Акустическая ДНК Pozy (обязательно для новых звуков)
 - **Единый лад:** C-major пентатоника `C5–D5–E5–G5–A5–C6` (`523.25, 587.33, 659.25, 783.99, 880.0, 1046.5 Hz`) — новые сигналы всегда гармонируют со старыми.

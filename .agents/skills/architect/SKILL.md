@@ -34,16 +34,16 @@ description: >-
 ## Шаг 2 — Определение топологии
 
 1. **Порог `pre-extract`:** если любой целевой файл уже превышает `320` строк (или после правок превысит `350`), заложи предварительный чистый `pre-extract` до реализации фичи.
-2. **Прекэш и CSS (обязательно):** любой план с `pre-extract` или новым файлом в `src/` / `styles/` обязан включать обновление `src/core/pwaPrecacheList.js` (а для нового CSS — также `<link>` в `index.html`).
-3. **Новый UI `v1.3` вне `pozy-moc`:** зафиксируй обязательный входной `/design` с опорой на `.agents/skills/design/v13-patterns.md` и `.agents/skills/design/audio-spec.md` (`.agents/handoff/UI_SPEC.md` + `ui-preview.html?step=<stepId>`), снятие PNG-эталона из `ui-preview.html?step=<stepId>` (`qa:visual --capture-preview-ref` / `--capture-ref`) во внешнюю папку до уборки worktree в `/ship`, регистрацию шагов в `V13_ONLY_STEPS` (`scripts/visual-qa-ref.mjs`), запись в `Intentional Deltas` (`.agents/qa-auditor-prompt.md`) и выходной `/visual-qa` до вердикта `SHIP`.
-4. **Одиночный worktree vs ролевой `/swarm` (без искусственного потолка в 3 воркера):**
+2. **Прекэш и CSS (обязательно):** любой план с `pre-extract` или новым файлом в `src/` / `styles/` обязан включать обновление нужного модуля `src/core/pwaPrecache*.js` (`Assets`/`Core`/`Ui`, агрегируемых в `pwaPrecacheList.js`, а для нового CSS — также `<link>` в `index.html`).
+3. **Новый UI `v1.3` вне `pozy-moc`:** зафиксируй обязательный входной `/design` с опорой на `.agents/skills/design/v13-patterns.md` и `.agents/skills/design/audio-spec.md` (`.agents/handoff/UI_SPEC.md` + `ui-preview.html?step=<stepId>`), снятие PNG-эталона из `ui-preview.html?step=<stepId>` (`qa:visual --capture-preview-ref` / `--capture-ref`) во внешнюю папку до уборки worktree в `/ship`, регистрацию шагов в `V13_ONLY_STEPS` (`scripts/visual-qa-v13-steps.mjs`), запись в `Intentional Deltas` (`.agents/qa-auditor-prompt.md`) и выходной `/visual-qa` до вердикта `SHIP`.
+4. **Одиночный worktree vs ролевой `/swarm` (кросс-агентная адаптация — см. `GEMINI.md` §6):**
    - при `1–2` связных потоках и `< 5` файлов — одиночный worktree;
    - при `>= 2` независимых потоках реализации или `>= 5` непересекающихся файлов — режим `/swarm` с записью контракта интерфейсов, состава ролей и границ владения в `.agents/handoff/SWARM_CONTRACT.md`;
    - **ролевой состав (не ограничивайся `3` шаблонными `@worker-1..3`):**
      - **Пишущие треки (`workspace: "share"`):** столько именованных ролей (например `@pre-crop`, `@import-fix`, `@calib-swap`, `@tests-import`), сколько реально независимых веток в эшелоне (`2–6`, без потолка `3`); запрещены безликие имена `@worker-1..N`;
      - **Обязательный `@verifier` (`workspace: "inherit"`):** минимум `1` независимый верификатор на каждые `2–4` пишущих воркера — проверяет диффы, прогоняет `npm run verify` / `npm run test:e2e`, сверяет `.agents/invariants.md` и лимит `<= 350` строк до слияния;
      - **Опциональный `@qa-runner` (`workspace: "inherit"`):** при UI-волнах собирает пакет `npm run qa:visual` (финальный стерильный визуальный суд идёт отдельно в `/visual-qa`, вне доски с объяснениями авторов);
-   - **эксклюзивное владение Координатора (анти-конфликт при `> 3` пишущих):** общие «узкие» файлы (`src/core/pwaPrecacheList.js`, `index.html`, `ROADMAP_V13.md`, `SCOPE_NOTES.md`, `STATE.md`, `ARCHITECTURE.md`, `.agents/invariants.md`) редактирует **только Координатор** при интеграции треков;
+   - **эксклюзивное владение Координатора (анти-конфликт при `> 3` пишущих):** общие «узкие» файлы (`src/core/pwaPrecache*.js`, `index.html`, `ROADMAP_V13.md`, `SCOPE_NOTES.md`, `STATE.md`, `ARCHITECTURE.md`, `.agents/invariants.md`) редактирует **только Координатор** при интеграции треков (при работе в паре с Codex — с захватом `lock_acquire` на worktree/handoff);
    - **модели:** по умолчанию воркеры наследуют модель Координатора; если PM просит экономить квоту, сверь `swarm(action: "models")` и закрепи старшую модель за Координатором / `@verifier`, а лёгкую — за типовыми треками.
 5. **Plan Swarm для волн (`>= 2` задач `ROADMAP_V13.md` одновременно):**
    - При проектировании волны из `>= 2` независимых задач `[ID]` разрешено и рекомендовано запустить read-only `swarm` (`workspace: "inherit"`, без правки кода): по одному именованному разведчику на задачу (`@plan-<id>`, например `@plan-012`, `@plan-bug69`, `@plan-ai45`) для снятия фактических строк, контрактов и зависимостей эшелонов;
@@ -52,16 +52,16 @@ description: >-
 
 ## Шаг 3 — Черновик `TASK_PLAN.md` и изолированный `plan-breaker`
 
-1. Запиши черновик `.agents/handoff/TASK_PLAN.md` в формате, совместимом с `/code`:
+1. Запиши черновик `.agents/handoff/TASK_PLAN.md` (с мета-строкой `taskId / HEAD` вверху) в формате, совместимом с `/code`:
    - цель и продуктовый контракт `[ID]` из `ROADMAP_V13.md`, границы (Blast Radius), выбранная топология и включённые прицепы `[ID]` из `SCOPE_NOTES.md`;
-   - таблица файлов (`файл | сейчас | прогноз | лимит | действие`), включая `pwaPrecacheList.js` при новых модулях;
+   - таблица файлов (`файл | сейчас | прогноз | лимит | действие`), включая `src/core/pwaPrecache*.js` при новых модулях;
    - пошаговый план реализации ровно на **4–6 пронумерованных пунктов**, включая в финальном шаге синхронизации отметку `[DONE]` у заголовка задачи `[ID]` в `ROADMAP_V13.md` и очистку секции в `SCOPE_NOTES.md`;
    - контракты JSDoc / `SPEC.md`, Edge Cases и очистка ресурсов;
    - **`Acceptance Cases (frozen)`** (правило 11 `GEMINI.md`): таблица `# | вход | ожидаемый выход | источник (SPEC/ROADMAP §)` для каждой новой или меняющейся функции с логикой в `src/core/*` / `src/services/*` (алгоритмы типа `[BUG-69]`, `[AI-43]`, `[AI-45]`, `[2.2]` — минимум обычный кейс, граница и деградация `NaN`/пусто/0 людей). Ожидаемые значения выводятся из спецификации или реальных данных, а не из запуска текущего кода. Полевые данные `[FIELD-CAL]` Video Replay Pack — независимый чёрный ящик: его эталоны не переснимаются под новую реализацию без решения PM;
    - **Невидимые изменения** (правило 12 `GEMINI.md`): список затрагиваемых манифестов, конфигов, зависимостей и CDN-версий с причиной каждой правки (или «нет»);
    - точные команды проверки (`npm run verify`, `npm run test:e2e`, при UI — `npm run qa:visual`).
 2. **Обязательный вызов `plan-breaker` (защита от Self-Grading Bias):**
-   - Запусти изолированного Read-Only субагента через `invoke_subagent`: `TypeName: "research"`, `Role: "Plan Breaker Auditor"`, `Model: "pro"` (или иное модельное семейство относительно автора плана).
+   - Запусти изолированного Read-Only аудитора: в Antigravity — `invoke_subagent` (`TypeName: "research"`, `Role: "Plan Breaker Auditor"`, другой моделью) либо через `peer_consult(mode="read-only", ephemeral=true)` на OpenAI Codex; в Codex — через `peer_consult(mode="read-only", ephemeral=true)` на Antigravity либо изолированного read-only агента (см. таблицу адаптации в `GEMINI.md` §6).
    - **Стерильный вход (строго):** передай субагенту ТОЛЬКО пути к `.agents/handoff/TASK_PLAN.md` (+ `.agents/handoff/UI_SPEC.md` при наличии), `.agents/invariants.md` и целевым исходникам задачи. **НЕ** передавай `STATE.md`, `GEMINI.md` и авторские объяснения.
    - Поручи `plan-breaker` жёстко проверить план по **5 срезам Anti-Rubber-Stamp**:
      1. **Контракты и миграции:** стыки `SPEC.md`/JSDoc, обратная совместимость, отсутствие DOM в `src/core/`.
