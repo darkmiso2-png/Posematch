@@ -122,6 +122,7 @@ export const PRECACHE_UI_URLS = [
   "./src/ui/screens/posesSeriesSaveForm.js",
   "./src/ui/screens/posesShelfHelpers.js",
   "./src/ui/screens/posesViewHelpers.js",
+  "./src/ui/screens/settingsAboutCard.js",
   "./src/ui/screens/settingsCoreSections.js",
   "./src/ui/screens/settingsDataHelpers.js",
   "./src/ui/screens/settingsDiagnosticsSection.js",

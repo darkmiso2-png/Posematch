@@ -10,15 +10,15 @@ import { AudioFX } from "../services/audioFx.js";
 import { Haptics } from "../services/hapticsService.js";
 import {
   createPozyMiniChip,
-  createSheetEmptyState,
   createSheetInlineError,
   createSheetPoseCover,
   mkEl
 } from "./ideasCoachView.js";
 import {
+  buildSurpriseActions,
+  buildSurpriseEmptyView,
   buildSurpriseFilters,
   buildSurpriseHeader,
-  buildSurpriseIconBtn,
   buildSurpriseMeta,
   buildSurpriseSwipeStamp
 } from "./ideasSurpriseChrome.js";
@@ -70,7 +70,7 @@ export function renderIdeaSurpriseSheet(panel, payload, ctx, deps, navigateSheet
 
   /** @type {ReturnType<typeof createSurpriseDeckController> | null} */
   let deckCtrl = null;
-  /** @type {ReturnType<typeof createSheetEmptyState>["mascot"] | null} */
+  /** @type {ReturnType<typeof buildSurpriseEmptyView>["mascot"] | null} */
   let emptyMascot = null;
   /** @type {number | null} */
   let winkTimerId = null;
@@ -180,25 +180,14 @@ export function renderIdeaSurpriseSheet(panel, payload, ctx, deps, navigateSheet
     const actions = mkEl("div", "surprise-actions");
 
     if (pool.length === 0) {
-      const empty = createSheetEmptyState(
-        t("Под эти условия поз не нашлось", "No matching poses"),
-        t("Попробуй другой фильтр или посмотри все идеи", "Try another context or show every idea")
-      );
-      emptyMascot = empty.mascot;
-      stageBody.appendChild(empty.el);
-      const resetBtn = mkEl(
-        "button",
-        "btn-pearl surprise-shoot-btn",
-        t("Показать все идеи", "Show all ideas")
-      );
-      resetBtn.addEventListener("click", () => {
-        AudioFX.playTick(1.0);
-        Haptics.tick();
+      const emptyView = buildSurpriseEmptyView(isEn, () => {
         context = "anywhere";
         homeProp = null;
         resetDeckFilter();
       });
-      actions.appendChild(resetBtn);
+      emptyMascot = emptyView.mascot;
+      stageBody.appendChild(emptyView.emptyEl);
+      actions.appendChild(emptyView.resetBtn);
       wrap.replaceChildren(head, filters, stageBody, errBox, actions);
       return;
     }
@@ -302,36 +291,22 @@ export function renderIdeaSurpriseSheet(panel, payload, ctx, deps, navigateSheet
     topGroup.append(deckStage, meta, whisper);
     stageBody.appendChild(topGroup);
 
-    const rerollBtn = buildSurpriseIconBtn(
-      "surprise-reroll-btn",
-      "reset",
-      15,
-      2,
-      t("Ещё вариант", "Next idea")
-    );
-    rerollBtn.addEventListener("click", () => {
-      rerollBtn.classList.add("is-spinning");
-      deckCtrl?.triggerSwipeLeft();
-    });
-    const shootBtn = buildSurpriseIconBtn(
-      "btn-pearl surprise-shoot-btn",
-      "camera",
-      16,
-      2,
-      t("Снять сейчас", "Shoot now")
-    );
-    shootBtn.addEventListener("click", () => {
-      errBox.hidden = true;
-      const res = deps.onShootSinglePose?.(item.pose);
-      if (res && !res.ok) {
-        errBox.textContent =
-          res.error || t("Не удалось открыть камеру.", "Could not open the camera.");
-        errBox.hidden = false;
-      } else if (!deps.onShootSinglePose) {
-        AudioFX.poseSelect(true);
-        Haptics.tap();
-        ctx.close(false);
-        deps.onSetActiveReference?.(item.pose);
+    const { rerollBtn, shootBtn } = buildSurpriseActions({
+      isEn,
+      onReroll: () => deckCtrl?.triggerSwipeLeft(),
+      onShoot: () => {
+        errBox.hidden = true;
+        const res = deps.onShootSinglePose?.(item.pose);
+        if (res && !res.ok) {
+          errBox.textContent =
+            res.error || t("Не удалось открыть камеру.", "Could not open the camera.");
+          errBox.hidden = false;
+        } else if (!deps.onShootSinglePose) {
+          AudioFX.poseSelect(true);
+          Haptics.tap();
+          ctx.close(false);
+          deps.onSetActiveReference?.(item.pose);
+        }
       }
     });
     actions.append(rerollBtn, shootBtn);
