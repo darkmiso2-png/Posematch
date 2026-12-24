@@ -24,5 +24,18 @@ export const V13_ONLY_STEPS = new Set([
   "ideas:v13-ideas-home",
   "ideas:v13-ideas-pack-sheet",
   "ideas:v13-ideas-pose-detail",
-  "ideas:v13-ideas-surprise-single"
+  "ideas:v13-ideas-surprise-single",
+  "welcome:v13-welcome-step1",
+  "welcome:v13-welcome-step2",
+  "welcome:v13-welcome-step3",
+  "welcome:v13-welcome-step4",
+  "welcome:v13-welcome-step4-silhouette",
+  "welcome:v13-welcome-step5",
+  "welcome:v13-welcome-step5-aim",
+  "welcome:v13-welcome-step6",
+  "welcome:v13-welcome-step7",
+  "welcome:v13-welcome-step7-aim",
+  "welcome:v13-welcome-step8",
+  "welcome:v13-welcome-step9",
+  "welcome:v13-welcome-replay"
 ]);

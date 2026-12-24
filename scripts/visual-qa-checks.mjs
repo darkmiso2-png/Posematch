@@ -10,7 +10,8 @@ export const VALID_SCREENS = /** @type {const} */ ([
   "settings",
   "gallery",
   "calibration",
-  "camera"
+  "camera",
+  "welcome"
 ]);
 
 /** @typedef {(typeof VALID_SCREENS)[number]} ScreenName */
@@ -27,7 +28,15 @@ export const VALID_SCREENS = /** @type {const} */ ([
 /** @typedef {{ screen: ScreenName, steps: CapturedStepRecord[], runtimeErrors: string[] }} ScreenRunReport */
 /** @typedef {{ generatedAt: string, viewport: string, options: VisualQaCliOptions, screens: ScreenRunReport[] }} VisualQaRunReport */
 
-const FORBIDDEN_ZONES = new Set(["poses", "ideas", "calibration", "settings", "tabBar", "sheet"]);
+const FORBIDDEN_ZONES = new Set([
+  "poses",
+  "ideas",
+  "calibration",
+  "settings",
+  "tabBar",
+  "sheet",
+  "welcome"
+]);
 const STYLE_PROPS =
   "color,backgroundColor,borderTopColor,borderColor,outlineColor,boxShadow,backgroundImage,fill,stroke".split(
     ","
