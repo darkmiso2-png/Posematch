@@ -189,8 +189,8 @@ export async function runWelcomeV13Steps(page, { baseUrl, snap }) {
 
   await markDynamicsStep(page);
   await setStep5Score(page, 88);
-  await page.locator(`${OV} .is-locked`).first().waitFor({ state: "visible", timeout: 4_000 });
-  await captureStep(page, snap, "v13-welcome-step5", "v1.3 Welcome Step 5 (Lock 88%)", 340);
+  await page.locator(`${OV} .is-locked.is-captured`).first().waitFor({ state: "visible", timeout: 4_000 });
+  await captureStep(page, snap, "v13-welcome-step5", "v1.3 Welcome Step 5 (Lock 88%)", 560);
 
   await clickNextStep(page, "v13-welcome-step6");
   await captureStep(page, snap, "v13-welcome-step6", "v1.3 Welcome Step 6 (Advice 2x2)", 340);

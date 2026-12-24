@@ -9,6 +9,17 @@ import { formatWelcomeCatalogCount } from "./welcomeLogic.js";
 const TOTAL_IDEA_POSES = IDEA_PACKS.reduce((sum, pack) => sum + pack.poses.length, 0);
 export const WELCOME_CATALOG_COUNT_LABEL = formatWelcomeCatalogCount(TOTAL_IDEA_POSES);
 
+export const WELCOME_SCENES = /** @type {const} */ ({
+  "hero-fan": ["0.24", "blur(22px) brightness(0.62)", "scale(1.1)", "1", ""],
+  "pozy-intro": ["0.08", "grayscale(1) blur(16px) brightness(0.5)", "none", "0", ""],
+  obsidian: ["0.08", "grayscale(1) blur(16px) brightness(0.5)", "none", "0", ""],
+  silhouette: ["1", "brightness(0.36) contrast(1.22) saturate(0.2)", "none", "1", ""],
+  photo: ["1", "none", "none", "1", ""],
+  viewfinder: ["1", "brightness(0.86) contrast(1.06)", "none", "1", ""],
+  "audio-radar": ["0", "none", "none", "1", ""],
+  offline: ["0", "none", "none", "1", ""]
+});
+
 export const WELCOME_FAN_COVERS = /** @type {const} */ ([
   "./assets/images/pack-b01-silhouette.webp",
   "./assets/images/pack-s06-runway90s.webp",
@@ -171,10 +182,11 @@ export const WELCOME_STEP_COPY = /** @type {const} */ ({
   s4Cta: "Дальше →",
   s5Title: "Поймай 88% — Пози снимет сам",
   s5Cta: "Понятно, дальше →",
-  s5Search:
-    "Поверни телефон влево-вправо и вверх-вниз — жёлтые линии подскажут, куда совместить позу",
-  s5Aim: "Кольцо и горизонт стали жёлтыми — ты почти в позе! Дожми до 85% до зелёного",
-  s5Lock: "Готово! Поймал 88% — зелёное кольцо включает автозатвор, а детали покажу в «Разборе»",
+  s5Search: "Подвинь ползунок — введи человека в контур и выровняй горизонт 0°",
+  s5Aim: "Стало жёлтым — уже близко! Доведи кадр до 85% для автозатвора",
+  s5Hold: "Поймал 88%! Держи 0.8с — включаю автозатвор без кнопки",
+  s5Lock: "Снято 88%! Так Пози сам ловит кадр — детали покажу в «Разборе»",
+  s5Offline: "Фото без сети не открылось, но контур и ползунок работают!",
   s6Kicker: "Совет Пози — как опция",
   s6Title: "Не настаиваем, но так кадры выйдут ещё круче",
   s6Sub: "Можно снимать и просто с рук — но эти мелочи делают сольную съёмку в разы проще:",

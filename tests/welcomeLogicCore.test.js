@@ -18,7 +18,7 @@ import {
   WELCOME_STEP_IDS,
   applyWelcomeLimbDrag,
   computeWelcomeAudioGameView,
-  computeWelcomeGyroScore,
+  computeWelcomeStep5FrameTransform,
   createWelcomeAudioGameState,
   formatWelcomeCatalogCount,
   resolveWelcomeExitRoute,
@@ -95,7 +95,7 @@ describe("WELCOME-V13 — Core Logic, Content Data & Storage Service", () => {
     expect(shouldShowCoachHint(/** @type {any} */ ("invalid"), null)).toBe(false);
   });
 
-  it("supports Step 7 aim preset (2/4) and clamps gyro horizon & pitch cleanly", () => {
+  it("supports Step 7 aim preset (2/4) and computes Step 5 frame transform pivot & bounds cleanly", () => {
     const aim = createWelcomeAudioGameState({ aim: true });
     const aimView = computeWelcomeAudioGameView(aim);
     expect(aimView.doneCount).toBe(2);
@@ -109,10 +109,20 @@ describe("WELCOME-V13 — Core Logic, Content Data & Storage Service", () => {
     const lockedState = createWelcomeAudioGameState({ locked: true });
     expect(computeWelcomeAudioGameView(lockedState).allLocked).toBe(true);
 
-    const customBase = computeWelcomeGyroScore({ gamma: 0, beta: 76, baseBeta: 76 });
-    expect(customBase.tier).toBe("lock");
-    expect(customBase.horizonDeg).toBe(0);
-    expect(customBase.pitchNorm).toBe(0.5);
+    const lockedTf = computeWelcomeStep5FrameTransform({
+      score: 90,
+      stageW: 390,
+      stageH: 844,
+      imgW: 600,
+      imgH: 800,
+      anchorY: 0.18
+    });
+    expect(lockedTf.tier).toBe("lock");
+    expect(lockedTf.rollDeg).toBe(0);
+    expect(lockedTf.pitchDotTop).toBe(50);
+    expect(lockedTf.camScale).toBe(1);
+    expect(lockedTf.pivX).toBe(195);
+    expect(lockedTf.pivY).toBe(354.5);
   });
 
   it("persists all 3 Layer 2 hint flags and parses ?pose= query deep-links", () => {

@@ -64,6 +64,7 @@ export const PRECACHE_ASSETS_URLS = [
   "./styles/tabBar.css",
   "./styles/tabBarArmed.css",
   "./styles/tokens.css",
+  "./styles/welcomeAudioGame.css",
   "./styles/welcomeExplore.css",
   "./styles/welcomeFinishAndHints.css",
   "./styles/welcomeOverlay.css",

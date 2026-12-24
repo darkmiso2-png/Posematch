@@ -31,6 +31,26 @@ export const WELCOME_AUDIO_LIMB_ORDER = /** @type {const} */ (["armR", "armL", "
 /** @typedef {Partial<WelcomeSettingsSnapshot>} WelcomeSettingsPatch */
 /** @typedef {{ targetScreen: "ideas" | "hub" | "camera" | null, openSheet: "ideaSurprise" | "uploadPhoto" | null, activateCamera: boolean, persistSeen: boolean }} WelcomeExitRoute */
 /** @typedef {{ parts: Record<WelcomeAudioLimbId, number>, done: Record<WelcomeAudioLimbId, boolean> }} WelcomeAudioGameState */
+/**
+ * @typedef {{
+ *   score: number,
+ *   tier: WelcomeMatchTier,
+ *   gap: number,
+ *   dx: number,
+ *   dy: number,
+ *   rollDeg: number,
+ *   camScale: number,
+ *   pitchDeg: number,
+ *   pitchDotTop: number,
+ *   sc: number,
+ *   cw: number,
+ *   ch: number,
+ *   ox: number,
+ *   oy: number,
+ *   pivX: number,
+ *   pivY: number
+ * }} WelcomeStep5FrameTransform
+ */
 
 const INITIAL_LIMB_ANGLES = /** @type {const} */ ({ armR: -46, armL: 44, legL: -28, legR: -24 });
 const LIMB_CUES = /** @type {const} */ ({
@@ -97,34 +117,73 @@ export function resolveWelcomeExitRoute(action, mode) {
 }
 
 /**
- * Оценивает совпадение 2-осевого гироскопа на Шаге 5 (`Автозатвор 88%`).
- * @param {{ gamma: number | null | undefined, beta: number | null | undefined, baseBeta?: number }} input
- * @returns {{ score: number, tier: WelcomeMatchTier, horizonDeg: number, pitchNorm: number }}
+ * Вычисляет 1:1 матрицу смещения, наклона и масштаба живого кадра и живого скелета Шага 5
+ * относительно неподвижного эталонного контура (DOM-free).
+ * @param {{ score?: number | null, stageW?: number | null, stageH?: number | null, imgW?: number | null, imgH?: number | null, anchorY?: number | null }} [input]
+ * @returns {WelcomeStep5FrameTransform}
  */
-export function computeWelcomeGyroScore(input) {
-  const gamma = input?.gamma;
-  const beta = input?.beta;
-  const baseBeta =
-    typeof input?.baseBeta === "number" && Number.isFinite(input.baseBeta) ? input.baseBeta : 86;
-  if (
-    typeof gamma !== "number" ||
-    !Number.isFinite(gamma) ||
-    typeof beta !== "number" ||
-    !Number.isFinite(beta)
-  ) {
-    return { score: 42, tier: "search", horizonDeg: -8.5, pitchNorm: 0.78 };
-  }
-  const betaDelta = beta - baseBeta;
-  const combinedErr = Math.min(
-    1,
-    (Math.min(32, Math.abs(betaDelta)) / 26) * 0.55 + (Math.min(24, Math.abs(gamma)) / 18) * 0.45
-  );
-  const score = clamp(Math.round(92 - combinedErr * 54), 35, 96);
+export function computeWelcomeStep5FrameTransform(input = {}) {
+  const safeScore =
+    typeof input?.score === "number" && Number.isFinite(input.score)
+      ? clamp(Math.round(input.score), 35, 96)
+      : 42;
+  const safeStageW =
+    typeof input?.stageW === "number" && Number.isFinite(input.stageW) && input.stageW > 0
+      ? input.stageW
+      : 390;
+  const safeStageH =
+    typeof input?.stageH === "number" && Number.isFinite(input.stageH) && input.stageH > 0
+      ? input.stageH
+      : 844;
+  const safeImgW =
+    typeof input?.imgW === "number" && Number.isFinite(input.imgW) && input.imgW > 0
+      ? input.imgW
+      : 600;
+  const safeImgH =
+    typeof input?.imgH === "number" && Number.isFinite(input.imgH) && input.imgH > 0
+      ? input.imgH
+      : 800;
+  const safeAnchorY =
+    typeof input?.anchorY === "number" && Number.isFinite(input.anchorY)
+      ? clamp(input.anchorY, 0, 1)
+      : 0.18;
+  const cov = computeWelcomeCoverTransform({
+    stageW: safeStageW,
+    stageH: safeStageH,
+    imgW: safeImgW,
+    imgH: safeImgH,
+    anchorY: safeAnchorY
+  });
   /** @type {WelcomeMatchTier} */
-  const tier = score >= 85 ? "lock" : score >= 45 ? "hint" : "search";
-  const horizonDeg = tier === "lock" ? 0 : Math.round(clamp(gamma * 0.65, -14, 14) * 10) / 10;
-  const pitchNorm = tier === "lock" ? 0.5 : clamp(0.5 - betaDelta * 0.014, 0.16, 0.84);
-  return { score, tier, horizonDeg, pitchNorm };
+  const tier = safeScore >= 85 ? "lock" : safeScore >= 45 ? "hint" : "search";
+  const lk = tier === "lock";
+  const gap = lk ? 0 : clamp((85 - safeScore) / 50, 0, 1);
+  const dx = lk ? 0 : Number((-gap * 28).toFixed(1));
+  const dy = lk ? 0 : Number((gap * 16).toFixed(1));
+  const rollDeg = lk ? 0 : Number((-gap * 7.2).toFixed(2));
+  const camScale = lk ? 1 : Number((1 + Math.max(gap * 0.18, 0.035 + gap * 0.155)).toFixed(4));
+  const pitchDeg = lk ? 0 : Math.round(gap * -14) || 0;
+  const pitchDotTop = lk ? 50 : Number((50 + gap * 34).toFixed(1));
+  const pivX = Number((safeStageW * 0.5).toFixed(1));
+  const pivY = Number((safeStageH * 0.42).toFixed(1));
+  return {
+    score: safeScore,
+    tier,
+    gap,
+    dx,
+    dy,
+    rollDeg,
+    camScale,
+    pitchDeg,
+    pitchDotTop,
+    sc: cov.scale,
+    cw: cov.imgW,
+    ch: cov.imgH,
+    ox: cov.imgLeft,
+    oy: cov.imgTop,
+    pivX,
+    pivY
+  };
 }
 
 /** @param {{ locked?: boolean, aim?: boolean }} [opts] @returns {WelcomeAudioGameState} */

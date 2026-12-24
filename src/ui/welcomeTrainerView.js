@@ -1,313 +1,339 @@
 /**
- * Шаг 5 («Автозатвор 88%»): 2-осевой гироскоп (`ctx?.state === "running"`) + fallback-слайдер,
- * горизонт 0°, правая шкала наклона, 3-цветный HUD и откалиброванный скелет (0 emerald в JS).
+ * Шаг 5 («Автозатвор 88%»): живой кадр + живой скелет 1:1 в неподвижный эталонный контур,
+ * ручной ползунок (0 гироскопа), честный старт 42%, 0.8с автозатвор и офлайн-деградация (0 emerald в JS).
  */
+import { AUTO_SHUTTER_HOLD_MS } from "../core/constants.js";
 import {
   WELCOME_STEP_COPY as C,
   WELCOME_TRAINER_POSE as POSE
 } from "../core/welcomeContentData.js";
-import { computeWelcomeGyroScore } from "../core/welcomeLogic.js";
+import { computeWelcomeStep5FrameTransform } from "../core/welcomeLogic.js";
 import { AudioFX } from "../services/audioFx.js";
 import { Haptics } from "../services/hapticsService.js";
 import { P } from "./welcomeExploreViews.js";
 import { W } from "./welcomeFinishView.js";
+import {
+  createStep5HudDom,
+  createStep5ViewfinderDom,
+  renderStep5TrainerSvg
+} from "./welcomeStageHelpers.js";
 
 const HUD_CIRC = 2 * Math.PI * 12;
+const CENTER_CIRC = 2 * Math.PI * 30;
 /** @param {number} v @param {number} lo @param {number} hi */
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
-/** @param {{ stageWrapEl: HTMLElement, overlayEl: HTMLElement, skelSvgEl: SVGElement, go: (stepId: import("../core/welcomeLogic.js").WelcomeStepId, dir: -1 | 1) => void }} deps */
-export function createWelcomeTrainerView({ stageWrapEl, overlayEl, skelSvgEl, go }) {
-  const { h, hb, s, ic } = W;
-  const { line, circ, ell } = P;
-  let matchScore = 88;
-  let wasLocked = true;
+/**
+ * @param {{
+ *   stageWrapEl: HTMLElement,
+ *   overlayEl: HTMLElement,
+ *   skelSvgEl: SVGElement,
+ *   photoLayerEl: HTMLElement,
+ *   photoImgEl: HTMLImageElement,
+ *   go: (stepId: import("../core/welcomeLogic.js").WelcomeStepId, dir: -1 | 1) => void
+ * }} deps
+ */
+export function createWelcomeTrainerView({
+  stageWrapEl,
+  overlayEl,
+  skelSvgEl,
+  photoLayerEl,
+  photoImgEl,
+  go
+}) {
+  const { h, ic } = W;
+  const calData = P.cal(POSE.photoUrl);
+
+  let matchScore = 42;
+  let lastSliderVal = 42;
   let active = false;
-  let gyroLive = false;
-  let gyroGamma = 0;
-  let gyroBetaDelta = 0;
-  let lastGyroScore = 88;
-  let lastSliderVal = 88;
-  let lastLockSoundAt = 0;
-  let gyroAttached = false;
+  let offline = false;
+  let isHolding = false;
+  let isCaptured = false;
+  let holdProgress = 0;
+  /** @type {number | null} */
+  let holdStartTs = null;
+  /** @type {number | null} */
+  let holdRafId = null;
+  let inHoldTick = false;
+  let lastLockSoundAt = -Infinity;
   let destroyed = false;
-  let iosGyroGranted = false;
 
-  // ===== Viewfinder Frame =====
-  const vfFrameEl = h("div.wb-vf-frame!A", { a: 1, hide: true });
-  P.corners(vfFrameEl);
-  const fSt = { s: "inset:-8px;border-radius:18px;border:1.5px solid var(--tc)" };
-  const lockFlashEl = h("span#wb-lock-flash.wb-lock-flash!A", fSt);
-  const horizonBarEl = h("span#wb-horizon-bar.wb-horizon-center.wb-tr-bg!P");
-  const tk = { s: "width:22px;height:1.5px;background:var(--tr)" };
-  const pitchDotEl = h("span#wb-pitch-dot.wb-pitch-dot.wb-tr-bg!P", { s: "width:9px;height:9px" });
-  const pitchDegEl = h(
-    "span#wb-pitch-deg.wb-tr-c.tabnum",
-    { s: "font:700 10px/1 var(--wb-f)" },
-    "0°"
-  );
-  const pTrack = h("span!AP", { s: "inset:13px auto 13px 13px;width:2px;background:#f8fafc38" });
-  const pZSt = { s: "width:16px;height:22px;border-radius:6px" };
-  const pZone = h("span.wb-pitch-zone.wb-tr-box", pZSt);
-  const pGauge = h(
-    "div.wb-pitch-gauge!R",
-    { s: "width:28px;height:var(--pitch-h)" },
-    pTrack,
-    pZone,
-    pitchDotEl
-  );
-  const hSt = { s: "position:absolute;inset:52% 0 auto;transform:translateY(-50%);gap:10px" };
-  const pCs =
-    "position:absolute;right:6px;top:50%;transform:translateY(-50%);align-items:center;gap:6px";
-  const hRow = h("div!WX", hSt, h("span", tk), horizonBarEl, h("span", tk));
-  vfFrameEl.append(lockFlashEl, hRow, h("div!C", { s: pCs }, pGauge, pitchDegEl));
-
-  // ===== Top Bar HUD Pill =====
-  const a0 = { id: "wb-hud-arc", class: "wb-hud-arc", cx: 16, cy: 16, r: 12, fill: "none" };
-  const a1 = {
-    "stroke-width": 2.8,
-    "stroke-linecap": "round",
-    "stroke-dasharray": HUD_CIRC.toFixed(2)
-  };
-  const a2 = { "stroke-dashoffset": "9.05", transform: "rotate(-90 16 16)" };
-  const hudArcEl = s("circle", { ...a0, ...a1, ...a2 });
-  const rBg = circ({ x: 16, y: 16 }, 12, "none", "#ffffff2e", 2.6);
-  const rMk = line({ x: 6.8, y: 7.8 }, { x: 9.1, y: 9.8 }, "#fff", 1.8);
-  const rA = { width: 28, height: 28, viewBox: "0 0 32 32", "aria-hidden": "true" };
-  const ringSvg = s("svg", rA, rBg, hudArcEl, rMk);
-  const hudPctEl = h("span#wb-hud-pct.wb-tr-num.tabnum", { s: "min-width:34px" }, "88%");
-  const sSt = { s: "padding-left:6px;border-left:1px solid var(--tr);color:#f8fafc" };
-  const hudStateEl = h("span#wb-hud-state.wb-tr-sm", sSt, "Снимаю сам");
-  const requestIosGyro = async () => {
-    try {
-      const doe = /** @type {any} */ (globalThis.DeviceOrientationEvent);
-      if (destroyed || !active || gyroAttached || typeof doe?.requestPermission !== "function") {
-        return;
-      }
-      if ((await doe.requestPermission()) === "granted") {
-        iosGyroGranted = true;
-        if (!destroyed && active) attachGyro();
-      }
-    } catch {
-      /* fallback slider */
+  const vf = createStep5ViewfinderDom(CENTER_CIRC);
+  const hud = createStep5HudDom(HUD_CIRC, () => {
+    AudioFX.unlock(true);
+    const next = matchScore >= 85 ? 42 : matchScore < 45 ? 68 : 88;
+    matchScore = lastSliderVal = next;
+    if (next < 85) {
+      cancelHold();
+      isCaptured = false;
+      AudioFX.tabClick(0.98);
+      Haptics.tick();
+    } else {
+      isCaptured = false;
+      startHold(true);
     }
-  };
-  const onHud = () => {
-    gyroLive = false;
-    void requestIosGyro();
-    matchScore = matchScore >= 85 ? 42 : matchScore < 45 ? 68 : 88;
-    if (matchScore < 85) AudioFX.tabClick(0.98);
-    render(true);
-  };
-  const hAt = { l: "Уровень совпадения", hide: true };
-  const hudPillEl = hb("#wb-hud-pill.wb-hud-pill!IPEKO", onHud, hAt, ringSvg, hudPctEl, hudStateEl);
+    render();
+  });
 
   // ===== Step 5 Panel =====
-  const mSt = "min-height:44px;align-items:center";
-  const m5 = W.mentor("wb-s3-whisper-text", ".wb-tr-box", C.s5Lock, "", mSt);
-  const trainerValEl = h("span#wb-trainer-val.wb-tr-num.tabnum", "88%");
+  const m5 = W.mentor("wb-s3-whisper-text", ".wb-tr-box.wb-s5-mentor", C.s5Search);
+  const trainerValEl = h("span#wb-trainer-val.wb-tr-num.tabnum", "42%");
   const rangeFillEl = h("div.wb-range-fill!A");
-  const slA = { type: "range", min: 35, max: 96, step: 1, value: 88, l: "Выравнивание позы" };
-  const slNode = h("input#wb-match-slider.wb-range-input!SK", slA);
-  const sliderEl = /** @type {HTMLInputElement} */ (slNode);
-  sliderEl.value = "88";
+  const slA = { type: "range", min: 35, max: 96, step: 1, value: 42, l: "Выравнивание позы" };
+  const sliderEl = /** @type {HTMLInputElement} */ (
+    h("input#wb-match-slider.wb-range-input!SK", slA)
+  );
+  sliderEl.value = "42";
+  sliderEl.addEventListener("pointerdown", () => {
+    AudioFX.unlock(true);
+  });
   sliderEl.addEventListener("input", () => {
-    if (gyroLive) return;
-    const val = Number(sliderEl.value);
+    const raw = Number(sliderEl.value);
+    const val = Number.isFinite(raw) ? clamp(Math.round(raw), 35, 96) : 42;
     const dir = val >= lastSliderVal ? 1 : -1;
     lastSliderVal = matchScore = val;
-    if (val < 85) AudioFX.playDetent((val - 35) / 61, dir);
-    render(true);
+    if (val < 85) {
+      cancelHold();
+      isCaptured = false;
+      AudioFX.playDetent((val - 35) / 61, dir);
+    } else if (!isHolding && !isCaptured) {
+      startHold(true);
+    }
+    render();
   });
   const notch = h("span.wb-range-notch!AP", { title: "Порог 85%" });
   const trk = h("div.wb-range-track!RSP", rangeFillEl, notch);
   const rangeWrap = h("div#wb-gyro-meter.wb-range-wrap!RWS", trk, sliderEl);
   const lA = { for: "wb-match-slider", s: "gap:6px;font:600 12.5px/1 var(--wb-f)" };
   const lbl = h("label!I", lA, ic("phone", 14, "wb-tr-c"), h("span", "Выровняй позу"));
-  lbl.addEventListener("click", () => {
-    void requestIosGyro();
-  });
   const scA = { a: 1, s: "color:var(--ink-2);margin-top:-6px" };
-  const sc2 = h("span.wb-range-scale-hint", "68%");
   const scale = h(
     "div.wb-tr-sm.tabnum!WB",
     scA,
     h("span", "42%"),
-    sc2,
+    h("span.wb-range-scale-hint", "68%"),
     h("span.wb-range-scale-lock", "88%")
   );
-  const tHd = h("div!WBE", lbl, trainerValEl);
-  const tBox = h("div!C", { s: "padding:4px 6px 0;gap:2px" }, tHd, rangeWrap, scale);
+  const tBox = h(
+    "div!C",
+    { s: "padding:4px 6px 0;gap:2px" },
+    h("div!WBE", lbl, trainerValEl),
+    rangeWrap,
+    scale
+  );
   const s5A = W.acts(go, "v13-welcome-step4", "v13-welcome-step6", "wb-s4-trainer-next", C.s5Cta);
   const dock = W.dock(W.copy(h("h2.wb-title", C.s5Title)), m5.el, tBox, s5A);
-  const pAt = { "data-panel": "v13-welcome-step5" };
-  const panel = h("section#panel-step4.wb-step-panel!C", pAt, dock);
+  const panel = h(
+    "section#panel-step4.wb-step-panel!C",
+    { "data-panel": "v13-welcome-step5" },
+    dock
+  );
 
-  /** @param {DeviceOrientationEvent} ev */
-  function onDeviceOrientation(ev) {
-    if (!active || destroyed || !Number.isFinite(ev.beta) || !Number.isFinite(ev.gamma)) return;
-    const beta = /** @type {number} */ (ev.beta);
-    const gamma = /** @type {number} */ (ev.gamma);
-    gyroLive = true;
-    gyroGamma = gamma;
-    gyroBetaDelta = beta - 86;
-    const res = computeWelcomeGyroScore({ gamma, beta, baseBeta: 86 });
-    if (Math.abs(res.score - lastGyroScore) < 1) return;
-    const dir = res.score >= lastGyroScore ? 1 : -1;
-    lastGyroScore = matchScore = res.score;
-    if (res.score < 85 && AudioFX.engine.ctx?.state === "running") {
-      AudioFX.playDetent((res.score - 35) / 61, dir);
+  function cancelHold() {
+    if (holdRafId !== null) window.cancelAnimationFrame?.(holdRafId);
+    holdRafId = null;
+    holdStartTs = null;
+    isHolding = false;
+    holdProgress = 0;
+  }
+
+  function resetPhotoLayer() {
+    photoImgEl.classList.remove("is-cam-framed");
+    photoImgEl.style.left = "";
+    photoImgEl.style.top = "";
+    photoImgEl.style.width = "";
+    photoImgEl.style.height = "";
+    photoLayerEl.style.transform = "";
+    photoLayerEl.style.transformOrigin = "";
+  }
+
+  /** @param {boolean} fromUser */
+  function startHold(fromUser) {
+    if (destroyed || !active || isHolding || isCaptured) return;
+    isHolding = true;
+    holdProgress = 0;
+    holdStartTs = null;
+    if (fromUser && Date.now() - lastLockSoundAt >= 280) {
+      lastLockSoundAt = Date.now();
+      AudioFX.kalimbaReadyChord(true);
+      Haptics.focusLock();
     }
-    render(true);
-  }
-
-  function attachGyro() {
-    const ok =
-      typeof window.addEventListener === "function" &&
-      typeof globalThis.DeviceOrientationEvent !== "undefined";
-    if (destroyed || !active || gyroAttached || !ok) return;
-    window.addEventListener("deviceorientation", onDeviceOrientation);
-    gyroAttached = true;
-  }
-
-  function detachGyro() {
-    gyroLive = false;
-    sliderEl.disabled = false;
-    rangeWrap.classList.remove("is-gyro-live");
-    if (!gyroAttached) return;
-    window.removeEventListener?.("deviceorientation", onDeviceOrientation);
-    gyroAttached = false;
+    /** @param {number} ts */
+    const tick = (ts) => {
+      if (inHoldTick) return;
+      holdRafId = null;
+      if (destroyed || !active || !isHolding || matchScore < 85) return;
+      inHoldTick = true;
+      try {
+        const nowTs = Number.isFinite(ts) ? ts : 0;
+        if (holdStartTs === null) holdStartTs = nowTs;
+        const elapsed = Math.max(0, nowTs - holdStartTs);
+        holdProgress = clamp(elapsed / AUTO_SHUTTER_HOLD_MS, 0, 1);
+        if (elapsed >= AUTO_SHUTTER_HOLD_MS) {
+          isHolding = false;
+          holdStartTs = null;
+          holdProgress = 1;
+          isCaptured = true;
+          AudioFX.shutter(false);
+          Haptics.shutter();
+          W.retrigger(vf.lockFlashEl, "is-flashing");
+          W.retrigger(vf.shutterCurtainEl, "is-flashing");
+          render();
+          return;
+        }
+        render();
+        holdRafId = window.requestAnimationFrame?.(tick) ?? null;
+      } finally {
+        inHoldTick = false;
+      }
+    };
+    holdRafId = window.requestAnimationFrame?.(tick) ?? null;
   }
 
   /** @param {number} wt @param {number} ht */
   function renderSvg(wt, ht) {
     if (!active) return;
-    skelSvgEl.setAttribute("viewBox", `0 0 ${wt} ${ht}`);
-    const { cal, sc, pts, at } = P.projectCal(POSE.photoUrl, wt, ht);
-    const hs = POSE.head;
-    const hp = at(hs.cx, hs.cy);
-    const [hrx, hry] = [hs.rxN * cal.w * sc * 0.92, hs.ryN * cal.h * sc * 0.9];
-    const lk = matchScore >= 85;
-    const htTier = !lk && matchScore >= 45;
-    const gap = lk ? 0 : Math.max(0, (85 - matchScore) / 50);
-    const dx = lk ? 0 : Math.round(gyroLive ? clamp(gyroGamma * 1.4, -34, 34) : gap * 28);
-    const dy = lk ? 0 : Math.round(gyroLive ? clamp(gyroBetaDelta * 0.9, -22, 22) : gap * 12);
-    const deg = lk ? 0 : Number((gyroLive ? clamp(gyroGamma * 0.35, -8, 8) : gap * 5.2).toFixed(2));
-    const hasSh = Boolean(pts[11] && pts[12]);
-    const piv = hasSh
-      ? { x: (pts[11].x + pts[12].x) * 0.5, y: (pts[11].y + pts[12].y) * 0.5 }
-      : { x: wt * 0.5, y: ht * 0.3 };
-    const ambB = lk
-      ? null
-      : new Set(htTier ? ["12-14", "14-16"] : ["11-12", "11-13", "13-15", "12-14", "14-16"]);
-    const ambJ = lk ? null : new Set(htTier ? [14, 16] : [11, 12, 13, 14, 15, 16]);
-    /** @type {Record<string, string | number>} */
-    const dash = lk ? {} : { "stroke-dasharray": "6 5" };
-    const refG = s("g", { opacity: lk ? 0.45 : 0.9 });
-    /** @type {Record<string, string | number>} */
-    const lTr = lk ? {} : { transform: `translate(${dx} ${dy}) rotate(${deg} ${piv.x} ${piv.y})` };
-    const liveG = s("g", lTr);
-    const baseCol = htTier ? "#f8fafce0" : "#e2e8f0b8";
-    const refEx = { class: "wb-skel-ref-bone", ...dash };
-    P.bones(pts, (pa, pb, a, b) => {
-      refG.appendChild(line(pa, pb, "#f8fafc70", lk ? 3.2 : 2.2, refEx));
-      const amb = Boolean(ambB?.has(`${a}-${b}`));
-      const glA = { opacity: amb ? 0.34 : 0.24, class: "wb-skel-live-glow" };
-      const l1 = line(pa, pb, amb ? "#fde68acc" : "#e2e8f059", amb ? 9 : 8, glA);
-      liveG.append(l1, line(pa, pb, amb ? "#F59E0B" : baseCol, 3, "wb-skel-live-bone"));
+    const tf = computeWelcomeStep5FrameTransform({
+      score: matchScore,
+      stageW: wt,
+      stageH: ht,
+      imgW: calData.w,
+      imgH: calData.h,
+      anchorY: 0.18
     });
-    refG.appendChild(ell(hp, hrx, hry, hs.rollDeg, "#f8fafc70", lk ? 3.2 : 2.2, refEx));
-    const hdEx = { opacity: 0.9, class: "wb-skel-live-head" };
-    liveG.appendChild(ell(hp, hrx, hry, hs.rollDeg, baseCol, 3, hdEx));
-    P.joints(pts, (p, id) => {
-      const amb = Boolean(ambJ?.has(id));
-      const [jf, js] = [amb ? "#FEF3C7" : "#fff", amb ? "#F59E0B" : baseCol];
-      liveG.appendChild(circ(p, lk ? 4.8 : 4.2, jf, js, 2, "wb-skel-live-joint"));
-    });
-    skelSvgEl.replaceChildren(refG, liveG);
+    photoImgEl.classList.add("is-cam-framed");
+    photoImgEl.style.left = `${tf.ox.toFixed(1)}px`;
+    photoImgEl.style.top = `${tf.oy.toFixed(1)}px`;
+    photoImgEl.style.width = `${tf.cw.toFixed(1)}px`;
+    photoImgEl.style.height = `${tf.ch.toFixed(1)}px`;
+    photoLayerEl.style.transformOrigin = `${tf.pivX}px ${tf.pivY}px`;
+    photoLayerEl.style.transform =
+      tf.tier === "lock"
+        ? "none"
+        : `translate3d(${tf.dx}px, ${tf.dy}px, 0) rotate(${tf.rollDeg}deg) scale(${tf.camScale})`;
+    renderStep5TrainerSvg(skelSvgEl, { wt, ht, tf, cal: calData });
+    return tf;
   }
 
-  /** @param {boolean} fromUser */
-  function render(fromUser) {
-    const lk = matchScore >= 85;
-    const htTier = !lk && matchScore >= 45;
+  function render() {
+    const [wt, ht] = W.sz(overlayEl);
+    const tf = active
+      ? renderSvg(wt, ht)
+      : computeWelcomeStep5FrameTransform({
+          score: matchScore,
+          stageW: wt,
+          stageH: ht,
+          imgW: calData.w,
+          imgH: calData.h,
+          anchorY: 0.18
+        });
+    if (!tf) return;
+    const lk = tf.tier === "lock";
+    const htTier = tf.tier === "hint";
     stageWrapEl.classList.toggle("is-locked", active && lk);
     stageWrapEl.classList.toggle("is-hint", active && htTier);
+    stageWrapEl.classList.toggle("is-holding", active && lk && isHolding);
+    stageWrapEl.classList.toggle("is-captured", active && lk && isCaptured);
+
     const pct = clamp(((matchScore - 35) / 61) * 100, 0, 100).toFixed(1);
     rangeFillEl.style.setProperty("--range-pct", `${pct}%`);
     sliderEl.value = String(matchScore);
-    sliderEl.disabled = gyroLive;
-    rangeWrap.classList.toggle("is-gyro-live", gyroLive);
-    trainerValEl.textContent = hudPctEl.textContent = `${matchScore}%`;
+    sliderEl.disabled = false;
+    trainerValEl.textContent = hud.hudPctEl.textContent = `${matchScore}%`;
+    vf.horizonBarEl.style.transform = `rotate(${tf.rollDeg}deg)`;
+    vf.pitchDotEl.style.top = `${tf.pitchDotTop}%`;
+    vf.pitchDegEl.textContent = tf.pitchDeg === 0 ? "0°" : `${tf.pitchDeg}°`;
+    vf.capturedStampTextEl.textContent = `Снято ${matchScore}%`;
 
-    const gap = lk ? 0 : Math.max(0, (85 - matchScore) / 50);
-    const rRaw = gyroLive ? clamp(gyroGamma * 0.65, -14, 14) : gap * -9.5;
-    const roll = lk ? 0 : Number(rRaw.toFixed(1));
-    const pitch = lk ? 0 : Math.round(gyroLive ? clamp(gyroBetaDelta * 0.75, -18, 18) : gap * -14);
-    const dRaw = 50 + (gyroLive ? clamp(-gyroBetaDelta * 1.4, -34, 34) : gap * 34);
-    const dotTop = lk ? 50 : Number(dRaw.toFixed(1));
-    horizonBarEl.style.transform = `rotate(${roll}deg)`;
-    pitchDotEl.style.top = `${dotTop}%`;
-    pitchDegEl.textContent = pitch === 0 ? "0°" : `${pitch}°`;
+    const holdDash = CENTER_CIRC * (1 - clamp(holdProgress, 0, 1));
+    vf.centerHoldArcEl.setAttribute("stroke-dashoffset", holdDash.toFixed(2));
+    const remSec = Math.max(0.1, ((1 - holdProgress) * AUTO_SHUTTER_HOLD_MS) / 1000);
+    vf.centerHoldLblEl.textContent = `${remSec.toFixed(1)}с`;
 
-    hudArcEl.setAttribute("stroke-dashoffset", (HUD_CIRC * (1 - matchScore / 100)).toFixed(2));
-    hudStateEl.textContent = lk ? "Снимаю сам" : matchScore >= 60 ? "Почти!" : "Наводим";
-    m5.textEl.textContent = lk ? C.s5Lock : htTier ? C.s5Aim : C.s5Search;
-    m5.mascot.update({ fixedExpression: lk ? "happy" : "idle" });
+    hud.hudArcEl.setAttribute("stroke-dashoffset", (HUD_CIRC * (1 - matchScore / 100)).toFixed(2));
+    hud.hudStateEl.textContent = isCaptured
+      ? "Снято"
+      : isHolding
+        ? "Замри"
+        : offline
+          ? "Офлайн"
+          : htTier
+            ? "Почти!"
+            : "Наводим";
 
-    if (fromUser && active && lk && !wasLocked) {
-      W.retrigger(lockFlashEl, "is-flashing");
-      if (Date.now() - lastLockSoundAt > 280) {
-        lastLockSoundAt = Date.now();
-        AudioFX.kalimbaReadyChord(true);
-        Haptics.focusLock();
-      }
+    m5.el.classList.toggle("wb-mentor-strip--warn", offline);
+    if (offline) {
+      m5.textEl.textContent = C.s5Offline;
+      m5.mascot.update({ fixedExpression: "squint" });
+    } else if (isCaptured) {
+      m5.textEl.textContent = C.s5Lock.replace("88%", `${matchScore}%`);
+      m5.mascot.update({ fixedExpression: "happy" });
+    } else if (isHolding) {
+      m5.textEl.textContent = C.s5Hold.replace("88%", `${matchScore}%`);
+      m5.mascot.update({ fixedExpression: "wink" });
+    } else if (htTier) {
+      m5.textEl.textContent = C.s5Aim;
+      m5.mascot.update({ fixedExpression: "squint" });
+    } else {
+      m5.textEl.textContent = C.s5Search;
+      m5.mascot.update({ fixedExpression: "idle" });
     }
-    wasLocked = lk;
+
     if (!active) return;
     const ovR = overlayEl.getBoundingClientRect?.();
     const dR = dock.getBoundingClientRect?.();
     if (ovR?.height && dR?.height) {
-      vfFrameEl.style.bottom = `${Math.max(240, Math.round(ovR.bottom - dR.top + 12))}px`;
+      vf.vfFrameEl.style.bottom = `${Math.max(240, Math.round(ovR.bottom - dR.top + 12))}px`;
     }
-    const [wt, ht] = W.sz(overlayEl);
-    renderSvg(wt, ht);
   }
 
   /** @param {boolean} on */
   function setActive(on) {
     active = on;
-    hudPillEl.style.display = on ? "inline-flex" : "none";
-    vfFrameEl.style.display = on ? "" : "none";
+    hud.hudPillEl.style.display = on ? "inline-flex" : "none";
+    vf.vfFrameEl.style.display = on ? "" : "none";
     if (!on) {
-      detachGyro();
-      stageWrapEl.classList.remove("is-locked", "is-hint");
+      pauseTransient();
       return;
     }
-    const doe = /** @type {any} */ (globalThis.DeviceOrientationEvent);
-    if (typeof doe?.requestPermission !== "function" || iosGyroGranted) attachGyro();
-    render(false);
+    render();
+  }
+
+  /** @param {boolean} flag */
+  function setOffline(flag) {
+    offline = Boolean(flag);
+    if (active) render();
   }
 
   /** @param {number} score */
   function setMatchScore(score) {
-    const safe = Number.isFinite(score) ? clamp(Math.round(score), 35, 96) : 88;
-    gyroLive = false;
-    matchScore = lastSliderVal = lastGyroScore = safe;
-    wasLocked = safe >= 85;
-    if (active) render(false);
+    cancelHold();
+    const safe = Number.isFinite(score) ? clamp(Math.round(score), 35, 96) : 42;
+    matchScore = lastSliderVal = safe;
+    isCaptured = safe >= 85;
+    holdProgress = isCaptured ? 1 : 0;
+    if (active) render();
   }
 
-  const pauseTransient = () => {
-    detachGyro();
-    lockFlashEl.classList.remove("is-flashing");
-  };
-  const destroy = () => {
+  function pauseTransient() {
+    const interruptedHold = isHolding && !isCaptured;
+    cancelHold();
+    if (interruptedHold) matchScore = lastSliderVal = 42;
+    vf.lockFlashEl.classList.remove("is-flashing");
+    vf.shutterCurtainEl.classList.remove("is-flashing");
+    stageWrapEl.classList.remove("is-locked", "is-hint", "is-holding", "is-captured");
+    resetPhotoLayer();
+  }
+
+  function destroy() {
     destroyed = true;
     active = false;
     pauseTransient();
     m5.mascot.destroy();
-  };
-  const r0 = { panel, hudPillEl, vfFrameEl, setMatchScore, setActive, renderSvg };
-  return { ...r0, pauseTransient, destroy };
+  }
+
+  const r0 = { panel, hudPillEl: hud.hudPillEl, vfFrameEl: vf.vfFrameEl };
+  const r1 = { setMatchScore, setActive, setOffline, isOffline: () => offline };
+  return { ...r0, ...r1, renderSvg, pauseTransient, destroy };
 }
