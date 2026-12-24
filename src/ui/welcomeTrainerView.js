@@ -2,15 +2,13 @@
  * Шаг 5 («Автозатвор 88%»): 2-осевой гироскоп (`ctx?.state === "running"`) + fallback-слайдер,
  * горизонт 0°, правая шкала наклона, 3-цветный HUD и откалиброванный скелет (0 emerald в JS).
  */
-import {
-  WELCOME_STEP_COPY as C,
-  WELCOME_TRAINER_POSE as POSE
-} from "../core/welcomeContentData.js";
+import { WELCOME_STEP_COPY as C } from "../core/welcomeContentData.js";
 import { computeWelcomeGyroScore } from "../core/welcomeLogic.js";
 import { AudioFX } from "../services/audioFx.js";
 import { Haptics } from "../services/hapticsService.js";
 import { P } from "./welcomeExploreViews.js";
 import { W } from "./welcomeFinishView.js";
+import { renderStep5TrainerSvg } from "./welcomeStageHelpers.js";
 
 const HUD_CIRC = 2 * Math.PI * 12;
 /** @param {number} v @param {number} lo @param {number} hi */
@@ -19,7 +17,7 @@ const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 /** @param {{ stageWrapEl: HTMLElement, overlayEl: HTMLElement, skelSvgEl: SVGElement, go: (stepId: import("../core/welcomeLogic.js").WelcomeStepId, dir: -1 | 1) => void }} deps */
 export function createWelcomeTrainerView({ stageWrapEl, overlayEl, skelSvgEl, go }) {
   const { h, hb, s, ic } = W;
-  const { line, circ, ell } = P;
+  const { line, circ } = P;
   let matchScore = 88;
   let wasLocked = true;
   let active = false;
@@ -182,49 +180,12 @@ export function createWelcomeTrainerView({ stageWrapEl, overlayEl, skelSvgEl, go
   /** @param {number} wt @param {number} ht */
   function renderSvg(wt, ht) {
     if (!active) return;
-    skelSvgEl.setAttribute("viewBox", `0 0 ${wt} ${ht}`);
-    const { cal, sc, pts, at } = P.projectCal(POSE.photoUrl, wt, ht);
-    const hs = POSE.head;
-    const hp = at(hs.cx, hs.cy);
-    const [hrx, hry] = [hs.rxN * cal.w * sc * 0.92, hs.ryN * cal.h * sc * 0.9];
     const lk = matchScore >= 85;
-    const htTier = !lk && matchScore >= 45;
     const gap = lk ? 0 : Math.max(0, (85 - matchScore) / 50);
     const dx = lk ? 0 : Math.round(gyroLive ? clamp(gyroGamma * 1.4, -34, 34) : gap * 28);
     const dy = lk ? 0 : Math.round(gyroLive ? clamp(gyroBetaDelta * 0.9, -22, 22) : gap * 12);
     const deg = lk ? 0 : Number((gyroLive ? clamp(gyroGamma * 0.35, -8, 8) : gap * 5.2).toFixed(2));
-    const hasSh = Boolean(pts[11] && pts[12]);
-    const piv = hasSh
-      ? { x: (pts[11].x + pts[12].x) * 0.5, y: (pts[11].y + pts[12].y) * 0.5 }
-      : { x: wt * 0.5, y: ht * 0.3 };
-    const ambB = lk
-      ? null
-      : new Set(htTier ? ["12-14", "14-16"] : ["11-12", "11-13", "13-15", "12-14", "14-16"]);
-    const ambJ = lk ? null : new Set(htTier ? [14, 16] : [11, 12, 13, 14, 15, 16]);
-    /** @type {Record<string, string | number>} */
-    const dash = lk ? {} : { "stroke-dasharray": "6 5" };
-    const refG = s("g", { opacity: lk ? 0.45 : 0.9 });
-    /** @type {Record<string, string | number>} */
-    const lTr = lk ? {} : { transform: `translate(${dx} ${dy}) rotate(${deg} ${piv.x} ${piv.y})` };
-    const liveG = s("g", lTr);
-    const baseCol = htTier ? "#f8fafce0" : "#e2e8f0b8";
-    const refEx = { class: "wb-skel-ref-bone", ...dash };
-    P.bones(pts, (pa, pb, a, b) => {
-      refG.appendChild(line(pa, pb, "#f8fafc70", lk ? 3.2 : 2.2, refEx));
-      const amb = Boolean(ambB?.has(`${a}-${b}`));
-      const glA = { opacity: amb ? 0.34 : 0.24, class: "wb-skel-live-glow" };
-      const l1 = line(pa, pb, amb ? "#fde68acc" : "#e2e8f059", amb ? 9 : 8, glA);
-      liveG.append(l1, line(pa, pb, amb ? "#F59E0B" : baseCol, 3, "wb-skel-live-bone"));
-    });
-    refG.appendChild(ell(hp, hrx, hry, hs.rollDeg, "#f8fafc70", lk ? 3.2 : 2.2, refEx));
-    const hdEx = { opacity: 0.9, class: "wb-skel-live-head" };
-    liveG.appendChild(ell(hp, hrx, hry, hs.rollDeg, baseCol, 3, hdEx));
-    P.joints(pts, (p, id) => {
-      const amb = Boolean(ambJ?.has(id));
-      const [jf, js] = [amb ? "#FEF3C7" : "#fff", amb ? "#F59E0B" : baseCol];
-      liveG.appendChild(circ(p, lk ? 4.8 : 4.2, jf, js, 2, "wb-skel-live-joint"));
-    });
-    skelSvgEl.replaceChildren(refG, liveG);
+    renderStep5TrainerSvg(skelSvgEl, { wt, ht, matchScore, dx, dy, deg });
   }
 
   /** @param {boolean} fromUser */

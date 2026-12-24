@@ -9,6 +9,17 @@ import { formatWelcomeCatalogCount } from "./welcomeLogic.js";
 const TOTAL_IDEA_POSES = IDEA_PACKS.reduce((sum, pack) => sum + pack.poses.length, 0);
 export const WELCOME_CATALOG_COUNT_LABEL = formatWelcomeCatalogCount(TOTAL_IDEA_POSES);
 
+export const WELCOME_SCENES = /** @type {const} */ ({
+  "hero-fan": ["0.24", "blur(22px) brightness(0.62)", "scale(1.1)", "1", ""],
+  "pozy-intro": ["0.08", "grayscale(1) blur(16px) brightness(0.5)", "none", "0", ""],
+  obsidian: ["0.08", "grayscale(1) blur(16px) brightness(0.5)", "none", "0", ""],
+  silhouette: ["1", "brightness(0.36) contrast(1.22) saturate(0.2)", "none", "1", ""],
+  photo: ["1", "none", "none", "1", ""],
+  viewfinder: ["1", "brightness(0.86) contrast(1.06)", "none", "1", ""],
+  "audio-radar": ["0", "none", "none", "1", ""],
+  offline: ["0", "none", "none", "1", ""]
+});
+
 export const WELCOME_FAN_COVERS = /** @type {const} */ ([
   "./assets/images/pack-b01-silhouette.webp",
   "./assets/images/pack-s06-runway90s.webp",

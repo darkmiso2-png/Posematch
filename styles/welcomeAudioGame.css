@@ -1,0 +1,121 @@
+/* Step 7 Blind 4-Limb Mini-Game (0 emerald — .is-locked emerald rules live in welcomeTrainers.css) */
+.wb-s5-pose-pad {
+  z-index: 1;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+  overflow: hidden;
+}
+.wb-s5-photo {
+  position: absolute;
+  max-width: none;
+  opacity: 0.28;
+  filter: brightness(0.46) blur(14px) saturate(0.55);
+  transition: 400ms var(--spring);
+}
+.wb-audio-panel.is-locked .wb-s5-photo {
+  opacity: 0.96;
+  filter: brightness(0.95) saturate(1.06);
+}
+.wb-s5-handle {
+  position: absolute;
+  width: var(--handle-sz);
+  height: var(--handle-sz);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.wb-audio-panel.is-locked .wb-s5-handle,
+.wb-s5-pose-pad.has-moved .wb-s5-handle-tag {
+  opacity: 0;
+}
+.wb-radar-ring {
+  inset: 4px;
+  border: 1.6px solid var(--tc);
+  opacity: 0;
+  animation: wbRadar var(--radar-dur, 1.7s) ease-out infinite;
+}
+.wb-radar-ring--2 {
+  animation-delay: calc(var(--radar-dur, 1.7s) * 0.33);
+}
+.wb-audio-panel.is-radar-off .wb-radar-ring {
+  animation: none;
+  opacity: 0.14;
+  transform: scale(0.84);
+}
+@keyframes wbRadar {
+  from {
+    transform: scale(0.46);
+    opacity: 0.72;
+  }
+  to {
+    transform: scale(1.06);
+    opacity: 0;
+  }
+}
+.wb-s5-handle-core {
+  z-index: 2;
+  width: 34px;
+  height: 34px;
+  background: #10141eeb;
+  border: 2px solid var(--th);
+}
+.wb-s5-handle-tag {
+  position: absolute;
+  bottom: calc(100% + 2px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 3px 9px;
+  background: #0e1016db;
+  border: 1px solid #ffffff29;
+  white-space: nowrap;
+}
+.wb-voice-pill {
+  pointer-events: auto;
+  min-height: 48px;
+  max-width: 310px;
+  margin-bottom: 6px;
+  padding: 9px 14px;
+  border-radius: 20px;
+  background: rgba(16, 20, 30, 0.88);
+  border: 1px solid var(--tr);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 12px 28px rgba(0, 0, 0, 0.46);
+  align-items: center;
+  gap: 3px;
+}
+.wb-audio-panel.is-locked .wb-voice-pill {
+  background: rgba(11, 22, 20, 0.92);
+}
+.wb-voice-quote {
+  font: 700 13.5px/1.25 var(--wb-f);
+  color: #fff;
+}
+.wb-eq {
+  gap: 2.5px;
+  height: 14px;
+}
+.wb-eq-bar {
+  width: 2.5px;
+  height: 14px;
+  animation: wbEq 1.05s ease-in-out infinite;
+}
+.wb-audio-panel.is-voice-off .wb-eq-bar {
+  animation: none;
+  transform: scaleY(0.24);
+  opacity: 0.4;
+}
+@keyframes wbEq {
+  0%,
+  100% {
+    transform: scaleY(0.28);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+.wb-radar-bar {
+  width: 6px;
+  height: var(--bar-h, 12px);
+  background: #ffffff29;
+}

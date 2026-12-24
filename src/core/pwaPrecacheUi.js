@@ -140,6 +140,7 @@ export const PRECACHE_UI_URLS = [
   "./src/ui/welcomeFinishView.js",
   "./src/ui/welcomeIntroViews.js",
   "./src/ui/welcomeOverlay.js",
+  "./src/ui/welcomeStageHelpers.js",
   "./src/ui/welcomeStyleView.js",
   "./src/ui/welcomeTrainerView.js"
 ];

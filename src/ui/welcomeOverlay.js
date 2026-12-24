@@ -6,6 +6,7 @@
 import {
   WELCOME_FAN_COVERS,
   WELCOME_IDEAS_POSE,
+  WELCOME_SCENES as SCENES,
   WELCOME_TRAINER_POSE
 } from "../core/welcomeContentData.js";
 import {
@@ -18,26 +19,15 @@ import { surpriseCardFlick } from "../services/audioFxV13.js";
 import { Haptics } from "../services/hapticsService.js";
 import { createWelcomeAudioGameView } from "./welcomeAudioGameView.js";
 import { createWelcomeExploreViews } from "./welcomeExploreViews.js";
-import { W, createWelcomeFinishView } from "./welcomeFinishView.js";
+import { createWelcomeFinishView, W } from "./welcomeFinishView.js";
 import { createWelcomeIntroViews } from "./welcomeIntroViews.js";
+import { createImagePreloader } from "./welcomeStageHelpers.js";
 import { createWelcomeStyleView } from "./welcomeStyleView.js";
 import { createWelcomeTrainerView } from "./welcomeTrainerView.js";
 
 /** @typedef {import("../core/welcomeLogic.js").WelcomeStepId} WelcomeStepId */
 /** @typedef {import("../core/welcomeLogic.js").WelcomeOpenMode} WelcomeOpenMode */
 /** @typedef {import("../core/welcomeLogic.js").WelcomeExitAction} WelcomeExitAction */
-
-/** @type {Record<string, [string, string, string, string, string]>} */
-const SCENES = {
-  "hero-fan": ["0.24", "blur(22px) brightness(0.62)", "scale(1.1)", "1", ""],
-  "pozy-intro": ["0.08", "grayscale(1) blur(16px) brightness(0.5)", "none", "0", ""],
-  obsidian: ["0.08", "grayscale(1) blur(16px) brightness(0.5)", "none", "0", ""],
-  silhouette: ["1", "brightness(0.36) contrast(1.22) saturate(0.2)", "none", "1", ""],
-  photo: ["1", "none", "none", "1", ""],
-  viewfinder: ["1", "brightness(0.86) contrast(1.06)", "none", "1", ""],
-  "audio-radar": ["0", "none", "none", "1", ""],
-  offline: ["0", "none", "none", "1", ""]
-};
 
 /** @typedef {{ onExit: (action: WelcomeExitAction, mode: WelcomeOpenMode) => void, getSettings?: () => import("../core/welcomeLogic.js").WelcomeSettingsSnapshot, onUpdateSettings?: (patch: import("../core/welcomeLogic.js").WelcomeSettingsPatch) => void, getCoating?: () => import("../core/types.js").CoatingTheme, isAudioEnabled?: () => boolean }} OverlayCallbacks */
 
@@ -49,32 +39,15 @@ export function createWelcomeOverlay(container, callbacks) {
   let mode = "firstRun";
   /** @type {WelcomeStepId} */
   let activeStep = STEPS[0];
-  /** @type {HTMLImageElement[]} */
-  let preloads = [];
+  const preloader = createImagePreloader([
+    WELCOME_IDEAS_POSE.photoUrl,
+    WELCOME_TRAINER_POSE.photoUrl
+  ]);
   /** @type {number | null} */
   let rafId = null;
   /** @type {ReturnType<typeof mountDom> | null} */
   let ui = null;
   const swipe = { on: false, x: 0, y: 0 };
-
-  function clearPreloads() {
-    preloads.forEach((img) => {
-      img.onload = img.onerror = null;
-    });
-    preloads = [];
-  }
-
-  function startSilentPreload() {
-    clearPreloads();
-    if (typeof Image !== "function") return;
-    preloads = [WELCOME_IDEAS_POSE.photoUrl, WELCOME_TRAINER_POSE.photoUrl].map((url) => {
-      const img = new Image();
-      img.onload = null;
-      img.onerror = () => {};
-      img.src = url;
-      return img;
-    });
-  }
 
   /** @param {WelcomeExitAction} action */
   function triggerExit(action) {
@@ -115,7 +88,9 @@ export function createWelcomeOverlay(container, callbacks) {
       ui.ph.src = phSrc;
     }
     W.data(ui.ov, "scene", scene);
-    const sv = SCENES[scene] || SCENES.obsidian;
+    /** @type {Record<string, readonly [string, string, string, string, string]>} */
+    const sceneMap = SCENES;
+    const sv = sceneMap[scene] || SCENES.obsidian;
     ["--ph-op", "--ph-flt", "--ph-tr", "--scr-op"].forEach((k, i) =>
       ui?.ov.style.setProperty(k, sv[i])
     );
@@ -279,7 +254,7 @@ export function createWelcomeOverlay(container, callbacks) {
     ui.audio.resetGame(opts.audioAim === true ? "aim" : isLk ? "locked" : "fresh");
     window.addEventListener?.("keydown", onKeyDown);
     window.addEventListener?.("resize", renderCurrentSvg);
-    startSilentPreload();
+    preloader.start();
     syncSceneAndChrome();
     if (s0 === "v13-welcome-step1") ui.intro.activateStep1();
     if (s0 === "v13-welcome-step8") ui.explore.activateStep8();
@@ -305,7 +280,7 @@ export function createWelcomeOverlay(container, callbacks) {
 
   function close() {
     pauseTransient();
-    clearPreloads();
+    preloader.clear();
     window.removeEventListener?.("keydown", onKeyDown);
     window.removeEventListener?.("resize", renderCurrentSvg);
     if (ui) {
