@@ -2,9 +2,17 @@ import { buildCutoutCacheKey } from "../src/core/cutoutMaskLogic.js";
 import { EDITABLE_JOINTS } from "../src/core/constants.js";
 import { getIdeaPackById } from "../src/core/ideaPacksData.js";
 import { decodeStockPhotoLandmarks, getStockPhotoAspect } from "../src/core/stockPhotoCatalog.js";
+import { COACH_HINT_KEYS, WELCOME_SEEN_KEY } from "../src/core/welcomeLogic.js";
 
 export const QA_CUSTOM_POSE_ID = "qa-custom-pose-1";
 export const QA_CUSTOM_POSE_PHOTO = "./assets/images/pose-stand-straight.webp";
+
+const EXISTING_SCREEN_WELCOME_SEED = /** @type {const} */ ({
+  [WELCOME_SEEN_KEY]: "1",
+  [COACH_HINT_KEYS.posePills]: "1",
+  [COACH_HINT_KEYS.surpriseSwipe]: "1",
+  [COACH_HINT_KEYS.galleryXray]: "1"
+});
 
 /**
  * Builds the canonical Heavy-calibrated 33-point stand-straight skeleton (`11/23` viewer-right `Л`,
@@ -21,7 +29,10 @@ export function buildSeedLandmarks() {
  * @returns {Record<string, string>}
  */
 export function buildScreenStorageSeed(screen) {
-  if (screen !== "poses" && screen !== "calibration") return {};
+  if (screen === "welcome") return {};
+  /** @type {Record<string, string>} */
+  const seed = { ...EXISTING_SCREEN_WELCOME_SEED };
+  if (screen !== "poses" && screen !== "calibration") return seed;
   const now = Date.now();
   const lms = buildSeedLandmarks();
   const customPose = {
@@ -42,8 +53,7 @@ export function buildScreenStorageSeed(screen) {
     trackingMode: "skeleton",
     createdAt: now
   };
-  /** @type {Record<string, string>} */
-  const seed = { posematch_calibrations_v1: JSON.stringify([customPose]) };
+  seed.posematch_calibrations_v1 = JSON.stringify([customPose]);
   if (screen === "poses") {
     const heroPack = getIdeaPackById("pack-edit-silhouette");
     seed.pozy_my_packs_v1 = JSON.stringify([

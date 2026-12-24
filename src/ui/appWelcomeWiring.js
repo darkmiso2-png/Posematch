@@ -1,0 +1,156 @@
+import { resolveWelcomeExitRoute, shouldAutoShowWelcome } from "../core/welcomeLogic.js";
+import {
+  hasStartupDeepLink,
+  isWelcomeSeen,
+  markWelcomeSeen
+} from "../services/welcomeStorageService.js";
+import { createWelcomeOverlay } from "./welcomeOverlay.js";
+
+/**
+ * @typedef {Object} AppWelcomeWiringDeps
+ * @property {HTMLElement | null} welcomeRoot
+ * @property {HTMLElement | null} appShell
+ * @property {HTMLElement | null} tabBarWrap
+ * @property {Record<import("../core/types.js").ScreenId, HTMLElement>} screens
+ * @property {import("../core/types.js").MistLoaderController | null} mistLoader
+ * @property {{ open: (view: string, opts?: Record<string, unknown>) => void, close: (animate?: boolean) => void } | null} bottomSheet
+ * @property {() => import("../core/types.js").AppState} getState
+ * @property {(screen: import("../core/types.js").ScreenId) => void} navigateTo
+ * @property {(patch: Partial<import("../core/types.js").AppSettings>) => void} updateSettings
+ * @property {() => void} onActivateCamera
+ * @property {() => void} onResumeSettings
+ * @property {() => void} [onBeforeOpen]
+ */
+
+/**
+ * Изолированная обвязка 9-шагового приветственного онбординга Pozy (`[WELCOME-V13]`).
+ * Управляет cold-start гейтом до первого `syncUI`, `inert`/`aria-hidden` фоновых слоёв,
+ * живой синхронизацией настроек Шага 3 и безопасной маршрутизацией выхода без старта камеры.
+ * @param {AppWelcomeWiringDeps} deps
+ */
+export function createAppWelcomeWiring(deps) {
+  const {
+    welcomeRoot,
+    appShell,
+    tabBarWrap,
+    screens,
+    mistLoader,
+    bottomSheet,
+    getState,
+    navigateTo,
+    updateSettings,
+    onActivateCamera,
+    onResumeSettings,
+    onBeforeOpen
+  } = deps;
+
+  /** @param {boolean} locked */
+  function setBackgroundInert(locked) {
+    /** @type {Array<HTMLElement | null>} */
+    const targets = [tabBarWrap, ...Object.values(screens)];
+    for (const el of targets) {
+      if (!el) continue;
+      if ("inert" in el) {
+        /** @type {HTMLElement & { inert?: boolean }} */ (el).inert = locked;
+      }
+      if (locked) {
+        el.setAttribute("inert", "");
+        el.setAttribute("aria-hidden", "true");
+      } else {
+        el.removeAttribute("inert");
+        el.removeAttribute("aria-hidden");
+      }
+    }
+  }
+
+  /**
+   * @param {import("../core/welcomeLogic.js").WelcomeExitAction} action
+   * @param {import("../core/welcomeLogic.js").WelcomeOpenMode} mode
+   */
+  function handleExit(action, mode) {
+    setBackgroundInert(false);
+    const route = resolveWelcomeExitRoute(action, mode);
+    if (route.persistSeen) {
+      markWelcomeSeen();
+    }
+    if (!route.targetScreen) {
+      onResumeSettings();
+      return;
+    }
+    const wasCamera = getState().currentScreen === "camera";
+    navigateTo(route.targetScreen);
+    if (route.openSheet === "ideaSurprise") {
+      bottomSheet?.open("ideaSurprise");
+      return;
+    }
+    if (route.openSheet === "uploadPhoto") {
+      bottomSheet?.open("uploadPhoto");
+      return;
+    }
+    if (route.activateCamera && wasCamera) {
+      onActivateCamera();
+    }
+  }
+
+  const overlay = welcomeRoot
+    ? createWelcomeOverlay(welcomeRoot, {
+        onExit: handleExit,
+        getSettings: () => {
+          const s = getState().settings;
+          return {
+            coating: s.coating,
+            audioFxEnabled: s.audioFxEnabled,
+            soundProfile: s.soundProfile,
+            shutterSoundId: s.shutterSoundId
+          };
+        },
+        onUpdateSettings: (patch) => {
+          if (patch.coating && appShell) {
+            appShell.dataset.coating = patch.coating;
+          }
+          updateSettings(patch);
+        },
+        getCoating: () => getState().settings.coating,
+        isAudioEnabled: () => getState().settings.audioFxEnabled
+      })
+    : null;
+
+  /** @param {Parameters<ReturnType<typeof createWelcomeOverlay>["open"]>[0]} [opts] */
+  function openWelcome(opts = {}) {
+    if (!overlay) return false;
+    onBeforeOpen?.();
+    mistLoader?.hideImmediate();
+    setBackgroundInert(true);
+    overlay.open(opts);
+    return true;
+  }
+
+  /**
+   * Автозапуск Welcome на первом холодном старте (строго до первого `syncUI`).
+   * @param {Location | { search?: string, hash?: string } | null} [loc]
+   * @returns {boolean}
+   */
+  function maybeOpenOnColdStart(loc = window.location) {
+    const shouldShow = shouldAutoShowWelcome({
+      seenValue: isWelcomeSeen() ? "1" : null,
+      hasStartupImport: hasStartupDeepLink(loc)
+    });
+    if (!shouldShow) return false;
+    return openWelcome({ mode: "firstRun" });
+  }
+
+  return {
+    maybeOpenOnColdStart,
+    openReplay: () => openWelcome({ mode: "replay" }),
+    isOpen: () => Boolean(overlay?.isOpen()),
+    pauseTransient: () => overlay?.pauseTransient(),
+    close: () => {
+      overlay?.close();
+      setBackgroundInert(false);
+    },
+    destroy: () => {
+      overlay?.destroy();
+      setBackgroundInert(false);
+    }
+  };
+}

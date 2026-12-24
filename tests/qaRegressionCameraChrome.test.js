@@ -145,7 +145,8 @@ describe("P03 Regression: Toast hygiene, sacred #34D399 & terminology", () => {
       "styles/cameraHeader.css",
       "styles/cameraPitchGauge.css",
       "styles/gallery.css",
-      "styles/galleryXray.css"
+      "styles/galleryXray.css",
+      "styles/welcomeTrainers.css"
     ]);
 
     for (const absPath of [

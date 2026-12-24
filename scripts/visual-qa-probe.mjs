@@ -38,6 +38,7 @@ export async function collectDomSnapshot(page, screen) {
         if (
           (cl.contains("screen") && !cl.contains("active")) ||
           (cl.contains("sheet-bg") && !cl.contains("is-open")) ||
+          (cl.contains("wb-step-panel") && !cl.contains("is-active")) ||
           (cl.contains("series-dock-wrap") && cl.contains("is-hidden")) ||
           (cl.contains("tab-wrap") && cl.contains("is-hidden")) ||
           (cl.contains("deep-mist-overlay") && !cl.contains("is-active")) ||
@@ -55,6 +56,14 @@ export async function collectDomSnapshot(page, screen) {
     const zoneOf = (el) => {
       if (el.closest(".sheet-bg.is-open")) return "sheet";
       if (el.closest("#floating-tab-bar, .tab-bar")) return "tabBar";
+      const welcomeOv = el.closest(".welcome-cinema-overlay");
+      if (welcomeOv) {
+        const step = welcomeOv.getAttribute("data-active-step") || "";
+        return (step === "v13-welcome-step5" || step === "v13-welcome-step7") &&
+          Boolean(el.closest(".is-locked"))
+          ? "welcome-lock"
+          : "welcome";
+      }
       if (el.closest("#screen-hub")) return "poses";
       if (el.closest("#screen-ideas")) return "ideas";
       if (el.closest("#screen-settings")) return "settings";
@@ -88,10 +97,12 @@ export async function collectDomSnapshot(page, screen) {
     const openSheet = document.querySelector(
       '.sheet-bg.is-open .sheet, .sheet-bg.is-open [role="dialog"], .bottom-sheet.is-open'
     );
-    const scopeRoot = openSheet || document.body;
+    const rawWelcome = !openSheet ? document.querySelector(".welcome-cinema-overlay") : null;
+    const openWelcome = rawWelcome && isVisible(rawWelcome) ? rawWelcome : null;
+    const scopeRoot = openSheet || openWelcome || document.body;
 
     const textSel =
-      ".pose-title,.pose-sub,.my-pack-title,.my-pack-sub,.btn-pearl,.filter-chip,.ideas-filter-chip,.pose-opt-row b,.pose-opt-row span,.hub-count,.series-trigger-btn,.tab-lbl,.set-title,.seg-item,.calib-layer-btn,.calib-framing-btn,.calib-tool-btn,.ideas-hero-cta,.ideas-hero-title,.idea-pack-title,.idea-pack-sub,.gal-meta-title,.gal-stage-chip";
+      ".pose-title,.pose-sub,.my-pack-title,.my-pack-sub,.btn-pearl,.filter-chip,.ideas-filter-chip,.pose-opt-row b,.pose-opt-row span,.hub-count,.series-trigger-btn,.tab-lbl,.set-title,.seg-item,.calib-layer-btn,.calib-framing-btn,.calib-tool-btn,.ideas-hero-cta,.ideas-hero-title,.idea-pack-title,.idea-pack-sub,.gal-meta-title,.gal-stage-chip,.wb-style-card-meta,.wb-style-card-title,.wb-title,.wb-entry-title,.wb-xray-tap-hint";
     const textNodes = [];
     for (const el of Array.from(scopeRoot.querySelectorAll(textSel))) {
       if (!isVisible(el)) continue;
@@ -139,7 +150,9 @@ export async function collectDomSnapshot(page, screen) {
     const overflowNodes = [];
     const scopedAll = openSheet
       ? [openSheet, ...Array.from(openSheet.querySelectorAll("*"))]
-      : Array.from(document.querySelectorAll(".app-shell *"));
+      : openWelcome
+        ? [openWelcome, ...Array.from(openWelcome.querySelectorAll("*"))]
+        : Array.from(document.querySelectorAll(".app-shell *"));
     for (const el of scopedAll) {
       if (!isVisible(el)) continue;
       const st = getComputedStyle(el);
@@ -186,7 +199,9 @@ export async function collectDomSnapshot(page, screen) {
     const brokenImages = [];
     const scopedImgs = openSheet
       ? Array.from(openSheet.querySelectorAll("img"))
-      : Array.from(document.querySelectorAll(".app-shell img"));
+      : openWelcome
+        ? Array.from(openWelcome.querySelectorAll("img"))
+        : Array.from(document.querySelectorAll(".app-shell img"));
     for (const img of scopedImgs) {
       if (!(img instanceof HTMLImageElement) || !isVisible(img)) continue;
       const src = img.currentSrc || img.getAttribute("src") || img.src || "";

@@ -1,16 +1,20 @@
 import { APP_VERSION } from "../../core/diagnosticsLogic.js";
-import { playKalimbaNote } from "../../services/audioFx.js";
+import { AudioFX, playKalimbaNote } from "../../services/audioFx.js";
 import { Haptics } from "../../services/hapticsService.js";
 import { createSquircleMascot } from "../squircleMascot.js";
+import { createUiIcon } from "../uiIcons.js";
 import { POZY_EXPRESSIONS, POZY_SETTINGS_SUBTITLES } from "./settingsViewHelpers.js";
 
 /**
- * Карточка «О приложении» — Pozy v1.3 («Здесь живёт Пози.») со сквирклом Pozy.
- * Выделено из `settingsExtraSections.js` в рамках `pre-extract` под `[WELCOME-V13]`.
- * @param {{ onTap?: () => boolean | void }} [opts]
+ * Карточка «О приложении» — Pozy v1.3 («Здесь живёт Пози.») со сквирклом Pozy
+ * и соседней кнопкой повтора знакомства (`>= 44px`, 0 вложенных `<button>`).
+ * @param {{ onTap?: () => boolean | void, onReplayWelcome?: () => void }} [opts]
  */
 export function createAboutPozyCard(opts = {}) {
   let emotionIdx = 0;
+
+  const wrap = document.createElement("div");
+  wrap.className = "pozy-about-wrap";
 
   const card = document.createElement("button");
   card.type = "button";
@@ -59,8 +63,32 @@ export function createAboutPozyCard(opts = {}) {
 
   syncCard();
 
+  const replayBtn = document.createElement("button");
+  replayBtn.type = "button";
+  replayBtn.className = "pozy-replay-btn";
+  replayBtn.dataset.action = "replay-welcome";
+  replayBtn.setAttribute("data-action", "replay-welcome");
+
+  const replayLabel = document.createElement("span");
+  replayLabel.className = "pozy-replay-btn-label";
+  replayLabel.textContent = "Повторить знакомство с Пози";
+
+  const replayIc = document.createElement("span");
+  replayIc.className = "pozy-replay-btn-ic";
+  replayIc.setAttribute("aria-hidden", "true");
+  replayIc.appendChild(createUiIcon("arrowRight", 15, 2));
+
+  replayBtn.append(replayLabel, replayIc);
+  replayBtn.addEventListener("click", () => {
+    AudioFX.opticalDroplet(true);
+    Haptics.tap();
+    opts.onReplayWelcome?.();
+  });
+
+  wrap.append(card, replayBtn);
+
   return {
-    el: card,
+    el: wrap,
     /** @param {boolean} active */
     setActive(active) {
       squircle.update({ active });

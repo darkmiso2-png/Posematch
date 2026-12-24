@@ -10,7 +10,7 @@ import {
   summarizeImageRemounts
 } from "../scripts/visual-qa-checks.mjs";
 import { collectDomSnapshot } from "../scripts/visual-qa-probe.mjs";
-import { buildSeedLandmarks } from "../scripts/visual-qa-scenarios.mjs";
+import { buildScreenStorageSeed, buildSeedLandmarks } from "../scripts/visual-qa-scenarios.mjs";
 
 describe("visual-qa-checks: CLI argument parsing", () => {
   it("uses sensible defaults (poses, burst=true, strict=false)", () => {
@@ -40,6 +40,13 @@ describe("visual-qa-checks: CLI argument parsing", () => {
       screen: "all",
       screens: [...VALID_SCREENS],
       burst: false,
+      strict: true
+    });
+    expect(VALID_SCREENS).toContain("welcome");
+    expect(parseVisualQaArgs(["--screen=welcome", "--strict"])).toEqual({
+      screen: "welcome",
+      screens: ["welcome"],
+      burst: true,
       strict: true
     });
   });
@@ -176,6 +183,16 @@ describe("visual-qa-checks: sacred emerald #34D399 leak detection", () => {
           selector: "div.calib-dot",
           zone: "calibration",
           styles: { outlineColor: "rgba(52, 211, 153, 0.9)" }
+        },
+        {
+          selector: "div.wb-dock",
+          zone: "welcome",
+          styles: { color: "#34D399" }
+        },
+        {
+          selector: "div.wb-vf-corner",
+          zone: "welcome-lock",
+          styles: { borderColor: "rgb(52, 211, 153)" }
         }
       ],
       "gallery"
@@ -199,6 +216,12 @@ describe("visual-qa-checks: sacred emerald #34D399 leak detection", () => {
         zone: "calibration",
         property: "outlineColor",
         value: "rgba(52, 211, 153, 0.9)"
+      },
+      {
+        selector: "div.wb-dock",
+        zone: "welcome",
+        property: "color",
+        value: "#34D399"
       }
     ]);
   });
@@ -281,6 +304,40 @@ describe("visual-qa-checks: image remounts and horizontal overflow", () => {
 });
 
 describe("visual-qa probes & seed landmarks", () => {
+  /** @param {string} tag @param {string} cls @param {string} text @param {(s: string) => any} [match] @param {Record<string, any[]>} [kids] @param {(a: string) => string} [getAttr] */
+  const mkNode = (tag, cls, text, match = () => null, kids = {}, getAttr = () => "") => ({
+    tagName: tag,
+    className: cls,
+    textContent: text,
+    parentElement: /** @type {any} */ (null),
+    classList: { contains: (/** @type {string} */ c) => cls.split(/\s+/).includes(c) },
+    closest: match,
+    getAttribute: getAttr,
+    getBoundingClientRect: () => ({ left: 0, right: 100, width: 100, height: 24 }),
+    querySelectorAll: (/** @type {string} */ s) => kids[s] || [],
+    querySelector: (/** @type {string} */ s) => (kids[s] || [])[0] || null
+  });
+
+  /** @param {any} doc @param {(el: unknown) => Record<string, string>} getStyle @param {string} scr */
+  const runProbe = async (doc, getStyle, scr) => {
+    for (const [k, v] of /** @type {const} */ ([
+      ["Element", Object],
+      ["HTMLElement", Object],
+      ["HTMLImageElement", class {}],
+      ["NodeFilter", { SHOW_TEXT: 4 }],
+      ["document", doc],
+      ["window", { innerWidth: 390 }],
+      ["getComputedStyle", getStyle]
+    ])) {
+      vi.stubGlobal(k, v);
+    }
+    try {
+      return await collectDomSnapshot(/** @type {any} */ ({ evaluate: (f, a) => f(a) }), scr);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  };
+
   it("buildSeedLandmarks emits anatomical 33-point stand-straight skeleton", () => {
     const lms = buildSeedLandmarks();
     expect(lms).toHaveLength(33);
@@ -293,46 +350,28 @@ describe("visual-qa probes & seed landmarks", () => {
   });
 
   it("collectDomSnapshot scopes to open sheet and marks .ideas-shelf buttons repeating", async () => {
-    const mk = (tag, cls, textContent, match = (/** @type {string} */ _s) => false, kids = {}) => ({
-      tagName: tag,
-      className: cls,
-      textContent,
-      parentElement: null,
-      classList: { contains: (c) => cls.split(/\s+/).includes(c) },
-      closest: (s) => (match(s) ? { tagName: tag } : null),
-      getAttribute: () => "",
-      getBoundingClientRect: () => ({ left: 0, right: 100, width: 100, height: 24 }),
-      querySelectorAll: (s) => kids[s] || [],
-      querySelector: (s) => (kids[s] || [])[0] || null
-    });
     const btnSel = "button,[role='button'],a[href]";
-    const inShelf = (s) => s.includes(".ideas-shelf");
-    const run = async (open) => {
-      const sBtn = mk("BUTTON", "sheet-ok", "Готово", (s) => s.includes(".sheet-bg"));
-      const sheet = open ? mk("DIV", "sheet", "", () => true, { [btnSel]: [sBtn] }) : null;
-      const shelfBtns = [mk("BUTTON", "a", "Все 6", inShelf), mk("BUTTON", "a", "Все 6", inShelf)];
-      const body = mk("BODY", "", "", () => false, {
-        [btnSel]: open ? [mk("BUTTON", "outside", "Снаружи")] : shelfBtns
+    const inShelf = (/** @type {string} */ s) => (s.includes(".ideas-shelf") ? {} : null);
+    const run = (/** @type {boolean} */ open) => {
+      const sBtn = mkNode("BUTTON", "sheet-ok", "Готово", (s) =>
+        s.includes(".sheet-bg") ? {} : null
+      );
+      const sheet = open ? mkNode("DIV", "sheet", "", () => ({}), { [btnSel]: [sBtn] }) : null;
+      const shelfBtns = [
+        mkNode("BUTTON", "a", "Все 6", inShelf),
+        mkNode("BUTTON", "a", "Все 6", inShelf)
+      ];
+      const body = mkNode("BODY", "", "", () => null, {
+        [btnSel]: open ? [mkNode("BUTTON", "outside", "Снаружи")] : shelfBtns
       });
       const st = { display: "block", visibility: "visible", overflowX: "visible" };
       const doc = {
         body,
         documentElement: { scrollWidth: 390 },
         querySelectorAll: () => [],
-        querySelector: (s) => (s.includes(".sheet") ? sheet : null)
+        querySelector: (/** @type {string} */ s) => (s.includes(".sheet") ? sheet : null)
       };
-      vi.stubGlobal("Element", Object);
-      vi.stubGlobal("HTMLElement", Object);
-      vi.stubGlobal("HTMLImageElement", class {});
-      vi.stubGlobal("NodeFilter", { SHOW_TEXT: 4 });
-      vi.stubGlobal("document", doc);
-      vi.stubGlobal("window", { innerWidth: 390 });
-      vi.stubGlobal("getComputedStyle", () => st);
-      try {
-        return await collectDomSnapshot(/** @type {any} */ ({ evaluate: (f, a) => f(a) }), "ideas");
-      } finally {
-        vi.unstubAllGlobals();
-      }
+      return runProbe(doc, () => st, "ideas");
     };
     const shelfSnap = await run(false);
     expect(shelfSnap.actionNodes.every((n) => n.insideRepeatingItem)).toBe(true);
@@ -340,5 +379,71 @@ describe("visual-qa probes & seed landmarks", () => {
     const sheetSnap = await run(true);
     expect([sheetSnap.sheetOpen, sheetSnap.docScrollWidth]).toEqual([true, 390]);
     expect(sheetSnap.actionNodes.map((n) => n.label)).toEqual(["Готово"]);
+  });
+
+  it("buildScreenStorageSeed seeds welcome+hints on all 6 screens and stays empty on welcome", () => {
+    expect(buildScreenStorageSeed("welcome")).toEqual({});
+    const flags = {
+      pozy_welcome_seen_v1: "1",
+      pozy_hint_pose_pills_v1: "1",
+      pozy_hint_surprise_swipe_v1: "1",
+      pozy_hint_gallery_xray_v1: "1"
+    };
+    for (const scr of VALID_SCREENS.filter((s) => s !== "welcome")) {
+      expect(buildScreenStorageSeed(scr)).toMatchObject(flags);
+    }
+    expect(buildScreenStorageSeed("poses").pozy_my_packs_v1).toBeTruthy();
+    expect(buildScreenStorageSeed("calibration").posematch_calibrations_v1).toBeTruthy();
+  });
+
+  it("collectDomSnapshot tags .welcome-cinema-overlay as welcome-lock ONLY on step5/step7 .is-locked", async () => {
+    const runZone = (/** @type {string} */ step, /** @type {boolean} */ locked) => {
+      /** @type {any} */
+      let ov = null;
+      const isOv = (/** @type {string} */ s) => s.includes(".welcome-cinema-overlay");
+      const node = mkNode("DIV", "wb-vf-corner", "", (s) =>
+        isOv(s) ? ov : s.includes(".is-locked") && locked ? {} : null
+      );
+      ov = mkNode(
+        "SECTION",
+        "welcome-cinema-overlay",
+        "",
+        (s) => (isOv(s) ? ov : null),
+        { "*": [node] },
+        (a) => (a === "data-active-step" ? step : "")
+      );
+      node.parentElement = ov;
+      const doc = {
+        body: ov,
+        documentElement: { scrollWidth: 390 },
+        querySelectorAll: () => [],
+        querySelector: (/** @type {string} */ s) => (isOv(s) ? ov : null)
+      };
+      const st = (/** @type {unknown} */ el) => ({
+        display: "block",
+        visibility: "visible",
+        overflowX: "hidden",
+        color: el === node ? "rgb(52, 211, 153)" : "rgb(248, 250, 252)"
+      });
+      return runProbe(doc, st, "welcome");
+    };
+
+    for (const step of ["v13-welcome-step5", "v13-welcome-step7"]) {
+      const snap = await runZone(step, true);
+      expect(snap.styleNodes[0]?.zone).toBe("welcome-lock");
+      expect(analyzeSacredEmeraldLeak(snap.styleNodes, "welcome")).toEqual([]);
+    }
+    for (const [step, locked] of /** @type {const} */ ([
+      ["v13-welcome-step1", false],
+      ["v13-welcome-step3", true],
+      ["v13-welcome-step5", false],
+      ["v13-welcome-step7", false],
+      ["v13-welcome-step8", true],
+      ["v13-welcome-step9", true]
+    ])) {
+      const snap = await runZone(step, locked);
+      expect(snap.styleNodes[0]?.zone).toBe("welcome");
+      expect(analyzeSacredEmeraldLeak(snap.styleNodes, "welcome")).toHaveLength(1);
+    }
   });
 });

@@ -125,7 +125,11 @@ export function mountGalleryShell(root) {
   const mentorTipText = mk("span", "gal-mentor-tip-text", "gal-mentor-tip-text");
   mentorTip.append(mentorTipPozy, mentorTipText);
 
-  metaRow.append(metaLeft, metaSubrow, mentorTip);
+  const xrayCoachSlot = mk("div", "gal-xray-coach-slot", "gal-xray-coach-hint");
+  xrayCoachSlot.hidden = true;
+  xrayCoachSlot.setAttribute("aria-hidden", "true");
+
+  metaRow.append(metaLeft, metaSubrow, mentorTip, xrayCoachSlot);
 
   const actionsBar = mk("div", "gal-actions-bar");
   const btnRetake = mk("button", "gal-retake-btn clear-glass", "gal-btn-retake");
@@ -187,6 +191,7 @@ export function mountGalleryShell(root) {
     mentorTip,
     mentorTipPozy,
     mentorTipText,
+    xrayCoachSlot,
     btnRetake,
     btnDownload,
     btnDelete,

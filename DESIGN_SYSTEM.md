@@ -40,7 +40,7 @@
 | `--calib-tool-disabled` | `rgba(162, 171, 188, 0.54)` | Выровненный disabled-контраст кнопок Калибровки (`opacity: 1`) |
 | `--accent-cyan` / `--accent-amber` / `--accent-red` | `#00e5ff` / `#ffab40` / `#ff5252` | Статусные индикаторы (`.dot`, `.app-notice`; готовность `.dot.ready` и `.app-notice--success` переведены с удалённого `--accent-green` на `--coat-c4` / `--coat-rim-4` / `--coat-ambient-2`) |
 
-> **Правило сигнального зелёного:** `#34D399` используется строго для оптического подтверждения (`locked` / совпадение `>= 85%` в Камере и Галерее, портретный `is-lock` `[AI-40]`, уровень горизонта `0°` `.is-level` и попадание в целевой наклон `.cam-pitch-wrap.is-locked` `[2.7]`). В Калибровке, опциях поз, `Best-Shot Burst` (`[2.2]`), плейлистах (`[3.1]`), «Якоре точки» (`[AI-24]`) и разборе X-Ray (`[2.10]`) `#34D399` не применяется — там используются цвета покрытия `--coat-*`.
+> **Правило сигнального зелёного:** `#34D399` используется строго для оптического подтверждения (`locked` / совпадение `>= 85%` в Камере и Галерее, портретный `is-lock` `[AI-40]`, уровень горизонта `0°` `.is-level`, попадание в целевой наклон `.cam-pitch-wrap.is-locked` `[2.7]` и состояние `.is-locked` тренажёров Шага 5 `>= 85%` / Шага 7 `4/4` в `styles/welcomeTrainers.css`). На остальных шагах Welcome, в Калибровке, опциях поз, `Best-Shot Burst` (`[2.2]`), плейлистах (`[3.1]`), «Якоре точки» (`[AI-24]`) и разборе X-Ray (`[2.10]`) `#34D399` не применяется — там используются цвета покрытия `--coat-*`.
 
 ### Стекло, радиусы и пружины
 | Группа | Переменные и значения |
@@ -124,6 +124,7 @@
 | `48` | `.app-toast` (системный тост, не рисуется поверх шторок) | `styles/controls.css` |
 | `54` | `.precrop-screen` (полноэкранный darkroom Pre-Crop одной позы) | `styles/preCrop.css` |
 | `60` | `.sheet-bg` (нижние шторки `BottomSheet`, верхний модальный слой) | `styles/sheet.css` |
+| `61` | `.welcome-cinema-overlay` (9-шаговый кино-онбординг `[WELCOME-V13]`) | `styles/welcomeOverlay.css` |
 | `62` | `.deep-mist-overlay` (Deep Evening Ambient Mist Loader) | `styles/mistLoader.css` |
 
 ---
@@ -249,3 +250,7 @@
 - **Геометрия и оптика (`viewBox="0 0 64 64"`):** обсидиановый 3D-кабошон оптической линзы `240°` с ушками Killer Queen, опаловыми гранями на `--coat-c1..c4`, внутренней 3D-фаской, выпуклым бликом, концентрическим кольцом объектива, ромбовидным носиком и 7 режимами глаз (раздельные дуги `sleeping` vs `squint`, зрачки и двойные блики).
 - **6 размеров и micro-LOD (`<= 30px`):** `lg 76px`, `sm 56px`, `tab 52px`, `mini 30px`, `director 24px`, `chip 22px`; на `<= 30px` скрываются 3D-ступенька, внутреннее кольцо, зрачки, носик и искра на `wink` ради чёткого силуэта на светлых фото и в однострочных плашках.
 - **Физика и инварианты:** тактильное прожатие `.pozy-squircle:not(.is-static):active { translateY(2px) scale(0.94) }`, `@media (hover: hover)` для lift, круглая волна `.pozy-squircle-wave` (`border-radius: 50%`), GPU-безопасное дыхание во сне (`opacity`-only без `filter` в `@keyframes`), полная остановка в `prefers-reduced-motion`, 0 `#34D399` и автономные PWA-иконки (`icons/icon.svg` + `icon-192`/`512`/`maskable-512`/`apple-touch-icon` без `var(--coat-*)`).
+
+### Компонент 11: 9-шаговый кино-онбординг и Слой 2 (`[WELCOME-V13]`, `styles/welcome*.css`, `z-index: 61`)
+- **Оболочка и живые токены (`styles/welcomeOverlay.css`):** полноэкранный слой `.welcome-cinema-overlay` (`z-index: 61`, 9-сегментный `role="progressbar"`, свайп + клавиши, `--wb-f` + `h2.wb-title` `19.5px` / `17.5px` SE) с переобъявлением `--opal-rim`/`--glass-shadow`/`--pearl-shadow` на `.app-shell[data-coating] .welcome-cinema-overlay` для мгновенного перекрашивания Шагов `3–9` при переключении покрытия.
+- **Тренажёры и студийный Пози (`styles/welcomeStyle.css`, `welcomeTrainers.css`, `welcomeExplore.css`, `welcomeFinishAndHints.css`):** Шаг 3 — нативный Пози `lg` с SVG-наушниками `#wb-pozy-headphones` внутри `.pozy-squircle-body`, 11-полосной волной и 3-секционной консолью (`0` blur); Шаги 5 и 7 — единственные шаги с `#34D399` строго в `.is-locked` (`styles/welcomeTrainers.css`); Шаг 6 — `2×2` сетка (`0` blur); Шаг 8 — X-Ray `81%` (`--coat-c2` хотспоты `52×52px`, 0 `#34D399`); Шаг 9 — Вариант А (3-карточный веер + Deep Mist `.wb-surprise-btn.opal` + режим `replay`); Слой 2 — одноразовые пилюли `.wb-coach-hint` / `.wb-coach-hint--swipe` (`min-height: 44px`, 0 тостов).

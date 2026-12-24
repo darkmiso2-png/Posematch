@@ -51,8 +51,8 @@ export function markWelcomeSeen() {
  * @returns {boolean}
  */
 export function isCoachHintSeen(hintId) {
+  if (!Object.prototype.hasOwnProperty.call(COACH_HINT_KEYS, hintId)) return true;
   const key = COACH_HINT_KEYS[hintId];
-  if (!key) return true;
   return readStorageSafe(key) === "1";
 }
 
@@ -61,8 +61,8 @@ export function isCoachHintSeen(hintId) {
  * @returns {boolean}
  */
 export function markCoachHintSeen(hintId) {
+  if (!Object.prototype.hasOwnProperty.call(COACH_HINT_KEYS, hintId)) return false;
   const key = COACH_HINT_KEYS[hintId];
-  if (!key) return false;
   return writeStorageFlagSafe(key);
 }
 
@@ -84,6 +84,14 @@ export function hasStartupDeepLink(loc) {
   ) {
     return true;
   }
-  const share = parseShareTargetUrl(href || search);
-  return Boolean(share.isShareTarget || share.errorCode);
+  const shareHref = parseShareTargetUrl(href);
+  const shareSearch = search
+    ? parseShareTargetUrl(search)
+    : { isShareTarget: false, errorCode: null };
+  return Boolean(
+    shareHref.isShareTarget ||
+    shareHref.errorCode ||
+    shareSearch.isShareTarget ||
+    shareSearch.errorCode
+  );
 }

@@ -13,11 +13,32 @@ import { playMentorTip } from "../../services/audioFxBasket2.js";
 import { Haptics } from "../../services/hapticsService.js";
 import { createShotDownloadUrl } from "../../services/shotMediaService.js";
 import { clearActivePose, navigateTo, selectShot, setActiveReference } from "../../state/store.js";
+import { createGalleryXrayCoachHint } from "../welcomeCoachHints.js";
 import { bindGalleryStageGestures } from "./galleryDomBuilder.js";
 import { renderGalleryStageMedia } from "./galleryViewHelpers.js";
 import { syncGalleryXrayWhisper } from "./galleryXrayView.js";
 
 /** @typedef {ReturnType<typeof import("./galleryDomBuilder.js").mountGalleryShell>} GalleryDomRefs */
+/** @typedef {{ hint: ReturnType<typeof createGalleryXrayCoachHint>, suppressNextSync: boolean }} GalleryXrayHintEntry */
+
+/** @type {WeakMap<GalleryDomRefs, GalleryXrayHintEntry>} */
+const xrayCoachHints = new WeakMap();
+
+/**
+ * @param {GalleryDomRefs} dom
+ * @returns {GalleryXrayHintEntry}
+ */
+function getGalleryXrayCoachEntry(dom) {
+  let entry = xrayCoachHints.get(dom);
+  if (!entry) {
+    entry = {
+      hint: createGalleryXrayCoachHint(dom.xrayCoachSlot),
+      suppressNextSync: false
+    };
+    xrayCoachHints.set(dom, entry);
+  }
+  return entry;
+}
 
 /** @param {Event} e */
 const stopEvent = (e) => e.stopPropagation();
@@ -131,6 +152,12 @@ export function applyGalleryStageState(dom, params) {
     focusedIdx: focusedReasonIdx,
     mascot: params.whisperMascot ?? null
   });
+  const coachEntry = getGalleryXrayCoachEntry(dom);
+  if (coachEntry.suppressNextSync) {
+    coachEntry.suppressNextSync = false;
+  } else {
+    coachEntry.hint.sync({ canXray: view.canXray, xrayActive });
+  }
 }
 
 /**
@@ -152,6 +179,7 @@ export function bindGalleryStageControls(dom, ctx) {
       };
     },
     onHoldStart: () => {
+      if (ctx.getCurrentView()?.canXray) getGalleryXrayCoachEntry(dom).hint.dismiss();
       AudioFX.xraySuedeStart();
       Haptics.focusLock();
       ctx.resetBreakdownState?.();
@@ -199,6 +227,7 @@ export function bindGalleryStageControls(dom, ctx) {
   dom.xrayPill.addEventListener("click", (e) => {
     e.stopPropagation();
     if (!ctx.getCurrentView()?.canXray || !(ctx.getXrayHold() || ctx.getXrayPinned())) return;
+    getGalleryXrayCoachEntry(dom).hint.dismiss();
     playMentorTip(true);
     Haptics.tick();
     ctx.onToggleMentorTip?.("score");
@@ -214,7 +243,9 @@ export function bindGalleryStageControls(dom, ctx) {
 
   dom.metaScore.addEventListener("click", (e) => {
     e.stopPropagation();
-    if (!ctx.getCurrentView()) return;
+    const view = ctx.getCurrentView();
+    if (!view) return;
+    if (view.canXray) getGalleryXrayCoachEntry(dom).hint.dismiss();
     playMentorTip(true);
     Haptics.tick();
     ctx.onTapMetaScore?.();
@@ -248,6 +279,7 @@ export function bindGalleryStageControls(dom, ctx) {
   dom.btnSkeleton.addEventListener("click", (e) => {
     e.stopPropagation();
     if (!ctx.getCurrentView()?.canXray) return;
+    getGalleryXrayCoachEntry(dom).hint.dismiss();
     const nextPinned = !ctx.getXrayPinned();
     if (nextPinned) AudioFX.tabClick();
     else AudioFX.softDismiss();
@@ -270,5 +302,12 @@ export function bindGalleryStageControls(dom, ctx) {
     navigateTo("camera");
   });
 
-  return stageGestures;
+  return {
+    reset() {
+      stageGestures.reset();
+      const coachEntry = getGalleryXrayCoachEntry(dom);
+      coachEntry.hint.destroy();
+      coachEntry.suppressNextSync = Boolean(ctx.getCurrentShot() && ctx.getCurrentView());
+    }
+  };
 }

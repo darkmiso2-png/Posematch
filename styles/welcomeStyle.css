@@ -1,0 +1,325 @@
+/* Step 3: Live Pozy in Studio Headphones + 11-Bar Wave + 3-Section Console (0 blur on console, 0 emerald) */
+.wb-style-panel {
+  --s3-min: 158px;
+  --s3-c: 128px;
+  --s3-hp: 76px;
+  --s3-w: 28px;
+  justify-content: space-between;
+  padding-top: calc(82px + var(--safe-top));
+  padding-bottom: calc(16px + var(--safe-bottom));
+  gap: 12px;
+}
+.wb-s8bc-layout {
+  gap: 11px;
+}
+.wb-s8bc-head {
+  gap: 3px;
+  padding: 2px 2px 0;
+}
+.wb-style-title {
+  font: 700 21px/1.16 var(--wb-f);
+  letter-spacing: -0.025em;
+}
+.wb-s8b-stage {
+  min-height: var(--s3-min);
+  border-radius: 22px;
+  overflow: hidden;
+  padding: 12px 14px 14px;
+  align-items: center;
+  justify-content: space-between;
+  background:
+    radial-gradient(ellipse at 50% 42%, var(--coat-glow-soft), transparent 54%),
+    radial-gradient(ellipse at 50% 46%, var(--coat-ambient-1), #0f131d 58%, #0a0d14);
+  box-shadow:
+    inset 0 1px 0 #fff3,
+    0 0 28px var(--coat-ambient-1),
+    0 14px 30px #0000007a;
+}
+.wb-s8b-stage::before {
+  inset: 0;
+  padding: 1px;
+  background: var(--opal-rim);
+  z-index: 4;
+}
+.wb-s8-flash-curtain {
+  z-index: 6;
+  opacity: 0;
+  background: radial-gradient(circle, #ffffffb8, var(--coat-glow-soft) 50%, transparent);
+}
+.wb-s8-flash-curtain.is-flashing {
+  animation: wbFlash 260ms ease-out forwards;
+}
+@keyframes wbFlash {
+  from {
+    opacity: 0.92;
+    transform: scale(0.98);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.04);
+  }
+}
+
+.wb-s8b-top,
+.wb-s8b-center,
+.wb-s8b-wave {
+  z-index: 3;
+}
+.wb-s8b-top {
+  margin-top: -8px;
+}
+.wb-s8-chip-btn {
+  justify-content: flex-start;
+  padding: 0;
+}
+.wb-s8-chip-btn:disabled {
+  cursor: default;
+  opacity: 0.72;
+}
+.wb-s8-chip {
+  height: 26px;
+  padding: 0 10px;
+  gap: 6px;
+  background: #0c0f16b8;
+  border: 1px solid #ffffff24;
+  font: 600 11px/1 var(--wb-f);
+  white-space: nowrap;
+}
+.wb-s8-chip-dot {
+  width: 7px;
+  height: 7px;
+  background: var(--coat-c1);
+}
+.wb-s8-chip-ic,
+.wb-style-sec-ic {
+  width: 13px;
+  height: 13px;
+  color: var(--coat-c1);
+}
+
+.wb-s8b-center {
+  width: var(--s3-c);
+  height: var(--s3-c);
+  margin: auto 0;
+}
+.wb-pozy-hp-wrap,
+.wb-pozy-hp-wrap .pozy-squircle--lg {
+  width: var(--s3-hp);
+  height: var(--s3-hp);
+  margin-bottom: 0;
+}
+.wb-pozy-headphones {
+  position: absolute;
+  left: -25%;
+  top: -18.75%;
+  width: 150%;
+  height: 125%;
+  z-index: 4;
+  pointer-events: none;
+  overflow: visible;
+  filter: drop-shadow(0 6px 12px #0009);
+}
+.wb-hp-led,
+.wb-hp-arc {
+  transition: 240ms var(--spring);
+}
+.wb-s8b-stage.is-muted .wb-hp-led {
+  opacity: 0.22;
+}
+.wb-hp-arc {
+  opacity: 0.42;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.wb-s8b-stage.is-pulsing .wb-hp-arc {
+  opacity: 0.96;
+  transform: scale(1.14);
+}
+.wb-s8b-stage.is-muted .wb-hp-arc {
+  opacity: 0;
+}
+.wb-s8b-ring {
+  border: 1px solid var(--coat-rim-1);
+  background: radial-gradient(circle, var(--coat-ambient-1), transparent 72%);
+  opacity: 0.84;
+  transition: transform 260ms var(--spring);
+}
+.wb-s8b-ring--outer {
+  inset: -14px;
+  opacity: 0.36;
+  border-color: var(--coat-rim-2);
+  background: none;
+}
+.wb-s8b-stage.is-pulsing .wb-s8b-ring {
+  transform: scale(1.1);
+  opacity: 1;
+}
+.wb-s8b-stage.is-pulsing .wb-s8b-ring--outer {
+  transform: scale(1.16);
+  opacity: 0.7;
+}
+
+/* 11-Bar Wave & 3-Section Compact Console (0 backdrop-filter) */
+.wb-s8b-wave {
+  height: var(--s3-w);
+  gap: 5px;
+  pointer-events: none;
+}
+.wb-s8b-bar {
+  width: 4px;
+  height: var(--bar-h, 18px);
+  background: linear-gradient(to top, var(--coat-c2), var(--coat-c1));
+  opacity: 0.86;
+  animation: wbWave 2.1s ease-in-out infinite;
+}
+@keyframes wbWave {
+  0%,
+  100% {
+    transform: scaleY(0.42);
+  }
+  50% {
+    transform: scaleY(0.78);
+  }
+}
+.wb-s8b-wave.is-burst .wb-s8b-bar {
+  animation: wbBurst 380ms var(--spring) forwards;
+}
+@keyframes wbBurst {
+  0% {
+    transform: scaleY(0.45);
+  }
+  40% {
+    transform: scaleY(1.08);
+  }
+  100% {
+    transform: scaleY(0.54);
+  }
+}
+.wb-s8b-wave.is-muted .wb-s8b-bar {
+  animation: none;
+  transform: scaleY(0.16);
+  opacity: 0.34;
+}
+
+.wb-s8-console {
+  padding: 10px 12px 11px;
+  border-radius: 20px;
+  background: #121620d1;
+  border: 1px solid #ffffff1f;
+  gap: 8px;
+}
+.wb-s8-console-sec {
+  gap: 5px;
+}
+.wb-s8-console-sec + .wb-s8-console-sec {
+  padding-top: 7px;
+  border-top: 1px solid #ffffff14;
+}
+.wb-style-card-title {
+  gap: 5px;
+  font: 700 13px/1.2 var(--wb-f);
+}
+.wb-style-card-meta {
+  font: 500 11.5px/1.2 var(--wb-f);
+  color: var(--coat-c1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wb-s8-coat-pills,
+.wb-style-profile-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.wb-style-shutter-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+.wb-s8-coat-pill,
+.wb-style-pill {
+  min-height: 44px;
+  padding: 0 8px;
+  border-radius: 13px;
+  gap: 6px;
+  border: 1px solid #ffffff1a;
+  background: #ffffff0c;
+  color: #f8fafcd1;
+  font: 600 12px/1 var(--wb-f);
+  white-space: nowrap;
+}
+.wb-style-pill:disabled {
+  cursor: not-allowed;
+}
+.wb-s8-coat-pill.is-active,
+.wb-style-pill.is-active {
+  background: linear-gradient(135deg, var(--coat-ambient-1), #ffffff1f);
+  border-color: var(--coat-rim-1);
+  color: #fff;
+  box-shadow:
+    inset 0 1px 0 #ffffff38,
+    0 4px 14px var(--coat-glow-soft);
+}
+.wb-style-shutter-sec.is-muted {
+  opacity: 0.42;
+}
+.wb-style-play-ic {
+  width: 9px;
+  height: 9px;
+  color: var(--coat-c1);
+  opacity: 0.48;
+}
+.wb-style-pill.is-active .wb-style-play-ic {
+  opacity: 1;
+}
+.wb-s8-lens-mini {
+  width: 20px;
+  height: 20px;
+  border-radius: 7px;
+  padding: 1.5px;
+}
+.wb-style-lens-core {
+  width: 100%;
+  height: 100%;
+  border-radius: 5.5px;
+}
+.wb-style-lens--sakura {
+  background: linear-gradient(135deg, #fbcfe8, #fde68a 48%, #c7d2fe);
+  box-shadow: 0 0 12px rgba(251, 207, 232, 0.46);
+}
+.wb-style-lens--sakura .wb-style-lens-core {
+  background: radial-gradient(circle at 30% 26%, #fff9f5, #fbcfe8 46%, #fde68a 82%, #9d7ea8);
+}
+.wb-style-lens--opal {
+  background: linear-gradient(135deg, #c7d2fe, #f9a8d4 40%, #99f6e4);
+  box-shadow: 0 0 12px rgba(199, 210, 254, 0.5);
+}
+.wb-style-lens--opal .wb-style-lens-core {
+  background: radial-gradient(circle at 30% 26%, #ffffff, #c7d2fe 42%, #f9a8d4 76%, #64748b);
+}
+.wb-style-lens--mint {
+  background: linear-gradient(135deg, #e2e8f0, #99f6e4 45%, #c7d2fe);
+  box-shadow: 0 0 12px rgba(153, 246, 228, 0.46);
+}
+.wb-style-lens--mint .wb-style-lens-core {
+  background: radial-gradient(circle at 30% 26%, #f8fafc, #99f6e4 48%, #c7d2fe 82%, #475569);
+}
+
+@media (max-height: 700px) {
+  .wb-style-panel {
+    --s3-min: 98px;
+    --s3-c: 78px;
+    --s3-hp: 52px;
+    --s3-w: 15px;
+    padding-top: calc(74px + var(--safe-top));
+    gap: 8px;
+  }
+  .wb-s8b-stage {
+    padding: 6px 10px 7px;
+  }
+  .wb-s8-console {
+    padding: 7px 9px 8px;
+    gap: 5px;
+  }
+}

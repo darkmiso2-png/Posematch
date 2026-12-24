@@ -4,6 +4,7 @@
  */
 export const PRECACHE_UI_URLS = [
   "./src/ui/appSheetsWiring.js",
+  "./src/ui/appWelcomeWiring.js",
   "./src/ui/bottomSheet.js",
   "./src/ui/bottomSheetViews.js",
   "./src/ui/cameraBurstPlaylistFlow.js",
@@ -132,5 +133,13 @@ export const PRECACHE_UI_URLS = [
   "./src/ui/squircleMascot.js",
   "./src/ui/squircleSvg.js",
   "./src/ui/toastController.js",
-  "./src/ui/uiIcons.js"
+  "./src/ui/uiIcons.js",
+  "./src/ui/welcomeAudioGameView.js",
+  "./src/ui/welcomeCoachHints.js",
+  "./src/ui/welcomeExploreViews.js",
+  "./src/ui/welcomeFinishView.js",
+  "./src/ui/welcomeIntroViews.js",
+  "./src/ui/welcomeOverlay.js",
+  "./src/ui/welcomeStyleView.js",
+  "./src/ui/welcomeTrainerView.js"
 ];

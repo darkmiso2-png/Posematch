@@ -23,7 +23,7 @@ export function mountCameraNoPoseCard(callbacks) {
   const card = document.createElement("div");
   card.className = "cam-nopose-card glass opal";
   card.setAttribute("role", "region");
-  card.setAttribute("aria-label", "Поза не выбрана");
+  card.setAttribute("aria-label", "Выбери позу для кадра");
 
   const squircleWrap = document.createElement("div");
   squircleWrap.className = "cam-nopose-squircle-wrap";
@@ -38,7 +38,7 @@ export function mountCameraNoPoseCard(callbacks) {
 
   const title = document.createElement("h2");
   title.className = "cam-nopose-title";
-  title.textContent = "Поза не выбрана";
+  title.textContent = "Выбери позу для кадра";
 
   const sub = document.createElement("p");
   sub.className = "cam-nopose-sub";
@@ -88,7 +88,7 @@ export function mountCameraNoPoseCard(callbacks) {
   btnUpload.className = "cam-nopose-btn-quiet";
   const uploadLbl = document.createElement("span");
   uploadLbl.textContent = "Из фото";
-  btnUpload.append(createUiIcon("gallery", 14, 1.9), uploadLbl);
+  btnUpload.append(createUiIcon("upload", 14, 1.9), uploadLbl);
   btnUpload.addEventListener("click", () => {
     AudioFX.tabClick();
     Haptics.tick();

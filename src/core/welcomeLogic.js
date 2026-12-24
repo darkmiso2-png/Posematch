@@ -32,7 +32,7 @@ export const WELCOME_AUDIO_LIMB_ORDER = /** @type {const} */ (["armR", "armL", "
 /** @typedef {{ targetScreen: "ideas" | "hub" | "camera" | null, openSheet: "ideaSurprise" | "uploadPhoto" | null, activateCamera: boolean, persistSeen: boolean }} WelcomeExitRoute */
 /** @typedef {{ parts: Record<WelcomeAudioLimbId, number>, done: Record<WelcomeAudioLimbId, boolean> }} WelcomeAudioGameState */
 
-const INITIAL_LIMB_ANGLES = /** @type {const} */ ({ armR: -46, armL: 44, legL: 34, legR: -42 });
+const INITIAL_LIMB_ANGLES = /** @type {const} */ ({ armR: -46, armL: 44, legL: -28, legR: -24 });
 const LIMB_CUES = /** @type {const} */ ({
   armR: {
     cue: "Поверни правую руку чуть выше — слушай ускорение сигнала",
@@ -44,7 +44,7 @@ const LIMB_CUES = /** @type {const} */ ({
   },
   legL: {
     cue: "Выставь левую ногу в линию контура",
-    speak: "Сдвинь левую ногу чуть ближе к центру"
+    speak: "Сдвинь левую ногу ближе"
   },
   legR: {
     cue: "Последний штрих — дотяни правую ногу до «Замри!»",
@@ -137,7 +137,7 @@ export function createWelcomeAudioGameState(opts = {}) {
   }
   if (opts.aim) {
     return {
-      parts: { armR: 0, armL: 0, legL: 18, legR: -42 },
+      parts: { armR: 0, armL: 0, legL: -20, legR: -24 },
       done: { armR: true, armL: true, legL: false, legR: false }
     };
   }
@@ -180,7 +180,7 @@ export function computeWelcomeAudioGameView(state) {
       tier: /** @type {WelcomeMatchTier} */ ("lock"),
       radarBars: 5,
       pingIntervalMs: 240,
-      cueText: "Замри! Все 4 точки на месте — кадр снят на заднюю камеру",
+      cueText: "Все 4 точки на месте — кадр снят без экрана",
       speakText: "Замри! Отличный кадр, снято"
     };
   }

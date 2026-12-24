@@ -1,7 +1,7 @@
 /* Стили паритета Камеры (FT-15, FT-13, FT-17): свободная съёмка, Подгонка и stream-ready */
 .cam-nopose-dismiss {
   margin-top: 2px;
-  height: 32px;
+  height: 44px;
   padding: 0 12px;
   border-radius: var(--r-full);
   background: transparent;
