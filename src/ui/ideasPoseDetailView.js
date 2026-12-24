@@ -10,6 +10,26 @@ import {
   mkEl
 } from "./ideasCoachView.js";
 import { createUiIcon } from "./uiIcons.js";
+import { mountPosePillsCoachHint } from "./welcomeCoachHints.js";
+
+/**
+ * Проверяет, пришёл ли клик по чипу условия `.idea-cond-chip` внутри `boundary`.
+ * @param {EventTarget | null} target
+ * @param {HTMLElement} boundary
+ * @returns {boolean}
+ */
+function isConditionChipTarget(target, boundary) {
+  if (!target || typeof target !== "object") return false;
+  const el = /** @type {Element} */ (target);
+  if (typeof el.closest === "function") return Boolean(el.closest(".idea-cond-chip"));
+  /** @type {Element | null} */
+  let cur = el;
+  while (cur && cur !== boundary) {
+    if (cur.classList?.contains?.("idea-cond-chip")) return true;
+    cur = cur.parentElement;
+  }
+  return false;
+}
 
 /**
  * @param {string} poseId
@@ -137,7 +157,6 @@ export function renderIdeaPoseDetailSheet(panel, payload, ctx, deps, navigateShe
     lang,
     isWarmupDefault: condIds.includes("acrobatics")
   });
-  ctx.registerCleanup?.(coach.cleanup);
 
   const errBox = createSheetInlineError();
   wrap.append(
@@ -146,6 +165,20 @@ export function renderIdeaPoseDetailSheet(panel, payload, ctx, deps, navigateShe
     stage,
     coach.row
   );
+  const hasCondChips = coach.row.querySelectorAll(".idea-cond-chip").length > 0;
+  const pillsHint = hasCondChips ? mountPosePillsCoachHint(wrap, lang) : null;
+  /** @param {Event} e */
+  const onCoachRowClick = (e) => {
+    if (!pillsHint || !isConditionChipTarget(e.target, coach.row)) return;
+    pillsHint.dismiss();
+    coach.row.removeEventListener("click", onCoachRowClick);
+  };
+  if (pillsHint) coach.row.addEventListener("click", onCoachRowClick);
+  ctx.registerCleanup?.(() => {
+    coach.row.removeEventListener("click", onCoachRowClick);
+    pillsHint?.destroy();
+    coach.cleanup();
+  });
   if (coach.warmupNote) wrap.appendChild(coach.warmupNote);
   wrap.append(coach.strip, errBox);
 

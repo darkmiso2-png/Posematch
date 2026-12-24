@@ -20,6 +20,7 @@ import {
  * @property {(coating: import("../../core/types.js").CoatingTheme) => void} [onApplyCoating]
  * @property {(text: string, opts?: { star?: boolean, tone?: "default" | "error" }) => void} [onToast]
  * @property {() => void} [onReload]
+ * @property {() => void} [onReplayWelcome]
  */
 
 /**
@@ -98,7 +99,10 @@ export function createSettingsScreen(root, actions) {
 
   // 7. О приложении
   scroll.appendChild(createSectionLabel("О приложении"));
-  const aboutCard = createAboutPozyCard({ onTap: handleAboutTap });
+  const aboutCard = createAboutPozyCard({
+    onTap: handleAboutTap,
+    onReplayWelcome: actions.onReplayWelcome
+  });
   scroll.appendChild(aboutCard.el);
 
   root.replaceChildren(scroll);

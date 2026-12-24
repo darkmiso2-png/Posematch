@@ -206,6 +206,61 @@
   color: rgba(255, 255, 255, 0.78);
 }
 
+.pozy-about-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pozy-replay-btn {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px var(--p-card);
+  border-radius: 16px;
+  border: 1px solid var(--coat-rim-1);
+  background: linear-gradient(135deg, var(--coat-ambient-1), rgba(255, 255, 255, 0.05));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.22s ease,
+    transform 0.18s var(--spring);
+}
+.pozy-replay-btn-ic {
+  display: inline-flex;
+  color: var(--coat-c1);
+  flex-shrink: 0;
+  transition: transform 0.2s var(--spring);
+}
+@media (hover: hover) {
+  .pozy-replay-btn:hover {
+    background: linear-gradient(135deg, var(--coat-ambient-1), rgba(255, 255, 255, 0.11));
+    border-color: var(--coat-c1);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.2),
+      0 6px 16px var(--coat-glow-soft);
+  }
+  .pozy-replay-btn:hover .pozy-replay-btn-ic {
+    transform: translateX(2px);
+  }
+}
+.pozy-replay-btn:active {
+  transform: scale(0.98);
+}
+.pozy-replay-btn:focus-visible {
+  outline: 2px solid var(--coat-c1);
+  outline-offset: 2px;
+}
+
 .data-io-section {
   padding: 13px var(--p-card);
 }
@@ -249,6 +304,8 @@
   .coating-lens-btn,
   .coating-lens,
   .pozy-settings-card,
+  .pozy-replay-btn,
+  .pozy-replay-btn-ic,
   .data-io-btn {
     transition: none;
   }

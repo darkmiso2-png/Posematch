@@ -106,6 +106,38 @@ describe("visual-qa-ref: CLI parsing, status classification and dynamics diff", 
     ).toBe("compared-preview");
   });
 
+  it("registers and resolves all 13 [WELCOME-V13] Arc A welcome:v13-welcome-* steps", () => {
+    const arcASteps = [
+      "v13-welcome-step1",
+      "v13-welcome-step2",
+      "v13-welcome-step3",
+      "v13-welcome-step4",
+      "v13-welcome-step4-silhouette",
+      "v13-welcome-step5",
+      "v13-welcome-step5-aim",
+      "v13-welcome-step6",
+      "v13-welcome-step7",
+      "v13-welcome-step7-aim",
+      "v13-welcome-step8",
+      "v13-welcome-step9",
+      "v13-welcome-replay"
+    ];
+    expect(arcASteps).toHaveLength(13);
+    for (const stepId of arcASteps) {
+      expect(V13_ONLY_STEPS.has(`welcome:${stepId}`)).toBe(true);
+      expect(resolveRefStepStatus("welcome", stepId, false)).toBe("v1.3-only");
+      expect(resolveRefStepStatus("welcome", stepId, true, V13_ONLY_STEPS, false)).toBe(
+        "v1.3-only"
+      );
+      expect(resolveRefStepStatus("welcome", stepId, true, V13_ONLY_STEPS, true)).toBe(
+        "compared-preview"
+      );
+    }
+    const targets = resolvePreviewCaptureTargets(["welcome"], V13_ONLY_STEPS);
+    expect(targets.map((t) => t.stepId)).toEqual(arcASteps);
+    expect(targets.every((t) => t.screen === "welcome")).toBe(true);
+  });
+
   it("resolves v1.3 preview targets, isolates _v13-preview paths, and emits compared-preview media", () => {
     const v13 = new Set(["settings:v13-engine-profile", "calibration:v13-lr-swap"]);
     expect(resolvePreviewCaptureTargets(["settings"], v13)).toEqual([

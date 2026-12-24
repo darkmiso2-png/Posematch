@@ -1,0 +1,309 @@
+/* Steps 4/6/8 Explore (Pills, Mentor Strip, 2x2 Setup 0 blur, Gallery X-Ray, Context & Audio Toggles; 0 emerald) */
+.wb-s1-kicker {
+  font: 700 10.5px/1.2 var(--wb-f);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--coat-c1);
+}
+.wb-context-pill {
+  height: 30px;
+  padding: 0 11px;
+  font: 600 11.5px/1 var(--wb-f);
+  color: var(--coat-c1);
+  background: #12151ca3;
+  border: 1px solid var(--coat-rim-1);
+}
+.wb-audio-toggles {
+  gap: 6px;
+}
+.wb-audio-toggle-face {
+  height: 34px;
+  padding: 0 11px;
+  gap: 5px;
+  font: 600 12px/1 var(--wb-f);
+  color: #f8fafc8f;
+}
+.wb-audio-toggle-btn.is-on .wb-audio-toggle-face {
+  color: #fff;
+  background: linear-gradient(135deg, #181e2cc7, #0e101494);
+  border-color: var(--coat-rim-1);
+}
+.wb-audio-toggle-face svg {
+  width: 14px;
+  height: 14px;
+  color: #f8fafc75;
+}
+.wb-audio-toggle-btn.is-on .wb-audio-toggle-face svg {
+  color: var(--coat-c1);
+}
+
+/* Shared Step 4/6/8 Condition Pills & Mentor Strip */
+.wb-cond-row {
+  gap: 6px;
+  padding: 0 4px;
+}
+.wb-cond-btn {
+  flex: 1;
+  min-width: 0;
+}
+.wb-cond-face {
+  width: 100%;
+  height: 32px;
+  padding: 0 8px;
+  gap: 5px;
+  background: #ffffff13;
+  border: 1px solid #ffffff24;
+  font: 600 12px/1 var(--wb-f);
+  color: #f8fafce0;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.wb-cond-btn.is-active .wb-cond-face {
+  background: linear-gradient(135deg, var(--coat-ambient-1), #ffffff24);
+  border-color: var(--coat-rim-1);
+  color: #fff;
+}
+.wb-mentor-strip {
+  margin: 0 4px;
+  padding: 8px 11px;
+  min-height: 58px;
+  border-radius: 16px;
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  background: linear-gradient(135deg, var(--coat-ambient-1), #ffffff0d);
+  border: 1px solid var(--coat-rim-1);
+}
+.wb-mentor-strip--warn {
+  background: var(--warn-amber-bg);
+  border-color: #f59e0b6b;
+}
+.wb-mentor-text {
+  flex: 1;
+  min-width: 0;
+  font: 400 12px/1.36 var(--wb-f);
+  color: #f8fafce6;
+}
+.wb-mentor-text.is-swapping {
+  animation: wbIn 240ms var(--spring) both;
+}
+.wb-mentor-topic {
+  margin-right: 5px;
+  font: 700 11px/1 var(--wb-f);
+  color: var(--coat-c1);
+}
+.wb-mentor-strip--warn .wb-mentor-topic {
+  color: var(--warn-amber);
+}
+.wb-offline-retry-btn {
+  min-height: 48px;
+  padding: 0 12px;
+  border-radius: var(--r-seg-in);
+  border: 1px solid var(--coat-rim-1);
+  background: #ffffff14;
+  font: 600 13px/1 var(--wb-f);
+  cursor: pointer;
+}
+
+/* Step 6: Optional Solo-Shooting Tips (2x2 Grid, 0 backdrop-filter) */
+.wb-setup-panel {
+  --s6-h: 106px;
+  --s6-ic: 34px;
+  --pt: 96px;
+  --pg: 12px;
+}
+.wb-setup-hero {
+  align-items: flex-start;
+  gap: 7px;
+  padding: 4px 4px 0;
+}
+.wb-setup-sub {
+  font: 400 13px/1.4 var(--wb-f);
+  color: var(--ink-2);
+}
+.wb-setup-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.wb-setup-card {
+  min-height: var(--s6-h);
+  padding: 11px;
+  border-radius: 19px;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+  border: 1px solid #ffffff1f;
+  background: #141822d1;
+  transition: 180ms var(--spring);
+}
+.wb-setup-card.is-active {
+  background: linear-gradient(145deg, var(--coat-ambient-1), #141823eb);
+  border-color: var(--coat-rim-1);
+  box-shadow:
+    inset 0 1px 0 #fff3,
+    0 10px 24px -6px var(--coat-glow-soft);
+}
+.wb-setup-ic {
+  width: var(--s6-ic);
+  height: var(--s6-ic);
+  border-radius: 11px;
+  background: #ffffff0f;
+  border: 1px solid #ffffff1f;
+  color: #f8fafcd1;
+}
+.wb-setup-card.is-active .wb-setup-ic {
+  background: linear-gradient(135deg, var(--coat-ambient-1), #ffffff1f);
+  border-color: var(--coat-rim-1);
+  color: var(--coat-c1);
+}
+.wb-setup-card-title {
+  font: 700 14px/1.2 var(--wb-f);
+}
+.wb-setup-card-sub {
+  font: 400 11.5px/1.3 var(--wb-f);
+  color: var(--ink-2);
+  margin-top: 2px;
+}
+.wb-setup-mentor {
+  margin: 0;
+  min-height: 70px;
+}
+
+/* Step 8: Gallery X-Ray Scanner Showcase (amber 81%, --coat-c2 joints, 0 emerald) */
+.wb-xray-panel {
+  --pt: 78px;
+  --pg: 10px;
+}
+.wb-xray-stage {
+  min-height: 210px;
+  border-radius: 22px;
+  overflow: hidden;
+  background: #0c0f16;
+  border: 1px solid #ffffff1f;
+  box-shadow:
+    0 0 24px var(--coat-ambient-1),
+    0 14px 32px #00000085;
+}
+.wb-xray-photo {
+  position: absolute;
+  max-width: none;
+  filter: brightness(0.66) saturate(0.76);
+  opacity: 0.9;
+  pointer-events: none;
+}
+.wb-xray-vignette {
+  z-index: 2;
+  background: radial-gradient(ellipse at 50% 48%, transparent 34%, #06080cad);
+}
+.wb-xray-svg {
+  z-index: 3;
+  width: 100%;
+  height: 100%;
+  pointer-events: auto;
+}
+.wb-xray-joint-hit {
+  cursor: pointer;
+  outline: none;
+}
+.wb-xray-joint-hit:focus-visible .wb-xray-halo-ring {
+  stroke: #fff;
+  stroke-width: 2.6;
+}
+.wb-xray-scanline {
+  z-index: 4;
+  opacity: 0;
+}
+.wb-xray-scanline.is-scanning {
+  animation: wbXray 620ms var(--spring) forwards;
+}
+.wb-xray-scanline::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 2px;
+  height: 52px;
+  background: linear-gradient(
+    to top,
+    color-mix(in srgb, var(--coat-c1) 30%, transparent),
+    transparent
+  );
+}
+.wb-xray-scanline::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--coat-c1) 20%,
+    #fff 50%,
+    var(--coat-c2) 80%,
+    transparent
+  );
+  box-shadow: 0 0 12px #fff;
+}
+@keyframes wbXray {
+  0% {
+    transform: translate3d(0, -100%, 0);
+    opacity: 0;
+  }
+  15%,
+  85% {
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+    opacity: 0;
+  }
+}
+.wb-xray-score-pill {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 5;
+  height: 30px;
+  padding: 0 11px;
+  gap: 6px;
+  border-color: #f59e0b6b;
+  font: 700 12px/1 var(--wb-f);
+  color: #fcd34d;
+  pointer-events: none;
+}
+.wb-xray-score-label {
+  font-weight: 600;
+  color: #f8fafce0;
+}
+.wb-xray-tap-hint {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  padding: 4px 11px;
+  background: #0c0f16bd;
+  border: 1px solid #ffffff24;
+  font: 600 11px/1.2 var(--wb-f);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+@media (max-height: 700px) {
+  .wb-setup-panel {
+    --s6-h: 80px;
+    --s6-ic: 28px;
+    --pt: 78px;
+    --pg: 8px;
+  }
+  .wb-setup-grid {
+    gap: 7px;
+  }
+  .wb-xray-panel {
+    --pt: 72px;
+    --pg: 7px;
+  }
+  .wb-xray-stage {
+    min-height: 180px;
+  }
+}

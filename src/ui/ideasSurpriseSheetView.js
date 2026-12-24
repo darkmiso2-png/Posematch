@@ -10,26 +10,26 @@ import { AudioFX } from "../services/audioFx.js";
 import { Haptics } from "../services/hapticsService.js";
 import {
   createPozyMiniChip,
-  createSheetEmptyState,
   createSheetInlineError,
   createSheetPoseCover,
   mkEl
 } from "./ideasCoachView.js";
 import {
+  buildSurpriseActions,
+  buildSurpriseEmptyView,
   buildSurpriseFilters,
   buildSurpriseHeader,
-  buildSurpriseIconBtn,
   buildSurpriseMeta,
   buildSurpriseSwipeStamp
 } from "./ideasSurpriseChrome.js";
 import { createSurpriseDeckController } from "./ideasSurpriseDeck.js";
+import { mountSurpriseSwipeCoachHint } from "./welcomeCoachHints.js";
 
 const VALID_CTX = new Set(["anywhere", "home", "street", "duo"]);
 const VALID_PROPS = new Set(["no_props", "chair", "mirror", "bare_wall"]);
 
 /**
- * Рендерит шторку «Подкинь идею» (`ideaSurprise`) с Tinder-колодой, фильтрами,
- * пилюлей `✓ В сете N` и безопасным Undo (`didAddToSet`).
+ * Рендерит шторку «Подкинь идею» (`ideaSurprise`) с Tinder-колодой, фильтрами и безопасным Undo.
  * @param {HTMLElement} panel
  * @param {Record<string, unknown>} payload
  * @param {import("./bottomSheetViews.js").SheetRenderContext} ctx
@@ -40,10 +40,7 @@ export function renderIdeaSurpriseSheet(panel, payload, ctx, deps, navigateSheet
   const isEn = ctx.uiLang === "EN";
   /** @param {string} ru @param {string} en */
   const t = (ru, en) => (isEn ? en : ru);
-  const reduced =
-    typeof window !== "undefined" &&
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const reduced = Boolean(window?.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
 
   /** @type {import("../core/ideasTypes.js").SurpriseContext} */
   let context =
@@ -70,8 +67,10 @@ export function renderIdeaSurpriseSheet(panel, payload, ctx, deps, navigateSheet
 
   /** @type {ReturnType<typeof createSurpriseDeckController> | null} */
   let deckCtrl = null;
-  /** @type {ReturnType<typeof createSheetEmptyState>["mascot"] | null} */
+  /** @type {ReturnType<typeof buildSurpriseEmptyView>["mascot"] | null} */
   let emptyMascot = null;
+  /** @type {ReturnType<typeof mountSurpriseSwipeCoachHint>} */
+  let swipeHint = null;
   /** @type {number | null} */
   let winkTimerId = null;
   /** @type {number | null} */
@@ -85,9 +84,9 @@ export function renderIdeaSurpriseSheet(panel, payload, ctx, deps, navigateSheet
     if (nudgeTimerId !== null) window.clearTimeout(nudgeTimerId);
     nudgeTimerId = null;
     deckCtrl?.dispose();
-    deckCtrl = null;
     emptyMascot?.destroy();
-    emptyMascot = null;
+    swipeHint?.destroy();
+    deckCtrl = emptyMascot = swipeHint = null;
   };
   ctx.registerCleanup?.(() => {
     disposed = true;
@@ -180,25 +179,14 @@ export function renderIdeaSurpriseSheet(panel, payload, ctx, deps, navigateSheet
     const actions = mkEl("div", "surprise-actions");
 
     if (pool.length === 0) {
-      const empty = createSheetEmptyState(
-        t("Под эти условия поз не нашлось", "No matching poses"),
-        t("Попробуй другой фильтр или посмотри все идеи", "Try another context or show every idea")
-      );
-      emptyMascot = empty.mascot;
-      stageBody.appendChild(empty.el);
-      const resetBtn = mkEl(
-        "button",
-        "btn-pearl surprise-shoot-btn",
-        t("Показать все идеи", "Show all ideas")
-      );
-      resetBtn.addEventListener("click", () => {
-        AudioFX.playTick(1.0);
-        Haptics.tick();
+      const emptyView = buildSurpriseEmptyView(isEn, () => {
         context = "anywhere";
         homeProp = null;
         resetDeckFilter();
       });
-      actions.appendChild(resetBtn);
+      emptyMascot = emptyView.mascot;
+      stageBody.appendChild(emptyView.emptyEl);
+      actions.appendChild(emptyView.resetBtn);
       wrap.replaceChildren(head, filters, stageBody, errBox, actions);
       return;
     }
@@ -244,6 +232,8 @@ export function renderIdeaSurpriseSheet(panel, payload, ctx, deps, navigateSheet
 
     /** @param {"left" | "right"} dir @param {boolean} didAddToSet */
     const advance = (dir, didAddToSet) => {
+      swipeHint?.dismiss();
+      swipeHint = null;
       if (didAddToSet) setBumped = true;
       history = pushSurpriseHistory(
         history,
@@ -299,39 +289,26 @@ export function renderIdeaSurpriseSheet(panel, payload, ctx, deps, navigateSheet
       });
     });
     const topGroup = mkEl("div", "surprise-top-group");
-    topGroup.append(deckStage, meta, whisper);
+    topGroup.appendChild(deckStage);
+    swipeHint = mountSurpriseSwipeCoachHint(topGroup, isEn ? "EN" : "RU");
+    topGroup.append(meta, whisper);
     stageBody.appendChild(topGroup);
-
-    const rerollBtn = buildSurpriseIconBtn(
-      "surprise-reroll-btn",
-      "reset",
-      15,
-      2,
-      t("Ещё вариант", "Next idea")
-    );
-    rerollBtn.addEventListener("click", () => {
-      rerollBtn.classList.add("is-spinning");
-      deckCtrl?.triggerSwipeLeft();
-    });
-    const shootBtn = buildSurpriseIconBtn(
-      "btn-pearl surprise-shoot-btn",
-      "camera",
-      16,
-      2,
-      t("Снять сейчас", "Shoot now")
-    );
-    shootBtn.addEventListener("click", () => {
-      errBox.hidden = true;
-      const res = deps.onShootSinglePose?.(item.pose);
-      if (res && !res.ok) {
-        errBox.textContent =
-          res.error || t("Не удалось открыть камеру.", "Could not open the camera.");
-        errBox.hidden = false;
-      } else if (!deps.onShootSinglePose) {
-        AudioFX.poseSelect(true);
-        Haptics.tap();
-        ctx.close(false);
-        deps.onSetActiveReference?.(item.pose);
+    const { rerollBtn, shootBtn } = buildSurpriseActions({
+      isEn,
+      onReroll: () => deckCtrl?.triggerSwipeLeft(),
+      onShoot: () => {
+        errBox.hidden = true;
+        const res = deps.onShootSinglePose?.(item.pose);
+        if (res && !res.ok) {
+          errBox.textContent =
+            res.error || t("Не удалось открыть камеру.", "Could not open the camera.");
+          errBox.hidden = false;
+        } else if (!deps.onShootSinglePose) {
+          AudioFX.poseSelect(true);
+          Haptics.tap();
+          ctx.close(false);
+          deps.onSetActiveReference?.(item.pose);
+        }
       }
     });
     actions.append(rerollBtn, shootBtn);

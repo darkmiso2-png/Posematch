@@ -6,8 +6,16 @@ import { disposeFaceImageLandmarker } from "./services/faceImageService.js";
 import { Haptics } from "./services/hapticsService.js";
 import { initPoseLandmarker } from "./services/mediapipeService.js";
 import { registerPwaServiceWorker } from "./services/pwaService.js";
-import { clearShots, getState, navigateTo, subscribe, updateRuntime } from "./state/store.js";
+import {
+  clearShots,
+  getState,
+  navigateTo,
+  subscribe,
+  updateRuntime,
+  updateSettings
+} from "./state/store.js";
 import { createAppSheetsWiring } from "./ui/appSheetsWiring.js";
+import { createAppWelcomeWiring } from "./ui/appWelcomeWiring.js";
 import { createCameraController } from "./ui/cameraController.js";
 import { createFloatingTabBar } from "./ui/floatingTabBar.js";
 import { clearGhostSilhouetteCache } from "./ui/ghostSilhouetteRenderer.js";
@@ -33,6 +41,7 @@ const sheetEl = /** @type {HTMLElement | null} */ (document.querySelector("#bott
 const mistLoaderEl = /** @type {HTMLElement | null} */ (
   document.querySelector("#deep-mist-loader")
 );
+const welcomeRootEl = /** @type {HTMLElement | null} */ (document.querySelector("#welcome-root"));
 
 /** @type {Record<import("./core/types.js").ScreenId, HTMLElement>} */
 const screens = {
@@ -50,6 +59,8 @@ let camController = null;
 let sheets = null;
 /** @type {import("./core/types.js").MistLoaderController | null} */
 let mistLoader = null;
+/** @type {ReturnType<typeof createAppWelcomeWiring> | null} */
+let welcomeWiring = null;
 
 const toast = toastEl
   ? createToastController(toastEl, {
@@ -58,7 +69,8 @@ const toast = toastEl
           sheets?.bottomSheet?.isOpen() ||
           sheets?.importFlow?.isPreCropOpen() ||
           mistLoader?.isActive() ||
-          cameraView?.isDockOpen?.()
+          cameraView?.isDockOpen?.() ||
+          welcomeWiring?.isOpen()
         )
     })
   : null;
@@ -142,14 +154,16 @@ const settingsView = createSettingsScreen(screens.settings, {
   onApplyCoating: (coating) => {
     if (appShell) appShell.dataset.coating = coating;
   },
-  onExportPoses: exportPosesToClipboard
+  onExportPoses: exportPosesToClipboard,
+  onReplayWelcome: () => welcomeWiring?.openReplay()
 });
 
 const tabBar = tabBarWrap
   ? createFloatingTabBar({
       container: tabBarWrap,
       scrimEl: tabScrim,
-      canLaunchCamera: () => !bottomSheet?.isOpen() && !importFlow?.isPreCropOpen(),
+      canLaunchCamera: () =>
+        !bottomSheet?.isOpen() && !importFlow?.isPreCropOpen() && !welcomeWiring?.isOpen(),
       onNavigate: (target) => navigateTo(target),
       onReselectTab: (target) => {
         if (target === "ideas" && ideasView.hasOpenShelf()) {
@@ -162,7 +176,9 @@ const tabBar = tabBarWrap
 
 const routeToScreen = createScreenRouter(screens, {
   onEnter: {
-    camera: () => camController?.activate(),
+    camera: () => {
+      if (!welcomeWiring?.isOpen()) camController?.activate();
+    },
     settings: () => settingsView.setActive?.(true)
   },
   onLeave: {
@@ -237,7 +253,27 @@ function syncUI(state) {
   if (state.currentScreen === "settings") settingsView.render(state);
 }
 
+welcomeWiring = createAppWelcomeWiring({
+  welcomeRoot: welcomeRootEl,
+  appShell,
+  tabBarWrap,
+  screens,
+  mistLoader,
+  bottomSheet,
+  getState,
+  navigateTo,
+  updateSettings,
+  onActivateCamera: () => camController?.activate(),
+  onResumeSettings: () => settingsView.setActive?.(true),
+  onBeforeOpen: () => {
+    toast?.dismiss();
+    tabBar?.cancelLaunch();
+    camController?.deactivate();
+  }
+});
+
 subscribe(syncUI);
+welcomeWiring.maybeOpenOnColdStart(window.location);
 syncUI(getState());
 runStartupImports();
 installOpalGlint(appShell);
@@ -246,17 +282,20 @@ installGlobalErrorCapture();
 
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
+    welcomeWiring?.pauseTransient();
     mistLoader?.hideImmediate();
     camController?.deactivate();
-  } else if (getState().currentScreen === "camera") {
+  } else if (getState().currentScreen === "camera" && !welcomeWiring?.isOpen()) {
     camController?.activate();
   }
 });
 
 window.addEventListener("pagehide", (event) => {
+  welcomeWiring?.pauseTransient();
   mistLoader?.hideImmediate();
   camController?.deactivate();
   if (!event.persisted) {
+    welcomeWiring?.destroy();
     importFlow?.cleanup();
     void disposeFaceImageLandmarker();
     clearShots();
@@ -266,6 +305,7 @@ window.addEventListener("pagehide", (event) => {
 });
 
 window.addEventListener("beforeunload", () => {
+  welcomeWiring?.destroy();
   mistLoader?.hideImmediate();
   camController?.deactivate();
   importFlow?.cleanup();

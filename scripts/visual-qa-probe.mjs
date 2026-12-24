@@ -1,106 +1,7 @@
-/** Self-contained browser-side MutationObserver and DOM-telemetry DTO probe (no closures). */
+/** Self-contained browser-side DOM-telemetry DTO probe (no closures). */
+import { resetImageObserver, waitUiSettled } from "./visual-qa-probe-wait.mjs";
 
-/**
- * Installs or resets the in-page `MutationObserver` tracking `<img>` churn (direct & nested).
- * @param {import("@playwright/test").Page} page
- */
-export async function resetImageObserver(page) {
-  await page.evaluate(() => {
-    const w = /** @type {any} */ (window);
-    if (w.__pozyQaObserver) w.__pozyQaObserver.disconnect();
-    w.__pozyQaImgEvents = [];
-    /** @param {Element} el */
-    const desc = (el) => {
-      const id = el.id ? `#${el.id}` : "";
-      const raw = typeof el.className === "string" ? el.className : el.getAttribute("class") || "";
-      const cls = raw.trim().split(/\s+/).filter(Boolean).slice(0, 2).join(".");
-      return `${el.tagName.toLowerCase()}${id}${cls ? `.${cls}` : ""}`;
-    };
-    /** @param {Node} node @returns {HTMLImageElement[]} */
-    const collectImgs = (node) => {
-      if (!(node instanceof Element)) return [];
-      /** @type {HTMLImageElement[]} */
-      const out = [];
-      if (node.tagName === "IMG") out.push(/** @type {HTMLImageElement} */ (node));
-      if (node.querySelectorAll) node.querySelectorAll("img").forEach((img) => out.push(img));
-      return out;
-    };
-    /** @param {HTMLImageElement} img */
-    const imgSrc = (img) => img.currentSrc || img.getAttribute("src") || img.src || "";
-    const obs = new MutationObserver((records) => {
-      const ts = performance.now();
-      for (const rec of records) {
-        if (rec.type === "childList") {
-          rec.removedNodes.forEach((n) => {
-            for (const img of collectImgs(n)) {
-              w.__pozyQaImgEvents.push({
-                kind: "removed",
-                src: imgSrc(img),
-                selector: desc(img),
-                ts
-              });
-            }
-          });
-          rec.addedNodes.forEach((n) => {
-            for (const img of collectImgs(n)) {
-              w.__pozyQaImgEvents.push({
-                kind: "added",
-                src: imgSrc(img),
-                selector: desc(img),
-                ts,
-                complete: img.complete,
-                naturalWidth: img.naturalWidth,
-                insideSheet: Boolean(
-                  img.closest(".sheet-bg, .bottom-sheet, #bottom-sheet, [role='dialog']")
-                )
-              });
-            }
-          });
-        } else if (rec.type === "attributes" && rec.target instanceof HTMLImageElement) {
-          const img = rec.target;
-          w.__pozyQaImgEvents.push({
-            kind: "attr",
-            src: imgSrc(img),
-            selector: desc(img),
-            ts,
-            complete: img.complete,
-            naturalWidth: img.naturalWidth
-          });
-        }
-      }
-    });
-    obs.observe(document.body, {
-      childList: true,
-      subtree: true,
-      attributes: true,
-      attributeFilter: ["src", "srcset"]
-    });
-    w.__pozyQaObserver = obs;
-  });
-}
-
-/**
- * Waits for fonts, `<img>` decoding, and two animation frames before capturing a steady state.
- * @param {import("@playwright/test").Page} page
- */
-export async function waitUiSettled(page) {
-  await page.evaluate(async () => {
-    if (document.fonts?.ready) await document.fonts.ready;
-    const imgs = Array.from(document.querySelectorAll("img"));
-    await Promise.all(
-      imgs.map((img) =>
-        img.complete
-          ? Promise.resolve()
-          : new Promise((res) => {
-              img.addEventListener("load", res, { once: true });
-              img.addEventListener("error", res, { once: true });
-              setTimeout(res, 1500);
-            })
-      )
-    );
-    await new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));
-  });
-}
+export { resetImageObserver, waitUiSettled };
 
 /**
  * Collects a serializable visible-DOM + MutationObserver DTO inside Chromium (strictly closure-free).
@@ -137,6 +38,7 @@ export async function collectDomSnapshot(page, screen) {
         if (
           (cl.contains("screen") && !cl.contains("active")) ||
           (cl.contains("sheet-bg") && !cl.contains("is-open")) ||
+          (cl.contains("wb-step-panel") && !cl.contains("is-active")) ||
           (cl.contains("series-dock-wrap") && cl.contains("is-hidden")) ||
           (cl.contains("tab-wrap") && cl.contains("is-hidden")) ||
           (cl.contains("deep-mist-overlay") && !cl.contains("is-active")) ||
@@ -154,6 +56,14 @@ export async function collectDomSnapshot(page, screen) {
     const zoneOf = (el) => {
       if (el.closest(".sheet-bg.is-open")) return "sheet";
       if (el.closest("#floating-tab-bar, .tab-bar")) return "tabBar";
+      const welcomeOv = el.closest(".welcome-cinema-overlay");
+      if (welcomeOv) {
+        const step = welcomeOv.getAttribute("data-active-step") || "";
+        return (step === "v13-welcome-step5" || step === "v13-welcome-step7") &&
+          Boolean(el.closest(".is-locked"))
+          ? "welcome-lock"
+          : "welcome";
+      }
       if (el.closest("#screen-hub")) return "poses";
       if (el.closest("#screen-ideas")) return "ideas";
       if (el.closest("#screen-settings")) return "settings";
@@ -187,10 +97,12 @@ export async function collectDomSnapshot(page, screen) {
     const openSheet = document.querySelector(
       '.sheet-bg.is-open .sheet, .sheet-bg.is-open [role="dialog"], .bottom-sheet.is-open'
     );
-    const scopeRoot = openSheet || document.body;
+    const rawWelcome = !openSheet ? document.querySelector(".welcome-cinema-overlay") : null;
+    const openWelcome = rawWelcome && isVisible(rawWelcome) ? rawWelcome : null;
+    const scopeRoot = openSheet || openWelcome || document.body;
 
     const textSel =
-      ".pose-title,.pose-sub,.my-pack-title,.my-pack-sub,.btn-pearl,.filter-chip,.ideas-filter-chip,.pose-opt-row b,.pose-opt-row span,.hub-count,.series-trigger-btn,.tab-lbl,.set-title,.seg-item,.calib-layer-btn,.calib-framing-btn,.calib-tool-btn,.ideas-hero-cta,.ideas-hero-title,.idea-pack-title,.idea-pack-sub,.gal-meta-title,.gal-stage-chip";
+      ".pose-title,.pose-sub,.my-pack-title,.my-pack-sub,.btn-pearl,.filter-chip,.ideas-filter-chip,.pose-opt-row b,.pose-opt-row span,.hub-count,.series-trigger-btn,.tab-lbl,.set-title,.seg-item,.calib-layer-btn,.calib-framing-btn,.calib-tool-btn,.ideas-hero-cta,.ideas-hero-title,.idea-pack-title,.idea-pack-sub,.gal-meta-title,.gal-stage-chip,.wb-style-card-meta,.wb-style-card-title,.wb-title,.wb-entry-title,.wb-xray-tap-hint";
     const textNodes = [];
     for (const el of Array.from(scopeRoot.querySelectorAll(textSel))) {
       if (!isVisible(el)) continue;
@@ -238,7 +150,9 @@ export async function collectDomSnapshot(page, screen) {
     const overflowNodes = [];
     const scopedAll = openSheet
       ? [openSheet, ...Array.from(openSheet.querySelectorAll("*"))]
-      : Array.from(document.querySelectorAll(".app-shell *"));
+      : openWelcome
+        ? [openWelcome, ...Array.from(openWelcome.querySelectorAll("*"))]
+        : Array.from(document.querySelectorAll(".app-shell *"));
     for (const el of scopedAll) {
       if (!isVisible(el)) continue;
       const st = getComputedStyle(el);
@@ -285,7 +199,9 @@ export async function collectDomSnapshot(page, screen) {
     const brokenImages = [];
     const scopedImgs = openSheet
       ? Array.from(openSheet.querySelectorAll("img"))
-      : Array.from(document.querySelectorAll(".app-shell img"));
+      : openWelcome
+        ? Array.from(openWelcome.querySelectorAll("img"))
+        : Array.from(document.querySelectorAll(".app-shell img"));
     for (const img of scopedImgs) {
       if (!(img instanceof HTMLImageElement) || !isVisible(img)) continue;
       const src = img.currentSrc || img.getAttribute("src") || img.src || "";

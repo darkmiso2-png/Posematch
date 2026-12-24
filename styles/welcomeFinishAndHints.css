@@ -1,0 +1,317 @@
+/* Step 2 Pozy + Step 9 Variant A Launch (Fan + Deep Mist Surprise + Replay) & Layer 2 Hints (0 emerald, 0 blur on cards) */
+.wb-pozy-halo {
+  width: var(--halo-sz);
+  height: var(--halo-sz);
+  flex-shrink: 0;
+}
+.wb-pozy-halo .pozy-squircle--lg {
+  width: var(--pozy-s2);
+  height: var(--pozy-s2);
+  margin-bottom: 0;
+}
+.wb-pozy-halo .pozy-squircle--sm {
+  width: var(--s9-pozy, 62px);
+  height: var(--s9-pozy, 62px);
+}
+.wb-pozy-ring--outer,
+.wb-s5b-ring {
+  border: 1px solid var(--coat-rim-1);
+  opacity: 0.36;
+}
+.wb-pozy-ring--inner {
+  inset: 14px;
+  border: 1px solid var(--coat-rim-2);
+  opacity: 0.58;
+  box-shadow: 0 0 28px var(--coat-glow-soft);
+}
+.wb-speech-bubble {
+  padding: 12px 15px;
+  border-radius: 20px;
+  background: #141823e6;
+  border: 1px solid var(--coat-rim-1);
+  gap: 3px;
+}
+.wb-speech-greeting {
+  font: 700 18px/1.22 var(--wb-f);
+}
+.wb-speech-sub {
+  font: 500 12px/1.35 var(--wb-f);
+  color: var(--coat-c1);
+}
+.wb-step4-panel .wb-speech-sub {
+  color: #f8fafcc7;
+}
+.wb-role-list {
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  padding: 2px 6px;
+}
+.wb-role-item {
+  gap: 6px;
+  font-size: 12px;
+  color: #f8fafcc7;
+}
+.wb-ic-coat svg {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+  color: var(--coat-c1);
+}
+
+/* Step 9 Variant A Launch */
+.wb-step4-panel {
+  --s9-w: 142px;
+  --s9-h: 202px;
+  --s9-dx: 86px;
+  --s9-halo: 88px;
+  --s9-pozy: 62px;
+  --pt: 82px;
+  --pg: 12px;
+}
+.wb-step4-title {
+  font: 700 23px/1.15 var(--wb-f);
+  letter-spacing: -0.025em;
+}
+.wb-s8-privacy-line {
+  gap: 6px;
+  font-size: 11.5px;
+  color: #f8fafc8f;
+}
+.wb-s9a-fan-btn {
+  min-height: calc(var(--s9-h) * 0.78);
+  border: 0;
+  background: none;
+}
+.wb-step4-panel[data-s9-layout="replay"] .wb-s9a-fan-btn {
+  display: none;
+}
+.wb-s9a-stage {
+  width: 304px;
+  height: 100%;
+  min-height: calc(var(--s9-h) * 0.78);
+  max-height: 256px;
+}
+.wb-s9a-card {
+  position: absolute;
+  width: var(--s9-w);
+  height: var(--s9-h);
+  border-radius: 18px;
+  overflow: hidden;
+  background: #0c0f16;
+  border: 1px solid #fff3;
+  box-shadow: 0 14px 28px #0000008a;
+  transition: 360ms var(--spring);
+}
+.wb-s9a-card:is([data-s9a-slot="left"], [data-s9a-slot="right"]) {
+  transform: translate3d(calc(var(--s9-dx) * var(--sd, 1)), 10px, 0)
+    rotate(calc(11deg * var(--sd, 1))) scale(0.88);
+  opacity: 0.72;
+  z-index: 2;
+}
+.wb-s9a-card[data-s9a-slot="left"] {
+  --sd: -1;
+  z-index: 1;
+}
+.wb-s9a-card[data-s9a-slot="center"] {
+  transform: translate3d(0, -4px, 0);
+  z-index: 3;
+  border-color: var(--coat-rim-1);
+  box-shadow:
+    0 0 24px var(--coat-ambient-1),
+    0 18px 34px #0009;
+}
+
+.wb-s5b-sendoff {
+  gap: 14px;
+  padding: 4px 2px;
+  --halo-sz: var(--s9-halo);
+}
+.wb-step4-panel[data-s9-layout="replay"] .wb-s5b-sendoff {
+  margin: auto 0;
+}
+.wb-s5b-ring {
+  background: radial-gradient(circle, var(--coat-ambient-1), transparent 72%);
+  opacity: 0.72;
+}
+.wb-s5b-bubble-head {
+  gap: 3px;
+  min-height: 44px;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+.wb-s5b-quote-title {
+  font: 700 14px/1.2 var(--wb-f);
+}
+
+.wb-surprise-btn.opal {
+  margin-top: 8px;
+  min-height: 44px;
+  padding: 0 14px 0 8px;
+  border: 0;
+  overflow: hidden;
+  background: linear-gradient(122deg, var(--coat-ambient-1), #10141ff0 52%, var(--coat-ambient-2));
+  box-shadow:
+    inset 0 1px 0 #ffffff66,
+    0 0 24px var(--coat-glow-soft);
+  color: #fff;
+  font: 600 13.5px/1 var(--wb-f);
+}
+.wb-surprise-btn.opal::before {
+  inset: 0;
+  padding: 1.25px;
+  background: var(--opal-rim);
+  z-index: 3;
+}
+.wb-surprise-sheen {
+  position: absolute;
+  inset: -24% auto -24% -65%;
+  width: 56%;
+  z-index: 1;
+  opacity: 0;
+  pointer-events: none;
+  background: linear-gradient(108deg, transparent, #ffffff4d 50%, transparent);
+  animation: wbSheen 5.6s var(--spring) 0.55s infinite;
+}
+.wb-surprise-spark {
+  width: 26px;
+  height: 26px;
+  font-size: 13px;
+  color: var(--coat-c1);
+  background: radial-gradient(circle, var(--coat-ambient-1), #0e1118e6);
+  border: 1px solid var(--coat-rim-1);
+}
+.wb-surprise-arrow {
+  z-index: 2;
+  color: var(--coat-c1);
+  font: 700 14px/1 var(--wb-f);
+}
+@keyframes wbSheen {
+  0% {
+    transform: none;
+    opacity: 0;
+  }
+  5% {
+    opacity: 1;
+  }
+  22%,
+  100% {
+    transform: translateX(430%);
+    opacity: 0;
+  }
+}
+
+/* Entry Cards, Quiet Pills & Layer 2 Coach Hints (0 backdrop-filter) */
+.wb-entry-card {
+  min-height: 68px;
+  padding: 10px 14px;
+  border-radius: var(--r-card);
+  gap: 12px;
+  text-align: left;
+}
+.wb-entry-card--calm {
+  border: 1px solid #ffffff21;
+  background: #141822c7;
+}
+.wb-entry-card--pearl {
+  border: 0;
+  background: linear-gradient(135deg, #fff, var(--pearl) 64%, #e5ecf7);
+  color: var(--pearl-ink);
+  box-shadow: var(--pearl-shadow);
+}
+.wb-entry-title {
+  font: 700 15px/1.24 var(--wb-f);
+}
+.wb-entry-sub {
+  font: 500 12px/1.3 var(--wb-f);
+  color: var(--ink-2);
+}
+.wb-entry-card--pearl .wb-entry-sub {
+  color: #0e1014ad;
+}
+.wb-entry-thumbs {
+  width: 68px;
+  height: 54px;
+  flex-shrink: 0;
+}
+.wb-mini-thumb {
+  position: absolute;
+  top: 3px;
+  width: 38px;
+  height: 50px;
+  border-radius: 10px;
+  object-fit: cover;
+  border: 1.5px solid #ffffff3d;
+}
+.wb-mini-thumb--back {
+  left: 0;
+  transform: rotate(-6deg);
+}
+.wb-mini-thumb--front {
+  right: 0;
+  transform: rotate(4deg);
+}
+.wb-s8-pill-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+}
+.wb-s8-quiet-pill {
+  min-height: 46px;
+  padding: 0 12px;
+  border-radius: 16px;
+  gap: 7px;
+  border: 1px solid #ffffff1f;
+  background: #ffffff0d;
+  font: 600 13px/1 var(--wb-f);
+  white-space: nowrap;
+}
+
+.wb-coach-hint {
+  --wb-f: "Inter", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 16px;
+  border: 1px solid var(--coat-rim-1);
+  background: linear-gradient(135deg, var(--coat-ambient-1), #121620eb);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 500 12px/1.35 var(--wb-f);
+  text-align: left;
+  cursor: pointer;
+}
+.wb-coach-hint--swipe {
+  border-radius: var(--r-full);
+  background: #0e1014b8;
+  border-color: #ffffff29;
+  justify-content: center;
+}
+.wb-coach-hint-text {
+  flex: 1;
+  min-width: 0;
+  color: #f8fafceb;
+}
+.wb-coach-hint-accent {
+  color: var(--coat-c1);
+  font-weight: 700;
+}
+
+@media (max-height: 700px) {
+  .wb-step4-panel {
+    --s9-w: 92px;
+    --s9-h: 126px;
+    --s9-dx: 60px;
+    --s9-halo: 64px;
+    --s9-pozy: 48px;
+    --pt: 76px;
+    --pg: 9px;
+  }
+  .wb-step4-title {
+    font-size: 20px;
+  }
+  .wb-entry-card {
+    min-height: 60px;
+  }
+}

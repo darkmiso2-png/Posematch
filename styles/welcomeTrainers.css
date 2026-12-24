@@ -1,0 +1,323 @@
+/* Steps 5 & 7 Trainers (ONLY welcome CSS allowed #34D399 strictly inside .is-locked) */
+.wb-step3-stage,
+.wb-audio-panel {
+  --tc: var(--coat-c1);
+  --th: var(--coat-c1);
+  --tr: var(--coat-rim-1);
+  --tb: #ffffff0e;
+  --tf: linear-gradient(90deg, var(--coat-c1), var(--pearl));
+  --ta: #cbd5e1;
+  --vf-bot: 298px;
+  --s5-bot: 248px;
+  --pitch-h: 132px;
+  --handle-sz: 66px;
+}
+.wb-step3-stage.is-hint,
+.wb-audio-panel.is-hint {
+  --tc: #f59e0b;
+  --th: #fcd34d;
+  --tr: #f59e0b8f;
+  --tb: #f59e0b1c;
+  --tf: linear-gradient(90deg, #f59e0b, #fcd34d);
+  --ta: #f59e0b;
+}
+.wb-step3-stage.is-locked,
+.wb-audio-panel.is-locked {
+  --tc: #34d399;
+  --th: #34d399;
+  --tr: rgba(52, 211, 153, 0.65);
+  --tb: rgba(52, 211, 153, 0.11);
+  --tf: linear-gradient(90deg, #10b981, #34d399);
+  --ta: #34d399;
+}
+
+.wb-tr-c,
+.wb-step3-stage.is-hint .wb-range-scale-hint,
+.wb-step3-stage.is-locked .wb-range-scale-lock {
+  color: var(--th);
+}
+.wb-tr-bg,
+.wb-radar-bar.is-lit {
+  background: var(--th);
+}
+.wb-step3-stage .wb-tr-box,
+.wb-audio-panel .wb-tr-box {
+  background: var(--tb);
+  border: 1px solid var(--tr);
+}
+.wb-tr-num {
+  font: 700 14.5px/1 var(--wb-f);
+  color: var(--th);
+}
+.wb-tr-sm {
+  font: 600 11.5px/1.15 var(--wb-f);
+}
+.wb-step3-stage.is-locked
+  :is(.wb-skel-ref-bone, .wb-skel-live-bone, .wb-skel-live-glow, .wb-skel-live-head),
+.wb-audio-panel.is-locked :is(.wb-s5-bone, .wb-s5-bone-glow, .wb-s5-head) {
+  stroke: #34d399;
+}
+.wb-step3-stage.is-locked .wb-skel-live-joint,
+.wb-audio-panel.is-locked .wb-s5-joint {
+  stroke: #34d399;
+  fill: #ecfdf5;
+}
+
+/* Viewfinder, Horizon, Pitch & Step 5 Slider */
+.wb-vf-frame {
+  inset: calc(96px + var(--safe-top)) 20px var(--vf-bot);
+  z-index: 6;
+  transition: 250ms var(--spring);
+}
+.wb-step3-stage.is-locked .wb-vf-frame {
+  transform: scale(0.988);
+}
+.wb-corner {
+  position: absolute;
+  width: var(--cs, 24px);
+  height: var(--cs, 24px);
+  border: 2px solid var(--tr);
+  border-right: 0;
+  border-bottom: 0;
+  border-top-left-radius: var(--cr, 10px);
+}
+.wb-corner--tl {
+  inset: 0 auto auto 0;
+}
+.wb-corner--tr {
+  inset: 0 0 auto auto;
+  transform: scaleX(-1);
+}
+.wb-corner--bl {
+  inset: auto auto 0 0;
+  transform: scaleY(-1);
+}
+.wb-corner--br {
+  inset: auto 0 0 auto;
+  transform: scale(-1);
+}
+.wb-lock-flash {
+  opacity: 0;
+}
+.wb-step3-stage.is-locked .wb-lock-flash.is-flashing,
+.wb-audio-panel.is-locked .wb-lock-flash.is-flashing {
+  animation: wbLock 500ms var(--spring) forwards;
+}
+@keyframes wbLock {
+  from {
+    opacity: 0.72;
+    transform: scale(0.985);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.03);
+  }
+}
+.wb-horizon-center {
+  width: 82px;
+  height: 2px;
+  transition: transform 160ms ease;
+}
+.wb-pitch-gauge {
+  border-radius: var(--r-full);
+  background: rgba(14, 16, 20, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.42);
+}
+.wb-pitch-zone,
+.wb-pitch-dot {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  transition: top 140ms ease;
+}
+
+.wb-hud-pill {
+  height: 44px;
+  padding: 0 13px 0 8px;
+  border-color: var(--tr);
+}
+.wb-hud-arc {
+  stroke: var(--ta);
+  transition: 180ms ease;
+}
+.wb-range-wrap {
+  height: 44px;
+}
+.wb-range-track {
+  height: 6px;
+  background: #ffffff29;
+}
+.wb-range-fill {
+  inset: 0 auto 0 0;
+  width: var(--range-pct, 86%);
+  border-radius: inherit;
+  background: var(--tf);
+}
+.wb-range-notch {
+  inset: 50% auto auto 81.97%;
+  width: 2.5px;
+  height: 14px;
+  background: #fff;
+  transform: translate(-50%, -50%);
+}
+.wb-range-input {
+  -webkit-appearance: none;
+  appearance: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  background: none;
+}
+.wb-range-wrap.is-gyro-live .wb-range-input {
+  pointer-events: none;
+}
+.wb-range-input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow:
+    0 0 0 2.5px var(--tc),
+    0 4px 12px #0009;
+}
+
+/* Step 7 Blind 4-Limb Mini-Game */
+.wb-s5-pose-pad {
+  z-index: 1;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+  overflow: hidden;
+}
+.wb-s5-photo {
+  position: absolute;
+  max-width: none;
+  opacity: 0.28;
+  filter: brightness(0.46) blur(14px) saturate(0.55);
+  transition: 400ms var(--spring);
+}
+.wb-audio-panel.is-locked .wb-s5-photo {
+  opacity: 0.96;
+  filter: brightness(0.95) saturate(1.06);
+}
+.wb-audio-panel.is-locked .wb-pad-flash {
+  background: radial-gradient(circle at 50% 38%, rgba(52, 211, 153, 0.36), transparent 70%);
+}
+.wb-s5-handle {
+  position: absolute;
+  width: var(--handle-sz);
+  height: var(--handle-sz);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.wb-audio-panel.is-locked .wb-s5-handle,
+.wb-s5-pose-pad.has-moved .wb-s5-handle-tag {
+  opacity: 0;
+}
+.wb-radar-ring {
+  inset: 4px;
+  border: 1.6px solid var(--tc);
+  opacity: 0;
+  animation: wbRadar var(--radar-dur, 1.7s) ease-out infinite;
+}
+.wb-radar-ring--2 {
+  animation-delay: calc(var(--radar-dur, 1.7s) * 0.33);
+}
+.wb-audio-panel.is-radar-off .wb-radar-ring {
+  animation: none;
+  opacity: 0.14;
+  transform: scale(0.84);
+}
+@keyframes wbRadar {
+  from {
+    transform: scale(0.46);
+    opacity: 0.72;
+  }
+  to {
+    transform: scale(1.06);
+    opacity: 0;
+  }
+}
+.wb-s5-handle-core {
+  z-index: 2;
+  width: 34px;
+  height: 34px;
+  background: #10141eeb;
+  border: 2px solid var(--th);
+}
+.wb-s5-handle-tag {
+  position: absolute;
+  bottom: calc(100% + 2px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 3px 9px;
+  background: #0e1016db;
+  border: 1px solid #ffffff29;
+  white-space: nowrap;
+}
+.wb-voice-pill {
+  pointer-events: auto;
+  min-height: 48px;
+  max-width: 310px;
+  margin-bottom: 6px;
+  padding: 9px 14px;
+  border-radius: 20px;
+  background: rgba(16, 20, 30, 0.88);
+  border: 1px solid var(--tr);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 12px 28px rgba(0, 0, 0, 0.46);
+  align-items: center;
+  gap: 3px;
+}
+.wb-audio-panel.is-locked .wb-voice-pill {
+  background: rgba(11, 22, 20, 0.92);
+}
+.wb-voice-quote {
+  font: 700 13.5px/1.25 var(--wb-f);
+  color: #fff;
+}
+.wb-eq {
+  gap: 2.5px;
+  height: 14px;
+}
+.wb-eq-bar {
+  width: 2.5px;
+  height: 14px;
+  animation: wbEq 1.05s ease-in-out infinite;
+}
+.wb-audio-panel.is-voice-off .wb-eq-bar {
+  animation: none;
+  transform: scaleY(0.24);
+  opacity: 0.4;
+}
+@keyframes wbEq {
+  0%,
+  100% {
+    transform: scaleY(0.28);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+.wb-radar-bar {
+  width: 6px;
+  height: var(--bar-h, 12px);
+  background: #ffffff29;
+}
+
+@media (max-height: 700px) {
+  .wb-step3-stage,
+  .wb-audio-panel {
+    --vf-bot: 266px;
+    --s5-bot: 204px;
+    --pitch-h: 102px;
+    --handle-sz: 56px;
+    --pt: 70px;
+    --pg: 6px;
+  }
+}

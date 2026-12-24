@@ -17,6 +17,7 @@ import {
   runCameraWaveBSteps,
   runGalleryWaveBSteps
 } from "./visual-qa-wave-b.mjs";
+import { runWelcomeV13Steps } from "./visual-qa-welcome.mjs";
 export { buildScreenStorageSeed, buildSeedLandmarks } from "./visual-qa-seed.mjs";
 
 /** @param {number} ms */
@@ -280,6 +281,8 @@ export async function runScreenScenario(ctx) {
     await runCalibrationWaveASteps({ page, snap });
     await runCalibrationWaveBSteps({ page, snap });
     await runCalibrationBasket2Steps({ page, snap });
+  } else if (screen === "welcome") {
+    await runWelcomeV13Steps(page, { baseUrl, snap });
   }
 
   return { screen, steps, runtimeErrors: [...runtimeErrors] };

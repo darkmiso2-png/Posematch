@@ -1,7 +1,7 @@
 import { SURPRISE_CONTEXT_CHIPS, SURPRISE_HOME_PROP_CHIPS } from "../core/ideaSurpriseLogic.js";
 import { AudioFX } from "../services/audioFx.js";
 import { Haptics } from "../services/hapticsService.js";
-import { createSheetCloseBtn, mkEl } from "./ideasCoachView.js";
+import { createSheetCloseBtn, createSheetEmptyState, mkEl } from "./ideasCoachView.js";
 import { createUiIcon } from "./uiIcons.js";
 
 const CTX_EN = { anywhere: "Anywhere", home: "Home", street: "Street", duo: "Duo" };
@@ -16,7 +16,7 @@ const PROP_EN = { no_props: "No props", chair: "Chair", mirror: "Mirror", bare_w
  * @param {string} label
  * @returns {HTMLButtonElement}
  */
-export function buildSurpriseIconBtn(cls, icon, size, sw, label) {
+function buildSurpriseIconBtn(cls, icon, size, sw, label) {
   const btn = mkEl("button", cls);
   btn.append(createUiIcon(icon, size, sw), mkEl("span", "", label));
   return btn;
@@ -185,4 +185,56 @@ export function buildSurpriseMeta(item, inSet, isEn, onOpenPack) {
   }
   meta.append(mTop, mSub);
   return meta;
+}
+
+/**
+ * Собирает пустое состояние колоды «Подкинь идею» с кнопкой сброса фильтров.
+ * Выделено из `ideasSurpriseSheetView.js` в рамках `pre-extract` под `[WELCOME-V13]`.
+ * @param {boolean} isEn
+ * @param {() => void} onReset
+ */
+export function buildSurpriseEmptyView(isEn, onReset) {
+  const empty = createSheetEmptyState(
+    isEn ? "No matching poses" : "Под эти условия поз не нашлось",
+    isEn ? "Try another context or show every idea" : "Попробуй другой фильтр или посмотри все идеи"
+  );
+  const resetBtn = mkEl(
+    "button",
+    "btn-pearl surprise-shoot-btn",
+    isEn ? "Show all ideas" : "Показать все идеи"
+  );
+  resetBtn.addEventListener("click", () => {
+    AudioFX.playTick(1.0);
+    Haptics.tick();
+    onReset();
+  });
+  return { emptyEl: empty.el, mascot: empty.mascot, resetBtn };
+}
+
+/**
+ * Собирает нижнюю пару кнопок «Ещё вариант» и «Снять сейчас» для колоды «Подкинь идею».
+ * Выделено из `ideasSurpriseSheetView.js` в рамках `pre-extract` под `[WELCOME-V13]`.
+ * @param {{ isEn: boolean, onReroll: () => void, onShoot: () => void }} opts
+ */
+export function buildSurpriseActions({ isEn, onReroll, onShoot }) {
+  const rerollBtn = buildSurpriseIconBtn(
+    "surprise-reroll-btn",
+    "reset",
+    15,
+    2,
+    isEn ? "Next idea" : "Ещё вариант"
+  );
+  rerollBtn.addEventListener("click", () => {
+    rerollBtn.classList.add("is-spinning");
+    onReroll();
+  });
+  const shootBtn = buildSurpriseIconBtn(
+    "btn-pearl surprise-shoot-btn",
+    "camera",
+    16,
+    2,
+    isEn ? "Shoot now" : "Снять сейчас"
+  );
+  shootBtn.addEventListener("click", onShoot);
+  return { rerollBtn, shootBtn };
 }

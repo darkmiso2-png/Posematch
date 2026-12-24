@@ -45,6 +45,23 @@ const TABS = [
   { id: "settings", label: "Настройки", screenSelector: "#screen-settings" }
 ];
 
+/** @param {import("@playwright/test").Page} page */
+async function installMediaPipeStub(page) {
+  await page.route(
+    /^https:\/\/cdn\.jsdelivr\.net\/npm\/@mediapipe\/tasks-vision/,
+    async (route) => {
+      await route.fulfill({
+        status: 200,
+        headers: {
+          "Access-Control-Allow-Origin": "*"
+        },
+        contentType: "application/javascript; charset=utf-8",
+        body: MEDIAPIPE_STUB_ESM
+      });
+    }
+  );
+}
+
 test.describe("Pozy mobile smoke (390x844)", () => {
   test("loads cleanly, keeps .topbar hidden, stabilizes .tab-bar and has zero horizontal overflow", async ({
     page
@@ -63,19 +80,10 @@ test.describe("Pozy mobile smoke (390x844)", () => {
       pageErrors.push(err.message);
     });
 
-    await page.route(
-      /^https:\/\/cdn\.jsdelivr\.net\/npm\/@mediapipe\/tasks-vision/,
-      async (route) => {
-        await route.fulfill({
-          status: 200,
-          headers: {
-            "Access-Control-Allow-Origin": "*"
-          },
-          contentType: "application/javascript; charset=utf-8",
-          body: MEDIAPIPE_STUB_ESM
-        });
-      }
-    );
+    await page.addInitScript(() => {
+      localStorage.setItem("pozy_welcome_seen_v1", "1");
+    });
+    await installMediaPipeStub(page);
 
     await page.goto("/", { waitUntil: "load" });
     expect(consoleErrors, `Console errors on load: ${consoleErrors.join(" | ")}`).toEqual([]);
@@ -137,6 +145,61 @@ test.describe("Pozy mobile smoke (390x844)", () => {
       expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.innerWidth);
     }
 
+    expect(consoleErrors, `Unexpected console.error: ${consoleErrors.join(" | ")}`).toEqual([]);
+    expect(pageErrors, `Unexpected pageerror: ${pageErrors.join(" | ")}`).toEqual([]);
+  });
+
+  test("cold-start Welcome opens automatically with 0 getUserMedia calls, skips to Ideas, and persists seen flag", async ({
+    page
+  }) => {
+    /** @type {string[]} */
+    const consoleErrors = [];
+    /** @type {string[]} */
+    const pageErrors = [];
+
+    page.on("console", (msg) => {
+      if (msg.type() === "error") consoleErrors.push(msg.text());
+    });
+    page.on("pageerror", (err) => pageErrors.push(err.message));
+
+    await page.addInitScript(() => {
+      const w = /** @type {any} */ (window);
+      w.__pozyE2eGetUserMediaCalls = 0;
+      const rejectMedia = async () => {
+        w.__pozyE2eGetUserMediaCalls += 1;
+        throw new DOMException("Blocked in cold-start smoke", "NotAllowedError");
+      };
+      Object.defineProperty(navigator, "mediaDevices", {
+        configurable: true,
+        value: { getUserMedia: rejectMedia, enumerateDevices: async () => [] }
+      });
+    });
+    await installMediaPipeStub(page);
+
+    await page.goto("/", { waitUntil: "load" });
+    const overlay = page.locator(".welcome-cinema-overlay");
+    await expect(overlay).toBeVisible({ timeout: 10_000 });
+    await expect(overlay).toHaveAttribute("data-active-step", "v13-welcome-step1");
+    expect(await page.evaluate(() => /** @type {any} */ (window).__pozyE2eGetUserMediaCalls)).toBe(0);
+
+    const nextBtn = overlay.locator("button.btn-pearl").locator("visible=true").first();
+    await nextBtn.click();
+    await expect(overlay).toHaveAttribute("data-active-step", "v13-welcome-step2");
+    expect(await page.evaluate(() => /** @type {any} */ (window).__pozyE2eGetUserMediaCalls)).toBe(0);
+
+    const overflow = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      innerWidth: window.innerWidth
+    }));
+    expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.innerWidth);
+
+    const skipBtn = overlay.locator('.wb-skip-btn, [data-welcome-exit="skip"]').first();
+    await skipBtn.click();
+
+    await expect(overlay).toBeHidden({ timeout: 5_000 });
+    await expect(page.locator("#screen-ideas")).toBeVisible({ timeout: 5_000 });
+    expect(await page.evaluate(() => localStorage.getItem("pozy_welcome_seen_v1"))).toBe("1");
+    expect(await page.evaluate(() => /** @type {any} */ (window).__pozyE2eGetUserMediaCalls)).toBe(0);
     expect(consoleErrors, `Unexpected console.error: ${consoleErrors.join(" | ")}`).toEqual([]);
     expect(pageErrors, `Unexpected pageerror: ${pageErrors.join(" | ")}`).toEqual([]);
   });
