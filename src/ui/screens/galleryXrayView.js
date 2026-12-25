@@ -1,4 +1,9 @@
 import { BONE_CONNECTIONS, JOINT_VISIBILITY_THRESHOLD } from "../../core/constants.js";
+import {
+  DEFAULT_XRAY_ASPECT,
+  mapNormalizedPointToXray,
+  resolveXrayViewBoxSize
+} from "../../core/galleryXrayGeometryLogic.js";
 import { resolveXrayTierColor } from "../../core/galleryV2Logic.js";
 import {
   getBreakdownReasonText,
@@ -8,28 +13,10 @@ import {
 } from "../../core/shotBreakdownLogic.js";
 import { syncGalleryXrayWhisper } from "./galleryMetaMentorView.js";
 
-export { syncGalleryXrayWhisper };
+export { resolveXrayViewBoxSize, syncGalleryXrayWhisper };
 
 const SVG_NS = "http://www.w3.org/2000/svg";
-const XRAY_W = 300;
-const XRAY_H = 400;
-const DEFAULT_XRAY_ASPECT = XRAY_W / XRAY_H;
 const XRAY_KEYPOINTS = [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28];
-
-/**
- * Вычисляет размеры `viewBox` X-Ray SVG под реальный аспект фото (`object-fit: cover`).
- * @param {number} [photoAspect]
- * @returns {{ vw: number, vh: number }}
- */
-export function resolveXrayViewBoxSize(photoAspect = DEFAULT_XRAY_ASPECT) {
-  const aspect =
-    Number.isFinite(photoAspect) && photoAspect > 0.1 && photoAspect < 10
-      ? photoAspect
-      : DEFAULT_XRAY_ASPECT;
-  return aspect >= DEFAULT_XRAY_ASPECT
-    ? { vw: +(XRAY_H * aspect).toFixed(1), vh: XRAY_H }
-    : { vw: XRAY_W, vh: +(XRAY_W / aspect).toFixed(1) };
-}
 
 /** @param {string} tag @param {Record<string, string>} attrs */
 function svgEl(tag, attrs) {
@@ -168,10 +155,10 @@ export function buildXraySkeletonSvg(
   const isVis = (/** @type {number} */ i) =>
     Boolean(landmarks[i]) && (landmarks[i].visibility ?? 1) >= JOINT_VISIBILITY_THRESHOLD;
   /** @param {number} i @returns {[string, string]} */
-  const pt = (i) => [
-    ((landmarks[i]?.x ?? 0.5) * vw).toFixed(1),
-    ((landmarks[i]?.y ?? 0.5) * vh).toFixed(1)
-  ];
+  const pt = (i) => {
+    const mapped = mapNormalizedPointToXray(landmarks[i], { vw, vh });
+    return [mapped.x.toFixed(1), mapped.y.toFixed(1)];
+  };
   const focReason = focusedIdx >= 0 && focusedIdx < reasons.length ? reasons[focusedIdx] : null;
   const focusedJoint = resolveBreakdownJointAnchor(focReason) ?? -1;
 

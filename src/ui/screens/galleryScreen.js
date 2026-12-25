@@ -15,7 +15,8 @@ import {
 import { AudioFX } from "../../services/audioFx.js";
 import { playErrorThud, playXrayFocusTick } from "../../services/audioFxV13.js";
 import { Haptics } from "../../services/hapticsService.js";
-import { deleteShot, navigateTo, selectShot } from "../../state/store.js";
+import { navigateTo, selectShot } from "../../state/store.js";
+import { createGalleryDeleteUndoController } from "./galleryDeleteUndo.js";
 import { mountGalleryShell } from "./galleryDomBuilder.js";
 import {
   applyGalleryStageState,
@@ -36,7 +37,7 @@ import { updateGalleryXrayFocus } from "./galleryXrayView.js";
  * Hold/Pin X-Ray с кликабельными суставами и 1-строчной полосой-шёпотом Пози,
  * сравнение «Эталон ↔ Твой кадр» (`off -> PiP -> 50/50 -> off`) и 1-тап ментор-пилюли.
  * @param {HTMLElement} root
- * @param {{ onToast?: (text: string, opts?: import("../toastController.js").ToastShowOptions) => void }} [options]
+ * @param {{ onToast?: (text: string, opts?: import("../toastController.js").ToastShowOptions) => boolean | void }} [options]
  * @returns {{ render: (state: import("../../core/types.js").AppState) => void, cleanup: () => void }}
  */
 export function createGalleryScreen(root, options = {}) {
@@ -59,12 +60,18 @@ export function createGalleryScreen(root, options = {}) {
   let xrayPinned = false;
   let xrayScanSeq = 0;
   let focusedReasonIdx = 0;
-  /** @type {string | null} */
-  let deletingId = null;
-  /** @type {number | null} */
-  let deleteTimerId = null;
   /** @type {{ destroy: () => void } | null} */
   let emptyMascot = null;
+
+  const deleteCtrl = createGalleryDeleteUndoController({
+    stage: dom.stage,
+    btnDelete: dom.btnDelete,
+    onBeforeDelete: () => {
+      xrayHold = false;
+      xrayPinned = false;
+    },
+    onShowDeleteToast: (text, opts) => options.onToast?.(text, opts)
+  });
 
   const destroyEmptyMascot = () => {
     emptyMascot?.destroy();
@@ -122,7 +129,7 @@ export function createGalleryScreen(root, options = {}) {
       xrayHold,
       xrayPinned,
       xrayScanSeq,
-      deletingId,
+      deletingId: deleteCtrl.getDeletingId(),
       showBreakdown,
       focusedReasonIdx,
       whisperMascot: showBreakdown ? whisperMascot.ensure() : null,
@@ -141,7 +148,7 @@ export function createGalleryScreen(root, options = {}) {
     getLastState: () => lastState,
     getCurrentShot: () => currentShot,
     getCurrentView: () => currentView,
-    getDeletingId: () => deletingId,
+    getDeletingId: () => deleteCtrl.getDeletingId(),
     getCompareMode: () => compareMode,
     setCompareMode: (next) => (compareMode = next),
     getXrayHold: () => xrayHold,
@@ -193,23 +200,8 @@ export function createGalleryScreen(root, options = {}) {
   });
 
   dom.btnDelete.addEventListener("click", () => {
-    if (!currentShot || deletingId) return;
-    const targetId = currentShot.id;
-    AudioFX.xraySuedeStop();
-    AudioFX.toggleSwitch(false);
-    Haptics.tick();
-    xrayHold = false;
-    xrayPinned = false;
-    deletingId = targetId;
-    dom.btnDelete.disabled = true;
-    dom.stage.classList.add("is-deleting");
-    if (deleteTimerId !== null) window.clearTimeout(deleteTimerId);
-    deleteTimerId = window.setTimeout(() => {
-      deleteTimerId = null;
-      deletingId = null;
-      dom.btnDelete.disabled = false;
-      if (deleteShot(targetId)) options.onToast?.("Кадр удалён");
-    }, 170);
+    if (!currentShot) return;
+    deleteCtrl.requestDelete(currentShot.id);
   });
 
   /** @param {import("../../core/types.js").AppState} state */
@@ -241,7 +233,7 @@ export function createGalleryScreen(root, options = {}) {
     destroyEmptyMascot();
     dom.contentBox.hidden = false;
     dom.emptyBox.hidden = true;
-    dom.btnDelete.disabled = deletingId !== null;
+    dom.btnDelete.disabled = deleteCtrl.isDeleting();
 
     const nextView = resolveGalleryShotView(
       currentShot,
@@ -316,12 +308,7 @@ export function createGalleryScreen(root, options = {}) {
     xrayPinned = false;
     compareMode = "off";
     resetBreakdownState();
-    deletingId = null;
-    dom.btnDelete.disabled = false;
-    if (deleteTimerId !== null) {
-      window.clearTimeout(deleteTimerId);
-      deleteTimerId = null;
-    }
+    deleteCtrl.cleanup();
     stageGestures.reset();
     whisperMascot.destroy();
     mentorCtrl.destroy();

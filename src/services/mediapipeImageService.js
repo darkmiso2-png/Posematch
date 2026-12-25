@@ -29,6 +29,7 @@ import {
   releaseCanvas,
   runOrientationSweepFallback
 } from "./imagePreprocessService.js";
+import { closeLandmarkerSafe, withLoadTimeout } from "./mediapipeLoadTimeout.js";
 import { getImagePoseOptions } from "./mediapipeOpQueue.js";
 
 /**
@@ -43,9 +44,7 @@ import { getImagePoseOptions } from "./mediapipeOpQueue.js";
 
 /** @param {{ close?: () => void } | null | undefined} x */
 const safeClose = (x) => {
-  try {
-    x?.close?.();
-  } catch {}
+  void closeLandmarkerSafe(x);
 };
 
 /**
@@ -82,7 +81,7 @@ export function createMediapipeImageService(deps) {
           return (s.inst = null);
         });
     }
-    return s.promise;
+    return withLoadTimeout(s.promise, 0);
   }
 
   /** @param {HTMLImageElement | HTMLCanvasElement} imageSource */
