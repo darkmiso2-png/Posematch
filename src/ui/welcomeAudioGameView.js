@@ -15,9 +15,9 @@ import { P } from "./welcomeExploreViews.js";
 import { W } from "./welcomeFinishView.js";
 
 const M7_DONE =
-  "Все 4 точки совпали на слух, и кадр проявился — так Пози ведёт тебя на задней камере без экрана";
+  "Все 4 точки совпали на слух — так голос и автозатвор ведут на позах со скелетом и портретах";
 const M7_PLAY =
-  "Экран отвёрнут — выставляй руки и ноги по очереди по голосу Пози и парктронику, чтобы проявить кадр";
+  "На позах со скелетом и портретах веду голосом и парктроником — выставляй точки на слух";
 /** @param {number} ms */
 const band = (ms) => (ms <= 130 ? 0 : ms <= 200 ? 1 : 2);
 /** @param {() => void} fn */
@@ -140,9 +140,10 @@ export function createWelcomeAudioGameView({ overlayEl, go }) {
     const [wt, ht] = W.sz(overlayEl);
     const cal = P.cal(POSE.photoUrl);
     const [top, stH] = [ht <= 700 ? 76 : 86, Math.max(220, ht - (ht <= 700 ? 372 : 414))];
-    const sc = Math.min((wt - 26) / (0.78 * cal.w), stH / (0.64 * cal.h));
+    const cb = POSE.cropBox ?? { wFrac: 0.78, hFrac: 0.64, cx: 0.525, cy: 0.495 };
+    const sc = Math.min((wt - 26) / (cb.wFrac * cal.w), stH / (cb.hFrac * cal.h));
     const [iw, ih] = [cal.w * sc, cal.h * sc];
-    const [x0, y0] = [wt * 0.5 - 0.525 * iw, top + stH * 0.49 - 0.495 * ih];
+    const [x0, y0] = [wt * 0.5 - cb.cx * iw, top + stH * 0.49 - cb.cy * ih];
     const live = P.mapJoints(cal, x0, y0, iw, ih);
     /** @type {Record<string, number>} */
     const baseAngles = {};

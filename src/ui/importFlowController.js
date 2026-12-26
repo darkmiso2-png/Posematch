@@ -62,6 +62,15 @@ export function createImportFlowController(deps) {
     return true;
   };
 
+  /** @param {number} seq @param {boolean} [clearPreCropBusy] */
+  const cancelFlow =
+    (seq, clearPreCropBusy = false) =>
+    () => {
+      if (seq !== flowSeq) return;
+      flowSeq += 1;
+      if (clearPreCropBusy) preCrop?.setBusy(false);
+    };
+
   /**
    * Пакетный импорт `2..4` файлов из PWA Web Share Target через честный каскад `Pose -> Face`.
    * @param {number} seq
@@ -80,7 +89,8 @@ export function createImportFlowController(deps) {
         lastToken = deps.mistLoader?.start({
           mode: "photo",
           text: `Ищу позу ${i + 1} из ${loaders.length}...`,
-          playAppearSound: i === 0 && playAppearSound
+          playAppearSound: i === 0 && playAppearSound,
+          onCancel: cancelFlow(seq)
         });
         const item = await loaders[i]();
         if (!isStepAlive(seq, lastToken)) return;
@@ -139,6 +149,7 @@ export function createImportFlowController(deps) {
       const skipNote = skippedNoHuman > 0 ? ` (пропущено без человека: ${skippedNoHuman})` : "";
       deps.onToast?.(`Добавлено поз: ${saved.savedCount}${skipNote}`, { star: true });
     } catch {
+      if (!isStepAlive(seq, lastToken)) return;
       deps.mistLoader?.hideImmediate(lastToken);
       playErrorThud(false);
       Haptics.tick();
@@ -155,7 +166,8 @@ export function createImportFlowController(deps) {
     const token = deps.mistLoader?.start({
       mode: "photo",
       text: MIST_COPY.photoAnalyze,
-      playAppearSound: false
+      playAppearSound: false,
+      onCancel: cancelFlow(seq, true)
     });
     try {
       const prepared = isFullCropRect(rect)
@@ -194,6 +206,7 @@ export function createImportFlowController(deps) {
         });
       }
     } catch {
+      if (!isStepAlive(seq, token, sessionSeq)) return;
       deps.mistLoader?.hideImmediate(token);
       preCrop?.showInlineError("Не удалось обработать выбранную область");
     }
@@ -223,13 +236,15 @@ export function createImportFlowController(deps) {
       const token = deps.mistLoader?.start({
         mode: "photo",
         text: "Открываю фото...",
-        playAppearSound: options.playAppearSound ?? false
+        playAppearSound: options.playAppearSound ?? false,
+        onCancel: cancelFlow(seq)
       });
       try {
         loaded = await loadImageFile(fileOrLoaded);
         if (!isStepAlive(seq, token)) return;
         deps.mistLoader?.hideImmediate(token);
       } catch (err) {
+        if (!isStepAlive(seq, token)) return;
         deps.mistLoader?.hideImmediate(token);
         const e = /** @type {{ code?: string, title?: string, desc?: string } | null} */ (err);
         playErrorThud(false);

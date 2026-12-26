@@ -91,11 +91,12 @@ export function buildIdeaPosterCard(pack, addedIds, opts) {
 }
 
 /**
- * Создаёт горизонтальную полку витрины. Возвращает null, если список паков пуст.
+ * Создаёт горизонтальную полку витрины. Возвращает null, если список подборок пуст.
  * @param {{
  *   shelfId: import("../../core/ideasTypes.js").IdeaShelfId,
  *   title: string,
  *   packs: readonly import("../../core/ideasTypes.js").IdeaPack[],
+ *   previewPacks?: readonly import("../../core/ideasTypes.js").IdeaPack[],
  *   addedIds: ReadonlySet<string>,
  *   onOpenShelf: (shelf: import("../../core/ideasTypes.js").IdeaShelfId) => void,
  *   onOpenPack: (packId: string) => void
@@ -103,8 +104,9 @@ export function buildIdeaPosterCard(pack, addedIds, opts) {
  * @returns {HTMLElement | null}
  */
 export function buildShelfSection(params) {
-  const { shelfId, title, packs, addedIds, onOpenShelf, onOpenPack } = params;
+  const { shelfId, title, packs, previewPacks, addedIds, onOpenShelf, onOpenPack } = params;
   if (!packs || packs.length === 0) return null;
+  const stripPacks = previewPacks && previewPacks.length > 0 ? previewPacks : packs;
 
   const section = document.createElement("section");
   section.className = "ideas-shelf";
@@ -141,7 +143,7 @@ export function buildShelfSection(params) {
   row.setAttribute("role", "list");
 
   const isHomeShelf = shelfId === "home";
-  for (const pack of packs) {
+  for (const pack of stripPacks) {
     row.appendChild(
       buildIdeaPosterCard(pack, addedIds, {
         variantClass: "ideas-shelf-card",

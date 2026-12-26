@@ -1,5 +1,5 @@
 /**
- * DOM-free расчёт геометрии `viewBox` и координат суставов для X-Ray скелета Галереи.
+ * DOM-free расчёт геометрии `viewBox` (`contain` / `xMidYMid meet`) и координат суставов для X-Ray скелета Галереи.
  */
 
 const XRAY_W = 300;
@@ -7,7 +7,7 @@ const XRAY_H = 400;
 export const DEFAULT_XRAY_ASPECT = XRAY_W / XRAY_H;
 
 /**
- * Вычисляет размеры `viewBox` X-Ray SVG под реальный аспект фото.
+ * Вычисляет размеры `viewBox` X-Ray SVG под реальный аспект фото для режима `contain` (`xMidYMid meet`).
  * Возвращает `{ vw, vh }` с пропорцией `vw / vh ≈ photoAspect` в окне `(0.1, 10)`
  * и fallback `300×400` (`0.75`) для невалидных значений.
  * @param {number} [photoAspect]

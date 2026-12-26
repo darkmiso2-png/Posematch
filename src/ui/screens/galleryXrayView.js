@@ -110,7 +110,7 @@ function buildLagJointHit(cx, cy, idx, lagMeta, isFocused, onSelectJoint) {
 }
 
 /**
- * Строит SVG-скелет (`preserveAspectRatio="xMidYMid slice"`) с кликабельными `--coat-c2` суставами (1–3 причины).
+ * Строит SVG-скелет (`preserveAspectRatio="xMidYMid meet"`) с кликабельными `--coat-c2` суставами (1–3 причины).
  * @param {readonly import("../../core/types.js").JointPoint[] | null} landmarks
  * @param {import("../../core/galleryV2Logic.js").AccuracyTier | string} tierColor
  * @param {readonly import("../../core/runtimeTypes.js").ShotBreakdownReason[] | null} [breakdownReasons]
@@ -143,7 +143,7 @@ export function buildXraySkeletonSvg(
   const svg = /** @type {SVGSVGElement} */ (
     svgEl("svg", {
       viewBox: `0 0 ${vw} ${vh}`,
-      preserveAspectRatio: "xMidYMid slice",
+      preserveAspectRatio: "xMidYMid meet",
       ...(lagByJoint.size > 0 && onSelectJoint
         ? { role: "group", "aria-label": "Интерактивные точки разбора позы" }
         : { "aria-hidden": "true" })

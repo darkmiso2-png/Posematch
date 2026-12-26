@@ -4,6 +4,7 @@
  * @property {"default" | "error"} [tone]
  * @property {number} [durationMs]
  * @property {boolean} [queue] - Поставить в очередь, если тост уже виден (без наслоения)
+ * @property {{ label: string, onClick: () => void }} [action] - Опциональная кнопка действия
  */
 
 const MANUAL_CAPTURE_TOASTS = [
@@ -65,6 +66,10 @@ export function createToastController(container, options = {}) {
   const recentManual = [];
   /** @type {string[]} */
   const recentAuto = [];
+  /** @type {HTMLButtonElement | null} */
+  let actionBtn = null;
+  /** @type {((e: Event) => void) | null} */
+  let actionHandler = null;
 
   container.className = "app-toast glass glass--strong opal";
   container.setAttribute("role", "status");
@@ -81,6 +86,30 @@ export function createToastController(container, options = {}) {
 
   container.replaceChildren(starEl, textEl);
 
+  /** @returns {HTMLButtonElement} */
+  function ensureActionButton() {
+    if (actionBtn) return actionBtn;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "toast-action-btn";
+    btn.hidden = true;
+    container.appendChild(btn);
+    actionBtn = btn;
+    return btn;
+  }
+
+  function clearAction() {
+    if (actionBtn && actionHandler) {
+      actionBtn.removeEventListener?.("click", actionHandler);
+    }
+    actionHandler = null;
+    if (actionBtn) {
+      actionBtn.hidden = true;
+      actionBtn.textContent = "";
+    }
+    container.classList.remove("is-interactive");
+  }
+
   function clearTimer() {
     if (hideTimerId !== null) {
       clearTimeout(hideTimerId);
@@ -94,6 +123,7 @@ export function createToastController(container, options = {}) {
 
   function dismiss() {
     clearTimer();
+    clearAction();
     pendingQueue.length = 0;
     const wasVisible = container.classList.contains("is-show");
     container.classList.remove("is-show", "is-error");
@@ -108,9 +138,30 @@ export function createToastController(container, options = {}) {
   function showNow(text, opts = {}) {
     if (!text || isBlocked?.()) return false;
     clearTimer();
-    const { star = false, tone = "default", durationMs = 2400 } = opts;
+    clearAction();
+    const { star = false, tone = "default", durationMs = 2400, action } = opts;
     starEl.hidden = !star;
     textEl.textContent = text;
+    if (action && typeof action.onClick === "function" && action.label) {
+      const btn = ensureActionButton();
+      btn.textContent = action.label;
+      btn.hidden = false;
+      let consumed = false;
+      /** @param {Event} e */
+      const handler = (e) => {
+        e?.stopPropagation?.();
+        if (consumed || actionHandler !== handler) return;
+        consumed = true;
+        try {
+          action.onClick();
+        } finally {
+          if (actionHandler === handler) dismiss();
+        }
+      };
+      actionHandler = handler;
+      btn.addEventListener("click", handler);
+      container.classList.add("is-interactive");
+    }
     container.classList.toggle("is-error", tone === "error");
     container.classList.add("is-show");
     notifyVisibility(true);
@@ -122,6 +173,7 @@ export function createToastController(container, options = {}) {
         return;
       }
       pendingQueue.length = 0;
+      clearAction();
       container.classList.remove("is-show", "is-error");
       notifyVisibility(false);
     }, durationMs);
@@ -171,8 +223,7 @@ export function createToastController(container, options = {}) {
       return container.classList.contains("is-show");
     },
     destroy() {
-      clearTimer();
-      pendingQueue.length = 0;
+      dismiss();
     }
   };
 }

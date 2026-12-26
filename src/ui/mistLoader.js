@@ -36,8 +36,15 @@ export function createDeepEveningMistLoader(container, options = {}) {
   /** @type {number | null} */
   let dissolveTimer = null;
   let textAnimRafId = 0;
+  /** @type {(() => void) | null} */
+  let activeOnCancel = null;
+  let cancelLabel = "Отмена";
+  let keydownBound = false;
 
-  const { overlay, pill, miniWrap, mascot, textEl } = mountMistLoaderDom(container, state.text);
+  const { overlay, pill, miniWrap, mascot, textEl, cancelBtn } = mountMistLoaderDom(
+    container,
+    state.text
+  );
 
   const reducedMotionQuery =
     typeof window !== "undefined" && typeof window.matchMedia === "function"
@@ -73,6 +80,47 @@ export function createDeepEveningMistLoader(container, options = {}) {
     }
   }
 
+  function bindCancelKeydown() {
+    if (
+      keydownBound ||
+      typeof window === "undefined" ||
+      typeof window.addEventListener !== "function"
+    ) {
+      return;
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    keydownBound = true;
+  }
+
+  function clearCancelBinding() {
+    activeOnCancel = null;
+    if (
+      keydownBound &&
+      typeof window !== "undefined" &&
+      typeof window.removeEventListener === "function"
+    ) {
+      window.removeEventListener("keydown", handleKeyDown);
+    }
+    keydownBound = false;
+  }
+
+  function triggerCancel() {
+    if (!state.active || state.phase !== "scanning" || !activeOnCancel) return;
+    const cb = activeOnCancel;
+    hideImmediate();
+    cb();
+  }
+
+  /** @param {KeyboardEvent} ev */
+  function handleKeyDown(ev) {
+    if (ev.key !== "Escape") return;
+    if (!state.active || state.phase !== "scanning" || !activeOnCancel) return;
+    ev.preventDefault?.();
+    triggerCancel();
+  }
+
+  cancelBtn.addEventListener("click", triggerCancel);
+
   function notifyVisibility(visible) {
     if (lastNotifiedVisible === visible) return;
     lastNotifiedVisible = visible;
@@ -106,6 +154,11 @@ export function createDeepEveningMistLoader(container, options = {}) {
 
     pill.classList.toggle("is-ready", isReady);
     miniWrap.classList.toggle("is-ready", isReady);
+    const showCancel = isActive && state.phase === "scanning" && Boolean(activeOnCancel);
+    cancelBtn.hidden = !showCancel;
+    if (showCancel && cancelBtn.textContent !== cancelLabel) {
+      cancelBtn.textContent = cancelLabel;
+    }
     if (textEl.textContent !== state.text) {
       textEl.textContent = state.text;
       pulseTextSwap();
@@ -161,11 +214,17 @@ export function createDeepEveningMistLoader(container, options = {}) {
    */
   function start(opts) {
     clearTimers();
+    clearCancelBinding();
+    activeOnCancel = typeof opts.onCancel === "function" ? opts.onCancel : null;
+    cancelLabel = opts.cancelLabel || "Отмена";
     state = reduceMistLoaderState(state, {
       type: "start",
       mode: opts.mode,
       text: opts.text
     });
+    if (activeOnCancel) {
+      bindCancelKeydown();
+    }
     applyDomState();
     scheduleEyeChoreography();
     notifyVisibility(true);
@@ -186,6 +245,7 @@ export function createDeepEveningMistLoader(container, options = {}) {
       return false;
     }
     clearTimers();
+    clearCancelBinding();
     state = reduceMistLoaderState(state, {
       type: "ready",
       text: opts.readyText,
@@ -239,6 +299,7 @@ export function createDeepEveningMistLoader(container, options = {}) {
     }
     const wasVisible = state.active || state.phase !== "idle";
     clearTimers();
+    clearCancelBinding();
     state = reduceMistLoaderState(state, { type: "hide", token: expectedToken });
     applyDomState();
     mascot.update({
@@ -252,6 +313,8 @@ export function createDeepEveningMistLoader(container, options = {}) {
 
   function destroy() {
     hideImmediate();
+    clearCancelBinding();
+    cancelBtn.removeEventListener("click", triggerCancel);
     mascot.destroy();
     if (reducedMotionQuery && typeof reducedMotionQuery.removeEventListener === "function") {
       reducedMotionQuery.removeEventListener("change", handleReducedMotionChange);

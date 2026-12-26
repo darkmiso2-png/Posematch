@@ -10,6 +10,7 @@ import {
   resolvePhotoReadyText
 } from "../src/core/mistLoaderLogic.js";
 import { AudioFX } from "../src/services/audioFx.js";
+import { withLoadTimeout } from "../src/services/mediapipeLoadTimeout.js";
 import { playMistAppearChime, playMistReadyChord } from "../src/services/mistLoaderAudio.js";
 import { createDeepEveningMistLoader } from "../src/ui/mistLoader.js";
 import { installPosesMinimalDom } from "./posesDomMock.js";
@@ -18,15 +19,30 @@ import { installPosesMinimalDom } from "./posesDomMock.js";
 function installMistTestDom(reduced = false) {
   installPosesMinimalDom();
   const mq = { matches: reduced, addEventListener: vi.fn(), removeEventListener: vi.fn() };
+  /** @type {Record<string, Set<Function>>} */
+  const winListeners = {};
+  const addEventListener = vi.fn((ev, fn) => (winListeners[ev] ||= new Set()).add(fn));
+  const removeEventListener = vi.fn((ev, fn) => winListeners[ev]?.delete(fn));
   Object.assign(window, {
     setTimeout: (/** @type {() => void} */ fn, /** @type {number} */ ms) =>
       globalThis.setTimeout(fn, ms),
     clearTimeout: (/** @type {number} */ id) => globalThis.clearTimeout(id),
     requestAnimationFrame: (/** @type {(t: number) => void} */ cb) => (cb(0), 1),
     cancelAnimationFrame: vi.fn(),
+    addEventListener,
+    removeEventListener,
     matchMedia: () => mq
   });
-  return { mq };
+  return {
+    mq,
+    addEventListener,
+    removeEventListener,
+    dispatchWinKey(/** @type {string} */ key) {
+      const preventDefault = vi.fn();
+      for (const fn of [...(winListeners.keydown || [])]) fn({ key, preventDefault });
+      return preventDefault;
+    }
+  };
 }
 
 function createFakeRunningAudio() {
@@ -190,6 +206,68 @@ describe("0.10 mistLoader UI: eye choreography, morph, reduced-motion & cleanup"
     expect(readySpy).toHaveBeenCalledTimes(1);
     loader.destroy();
     expect(mq.removeEventListener).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows cancel button only during scanning with onCancel, handles Escape & cleans keydown on complete/destroy", () => {
+    const env = installMistTestDom(false);
+    const loader = createDeepEveningMistLoader(document.createElement("div"), {
+      playAppearSound: () => false,
+      playReadySound: () => false
+    });
+    const cancelBtn = /** @type {HTMLButtonElement} */ (
+      loader.el.querySelector(".mist-cancel-btn")
+    );
+    expect(cancelBtn).not.toBeNull();
+    expect(cancelBtn.hidden).toBe(true);
+
+    loader.start({ mode: "camera", text: "Камера..." });
+    expect(cancelBtn.hidden).toBe(true);
+
+    const onCancel = vi.fn();
+    const t2 = loader.start({
+      mode: "photo",
+      text: "Ищу позу...",
+      cancelLabel: "Прервать",
+      onCancel
+    });
+    expect(cancelBtn.hidden).toBe(false);
+    expect(cancelBtn.textContent).toBe("Прервать");
+    env.dispatchWinKey("Enter");
+    expect(onCancel).not.toHaveBeenCalled();
+
+    expect(loader.complete(t2)).toBe(true);
+    expect(cancelBtn.hidden).toBe(true);
+    env.dispatchWinKey("Escape");
+    expect(onCancel).not.toHaveBeenCalled();
+
+    const onCancel2 = vi.fn();
+    loader.start({ mode: "photo", text: "Анализ...", onCancel: onCancel2 });
+    const pd = env.dispatchWinKey("Escape");
+    expect(pd).toHaveBeenCalledTimes(1);
+    expect(onCancel2).toHaveBeenCalledTimes(1);
+    expect(loader.isActive()).toBe(false);
+    expect(cancelBtn.hidden).toBe(true);
+
+    loader.destroy();
+    expect(env.removeEventListener).toHaveBeenCalledWith("keydown", expect.any(Function));
+  });
+
+  it("withLoadTimeout propagates early rejection before timeout and suppresses late rejection after timeout", async () => {
+    const early = withLoadTimeout(Promise.reject(new Error("boom")), 7000);
+    await expect(early).rejects.toThrow("boom");
+
+    /** @type {(err: Error) => void} */
+    let rejectLate = () => {};
+    const lateP = new Promise((_res, rej) => {
+      rejectLate = rej;
+    });
+    const onTimeout = vi.fn();
+    const wrapped = withLoadTimeout(lateP, 7000, onTimeout);
+    await vi.advanceTimersByTimeAsync(7000);
+    expect(await wrapped).toBeNull();
+    expect(onTimeout).toHaveBeenCalledTimes(1);
+    rejectLate(new Error("late fail"));
+    await Promise.resolve();
   });
 });
 

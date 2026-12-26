@@ -44,7 +44,7 @@ export function withLoadTimeout(promise, timeoutMs, onTimeout, onLateResolve) {
   if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
     return promise;
   }
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     let settled = false;
     const timerId = setTimeout(() => {
       if (settled) return;
@@ -63,11 +63,11 @@ export function withLoadTimeout(promise, timeoutMs, onTimeout, onLateResolve) {
         settled = true;
         resolve(value);
       },
-      () => {
+      (err) => {
         clearTimeout(timerId);
         if (settled) return;
         settled = true;
-        resolve(null);
+        reject(err);
       }
     );
   });

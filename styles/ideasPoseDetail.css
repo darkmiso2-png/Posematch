@@ -225,6 +225,51 @@
     0 0 0 1px var(--coat-rim-1),
     0 16px 36px rgba(0, 0, 0, 0.52);
 }
+.pack-pose-tile .pose-track-badge--tile {
+  top: 29px;
+  bottom: auto;
+  left: 6px;
+  z-index: 3;
+  height: 18px;
+  padding: 0 6px;
+  gap: 3px;
+  font-size: 9.5px;
+}
+.pack-badge--track {
+  color: rgba(248, 250, 252, 0.72);
+}
+.pack-badge--sil {
+  color: #fde68a;
+}
+.pose-detail-track-pill {
+  max-width: 100%;
+  min-height: 28px;
+  padding: 5px 11px;
+  border-radius: var(--r-full);
+  background: var(--coat-ambient-1);
+  border: 1px solid var(--coat-rim-1);
+  color: var(--ink);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-align: center;
+}
+.pose-detail-track-pill svg {
+  color: var(--coat-c1);
+  flex-shrink: 0;
+}
+.pose-detail-track-pill--sil {
+  background: var(--warn-amber-bg);
+  border-color: rgba(245, 158, 11, 0.44);
+  color: #fde68a;
+}
+.pose-detail-track-pill--sil svg {
+  color: var(--warn-amber);
+}
 .pose-detail-actions {
   margin-top: 2px;
   width: 100%;

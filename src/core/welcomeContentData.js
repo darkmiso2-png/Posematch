@@ -42,8 +42,9 @@ export const WELCOME_TRAINER_POSE = /** @type {const} */ ({
 });
 
 export const WELCOME_AUDIO_POSE = /** @type {const} */ ({
-  photoUrl: "./assets/images/pack-s05b-zerog-drift.webp",
-  headShiftRatio: { dx: -0.08, dy: -0.11, rollDeg: -14 },
+  photoUrl: "./assets/images/pack-s12-chair.webp",
+  headShiftRatio: { dx: 0, dy: -0.12, rollDeg: 0 },
+  cropBox: { wFrac: 0.84, hFrac: 0.92, cx: 0.5, cy: 0.56 },
   limbs: /** @type {const} */ ({
     armR: { pivot: 12, mid: 14, end: 16, tag: "Пр. рука", stepLabel: "1 / 4 Пр. рука" },
     armL: { pivot: 11, mid: 13, end: 15, tag: "Лев. рука", stepLabel: "2 / 4 Лев. рука" },
@@ -210,8 +211,8 @@ export const WELCOME_COACH_HINT_COPY = /** @type {const} */ ({
     en: "Tap any tag above — Pozy will explain this shooting tip simply"
   },
   surpriseSwipe: {
-    ru: "Смахни влево за новой идеей или вправо, чтобы добавить в сет",
-    en: "Swipe left for a new idea or right to add to your set"
+    ru: "Смахни влево за новой идеей или вправо, чтобы добавить в подборку",
+    en: "Swipe left for a new idea or right to add to your collection"
   },
   galleryXray: {
     ru: "Нажми «Разбор» — Пози подскажет, что поправить в следующем дубле",

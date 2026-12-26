@@ -3,7 +3,7 @@ import { playErrorThud } from "../services/audioFxV13.js";
 import { Haptics } from "../services/hapticsService.js";
 
 /**
- * Создаёт обработчики сценариев подборок и сета «Подкинь идею» (без mistLoader и pay-gate).
+ * Создаёт обработчики сценариев подборок «Подкинь идею» (без mistLoader и pay-gate).
  * @param {{
  *   getState: () => import("../core/types.js").AppState,
  *   addIdeaPack: (pack: import("../core/ideasTypes.js").IdeaPack) => { ok: true, added: boolean } | { ok: false, added: false, error: string },
@@ -123,7 +123,7 @@ export function createIdeasSheetHandlers(deps) {
   }
 
   /**
-   * Запускает очередь сета «Подкинь идею» в Камере без загрязнения `myPacks`.
+   * Запускает очередь подборки «Подкинь идею» в Камере без загрязнения `myPacks`.
    * @param {readonly string[]} poseIds
    * @returns {{ ok: true } | { ok: false, error: string }}
    */
@@ -134,7 +134,7 @@ export function createIdeasSheetHandlers(deps) {
     if (cleanIds.length === 0) {
       playErrorThud(true);
       Haptics.tick();
-      return { ok: false, error: "В твоём сете пока нет поз." };
+      return { ok: false, error: "В твоей подборке пока нет поз." };
     }
     AudioFX.poseSelect(true);
     Haptics.tap();

@@ -1,5 +1,10 @@
 import { getIdeaPackById, getIdeaPoseMeta } from "../core/ideaPacksData.js";
 import { getAddedIdeaPackIds } from "../core/ideasScreenLogic.js";
+import {
+  isSilhouetteTrackingMode,
+  resolvePoseTrackingBadge,
+  summarizePackTracking
+} from "../core/trackingModeLogic.js";
 import { AudioFX } from "../services/audioFx.js";
 import { Haptics } from "../services/hapticsService.js";
 import {
@@ -39,13 +44,15 @@ function resolvePackConditions(pack) {
  */
 function buildPoseTile(pose, idx, inSet, lang, onOpen) {
   const isEn = lang === "EN";
+  const isSil = isSilhouetteTrackingMode(pose);
+  const trackBadge = resolvePoseTrackingBadge(pose, lang);
   const tile = mkEl("button", "pack-pose-tile");
   tile.dataset.poseId = pose.id;
   tile.setAttribute("role", "listitem");
-  tile.setAttribute(
-    "aria-label",
-    isEn ? `Open pose ${idx + 1}: ${pose.name}` : `Открыть позу №${idx + 1} «${pose.name}»`
-  );
+  const baseAria = isEn
+    ? `Open pose ${idx + 1}: ${pose.name}`
+    : `Открыть позу №${idx + 1} «${pose.name}»`;
+  tile.setAttribute("aria-label", isSil ? `${baseAria}, ${trackBadge.shortLabel}` : baseAria);
   tile.addEventListener("click", onOpen);
   tile.appendChild(createSheetPoseCover(pose, pose.name));
 
@@ -53,9 +60,15 @@ function buildPoseTile(pose, idx, inSet, lang, onOpen) {
   num.setAttribute("aria-hidden", "true");
   tile.appendChild(num);
 
+  if (isSil) {
+    const silBadge = mkEl("span", "pose-track-badge pose-track-badge--sil pose-track-badge--tile");
+    silBadge.append(createUiIcon("timer", 10, 2.2), mkEl("span", "", trackBadge.shortLabel));
+    tile.appendChild(silBadge);
+  }
+
   if (inSet) {
     const mark = mkEl("span", "pack-pose-in-set");
-    mark.setAttribute("aria-label", isEn ? "In my set" : "В моём сете");
+    mark.setAttribute("aria-label", isEn ? "In collection" : "В подборке");
     mark.appendChild(createUiIcon("check", 11, 2.4));
     tile.appendChild(mark);
   }
@@ -115,13 +128,24 @@ export function renderIdeaPackSheet(panel, payload, ctx, deps, navigateSheet) {
     tierBadge.appendChild(mkEl("span", "", isEn ? "Everyday picks" : "На каждый день"));
   }
 
+  const trackingSummary = summarizePackTracking(pack.poses, lang);
+  const trackSummaryBadge = trackingSummary.label
+    ? mkEl(
+        "span",
+        `pack-badge pack-badge--track${trackingSummary.silhouetteCount > 0 ? " pack-badge--sil" : ""}`,
+        trackingSummary.label
+      )
+    : null;
+
   const addedBadge = mkEl("span", "pack-badge pack-badge--added pack-sheet-price--added");
   addedBadge.append(
     createUiIcon("check", 11, 2.4),
     mkEl("span", "", isEn ? "In Poses" : "В Позах")
   );
   addedBadge.hidden = !isAdded;
-  badges.append(tierBadge, addedBadge);
+  badges.append(tierBadge);
+  if (trackSummaryBadge) badges.appendChild(trackSummaryBadge);
+  badges.appendChild(addedBadge);
   titleWrap.append(badges, mkEl("h3", "pack-sheet-title", pack.title));
 
   const headRight = mkEl("div", "pack-sheet-head-right");

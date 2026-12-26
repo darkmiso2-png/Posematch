@@ -1,4 +1,5 @@
 import { findIdeaPoseLocation, getIdeaPackById, getIdeaPoseMeta } from "../core/ideaPacksData.js";
+import { resolvePoseTrackingBadge } from "../core/trackingModeLogic.js";
 import { AudioFX } from "../services/audioFx.js";
 import { Haptics } from "../services/hapticsService.js";
 import {
@@ -158,11 +159,23 @@ export function renderIdeaPoseDetailSheet(panel, payload, ctx, deps, navigateShe
     isWarmupDefault: condIds.includes("acrobatics")
   });
 
+  const trackBadge = resolvePoseTrackingBadge(pose, lang);
+  const isSil = !trackBadge.supportsVoiceAuto;
+  const trackPill = mkEl(
+    "div",
+    `pose-detail-track-pill${isSil ? " pose-detail-track-pill--sil" : ""}`
+  );
+  trackPill.append(
+    createUiIcon(isSil ? "timer" : "sparkle", 13, 2.1),
+    mkEl("span", "", trackBadge.detailLabel)
+  );
+
   const errBox = createSheetInlineError();
   wrap.append(
     mkEl("h3", "pose-detail-title", pose.name),
     mkEl("span", "pose-detail-pack-sub", pack.title),
     stage,
+    trackPill,
     coach.row
   );
   const hasCondChips = coach.row.querySelectorAll(".idea-cond-chip").length > 0;
@@ -188,7 +201,13 @@ export function renderIdeaPoseDetailSheet(panel, payload, ctx, deps, navigateShe
   const renderSetBtn = () => {
     setBtn.classList.toggle("is-in-set", inSet);
     setBtn.setAttribute("aria-pressed", String(inSet));
-    const lbl = inSet ? (isEn ? "In my set" : "В моём сете") : isEn ? "Add to set" : "В мой сет";
+    const lbl = inSet
+      ? isEn
+        ? "In collection"
+        : "В подборке"
+      : isEn
+        ? "Add to collection"
+        : "В подборку";
     setBtn.replaceChildren(createUiIcon(inSet ? "check" : "plus", 15, 2.3), mkEl("span", "", lbl));
   };
   renderSetBtn();

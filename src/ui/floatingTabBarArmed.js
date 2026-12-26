@@ -35,7 +35,7 @@ export function computeIsPozyArmed(state) {
 }
 
 /**
- * Управляет armed-хореографией Pozy, подписью «Снять» и таймером 1150ms.
+ * Управляет armed-хореографией Pozy, подписью «Камера» / «Снять» и таймером 1150ms.
  * @param {TabBarArmedOptions} options
  */
 export function createTabBarArmedController({ camSlot, camBtn, camLabel, pozy, isLaunching }) {
@@ -70,7 +70,9 @@ export function createTabBarArmedController({ camSlot, camBtn, camLabel, pozy, i
 
     camSlot.classList.toggle("is-armed", isArmed);
     camBtn.classList.toggle("is-armed", isArmed);
-    camLabel.classList.toggle("is-visible", isArmed);
+    camLabel.classList.add("is-visible");
+    camLabel.classList.toggle("is-armed", isArmed);
+    camLabel.textContent = isArmed ? "Снять" : "Камера";
     camBtn.setAttribute("aria-label", isArmed ? "Снимать выбранную позу" : "Открыть камеру");
 
     const armedTriggered =

@@ -1,5 +1,6 @@
 import { pluralPoses } from "../../core/poseCatalogLogic.js";
 import { createPoseRefMedia, preloadPoseMediaImages } from "../poseRefMedia.js";
+import { createUiIcon } from "../uiIcons.js";
 import {
   buildMyPacksSignature,
   getMyPacksShelfCache,
@@ -60,13 +61,14 @@ export function renderMyPacksShelf(host, params) {
 
   head.append(title, count);
 
+  const isSingle = resolved.length === 1;
   const row = document.createElement("div");
-  row.className = "my-packs-row";
+  row.className = isSingle ? "my-packs-row my-packs-row--single" : "my-packs-row";
   row.setAttribute("role", "list");
 
   for (const { pack, coverPose, fallbackPose, coverUrl } of resolved) {
     const stack = document.createElement("div");
-    stack.className = "my-pack-stack";
+    stack.className = isSingle ? "my-pack-stack my-pack-stack--single" : "my-pack-stack";
     stack.setAttribute("role", "listitem");
 
     const card = document.createElement("button");
@@ -116,6 +118,13 @@ export function renderMyPacksShelf(host, params) {
     meta.append(packTitle, packSub);
 
     card.append(stage, meta);
+    if (isSingle) {
+      const chevron = document.createElement("span");
+      chevron.className = "my-pack-chevron";
+      chevron.setAttribute("aria-hidden", "true");
+      chevron.appendChild(createUiIcon("next", 16, 2));
+      card.appendChild(chevron);
+    }
     stack.appendChild(card);
     row.appendChild(stack);
   }

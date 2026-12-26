@@ -60,10 +60,16 @@ export function mountMistLoaderDom(container, initialText) {
   const dot = document.createElement("span");
   dot.className = "mist-dot";
 
+  const cancelBtn = document.createElement("button");
+  cancelBtn.type = "button";
+  cancelBtn.className = "mist-cancel-btn clear-glass";
+  cancelBtn.hidden = true;
+  cancelBtn.textContent = "Отмена";
+
   dotWrap.append(dotRing, dot);
   pill.append(sheen, miniWrap, textEl, dotWrap);
-  overlay.append(blob1, blob2, blob3, pill);
+  overlay.append(blob1, blob2, blob3, pill, cancelBtn);
   container.replaceChildren(overlay);
 
-  return { overlay, pill, miniWrap, mascot, textEl };
+  return { overlay, pill, miniWrap, mascot, textEl, cancelBtn };
 }

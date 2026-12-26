@@ -110,8 +110,9 @@ describe("FT-07: Floating TabBar Pozy Armed Choreography", () => {
     const camLabel = /** @type {any} */ (nav.querySelector(".tab-cam-label"));
     const squircle = /** @type {any} */ (nav.querySelector(".pozy-squircle"));
 
-    expect(camLabel.textContent).toBe("Снять");
-    expect(camLabel.classList.contains("is-visible")).toBe(false);
+    expect(camLabel.textContent).toBe("Камера");
+    expect(camLabel.classList.contains("is-visible")).toBe(true);
+    expect(camLabel.classList.contains("is-armed")).toBe(false);
     expect(camBtn.getAttribute("aria-label")).toBe("Открыть камеру");
     expect(squircle.dataset.emotion).toBe("idle");
 
@@ -121,7 +122,9 @@ describe("FT-07: Floating TabBar Pozy Armed Choreography", () => {
     expect(camSlot.classList.contains("is-armed")).toBe(true);
     expect(camBtn.classList.contains("is-armed")).toBe(true);
     expect(camBtn.classList.contains("is-reacting")).toBe(true);
+    expect(camLabel.textContent).toBe("Снять");
     expect(camLabel.classList.contains("is-visible")).toBe(true);
+    expect(camLabel.classList.contains("is-armed")).toBe(true);
     expect(camBtn.getAttribute("aria-label")).toBe("Снимать выбранную позу");
     expect(camSlot.dataset.pulseSeq).toBe("1");
 
@@ -214,7 +217,9 @@ describe("FT-07: Floating TabBar Pozy Armed Choreography", () => {
     tabBar.render(state);
     expect(camSlot.classList.contains("is-armed")).toBe(false);
     expect(camBtn.classList.contains("is-reacting")).toBe(false);
-    expect(camLabel.classList.contains("is-visible")).toBe(false);
+    expect(camLabel.classList.contains("is-visible")).toBe(true);
+    expect(camLabel.classList.contains("is-armed")).toBe(false);
+    expect(camLabel.textContent).toBe("Камера");
     expect(squircle.dataset.emotion).toBe("idle");
 
     // 2) seriesMode = true mid-reaction
@@ -225,7 +230,9 @@ describe("FT-07: Floating TabBar Pozy Armed Choreography", () => {
     tabBar.render(state);
     expect(camSlot.classList.contains("is-armed")).toBe(false);
     expect(camBtn.classList.contains("is-reacting")).toBe(false);
-    expect(camLabel.classList.contains("is-visible")).toBe(false);
+    expect(camLabel.classList.contains("is-visible")).toBe(true);
+    expect(camLabel.classList.contains("is-armed")).toBe(false);
+    expect(camLabel.textContent).toBe("Камера");
     expect(squircle.dataset.emotion).toBe("idle");
 
     // 3) leaving hub mid-reaction
@@ -236,7 +243,9 @@ describe("FT-07: Floating TabBar Pozy Armed Choreography", () => {
     tabBar.render(state);
     expect(camSlot.classList.contains("is-armed")).toBe(false);
     expect(camBtn.classList.contains("is-reacting")).toBe(false);
-    expect(camLabel.classList.contains("is-visible")).toBe(false);
+    expect(camLabel.classList.contains("is-visible")).toBe(true);
+    expect(camLabel.classList.contains("is-armed")).toBe(false);
+    expect(camLabel.textContent).toBe("Камера");
     expect(squircle.dataset.emotion).toBe("idle");
 
     // 4) camBtn click cancels reaction and launches camera after 185ms
@@ -270,7 +279,7 @@ describe("FT-07: Floating TabBar Pozy Armed Choreography", () => {
     expect(css).toContain("translateY(-11px)");
     expect(css).toMatch(/@media\s*\(orientation:\s*landscape\)\s*and\s*\(max-height:\s*520px\)/);
     expect(css).toMatch(
-      /@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*\.tab-cam-label\.is-visible\s*\{[^}]*opacity:\s*0\.94;[^}]*transform:\s*translate\(-50%,\s*0\)/
+      /@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*\.tab-cam-label\.is-visible\s*\{[^}]*opacity:\s*0\.92;[^}]*transform:\s*translate\(-50%,\s*0\)/
     );
   });
 });

@@ -10,7 +10,7 @@ import {
 } from "../../core/ideasScreenLogic.js";
 import { AudioFX } from "../../services/audioFx.js";
 import { Haptics } from "../../services/hapticsService.js";
-import { createSquircleMascot } from "../squircleMascot.js";
+import { createUiIcon } from "../uiIcons.js";
 import { buildIdeasAllFlow, buildIdeasFilteredView } from "./ideasDomBuilder.js";
 import { preloadIdeaCoverImages } from "./ideasMediaHelper.js";
 import { renderIdeasSubscreenContent } from "./ideasShelfBuilder.js";
@@ -46,7 +46,6 @@ export function createIdeasScreen(root, actions) {
   let shelfUnmountTimerId = null;
   /** @type {(() => void) | null} */
   let viewMascotCleanup = null;
-  let headerMascotActive = true;
 
   const heroPack = getHeroPack(IDEA_PACKS);
   const shelves = buildIdeasShelves(IDEA_PACKS);
@@ -76,20 +75,14 @@ export function createIdeasScreen(root, actions) {
   const surpriseSheen = document.createElement("span");
   surpriseSheen.className = "ideas-surprise-sheen";
   surpriseSheen.setAttribute("aria-hidden", "true");
-  const headerMascotWrap = document.createElement("span");
-  headerMascotWrap.className = "pozy-squircle--chip";
-  headerMascotWrap.setAttribute("aria-hidden", "true");
-  const headerMascot = createSquircleMascot({
-    size: "mini",
-    interactive: false,
-    active: true,
-    fixedExpression: "happy"
-  });
-  headerMascotWrap.appendChild(headerMascot.el);
+  const surpriseSpark = document.createElement("span");
+  surpriseSpark.className = "ideas-surprise-spark";
+  surpriseSpark.setAttribute("aria-hidden", "true");
+  surpriseSpark.appendChild(createUiIcon("sparkle", 15, 1.85, "currentColor"));
   const surpriseLabel = document.createElement("span");
   surpriseLabel.className = "ideas-surprise-label";
   surpriseLabel.textContent = "Подкинь идею";
-  surpriseBtn.append(surpriseSheen, headerMascotWrap, surpriseLabel);
+  surpriseBtn.append(surpriseSheen, surpriseSpark, surpriseLabel);
   surpriseBtn.addEventListener("click", openSurprise);
   headerBlock.append(titleEl, surpriseBtn);
 
@@ -226,10 +219,6 @@ export function createIdeasScreen(root, actions) {
   /** @param {import("../../core/types.js").AppState} state */
   function render(state) {
     lastState = state;
-    if (!headerMascotActive) {
-      headerMascot.update({ active: true });
-      headerMascotActive = true;
-    }
     destroyViewMascots();
     clearObserver();
 
@@ -295,10 +284,6 @@ export function createIdeasScreen(root, actions) {
   function cleanup() {
     clearObserver();
     destroyViewMascots();
-    if (headerMascotActive) {
-      headerMascot.update({ active: false });
-      headerMascotActive = false;
-    }
     if (shelfUnmountTimerId !== null) {
       window.clearTimeout(shelfUnmountTimerId);
       shelfUnmountTimerId = null;

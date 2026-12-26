@@ -17,6 +17,8 @@ import { detectPoseOnImage, getWorldLandmarksForPose } from "./mediapipeService.
  * @property {number} [aspect]
  * @property {() => boolean} [isStale]
  * @property {() => boolean} [isMpLoading]
+ * @property {typeof detectPoseOnImage} [detectPoseOnImage]
+ * @property {typeof detectFaceOnImage} [detectFaceOnImage]
  *
  * @typedef {
  *   | {
@@ -52,8 +54,15 @@ export async function runImportPoseCascade(img, options = {}) {
       ? options.aspect
       : rawW / Math.max(1, rawH);
   const checkStale = () => Boolean(options.isStale?.());
+  const detectPose = options.detectPoseOnImage || detectPoseOnImage;
+  const detectFace = options.detectFaceOnImage || detectFaceOnImage;
+  let heavyTimedOut = false;
 
-  const detectedPose = await detectPoseOnImage(img);
+  const detectedPose = await detectPose(img, {
+    onTimeout: () => {
+      heavyTimedOut = true;
+    }
+  });
   if (checkStale()) return { kind: "stale" };
 
   const poseOk =
@@ -70,11 +79,15 @@ export async function runImportPoseCascade(img, options = {}) {
     };
   }
 
+  if (heavyTimedOut) {
+    return { kind: "no_human_detected", detected: false };
+  }
+
   if (options.isMpLoading?.()) {
     return { kind: "mp_loading" };
   }
 
-  const faceResult = await detectFaceOnImage(img);
+  const faceResult = await detectFace(img);
   if (checkStale()) return { kind: "stale" };
 
   if (faceResult?.found && faceResult.faceData && faceResult.faceData.autoDetected !== false) {

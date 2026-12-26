@@ -70,7 +70,7 @@ export function createGalleryScreen(root, options = {}) {
       xrayHold = false;
       xrayPinned = false;
     },
-    onShowDeleteToast: (text, opts) => options.onToast?.(text, opts)
+    onShowDeleteToast: options.onToast ? (text, opts) => options.onToast?.(text, opts) : undefined
   });
 
   const destroyEmptyMascot = () => {

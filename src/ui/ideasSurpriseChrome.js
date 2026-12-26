@@ -23,7 +23,7 @@ function buildSurpriseIconBtn(cls, icon, size, sw, label) {
 }
 
 /**
- * Создаёт штамп свайпа (`Дальше` / `+ В мой сет`).
+ * Создаёт штамп свайпа (`Дальше` / `+ В подборку`).
  * @param {"skip" | "save"} mod
  * @param {import("./uiIcons.js").UiIconName} icon
  * @param {string} label
@@ -37,7 +37,7 @@ export function buildSurpriseSwipeStamp(mod, icon, label) {
 }
 
 /**
- * Собирает шапку шторки «Подкинь идею» с пилюлей `✓ В сете N`, контекстным Undo и кнопкой `×`.
+ * Собирает шапку шторки «Подкинь идею» с пилюлей `✓ В подборке N`, контекстным Undo и кнопкой `×`.
  * @param {{
  *   headSq: HTMLSpanElement,
  *   isEn: boolean,
@@ -59,7 +59,7 @@ export function buildSurpriseHeader(opts) {
   const right = mkEl("div", "surprise-head-right");
   if (ideaSetIds.length > 0) {
     const cls = `surprise-set-pill tabnum${setBumped ? " is-bumping" : ""}`;
-    const label = isEn ? `In set ${ideaSetIds.length}` : `В сете ${ideaSetIds.length}`;
+    const label = isEn ? `In set ${ideaSetIds.length}` : `В подборке ${ideaSetIds.length}`;
     const pill = buildSurpriseIconBtn(cls, "check", 12, 2.5, label);
     pill.addEventListener("click", onShootSet);
     right.appendChild(pill);
@@ -163,7 +163,7 @@ export function buildSurpriseMeta(item, inSet, isEn, onOpenPack) {
   const mTop = mkEl("div", "surprise-meta-top");
   const packLink = mkEl("button", "surprise-pack-link");
   packLink.append(
-    mkEl("span", "", isEn ? "Full pack" : "Весь пак"),
+    mkEl("span", "", isEn ? "Full pack" : "Вся подборка"),
     createUiIcon("arrowRight", 13, 2.2)
   );
   packLink.addEventListener("click", onOpenPack);
@@ -180,7 +180,7 @@ export function buildSurpriseMeta(item, inSet, isEn, onOpenPack) {
   mSub.appendChild(mkEl("span", "surprise-pack-name", item.pack.title));
   if (inSet) {
     const pill = mkEl("span", "surprise-inset-pill");
-    pill.append(createUiIcon("check", 10, 2.5), mkEl("span", "", isEn ? "In set" : "В сете"));
+    pill.append(createUiIcon("check", 10, 2.5), mkEl("span", "", isEn ? "In set" : "В подборке"));
     mSub.appendChild(pill);
   }
   meta.append(mTop, mSub);

@@ -1,9 +1,15 @@
 import { AudioFX } from "../../services/audioFx.js";
 import { Haptics } from "../../services/hapticsService.js";
-import { deleteShot } from "../../state/store.js";
+import { revokeShotObjectUrl } from "../../services/shotMediaService.js";
+import { detachShotForUndo, restoreDetachedShot } from "../../state/store.js";
+
+const DELETE_ANIMATION_MS = 170;
+const UNDO_DURATION_MS = 4500;
+
+/** @typedef {{ shot: import("../../core/types.js").CapturedShot, index: number }} PendingDeletedShot */
 
 /**
- * Контроллер удаления кадра в Галерее (pre-extract из `galleryScreen.js`).
+ * Контроллер отложенного удаления кадра в Галерее с Undo-окном `4500ms` и защитой ObjectURL.
  * @param {{
  *   stage: HTMLElement,
  *   btnDelete: HTMLButtonElement,
@@ -16,10 +22,87 @@ export function createGalleryDeleteUndoController(deps) {
   let deletingId = null;
   /** @type {number | null} */
   let deleteTimerId = null;
+  /** @type {PendingDeletedShot | null} */
+  let pending = null;
+  /** @type {number | null} */
+  let undoTimerId = null;
+  let pageHideBound = false;
+
+  function commitPendingNow() {
+    if (undoTimerId !== null) {
+      window.clearTimeout(undoTimerId);
+      undoTimerId = null;
+    }
+    const current = pending;
+    if (!current) return;
+    pending = null;
+    revokeShotObjectUrl(current.shot);
+  }
+
+  /** @param {PendingDeletedShot} expected */
+  function undoPending(expected) {
+    if (pending !== expected) return;
+    if (undoTimerId !== null) {
+      window.clearTimeout(undoTimerId);
+      undoTimerId = null;
+    }
+    pending = null;
+    restoreDetachedShot(expected.shot, expected.index);
+  }
+
+  function cancelAnimation() {
+    if (deleteTimerId !== null) {
+      window.clearTimeout(deleteTimerId);
+      deleteTimerId = null;
+    }
+    deletingId = null;
+    deps.btnDelete.disabled = false;
+    deps.stage.classList.remove("is-deleting");
+  }
+
+  function handlePageHide() {
+    cancelAnimation();
+    commitPendingNow();
+  }
+
+  /** @param {string} targetId */
+  function finishDelete(targetId) {
+    cancelAnimation();
+    const detached = detachShotForUndo(targetId);
+    if (!detached.removed) return;
+    /** @type {PendingDeletedShot} */
+    const current = { shot: detached.shot, index: detached.index };
+    pending = current;
+    if (!deps.onShowDeleteToast) {
+      commitPendingNow();
+      return;
+    }
+    const shown = deps.onShowDeleteToast("Кадр удалён", {
+      durationMs: UNDO_DURATION_MS,
+      action: {
+        label: "Отменить",
+        onClick: () => undoPending(current)
+      }
+    });
+    if (pending !== current) return;
+    if (shown === false) {
+      commitPendingNow();
+      return;
+    }
+    undoTimerId = window.setTimeout(() => {
+      undoTimerId = null;
+      if (pending === current) commitPendingNow();
+    }, UNDO_DURATION_MS);
+  }
 
   /** @param {string} targetId */
   function requestDelete(targetId) {
     if (!targetId || deletingId) return false;
+    commitPendingNow();
+    if (!pageHideBound && typeof window.addEventListener === "function") {
+      window.addEventListener("pagehide", handlePageHide);
+      pageHideBound = true;
+    }
     AudioFX.xraySuedeStop();
     AudioFX.toggleSwitch(false);
     Haptics.tick();
@@ -27,23 +110,17 @@ export function createGalleryDeleteUndoController(deps) {
     deletingId = targetId;
     deps.btnDelete.disabled = true;
     deps.stage.classList.add("is-deleting");
-    if (deleteTimerId !== null) window.clearTimeout(deleteTimerId);
     deleteTimerId = window.setTimeout(() => {
-      deleteTimerId = null;
-      deletingId = null;
-      deps.btnDelete.disabled = false;
-      if (deleteShot(targetId)) deps.onShowDeleteToast?.("Кадр удалён");
-    }, 170);
+      finishDelete(targetId);
+    }, DELETE_ANIMATION_MS);
     return true;
   }
 
   function cleanup() {
-    deletingId = null;
-    deps.btnDelete.disabled = false;
-    if (deleteTimerId !== null) {
-      window.clearTimeout(deleteTimerId);
-      deleteTimerId = null;
-    }
+    cancelAnimation();
+    commitPendingNow();
+    window.removeEventListener?.("pagehide", handlePageHide);
+    pageHideBound = false;
   }
 
   return {

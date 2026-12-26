@@ -166,9 +166,49 @@
   }
 }
 
+.mist-cancel-btn {
+  position: relative;
+  z-index: 4;
+  min-height: 44px;
+  min-width: 112px;
+  padding: 0 20px;
+  border-radius: var(--r-full);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: rgba(243, 246, 252, 0.92);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform 0.2s var(--spring),
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
+}
+.mist-cancel-btn[hidden] {
+  display: none;
+}
+.mist-cancel-btn:hover {
+  background: var(--clear-bg-hover);
+  border-color: rgba(255, 255, 255, 0.26);
+  color: #ffffff;
+}
+.mist-cancel-btn:active {
+  transform: scale(0.96);
+}
+.mist-cancel-btn:focus-visible {
+  outline: 2px solid var(--coat-c1);
+  outline-offset: 2px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .deep-mist-pill,
-  .mist-mini-pozy-wrap {
+  .mist-mini-pozy-wrap,
+  .mist-cancel-btn {
     transition: opacity 120ms ease;
   }
   .deep-mist-pill.is-ready,
@@ -177,7 +217,8 @@
   .mist-dot-ring {
     animation: none;
   }
-  .deep-mist-pill.mist-pill {
+  .deep-mist-pill.mist-pill,
+  .mist-cancel-btn:active {
     transform: none;
   }
   .mist-pill-sheen {

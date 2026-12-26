@@ -94,14 +94,14 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("Basket 1 Gallery: X-Ray slice sync, 180ms hold, strip memoization, CSS & error audio", () => {
-  it("computes xMidYMid slice viewBox, updates on img load (full + split), keeps aspect on dismiss & guards stale frames", () => {
+describe("Basket 1 Gallery: X-Ray contain sync, 180ms hold, strip memoization, CSS & error audio", () => {
+  it("computes xMidYMid meet viewBox, updates on img load (full + split), keeps aspect on dismiss & guards stale frames", () => {
     const { root } = setupDom();
     expect(resolveXrayViewBoxSize(0.75)).toEqual({ vw: 300, vh: 400 });
     expect(resolveXrayViewBoxSize(16 / 9)).toEqual({ vw: 711.1, vh: 400 });
     expect(resolveXrayViewBoxSize(9 / 16)).toEqual({ vw: 300, vh: 533.3 });
     const rawSvg = buildXraySkeletonSvg(createDefaultSkeleton(), "lock", null, -1, 1);
-    expect(rawSvg.getAttribute("preserveAspectRatio")).toBe("xMidYMid slice");
+    expect(rawSvg.getAttribute("preserveAspectRatio")).toBe("xMidYMid meet");
     expect(rawSvg.getAttribute("viewBox")).toBe("0 0 400 400");
 
     const screen = createGalleryScreen(root);

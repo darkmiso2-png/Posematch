@@ -1,4 +1,5 @@
 import { getShotImageSrc } from "../../core/galleryLogic.js";
+import { DEFAULT_XRAY_ASPECT } from "../../core/galleryXrayGeometryLogic.js";
 import { shouldShowShotBreakdown } from "../../core/shotBreakdownLogic.js";
 import { createPoseRefMedia, resolvePosePhotoSrc } from "../poseRefMedia.js";
 import { buildXraySkeletonHost, refreshXraySkeletonAspect } from "./galleryXrayView.js";
@@ -11,7 +12,6 @@ export {
   syncGalleryMetaRow
 } from "./galleryMetaMentorView.js";
 
-const DEFAULT_PHOTO_ASPECT = 0.75;
 const MAX_ASPECT_CACHE_SIZE = 64;
 
 /** @type {Map<string, number>} */
@@ -48,7 +48,7 @@ function resolveShotPhotoAspect(shotId, src, img) {
     rememberShotPhotoAspect(shotId, src, natural);
     return natural;
   }
-  return shotAspectCache.get(aspectKey(shotId, src)) ?? DEFAULT_PHOTO_ASPECT;
+  return shotAspectCache.get(aspectKey(shotId, src)) ?? DEFAULT_XRAY_ASPECT;
 }
 
 /**

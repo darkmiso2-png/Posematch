@@ -53,7 +53,7 @@ async function verifyMentorConditionChip(page) {
 }
 
 /**
- * Exercises right-swipe (+ В мой сет), Undo rollback, Next button, and Undo again
+ * Exercises right-swipe (+ В подборку), Undo rollback, Next button, and Undo again
  * so the surprise deck leaves zero lingering set items or open sheets.
  * @param {import("@playwright/test").Page} page
  */
@@ -97,8 +97,8 @@ async function exerciseSurpriseDeckControls(page) {
 }
 
 /**
- * Verifies the live `Золотой стандарт` (`signature`) shelf and `★ Signature` filter (25 packs),
- * then cleanly returns to mode `Все` before opening the Hero sheet.
+ * Verifies the live `Золотой стандарт` (`signature`) curated shelf (8 cards) and `★ Signature`
+ * filter (25 packs), then cleanly returns to mode `Все` before opening the Hero sheet.
  * @param {import("@playwright/test").Page} page
  */
 async function verifySignatureShelfAndFilter(page) {
@@ -109,8 +109,8 @@ async function verifySignatureShelfAndFilter(page) {
     throw new Error(`Expected Signature shelf title «Золотой стандарт», got "${shelfTitle}"`);
   }
   const shelfCards = await sigShelf.locator(".ideas-shelf-card").count();
-  if (shelfCards < 24) {
-    throw new Error(`Expected >= 24 cards in Signature shelf, got ${shelfCards}`);
+  if (shelfCards !== 8) {
+    throw new Error(`Expected 8 curated cards in Signature shelf, got ${shelfCards}`);
   }
 
   const sigChip = page.locator('#screen-ideas .ideas-filter-chip[data-filter="signature"]');
@@ -122,7 +122,7 @@ async function verifySignatureShelfAndFilter(page) {
     .locator("#screen-ideas .ideas-filtered-view .idea-pack-card")
     .count();
   const emptyBoxes = await page.locator("#screen-ideas .ideas-state-box").count();
-  if (sigPressed !== "true" || emptyBoxes > 0 || filteredCards < 25) {
+  if (sigPressed !== "true" || emptyBoxes > 0 || filteredCards !== 25) {
     throw new Error(
       `Signature filter check failed (pressed=${sigPressed}, cards=${filteredCards}, empty=${emptyBoxes})`
     );

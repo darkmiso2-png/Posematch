@@ -43,15 +43,24 @@ export function getWorldLandmarksForPose(pose) {
 }
 
 /**
+ * Сбрасывает кэш WASM-окружения, если в нём всё ещё хранится указанная попытка.
+ * @param {Promise<Awaited<ReturnType<typeof FilesetResolver.forVisionTasks>>> | null} expected
+ */
+export function resetVisionFilesetCache(expected) {
+  if (visionFilesetPromise === expected) {
+    visionFilesetPromise = null;
+  }
+}
+
+/**
  * Переиспользует единый инициализированный FilesetResolver для всех детекторов (Pose и Face).
  * @returns {Promise<Awaited<ReturnType<typeof FilesetResolver.forVisionTasks>>>}
  */
 export function getVisionFileset() {
   if (!visionFilesetPromise) {
-    visionFilesetPromise = FilesetResolver.forVisionTasks(WASM_URL).catch((err) => {
-      visionFilesetPromise = null;
-      throw err;
-    });
+    const attempt = FilesetResolver.forVisionTasks(WASM_URL);
+    visionFilesetPromise = attempt;
+    void attempt.catch(() => resetVisionFilesetCache(attempt));
   }
   return visionFilesetPromise;
 }
@@ -82,6 +91,7 @@ const imageService = createMediapipeImageService({
   videoState,
   getVideoLandmarker: () => landmarker,
   getVisionFileset,
+  resetVisionFilesetCache,
   createLandmarkerWithDelegateFallback,
   attachWorldLandmarks,
   getWorldLandmarksForPose

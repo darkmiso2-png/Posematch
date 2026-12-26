@@ -41,7 +41,7 @@ const FILTER_TABS = [
 ];
 
 /**
- * Экран 1: Каталог «Позы» (живые фото-карточки, фильтры, избранное, сборщик серий).
+ * Экран 1: Каталог «Позы» (живые фото-карточки, фильтры, избранное, сборщик подборок).
  * @param {HTMLElement} root
  * @param {{
  *   onOpenUploadPhoto: () => void,
@@ -108,7 +108,7 @@ export function createPosesScreen(root, actions) {
   seriesTriggerBtn.id = "poses-btn-series";
   seriesTriggerBtn.className = "series-trigger-btn";
   const seriesTriggerTxt = document.createElement("span");
-  seriesTriggerTxt.textContent = "Собрать серию";
+  seriesTriggerTxt.textContent = "Собрать подборку";
   seriesTriggerBtn.append(createUiIcon("layers", 14, 1.9), seriesTriggerTxt);
   seriesTriggerBtn.addEventListener("click", () => {
     const s = getState();

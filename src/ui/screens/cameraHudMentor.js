@@ -62,6 +62,9 @@ export function createCameraHudMentor(deps) {
   let attached = false;
   /** @type {HTMLElement | null} */
   let boundPitchTag = null;
+  /** @type {HTMLElement | null} */
+  let boundSilhouettePill = null;
+  let silhouetteWhisperOpen = false;
 
   function clearHideTimer() {
     if (hideTimerId !== null) {
@@ -73,6 +76,8 @@ export function createCameraHudMentor(deps) {
   function hide() {
     clearHideTimer();
     activeAction = null;
+    silhouetteWhisperOpen = false;
+    boundSilhouettePill?.setAttribute?.("aria-pressed", "false");
     whisperEl.hidden = true;
     ctaBtn.hidden = true;
     ctaBtn.textContent = "";
@@ -85,12 +90,15 @@ export function createCameraHudMentor(deps) {
    * @param {{
    *   actionLabel?: string,
    *   onAction?: () => void,
-   *   expression?: import("../squircleMascot.js").PozyExpression
+   *   expression?: import("../squircleMascot.js").PozyExpression,
+   *   source?: "silhouette"
    * }} [opts]
    */
   function show(text, opts = {}) {
     if (!text || deps.isDockOpen()) return;
     clearHideTimer();
+    silhouetteWhisperOpen = opts.source === "silhouette";
+    boundSilhouettePill?.setAttribute?.("aria-pressed", String(silhouetteWhisperOpen));
     mascot.update({ fixedExpression: opts.expression || "wink", active: false });
     textEl.textContent = text;
     if (opts.actionLabel && typeof opts.onAction === "function") {
@@ -134,6 +142,34 @@ export function createCameraHudMentor(deps) {
     show(
       `Сейчас ${safeScore}% совпадения. Белая риска на кольце — порог ${thr}%, на нём кадр снимется сам.`
     );
+  }
+
+  /** @param {Event} [e] */
+  function handleSilhouettePillClick(e) {
+    e?.stopPropagation?.();
+    if (!boundSilhouettePill || boundSilhouettePill.hidden || deps.isDockOpen()) return;
+    if (silhouetteWhisperOpen && !whisperEl.hidden) {
+      AudioFX.softDismiss();
+      Haptics.tick();
+      hide();
+      return;
+    }
+    const hasTimer5 = deps.getState().settings.timer === 5;
+    const text = hasTimer5
+      ? "Таймер 5с уже включён! Для этой позы я накладываю контур без голоса и автозатвора — жми затвор и встань в силуэт."
+      : "Для этой позы я накладываю контур без голоса и автозатвора — включи таймер 5с и встань в силуэт.";
+    show(text, {
+      source: "silhouette",
+      actionLabel: hasTimer5 ? undefined : "Таймер 5с",
+      onAction: hasTimer5
+        ? undefined
+        : () => {
+            AudioFX.toggleSwitch(true);
+            Haptics.tick();
+            updateSettings({ timer: 5 });
+            hide();
+          }
+    });
   }
 
   /** @param {Event} [e] */
@@ -203,6 +239,14 @@ export function createCameraHudMentor(deps) {
       boundPitchTag = pitchTag;
       boundPitchTag.addEventListener("click", handlePitchTagClick);
     }
+    const silPill = /** @type {HTMLElement | null} */ (
+      hintStack.querySelector?.("#cam-silhouette-pill") || null
+    );
+    if (silPill && silPill !== boundSilhouettePill) {
+      boundSilhouettePill?.removeEventListener("click", handleSilhouettePillClick);
+      boundSilhouettePill = silPill;
+      boundSilhouettePill.addEventListener("click", handleSilhouettePillClick);
+    }
   }
 
   function detach() {
@@ -216,6 +260,10 @@ export function createCameraHudMentor(deps) {
     if (boundPitchTag) {
       boundPitchTag.removeEventListener("click", handlePitchTagClick);
       boundPitchTag = null;
+    }
+    if (boundSilhouettePill) {
+      boundSilhouettePill.removeEventListener("click", handleSilhouettePillClick);
+      boundSilhouettePill = null;
     }
   }
 

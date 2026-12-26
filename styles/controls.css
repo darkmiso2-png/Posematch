@@ -284,6 +284,10 @@
   opacity: 1;
   transform: translate(-50%, 0) scale(1);
 }
+.app-toast.is-show.is-interactive {
+  padding: 0 6px 0 14px;
+  pointer-events: auto;
+}
 .app-toast.is-error {
   border-color: rgba(248, 113, 113, 0.42);
   color: #fecaca;
@@ -294,6 +298,41 @@
   line-height: 1;
   color: rgba(255, 255, 255, 0.86);
 }
+.toast-action-btn {
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--coat-c1);
+  font-size: 12.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background 0.16s ease,
+    transform 0.14s var(--spring);
+}
+.toast-action-btn[hidden] {
+  display: none;
+}
+@media (hover: hover) {
+  .toast-action-btn:hover {
+    background: color-mix(in srgb, var(--coat-c1) 14%, transparent);
+  }
+}
+.toast-action-btn:active {
+  transform: scale(0.95);
+}
+.toast-action-btn:focus-visible {
+  outline: 2px solid var(--coat-c1);
+  outline-offset: -2px;
+}
 
 @media (prefers-reduced-motion: reduce) {
   .seg-sliding-thumb,
@@ -301,7 +340,8 @@
   .switch,
   .switch::after,
   .set-range-input::-webkit-slider-thumb,
-  .app-toast {
+  .app-toast,
+  .toast-action-btn {
     transition: none;
     animation: none;
   }
