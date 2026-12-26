@@ -5,7 +5,7 @@ import { decodeStockPhotoLandmarks, getStockPhotoAspect } from "../src/core/stoc
 import { COACH_HINT_KEYS, WELCOME_SEEN_KEY } from "../src/core/welcomeLogic.js";
 
 export const QA_CUSTOM_POSE_ID = "qa-custom-pose-1";
-export const QA_CUSTOM_POSE_PHOTO = "./assets/images/pose-stand-straight.webp";
+export const QA_CUSTOM_POSE_PHOTO = "./assets/images/pack-b02-city-angles.webp";
 
 const EXISTING_SCREEN_WELCOME_SEED = /** @type {const} */ ({
   [WELCOME_SEEN_KEY]: "1",

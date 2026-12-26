@@ -142,7 +142,7 @@ export function renderIdeaSurpriseSheet(panel, payload, ctx, deps, navigateSheet
         const res = deps.onShootIdeaSet?.(ideaSetIds);
         if (res && !res.ok) {
           errBox.textContent =
-            res.error || t("Не удалось запустить твой сет.", "Could not start your set.");
+            res.error || t("Не удалось запустить твою подборку.", "Could not start your set.");
           errBox.hidden = false;
         }
       },
@@ -226,7 +226,7 @@ export function renderIdeaSurpriseSheet(panel, payload, ctx, deps, navigateSheet
     const saveStamp = buildSurpriseSwipeStamp(
       "save",
       inSet ? "check" : "plus",
-      inSet ? t("Уже в сете", "In set") : t("В мой сет", "Add to set")
+      inSet ? t("Уже в подборке", "In set") : t("В подборку", "Add to set")
     );
     cardEl.append(createSheetPoseCover(item.pose, item.pose.name), skipStamp, saveStamp);
 

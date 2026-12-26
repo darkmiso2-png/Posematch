@@ -28,10 +28,14 @@ export const THRESHOLD_MENTOR_TIP =
  * @returns {string}
  */
 export function resolveModeMentorTip(mode, autoThreshold, isSilhouette) {
+  if (isSilhouette) {
+    if (mode === "burst") {
+      return "Силуэт работает по контуру без голоса и автозатвора — 3 кадра снимутся по кнопке или таймеру 5с.";
+    }
+    return "Силуэт работает по контуру без голоса и автозатвора — нажми затвор или включи таймер 5с.";
+  }
   if (mode === "burst") {
-    return isSilhouette
-      ? "В Силуэте серия из 3 кадров запускается кнопкой затвора — без лишнего порога %."
-      : "3 кадра подряд — Пози сам выберет самый чёткий, без моргания.";
+    return "3 кадра подряд — Пози сам выберет самый чёткий, без моргания.";
   }
   if (mode === "auto") {
     return `Автозатвор снимет сам через 0,8 с, когда попадёшь в ${autoThreshold}%.`;

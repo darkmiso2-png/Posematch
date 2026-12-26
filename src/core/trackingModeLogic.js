@@ -197,6 +197,84 @@ export function resolveEffectiveCameraOverlayStyle(ref, requestedStyle) {
 }
 
 /**
+ * Возвращает честную маркировку режима трекинга позы (`0` middot, legacy `{}` -> `"skeleton"`).
+ * @param {{ trackingMode?: unknown } | null | undefined} pose
+ * @param {"RU" | "EN"} [lang]
+ * @returns {{
+ *   mode: import("./types.js").TrackingMode,
+ *   supportsVoiceAuto: boolean,
+ *   tone: "amber" | "coating",
+ *   shortLabel: string,
+ *   detailLabel: string,
+ *   cameraPillLabel: string
+ * }}
+ */
+export function resolvePoseTrackingBadge(pose, lang = "RU") {
+  const isEn = lang === "EN";
+  const mode = resolvePoseTrackingMode(pose);
+  if (mode === "silhouette") {
+    return {
+      mode: "silhouette",
+      supportsVoiceAuto: false,
+      tone: "amber",
+      shortLabel: isEn ? "Silhouette, 5s" : "Силуэт, 5с",
+      detailLabel: isEn
+        ? "Silhouette: contour and 5s timer (no voice/auto)"
+        : "Силуэт: контур и таймер 5с (без автозатвора и голоса)",
+      cameraPillLabel: isEn ? "Silhouette: no auto, 5s timer" : "Силуэт: без авто, таймер 5с"
+    };
+  }
+  if (mode === "face") {
+    return {
+      mode: "face",
+      supportsVoiceAuto: true,
+      tone: "coating",
+      shortLabel: isEn ? "Auto" : "Авто",
+      detailLabel: isEn ? "Portrait voice and auto-shutter" : "Голос и автозатвор (портрет)",
+      cameraPillLabel: ""
+    };
+  }
+  return {
+    mode: "skeleton",
+    supportsVoiceAuto: true,
+    tone: "coating",
+    shortLabel: isEn ? "Auto" : "Авто",
+    detailLabel: isEn ? "Voice and auto-shutter" : "Голос и автозатвор",
+    cameraPillLabel: ""
+  };
+}
+
+/**
+ * Считает соотношение авто-поз и силуэтных поз в подборке (`0` middot).
+ * @param {readonly ({ trackingMode?: unknown } | null | undefined)[] | null | undefined} poses
+ * @param {"RU" | "EN"} [lang]
+ * @returns {{ total: number, autoCount: number, silhouetteCount: number, label: string }}
+ */
+export function summarizePackTracking(poses, lang = "RU") {
+  const list = Array.isArray(poses) ? poses : [];
+  const isEn = lang === "EN";
+  const total = list.length;
+  let silhouetteCount = 0;
+  for (const pose of list) {
+    if (isSilhouetteTrackingMode(pose)) silhouetteCount += 1;
+  }
+  const autoCount = total - silhouetteCount;
+  let label = "";
+  if (total > 0) {
+    if (silhouetteCount === 0) {
+      label = isEn ? "Voice and auto" : "Голос и авто";
+    } else if (autoCount === 0) {
+      label = isEn ? "Silhouette, 5s timer" : "Силуэт, таймер 5с";
+    } else {
+      label = isEn
+        ? `${autoCount} auto, ${silhouetteCount} silhouette`
+        : `${autoCount} авто, ${silhouetteCount} силуэт`;
+    }
+  }
+  return { total, autoCount, silhouetteCount, label };
+}
+
+/**
  * Формирует решение конвейера камеры для режима `"silhouette"`:
  * без оценки скелета, без автоспуска, без голосовых подсказок и без HUD-пилюли «Встань в кадр».
  * @param {number} shutterCooldownMs

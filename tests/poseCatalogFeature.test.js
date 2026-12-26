@@ -106,7 +106,7 @@ describe("0.3a: 6 базовых поз и локальные фото-рефе�
       "full",
       "closeup"
     ]);
-    expect(presets.map((p) => p.favorite)).toEqual([true, true, true, false, false, false]);
+    expect(presets.map((p) => p.favorite)).toEqual([false, false, false, false, false, false]);
 
     for (const preset of presets) {
       expect(preset.isCustom).toBe(false);
@@ -133,12 +133,7 @@ describe("0.3a: 6 базовых поз и локальные фото-рефе�
         expect(filterPoses(catalog, "full", false)).toHaveLength(4);
         expect(filterPoses(catalog, "waist", false)).toHaveLength(2);
         expect(filterPoses(catalog, "closeup", false)).toHaveLength(1);
-        expect(filterPoses(catalog, "all", true).map((p) => p.id)).toEqual([
-          "stand-straight",
-          "half-turn",
-          "wall-lean",
-          "c-1"
-        ]);
+        expect(filterPoses(catalog, "all", true).map((p) => p.id)).toEqual(["c-1"]);
         expect(filterPoses(catalog, "mine", true).map((p) => p.id)).toEqual(["c-1"]);
       });
 
@@ -216,14 +211,14 @@ describe("0.3a: 6 базовых поз и локальные фото-рефе�
       vi.unstubAllGlobals();
     });
 
-    it("persists preset favorite overrides (including un-favoriting defaults) across reload", () => {
-      expect(getState().presets.find((p) => p.id === "stand-straight")?.favorite).toBe(true);
+    it("persists preset favorite overrides across reload", () => {
+      expect(getState().presets.find((p) => p.id === "stand-straight")?.favorite).toBe(false);
       const res = togglePoseFavorite("stand-straight");
-      expect(res).toEqual({ ok: true, favorite: false });
-      expect(loadPresetFavoriteOverrides()["stand-straight"]).toBe(false);
+      expect(res).toEqual({ ok: true, favorite: true });
+      expect(loadPresetFavoriteOverrides()["stand-straight"]).toBe(true);
 
       const reloaded = createInitialState();
-      expect(reloaded.presets.find((p) => p.id === "stand-straight")?.favorite).toBe(false);
+      expect(reloaded.presets.find((p) => p.id === "stand-straight")?.favorite).toBe(true);
       const applied = applyFavoriteOverrides(buildInitialPresets(), { "chair-sit": true });
       expect(applied.find((p) => p.id === "chair-sit")?.favorite).toBe(true);
 
@@ -274,7 +269,7 @@ describe("0.3a: 6 базовых поз и локальные фото-рефе�
     });
 
     it("preserves framing, favorite, bg and photoUrl on export/import round-trip", () => {
-      const presets = buildInitialPresets();
+      const presets = buildInitialPresets().map((p, i) => (i === 0 ? { ...p, favorite: true } : p));
       const raw = serializePosesCollection(presets);
       const imported = parseImportedPosesJson(raw, presets);
       expect(imported?.importedCount).toBe(6);

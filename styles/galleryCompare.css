@@ -66,6 +66,15 @@
   position: relative;
   min-width: 0;
   overflow: hidden;
+  background: #0d1016;
+}
+.gal-split-pane .gal-split-media {
+  background: #0d1016 !important;
+}
+.gal-split-pane .pose-ref-photo {
+  object-fit: contain;
+  object-position: center !important;
+  transform: none;
 }
 .gal-split-media svg {
   width: 86%;

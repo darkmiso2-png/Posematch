@@ -122,9 +122,9 @@ function buildEmptyIdeasFilterState(onReset, onOpenSurprise) {
  * Собирает поток режима «Все»: Hero, непустые полки и 2-колоночную сетку 3:4 с sentinel.
  * @param {{
  *   heroPack: import("../../core/ideasTypes.js").IdeaPack,
- *   shelves: readonly { id: import("../../core/ideasTypes.js").IdeaShelfId, title: string, packs: import("../../core/ideasTypes.js").IdeaPack[] }[],
+ *   shelves: readonly { id: import("../../core/ideasTypes.js").IdeaShelfId, title: string, packs: import("../../core/ideasTypes.js").IdeaPack[], previewPacks?: import("../../core/ideasTypes.js").IdeaPack[] }[],
  *   allCollectionPacks: readonly import("../../core/ideasTypes.js").IdeaPack[],
- *   totalPackCount: number,
+ *   totalPackCount?: number,
  *   visibleCount: number,
  *   supportsObserver: boolean,
  *   subscreenClosed: boolean,
@@ -154,6 +154,7 @@ export function buildIdeasAllFlow(params) {
       shelfId: shelf.id,
       title: shelf.title,
       packs: shelf.packs,
+      previewPacks: shelf.previewPacks,
       addedIds: params.addedIds,
       onOpenShelf: params.onOpenShelf,
       onOpenPack: params.onOpenPack
@@ -201,7 +202,11 @@ export function buildIdeasAllFlow(params) {
     sentinel = buildLoadSentinel();
     allSection.appendChild(sentinel);
   } else {
-    const finale = buildFinaleSurpriseBlock(params.totalPackCount, true, params.onOpenSurprise);
+    const finale = buildFinaleSurpriseBlock(
+      params.allCollectionPacks.length,
+      true,
+      params.onOpenSurprise
+    );
     destroyMascot = finale.destroy;
     allSection.appendChild(finale.el);
   }

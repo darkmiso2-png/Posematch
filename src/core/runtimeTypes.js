@@ -34,6 +34,8 @@
  * @property {MistLoaderMode} mode - Сценарий загрузки ("camera" | "photo")
  * @property {string} [text] - Текст статуса на время сканирования
  * @property {boolean} [playAppearSound] - Проиграть мягкий входной аккорд (если звук разблокирован)
+ * @property {() => void} [onCancel] - Колбэк отмены загрузки (показывает кнопку «Отмена» и включает Escape)
+ * @property {string} [cancelLabel] - Подпись кнопки отмены (по умолчанию «Отмена»)
  *
  * @typedef {Object} MistLoaderCompleteOptions
  * @property {string} [readyText] - Текст статуса на фазе готовности

@@ -1,3 +1,4 @@
+import { GALLERY_MAX_SHOTS } from "../core/constants.js";
 import {
   appendShotWithLruLimit,
   removeShotAndResolveSelection,
@@ -43,6 +44,54 @@ export function createShotActions(state, notify) {
     state.selectedShotId = res.selectedShotId;
     notify();
     revokeShotObjectUrl(res.removedShot);
+    return true;
+  }
+
+  /**
+   * Временно изымает снимок из ленты без освобождения ObjectURL (для отложенного Undo).
+   * @param {string} shotId
+   * @returns {
+   *   | { removed: true, shot: import("../core/types.js").CapturedShot, index: number }
+   *   | { removed: false }
+   * }
+   */
+  function detachShotForUndo(shotId) {
+    const index = state.shots.findIndex((item) => item.id === shotId);
+    const res = removeShotAndResolveSelection(state.shots, shotId, state.selectedShotId);
+    if (!res.removed || !res.removedShot || index < 0) return { removed: false };
+    state.shots = res.shots;
+    state.selectedShotId = res.selectedShotId;
+    notify();
+    return { removed: true, shot: res.removedShot, index };
+  }
+
+  /**
+   * Идемпотентно возвращает отложенно удалённый снимок на исходную позицию с соблюдением LRU-лимита.
+   * @param {import("../core/types.js").CapturedShot} shot
+   * @param {number} index
+   * @returns {boolean}
+   */
+  function restoreDetachedShot(shot, index) {
+    if (!shot || !shot.id) return false;
+    if (state.shots.some((item) => item.id === shot.id)) return false;
+    const nextShots = [...state.shots];
+    const safeIndex = Number.isFinite(index)
+      ? Math.max(0, Math.min(Math.floor(index), nextShots.length))
+      : 0;
+    nextShots.splice(safeIndex, 0, shot);
+    /** @type {import("../core/types.js").CapturedShot[]} */
+    const evicted = [];
+    while (nextShots.length > GALLERY_MAX_SHOTS) {
+      let evictIdx = nextShots.length - 1;
+      if (nextShots[evictIdx].id === shot.id) evictIdx -= 1;
+      if (evictIdx < 0) break;
+      const [removed] = nextShots.splice(evictIdx, 1);
+      if (removed) evicted.push(removed);
+    }
+    state.shots = nextShots;
+    state.selectedShotId = shot.id;
+    notify();
+    if (evicted.length > 0) revokeShotsObjectUrls(evicted);
     return true;
   }
 
@@ -119,6 +168,8 @@ export function createShotActions(state, notify) {
     addCapturedShot,
     selectShot,
     deleteShot,
+    detachShotForUndo,
+    restoreDetachedShot,
     clearShots,
     setShowSkeletonOverlay,
     annotateBurstGroup

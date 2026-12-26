@@ -56,7 +56,8 @@ describe("0.18b / v1.3: ideasScreenLogic & IdeasScreen", () => {
     expect(getHomeShelfPacks().length).toBeGreaterThan(0);
     expect(getDuoShelfPacks().length).toBeGreaterThan(0);
     expect(buildIdeasShelves().map((s) => s.id)).toEqual(["signature", "home", "duo"]);
-    expect(getAllCollectionPacks().some((p) => p.id === hero.id)).toBe(false);
+    expect(getAllCollectionPacks()).toHaveLength(IDEA_PACKS.length);
+    expect(getAllCollectionPacks().at(-1)?.id).toBe(hero.id);
     expect(getFilteredIdeaPacks("signature")).toHaveLength(25);
     expect(getFilteredIdeaPacks("signature").every((p) => p.tier === "signature")).toBe(true);
     expect(getFilteredIdeaPacks("portrait").every((p) => p.tags.includes("portrait"))).toBe(true);
@@ -97,6 +98,8 @@ describe("0.18b / v1.3: ideasScreenLogic & IdeasScreen", () => {
       root.querySelector(".ideas-surprise-btn")
     );
     expect(surpriseBtn).not.toBeNull();
+    expect(surpriseBtn?.querySelector(".ideas-surprise-spark")).not.toBeNull();
+    expect(surpriseBtn?.querySelector(".pozy-squircle")).toBeNull();
     expect(root.textContent).not.toContain("\u00b7");
     surpriseBtn?.click();
     expect(onOpenSurprise).toHaveBeenCalledTimes(1);
@@ -122,9 +125,14 @@ describe("0.18b / v1.3: ideasScreenLogic & IdeasScreen", () => {
       "duo"
     ]);
 
-    // Без IntersectionObserver все 25 карточек показываются сразу без sentinel
+    // Полка signature показывает 8 курированных хитов, а подэкран — все 25
+    expect(shelves[0].querySelectorAll(".ideas-shelf-card")).toHaveLength(8);
+
+    // Без IntersectionObserver все 26 карточек показываются сразу без sentinel
     const allCards = root.querySelectorAll(".idea-pack-card");
     expect(allCards).toHaveLength(getAllCollectionPacks().length);
+    expect(root.querySelector(".ideas-section-count")?.textContent).toBe("26");
+    expect(root.querySelector(".ideas-end-note")?.textContent).toBe("Все 26 подборок просмотрены");
     expect(root.querySelector(".ideas-load-sentinel")).toBeNull();
 
     // Фильтр «Signature» скрывает Hero/полки и показывает все 25 Signature-подборок
@@ -233,6 +241,9 @@ describe("0.18b / v1.3: ideasScreenLogic & IdeasScreen", () => {
     expect(root.querySelector(".ideas-main-layer")?.classList.contains("is-recessed")).toBe(true);
     expect(root.querySelector(".ideas-subscreen")?.classList.contains("is-open")).toBe(true);
     expect(root.querySelector(".ideas-subscreen-title")?.textContent).toBe("Золотой стандарт");
+    expect(
+      root.querySelector(".ideas-subscreen")?.querySelectorAll(".idea-pack-card")
+    ).toHaveLength(25);
     expect(root.querySelector(".ideas-subscreen")?.textContent).not.toContain("\u00b7");
 
     // Кнопка ‹ Идеи закрывает подэкран

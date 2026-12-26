@@ -1,6 +1,7 @@
 import { IDEA_PACKS } from "./ideaPacksData.js";
 
 export const FEED_BATCH_SIZE = 4;
+const SIGNATURE_PREVIEW_LIMIT = 8;
 
 /** @type {readonly import("./ideasTypes.js").IdeaShelfId[]} */
 const SHELF_ORDER = ["signature", "home", "duo"];
@@ -31,7 +32,8 @@ const ALL_COLLECTION_PACK_ORDER = [
   "pack-sig-victory",
   "pack-sig-sculpture",
   "pack-sig-golden-era",
-  "pack-edit-city-angles"
+  "pack-edit-city-angles",
+  "pack-edit-silhouette"
 ];
 
 /**
@@ -137,38 +139,83 @@ export function getShelfMeta(shelf, count) {
 }
 
 /**
- * Собирает непустые полки витрины в порядке ["signature", "home", "duo"].
+ * Переносит элементы из `deprioritizeIds` в конец списка с сохранением порядка остальных.
+ * @param {readonly import("./ideasTypes.js").IdeaPack[]} packs
+ * @param {ReadonlySet<string>} deprioritizeIds
+ * @returns {import("./ideasTypes.js").IdeaPack[]}
+ */
+function moveIdsToEnd(packs, deprioritizeIds) {
+  if (deprioritizeIds.size === 0) return [...packs];
+  /** @type {import("./ideasTypes.js").IdeaPack[]} */
+  const primary = [];
+  /** @type {import("./ideasTypes.js").IdeaPack[]} */
+  const deferred = [];
+  for (const pack of packs) {
+    if (deprioritizeIds.has(pack.id)) deferred.push(pack);
+    else primary.push(pack);
+  }
+  return [...primary, ...deferred];
+}
+
+/**
+ * Собирает непустые полки витрины в порядке ["signature", "home", "duo"] с дедупликацией
+ * превью-лент (`previewPacks`) при сохранении полного списка `packs` для подэкранов.
  * @param {readonly import("./ideasTypes.js").IdeaPack[]} [packs]
- * @returns {Array<{ id: import("./ideasTypes.js").IdeaShelfId, title: string, packs: import("./ideasTypes.js").IdeaPack[] }>}
+ * @returns {Array<{
+ *   id: import("./ideasTypes.js").IdeaShelfId,
+ *   title: string,
+ *   packs: import("./ideasTypes.js").IdeaPack[],
+ *   previewPacks: import("./ideasTypes.js").IdeaPack[]
+ * }>}
  */
 export function buildIdeasShelves(packs = IDEA_PACKS) {
   if (!Array.isArray(packs) || packs.length === 0) return [];
-  /** @type {Record<import("./ideasTypes.js").IdeaShelfId, import("./ideasTypes.js").IdeaPack[]>} */
+  const heroId = getHeroPack(packs)?.id || "";
+  const sigPacks = getSignaturePacks(packs);
+  const homePacks = getHomeShelfPacks(packs);
+  const duoPacks = getDuoShelfPacks(packs);
+
+  const duoPreview = [...duoPacks];
+  const duoTop2 = new Set(duoPreview.slice(0, 2).map((p) => p.id));
+  const homeDeprioritized = new Set(duoTop2);
+  if (heroId) homeDeprioritized.add(heroId);
+  const homePreview = moveIdsToEnd(homePacks, homeDeprioritized);
+
+  const sigExcluded = new Set([
+    ...homePreview.slice(0, 3).map((p) => p.id),
+    ...duoTop2,
+    ...(heroId ? [heroId] : [])
+  ]);
+  const sigPreview = moveIdsToEnd(sigPacks, sigExcluded).slice(0, SIGNATURE_PREVIEW_LIMIT);
+
+  /** @type {Record<import("./ideasTypes.js").IdeaShelfId, { packs: import("./ideasTypes.js").IdeaPack[], previewPacks: import("./ideasTypes.js").IdeaPack[] }>} */
   const grouped = {
-    signature: getSignaturePacks(packs),
-    home: getHomeShelfPacks(packs),
-    duo: getDuoShelfPacks(packs)
+    signature: { packs: sigPacks, previewPacks: sigPreview },
+    home: { packs: homePacks, previewPacks: homePreview },
+    duo: { packs: duoPacks, previewPacks: duoPreview }
   };
-  /** @type {Array<{ id: import("./ideasTypes.js").IdeaShelfId, title: string, packs: import("./ideasTypes.js").IdeaPack[] }>} */
+  /** @type {Array<{ id: import("./ideasTypes.js").IdeaShelfId, title: string, packs: import("./ideasTypes.js").IdeaPack[], previewPacks: import("./ideasTypes.js").IdeaPack[] }>} */
   const shelves = [];
   for (const id of SHELF_ORDER) {
-    const shelfPacks = grouped[id];
-    if (shelfPacks.length === 0) continue;
-    shelves.push({ id, title: getShelfMeta(id, shelfPacks.length).title, packs: shelfPacks });
+    const entry = grouped[id];
+    if (entry.packs.length === 0) continue;
+    shelves.push({
+      id,
+      title: getShelfMeta(id, entry.packs.length).title,
+      packs: entry.packs,
+      previewPacks: entry.previewPacks
+    });
   }
   return shelves;
 }
 
 /**
- * Список всех подборок (кроме Hero) для 2-колоночной сетки режима «Все».
+ * Список всех подборок витрины (включая Hero в конце) для чётной 2-колоночной сетки режима «Все».
  * @param {readonly import("./ideasTypes.js").IdeaPack[]} [packs]
  * @returns {import("./ideasTypes.js").IdeaPack[]}
  */
 export function getAllCollectionPacks(packs = IDEA_PACKS) {
-  return sortPacksByOrder(
-    packs.filter((p) => !p.isHero),
-    ALL_COLLECTION_PACK_ORDER
-  );
+  return sortPacksByOrder(packs, ALL_COLLECTION_PACK_ORDER);
 }
 
 /**

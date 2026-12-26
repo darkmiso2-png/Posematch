@@ -43,15 +43,24 @@ export function getWorldLandmarksForPose(pose) {
 }
 
 /**
+ * Сбрасывает кэш WASM-окружения, если в нём всё ещё хранится указанная попытка.
+ * @param {Promise<Awaited<ReturnType<typeof FilesetResolver.forVisionTasks>>> | null} expected
+ */
+export function resetVisionFilesetCache(expected) {
+  if (visionFilesetPromise === expected) {
+    visionFilesetPromise = null;
+  }
+}
+
+/**
  * Переиспользует единый инициализированный FilesetResolver для всех детекторов (Pose и Face).
  * @returns {Promise<Awaited<ReturnType<typeof FilesetResolver.forVisionTasks>>>}
  */
 export function getVisionFileset() {
   if (!visionFilesetPromise) {
-    visionFilesetPromise = FilesetResolver.forVisionTasks(WASM_URL).catch((err) => {
-      visionFilesetPromise = null;
-      throw err;
-    });
+    const attempt = FilesetResolver.forVisionTasks(WASM_URL);
+    visionFilesetPromise = attempt;
+    void attempt.catch(() => resetVisionFilesetCache(attempt));
   }
   return visionFilesetPromise;
 }
@@ -62,9 +71,16 @@ export function getVisionFileset() {
  * @param {Omit<Parameters<typeof PoseLandmarker.createFromOptions>[1], "baseOptions">} options
  * @param {string} modelAssetPath
  * @param {string} warnPrefix
+ * @param {() => boolean} [shouldContinue]
  * @returns {Promise<{ instance: PoseLandmarker, delegate: "gpu" | "cpu" }>}
  */
-async function createLandmarkerWithDelegateFallback(vision, options, modelAssetPath, warnPrefix) {
+async function createLandmarkerWithDelegateFallback(
+  vision,
+  options,
+  modelAssetPath,
+  warnPrefix,
+  shouldContinue = () => true
+) {
   const create = (/** @type {"GPU" | "CPU"} */ delegate) =>
     PoseLandmarker.createFromOptions(vision, {
       ...options,
@@ -73,6 +89,7 @@ async function createLandmarkerWithDelegateFallback(vision, options, modelAssetP
   try {
     return { instance: await create("GPU"), delegate: "gpu" };
   } catch (gpuErr) {
+    if (!shouldContinue()) throw new Error("Expired delegate load");
     console.warn(warnPrefix, gpuErr);
     return { instance: await create("CPU"), delegate: "cpu" };
   }
@@ -82,6 +99,7 @@ const imageService = createMediapipeImageService({
   videoState,
   getVideoLandmarker: () => landmarker,
   getVisionFileset,
+  resetVisionFilesetCache,
   createLandmarkerWithDelegateFallback,
   attachWorldLandmarks,
   getWorldLandmarksForPose

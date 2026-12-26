@@ -248,6 +248,19 @@ export function renderCameraScreenState(deps, state) {
     denied.btnRetryCam.hidden = cameraErrorInfo ? !cameraErrorInfo.canRetry : false;
   }
 
+  const showSilhouettePill = Boolean(state.activeReference) && isSilhouette && !hasCameraError;
+  if (header.silhouettePill) {
+    const wasPressed = header.silhouettePill.getAttribute?.("aria-pressed") === "true";
+    header.silhouettePill.hidden = !showSilhouettePill;
+    header.silhouettePill.classList?.toggle("is-show", showSilhouettePill);
+    header.silhouettePill.tabIndex = showSilhouettePill ? 0 : -1;
+    header.silhouettePill.setAttribute?.("aria-hidden", String(!showSilhouettePill));
+    if (!showSilhouettePill) {
+      header.silhouettePill.setAttribute?.("aria-pressed", "false");
+      if (wasPressed) hudMentor?.hide();
+    }
+  }
+
   const showParkMuted =
     Boolean(state.activeReference) &&
     !isSilhouette &&

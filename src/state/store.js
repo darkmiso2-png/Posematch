@@ -235,6 +235,8 @@ export const {
   addCapturedShot,
   selectShot,
   deleteShot,
+  detachShotForUndo,
+  restoreDetachedShot,
   clearShots,
   setShowSkeletonOverlay,
   annotateBurstGroup

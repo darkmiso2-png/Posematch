@@ -6,7 +6,11 @@
  */
 
 import { FaceLandmarker } from "@mediapipe/tasks-vision";
-import { FACE_LANDMARKER_MODEL_URL, IMAGE_PREPROCESS_PAD_RATIO } from "../core/constants.js";
+import {
+  FACE_LANDMARKER_MODEL_URL,
+  FACE_MODEL_LOAD_TIMEOUT_MS,
+  IMAGE_PREPROCESS_PAD_RATIO
+} from "../core/constants.js";
 import { extractFacePoseFromDetection } from "../core/facePoseLogic.js";
 import { remapCroppedLandmarks } from "../core/imageBorderCropLogic.js";
 import { cloneLandmarks, remapPaddedLandmarks } from "../core/poseMath.js";
@@ -15,17 +19,14 @@ import {
   prepareBorderCroppedSource,
   releaseCanvas
 } from "./imagePreprocessService.js";
+import { closeLandmarkerSafe, withLoadTimeout } from "./mediapipeLoadTimeout.js";
 import { enqueueSharedWasmOp, isSharedWasmQueueBusy } from "./mediapipeOpQueue.js";
-import { getVisionFileset as getSharedVisionFileset } from "./mediapipeService.js";
+import {
+  getVisionFileset as getSharedVisionFileset,
+  resetVisionFilesetCache
+} from "./mediapipeService.js";
 
 const IMAGE_FACE_CONFIDENCE = 0.4;
-
-/** @param {{ close?: () => void } | null | undefined} inst */
-const safeClose = (inst) => {
-  try {
-    inst?.close?.();
-  } catch {}
-};
 
 /** @param {HTMLImageElement | HTMLCanvasElement | null | undefined} img */
 function hasImageDimensions(img) {
@@ -98,45 +99,50 @@ export function createFaceImageService(options = {}) {
     });
 
   /** @param {FaceLandmarker | null} inst */
-  const closeSafe = (inst) => {
-    if (!inst) return Promise.resolve();
-    if (!isQueueBusy()) {
-      safeClose(inst);
-      return Promise.resolve();
-    }
-    return enqueueOp(() => safeClose(inst));
-  };
+  const closeSafe = (inst) => closeLandmarkerSafe(inst, isQueueBusy, enqueueOp);
 
   /** @returns {Promise<FaceLandmarker | null>} */
   function ensureInit() {
     if (instance) return Promise.resolve(instance);
     if (initPromise) return initPromise;
     const gen = sessionGen;
-    initPromise = (async () => {
+    let pending = true;
+    const wasm = loadVision();
+    const load = (async () => {
+      const vision = await wasm;
+      pending = false;
+      if (gen !== sessionGen) return null;
       try {
-        const vision = await loadVision();
+        return await buildImageLandmarker(vision, "GPU");
+      } catch {
         if (gen !== sessionGen) return null;
-        /** @type {FaceLandmarker} */
-        let created;
-        try {
-          created = await buildImageLandmarker(vision, "GPU");
-        } catch {
-          if (gen !== sessionGen) return null;
-          created = await buildImageLandmarker(vision, "CPU");
-        }
-        if (gen !== sessionGen) {
-          void closeSafe(created);
-          return null;
-        }
-        instance = created;
-        return created;
-      } catch (err) {
-        console.warn("Face IMAGE landmarker init error:", err);
-        return null;
-      } finally {
-        if (gen === sessionGen) initPromise = null;
+        return await buildImageLandmarker(vision, "CPU");
       }
     })();
+    const expire = () => {
+      if (gen !== sessionGen) return;
+      sessionGen += 1;
+      initPromise = null;
+      if (pending && loadVision === getSharedVisionFileset) {
+        resetVisionFilesetCache(wasm);
+      }
+    };
+    initPromise = withLoadTimeout(load, FACE_MODEL_LOAD_TIMEOUT_MS, expire, closeSafe)
+      .then((created) => {
+        if (gen === sessionGen && created) {
+          instance = created;
+          return created;
+        }
+        if (created) void closeSafe(created);
+        return null;
+      })
+      .catch((err) => {
+        console.warn("Face IMAGE landmarker init error:", err);
+        return null;
+      })
+      .finally(() => {
+        if (gen === sessionGen) initPromise = null;
+      });
     return initPromise;
   }
 

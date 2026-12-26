@@ -47,6 +47,7 @@ export const PRECACHE_ASSETS_URLS = [
   "./styles/importSheets.css",
   "./styles/layout.css",
   "./styles/mistLoader.css",
+  "./styles/mistLoaderPill.css",
   "./styles/poseQrSheet.css",
   "./styles/poses.css",
   "./styles/posesCards.css",

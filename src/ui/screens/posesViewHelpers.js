@@ -3,7 +3,11 @@ import {
   getSeriesOrderNumber,
   resolvePoseFraming
 } from "../../core/poseCatalogLogic.js";
-import { isSkeletonTrackingMode } from "../../core/trackingModeLogic.js";
+import {
+  isSilhouetteTrackingMode,
+  isSkeletonTrackingMode,
+  resolvePoseTrackingBadge
+} from "../../core/trackingModeLogic.js";
 import { createPoseRefMedia, resolvePosePhotoSrc } from "../poseRefMedia.js";
 import { createUiIcon } from "../uiIcons.js";
 import {
@@ -33,8 +37,8 @@ const favAria = (poseName, favorite) =>
 const stageAria = (pose, seriesMode, orderNum, isPicked, isActivePose) =>
   seriesMode
     ? isPicked
-      ? `Убрать «${pose.name}» из серии (№${orderNum})`
-      : `Добавить «${pose.name}» в серию`
+      ? `Убрать «${pose.name}» из подборки (№${orderNum})`
+      : `Добавить «${pose.name}» в подборку`
     : isActivePose
       ? `Снять выбор позы «${pose.name}»`
       : `Выбрать позу «${pose.name}»`;
@@ -118,6 +122,28 @@ function syncStageBadge(stage, seriesMode, orderNum, isPicked, isActivePose) {
 }
 
 /**
+ * Синхронизирует честный бейдж режима «Силуэт» на превью карточки позы (иконка + текст, 0 middot).
+ * @param {HTMLElement} stage
+ * @param {import("../../core/types.js").PoseReference} pose
+ */
+function syncTrackBadge(stage, pose) {
+  const curBadge = stage.querySelector(".pose-track-badge--sil");
+  if (!isSilhouetteTrackingMode(pose)) {
+    removeDomNode(curBadge);
+    return;
+  }
+  const badgeMeta = resolvePoseTrackingBadge(pose, "RU");
+  if (!curBadge) {
+    const badge = document.createElement("span");
+    badge.className = "pose-track-badge pose-track-badge--sil";
+    const lbl = document.createElement("span");
+    lbl.textContent = badgeMeta.shortLabel;
+    badge.append(createUiIcon("timer", 11, 2.1), lbl);
+    stage.appendChild(badge);
+  }
+}
+
+/**
  * Создаёт карточку позы для 2-колоночной сетки.
  * @param {import("../../core/types.js").PoseReference} pose
  * @param {PoseCardHandlers} handlers
@@ -188,6 +214,7 @@ export function buildPoseCard(pose, handlers) {
   );
   bindPrimaryTap(stageBtn, card);
   stage.appendChild(stageBtn);
+  syncTrackBadge(stage, pose);
 
   const meta = document.createElement("div");
   meta.className = "pose-meta";
@@ -237,7 +264,10 @@ export function updatePoseCard(card, pose, handlers, burstTimers) {
   card.classList.toggle("is-active-pose", isActivePose);
 
   const stage = /** @type {HTMLElement | null} */ (card.querySelector(".pose-stage"));
-  if (stage) syncStageBadge(stage, seriesMode, orderNum, isPicked, isActivePose);
+  if (stage) {
+    syncStageBadge(stage, seriesMode, orderNum, isPicked, isActivePose);
+    syncTrackBadge(stage, pose);
+  }
 
   const favAnchor = /** @type {HTMLElement | null} */ (card.querySelector(".fav-dot-anchor"));
   if (favAnchor) favAnchor.hidden = seriesMode;

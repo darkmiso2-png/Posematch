@@ -187,6 +187,7 @@ describe("E3 QA Regressions: Poses P1/P2 (BUG-10, 19, 21, 22, 26, 27, 28, 30)", 
     expect(favBtn.querySelector(".fav-ring")).not.toBeNull();
     expect(favBtn.querySelectorAll(".fav-spark")).toHaveLength(3);
 
+    /** @type {HTMLButtonElement | null} */ (standCardBefore?.querySelector(".fav-dot"))?.click();
     setHubFavOnly(true);
     replaceSpy.mockClear();
     const gridFavBefore = root.querySelector(".pose-grid");

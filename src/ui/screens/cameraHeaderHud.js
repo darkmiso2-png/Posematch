@@ -1,3 +1,4 @@
+import { resolvePoseTrackingBadge } from "../../core/trackingModeLogic.js";
 import { createUiIcon } from "../uiIcons.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -121,6 +122,25 @@ export function mountCameraHeader() {
 
   const hintStack = document.createElement("div");
   hintStack.className = "cam-hint-stack";
+  const silLabel = resolvePoseTrackingBadge({ trackingMode: "silhouette" }, "RU").cameraPillLabel;
+  const silhouettePill = document.createElement("button");
+  silhouettePill.type = "button";
+  silhouettePill.id = "cam-silhouette-pill";
+  silhouettePill.className = "cam-silhouette-pill clear-glass";
+  silhouettePill.hidden = true;
+  silhouettePill.tabIndex = -1;
+  silhouettePill.setAttribute("aria-hidden", "true");
+  silhouettePill.setAttribute("aria-pressed", "false");
+  silhouettePill.setAttribute("aria-label", `${silLabel} — нажми для подсказки Пози`);
+  const silIc = document.createElement("span");
+  silIc.className = "cam-silhouette-pill-ic";
+  silIc.setAttribute("aria-hidden", "true");
+  silIc.appendChild(createUiIcon("timer", 13, 2));
+  const silText = document.createElement("span");
+  silText.className = "cam-silhouette-pill-text";
+  silText.textContent = silLabel;
+  silhouettePill.append(silIc, silText);
+
   const hudHint = document.createElement("div");
   hudHint.id = "hud-hint";
   hudHint.className = "cam-hint is-hidden";
@@ -133,7 +153,7 @@ export function mountCameraHeader() {
   parkMuted.setAttribute("aria-hidden", "true");
   parkMuted.textContent = "Парктроник выключен";
   parkMuted.setAttribute("aria-label", "Парктроник выключен — нажми, чтобы включить");
-  hintStack.append(hudHint, parkMuted);
+  hintStack.append(silhouettePill, hudHint, parkMuted);
 
   header.append(barRow, hintStack);
   return {
@@ -153,6 +173,7 @@ export function mountCameraHeader() {
     flashLbl,
     btnSettings,
     hudHint,
-    parkMuted
+    parkMuted,
+    silhouettePill
   };
 }

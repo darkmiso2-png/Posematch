@@ -9,6 +9,8 @@ export const WASM_URL = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.
 
 export const IMAGE_POSE_CONFIDENCE = 0.2;
 export const IMAGE_PREPROCESS_PAD_RATIO = 0.15;
+export const HEAVY_MODEL_LOAD_TIMEOUT_MS = 7000;
+export const FACE_MODEL_LOAD_TIMEOUT_MS = 7000;
 export const VIDEO_MAX_POSES = 3;
 export const FACE_READY_SCORE_THRESHOLD = 85;
 export const FACE_INFERENCE_INTERVAL_MS = 180;

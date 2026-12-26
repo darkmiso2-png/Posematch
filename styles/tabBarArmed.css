@@ -1,4 +1,4 @@
-/* Alive Lens Coating Armed State & "Снять" label for Pozy TabBar slot */
+/* Alive Lens Coating Armed State & "Камера"/"Снять" label for Pozy TabBar slot */
 .tab-cam-btn.is-armed {
   transform: translateY(-7px);
 }
@@ -64,23 +64,29 @@
   position: absolute;
   bottom: 5px;
   left: 50%;
-  transform: translate(-50%, 3px);
+  transform: translate(-50%, 0);
   font-size: 9.5px;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1;
-  letter-spacing: -0.01em;
-  color: var(--ink);
+  letter-spacing: -0.015em;
+  color: var(--ink-2);
   white-space: nowrap;
   pointer-events: none;
-  opacity: 0;
+  opacity: 0.92;
   z-index: 9;
   transition:
+    color 200ms ease,
     opacity 220ms ease,
     transform 260ms var(--spring);
 }
 .tab-cam-label.is-visible {
-  opacity: 0.94;
+  opacity: 0.92;
   transform: translate(-50%, 0);
+}
+.tab-cam-label.is-armed {
+  font-weight: 600;
+  color: var(--ink);
+  opacity: 0.96;
 }
 
 @media (orientation: landscape) and (max-height: 520px) {
@@ -114,7 +120,10 @@
     transition: opacity 150ms ease;
   }
   .tab-cam-label.is-visible {
-    opacity: 0.94;
+    opacity: 0.92;
     transform: translate(-50%, 0);
+  }
+  .tab-cam-label.is-armed {
+    opacity: 0.96;
   }
 }
