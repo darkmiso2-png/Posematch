@@ -38,8 +38,11 @@ export function createGalleryDeleteUndoController(deps) {
     pending = null;
     const dismissToast = current.dismissToast;
     current.dismissToast = null;
-    dismissToast?.();
-    revokeShotObjectUrl(current.shot);
+    try {
+      dismissToast?.();
+    } finally {
+      revokeShotObjectUrl(current.shot);
+    }
   }
 
   /** @param {PendingDeletedShot} expected */

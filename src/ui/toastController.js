@@ -164,6 +164,7 @@ export function createToastController(container, options = {}) {
       action.onBindDismiss?.(() => {
         if (actionHandler === handler) dismiss();
       });
+      if (actionHandler !== handler) return false;
     }
     container.classList.toggle("is-error", tone === "error");
     container.classList.add("is-show");

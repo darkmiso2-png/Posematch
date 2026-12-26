@@ -302,50 +302,69 @@ describe("Basket 1 Gallery: X-Ray contain sync, 180ms hold, strip memoization, C
     emeraldBlocks.forEach((b) => expect(b).toContain('[data-xray-tier="lock"]'));
   });
 
-  it("synchronously dismisses stale Undo toast on 2nd delete and gallery cleanup without hiding unrelated toast", () => {
+  it("synchronously dismisses stale Undo toast on 2nd delete, cleanup, pagehide & re-entrant onBindDismiss", () => {
     vi.useFakeTimers();
-    const { root } = setupDom();
+    const { root, winListeners } = setupDom();
     const revokeObjectURL = vi.fn();
     vi.stubGlobal("URL", { createObjectURL: vi.fn(), revokeObjectURL });
     const toastHost = document.createElement("div");
     const toast = createToastController(toastHost);
     const screen = createGalleryScreen(root, { onToast: (t, o) => toast.show(t, o) });
     const pose = makePose("pose-stand", "Стоя прямо");
-    const s1 = makeShot("u-1", { score: 85 });
-    const s2 = makeShot("u-2", { score: 88 });
-    const s3 = makeShot("u-3", { score: 91 });
-    addCapturedShot(s1);
-    addCapturedShot(s2);
-    addCapturedShot(s3);
+    const [s1, s2, s3, s4] = [makeShot("u-1"), makeShot("u-2"), makeShot("u-3"), makeShot("u-4")];
+    [s1, s2, s3, s4].forEach(addCapturedShot);
     const syncRender = () => screen.render({ ...getState(), presets: [pose] });
+    const clickDel = () =>
+      /** @type {HTMLButtonElement} */ (root.querySelector("#gal-btn-delete")).click();
     syncRender();
 
-    /** @type {HTMLButtonElement} */ (root.querySelector("#gal-btn-delete")).click();
+    clickDel();
     vi.advanceTimersByTime(170);
     syncRender();
-    expect(toast.isVisible()).toBe(true);
-    expect(toastHost.classList.contains("is-interactive")).toBe(true);
+    expect([toast.isVisible(), toastHost.classList.contains("is-interactive")]).toEqual([
+      true,
+      true
+    ]);
 
-    /** @type {HTMLButtonElement} */ (root.querySelector("#gal-btn-delete")).click();
-    expect(revokeObjectURL).toHaveBeenCalledWith(s3.imageUrl);
-    expect(toast.isVisible()).toBe(false);
-    expect(toastHost.classList.contains("is-interactive")).toBe(false);
+    clickDel();
+    expect(revokeObjectURL).toHaveBeenCalledWith(s4.imageUrl);
+    expect([toast.isVisible(), toastHost.classList.contains("is-interactive")]).toEqual([
+      false,
+      false
+    ]);
 
     vi.advanceTimersByTime(170);
     syncRender();
     expect(toast.isVisible()).toBe(true);
     screen.cleanup();
+    expect(revokeObjectURL).toHaveBeenCalledWith(s3.imageUrl);
+    expect(toast.isVisible()).toBe(false);
+
+    syncRender();
+    clickDel();
+    vi.advanceTimersByTime(170);
+    syncRender();
+    expect(toast.isVisible()).toBe(true);
+    winListeners.pagehide[winListeners.pagehide.length - 1]();
     expect(revokeObjectURL).toHaveBeenCalledWith(s2.imageUrl);
     expect(toast.isVisible()).toBe(false);
 
     syncRender();
-    /** @type {HTMLButtonElement} */ (root.querySelector("#gal-btn-delete")).click();
+    clickDel();
     vi.advanceTimersByTime(170);
     syncRender();
     toast.show("Снимок сохранён", { star: true });
     screen.cleanup();
     expect(revokeObjectURL).toHaveBeenCalledWith(s1.imageUrl);
     expect(toast.isVisible()).toBe(true);
+    toast.dismiss();
+
+    expect(
+      toast.show("Кадр удалён", {
+        action: { label: "Отменить", onClick: vi.fn(), onBindDismiss: (d) => d() }
+      })
+    ).toBe(false);
+    expect(toast.isVisible()).toBe(false);
     toast.destroy();
   });
 });

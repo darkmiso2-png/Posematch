@@ -295,6 +295,7 @@ describe("0.10 mistLoader UI: eye choreography, morph, reduced-motion & cleanup"
       expect(await pending).toBeNull();
       expect(onTimeout).toHaveBeenCalledTimes(1);
       expect(createFromOptions).toHaveBeenCalledTimes(1);
+      expect(createFromOptions.mock.calls[0][1].baseOptions.delegate).toBe("GPU");
 
       rejectGpu(new Error("GPU failed late"));
       await Promise.resolve();
