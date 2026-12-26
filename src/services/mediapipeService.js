@@ -71,9 +71,16 @@ export function getVisionFileset() {
  * @param {Omit<Parameters<typeof PoseLandmarker.createFromOptions>[1], "baseOptions">} options
  * @param {string} modelAssetPath
  * @param {string} warnPrefix
+ * @param {() => boolean} [shouldContinue]
  * @returns {Promise<{ instance: PoseLandmarker, delegate: "gpu" | "cpu" }>}
  */
-async function createLandmarkerWithDelegateFallback(vision, options, modelAssetPath, warnPrefix) {
+async function createLandmarkerWithDelegateFallback(
+  vision,
+  options,
+  modelAssetPath,
+  warnPrefix,
+  shouldContinue = () => true
+) {
   const create = (/** @type {"GPU" | "CPU"} */ delegate) =>
     PoseLandmarker.createFromOptions(vision, {
       ...options,
@@ -82,6 +89,7 @@ async function createLandmarkerWithDelegateFallback(vision, options, modelAssetP
   try {
     return { instance: await create("GPU"), delegate: "gpu" };
   } catch (gpuErr) {
+    if (!shouldContinue()) throw new Error("Expired delegate load");
     console.warn(warnPrefix, gpuErr);
     return { instance: await create("CPU"), delegate: "cpu" };
   }

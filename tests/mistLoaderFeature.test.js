@@ -269,6 +269,42 @@ describe("0.10 mistLoader UI: eye choreography, morph, reduced-motion & cleanup"
     rejectLate(new Error("late fail"));
     await Promise.resolve();
   });
+
+  it("aborts CPU delegate fallback in mediapipeService when GPU rejects after 7000ms timeout", async () => {
+    vi.resetModules();
+    /** @type {(err: Error) => void} */
+    let rejectGpu = () => {};
+    const createFromOptions = vi.fn((_v, opts) => {
+      if (opts?.baseOptions?.delegate === "GPU") {
+        return new Promise((_res, rej) => {
+          rejectGpu = rej;
+        });
+      }
+      return Promise.resolve({ detect: vi.fn(), close: vi.fn() });
+    });
+    vi.doMock("@mediapipe/tasks-vision", () => ({
+      FilesetResolver: { forVisionTasks: vi.fn().mockResolvedValue({ wasm: true }) },
+      PoseLandmarker: { createFromOptions }
+    }));
+    try {
+      const mp = await import("../src/services/mediapipeService.js");
+      const onTimeout = vi.fn();
+      const img = /** @type {any} */ ({ naturalWidth: 480, naturalHeight: 640 });
+      const pending = mp.detectPoseOnImage(img, { forceHeavy: true, onTimeout });
+      await vi.advanceTimersByTimeAsync(7000);
+      expect(await pending).toBeNull();
+      expect(onTimeout).toHaveBeenCalledTimes(1);
+      expect(createFromOptions).toHaveBeenCalledTimes(1);
+
+      rejectGpu(new Error("GPU failed late"));
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(createFromOptions).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.doUnmock("@mediapipe/tasks-vision");
+      vi.resetModules();
+    }
+  });
 });
 
 describe("0.10 mistLoaderAudio: Web Audio autoplay policy & mute safety", () => {

@@ -4,7 +4,7 @@
  * @property {"default" | "error"} [tone]
  * @property {number} [durationMs]
  * @property {boolean} [queue] - Поставить в очередь, если тост уже виден (без наслоения)
- * @property {{ label: string, onClick: () => void }} [action] - Опциональная кнопка действия
+ * @property {{ label: string, onClick: () => void, onBindDismiss?: (dismiss: () => void) => void }} [action] - Опциональная кнопка действия
  */
 
 const MANUAL_CAPTURE_TOASTS = [
@@ -161,6 +161,9 @@ export function createToastController(container, options = {}) {
       actionHandler = handler;
       btn.addEventListener("click", handler);
       container.classList.add("is-interactive");
+      action.onBindDismiss?.(() => {
+        if (actionHandler === handler) dismiss();
+      });
     }
     container.classList.toggle("is-error", tone === "error");
     container.classList.add("is-show");

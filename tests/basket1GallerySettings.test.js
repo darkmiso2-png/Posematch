@@ -9,7 +9,8 @@ import * as audioFxV13 from "../src/services/audioFxV13.js";
 import * as clipboardService from "../src/services/clipboardService.js";
 import * as diagnosticsService from "../src/services/diagnosticsService.js";
 import { Haptics } from "../src/services/hapticsService.js";
-import { clearShots, getState, updateSettings } from "../src/state/store.js";
+import { addCapturedShot, clearShots, getState, updateSettings } from "../src/state/store.js";
+import { createToastController } from "../src/ui/toastController.js";
 import { renderGalleryFilmstrip } from "../src/ui/screens/galleryFilmstripView.js";
 import { createGalleryScreen } from "../src/ui/screens/galleryScreen.js";
 import { buildXraySkeletonSvg, resolveXrayViewBoxSize } from "../src/ui/screens/galleryXrayView.js";
@@ -299,6 +300,53 @@ describe("Basket 1 Gallery: X-Ray contain sync, 180ms hold, strip memoization, C
     const emeraldBlocks = xrayCss.match(/[^{}]+\{[^}]*(?:#34d399|52,\s*211,\s*153)[^}]*\}/gi) || [];
     expect(emeraldBlocks).toHaveLength(5);
     emeraldBlocks.forEach((b) => expect(b).toContain('[data-xray-tier="lock"]'));
+  });
+
+  it("synchronously dismisses stale Undo toast on 2nd delete and gallery cleanup without hiding unrelated toast", () => {
+    vi.useFakeTimers();
+    const { root } = setupDom();
+    const revokeObjectURL = vi.fn();
+    vi.stubGlobal("URL", { createObjectURL: vi.fn(), revokeObjectURL });
+    const toastHost = document.createElement("div");
+    const toast = createToastController(toastHost);
+    const screen = createGalleryScreen(root, { onToast: (t, o) => toast.show(t, o) });
+    const pose = makePose("pose-stand", "Стоя прямо");
+    const s1 = makeShot("u-1", { score: 85 });
+    const s2 = makeShot("u-2", { score: 88 });
+    const s3 = makeShot("u-3", { score: 91 });
+    addCapturedShot(s1);
+    addCapturedShot(s2);
+    addCapturedShot(s3);
+    const syncRender = () => screen.render({ ...getState(), presets: [pose] });
+    syncRender();
+
+    /** @type {HTMLButtonElement} */ (root.querySelector("#gal-btn-delete")).click();
+    vi.advanceTimersByTime(170);
+    syncRender();
+    expect(toast.isVisible()).toBe(true);
+    expect(toastHost.classList.contains("is-interactive")).toBe(true);
+
+    /** @type {HTMLButtonElement} */ (root.querySelector("#gal-btn-delete")).click();
+    expect(revokeObjectURL).toHaveBeenCalledWith(s3.imageUrl);
+    expect(toast.isVisible()).toBe(false);
+    expect(toastHost.classList.contains("is-interactive")).toBe(false);
+
+    vi.advanceTimersByTime(170);
+    syncRender();
+    expect(toast.isVisible()).toBe(true);
+    screen.cleanup();
+    expect(revokeObjectURL).toHaveBeenCalledWith(s2.imageUrl);
+    expect(toast.isVisible()).toBe(false);
+
+    syncRender();
+    /** @type {HTMLButtonElement} */ (root.querySelector("#gal-btn-delete")).click();
+    vi.advanceTimersByTime(170);
+    syncRender();
+    toast.show("Снимок сохранён", { star: true });
+    screen.cleanup();
+    expect(revokeObjectURL).toHaveBeenCalledWith(s1.imageUrl);
+    expect(toast.isVisible()).toBe(true);
+    toast.destroy();
   });
 });
 

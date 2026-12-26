@@ -15,7 +15,7 @@ import { getImagePoseOptions } from "./mediapipeOpQueue.js";
  * @typedef {import("../core/types.js").JointPoint} JointPoint
  * @typedef {{ forceHeavy?: boolean, enableFlipTta?: boolean, onTimeout?: () => void }} DetectPoseOnImageOptions
  * @typedef {{ inst: PoseLandmarker | null, promise: Promise<PoseLandmarker | null> | null, gen?: { timedOut: boolean }, url: string, seg: boolean }} ImageSlot
- * @typedef {{ videoState: ReturnType<import("./mediapipeOpQueue.js").createMediapipeVideoState>, getVideoLandmarker: () => PoseLandmarker | null, getVisionFileset: () => Promise<VisionFileset>, resetVisionFilesetCache?: (expected: Promise<VisionFileset>) => void, createLandmarkerWithDelegateFallback: (v: VisionFileset, o: CreateOpts, u: string, w: string) => Promise<{ instance: PoseLandmarker, delegate: "gpu" | "cpu" }>, attachWorldLandmarks: (p: JointPoint[], r: JointPoint[] | null | undefined) => JointPoint[], getWorldLandmarksForPose: (p: JointPoint[] | null | undefined) => JointPoint[] | null }} MediapipeImageServiceDeps
+ * @typedef {{ videoState: ReturnType<import("./mediapipeOpQueue.js").createMediapipeVideoState>, getVideoLandmarker: () => PoseLandmarker | null, getVisionFileset: () => Promise<VisionFileset>, resetVisionFilesetCache?: (expected: Promise<VisionFileset>) => void, createLandmarkerWithDelegateFallback: (v: VisionFileset, o: CreateOpts, u: string, w: string, sc?: () => boolean) => Promise<{ instance: PoseLandmarker, delegate: "gpu" | "cpu" }>, attachWorldLandmarks: (p: JointPoint[], r: JointPoint[] | null | undefined) => JointPoint[], getWorldLandmarksForPose: (p: JointPoint[] | null | undefined) => JointPoint[] | null }} MediapipeImageServiceDeps
  */
 
 /** @param {{ close?: () => void } | null | undefined} x */
@@ -50,7 +50,8 @@ export function createMediapipeImageService(deps) {
           v,
           opts,
           s.url,
-          "Image GPU delegate fallback to CPU:"
+          "Image GPU delegate fallback to CPU:",
+          () => !gen.timedOut
         );
         return res.instance;
       });

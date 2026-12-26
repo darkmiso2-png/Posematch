@@ -6,7 +6,7 @@ import { detachShotForUndo, restoreDetachedShot } from "../../state/store.js";
 const DELETE_ANIMATION_MS = 170;
 const UNDO_DURATION_MS = 4500;
 
-/** @typedef {{ shot: import("../../core/types.js").CapturedShot, index: number }} PendingDeletedShot */
+/** @typedef {{ shot: import("../../core/types.js").CapturedShot, index: number, dismissToast?: (() => void) | null }} PendingDeletedShot */
 
 /**
  * Контроллер отложенного удаления кадра в Галерее с Undo-окном `4500ms` и защитой ObjectURL.
@@ -36,6 +36,9 @@ export function createGalleryDeleteUndoController(deps) {
     const current = pending;
     if (!current) return;
     pending = null;
+    const dismissToast = current.dismissToast;
+    current.dismissToast = null;
+    dismissToast?.();
     revokeShotObjectUrl(current.shot);
   }
 
@@ -47,6 +50,7 @@ export function createGalleryDeleteUndoController(deps) {
       undoTimerId = null;
     }
     pending = null;
+    expected.dismissToast = null;
     restoreDetachedShot(expected.shot, expected.index);
   }
 
@@ -81,7 +85,11 @@ export function createGalleryDeleteUndoController(deps) {
       durationMs: UNDO_DURATION_MS,
       action: {
         label: "Отменить",
-        onClick: () => undoPending(current)
+        onClick: () => undoPending(current),
+        onBindDismiss: (dismiss) => {
+          if (pending === current) current.dismissToast = dismiss;
+          else dismiss();
+        }
       }
     });
     if (pending !== current) return;
