@@ -260,7 +260,6 @@ welcomeWiring = createAppWelcomeWiring({
   getState,
   navigateTo,
   updateSettings,
-  onToast: (text, opts) => toast?.show(text, opts),
   onActivateCamera: () => camController?.activate(),
   onResumeSettings: () => settingsView.setActive?.(true),
   onBeforeOpen: () => {

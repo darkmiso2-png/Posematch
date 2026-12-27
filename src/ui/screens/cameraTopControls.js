@@ -18,6 +18,7 @@ const FLASH_CYCLE = ["off", "auto", "on"];
  *   viewport: ReturnType<import("./cameraViewHelpers.js").mountCameraViewport>,
  *   onFlashModeChange?: (mode: import("../../core/types.js").FlashMode) => void,
  *   onFacingModeChange?: (facingMode: "user" | "environment" | "") => void,
+ *   onMirrorChange?: (mirrored: boolean) => void,
  *   onFlagsChange?: (flags: { timerSec: number, flashMode: import("../../core/types.js").FlashMode }) => void
  * }} els
  */
@@ -34,21 +35,22 @@ export function createCameraTopControls(els) {
   let activeFacingMode = "";
   let activeDeviceLabel = "";
 
-  /** @param {boolean} mirrored */
-  function setCameraMirrored(mirrored) {
+  /** @param {boolean} mirrored @param {boolean} [notify] */
+  function setCameraMirrored(mirrored, notify = true) {
     viewport.video.classList.toggle("is-mirrored", mirrored);
     viewport.overlayCanvas.classList.toggle("is-mirrored", mirrored);
+    if (notify) els.onMirrorChange?.(mirrored);
   }
 
-  /** @param {import("../../core/types.js").AppState} [state] */
-  function syncMirrorControl(state = getState()) {
+  /** @param {import("../../core/types.js").AppState} [state] @param {boolean} [notify] */
+  function syncMirrorControl(state = getState(), notify = true) {
     const mirrorState = resolveCameraMirrorState({
       facingMode: activeFacingMode,
       deviceId: state.settings.activeDeviceId,
       deviceLabel: activeDeviceLabel,
       mirrorFrontCamera: state.settings.mirrorFrontCamera
     });
-    setCameraMirrored(mirrorState.effectiveMirror);
+    setCameraMirrored(mirrorState.effectiveMirror, notify);
   }
 
   function syncSwitchControl() {

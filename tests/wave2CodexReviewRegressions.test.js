@@ -1,9 +1,11 @@
 /* global document, localStorage */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { formatRoleCameraHint } from "../src/core/cameraRoleLogic.js";
+import { cloneLandmarks, createDefaultSkeleton } from "../src/core/poseMath.js";
 import { AudioFX } from "../src/services/audioFx.js";
+import * as mediapipeService from "../src/services/mediapipeService.js";
 import * as store from "../src/state/store.js";
 import { createAppWelcomeWiring } from "../src/ui/appWelcomeWiring.js";
+import { createCameraFrameProcessor } from "../src/ui/cameraFrameProcessor.js";
 import { createCameraStreamActions } from "../src/ui/cameraStreamActions.js";
 import { createCalibrationScreen } from "../src/ui/screens/calibrationScreen.js";
 import { createCameraRefPipCard } from "../src/ui/screens/cameraHeaderRoleAndPip.js";
@@ -122,6 +124,25 @@ describe("Wave 2 Codex Review Regressions (P1-1..P1-2, P2-1..P2-8)", () => {
     fireEv(img, "load");
     expect([img?.hidden, fb?.hidden]).toEqual([true, false]);
     pip.cleanup();
+
+    // Live camera switch via setCameraMirrored immediately resyncs mounted PiP without extra render()
+    store.setActiveReference(photoPose);
+    store.updateSettings({ showRefPip: true, mirrorRef: false });
+    store.updateRuntime({ cameraReady: true, cameraError: null });
+    store.navigateTo("camera");
+    const camRoot = document.createElement("section");
+    const cam = createCameraScreen(camRoot, {
+      onSwitchCamera: vi.fn(),
+      onRetryCamera: vi.fn(),
+      onManualShutter: vi.fn()
+    });
+    cam.render(store.getState());
+    const mountedPipImg = qEl(camRoot, "#cam-pip-card .cam-pip-img");
+    cam.setCameraMirrored(true);
+    expect(mountedPipImg?.classList.contains("is-mirrored")).toBe(true);
+    cam.setCameraMirrored(false);
+    expect(mountedPipImg?.classList.contains("is-mirrored")).toBe(false);
+    cam.cleanup();
   });
 
   it("P2-2: settings cache reset dialog traps Tab, isolates scroll, elevates z-index class, and closes cleanly on screen cleanup", () => {
@@ -140,11 +161,15 @@ describe("Wave 2 Codex Review Regressions (P1-1..P1-2, P2-1..P2-8)", () => {
     expect(dialog?.hidden).toBe(false);
     expect(root.classList.contains("has-alert-dialog")).toBe(true);
     expect(scroll?.getAttribute("aria-hidden")).toBe("true");
+    expect(/** @type {any} */ (scroll)?.inert).toBe(true);
 
-    // Tab cycles focus cleanly inside dialog
+    // Tab and Shift+Tab cycle focus cleanly inside dialog
     /** @type {any} */ (document).activeElement = cancelBtn;
     env.dispatchWin("keydown", { key: "Tab", shiftKey: false });
     expect(confirmBtn?.focus).toHaveBeenCalled();
+    /** @type {any} */ (document).activeElement = confirmBtn;
+    env.dispatchWin("keydown", { key: "Tab", shiftKey: true });
+    expect(cancelBtn?.focus).toHaveBeenCalled();
 
     // Leaving Settings closes dialog without restoring focus and unbinds Escape listener
     /** @type {any} */ (resetBtn)?.focus?.mockClear?.();
@@ -152,6 +177,7 @@ describe("Wave 2 Codex Review Regressions (P1-1..P1-2, P2-1..P2-8)", () => {
     expect(dialog?.hidden).toBe(true);
     expect(root.classList.contains("has-alert-dialog")).toBe(false);
     expect(scroll?.getAttribute("aria-hidden")).toBe("false");
+    expect(/** @type {any} */ (scroll)?.inert).toBe(false);
     expect(resetBtn?.focus).not.toHaveBeenCalled();
 
     // Subsequent Escape does not crash or touch opener focus
@@ -183,10 +209,70 @@ describe("Wave 2 Codex Review Regressions (P1-1..P1-2, P2-1..P2-8)", () => {
     expect(whisperText).toContain("Друг");
     expect(whisperText).not.toContain("снимется сам");
 
-    expect(formatRoleCameraHint("Встань в кадр", "friend", "waiting")).toBe(
-      "Попроси модель встать в кадр"
+    // Behavioral frame-processor checks: waiting hint formats for friend; pitch hint stays unwrapped
+    const noop = vi.fn();
+    const ctx = /** @type {any} */ ({
+      clearRect: noop,
+      save: noop,
+      restore: noop,
+      beginPath: noop,
+      closePath: noop,
+      moveTo: noop,
+      lineTo: noop,
+      quadraticCurveTo: noop,
+      stroke: noop,
+      rect: noop,
+      clip: noop,
+      arc: noop,
+      ellipse: noop,
+      fill: noop
+    });
+    const video = { videoWidth: 640, videoHeight: 480, readyState: 4, currentTime: 1 };
+    const overlayCanvas = { width: 640, height: 480, getContext: () => ctx };
+    const updateHudSpy = vi.fn();
+    /** @type {any} */
+    let pitchSnap = null;
+    /** @type {import("../src/core/types.js").JointPoint[][]} */
+    let cands = [];
+    vi.spyOn(mediapipeService, "detectPosesOnVideo").mockImplementation(() => cands);
+    const proc = createCameraFrameProcessor(
+      /** @type {any} */ ({
+        video,
+        overlayCanvas,
+        updateHud: updateHudSpy,
+        triggerFlash: vi.fn(),
+        notifyMissingRuVoice: vi.fn(),
+        getPitchSnapshot: () => pitchSnap
+      })
     );
-    expect(readRel("src/ui/cameraFrameProcessor.js")).toContain("resolvedHint.isPitchHint");
+    proc.processFrame(33, 100, true, false);
+    expect(updateHudSpy).toHaveBeenLastCalledWith(0, "Попроси модель встать в кадр", 0, "waiting");
+
+    const validLms = cloneLandmarks(createDefaultSkeleton()).map((p) => ({
+      ...p,
+      visibility: (p.visibility ?? 1) > 0 ? 0.95 : 0
+    }));
+    pitchSnap = {
+      active: true,
+      hasData: true,
+      targetPitchDeg: 15,
+      currentPitchDeg: -10,
+      deltaDeg: 25,
+      isLocked: false,
+      direction: "raise",
+      label: "Верхний ракурс",
+      hintId: "pitch_raise_camera",
+      hint: "Наклони телефон вверх",
+      targetPct: 31,
+      currentPct: 63
+    };
+    video.currentTime = 2;
+    cands = [validLms];
+    proc.processFrame(33, 200, true, false);
+    const pitchCall = updateHudSpy.mock.calls.at(-1);
+    expect(pitchCall?.[1]).toBe("Наклони телефон вверх");
+    expect(pitchCall?.[1]).not.toContain("Скажи модели");
+    proc.dispose();
     cam.cleanup();
   });
 
@@ -256,7 +342,7 @@ describe("Wave 2 Codex Review Regressions (P1-1..P1-2, P2-1..P2-8)", () => {
     actions.resetSession();
   });
 
-  it("P2-8: Welcome Step 3 rolls back optimistic coating & audio state and emits error toast on QuotaExceededError", () => {
+  it("P2-8: Welcome Step 3 rolls back optimistic coating & audio state and shows inline alert (0 toasts) on QuotaExceededError", () => {
     setupWave2Dom();
     store.updateSettings({ coating: "opal", audioFxEnabled: true, soundProfile: "kalimba" });
     AudioFX.setEnabled(true);
@@ -264,7 +350,6 @@ describe("Wave 2 Codex Review Regressions (P1-1..P1-2, P2-1..P2-8)", () => {
 
     const welcomeRoot = document.createElement("div");
     const appShell = document.createElement("main");
-    const onToast = vi.fn();
     const wiring = createAppWelcomeWiring({
       welcomeRoot,
       appShell,
@@ -275,7 +360,6 @@ describe("Wave 2 Codex Review Regressions (P1-1..P1-2, P2-1..P2-8)", () => {
       getState: store.getState,
       navigateTo: store.navigateTo,
       updateSettings: store.updateSettings,
-      onToast,
       onActivateCamera: vi.fn(),
       onResumeSettings: vi.fn()
     });
@@ -284,7 +368,11 @@ describe("Wave 2 Codex Review Regressions (P1-1..P1-2, P2-1..P2-8)", () => {
     nextBtn()?.click();
     nextBtn()?.click();
 
-    vi.spyOn(localStorage, "setItem").mockImplementation(() => {
+    const errBanner = qEl(welcomeRoot, "#wb-style-err");
+    expect(errBanner?.getAttribute("role")).toBe("alert");
+    expect(errBanner?.hidden).toBe(true);
+
+    const quotaSpy = vi.spyOn(localStorage, "setItem").mockImplementation(() => {
       throw Object.assign(new Error("Quota"), { name: "QuotaExceededError" });
     });
 
@@ -292,7 +380,8 @@ describe("Wave 2 Codex Review Regressions (P1-1..P1-2, P2-1..P2-8)", () => {
     expect(store.getState().settings.coating).toBe("opal");
     expect(document.documentElement.dataset.coating).toBe("opal");
     expect(qEl(welcomeRoot, '[data-style-coat="opal"]')?.getAttribute("aria-checked")).toBe("true");
-    expect(onToast).toHaveBeenCalledWith(expect.any(String), { tone: "error" });
+    expect(errBanner?.hidden).toBe(false);
+    expect(errBanner?.textContent?.trim().length).toBeGreaterThan(5);
 
     qEl(welcomeRoot, '[data-style-profile="mute"]')?.click();
     expect(store.getState().settings.audioFxEnabled).toBe(true);
@@ -300,6 +389,13 @@ describe("Wave 2 Codex Review Regressions (P1-1..P1-2, P2-1..P2-8)", () => {
     expect(qEl(welcomeRoot, '[data-style-profile="kalimba"]')?.getAttribute("aria-checked")).toBe(
       "true"
     );
+    expect(errBanner?.hidden).toBe(false);
+
+    // Next successful selection hides inline alert automatically
+    quotaSpy.mockRestore();
+    qEl(welcomeRoot, '[data-style-coat="sakura"]')?.click();
+    expect(store.getState().settings.coating).toBe("sakura");
+    expect(errBanner?.hidden).toBe(true);
     wiring.destroy();
   });
 });

@@ -283,3 +283,16 @@
 .wb-style-pill.is-active .wb-style-play-ic {
   opacity: 1;
 }
+.wb-style-err {
+  margin: 2px 0 0;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(251, 113, 133, 0.34);
+  background: rgba(251, 113, 133, 0.14);
+  color: #fecdd3;
+  font: 600 11.5px/1.3 var(--wb-f);
+  text-align: center;
+}
+.wb-style-err[hidden] {
+  display: none;
+}

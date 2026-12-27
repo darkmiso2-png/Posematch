@@ -139,6 +139,40 @@ export function applyCameraScreenHud(p) {
 }
 
 /**
+ * Синхронизирует фото-оверлей и PiP-миниатюру с актуальным зеркалом камеры и `AppState`.
+ * @param {{
+ *   viewport: ReturnType<import("./cameraViewHelpers.js").mountCameraViewport>,
+ *   photoOverlay: ReturnType<import("../cameraPhotoOverlay.js").createCameraPhotoOverlay>,
+ *   refPip?: ReturnType<import("./cameraHeaderRoleAndPip.js").createCameraRefPipCard>
+ * }} deps
+ * @param {import("../../core/types.js").AppState} state
+ */
+export function syncCameraMirrorOverlays(deps, state) {
+  const hasCameraError = Boolean(state.runtime.cameraError);
+  const effectiveCameraMirror = deps.viewport.overlayCanvas.classList.contains("is-mirrored");
+  deps.photoOverlay.sync({
+    ref: state.activeReference,
+    overlayStyle: resolveEffectiveCameraOverlayStyle(
+      state.activeReference,
+      state.settings.overlayStyle
+    ),
+    overlayOpacity: state.settings.overlayOpacity,
+    mirrorRef: state.settings.mirrorRef,
+    effectiveCameraMirror,
+    hasCameraError,
+    overlayTransform: state.overlayTransform
+  });
+  deps.refPip?.sync({
+    ref: state.activeReference,
+    showRefPip: Boolean(state.settings.showRefPip),
+    hasCameraError,
+    mirrorRef: state.settings.mirrorRef,
+    effectiveCameraMirror,
+    flipX: Boolean(state.overlayTransform?.flipX)
+  });
+}
+
+/**
  * Синхронизирует DOM экрана Камеры с текущим `AppState`.
  * @param {{
  *   viewport: ReturnType<import("./cameraViewHelpers.js").mountCameraViewport>,
@@ -191,19 +225,8 @@ export function renderCameraScreenState(deps, state) {
   const cameraErrorInfo = getCameraErrorInfo();
 
   const isSilhouette = isSilhouetteTrackingMode(state.activeReference);
-  topControls.syncMirrorControl(state);
-  photoOverlay.sync({
-    ref: state.activeReference,
-    overlayStyle: resolveEffectiveCameraOverlayStyle(
-      state.activeReference,
-      state.settings.overlayStyle
-    ),
-    overlayOpacity: state.settings.overlayOpacity,
-    mirrorRef: state.settings.mirrorRef,
-    effectiveCameraMirror: viewport.overlayCanvas.classList.contains("is-mirrored"),
-    hasCameraError,
-    overlayTransform: state.overlayTransform
-  });
+  topControls.syncMirrorControl(state, false);
+  syncCameraMirrorOverlays({ viewport, photoOverlay, refPip }, state);
   if (hasCameraError || !state.activeReference) clearCanvasNow();
   topControls.syncTimerCapsule(state.settings.timer);
   topControls.syncFlashCapsule();
@@ -226,14 +249,6 @@ export function renderCameraScreenState(deps, state) {
     hudMentor?.hide();
   }
   if (hasCameraError || state.currentScreen !== "camera") captureFx.setFocusMode(false);
-  refPip?.sync({
-    ref: state.activeReference,
-    showRefPip: Boolean(state.settings.showRefPip),
-    hasCameraError,
-    mirrorRef: state.settings.mirrorRef,
-    effectiveCameraMirror: viewport.overlayCanvas.classList.contains("is-mirrored"),
-    flipX: Boolean(state.overlayTransform?.flipX)
-  });
 
   bottom.btnShutter.disabled = !streamReady;
   topControls.syncSwitchControl();

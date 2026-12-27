@@ -7,7 +7,8 @@ import { createCameraScreenActions } from "./cameraScreenActions.js";
 import {
   applyCameraScreenHud,
   bindCameraScreenControls,
-  renderCameraScreenState
+  renderCameraScreenState,
+  syncCameraMirrorOverlays
 } from "./cameraScreenBindings.js";
 import { mountCameraScreenSubcomponents } from "./cameraScreenMounts.js";
 import { mountCameraHeader, mountCameraViewport, mountShutterRow } from "./cameraViewHelpers.js";
@@ -51,6 +52,8 @@ export function createCameraScreen(root, actions) {
   let noPoseCardRef = null;
   /** @type {ReturnType<typeof import("./cameraFreeShotView.js").mountCameraFreeShotView> | null} */
   let freePoseViewRef = null;
+  /** @type {ReturnType<typeof import("./cameraHeaderRoleAndPip.js").createCameraRefPipCard> | null} */
+  let refPipRef = null;
 
   /** @type {import("../../core/cameraHudLogic.js").CameraErrorInfo | null} */
   let cameraErrorInfo = null;
@@ -138,9 +141,15 @@ export function createCameraScreen(root, actions) {
     },
     onSeriesPoseStep: actions.onSeriesPoseStep,
     onFlashModeChange: actions.onFlashModeChange,
+    onMirrorChange: () => {
+      if (refPipRef) {
+        syncCameraMirrorOverlays({ viewport, photoOverlay, refPip: refPipRef }, getState());
+      }
+    },
     onSpotAnchorActiveChange: (active) => dock.syncSpotAnchor?.(active)
   });
   const { denied, topControls, moreMenu, refPip } = sub;
+  refPipRef = refPip;
   noPoseCardRef = sub.noPoseCard;
   freePoseViewRef = sub.freePoseView;
   waveB = sub.waveB;

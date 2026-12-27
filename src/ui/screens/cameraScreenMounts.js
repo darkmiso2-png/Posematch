@@ -28,6 +28,7 @@ import { createCameraWaveBSlot } from "./cameraWaveBSlot.js";
  *   onDismissNoPose: () => void,
  *   onSeriesPoseStep?: (index: number, dir: 1 | -1) => void,
  *   onFlashModeChange?: (mode: import("../../core/types.js").FlashMode) => void,
+ *   onMirrorChange?: (mirrored: boolean) => void,
  *   onSpotAnchorActiveChange?: (active: boolean) => void
  * }} deps
  */
@@ -104,6 +105,7 @@ export function mountCameraScreenSubcomponents(deps) {
     viewport: deps.viewport,
     onFlashModeChange: (mode) => deps.onFlashModeChange?.(mode),
     onFacingModeChange: () => waveB.syncGuidesPitch(deps.getState()),
+    onMirrorChange: (mirrored) => deps.onMirrorChange?.(mirrored),
     onFlagsChange: (flags) => moreMenu.syncActiveFlags(flags)
   });
   topControlsRef = topControls;
