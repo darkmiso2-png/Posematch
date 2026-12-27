@@ -63,6 +63,9 @@ export function formatRoleCameraHint(hint, role, trackingState) {
   if (normalizeShootingRole(role) !== "friend") return clean;
   if (trackingState === "locked" || trackingState === "free") return clean;
   if (clean === "Снимок сохранён!" || clean.startsWith("Скажи модели:")) return clean;
+  if (trackingState === "waiting" && clean === "Встань в кадр") {
+    return "Попроси модель встать в кадр";
+  }
   return `Скажи модели: «${clean}»`;
 }
 

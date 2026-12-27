@@ -7,7 +7,8 @@ import { createUiIcon } from "../uiIcons.js";
  * Предупреждает, что нескачанные снимки текущей сессии Галереи пропадут после перезагрузки.
  * @param {{
  *   onConfirm: () => void,
- *   onCancel?: () => void
+ *   onCancel?: () => void,
+ *   onOpenChange?: (open: boolean) => void
  * }} callbacks
  */
 export function createSettingsCacheResetDialog(callbacks) {
@@ -67,10 +68,19 @@ export function createSettingsCacheResetDialog(callbacks) {
 
   /** @param {KeyboardEvent} e */
   function handleKeydown(e) {
-    if (!isOpen || e.key !== "Escape") return;
-    e.preventDefault?.();
-    e.stopPropagation?.();
-    close(true);
+    if (!isOpen) return;
+    if (e.key === "Escape") {
+      e.preventDefault?.();
+      e.stopPropagation?.();
+      close(true);
+      return;
+    }
+    if (e.key === "Tab") {
+      const active = typeof document !== "undefined" ? document.activeElement : null;
+      e.preventDefault?.();
+      if (e.shiftKey) (active === cancelBtn ? confirmBtn : cancelBtn).focus?.();
+      else (active === confirmBtn ? cancelBtn : confirmBtn).focus?.();
+    }
   }
 
   /** @param {boolean} [restoreFocus] */
@@ -79,6 +89,7 @@ export function createSettingsCacheResetDialog(callbacks) {
     isOpen = false;
     backdrop.hidden = true;
     dialog.hidden = true;
+    callbacks.onOpenChange?.(false);
     if (typeof window !== "undefined") {
       window.removeEventListener?.("keydown", handleKeydown);
     }
@@ -95,6 +106,7 @@ export function createSettingsCacheResetDialog(callbacks) {
     openerEl = triggerEl;
     backdrop.hidden = false;
     dialog.hidden = false;
+    callbacks.onOpenChange?.(true);
     if (typeof window !== "undefined") {
       window.addEventListener?.("keydown", handleKeydown);
     }

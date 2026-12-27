@@ -125,6 +125,7 @@ export function applyCameraScreenHud(p) {
       holdMs: 0,
       threshold: p.state.settings.threshold,
       captureMode: p.state.settings.captureMode,
+      shootingRole: p.state.settings.shootingRole,
       hasCameraError,
       ringRadius: p.ringRadius
     }
@@ -228,7 +229,10 @@ export function renderCameraScreenState(deps, state) {
   refPip?.sync({
     ref: state.activeReference,
     showRefPip: Boolean(state.settings.showRefPip),
-    hasCameraError
+    hasCameraError,
+    mirrorRef: state.settings.mirrorRef,
+    effectiveCameraMirror: viewport.overlayCanvas.classList.contains("is-mirrored"),
+    flipX: Boolean(state.overlayTransform?.flipX)
   });
 
   bottom.btnShutter.disabled = !streamReady;

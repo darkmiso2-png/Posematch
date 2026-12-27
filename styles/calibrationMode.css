@@ -61,6 +61,12 @@
   padding: 0 7px;
   font-size: 10.5px;
 }
+@media (max-width: 390px) {
+  .calib-framing-btn {
+    padding: 0 5.5px;
+    font-size: 10px;
+  }
+}
 
 .pozy-squircle--chip {
   display: inline-flex;

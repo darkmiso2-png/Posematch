@@ -17,11 +17,23 @@ import { getState, renameSavedCalibration } from "../../state/store.js";
  * }} opts
  */
 export function createCalibrationNameSync(opts) {
-  const { titleBtn, titleEl, nameInput, backBtn, confirmBtn, qrBtn, getDraft, showNotice } = opts;
+  const {
+    titleBtn,
+    titleEl,
+    nameInput,
+    backBtn,
+    confirmBtn,
+    qrBtn,
+    getDraft,
+    showNotice,
+    clearNotice
+  } = opts;
 
   let committedName = "Моя поза";
   let editing = false;
   let backPointerActive = false;
+  let docListenersBound = false;
+  let hasRenameNotice = false;
   /** @type {string | null} */
   let pendingError = null;
 
@@ -35,13 +47,16 @@ export function createCalibrationNameSync(opts) {
 
   function clearPendingError() {
     pendingError = null;
+    hasRenameNotice = false;
   }
 
   /** @param {import("../../core/types.js").PoseReference | null | undefined} draft */
   function initNameState(draft) {
+    attachDocPointerListeners();
     editing = false;
     backPointerActive = false;
     pendingError = null;
+    hasRenameNotice = false;
     committedName = draft?.name?.trim() || "Моя поза";
     nameInput.hidden = true;
     titleBtn.hidden = false;
@@ -113,6 +128,7 @@ export function createCalibrationNameSync(opts) {
       const res = renameSavedCalibration(draft.id, nextName);
       if (!res.ok) {
         pendingError = res.error || "Не удалось сохранить название позы.";
+        hasRenameNotice = true;
         syncDisplayedName(committedName);
         showNotice(pendingError, "error");
         return { ok: false, error: pendingError };
@@ -122,6 +138,10 @@ export function createCalibrationNameSync(opts) {
       committedName = nextName;
     }
     pendingError = null;
+    if (hasRenameNotice) {
+      hasRenameNotice = false;
+      clearNotice?.();
+    }
     syncDisplayedName(committedName);
     return { ok: true };
   }
@@ -154,17 +174,29 @@ export function createCalibrationNameSync(opts) {
   qrBtn.addEventListener("mousedown", onQrPointerDown);
 
   /** @param {Event} e */
-  const onDocPointerEnd = (e) => {
+  const onDocPointerUp = (e) => {
     if (!backPointerActive) return;
     const target = /** @type {Node | null} */ (e.target);
     if (!target || !backBtn.contains?.(target)) {
       backPointerActive = false;
     }
   };
-  if (typeof document !== "undefined") {
-    document.addEventListener?.("pointerup", onDocPointerEnd);
-    document.addEventListener?.("pointercancel", onDocPointerEnd);
+  const onDocPointerCancel = () => {
+    backPointerActive = false;
+  };
+  function attachDocPointerListeners() {
+    if (docListenersBound || typeof document === "undefined") return;
+    document.addEventListener?.("pointerup", onDocPointerUp);
+    document.addEventListener?.("pointercancel", onDocPointerCancel);
+    docListenersBound = true;
   }
+  function detachDocPointerListeners() {
+    if (!docListenersBound || typeof document === "undefined") return;
+    document.removeEventListener?.("pointerup", onDocPointerUp);
+    document.removeEventListener?.("pointercancel", onDocPointerCancel);
+    docListenersBound = false;
+  }
+  attachDocPointerListeners();
 
   nameInput.addEventListener("blur", (e) => {
     if (!editing) return;
@@ -195,10 +227,8 @@ export function createCalibrationNameSync(opts) {
     editing = false;
     backPointerActive = false;
     pendingError = null;
-    if (typeof document !== "undefined") {
-      document.removeEventListener?.("pointerup", onDocPointerEnd);
-      document.removeEventListener?.("pointercancel", onDocPointerEnd);
-    }
+    hasRenameNotice = false;
+    detachDocPointerListeners();
   }
 
   return {

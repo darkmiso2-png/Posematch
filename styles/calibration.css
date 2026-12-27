@@ -248,12 +248,6 @@
   color: #ffffff;
   font-weight: 600;
 }
-@media (max-width: 390px) {
-  .calib-framing-btn {
-    padding: 0 5.5px;
-    font-size: 10px;
-  }
-}
 .calib-pill-nav:focus-visible,
 .calib-framing-btn:focus-visible {
   outline: 2px solid var(--coat-c1);

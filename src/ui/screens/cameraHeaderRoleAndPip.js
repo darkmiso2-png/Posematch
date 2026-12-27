@@ -1,3 +1,5 @@
+import { shouldMirrorReferencePreview } from "../../core/cameraMirrorLogic.js";
+import { resolveEffectiveMirrorRef } from "../../core/overlayTransformLogic.js";
 import { AudioFX } from "../../services/audioFx.js";
 import { Haptics } from "../../services/hapticsService.js";
 import { resolvePosePhotoSrc } from "../poseRefMedia.js";
@@ -103,6 +105,8 @@ export function createCameraRefPipCard(viewportBox) {
   let expanded = false;
   let lastRefId = "";
   let lastSrc = "";
+  let loadSeq = 0;
+  let activeLoadSeq = 0;
 
   const card = document.createElement("button");
   card.type = "button";
@@ -141,8 +145,12 @@ export function createCameraRefPipCard(viewportBox) {
     fallback.hidden = false;
   }
 
-  img.addEventListener("error", showFallback);
+  img.addEventListener("error", () => {
+    if (activeLoadSeq !== loadSeq || !lastSrc) return;
+    showFallback();
+  });
   img.addEventListener("load", () => {
+    if (activeLoadSeq !== loadSeq || !lastSrc) return;
     img.hidden = false;
     fallback.hidden = true;
   });
@@ -158,7 +166,10 @@ export function createCameraRefPipCard(viewportBox) {
    * @param {{
    *   ref: import("../../core/types.js").PoseReference | null,
    *   showRefPip: boolean,
-   *   hasCameraError: boolean
+   *   hasCameraError: boolean,
+   *   mirrorRef?: boolean,
+   *   effectiveCameraMirror?: boolean,
+   *   flipX?: boolean
    * }} p
    */
   function sync(p) {
@@ -171,14 +182,31 @@ export function createCameraRefPipCard(viewportBox) {
     card.hidden = !visible;
     card.classList.toggle("is-show", visible);
     if (!visible || !p.ref) {
+      loadSeq += 1;
+      activeLoadSeq = 0;
+      lastSrc = "";
+      img.removeAttribute?.("src");
       setExpanded(false);
       return;
     }
+    const effectiveMirrorRef = resolveEffectiveMirrorRef(Boolean(p.mirrorRef), Boolean(p.flipX));
+    const mirrored = shouldMirrorReferencePreview(
+      effectiveMirrorRef,
+      Boolean(p.effectiveCameraMirror)
+    );
+    img.classList.toggle("is-mirrored", mirrored);
+    img.style.transform = mirrored ? "scaleX(-1)" : "";
+
     const src = resolvePosePhotoSrc(p.ref);
     if (!src) {
+      loadSeq += 1;
+      activeLoadSeq = 0;
       lastSrc = "";
+      img.removeAttribute?.("src");
       showFallback();
     } else if (src !== lastSrc) {
+      loadSeq += 1;
+      activeLoadSeq = loadSeq;
       lastSrc = src;
       img.hidden = false;
       fallback.hidden = true;
@@ -191,9 +219,14 @@ export function createCameraRefPipCard(viewportBox) {
     el: card,
     sync,
     cleanup() {
+      loadSeq += 1;
+      activeLoadSeq = 0;
       setExpanded(false);
       lastRefId = "";
       lastSrc = "";
+      img.removeAttribute?.("src");
+      img.classList.remove("is-mirrored");
+      img.style.transform = "";
       card.hidden = true;
       card.classList.remove("is-show");
     }

@@ -39,7 +39,8 @@ function createRowContent(titleText, subText, iconName) {
  * Секция «Диагностика» в Настройках: копирование отчёта, сброс кэша SW и ссылка поддержки.
  * @param {{
  *   onToast?: (text: string, opts?: { star?: boolean, tone?: "default" | "error" }) => void,
- *   onReload?: () => void
+ *   onReload?: () => void,
+ *   onDialogOpenChange?: (open: boolean) => void
  * }} [actions]
  */
 export function createDiagnosticsSection(actions = {}) {
@@ -138,7 +139,10 @@ export function createDiagnosticsSection(actions = {}) {
       });
   };
 
-  const resetDialog = createSettingsCacheResetDialog({ onConfirm: runCacheReset });
+  const resetDialog = createSettingsCacheResetDialog({
+    onConfirm: runCacheReset,
+    onOpenChange: actions.onDialogOpenChange
+  });
 
   const resetBtn = document.createElement("button");
   resetBtn.type = "button";
@@ -175,6 +179,9 @@ export function createDiagnosticsSection(actions = {}) {
   return {
     el: card,
     dialogEl: resetDialog.el,
+    closeDialog() {
+      resetDialog.close(false);
+    },
     destroy() {
       destroyed = true;
       resetDialog.destroy();

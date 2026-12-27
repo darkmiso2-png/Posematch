@@ -89,7 +89,15 @@ export function createSettingsScreen(root, actions) {
   diagnosticsWrap.className = "set-diagnostics-wrap";
   diagnosticsWrap.hidden = true;
   diagnosticsWrap.setAttribute("aria-hidden", "true");
-  const diag = createDiagnosticsSection({ onToast: actions.onToast, onReload: actions.onReload });
+  const diag = createDiagnosticsSection({
+    onToast: actions.onToast,
+    onReload: actions.onReload,
+    onDialogOpenChange: (open) => {
+      root.classList.toggle("has-alert-dialog", open);
+      scroll.inert = open;
+      scroll.setAttribute("aria-hidden", String(open));
+    }
+  });
   diagnosticsWrap.append(createSectionLabel("Диагностика"), diag.el);
   scroll.appendChild(diagnosticsWrap);
 
@@ -125,6 +133,7 @@ export function createSettingsScreen(root, actions) {
   }
 
   function cleanup() {
+    diag.closeDialog();
     aboutCard.setActive(false);
   }
 

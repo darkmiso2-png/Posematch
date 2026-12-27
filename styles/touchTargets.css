@@ -78,6 +78,7 @@
 .pill-chip,
 .ideas-filter-chip,
 .ideas-cond-pill,
+.idea-cond-chip,
 .ideas-all-btn {
   position: relative;
 }
@@ -87,7 +88,13 @@
 .ideas-all-btn::after {
   content: "";
   position: absolute;
-  inset: -6px 0;
+  inset: -7px 0;
+  border-radius: 14px;
+}
+.idea-cond-chip::after {
+  content: "";
+  position: absolute;
+  inset: -9px 0;
   border-radius: 14px;
 }
 .pose-more-btn {
@@ -111,10 +118,18 @@
 .cam-catalog-btn,
 #btn-cam-more,
 #btn-cam-eye,
-.cam-series-step,
 .cam-adj-btn {
   min-width: 44px;
   min-height: 44px;
+}
+.queue-pill-side {
+  position: relative;
+}
+.queue-pill-side::after {
+  content: "";
+  position: absolute;
+  inset: -7px;
+  border-radius: 50%;
 }
 
 /* 6. Ideas Hero CTA & shared Pearl buttons */

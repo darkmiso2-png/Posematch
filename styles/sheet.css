@@ -255,6 +255,9 @@
   -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
 }
+#screen-settings.has-alert-dialog {
+  z-index: 65;
+}
 .cache-reset-backdrop[hidden],
 .cache-reset-dialog[hidden] {
   display: none;

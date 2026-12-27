@@ -164,6 +164,7 @@ export function mountShutterRow(dockEl) {
  *   holdMs: number,
  *   threshold: number,
  *   captureMode: import("../../core/types.js").CaptureMode,
+ *   shootingRole?: import("../../core/types.js").ShootingRole,
  *   hasCameraError: boolean,
  *   ringRadius: number
  * }} p
@@ -191,7 +192,10 @@ export function updateShutterAndHeaderHud(els, p) {
   const ringColor = isLocked ? "#34D399" : isAmberHint ? "#F59E0B" : "#CBD5E1";
   els.fgCircle.style.stroke = ringColor;
   els.fgCircle.style.strokeDashoffset = computeHudRingOffset(safeScore).toFixed(2);
-  els.tickGroup.classList.toggle("is-hidden", p.captureMode === "manual");
+  els.tickGroup.classList.toggle(
+    "is-hidden",
+    p.captureMode === "manual" || p.shootingRole === "friend"
+  );
   const coords = computeThresholdTickCoords(p.threshold);
   for (const line of [els.tickBg, els.tickFg]) {
     line.setAttribute("x1", coords.x1);

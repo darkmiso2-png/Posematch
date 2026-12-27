@@ -195,12 +195,11 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
         gates.resetForWaiting();
         cameraView.evaluateSpotAnchorFrame?.({ userLandmarks: null, mirrorCamera });
       }
-      cameraView.updateHud(
-        0,
-        decision.mode === "waiting" ? decision.hint : "",
-        0,
-        decision.mode === "waiting" ? "waiting" : "free"
-      );
+      const waitingHint =
+        decision.mode === "waiting"
+          ? formatRoleCameraHint(decision.hint, st.settings.shootingRole, "waiting")
+          : "";
+      cameraView.updateHud(0, waitingHint, 0, decision.mode === "waiting" ? "waiting" : "free");
       return;
     }
 
@@ -267,11 +266,9 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
       suppressFeedback
     });
 
-    const roleHint = formatRoleCameraHint(
-      displayHint,
-      st.settings.shootingRole,
-      decision.trackingState
-    );
+    const roleHint = resolvedHint.isPitchHint
+      ? displayHint
+      : formatRoleCameraHint(displayHint, st.settings.shootingRole, decision.trackingState);
     cameraView.updateHud(decision.score, roleHint, st.runtime.holdMs, decision.trackingState);
     feedback.applyFrameFeedback({
       suppressFeedback,

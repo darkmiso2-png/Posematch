@@ -135,6 +135,12 @@ export function createCameraHudMentor(deps) {
       });
       return;
     }
+    if (st.settings.shootingRole === "friend") {
+      show(
+        `Сейчас ${safeScore}% совпадения. В режиме «Друг» автоспуск выключен — жми затвор сам, когда модель готова.`
+      );
+      return;
+    }
     if (st.settings.captureMode === "manual") {
       show(`Сейчас ${safeScore}% совпадения. В режиме «Авто» кадр снимется сам на пороге ${thr}%.`);
       return;

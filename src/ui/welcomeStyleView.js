@@ -80,7 +80,7 @@ function buildHeadphonesSvg() {
   return s("svg", { ...rootA, "aria-hidden": "true" }, ...kids);
 }
 
-/** @typedef {{ getSettings?: () => import("../core/welcomeLogic.js").WelcomeSettingsSnapshot, onUpdateSettings?: (patch: import("../core/welcomeLogic.js").WelcomeSettingsPatch) => void, getCoating?: () => import("../core/types.js").CoatingTheme, isAudioEnabled?: () => boolean }} StyleCallbacks */
+/** @typedef {{ getSettings?: () => import("../core/welcomeLogic.js").WelcomeSettingsSnapshot, onUpdateSettings?: (patch: import("../core/welcomeLogic.js").WelcomeSettingsPatch) => { ok?: boolean, quotaExceeded?: boolean } | void, getCoating?: () => import("../core/types.js").CoatingTheme, isAudioEnabled?: () => boolean }} StyleCallbacks */
 
 /** @param {{ go: (stepId: import("../core/welcomeLogic.js").WelcomeStepId, dir: -1 | 1) => void, callbacks: StyleCallbacks }} deps */
 export function createWelcomeStyleView({ go, callbacks }) {
@@ -243,10 +243,21 @@ export function createWelcomeStyleView({ go, callbacks }) {
     syncR(shutBtns, "styleShutter", shutterSoundId, muted);
   }
 
+  function rollbackFromSettings() {
+    const snap = callbacks.getSettings?.();
+    if (snap) {
+      AudioFX.setEnabled(snap.audioFxEnabled);
+      AudioFX.setSoundProfile(snap.soundProfile);
+      AudioFX.setShutterSoundId(snap.shutterSoundId);
+    }
+    hydrate();
+  }
+
   /** @param {import("../core/types.js").CoatingTheme} next */
   function selectCoating(next) {
+    const res = callbacks.onUpdateSettings?.({ coating: next });
+    if (res && res.ok === false && res.quotaExceeded) return rollbackFromSettings();
     coating = next;
-    callbacks.onUpdateSettings?.({ coating: next });
     if (soundMode !== "mute") AudioFX.themeChord(next);
     triggerFeedback(true, false, true);
     syncUi();
@@ -254,7 +265,6 @@ export function createWelcomeStyleView({ go, callbacks }) {
 
   /** @param {"kalimba" | "studio" | "mute"} next */
   function selectProfile(next) {
-    soundMode = next;
     if (next === "mute") {
       try {
         window.speechSynthesis?.cancel?.();
@@ -262,11 +272,15 @@ export function createWelcomeStyleView({ go, callbacks }) {
         /* noop */
       }
       AudioFX.setEnabled(false);
-      callbacks.onUpdateSettings?.({ audioFxEnabled: false });
+      const res = callbacks.onUpdateSettings?.({ audioFxEnabled: false });
+      if (res && res.ok === false && res.quotaExceeded) return rollbackFromSettings();
+      soundMode = next;
     } else {
       AudioFX.setEnabled(true);
       AudioFX.setSoundProfile(next);
-      callbacks.onUpdateSettings?.({ audioFxEnabled: true, soundProfile: next });
+      const res = callbacks.onUpdateSettings?.({ audioFxEnabled: true, soundProfile: next });
+      if (res && res.ok === false && res.quotaExceeded) return rollbackFromSettings();
+      soundMode = next;
       previewSoundProfile(AudioFX, next);
       triggerFeedback(true, false, true);
     }
@@ -276,9 +290,10 @@ export function createWelcomeStyleView({ go, callbacks }) {
   /** @param {import("../core/types.js").ShutterSoundId} next */
   function selectShutter(next) {
     if (soundMode === "mute") return;
-    shutterSoundId = next;
     AudioFX.setShutterSoundId(next);
-    callbacks.onUpdateSettings?.({ shutterSoundId: next });
+    const res = callbacks.onUpdateSettings?.({ shutterSoundId: next });
+    if (res && res.ok === false && res.quotaExceeded) return rollbackFromSettings();
+    shutterSoundId = next;
     AudioFX.shutter(true, false, next);
     triggerFeedback(true, true, true);
     syncUi();

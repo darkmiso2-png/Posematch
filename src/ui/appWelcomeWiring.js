@@ -17,7 +17,8 @@ import { createWelcomeOverlay } from "./welcomeOverlay.js";
  * @property {{ open: (view: string, opts?: Record<string, unknown>) => void, close: (animate?: boolean) => void } | null} bottomSheet
  * @property {() => import("../core/types.js").AppState} getState
  * @property {(screen: import("../core/types.js").ScreenId) => void} navigateTo
- * @property {(patch: Partial<import("../core/types.js").AppSettings>) => void} updateSettings
+ * @property {(patch: Partial<import("../core/types.js").AppSettings>) => import("../services/storageService.js").StorageWriteResult | void} updateSettings
+ * @property {(text: string, opts?: { tone?: "default" | "error" }) => void} [onToast]
  * @property {() => void} onActivateCamera
  * @property {() => void} onResumeSettings
  * @property {() => void} [onBeforeOpen]
@@ -40,6 +41,7 @@ export function createAppWelcomeWiring(deps) {
     getState,
     navigateTo,
     updateSettings,
+    onToast,
     onActivateCamera,
     onResumeSettings,
     onBeforeOpen
@@ -106,10 +108,17 @@ export function createAppWelcomeWiring(deps) {
           };
         },
         onUpdateSettings: (patch) => {
+          const prevCoating = getState().settings.coating;
+          const res = updateSettings(patch);
+          if (res && !res.ok && res.quotaExceeded) {
+            applyCoatingTheme(appShell, prevCoating);
+            onToast?.(res.error || "Не удалось сохранить настройку", { tone: "error" });
+            return res;
+          }
           if (patch.coating) {
             applyCoatingTheme(appShell, patch.coating);
           }
-          updateSettings(patch);
+          return res;
         },
         getCoating: () => getState().settings.coating,
         isAudioEnabled: () => getState().settings.audioFxEnabled
