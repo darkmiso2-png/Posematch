@@ -15,14 +15,14 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 40px;
+  min-height: 44px;
 }
 .cam-left-slot {
   pointer-events: auto;
 }
 .cam-catalog-btn {
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   color: var(--ink);
   display: grid;
@@ -54,12 +54,9 @@
   position: absolute;
   left: 50%;
   top: 50%;
-  height: 36px;
-  padding: 0 4px;
-  border: none;
+  height: 40px;
+  padding: 0 11px 0 8px;
   border-radius: var(--r-full);
-  background: transparent;
-  box-shadow: none;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -71,12 +68,28 @@
   transition:
     opacity 0.26s var(--spring),
     transform 0.26s var(--spring),
+    border-color 0.22s ease,
     filter 0.22s ease;
 }
 .hud-pill.is-optical {
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.82));
+  filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.56));
+}
+.hud-status-lbl {
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(248, 250, 252, 0.9);
+  white-space: nowrap;
+}
+.hud-chevron {
+  font-size: 14px;
+  line-height: 1;
+  color: rgba(248, 250, 252, 0.56);
+}
+.hud-pill.is-lock .hud-status-lbl {
+  color: #34d399;
+}
+.hud-pill.is-hint .hud-status-lbl {
+  color: #fde68a;
 }
 .hud-pill:active {
   transform: translate(-50%, -50%) scale(0.96);

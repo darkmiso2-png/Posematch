@@ -40,6 +40,7 @@ export function createCameraScreen(root, actions) {
   const header = mountCameraHeader();
   const photoOverlay = createCameraPhotoOverlay(viewport.viewportBox, viewport.overlayCanvas);
   let resetFocusMode = () => {};
+  let closeMoreMenu = () => {};
   /** @type {ReturnType<typeof import("../cameraOverlayGestures.js").createCameraOverlayGestures> | null} */
   let gestures = null;
   /** @type {ReturnType<typeof import("./cameraWaveBSlot.js").createCameraWaveBSlot> | null} */
@@ -78,6 +79,7 @@ export function createCameraScreen(root, actions) {
     onOpenChange: (open) => {
       if (open) {
         resetFocusMode();
+        closeMoreMenu();
         actions.onCancelToasts?.();
         hudMentor?.hide();
       }
@@ -94,7 +96,12 @@ export function createCameraScreen(root, actions) {
     onResetTransform: () => gestures?.resetDragHint(),
     isSpotAnchorActive: () => Boolean(waveB?.spotAnchor.isActive()),
     onToggleSpotAnchor: () => Boolean(waveB?.toggleSpotAnchor()),
-    onClearPose: screenActions.handleClearPose
+    onClearPose: screenActions.handleClearPose,
+    onRoleChanged: () => {
+      lastHoldMs = 0;
+      actions.onResetSmoothing?.();
+      applyHudState();
+    }
   });
   const bottom = mountShutterRow(dock.el);
   const openHub = () => {
@@ -133,7 +140,7 @@ export function createCameraScreen(root, actions) {
     onFlashModeChange: actions.onFlashModeChange,
     onSpotAnchorActiveChange: (active) => dock.syncSpotAnchor?.(active)
   });
-  const { denied, topControls } = sub;
+  const { denied, topControls, moreMenu, refPip } = sub;
   noPoseCardRef = sub.noPoseCard;
   freePoseViewRef = sub.freePoseView;
   waveB = sub.waveB;
@@ -141,6 +148,7 @@ export function createCameraScreen(root, actions) {
   gestures = sub.gestures;
   const { guides, seriesBar, captureFx } = waveB;
   resetFocusMode = () => captureFx.setFocusMode(false);
+  closeMoreMenu = () => moreMenu.close();
 
   function applyHudState() {
     applyCameraScreenHud({
@@ -163,6 +171,7 @@ export function createCameraScreen(root, actions) {
     viewport,
     dock,
     topControls,
+    moreMenu,
     actions,
     clearNotice,
     onBeforeShutterNoPose: screenActions.dismissNoPose
@@ -210,6 +219,8 @@ export function createCameraScreen(root, actions) {
     topControls,
     waveB,
     hudMentor,
+    moreMenu,
+    refPip,
     syncNoPoseUi: screenActions.syncNoPoseUi,
     getGestures: () => gestures,
     getCameraErrorInfo: () => cameraErrorInfo,
@@ -281,6 +292,8 @@ export function createCameraScreen(root, actions) {
     cleanup() {
       screenActions.reset();
       dock.cleanup();
+      moreMenu.destroy();
+      refPip.cleanup();
       root.classList.remove("has-morph-open");
       photoOverlay.hide();
       gestures?.cleanup();

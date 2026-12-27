@@ -179,7 +179,7 @@ describe("Basket 2 Track 4 (@camera-redesign): Optical HUD, Arbitration, Symmetr
       pitchTag.tagName,
       plMid.tagName,
       isCameraControlTarget(whisper)
-    ]).toEqual(["BUTTON", true, false, "BUTTON", "BUTTON", "BUTTON", true]);
+    ]).toEqual(["BUTTON", true, true, "BUTTON", "BUTTON", "BUTTON", true]);
 
     hudPill.click();
     expect([whisper.hidden, whisperTxt.textContent.includes("74%")]).toEqual([false, true]);
@@ -394,7 +394,7 @@ describe("Basket 2 Track 4 (@camera-redesign): Optical HUD, Arbitration, Symmetr
     view.render(getState());
     q(root, "#btn-morph-mode").click();
     const paneMode = q(root, "#morph-pane-mode");
-    expect(q(q(paneMode, ".morph-head"), "#btn-clear-pose")).not.toBeNull();
+    expect(q(q(root, "#morph-pane-view"), "#btn-clear-pose")).not.toBeNull();
     const infoBtn = q(root, "#btn-dock-thresh-info");
     infoBtn.click();
     expect(infoBtn.getAttribute("aria-expanded")).toBe("true");

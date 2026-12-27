@@ -43,7 +43,7 @@ export function createAudioSettingsGroup(options = {}) {
   /** @param {Partial<import("../../core/types.js").AppSettings>} patch */
   function commitAudioSetting(patch) {
     const res = updateSettings(patch);
-    if (!res.ok) {
+    if (!res.ok && res.quotaExceeded) {
       options.onQuotaError?.(res.error || "Не удалось сохранить настройку");
     }
     return res;
@@ -57,7 +57,7 @@ export function createAudioSettingsGroup(options = {}) {
       const prev = getState().settings.audioFxEnabled;
       const next = !prev;
       const res = commitAudioSetting({ audioFxEnabled: next });
-      if (!res.ok) return;
+      if (!res.ok && res.quotaExceeded) return;
       AudioFX.setEnabled(next);
       AudioFX.toggleSwitch(next, false);
       Haptics.tick();
@@ -82,7 +82,7 @@ export function createAudioSettingsGroup(options = {}) {
     extraClass: "seg-track--timbre",
     onSelect: (soundProfile) => {
       const res = commitAudioSetting({ soundProfile });
-      if (!res.ok) return;
+      if (!res.ok && res.quotaExceeded) return;
       AudioFX.setSoundProfile(soundProfile);
       previewSoundProfile(AudioFX, soundProfile);
       Haptics.tick();
@@ -125,7 +125,7 @@ export function createAudioSettingsGroup(options = {}) {
     extraClass: "seg-track--shutter",
     onSelect: (shutterSoundId) => {
       const res = commitAudioSetting({ shutterSoundId });
-      if (!res.ok) return;
+      if (!res.ok && res.quotaExceeded) return;
       AudioFX.setShutterSoundId(shutterSoundId);
       AudioFX.shutter(true, false, shutterSoundId);
       Haptics.tap();

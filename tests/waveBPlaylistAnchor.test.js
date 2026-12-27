@@ -370,17 +370,17 @@ describe("Wave B [3.1] & [AI-24]: auto-advance, seriesBar DOM, spotAnchor & gest
     galBtn.click();
     expect(onOpenGallery).toHaveBeenCalledTimes(1);
 
-    // Cleanup during active drag releases pointerCapture
+    // Cleanup during active drag releases pointerCapture and pauses reusable mascots
     anchor.syncContext({ activePlaylist: true, pose: fullPose });
     anchor.toggle();
     anchorEl.releasePointerCapture.mockClear();
     anchorEl.dispatchEvent({ type: "pointerdown", pointerId: 9, clientX: 195, clientY: 590 });
+    updateSpies.forEach((spy) => spy.mockClear());
     anchor.cleanup();
     expect(anchorEl.releasePointerCapture).toHaveBeenCalledWith(9);
 
     gestures.cleanup();
     captureFx.cleanup();
-    updateSpies.forEach((spy) => spy.mockClear());
     seriesBar.cleanup();
     expect(updateSpies.length).toBeGreaterThanOrEqual(1);
     expect(

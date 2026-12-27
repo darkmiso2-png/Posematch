@@ -58,7 +58,7 @@ export function createSettingsCoreSections(options = {}) {
   /** @param {Partial<import("../../core/types.js").AppSettings>} patch */
   function commitSetting(patch) {
     const res = updateSettings(patch);
-    if (!res.ok) {
+    if (!res.ok && res.quotaExceeded) {
       options.onToast?.(res.error || "Не удалось сохранить настройку", { tone: "error" });
     }
     return res;

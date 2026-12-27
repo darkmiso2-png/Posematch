@@ -48,7 +48,7 @@ export function createSettingsScreen(root, actions) {
     const prev = getState().settings.coating;
     if (prev === coating) return;
     const res = updateSettings({ coating });
-    if (!res.ok) {
+    if (!res.ok && res.quotaExceeded) {
       actions.onApplyCoating?.(prev);
       actions.onToast?.(res.error || "Не удалось сохранить настройку", { tone: "error" });
       return;

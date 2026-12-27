@@ -137,10 +137,109 @@
   background: var(--pearl);
   transform: scaleY(1.45);
 }
+
+/* Wave 2: 100% scale detent tick, eye visibility toggle, View utility row & Role track */
+.adj-scale-track-wrap {
+  position: relative;
+}
+.adj-scale-tick {
+  position: absolute;
+  left: 44.44%;
+  top: 50%;
+  width: 2px;
+  height: 14px;
+  transform: translate(-50%, -50%);
+  border-radius: 2px;
+  background: rgba(248, 250, 252, 0.72);
+  pointer-events: none;
+  z-index: 1;
+  transition:
+    background 180ms ease,
+    box-shadow 180ms ease;
+}
+.adj-scale-tick::after {
+  content: "100%";
+  position: absolute;
+  top: 15px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 9.5px;
+  font-weight: 600;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.adj-scale-track-wrap.is-at-100 .adj-scale-tick {
+  background: var(--coat-c2);
+  box-shadow: 0 0 8px var(--coat-c2);
+}
+.adj-scale-track-wrap.is-at-100 .adj-scale-tick::after {
+  color: var(--coat-c2);
+}
+
+.ov-style-track.is-overlay-hidden .seg-sliding-thumb {
+  opacity: 0;
+}
+.cam-eye-btn {
+  position: relative;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--coat-c1);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition:
+    color 180ms ease,
+    border-color 180ms ease,
+    opacity 180ms ease;
+}
+.cam-eye-btn.is-off {
+  color: var(--ink-3);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.cam-dock-utility-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 8px 5px 10px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.cam-dock-ref-pair {
+  border: none;
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  min-width: 0;
+  cursor: pointer;
+}
+.cam-dock-toggle-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.cam-role-track {
+  width: 100%;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .thresh-shell,
   .dock-info-btn,
-  .dock-mentor-bar {
+  .dock-mentor-bar,
+  .adj-scale-tick,
+  .cam-eye-btn {
     transition: none;
   }
 }

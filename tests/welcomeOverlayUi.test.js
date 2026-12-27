@@ -206,9 +206,9 @@ describe("WELCOME-V13 — UI Overlay, Views & CSS (Echelon 2A)", () => {
       /** @type {HTMLButtonElement} */ (root.querySelector("#wb-s8b-shutter-btn")).disabled
     ).toBe(false);
 
-    // Coating top capsule cycles opal -> mint
+    // Coating top capsule cycles opal -> sakura (4-theme order: opal, sakura, champagne, mint)
     /** @type {HTMLButtonElement | null} */ (root.querySelector("#wb-s8b-coat-btn"))?.click();
-    expect(onUpdateSettings).toHaveBeenCalledWith({ coating: "mint" });
+    expect(onUpdateSettings).toHaveBeenCalledWith({ coating: "sakura" });
 
     // Shutter preview triggers flash curtain
     const flash = root.querySelector("#wb-s8b-flash");

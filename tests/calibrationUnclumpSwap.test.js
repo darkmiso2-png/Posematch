@@ -311,7 +311,7 @@ describe("calibrationScreen [AI-45] — 4-button dock, L/R swap, side badges, qu
     expect(toggleSoundSpy).toHaveBeenCalledWith(true);
     expect([undoBtn.disabled, resetBtn.disabled]).toEqual([false, false]);
     expect(hintText.textContent).toBe(
-      "Поменял левую и правую руку местами без разворота фото — выручает в позах со спины"
+      "Л ↔ П меняет стороны, если модель стоит спиной — без разворота самого фото"
     );
     expect(hintPozy.hidden).toBe(false);
     expect(root.querySelector("#calib-info-label").classList.contains("is-explaining")).toBe(true);

@@ -201,10 +201,12 @@ describe("BUG-68: Engine profiles (basic vs advanced) & Settings UI", () => {
     expect([allText(root), allText(root), allText(root)]).toEqual([
       expect.stringContaining("Базовый"),
       expect.stringContaining("Продвинутый"),
-      expect.stringContaining(ENGINE_PROFILE_SUBTITLE)
+      expect.stringContaining("Базовый: лёгкий и быстрый — бережёт заряд телефона")
     ]);
     const btns = /** @type {any[]} */ (Array.from(root.querySelectorAll("button")));
     btns.find((b) => b.dataset?.value === "advanced")?.click();
+    screen.render(getState());
+    expect(allText(root)).toContain(ENGINE_PROFILE_SUBTITLE);
     btns.find((b) => b.dataset?.value === "rear")?.click();
     expect([
       getState().settings.engineProfile,

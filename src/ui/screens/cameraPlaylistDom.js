@@ -43,7 +43,7 @@ function makeBtn(id, cls, ariaLabel, onClick) {
  * @param {CameraPlaylistDomOptions} options
  */
 export function createCameraPlaylistDom(options) {
-  const { wrap, onStep, onToggleAnchor, onOpenGallery, onPlaylistInfo } = options;
+  const { wrap, onStep, onOpenGallery, onPlaylistInfo } = options;
 
   const mascot = createSquircleMascot({
     size: "mini",
@@ -126,8 +126,8 @@ export function createCameraPlaylistDom(options) {
     wrap.replaceChildren(row);
   }
 
-  /** @param {PlaylistUiSnapshot} snapshot @param {boolean} anchorActive */
-  function renderPlaylistRow(snapshot, anchorActive) {
+  /** @param {PlaylistUiSnapshot} snapshot */
+  function renderPlaylistRow(snapshot) {
     const row = document.createElement("div");
     row.className = "cam-series-row";
 
@@ -161,6 +161,9 @@ export function createCameraPlaylistDom(options) {
     labelEl.className = "cam-playlist-label";
     labelEl.appendChild(makeSpan("cam-playlist-count tabnum", snapshot.countText));
     if (snapshot.poseName) labelEl.appendChild(makeSpan("cam-playlist-name", snapshot.poseName));
+    const infoIc = makeSpan("cam-playlist-info-ic", "", true);
+    infoIc.appendChild(createUiIcon("info", 13, 1.9));
+    labelEl.appendChild(infoIc);
     mid.append(stepsEl, labelEl);
 
     const nextBtn = makeBtn("cam-pl-next", "queue-pill-side", "Следующая поза", () => onStep(1));
@@ -169,20 +172,6 @@ export function createCameraPlaylistDom(options) {
 
     pill.append(prevBtn, mid, nextBtn);
     row.appendChild(pill);
-
-    if (snapshot.supportsSpotAnchor) {
-      const anchorBtn = makeBtn(
-        "cam-anchor-toggle",
-        `cam-anchor-btn clear-glass${anchorActive ? " is-active" : ""}`,
-        "Метка «Стой здесь»",
-        () => onToggleAnchor?.()
-      );
-      anchorBtn.setAttribute("title", "Метка «Стой здесь»");
-      anchorBtn.setAttribute("aria-pressed", String(Boolean(anchorActive)));
-      anchorBtn.appendChild(createUiIcon("mapPin", 17, 1.9));
-      row.appendChild(anchorBtn);
-    }
-
     wrap.replaceChildren(row);
   }
 

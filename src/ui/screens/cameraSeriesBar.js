@@ -180,10 +180,10 @@ export function createCameraSeriesBar(options) {
       phase: "active",
       activeRef: state.activeReference
     });
-    const key = `pl:${snapshot.index}:${snapshot.total}:${snapshot.poseName}:${snapshot.supportsSpotAnchor}:${anchorActive}`;
+    const key = `pl:${snapshot.index}:${snapshot.total}:${snapshot.poseName}`;
     if (key === renderedKey) return;
     renderedKey = key;
-    playlistDom.renderPlaylistRow(snapshot, anchorActive);
+    playlistDom.renderPlaylistRow(snapshot);
   }
 
   /** @param {import("../cameraBurstPlaylistFlow.js").BurstPillStatus | null} next */

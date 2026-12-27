@@ -113,18 +113,18 @@
   font-weight: 600;
 }
 
-/* Ряд 2 («Подгонка»): 37px чипы Отразить | Метка на полу | Сброс */
+/* Ряд 2 («Подгонка»): 44px чипы Отразить | Метка на полу | Сброс */
 .adj-btn-row {
   display: flex;
   align-items: center;
   gap: 6px;
-  height: 37px;
+  min-height: 44px;
 }
 
 .adj-chip {
   flex: 1 1 0;
   min-width: 0;
-  height: 37px;
+  min-height: 44px;
   padding: 0 7px;
   border-radius: 18px;
   border: 1px solid rgba(255, 255, 255, 0.12);

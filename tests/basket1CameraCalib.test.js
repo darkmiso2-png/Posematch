@@ -143,7 +143,7 @@ describe("Basket 1 (@camera-calib): Camera & Calibration", () => {
     const a = fns("onSwitchCamera onRetryCamera onManualShutter");
     const view = createCameraScreen(root, /** @type {any} */ (a));
     const stp = q(root, "#opalGrad").children.map((/** @type {any} */ s) => s.style.stopColor);
-    const cs = ["c1, #FBCFE8", "c2, #FDE68A", "c3, #F5B8D4", "c4, #C7D2FE"];
+    const cs = ["c1, #C7D2FE", "c2, #F9A8D4", "c3, #FDE68A", "c4, #99F6E4"];
     expect(stp).toEqual(cs.map((x) => `var(--coat-${x})`));
     store.updateSettings({ captureMode: "burst" });
     store.setActiveReference(pose({ id: "sil-1", trackingMode: "silhouette" }));

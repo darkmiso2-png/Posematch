@@ -10,6 +10,7 @@ import { createCameraViewDock } from "./cameraViewDock.js";
  * @param {{
  *   onOpenChange?: (open: boolean) => void,
  *   onClearPose?: () => void,
+ *   onRoleChanged?: () => void,
  *   onAdjustTabChange?: (isAdjust: boolean) => void,
  *   onApplyScale?: (nextScale: number) => void,
  *   onResetTransform?: () => void,
@@ -39,6 +40,7 @@ export function createCameraDock(options = {}) {
   const viewDock = createCameraViewDock({
     onOpenView: () => setActivePane(activePane === "view" ? null : "view"),
     onClose: () => setActivePane(null),
+    onClearPose: options.onClearPose,
     onAdjustTabChange: options.onAdjustTabChange,
     onApplyScale: options.onApplyScale,
     onResetTransform: options.onResetTransform,
@@ -54,7 +56,7 @@ export function createCameraDock(options = {}) {
       setActivePane(activePane === "mode" ? null : "mode");
     },
     onClose: () => setActivePane(null),
-    onClearPose: options.onClearPose
+    onRoleChanged: options.onRoleChanged
   });
 
   triggersRow.append(viewDock.triggerBtn, modeDock.triggerBtn);

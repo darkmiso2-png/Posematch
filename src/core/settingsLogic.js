@@ -1,3 +1,4 @@
+import { normalizeShootingRole } from "./cameraRoleLogic.js";
 import { DEFAULT_SETTINGS } from "./constants.js";
 import { resolveAvailableUiLang, resolveEffectiveVoiceLang } from "./legacyMigrationLogic.js";
 import { clamp } from "./poseMath.js";
@@ -5,7 +6,6 @@ import { clamp } from "./poseMath.js";
 export { resolveEffectiveVoiceLang };
 
 const VALID_COATINGS = new Set(["opal", "sakura", "champagne", "mint"]);
-const VALID_SHOOTING_ROLES = new Set(["solo", "friend"]);
 const VALID_SOUND_PROFILES = new Set(["kalimba", "studio"]);
 const VALID_SHUTTER_SOUNDS = new Set(["crystal", "leica", "silk", "drop"]);
 const VALID_ASPECT_RATIOS = new Set(["4:3", "16:9", "1:1", "full"]);
@@ -108,11 +108,7 @@ export function normalizeSettings(raw) {
         ? "auto"
         : "manual"
       : DEFAULT_SETTINGS.captureMode;
-  const shootingRole = pickEnum(
-    obj.shootingRole,
-    VALID_SHOOTING_ROLES,
-    DEFAULT_SETTINGS.shootingRole
-  );
+  const shootingRole = normalizeShootingRole(obj.shootingRole);
   const rawCaptureMode = pickEnum(obj.captureMode, VALID_CAPTURE_MODES, migratedCaptureMode);
   const captureMode =
     shootingRole === "friend" && rawCaptureMode === "auto" ? "manual" : rawCaptureMode;

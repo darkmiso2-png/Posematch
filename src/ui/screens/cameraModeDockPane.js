@@ -1,3 +1,4 @@
+import { resolveRoleSwitchPatch } from "../../core/cameraRoleLogic.js";
 import { isSilhouetteTrackingMode } from "../../core/trackingModeLogic.js";
 import { AudioFX } from "../../services/audioFx.js";
 import { playMentorTip } from "../../services/audioFxBasket2.js";
@@ -15,12 +16,17 @@ import {
   resolveModeMentorTip
 } from "./cameraDockMentor.js";
 
+const ROLE_OPTIONS = /** @type {const} */ ([
+  { key: "solo", label: "Соло" },
+  { key: "friend", label: "Друг" }
+]);
+
 /**
- * Панель дока Камеры «Режим съёмки» (`pre-extract` из `cameraDock.js`, Wave 2).
+ * Панель дока Камеры «Режим съёмки» с ролью `[ Соло | Друг ]` (`pre-extract` Wave 2).
  * @param {{
  *   onOpenToggle: () => void,
  *   onClose: () => void,
- *   onClearPose?: () => void
+ *   onRoleChanged?: () => void
  * }} callbacks
  */
 export function createCameraModeDockPane(callbacks) {
@@ -30,6 +36,9 @@ export function createCameraModeDockPane(callbacks) {
   let lastEffectiveMode = "auto";
   let lastAutoThreshold = getState().settings.autoThreshold;
   let lastIsSilhouette = false;
+  let lastIsFriend = getState().settings.shootingRole === "friend";
+  /** @type {import("../../core/types.js").CaptureMode | null} */
+  let prevSoloCaptureMode = null;
   /** @type {import("../uiIcons.js").UiIconName | null} */
   let lastTriggerIcon = null;
 
@@ -50,7 +59,51 @@ export function createCameraModeDockPane(callbacks) {
   pane.id = "morph-pane-mode";
   pane.className = "morph-pane";
 
-  const { head, clearBtn, closeBtn } = buildModeDockHeader();
+  const { head, closeBtn } = buildModeDockHeader();
+
+  const roleTrack = document.createElement("div");
+  roleTrack.className = "seg-track seg-track--2 cam-role-track";
+  roleTrack.setAttribute("role", "radiogroup");
+  roleTrack.setAttribute("aria-label", "Кто снимает");
+  roleTrack.style.setProperty("--seg-count", "2");
+  roleTrack.style.setProperty("--seg-index", "0");
+
+  const roleThumb = document.createElement("span");
+  roleThumb.className = "seg-sliding-thumb";
+  roleThumb.setAttribute("aria-hidden", "true");
+  roleTrack.appendChild(roleThumb);
+
+  /** @type {Map<import("../../core/types.js").ShootingRole, HTMLButtonElement>} */
+  const roleButtons = new Map();
+  for (const opt of ROLE_OPTIONS) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "seg-item";
+    btn.setAttribute("data-role", opt.key);
+    btn.setAttribute("role", "radio");
+    btn.setAttribute("aria-checked", "false");
+    btn.textContent = opt.label;
+    btn.addEventListener("click", () => {
+      const st = getState();
+      if (st.settings.shootingRole === opt.key) return;
+      if (opt.key === "friend" && st.settings.shootingRole === "solo") {
+        prevSoloCaptureMode = st.settings.captureMode;
+      }
+      const patch = resolveRoleSwitchPatch({
+        nextRole: opt.key,
+        currentCaptureMode: st.settings.captureMode,
+        prevSoloCaptureMode,
+        isSilhouette: isSilhouetteTrackingMode(st.activeReference)
+      });
+      threshTipOpen = false;
+      AudioFX.tabClick();
+      Haptics.tick();
+      updateSettings(patch);
+      callbacks.onRoleChanged?.();
+    });
+    roleButtons.set(opt.key, btn);
+    roleTrack.appendChild(btn);
+  }
 
   const segTrack = document.createElement("div");
   segTrack.className = "seg-track seg-track--3 morph-mode-track";
@@ -90,7 +143,7 @@ export function createCameraModeDockPane(callbacks) {
     buildDockThresholdSection();
 
   const modeMentor = createCameraDockMentor({
-    initialText: resolveModeMentorTip("auto", lastAutoThreshold, false),
+    initialText: resolveModeMentorTip("auto", lastAutoThreshold, false, false),
     ariaLabel: "Подсказка Пози по режиму съёмки",
     onTap: () => {
       if (!threshShell.classList.contains("is-hidden")) {
@@ -107,7 +160,12 @@ export function createCameraModeDockPane(callbacks) {
     modeMentor.setText(
       canShowTip
         ? THRESHOLD_MENTOR_TIP
-        : resolveModeMentorTip(lastEffectiveMode, lastAutoThreshold, lastIsSilhouette),
+        : resolveModeMentorTip(
+            lastEffectiveMode,
+            lastAutoThreshold,
+            lastIsSilhouette,
+            lastIsFriend
+          ),
       canShowTip ? "wink" : "happy"
     );
   }
@@ -118,13 +176,6 @@ export function createCameraModeDockPane(callbacks) {
     playMentorTip(true);
     Haptics.tick();
     syncModeMentor();
-  });
-
-  clearBtn.addEventListener("click", () => {
-    AudioFX.softDismiss();
-    Haptics.tick();
-    callbacks.onClose();
-    callbacks.onClearPose?.();
   });
 
   triggerBtn.addEventListener("click", callbacks.onOpenToggle);
@@ -146,12 +197,14 @@ export function createCameraModeDockPane(callbacks) {
     updateSettings({ autoThreshold: nextVal });
   });
 
-  pane.append(head, segTrack, threshShell, modeMentor.el);
+  pane.append(head, roleTrack, segTrack, threshShell, modeMentor.el);
 
   /** @param {import("../../core/types.js").AppState} state */
   function render(state) {
     const hasActivePose = Boolean(state.activeReference);
-    const supportsAuto = hasActivePose && !isSilhouetteTrackingMode(state.activeReference);
+    const isFriend = state.settings.shootingRole === "friend";
+    const supportsAuto =
+      hasActivePose && !isSilhouetteTrackingMode(state.activeReference) && !isFriend;
     const { captureMode, autoThreshold } = state.settings;
     const visibleModes = supportsAuto ? MODE_OPTIONS : MODE_OPTIONS.filter((m) => m.key !== "auto");
     const effectiveMode = !supportsAuto && captureMode === "auto" ? "manual" : captureMode;
@@ -166,6 +219,13 @@ export function createCameraModeDockPane(callbacks) {
       triggerIconWrap.replaceChildren(createUiIcon(activeOpt.icon, 16, 1.8));
     }
     triggerLabel.textContent = activeOpt.label;
+
+    roleTrack.style.setProperty("--seg-index", isFriend ? "1" : "0");
+    for (const [key, btn] of roleButtons) {
+      const active = key === (isFriend ? "friend" : "solo");
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-checked", String(active));
+    }
 
     const autoBtn = modeButtons.get("auto");
     if (autoBtn) {
@@ -185,9 +245,9 @@ export function createCameraModeDockPane(callbacks) {
     lastEffectiveMode = effectiveMode;
     lastAutoThreshold = autoThreshold;
     lastIsSilhouette = isSilhouetteTrackingMode(state.activeReference);
+    lastIsFriend = isFriend;
     threshShell.classList.toggle("is-hidden", !supportsAuto || effectiveMode === "manual");
     if (threshShell.classList.contains("is-hidden")) threshTipOpen = false;
-    clearBtn.hidden = !hasActivePose;
     syncModeMentor();
     slider.value = String(autoThreshold);
     threshVal.textContent = `${autoThreshold}%`;

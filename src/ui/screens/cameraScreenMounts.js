@@ -1,6 +1,10 @@
 import { createCameraOverlayGestures } from "../cameraOverlayGestures.js";
 import { mountCameraDeniedOverlay } from "./cameraDeniedOverlay.js";
 import { mountCameraFreeShotView } from "./cameraFreeShotView.js";
+import {
+  createCameraMoreMenuController,
+  createCameraRefPipCard
+} from "./cameraHeaderRoleAndPip.js";
 import { createCameraHudMentor } from "./cameraHudMentor.js";
 import { mountCameraNoPoseCard } from "./cameraNoPoseCard.js";
 import { createCameraTopControls } from "./cameraTopControls.js";
@@ -79,14 +83,40 @@ export function mountCameraScreenSubcomponents(deps) {
     isAdjustActive: () => deps.dock.isAdjustActive()
   });
 
+  const moreMenu = createCameraMoreMenuController({
+    moreWrap: deps.header.moreWrap,
+    btnMore: deps.header.btnMore,
+    moreDot: deps.header.moreDot,
+    moreMenu: deps.header.moreMenu,
+    activeFlagsEl: deps.header.activeFlagsEl,
+    onBeforeOpen: () => {
+      waveB.captureFx.setFocusMode(false);
+      deps.dock.close();
+      hudMentor.hide();
+    }
+  });
+
+  const refPip = createCameraRefPipCard(deps.viewport.viewportBox);
+
   const topControls = createCameraTopControls({
     header: deps.header,
     bottom: deps.bottom,
     viewport: deps.viewport,
     onFlashModeChange: (mode) => deps.onFlashModeChange?.(mode),
-    onFacingModeChange: () => waveB.syncGuidesPitch(deps.getState())
+    onFacingModeChange: () => waveB.syncGuidesPitch(deps.getState()),
+    onFlagsChange: (flags) => moreMenu.syncActiveFlags(flags)
   });
   topControlsRef = topControls;
 
-  return { denied, freePoseView, noPoseCard, waveB, hudMentor, gestures, topControls };
+  return {
+    denied,
+    freePoseView,
+    noPoseCard,
+    waveB,
+    hudMentor,
+    gestures,
+    topControls,
+    moreMenu,
+    refPip
+  };
 }

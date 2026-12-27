@@ -103,6 +103,9 @@
   transition: opacity 0.24s ease;
 }
 .cam-horizon.is-on {
+  opacity: 0.28;
+}
+.cam-horizon.is-on.is-level {
   opacity: 1;
 }
 .cam-horizon-tick {

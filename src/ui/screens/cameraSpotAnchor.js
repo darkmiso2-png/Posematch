@@ -11,6 +11,7 @@ import {
 import { AudioFX } from "../../services/audioFx.js";
 import { playAnchorPinTick } from "../../services/audioFxV13.js";
 import { Haptics } from "../../services/hapticsService.js";
+import { createSquircleMascot } from "../squircleMascot.js";
 import { createViewportPointerBinder } from "./cameraPointerBinder.js";
 
 /**
@@ -41,6 +42,29 @@ export function createCameraSpotAnchor(options) {
 
   anchorEl.append(ringEl, tagEl);
   viewportBox.appendChild(anchorEl);
+
+  const whisperEl = document.createElement("div");
+  whisperEl.id = "cam-spot-whisper";
+  whisperEl.className = "cam-spot-whisper glass opal";
+  whisperEl.setAttribute("role", "status");
+  whisperEl.setAttribute("aria-live", "polite");
+  whisperEl.hidden = true;
+
+  const whisperChip = document.createElement("span");
+  whisperChip.className = "pozy-squircle--chip";
+  whisperChip.setAttribute("aria-hidden", "true");
+  const whisperMascot = createSquircleMascot({
+    size: "mini",
+    interactive: false,
+    active: false,
+    fixedExpression: "happy"
+  });
+  whisperChip.appendChild(whisperMascot.el);
+
+  const whisperText = document.createElement("span");
+  whisperText.textContent = "Стой здесь — метка на полу закреплена";
+  whisperEl.append(whisperChip, whisperText);
+  viewportBox.appendChild(whisperEl);
 
   let [active, supported, visible, drifted, hiddenByDock] = [false, false, false, false, false];
   let pos = { ...DEFAULT_SPOT_ANCHOR_POS };
@@ -78,6 +102,7 @@ export function createCameraSpotAnchor(options) {
     if (!nextVisible && drag) abortDrag();
     visible = nextVisible;
     anchorEl.hidden = !visible;
+    whisperEl.hidden = !visible;
     pointerBinder.setBound(visible);
     if (visible) return void applyDomPosition();
     driftTracker.reset();
@@ -223,6 +248,8 @@ export function createCameraSpotAnchor(options) {
       driftTracker.reset();
       applyVisualState(SPOT_TAG_DEFAULT, false);
       anchorEl.hidden = true;
+      whisperEl.hidden = true;
+      whisperMascot.update({ active: false });
       pointerBinder.setBound(false);
     }
   };

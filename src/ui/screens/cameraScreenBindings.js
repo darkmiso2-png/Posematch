@@ -16,6 +16,7 @@ import { updateShutterAndHeaderHud } from "./cameraViewHelpers.js";
  *   viewport: ReturnType<import("./cameraViewHelpers.js").mountCameraViewport>,
  *   dock: ReturnType<import("./cameraDock.js").createCameraDock>,
  *   topControls: ReturnType<import("./cameraTopControls.js").createCameraTopControls>,
+ *   moreMenu?: ReturnType<import("./cameraHeaderRoleAndPip.js").createCameraMoreMenuController>,
  *   actions: {
  *     onSwitchCamera: () => void,
  *     onRetryCamera: () => void,
@@ -26,10 +27,11 @@ import { updateShutterAndHeaderHud } from "./cameraViewHelpers.js";
  * }} deps
  */
 export function bindCameraScreenControls(deps) {
-  const { header, bottom, denied, dock, topControls, actions, clearNotice } = deps;
+  const { header, bottom, denied, dock, topControls, moreMenu, actions, clearNotice } = deps;
 
   function openHub() {
     clearNotice();
+    moreMenu?.close();
     dock.close();
     navigateTo("hub");
   }
@@ -53,6 +55,7 @@ export function bindCameraScreenControls(deps) {
     AudioFX.tabClick();
     Haptics.tick();
     clearNotice();
+    moreMenu?.close();
     dock.close();
     navigateTo("settings");
   });
@@ -110,6 +113,7 @@ export function applyCameraScreenHud(p) {
       tickBg: p.header.tickBg,
       tickFg: p.header.tickFg,
       hudScore: p.header.hudScore,
+      hudStatusLabel: p.header.hudStatusLabel,
       hudHint: p.header.hudHint,
       ringProgress: p.bottom.ringProgress,
       btnShutter: p.bottom.btnShutter
@@ -148,6 +152,8 @@ export function applyCameraScreenHud(p) {
  *   topControls: ReturnType<import("./cameraTopControls.js").createCameraTopControls>,
  *   waveB?: ReturnType<import("./cameraWaveBSlot.js").createCameraWaveBSlot>,
  *   hudMentor?: ReturnType<import("./cameraHudMentor.js").createCameraHudMentor> | null,
+ *   moreMenu?: ReturnType<import("./cameraHeaderRoleAndPip.js").createCameraMoreMenuController>,
+ *   refPip?: ReturnType<import("./cameraHeaderRoleAndPip.js").createCameraRefPipCard>,
  *   syncNoPoseUi: (state: import("../../core/types.js").AppState) => import("../../core/cameraFreeShotLogic.js").CameraNoPoseUiState,
  *   getGestures: () => ReturnType<import("../cameraOverlayGestures.js").createCameraOverlayGestures> | null,
  *   getCameraErrorInfo: () => import("../../core/cameraHudLogic.js").CameraErrorInfo | null,
@@ -170,6 +176,8 @@ export function renderCameraScreenState(deps, state) {
     topControls,
     waveB,
     hudMentor,
+    moreMenu,
+    refPip,
     syncNoPoseUi,
     getGestures,
     getCameraErrorInfo,
@@ -209,11 +217,19 @@ export function renderCameraScreenState(deps, state) {
     captureFx.ensureListeners?.();
     hudMentor?.attach();
   }
-  if (state.currentScreen !== "camera") dock.close();
+  if (state.currentScreen !== "camera") {
+    dock.close();
+    moreMenu?.close();
+  }
   if (hasCameraError || state.currentScreen !== "camera" || !state.activeReference) {
     hudMentor?.hide();
   }
   if (hasCameraError || state.currentScreen !== "camera") captureFx.setFocusMode(false);
+  refPip?.sync({
+    ref: state.activeReference,
+    showRefPip: Boolean(state.settings.showRefPip),
+    hasCameraError
+  });
 
   bottom.btnShutter.disabled = !streamReady;
   topControls.syncSwitchControl();
@@ -237,15 +253,18 @@ export function renderCameraScreenState(deps, state) {
   viewport.viewportBox.classList.toggle("is-stream-ready", streamReady);
   viewport.viewportBox.classList.toggle("has-camera-error", hasCameraError);
   if (hasCameraError) {
+    const isPermErr = !cameraErrorInfo || cameraErrorInfo.code === "permission";
     denied.title.textContent =
       cameraErrorInfo && cameraErrorInfo.code !== "permission" && cameraErrorInfo.title
         ? cameraErrorInfo.title
         : "Нет доступа к камере";
-    denied.msg.textContent =
-      cameraErrorInfo?.code === "permission"
-        ? "Дай заглянуть в камеру — без неё не поймаю позу"
-        : r.cameraError || "Дай заглянуть в камеру — без неё не поймаю позу";
+    denied.msg.textContent = isPermErr
+      ? "Дай заглянуть в камеру — без неё не поймаю позу"
+      : r.cameraError || "Дай заглянуть в камеру — без неё не поймаю позу";
+    if (denied.steps) denied.steps.hidden = !isPermErr;
     denied.btnRetryCam.hidden = cameraErrorInfo ? !cameraErrorInfo.canRetry : false;
+  } else if (denied.steps) {
+    denied.steps.hidden = true;
   }
 
   const showSilhouettePill = Boolean(state.activeReference) && isSilhouette && !hasCameraError;

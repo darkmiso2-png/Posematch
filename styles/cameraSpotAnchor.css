@@ -110,9 +110,40 @@
   color: #fde68a;
   border-color: rgba(245, 158, 11, 0.48);
 }
+.cam-spot-whisper {
+  position: absolute;
+  left: 50%;
+  bottom: calc(176px + var(--safe-bottom));
+  transform: translateX(-50%);
+  z-index: 25;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  min-height: 38px;
+  padding: 5px 13px 5px 8px;
+  border-radius: var(--r-full);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink);
+  white-space: nowrap;
+  pointer-events: none;
+  transition:
+    opacity 200ms ease,
+    transform 200ms var(--spring);
+}
+.cam-spot-whisper[hidden],
+#screen-camera.has-morph-open .cam-spot-whisper {
+  display: none;
+}
+#screen-camera.has-series-bar .cam-spot-whisper {
+  bottom: calc(226px + var(--safe-bottom));
+}
 @media (prefers-reduced-motion: reduce) {
   .cam-anchor-btn,
-  .cam-spot-ring {
+  .cam-spot-ring,
+  .cam-spot-whisper {
     transition: none;
   }
 }
