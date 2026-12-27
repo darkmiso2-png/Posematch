@@ -22,9 +22,10 @@ export function createPrivacyBadge(onClick) {
 }
 
 const COATING_OPTIONS = /** @type {const} */ ([
-  { key: "sakura", label: "Сакура" },
   { key: "opal", label: "Опал" },
-  { key: "mint", label: "Лунная мята" }
+  { key: "sakura", label: "Сакура" },
+  { key: "champagne", label: "Шампань" },
+  { key: "mint", label: "Лунный лёд" }
 ]);
 
 /**

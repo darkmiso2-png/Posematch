@@ -46,8 +46,10 @@ export function createToggleRow(key, title, sub, onToggle, btnClass = "set-row")
   titleEl.className = "set-title";
   titleEl.textContent = title;
   copy.appendChild(titleEl);
+  /** @type {HTMLDivElement | null} */
+  let subEl = null;
   if (sub) {
-    const subEl = document.createElement("div");
+    subEl = document.createElement("div");
     subEl.className = "set-sub";
     subEl.textContent = sub;
     copy.appendChild(subEl);
@@ -78,6 +80,10 @@ export function createToggleRow(key, title, sub, onToggle, btnClass = "set-row")
     setChecked(checked) {
       btn.setAttribute("aria-checked", String(checked));
       sw.classList.toggle("is-on", checked);
+    },
+    /** @param {string} text */
+    setSubtitle(text) {
+      if (subEl) subEl.textContent = text;
     },
     destroy() {
       if (stretchTimer !== null) window.clearTimeout(stretchTimer);

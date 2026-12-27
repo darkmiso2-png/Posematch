@@ -1,4 +1,4 @@
-import { ENGINE_PROFILE_SUBTITLE } from "../../core/engineProfileLogic.js";
+import { getEngineProfileSubtitle } from "../../core/engineProfileLogic.js";
 import { AudioFX } from "../../services/audioFx.js";
 import { previewShutterCombo, previewSoundProfile } from "../../services/audioProfiles.js";
 import { Haptics } from "../../services/hapticsService.js";
@@ -34,21 +34,33 @@ function getShutterMeta(id) {
 
 /**
  * Подгруппа «Звук затвора и отклика» (профиль Калимба/Студия + 4 затвора + кнопка ▶ Пример).
+ * @param {{ onToast?: (text: string, opts?: { star?: boolean, tone?: "default" | "error" }) => void }} [options]
  */
-export function createAudioSettingsGroup() {
+export function createAudioSettingsGroup(options = {}) {
   const group = document.createElement("div");
   group.className = "set-voice-group";
+
+  /** @param {Partial<import("../../core/types.js").AppSettings>} patch */
+  function commitAudioSetting(patch) {
+    const res = updateSettings(patch);
+    if (!res.ok) {
+      options.onToast?.(res.error || "Не удалось сохранить настройку", { tone: "error" });
+    }
+    return res;
+  }
 
   const rowAudio = createToggleRow(
     "audioFxEnabled",
     "Звук затвора и отклика",
-    "Затвор, парктроник и отклик интерфейса",
+    "Затвор, сигналы наведения и отклик интерфейса",
     () => {
-      const next = !getState().settings.audioFxEnabled;
+      const prev = getState().settings.audioFxEnabled;
+      const next = !prev;
+      const res = commitAudioSetting({ audioFxEnabled: next });
+      if (!res.ok) return;
       AudioFX.setEnabled(next);
       AudioFX.toggleSwitch(next, false);
       Haptics.tick();
-      updateSettings({ audioFxEnabled: next });
     },
     "set-voice-head"
   );
@@ -69,10 +81,11 @@ export function createAudioSettingsGroup() {
     options: SOUND_PROFILE_OPTIONS,
     extraClass: "seg-track--timbre",
     onSelect: (soundProfile) => {
+      const res = commitAudioSetting({ soundProfile });
+      if (!res.ok) return;
       AudioFX.setSoundProfile(soundProfile);
       previewSoundProfile(AudioFX, soundProfile);
       Haptics.tick();
-      updateSettings({ soundProfile });
     }
   });
   profileSubrow.append(profileCopy, profileSeg.el);
@@ -111,10 +124,11 @@ export function createAudioSettingsGroup() {
     options: SHUTTER_OPTIONS,
     extraClass: "seg-track--shutter",
     onSelect: (shutterSoundId) => {
+      const res = commitAudioSetting({ shutterSoundId });
+      if (!res.ok) return;
       AudioFX.setShutterSoundId(shutterSoundId);
       AudioFX.shutter(true, false, shutterSoundId);
       Haptics.tap();
-      updateSettings({ shutterSoundId });
     }
   });
   shutterSubrow.append(shutterHead, shutterSeg.el);
@@ -126,8 +140,17 @@ export function createAudioSettingsGroup() {
     update(s) {
       const enabled = s.audioFxEnabled;
       rowAudio.setChecked(enabled);
+      rowAudio.setSubtitle(
+        enabled
+          ? "Затвор, сигналы наведения и отклик интерфейса"
+          : "Выключено — профиль и затвор скрыты"
+      );
+      profileSubrow.hidden = !enabled;
+      profileSubrow.classList.toggle("is-collapsed", !enabled);
       profileSubrow.classList.toggle("is-disabled", !enabled);
       profileSubrow.setAttribute("aria-disabled", String(!enabled));
+      shutterSubrow.hidden = !enabled;
+      shutterSubrow.classList.toggle("is-collapsed", !enabled);
       shutterSubrow.classList.toggle("is-disabled", !enabled);
       shutterSubrow.setAttribute("aria-disabled", String(!enabled));
       previewBtn.disabled = !enabled;
@@ -220,7 +243,7 @@ const ENGINE_PROFILE_OPTIONS = /** @type {const} */ ([
 ]);
 
 /**
- * Переключатель профиля движка («Базовый» / «Продвинутый»).
+ * Переключатель точности распознавания («Базовый» / «Продвинутый»).
  * @param {(profile: import("../../core/types.js").EngineProfile) => void} onSelect
  */
 export function createEngineProfileRow(onSelect) {
@@ -231,14 +254,14 @@ export function createEngineProfileRow(onSelect) {
   const copy = document.createElement("div");
   const title = document.createElement("div");
   title.className = "set-title";
-  title.textContent = "Профиль движка";
+  title.textContent = "Точность распознавания";
   const sub = document.createElement("div");
   sub.className = "set-sub";
-  sub.textContent = ENGINE_PROFILE_SUBTITLE;
+  sub.textContent = getEngineProfileSubtitle("basic");
   copy.append(title, sub);
 
   const seg = createSegmentedControl({
-    ariaLabel: "Профиль движка",
+    ariaLabel: "Точность распознавания",
     options: ENGINE_PROFILE_OPTIONS,
     onSelect
   });
@@ -248,6 +271,7 @@ export function createEngineProfileRow(onSelect) {
     el: row,
     /** @param {import("../../core/types.js").EngineProfile} profile */
     update(profile) {
+      sub.textContent = getEngineProfileSubtitle(profile);
       seg.update(profile);
     }
   };

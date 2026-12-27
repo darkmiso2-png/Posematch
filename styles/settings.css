@@ -184,6 +184,10 @@
     opacity 0.24s ease,
     filter 0.24s ease;
 }
+.set-voice-subrow[hidden],
+.set-voice-subrow.is-collapsed {
+  display: none;
+}
 .set-voice-subrow.is-disabled {
   opacity: 0.78;
   filter: saturate(0.45);

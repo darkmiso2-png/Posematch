@@ -440,7 +440,9 @@ describe("Basket 1 Settings: deferred export revoke, blink lifecycle, v1.3, 400m
 
     errSpy.mockClear();
     const resetBtn = findAll(root, (n) => n.dataset?.action === "reset-sw-cache")[0];
+    const confirmResetBtn = findAll(root, (n) => n.dataset?.action === "cache-reset-confirm")[0];
     resetBtn.click();
+    confirmResetBtn.click();
     await vi.advanceTimersByTimeAsync(0);
     expect(errSpy).toHaveBeenCalledWith(false);
     resetBtn.click();
@@ -452,6 +454,7 @@ describe("Basket 1 Settings: deferred export revoke, blink lifecycle, v1.3, 400m
     onReload.mockClear();
     screen.setActive(true);
     resetBtn.click();
+    confirmResetBtn.click();
     await vi.advanceTimersByTimeAsync(0);
     screen.destroy();
     await vi.advanceTimersByTimeAsync(500);

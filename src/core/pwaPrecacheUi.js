@@ -131,6 +131,7 @@ export const PRECACHE_UI_URLS = [
   "./src/ui/screens/posesShelfHelpers.js",
   "./src/ui/screens/posesViewHelpers.js",
   "./src/ui/screens/settingsAboutCard.js",
+  "./src/ui/screens/settingsCacheResetDialog.js",
   "./src/ui/screens/settingsCoatingCard.js",
   "./src/ui/screens/settingsCoreSections.js",
   "./src/ui/screens/settingsDataHelpers.js",

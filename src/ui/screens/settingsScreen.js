@@ -43,8 +43,24 @@ export function createSettingsScreen(root, actions) {
   );
   scroll.appendChild(secHead);
 
+  // 0. Оттенок интерфейса (4 оптические линзы сразу под шапкой)
+  const coatingCard = createCoatingCard((coating) => {
+    const prev = getState().settings.coating;
+    if (prev === coating) return;
+    const res = updateSettings({ coating });
+    if (!res.ok) {
+      actions.onApplyCoating?.(prev);
+      actions.onToast?.(res.error || "Не удалось сохранить настройку", { tone: "error" });
+      return;
+    }
+    actions.onApplyCoating?.(coating);
+    AudioFX.themeChord(coating);
+    Haptics.tap();
+  });
+  scroll.appendChild(coatingCard.el);
+
   // 1–3. Помощник позы, Съёмка и кадр, Видоискатель и качество
-  const coreSections = createSettingsCoreSections();
+  const coreSections = createSettingsCoreSections({ onToast: actions.onToast });
   scroll.append(...coreSections.elements);
 
   // 4. Приложение и данные
@@ -68,17 +84,7 @@ export function createSettingsScreen(root, actions) {
   });
   scroll.appendChild(appData.el);
 
-  // 5. Оттенок интерфейса
-  const coatingCard = createCoatingCard((coating) => {
-    if (getState().settings.coating === coating) return;
-    actions.onApplyCoating?.(coating);
-    AudioFX.themeChord(coating);
-    Haptics.tap();
-    updateSettings({ coating });
-  });
-  scroll.appendChild(coatingCard.el);
-
-  // 6. Диагностика (скрыта по умолчанию, открывается 5 быстрыми нажатиями на Pozy v1.3)
+  // 5. Диагностика (скрыта по умолчанию, открывается 5 быстрыми нажатиями на Pozy v1.3)
   const diagnosticsWrap = document.createElement("div");
   diagnosticsWrap.className = "set-diagnostics-wrap";
   diagnosticsWrap.hidden = true;
@@ -94,7 +100,7 @@ export function createSettingsScreen(root, actions) {
     else AudioFX.softDismiss();
   });
 
-  // 7. О приложении
+  // 6. О приложении
   scroll.appendChild(createSectionLabel("О приложении"));
   const aboutCard = createAboutPozyCard({
     onTap: handleAboutTap,
@@ -102,7 +108,7 @@ export function createSettingsScreen(root, actions) {
   });
   scroll.appendChild(aboutCard.el);
 
-  root.replaceChildren(scroll);
+  root.replaceChildren(scroll, diag.dialogEl);
 
   /** @param {import("../../core/types.js").AppState} state */
   function render(state) {
