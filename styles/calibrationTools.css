@@ -195,6 +195,14 @@
   gap: 7px;
   white-space: nowrap;
 }
+.calib-save-btn:disabled {
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(248, 250, 252, 0.38);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: none;
+  opacity: 1;
+  cursor: not-allowed;
+}
 @media (prefers-reduced-motion: reduce) {
   .calib-loupe,
   .calib-framing-thumb,

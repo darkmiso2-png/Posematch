@@ -99,17 +99,10 @@
   inset: -8px -10px;
   border-radius: 12px;
 }
-.fav-dot-anchor {
-  position: relative;
-}
-.fav-dot {
-  min-width: 34px;
-  min-height: 34px;
-}
 .fav-dot::before {
   content: "";
   position: absolute;
-  inset: -5px;
+  inset: -7px;
   border-radius: 50%;
 }
 

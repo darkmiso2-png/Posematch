@@ -21,7 +21,7 @@
 
 #screen-camera {
   padding: 0;
-  overflow: hidden;
+  overflow: clip;
   background: #04060a;
 }
 #screen-camera .viewport-box {
@@ -29,6 +29,7 @@
   border-radius: 0;
   min-height: 0;
   height: 100%;
+  overflow: clip;
   touch-action: pan-y;
 }
 #screen-camera #webcam,
@@ -68,8 +69,9 @@
   opacity: 0.88;
   transition: opacity 200ms ease;
 }
-.shutter.is-locking .track {
-  opacity: 0.34;
+.shutter.is-locking .track,
+.shutter.is-holding .track {
+  opacity: 0.24;
 }
 .shutter .prog {
   fill: none;

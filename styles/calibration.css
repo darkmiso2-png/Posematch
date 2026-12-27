@@ -183,7 +183,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  gap: 4px;
   pointer-events: none;
 }
 .calib-hud-top > * {
@@ -193,13 +193,13 @@
 .calib-framing-bar {
   position: relative;
   height: 32px;
-  max-width: calc(100% - 86px);
+  max-width: calc(100% - 80px);
   min-width: 0;
   padding: 3px;
   border-radius: var(--r-full);
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: 1px;
   background: rgba(12, 15, 22, 0.78);
   -webkit-backdrop-filter: var(--clear-blur);
   backdrop-filter: var(--clear-blur);
@@ -247,6 +247,12 @@
 .calib-framing-btn.is-active {
   color: #ffffff;
   font-weight: 600;
+}
+@media (max-width: 390px) {
+  .calib-framing-btn {
+    padding: 0 5.5px;
+    font-size: 10px;
+  }
 }
 .calib-pill-nav:focus-visible,
 .calib-framing-btn:focus-visible {

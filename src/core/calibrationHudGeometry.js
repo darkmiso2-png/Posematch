@@ -26,7 +26,7 @@ export function computeCalibrationHudInsets(input) {
   const minHudWidth =
     typeof input?.minHudWidth === "number" && Number.isFinite(input.minHudWidth)
       ? Math.max(120, input.minHudWidth)
-      : 210;
+      : 286;
 
   if (
     !Number.isFinite(sw) ||
