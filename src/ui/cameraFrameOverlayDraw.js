@@ -111,6 +111,7 @@ export function evaluateCameraFrameDecision(p) {
           timestamp: det.lastTimestamp,
           threshold: st.settings.threshold,
           captureMode: st.settings.captureMode,
+          shootingRole: st.settings.shootingRole,
           streamReady: p.streamReady,
           isTimerRunning: p.isTimerRunning,
           prevHoldMs: st.runtime.holdMs,

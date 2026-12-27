@@ -107,7 +107,8 @@
 ```js
 /**
  * @typedef {"hub" | "ideas" | "calibration" | "camera" | "gallery" | "settings"} ScreenId
- * @typedef {"sakura" | "opal" | "mint"} CoatingTheme
+ * @typedef {"opal" | "sakura" | "champagne" | "mint"} CoatingTheme
+ * @typedef {"solo" | "friend"} ShootingRole
  * @typedef {"kalimba" | "studio"} SoundProfile
  * @typedef {"crystal" | "leica" | "silk" | "drop"} ShutterSoundId
  * @typedef {"auto" | "RU" | "EN"} HintLang
@@ -127,7 +128,9 @@
  * @property {boolean} voiceHints - Голосовые подсказки (контракт Настроек v1.2)
  * @property {HintLang} hintLang - Язык голосовых подсказок ("auto" | "RU" | "EN")
  * @property {CaptureMode} captureMode - Режим съёмки ("manual" | "auto" | "burst")
+ * @property {ShootingRole} shootingRole - Роль съёмки ("solo" по умолчанию | "friend")
  * @property {OverlayStyle} overlayStyle - Стиль наложения позы ("skeleton" | "ghost" | "photo" | "outline")
+ * @property {boolean} showRefPip - Независимый тумблер «Образец в углу» (по умолчанию false)
  * @property {number} overlayOpacity - Прозрачность оверлея позы (0..100, по умолчанию 62)
  * @property {number} threshold - Порог автоспуска в процентах (60..95, синхронизируется с autoThreshold)
  * @property {number} autoThreshold - Порог автозатвора в Настройках (70..95, шаг 5)
@@ -139,7 +142,7 @@
  * @property {boolean} horizonLevel - Уровень горизонта в видоискателе
  * @property {boolean} hdQuality - HD-качество при сохранении
  * @property {string} activeDeviceId - ID выбранной камеры
- * @property {CoatingTheme} coating - Оттенок просветления интерфейса ("sakura" | "opal" | "mint")
+ * @property {CoatingTheme} coating - Оттенок просветления интерфейса ("opal" по умолчанию | "sakura" | "champagne" | "mint")
  * @property {SoundProfile} soundProfile - Профиль звуковых эффектов ("kalimba" | "studio")
  * @property {ShutterSoundId} shutterSoundId - Звук затвора ("crystal" | "leica" | "silk" | "drop")
  * @property {boolean} audioFxEnabled - Включены ли звуковые эффекты интерфейса и затвора

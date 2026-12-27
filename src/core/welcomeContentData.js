@@ -115,16 +115,18 @@ export const WELCOME_SETUP_TIPS = /** @type {const} */ ([
 ]);
 
 export const WELCOME_STYLE_META = /** @type {const} */ ({
-  coatOrder: /** @type {const} */ (["sakura", "opal", "mint"]),
+  coatOrder: /** @type {const} */ (["opal", "sakura", "champagne", "mint"]),
   coatLabels: /** @type {const} */ ({
-    sakura: "Сакура",
     opal: "Опал",
-    mint: "Лунная мята"
+    sakura: "Сакура",
+    champagne: "Шампань",
+    mint: "Лунный лёд"
   }),
   coatShort: /** @type {const} */ ({
-    sakura: "Сакура",
     opal: "Опал",
-    mint: "Мята"
+    sakura: "Сакура",
+    champagne: "Шампань",
+    mint: "Лёд"
   }),
   profileMetas: /** @type {const} */ ({
     kalimba: "Тёплая пентатоника",
@@ -181,7 +183,7 @@ export const WELCOME_STEP_COPY = /** @type {const} */ ({
   s4Kicker: `Коллекция «Идеи» — уже ${WELCOME_CATALOG_COUNT_LABEL} поз и растёт`,
   s4Title: "Готовые позы и подсказки Пози в 1 тап",
   s4Cta: "Дальше →",
-  s5Title: "Поймай 88% — Пози снимет сам",
+  s5Title: "Поймай 85% — Пози снимет сам",
   s5Cta: "Понятно, дальше →",
   s5Search: "Подвинь ползунок — введи человека в контур и выровняй горизонт 0°",
   s5Aim: "Стало жёлтым — уже близко! Доведи кадр до 85% для автозатвора",

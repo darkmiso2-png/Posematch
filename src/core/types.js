@@ -68,7 +68,8 @@
 
 /**
  * @typedef {"hub" | "ideas" | "calibration" | "camera" | "gallery" | "settings"} ScreenId
- * @typedef {"opal" | "sakura" | "mint"} CoatingTheme
+ * @typedef {"opal" | "sakura" | "champagne" | "mint"} CoatingTheme
+ * @typedef {"solo" | "friend"} ShootingRole
  * @typedef {"kalimba" | "studio"} SoundProfile
  * @typedef {"crystal" | "leica" | "silk" | "drop"} ShutterSoundId
  * @typedef {"auto" | "RU" | "EN"} HintLang
@@ -143,7 +144,9 @@
  * @property {boolean} voiceHints - Голосовые подсказки (Настройки v1.2)
  * @property {HintLang} hintLang - Язык голосовых подсказок
  * @property {CaptureMode} captureMode - Режим съёмки ("manual" | "auto" | "burst")
+ * @property {ShootingRole} shootingRole - Роль съёмки ("solo" | "friend")
  * @property {OverlayStyle} overlayStyle - Стиль наложения позы ("skeleton" | "ghost" | "photo" | "outline")
+ * @property {boolean} showRefPip - Независимое окно «Образец в углу» поверх кадра
  * @property {number} overlayOpacity - Прозрачность наложения позы (0..100)
  * @property {number} threshold - Порог автоспуска (60..95)
  * @property {number} autoThreshold - Порог автозатвора (70..95, шаг 5)

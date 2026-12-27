@@ -77,13 +77,18 @@ export function scheduleThemeChordCue(engine, ctx, soundProfile, coating) {
       [739.99, 0.05],
       [880.0, 0.1]
     ],
+    champagne: [
+      [587.33, 0],
+      [880.0, 0.048],
+      [1174.66, 0.095]
+    ],
     mint: [
       [659.25, 0],
       [987.77, 0.04],
       [1318.5, 0.085]
     ]
   };
-  const notes = map[coating] || map.sakura;
+  const notes = map[coating] || map.opal;
   for (const [freq, offset] of notes) {
     if (soundProfile === "studio") {
       scheduleNoteAt(engine, ctx, "studio", freq, 0.11, now + offset);

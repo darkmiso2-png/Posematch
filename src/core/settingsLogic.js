@@ -4,7 +4,8 @@ import { clamp } from "./poseMath.js";
 
 export { resolveEffectiveVoiceLang };
 
-const VALID_COATINGS = new Set(["sakura", "opal", "mint"]);
+const VALID_COATINGS = new Set(["opal", "sakura", "champagne", "mint"]);
+const VALID_SHOOTING_ROLES = new Set(["solo", "friend"]);
 const VALID_SOUND_PROFILES = new Set(["kalimba", "studio"]);
 const VALID_SHUTTER_SOUNDS = new Set(["crystal", "leica", "silk", "drop"]);
 const VALID_ASPECT_RATIOS = new Set(["4:3", "16:9", "1:1", "full"]);
@@ -107,12 +108,21 @@ export function normalizeSettings(raw) {
         ? "auto"
         : "manual"
       : DEFAULT_SETTINGS.captureMode;
-  const captureMode = pickEnum(obj.captureMode, VALID_CAPTURE_MODES, migratedCaptureMode);
+  const shootingRole = pickEnum(
+    obj.shootingRole,
+    VALID_SHOOTING_ROLES,
+    DEFAULT_SETTINGS.shootingRole
+  );
+  const rawCaptureMode = pickEnum(obj.captureMode, VALID_CAPTURE_MODES, migratedCaptureMode);
+  const captureMode =
+    shootingRole === "friend" && rawCaptureMode === "auto" ? "manual" : rawCaptureMode;
   const overlayStyle = pickEnum(
     obj.overlayStyle,
     VALID_OVERLAY_STYLES,
     DEFAULT_SETTINGS.overlayStyle
   );
+  const showRefPip =
+    typeof obj.showRefPip === "boolean" ? obj.showRefPip : DEFAULT_SETTINGS.showRefPip;
   const overlayOpacity =
     typeof obj.overlayOpacity === "number" && Number.isFinite(obj.overlayOpacity)
       ? clamp(Math.round(obj.overlayOpacity), 0, 100)
@@ -128,7 +138,9 @@ export function normalizeSettings(raw) {
     voiceHints,
     hintLang: normalizeHintLang(obj.hintLang),
     captureMode,
+    shootingRole,
     overlayStyle,
+    showRefPip,
     overlayOpacity,
     threshold,
     autoThreshold,
