@@ -142,8 +142,7 @@
 .adj-scale-track-wrap {
   position: relative;
 }
-.adj-scale-track-wrap input[type="range"] {
-  position: relative;
+.adj-scale-track-wrap .set-range-input {
   z-index: 2;
 }
 .adj-scale-tick {
@@ -156,7 +155,7 @@
   border-radius: 2px;
   background: rgba(248, 250, 252, 0.72);
   pointer-events: none;
-  z-index: 0;
+  z-index: 1;
   transition:
     background 180ms ease,
     box-shadow 180ms ease;
