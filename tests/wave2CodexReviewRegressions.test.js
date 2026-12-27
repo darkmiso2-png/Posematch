@@ -427,4 +427,18 @@ describe("Wave 2 Codex Review Regressions (P1-1..P1-2, P2-1..P2-8)", () => {
     expect(errBanner?.hidden).toBe(true);
     wiring.destroy();
   });
+
+  it("TabBar Pozy polish: removes visible circular ring border and lifts Pozy cleanly above Камера label", () => {
+    const css = readRel("styles/tabBar.css");
+    const camBtn = css.match(/\.tab-cam-btn\s*\{([^}]*)\}/)?.[1] || "";
+    const camWell = css.match(/\.tab-cam-btn::before\s*\{([^}]*)\}/)?.[1] || "";
+    const mt = Number(camBtn.match(/margin-top:\s*(-?\d+)px/)?.[1] ?? 0);
+    const ht = Number(camBtn.match(/height:\s*(\d+)px/)?.[1] ?? 0);
+    expect(mt).toBeLessThanOrEqual(-28);
+    expect(ht).toBeGreaterThanOrEqual(44);
+    expect(ht).toBeLessThanOrEqual(48);
+    expect(camWell).not.toMatch(/border:\s*1px\s+solid/i);
+    expect(camWell).toMatch(/border:\s*none;/i);
+    expect(camWell).not.toMatch(/box-shadow:\s*inset/i);
+  });
 });
