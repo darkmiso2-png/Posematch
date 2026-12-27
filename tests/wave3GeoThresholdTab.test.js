@@ -1,17 +1,25 @@
 /* global Blob, document, window */
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { IDEA_PACKS } from "../src/core/ideaPacksData.js";
 import {
   buildSilhouetteDrawOps,
   computeAnatomicalHeadOval
 } from "../src/core/overlayGeometryLogic.js";
 import { createDefaultSkeleton } from "../src/core/poseMath.js";
+import * as shotMediaService from "../src/services/shotMediaService.js";
 import { createInitialState } from "../src/state/storeHelpers.js";
+import { renderIdeaPoseDetailSheet } from "../src/ui/ideasPoseDetailView.js";
+import { renderIdeaSurpriseSheet } from "../src/ui/ideasSurpriseSheetView.js";
 import { shareQrPose } from "../src/ui/poseQrSheetView.js";
 import { createGallerySplitScrubber } from "../src/ui/screens/gallerySplitScrubber.js";
-import { shareGalleryShot } from "../src/ui/screens/galleryShareAction.js";
+import {
+  bindGalleryActionButtons,
+  shareGalleryShot
+} from "../src/ui/screens/galleryShareAction.js";
 import { bindMyPacksRowFade, renderMyPacksShelf } from "../src/ui/screens/posesMyPacksShelf.js";
 import { createSeriesDockController } from "../src/ui/screens/posesSeriesDock.js";
 import { installPosesMinimalDom } from "./posesDomMock.js";
+import { makeSheetCtx } from "./wave3AuditTestHelpers.js";
 
 describe("Wave 3 Geometry, Scrubber, Share & Lifecycle Boundary Tests", () => {
   afterEach(() => {
@@ -46,7 +54,23 @@ describe("Wave 3 Geometry, Scrubber, Share & Lifecycle Boundary Tests", () => {
     const onChange = vi.fn();
     const scrubber = createGallerySplitScrubber(onChange);
     const thumb = /** @type {HTMLElement | null} */ (scrubber.el.querySelector(".gal-split-thumb"));
+    expect(thumb?.getAttribute("aria-valuemin")).toBe("5");
+    expect(thumb?.getAttribute("aria-valuemax")).toBe("95");
     expect(thumb?.getAttribute("aria-valuenow")).toBe("50");
+
+    // Pointer capture & dragging are cancelled when reset() runs mid-drag
+    const track = /** @type {any} */ (scrubber.el.querySelector(".gal-split-track"));
+    track.getBoundingClientRect = () => ({ left: 0, width: 200 });
+    track.hasPointerCapture = () => true;
+    const relSpy = vi.fn();
+    track.releasePointerCapture = relSpy;
+    track.dispatchEvent({ type: "pointerdown", pointerId: 9, pointerType: "touch", clientX: 160 });
+    expect(scrubber.getRatio()).toBeCloseTo(0.8, 3);
+    scrubber.reset();
+    expect(relSpy).toHaveBeenCalledWith(9);
+    expect(scrubber.getRatio()).toBeCloseTo(0.5, 4);
+    track.dispatchEvent({ type: "pointermove", pointerId: 9, pointerType: "touch", clientX: 190 });
+    expect(scrubber.getRatio()).toBeCloseTo(0.5, 4);
 
     scrubber.setRatio(0.01, true);
     expect(scrubber.getRatio()).toBeCloseTo(0.05, 4);
@@ -222,5 +246,147 @@ describe("Wave 3 Geometry, Scrubber, Share & Lifecycle Boundary Tests", () => {
       isDisposed: () => true
     });
     expect(aborted).toEqual({ ok: false, method: "aborted" });
+
+    // Codex P1-1: PNG share error AFTER sheet closed must NOT fall through to URL-only navigator.share()
+    let closedMidShare = false;
+    const shareMock = vi.fn(async () => {
+      closedMidShare = true;
+      throw new Error("ShareFailed");
+    });
+    const copyMock = vi.fn(async () => true);
+    const resMidClose = await shareQrPose({
+      shareUrl: "https://pozy.app/#idea=edit-sil-coat",
+      title: "Силуэт",
+      text: "Поза",
+      navigatorObj: { share: shareMock, canShare: () => true },
+      renderPngBlob: async () => new Blob(["png"], { type: "image/png" }),
+      copyText: copyMock,
+      isDisposed: () => closedMidShare
+    });
+    expect(resMidClose).toEqual({ ok: false, method: "aborted" });
+    expect(shareMock).toHaveBeenCalledTimes(1);
+    expect(copyMock).not.toHaveBeenCalled();
+  });
+
+  it("Codex P1-2: invalidates stale Gallery share after leave -> reset -> re-enter same shot", async () => {
+    installPosesMinimalDom();
+    /** @type {(b: Blob | null) => void} */
+    let resolveStaleBlob = () => {};
+    vi.spyOn(shotMediaService, "resolveShotBlob").mockImplementation(
+      () =>
+        new Promise((r) => {
+          resolveStaleBlob = r;
+        })
+    );
+    const saveShot = vi.fn(() => true);
+    const onToast = vi.fn();
+    const shot = /** @type {any} */ ({ id: "same-shot", referenceName: "Стоя" });
+    const dom = {
+      btnDownload: /** @type {HTMLButtonElement} */ (document.createElement("button")),
+      btnShare: /** @type {HTMLButtonElement} */ (document.createElement("button")),
+      btnDelete: /** @type {HTMLButtonElement} */ (document.createElement("button"))
+    };
+    let screenActive = true;
+    const ctrl = bindGalleryActionButtons(dom, {
+      getCurrentShot: () => shot,
+      getCurrentTitle: () => "Стоя",
+      isScreenActive: () => screenActive,
+      saveShot,
+      requestDelete: vi.fn(),
+      onToast
+    });
+
+    dom.btnShare.click();
+    screenActive = false;
+    ctrl.reset();
+    screenActive = true;
+
+    resolveStaleBlob(new Blob(["img"], { type: "image/jpeg" }));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(saveShot).not.toHaveBeenCalled();
+    expect(onToast).not.toHaveBeenCalled();
+  });
+
+  it("Codex P1-3 & P2-3: shows live error after flushPendingThrow() rerender and inline notice on save success", () => {
+    installPosesMinimalDom();
+    vi.useFakeTimers();
+    const cleanups = /** @type {Array<() => void>} */ ([]);
+    const panel = document.createElement("div");
+    const firstPose = IDEA_PACKS[0].poses[0];
+    /** @type {string[]} */
+    let ideaSetIds = [firstPose.id];
+    let shouldFail = true;
+    const onSaveIdeaSet = vi.fn(() => {
+      if (shouldFail) return { ok: false, error: "Мало памяти для подборки" };
+      ideaSetIds = [];
+      return { ok: true };
+    });
+
+    renderIdeaSurpriseSheet(
+      panel,
+      {},
+      makeSheetCtx(cleanups),
+      /** @type {any} */ ({
+        getState: () => ({ ...createInitialState(), ideaSetIds: [...ideaSetIds] }),
+        onAddIdeaSetPose: (/** @type {string} */ id) => {
+          if (!ideaSetIds.includes(id)) ideaSetIds.push(id);
+          return { ok: true, added: true, ids: [...ideaSetIds] };
+        },
+        onSaveIdeaSet,
+        onAddIdeaPack: () => ({ ok: true }),
+        onShootIdeaPack: vi.fn(),
+        onShootUserPack: vi.fn(),
+        onRemoveUserPack: vi.fn()
+      }),
+      vi.fn(() => true)
+    );
+
+    /** @type {HTMLButtonElement | null} */ (panel.querySelector(".surprise-add-btn"))?.click();
+    /** @type {HTMLButtonElement | null} */ (panel.querySelector(".surprise-save-my-btn"))?.click();
+    const liveErr = /** @type {HTMLElement | null} */ (panel.querySelector(".pose-sheet-error"));
+    expect(liveErr?.hidden).toBe(false);
+    expect(liveErr?.textContent).toBe("Мало памяти для подборки");
+
+    shouldFail = false;
+    /** @type {HTMLButtonElement | null} */ (panel.querySelector(".surprise-save-my-btn"))?.click();
+    const notice = /** @type {HTMLElement | null} */ (panel.querySelector(".surprise-save-notice"));
+    expect(notice?.textContent).toContain("Сохранено в «Мои подборки»");
+    for (const fn of cleanups) fn();
+    vi.useRealTimers();
+  });
+
+  it("Codex P2-2: restores keyboard focus to navigation arrow after stepping pose in ideaPoseDetail", () => {
+    installPosesMinimalDom();
+    const cleanups = /** @type {Array<() => void>} */ ([]);
+    const panel = document.createElement("div");
+    const pack = IDEA_PACKS[0];
+    renderIdeaPoseDetailSheet(
+      panel,
+      { packId: pack.id, poseId: pack.poses[0].id },
+      makeSheetCtx(cleanups),
+      /** @type {any} */ ({
+        getState: () => createInitialState(),
+        onAddIdeaPack: () => ({ ok: true }),
+        onShootIdeaPack: vi.fn(),
+        onShootUserPack: vi.fn(),
+        onRemoveUserPack: vi.fn()
+      }),
+      vi.fn(() => true)
+    );
+    const nextBtn1 = /** @type {any} */ (panel.querySelector(".pose-detail-next-btn"));
+    Object.defineProperty(document, "activeElement", { value: nextBtn1, configurable: true });
+    let focusedNext = false;
+    const origCreate = document.createElement.bind(document);
+    vi.spyOn(document, "createElement").mockImplementation((tag) => {
+      const el = /** @type {any} */ (origCreate(tag));
+      el.focus = () => {
+        if (el.classList?.contains?.("pose-detail-next-btn")) focusedNext = true;
+      };
+      return el;
+    });
+    nextBtn1.click();
+    expect(focusedNext).toBe(true);
+    for (const fn of cleanups) fn();
   });
 });

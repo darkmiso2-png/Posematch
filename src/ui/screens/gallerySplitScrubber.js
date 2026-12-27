@@ -31,8 +31,8 @@ export function createGallerySplitScrubber(onChange) {
   thumb.className = "gal-split-thumb";
   thumb.setAttribute("role", "slider");
   thumb.setAttribute("aria-label", "Шторка сравнения эталона и твоего кадра");
-  thumb.setAttribute("aria-valuemin", "0");
-  thumb.setAttribute("aria-valuemax", "100");
+  thumb.setAttribute("aria-valuemin", "5");
+  thumb.setAttribute("aria-valuemax", "95");
   thumb.setAttribute("aria-valuenow", "50");
 
   track.append(fill, thumb);
@@ -137,7 +137,12 @@ export function createGallerySplitScrubber(onChange) {
     el: wrap,
     getRatio: () => ratio,
     setRatio,
-    reset: () => setRatio(0.5, false),
+    reset: () => {
+      releaseSafe(pointerId);
+      dragging = false;
+      pointerId = -1;
+      setRatio(0.5, false);
+    },
     destroy() {
       releaseSafe(pointerId);
       dragging = false;

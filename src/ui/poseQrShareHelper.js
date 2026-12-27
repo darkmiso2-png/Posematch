@@ -89,8 +89,10 @@ export async function shareQrPose(params) {
         if (/** @type {{ name?: string } | null} */ (err)?.name === "AbortError") {
           return { ok: false, method: "aborted" };
         }
+        if (isDisposed()) return { ok: false, method: "aborted" };
       }
     }
+    if (isDisposed()) return { ok: false, method: "aborted" };
     try {
       await nav.share({ title: params.title, text: params.text, url: params.shareUrl });
       return isDisposed() ? { ok: false, method: "aborted" } : { ok: true, method: "share-url" };

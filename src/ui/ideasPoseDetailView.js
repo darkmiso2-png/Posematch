@@ -159,10 +159,17 @@ export function renderIdeaPoseDetailSheet(panel, payload, ctx, deps, navigateShe
     if (poses.length <= 1) return;
     const wrapped = ((nextIdx % poses.length) + poses.length) % poses.length;
     if (wrapped === currentIdx) return;
+    const activeEl = /** @type {HTMLElement | null} */ (document.activeElement);
+    const focusSel = activeEl?.classList?.contains("pose-detail-prev-btn")
+      ? ".pose-detail-prev-btn"
+      : activeEl?.classList?.contains("pose-detail-next-btn")
+        ? ".pose-detail-next-btn"
+        : null;
     AudioFX.playTick(1.06);
     Haptics.tick();
     currentIdx = wrapped;
     renderCurrent();
+    if (focusSel) /** @type {HTMLElement | null} */ (wrap.querySelector(focusSel))?.focus?.();
   };
 
   function renderCurrent() {

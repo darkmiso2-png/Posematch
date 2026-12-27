@@ -35,6 +35,13 @@ describe("Wave 3 Core & Catalog Boundary Tests", () => {
     expect(stripIdeaParamFromUrl("https://pozy.app/?foo=1&idea=sig-runway-walk")).toBe(
       "https://pozy.app/?foo=1"
     );
+    // Percent-encoded param key (#%69dea=...) must also be stripped cleanly
+    expect(extractIdeaPoseIdFromUrl("https://pozy.app/#%69dea=edit-sil-coat")).toBe(
+      "edit-sil-coat"
+    );
+    expect(stripIdeaParamFromUrl("https://pozy.app/#%69dea=edit-sil-coat")).toBe(
+      "https://pozy.app/"
+    );
   });
 
   it("recognizes #idea= in hasStartupDeepLink while ignoring unrelated hashes", () => {
@@ -150,11 +157,13 @@ describe("Wave 3 Core & Catalog Boundary Tests", () => {
     expect(IDEA_FILTERS[1]).toEqual(["signature", "Выбор Pozy"]);
     expect(PHOTO_FILE_INPUT_ACCEPT).toBe("image/*");
 
+    const cyrillicHyphenRe = /(?:^|[^\p{L}\p{N}])(?:70|90)-х(?=$|[^\p{L}\p{N}])/iu;
     for (const pack of IDEA_PACKS) {
-      expect(pack.title).not.toMatch(/\b(?:70|90)-х/i);
+      expect(pack.title).not.toMatch(cyrillicHyphenRe);
+      expect(pack.description).not.toMatch(cyrillicHyphenRe);
       for (const pose of pack.poses) {
         expect(pose.name, pose.id).not.toMatch(/\([+-]?\d+°\)/);
-        expect(pose.name, pose.id).not.toMatch(/\b(?:70|90)-х/i);
+        expect(pose.name, pose.id).not.toMatch(cyrillicHyphenRe);
         const conds = getIdeaPoseMetaEntry(pose.id)?.conditions || pack.conditions || [];
         expect(conds.length, pose.id).toBeLessThanOrEqual(4);
       }

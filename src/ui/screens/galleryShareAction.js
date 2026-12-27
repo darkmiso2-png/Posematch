@@ -94,6 +94,7 @@ export async function shareGalleryShot(shot, deps) {
  */
 export function bindGalleryActionButtons(dom, deps) {
   let isSharing = false;
+  let shareEpoch = 0;
 
   dom.btnDownload.addEventListener("click", () => {
     if (!deps.saveShot(deps.getCurrentShot(), deps.getCurrentTitle())) {
@@ -111,6 +112,7 @@ export function bindGalleryActionButtons(dom, deps) {
     const shot = deps.getCurrentShot();
     if (!shot || isSharing) return;
     isSharing = true;
+    const myEpoch = ++shareEpoch;
     AudioFX.playTick(1.06);
     Haptics.tick();
     void shareGalleryShot(shot, {
@@ -118,9 +120,10 @@ export function bindGalleryActionButtons(dom, deps) {
       title: deps.getCurrentTitle(),
       onDownloadFallback: () => deps.saveShot(shot, deps.getCurrentTitle()),
       onToast: deps.onToast ? (text, opts) => deps.onToast?.(text, opts) : undefined,
-      isActive: () => deps.isScreenActive() && deps.getCurrentShot()?.id === shot.id
+      isActive: () =>
+        myEpoch === shareEpoch && deps.isScreenActive() && deps.getCurrentShot()?.id === shot.id
     }).finally(() => {
-      isSharing = false;
+      if (myEpoch === shareEpoch) isSharing = false;
     });
   });
 
@@ -132,6 +135,7 @@ export function bindGalleryActionButtons(dom, deps) {
 
   return {
     reset() {
+      shareEpoch += 1;
       isSharing = false;
     }
   };

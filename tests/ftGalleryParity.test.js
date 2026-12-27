@@ -299,7 +299,9 @@ describe("FT-22: long-press X-Ray, 1-click 50/50 split & gesture cancellation", 
     expect(stage.classList.contains("is-xray")).toBe(false);
 
     vi.advanceTimersByTime(450);
-    stage.click();
+    const afterTimeoutStop = vi.fn();
+    stage.dispatchEvent(/** @type {any} */ ({ type: "click", stopPropagation: afterTimeoutStop }));
+    expect(afterTimeoutStop).not.toHaveBeenCalled();
     expect(stage.classList.contains("is-xray")).toBe(false);
     expect(onToast).not.toHaveBeenCalled();
     screen.cleanup();
@@ -342,8 +344,13 @@ describe("FT-22: long-press X-Ray, 1-click 50/50 split & gesture cancellation", 
     stage.dispatchEvent(ptr("pointerdown", 5, 100));
     stage.dispatchEvent(ptr("pointermove", 5, 120));
     stage.dispatchEvent(ptr("pointerup", 5, 120));
-    stage.click();
+    const dragStop = vi.fn();
+    stage.dispatchEvent(/** @type {any} */ ({ type: "click", stopPropagation: dragStop }));
+    expect(dragStop).toHaveBeenCalledTimes(1);
 
+    const nextStop = vi.fn();
+    stage.dispatchEvent(/** @type {any} */ ({ type: "click", stopPropagation: nextStop }));
+    expect(nextStop).not.toHaveBeenCalled();
     expect(stage.classList.contains("is-split-compare")).toBe(true);
     expect(onToast).not.toHaveBeenCalled();
     screen.cleanup();

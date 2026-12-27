@@ -2,10 +2,31 @@
  * Строители 3-карточной сцены, шёпота и панели сохранения шторки «Подкинь идею»
  * (pre-extract из `src/ui/ideasSurpriseSheetView.js` для соблюдения бюджета строк).
  */
+import { IDEA_PACKS } from "../core/ideaPacksData.js";
+import { buildSurprisePool } from "../core/ideaSurpriseLogic.js";
 import { IDEA_WARMUP_TAG_EN, IDEA_WARMUP_TAG_RU } from "../core/ideasConditions.js";
 import { createSheetPoseCover, mkEl } from "./ideasCoachView.js";
 import { buildSurpriseSwipeStamp } from "./ideasSurpriseChrome.js";
 import { createUiIcon } from "./uiIcons.js";
+
+/**
+ * Вычисляет стартовый индекс колоды (пропускает уже добавленные в `ideaSetIds` на свежем открытии).
+ * @param {Record<string, unknown> | undefined} payload
+ * @param {import("../core/ideasTypes.js").SurpriseContext} context
+ * @param {import("../core/ideasTypes.js").SurpriseHomeProp | null} homeProp
+ * @param {readonly string[]} existingIds
+ * @returns {number}
+ */
+export function resolveInitialSurpriseIndex(payload, context, homeProp, existingIds) {
+  if (typeof payload?.index === "number" && Number.isFinite(payload.index) && payload.index >= 0) {
+    return Math.trunc(payload.index);
+  }
+  const existingSet = new Set(existingIds);
+  if (existingSet.size === 0) return 0;
+  const pool = buildSurprisePool(IDEA_PACKS, context, context === "home" ? homeProp : null);
+  const firstFresh = pool.findIndex((item) => !existingSet.has(item.pose.id));
+  return firstFresh >= 0 ? firstFresh : 0;
+}
 
 /**
  * Создаёт DOM 3-карточной сцены стопки и штампов свайпа для текущей позы.
@@ -80,18 +101,33 @@ export function buildSurpriseWhisper(item, isEn) {
 }
 
 /**
- * Строит компактную панель накопленной подборки (`В подборке: N | Сохранить в Мои ›`).
+ * Строит компактную панель накопленной подборки (`В подборке: N | Сохранить в Мои ›`)
+ * либо инлайн-подтверждение сохранения в «Мои подборки» (когда тост подавлен открытой шторкой).
  * @param {{
  *   count: number,
  *   isEn: boolean,
  *   setBumped: boolean,
+ *   noticeText?: string,
  *   onShootSet: () => void,
  *   onSaveSet: () => void
  * }} opts
  * @returns {HTMLDivElement | null}
  */
-export function buildSurpriseSaveBar({ count, isEn, setBumped, onShootSet, onSaveSet }) {
-  if (count <= 0) return null;
+export function buildSurpriseSaveBar({
+  count,
+  isEn,
+  setBumped,
+  noticeText = "",
+  onShootSet,
+  onSaveSet
+}) {
+  if (count <= 0) {
+    if (!noticeText) return null;
+    const notice = mkEl("div", "surprise-save-notice");
+    notice.setAttribute("role", "status");
+    notice.append(createUiIcon("check", 13, 2.4), mkEl("span", "", noticeText));
+    return notice;
+  }
   const bar = mkEl("div", `surprise-save-bar${setBumped ? " is-bumping" : ""}`);
   const shootPill = mkEl("button", "surprise-set-pill tabnum");
   shootPill.append(

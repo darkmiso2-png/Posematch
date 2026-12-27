@@ -308,11 +308,13 @@ export function stripIdeaParamFromUrl(urlString) {
   try {
     const parsed = new URL(urlString);
     parsed.searchParams.delete(QR_IDEA_PARAM);
-    if (parsed.hash && parsed.hash.slice(1).includes(`${QR_IDEA_PARAM}=`)) {
+    if (parsed.hash && parsed.hash.length > 1) {
       const hashParams = new URLSearchParams(parsed.hash.slice(1));
-      hashParams.delete(QR_IDEA_PARAM);
-      const nextHash = hashParams.toString();
-      parsed.hash = nextHash ? `#${nextHash}` : "";
+      if (hashParams.has(QR_IDEA_PARAM)) {
+        hashParams.delete(QR_IDEA_PARAM);
+        const nextHash = hashParams.toString();
+        parsed.hash = nextHash ? `#${nextHash}` : "";
+      }
     }
     return parsed.toString();
   } catch {

@@ -243,6 +243,19 @@
     border-color: var(--coat-rim-1);
   }
 }
+.surprise-save-notice {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: var(--r-full);
+  background: var(--coat-ambient-1);
+  border: 1px solid var(--coat-rim-1);
+  color: var(--coat-c1);
+  font-size: 12px;
+  font-weight: 600;
+}
 .surprise-inset-pill {
   display: inline-flex;
   align-items: center;

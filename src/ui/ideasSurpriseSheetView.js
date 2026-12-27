@@ -11,7 +11,8 @@ import { createPozyMiniChip, createSheetInlineError, mkEl } from "./ideasCoachVi
 import {
   buildSurpriseDeckStage,
   buildSurpriseSaveBar,
-  buildSurpriseWhisper
+  buildSurpriseWhisper,
+  resolveInitialSurpriseIndex
 } from "./ideasSurpriseActions.js";
 import {
   buildSurpriseActions,
@@ -50,21 +51,12 @@ export function renderIdeaSurpriseSheet(panel, payload, ctx, deps, navigateSheet
     typeof payload?.homeProp === "string" && VALID_PROPS.has(payload.homeProp)
       ? /** @type {import("../core/ideasTypes.js").SurpriseHomeProp} */ (payload.homeProp)
       : null;
-  const hasExplicitIndex =
-    typeof payload?.index === "number" && Number.isFinite(payload.index) && payload.index >= 0;
-  let index = hasExplicitIndex ? Math.trunc(/** @type {number} */ (payload.index)) : 0;
-  if (!hasExplicitIndex) {
-    const existingSet = new Set(deps.getState().ideaSetIds ?? []);
-    if (existingSet.size > 0) {
-      const initialPool = buildSurprisePool(
-        IDEA_PACKS,
-        context,
-        context === "home" ? homeProp : null
-      );
-      const firstFresh = initialPool.findIndex((item) => !existingSet.has(item.pose.id));
-      if (firstFresh >= 0) index = firstFresh;
-    }
-  }
+  let index = resolveInitialSurpriseIndex(
+    payload,
+    context,
+    homeProp,
+    deps.getState().ideaSetIds ?? []
+  );
   /** @type {import("../core/ideasTypes.js").SurpriseHistoryEntry[]} */
   let history = Array.isArray(payload?.history) ? [...payload.history] : [];
   let flickCount = typeof payload?.flickCount === "number" ? Math.trunc(payload.flickCount) : 0;
@@ -73,6 +65,8 @@ export function renderIdeaSurpriseSheet(panel, payload, ctx, deps, navigateSheet
   let setBumped = false;
   let nudgePlayed = Boolean(payload?.nudgePlayed);
   let disposed = false;
+  let statusError = "";
+  let statusNotice = "";
 
   /** @type {ReturnType<typeof createSurpriseDeckController> | null} */
   let deckCtrl = null;
@@ -127,6 +121,8 @@ export function renderIdeaSurpriseSheet(panel, payload, ctx, deps, navigateSheet
     index = 0;
     history = [];
     enterDir = null;
+    statusError = "";
+    statusNotice = "";
     render();
   };
 
@@ -136,6 +132,10 @@ export function renderIdeaSurpriseSheet(panel, payload, ctx, deps, navigateSheet
     const ideaSetIds = deps.getState().ideaSetIds ?? [];
     const pool = buildSurprisePool(IDEA_PACKS, context, context === "home" ? homeProp : null);
     const errBox = createSheetInlineError();
+    if (statusError) {
+      errBox.textContent = statusError;
+      errBox.hidden = false;
+    }
     const showSetBumped = setBumped;
     setBumped = false;
 
@@ -165,28 +165,32 @@ export function renderIdeaSurpriseSheet(panel, payload, ctx, deps, navigateSheet
       count: ideaSetIds.length,
       isEn,
       setBumped: showSetBumped,
+      noticeText: statusNotice,
       onShootSet: () => {
-        errBox.hidden = true;
+        statusError = "";
+        statusNotice = "";
         deckCtrl?.flushPendingThrow?.();
         const freshIds = deps.getState().ideaSetIds ?? [];
         const res = deps.onShootIdeaSet?.(freshIds);
         if (res && !res.ok) {
-          errBox.textContent =
+          statusError =
             res.error || t("Не удалось запустить твою подборку.", "Could not start your set.");
-          errBox.hidden = false;
+          render();
         }
       },
       onSaveSet: () => {
-        errBox.hidden = true;
+        statusError = "";
+        statusNotice = "";
         deckCtrl?.flushPendingThrow?.();
         const freshIds = deps.getState().ideaSetIds ?? [];
         const res = deps.onSaveIdeaSet?.(freshIds);
         if (res && !res.ok) {
-          errBox.textContent =
+          statusError =
             res.error || t("Не удалось сохранить подборку.", "Could not save your set.");
-          errBox.hidden = false;
+          render();
           return;
         }
+        statusNotice = t("Сохранено в «Мои подборки»", "Saved to My Packs");
         render();
       }
     });
@@ -257,6 +261,8 @@ export function renderIdeaSurpriseSheet(panel, payload, ctx, deps, navigateSheet
     const advance = (dir, didAddToSet) => {
       swipeHint?.dismiss();
       swipeHint = null;
+      statusError = "";
+      statusNotice = "";
       if (didAddToSet) setBumped = true;
       history = pushSurpriseHistory(
         history,
