@@ -267,16 +267,11 @@ export async function runScreenScenario(ctx) {
     await snap("v13-calib-mode-skeleton", "v1.3 Mode skeleton");
 
     await markDynamicsStep(page);
-    await page.locator('.calib-layer-btn[data-layer="ghost"]').click();
-    await sleep(280);
-    await waitUiSettled(page);
-    await snap("02-layer-ghost", "02 Ghost layer", { keepBuffer: true });
-    await snap("v13-calib-ghost-raster", "v1.3 Ghost raster");
-
-    await markDynamicsStep(page);
     await page.locator("#calib-mode-silhouette").click();
     await sleep(320);
     await waitUiSettled(page);
+    await snap("02-layer-ghost", "02 Ghost layer", { keepBuffer: true });
+    await snap("v13-calib-ghost-raster", "v1.3 Ghost raster", { keepBuffer: true });
     await snap("v13-calib-mode-silhouette", "v1.3 Mode silhouette");
     await runCalibrationWaveASteps({ page, snap });
     await runCalibrationWaveBSteps({ page, snap });

@@ -326,15 +326,14 @@ export async function runCameraWaveBSteps({ page, baseUrl, snap }) {
       };
     }
   });
-  await page.waitForFunction(
-    () => Boolean(document.querySelector(".cam-playlist-pill") && document.querySelector(".cam-anchor-btn")),
-    undefined,
-    { timeout: 5_000 }
-  );
-  await sleep(260);
+  await page.locator(".cam-playlist-pill").waitFor({ state: "visible", timeout: 5_000 });
+  await sleep(220);
   await resetImageObserver(page);
   await markDynamicsStep(page);
-  await page.locator(".cam-anchor-btn").click();
+  await page.locator("#btn-morph-view").click();
+  await page.locator("#btn-view-tab-adjust").click();
+  await page.locator("#btn-adjust-anchor").click();
+  await page.locator("#btn-morph-view-close").click();
   await page.locator(".cam-spot-anchor:not([hidden])").waitFor({ state: "visible", timeout: 5_000 });
   await sleep(280);
   await waitUiSettled(page);
