@@ -9,7 +9,7 @@
   position: relative;
   grid-column: span 2;
   aspect-ratio: 3 / 4;
-  border-radius: 15px;
+  border-radius: 16px;
   overflow: hidden;
   padding: 0;
   border: 1px solid rgba(255, 255, 255, 0.13);
@@ -53,31 +53,45 @@
   display: block;
   transition: transform 0.38s var(--spring);
 }
+.pack-pose-top {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  right: 7px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  pointer-events: none;
+}
+.pack-pose-top-right {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  min-width: 0;
+}
 .pack-pose-num,
 .pack-pose-in-set {
-  position: absolute;
-  top: 6px;
-  z-index: 3;
-  height: 19px;
+  flex-shrink: 0;
+  height: 20px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
 }
 .pack-pose-num {
-  left: 6px;
-  min-width: 19px;
+  min-width: 20px;
   padding: 0 5px;
   border-radius: var(--r-full);
-  background: rgba(10, 12, 18, 0.78);
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(10, 12, 18, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.16);
   font-size: 10px;
   font-weight: 600;
   color: #f8fafc;
 }
 .pack-pose-in-set {
-  right: 6px;
   width: 20px;
-  height: 20px;
   border-radius: 50%;
   background: rgba(14, 17, 24, 0.86);
   border: 1px solid var(--coat-rim-1);
@@ -86,25 +100,25 @@
 .pack-pose-scrim {
   position: absolute;
   inset: auto 0 0 0;
-  height: 48%;
+  height: 36%;
   z-index: 2;
   pointer-events: none;
   background: linear-gradient(
     to top,
-    rgba(10, 12, 18, 0.92),
-    rgba(10, 12, 18, 0.5) 58%,
-    transparent
+    rgba(10, 12, 18, 0.84) 0%,
+    rgba(10, 12, 18, 0.38) 56%,
+    transparent 100%
   );
 }
 .pack-pose-caption {
   position: absolute;
   inset: auto 0 0 0;
   z-index: 3;
-  padding: 0 7px 7px 8px;
+  padding: 0 9px 10px 10px;
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
-  gap: 4px;
+  gap: 6px;
   pointer-events: none;
 }
 .pack-pose-name {
@@ -132,14 +146,14 @@
   transition: transform 0.18s var(--spring);
 }
 .pack-pose-tile .pose-track-badge--tile {
-  top: 29px;
-  bottom: auto;
-  left: 6px;
-  z-index: 3;
-  height: 18px;
+  position: static;
+  height: 20px;
   padding: 0 6px;
   gap: 3px;
   font-size: 9.5px;
+  background: rgba(24, 18, 10, 0.78);
+  border-color: rgba(245, 158, 11, 0.36);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.32);
 }
 .pack-badge--track {
   color: rgba(248, 250, 252, 0.72);

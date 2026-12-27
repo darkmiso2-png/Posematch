@@ -41,8 +41,9 @@ function resolvePackConditions(pack) {
  * @param {boolean} inSet
  * @param {"RU" | "EN"} lang
  * @param {() => void} onOpen
+ * @param {boolean} [isMixedPack]
  */
-function buildPoseTile(pose, idx, inSet, lang, onOpen) {
+function buildPoseTile(pose, idx, inSet, lang, onOpen, isMixedPack = false) {
   const isEn = lang === "EN";
   const isSil = isSilhouetteTrackingMode(pose);
   const trackBadge = resolvePoseTrackingBadge(pose, lang);
@@ -56,29 +57,38 @@ function buildPoseTile(pose, idx, inSet, lang, onOpen) {
   tile.addEventListener("click", onOpen);
   tile.appendChild(createSheetPoseCover(pose, pose.name));
 
+  const topBar = mkEl("div", "pack-pose-top");
   const num = mkEl("span", "pack-pose-num tabnum", String(idx + 1));
   num.setAttribute("aria-hidden", "true");
-  tile.appendChild(num);
+  topBar.appendChild(num);
 
-  if (isSil) {
-    const silBadge = mkEl("span", "pose-track-badge pose-track-badge--sil pose-track-badge--tile");
-    silBadge.append(createUiIcon("timer", 10, 2.2), mkEl("span", "", trackBadge.shortLabel));
-    tile.appendChild(silBadge);
+  if ((isSil && isMixedPack) || inSet) {
+    const topRight = mkEl("div", "pack-pose-top-right");
+    if (isSil && isMixedPack) {
+      const silBadge = mkEl(
+        "span",
+        "pose-track-badge pose-track-badge--sil pose-track-badge--tile"
+      );
+      silBadge.setAttribute("aria-hidden", "true");
+      silBadge.append(createUiIcon("timer", 10, 2.2), mkEl("span", "tabnum", isEn ? "5s" : "5с"));
+      topRight.appendChild(silBadge);
+    }
+    if (inSet) {
+      const mark = mkEl("span", "pack-pose-in-set");
+      mark.setAttribute("aria-label", isEn ? "In collection" : "В подборке");
+      mark.appendChild(createUiIcon("check", 11, 2.4));
+      topRight.appendChild(mark);
+    }
+    topBar.appendChild(topRight);
   }
-
-  if (inSet) {
-    const mark = mkEl("span", "pack-pose-in-set");
-    mark.setAttribute("aria-label", isEn ? "In collection" : "В подборке");
-    mark.appendChild(createUiIcon("check", 11, 2.4));
-    tile.appendChild(mark);
-  }
+  tile.appendChild(topBar);
 
   const scrim = mkEl("span", "pack-pose-scrim");
   scrim.setAttribute("aria-hidden", "true");
   const cap = mkEl("div", "pack-pose-caption");
   const chev = mkEl("span", "pack-pose-chev");
   chev.setAttribute("aria-hidden", "true");
-  chev.appendChild(createUiIcon("next", 11, 2.2));
+  chev.appendChild(createUiIcon("next", 12, 2.2));
   cap.append(mkEl("span", "pack-pose-name", pose.name), chev);
   tile.append(scrim, cap);
   return tile;
@@ -205,21 +215,29 @@ export function renderIdeaPackSheet(panel, payload, ctx, deps, navigateSheet) {
       "aria-label",
       isEn ? `Poses in ${pack.title}` : `Позы подборки «${pack.title}»`
     );
+    const isMixedPack = trackingSummary.autoCount > 0 && trackingSummary.silhouetteCount > 0;
     pack.poses.forEach((pose, idx) => {
       grid.appendChild(
-        buildPoseTile(pose, idx, inSetIds.has(pose.id), lang, () => {
-          AudioFX.playTick(1.12);
-          Haptics.tick();
-          navigateSheet("ideaPoseDetail", {
-            packId: pack.id,
-            poseId: pose.id,
-            returnTo: {
-              kind: "ideaPack",
+        buildPoseTile(
+          pose,
+          idx,
+          inSetIds.has(pose.id),
+          lang,
+          () => {
+            AudioFX.playTick(1.12);
+            Haptics.tick();
+            navigateSheet("ideaPoseDetail", {
               packId: pack.id,
-              ...(parentReturnTo ? { parentReturnTo } : {})
-            }
-          });
-        })
+              poseId: pose.id,
+              returnTo: {
+                kind: "ideaPack",
+                packId: pack.id,
+                ...(parentReturnTo ? { parentReturnTo } : {})
+              }
+            });
+          },
+          isMixedPack
+        )
       );
     });
     scroll.appendChild(grid);
