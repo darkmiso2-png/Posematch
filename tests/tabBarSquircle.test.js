@@ -152,7 +152,9 @@ describe("opalGlint & squircleMascot & floatingTabBar", () => {
     const ideasBtn = nav.children[2];
     expect(ideasBtn.dataset.tab).toBe("ideas");
     const ideasSvg = ideasBtn.children[0];
-    expect(ideasSvg.children[0].getAttribute("d")).toContain("M12 2.8");
+    expect(ideasSvg.children[0].tagName.toLowerCase()).toBe("circle");
+    expect(ideasSvg.children[1].tagName.toLowerCase()).toBe("polygon");
+    expect(ideasSvg.children[1].getAttribute("points")).toContain("16.24 7.76");
 
     const state = createInitialState();
     state.currentScreen = "hub";

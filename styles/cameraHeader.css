@@ -15,14 +15,14 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 40px;
+  min-height: 44px;
 }
 .cam-left-slot {
   pointer-events: auto;
 }
 .cam-catalog-btn {
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   color: var(--ink);
   display: grid;
@@ -43,109 +43,20 @@
   transform: scale(0.94);
 }
 
-.cam-right-capsule {
-  pointer-events: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 1px;
-  padding: 3px;
-  border-radius: 21px;
-}
-.cap-btn {
-  height: 34px;
-  min-width: 32px;
-  padding: 0 6px;
-  border: none;
-  background: transparent;
-  border-radius: 18px;
-  color: rgba(248, 250, 252, 0.84);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  line-height: 1;
-  white-space: nowrap;
-  flex-shrink: 0;
-  cursor: pointer;
-  transition:
-    transform 0.22s var(--spring),
-    opacity 0.22s ease,
-    background-color 0.22s ease,
-    border-color 0.22s ease,
-    color 0.22s ease;
-}
 @media (hover: hover) {
-  .cap-btn:hover {
-    color: #ffffff;
-    background: rgba(255, 255, 255, 0.11);
-  }
-}
-.cap-btn:active {
-  transform: scale(0.93);
-}
-.cap-btn.is-steady {
-  color: var(--ink);
-}
-.cap-btn.has-lbl {
-  padding: 0 6px 0 5px;
-}
-.cap-btn.is-on {
-  background: rgba(255, 255, 255, 0.14);
-  color: #ffffff;
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.16),
-    inset 0 1px 0 rgba(255, 255, 255, 0.14);
-}
-@media (hover: hover) {
-  .cap-btn.is-on:hover {
-    background: rgba(255, 255, 255, 0.2);
-  }
-}
-.cap-btn.is-flash-on {
-  background: rgba(255, 255, 255, 0.16);
-  color: #fde68a;
-  box-shadow:
-    inset 0 0 0 1px rgba(253, 230, 138, 0.28),
-    inset 0 1px 0 rgba(255, 255, 255, 0.14);
-}
-@media (hover: hover) {
-  .cap-btn.is-flash-on:hover {
-    background: rgba(255, 255, 255, 0.22);
-    color: #fde68a;
-  }
   .cam-silhouette-pill:hover {
     background: rgba(34, 24, 12, 0.78);
     border-color: rgba(245, 158, 11, 0.64);
   }
-}
-.cap-ic {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-.cap-lbl {
-  display: none;
-  line-height: 1;
-  white-space: nowrap;
-}
-.cap-btn.has-lbl .cap-lbl {
-  display: inline;
 }
 
 .hud-pill {
   position: absolute;
   left: 50%;
   top: 50%;
-  height: 36px;
-  padding: 0 4px;
-  border: none;
+  height: 40px;
+  padding: 0 11px 0 8px;
   border-radius: var(--r-full);
-  background: transparent;
-  box-shadow: none;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -157,12 +68,28 @@
   transition:
     opacity 0.26s var(--spring),
     transform 0.26s var(--spring),
+    border-color 0.22s ease,
     filter 0.22s ease;
 }
 .hud-pill.is-optical {
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.82));
+  filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.56));
+}
+.hud-status-lbl {
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(248, 250, 252, 0.9);
+  white-space: nowrap;
+}
+.hud-chevron {
+  font-size: 14px;
+  line-height: 1;
+  color: rgba(248, 250, 252, 0.56);
+}
+.hud-pill.is-lock .hud-status-lbl {
+  color: #34d399;
+}
+.hud-pill.is-hint .hud-status-lbl {
+  color: #fde68a;
 }
 .hud-pill:active {
   transform: translate(-50%, -50%) scale(0.96);

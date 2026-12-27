@@ -1,0 +1,262 @@
+/* Правый блок шапки Камеры (капсула/меню •••, флаги, PiP и ошибки — pre-extract Wave 2) */
+.cam-right-capsule {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  padding: 3px;
+  border-radius: 21px;
+}
+.cap-btn {
+  height: 34px;
+  min-width: 32px;
+  padding: 0 6px;
+  border: none;
+  background: transparent;
+  border-radius: 18px;
+  color: rgba(248, 250, 252, 0.84);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition:
+    transform 0.22s var(--spring),
+    opacity 0.22s ease,
+    background-color 0.22s ease,
+    border-color 0.22s ease,
+    color 0.22s ease;
+}
+@media (hover: hover) {
+  .cap-btn:hover {
+    color: #ffffff;
+    background: rgba(255, 255, 255, 0.11);
+  }
+}
+.cap-btn:active {
+  transform: scale(0.93);
+}
+.cap-btn.is-steady {
+  color: var(--ink);
+}
+.cap-btn.has-lbl {
+  padding: 0 6px 0 5px;
+}
+.cap-btn.is-on {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+@media (hover: hover) {
+  .cap-btn.is-on:hover {
+    background: rgba(255, 255, 255, 0.2);
+  }
+}
+.cap-btn.is-flash-on {
+  background: rgba(255, 255, 255, 0.16);
+  color: #fde68a;
+  box-shadow:
+    inset 0 0 0 1px rgba(253, 230, 138, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+@media (hover: hover) {
+  .cap-btn.is-flash-on:hover {
+    background: rgba(255, 255, 255, 0.22);
+    color: #fde68a;
+  }
+}
+.cap-ic {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.cap-lbl {
+  display: none;
+  line-height: 1;
+  white-space: nowrap;
+}
+.cap-btn.has-lbl .cap-lbl {
+  display: inline;
+}
+
+/* Wave 2: 3-item header ••• menu, active flags pill, and independent Образец PiP card */
+.cam-more-wrap {
+  position: relative;
+  pointer-events: auto;
+}
+.cam-more-btn {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: var(--ink);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition:
+    transform 0.2s var(--spring),
+    background 0.2s ease,
+    border-color 0.2s ease;
+}
+.cam-more-btn:active {
+  transform: scale(0.94);
+}
+.cam-more-btn.is-open {
+  border-color: var(--coat-rim-1);
+}
+.cam-more-dot {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--warn-amber);
+  box-shadow: 0 0 0 2px rgba(14, 16, 20, 0.9);
+  display: none;
+  pointer-events: none;
+}
+.cam-more-dot.is-show {
+  display: block;
+}
+.cam-more-menu {
+  position: absolute;
+  top: 50px;
+  right: 0;
+  z-index: 36;
+  min-width: 176px;
+  padding: 6px;
+  border-radius: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.cam-more-menu[hidden] {
+  display: none;
+}
+.cam-more-item {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 12px;
+  justify-content: flex-start;
+  gap: 9px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.cam-more-item-name {
+  flex: 1 1 auto;
+  text-align: left;
+}
+.cam-more-item-val {
+  display: inline;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.cam-more-item.is-on .cam-more-item-val,
+.cam-more-item.is-flash-on .cam-more-item-val {
+  color: var(--coat-c1);
+}
+.cam-active-flags {
+  pointer-events: auto;
+  align-self: flex-end;
+  display: none;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: var(--r-full);
+  background: rgba(245, 158, 11, 0.16);
+  border: 1px solid rgba(245, 158, 11, 0.48);
+  color: #fde68a;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.cam-active-flags[hidden] {
+  display: none;
+}
+.cam-active-flags.is-show {
+  display: inline-flex;
+}
+
+.cam-pip-card {
+  position: absolute;
+  top: calc(74px + var(--safe-top));
+  left: 14px;
+  z-index: 24;
+  width: 88px;
+  height: 118px;
+  border-radius: 16px;
+  overflow: hidden;
+  padding: 0;
+  background: #0c0f16;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.52);
+  display: none;
+  cursor: pointer;
+  transition:
+    width 240ms var(--spring),
+    height 240ms var(--spring),
+    opacity 180ms ease;
+}
+.cam-pip-card[hidden] {
+  display: none;
+}
+.cam-pip-card.is-show {
+  display: block;
+}
+.cam-pip-card.is-expanded {
+  width: 156px;
+  height: 208px;
+}
+.cam-pip-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 18%;
+  display: block;
+}
+.cam-pip-img[hidden],
+.cam-pip-fallback[hidden] {
+  display: none;
+}
+.cam-pip-fallback {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 50% 35%, var(--coat-ambient-1), #0c0f16 74%);
+  color: var(--coat-c1);
+}
+.cam-pip-tag {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 6px;
+  padding: 3px 6px;
+  border-radius: 8px;
+  background: rgba(10, 12, 18, 0.78);
+  font-size: 9.5px;
+  font-weight: 600;
+  color: #ffffff;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cam-more-btn,
+  .cam-pip-card {
+    transition: none;
+  }
+}

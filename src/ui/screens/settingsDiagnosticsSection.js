@@ -8,6 +8,7 @@ import {
 } from "../../services/diagnosticsService.js";
 import { Haptics } from "../../services/hapticsService.js";
 import { createUiIcon } from "../uiIcons.js";
+import { createSettingsCacheResetDialog } from "./settingsCacheResetDialog.js";
 import { createSettingsCard } from "./settingsViewHelpers.js";
 
 const CACHE_RESET_RELOAD_DELAY_MS = 400;
@@ -38,7 +39,8 @@ function createRowContent(titleText, subText, iconName) {
  * Секция «Диагностика» в Настройках: копирование отчёта, сброс кэша SW и ссылка поддержки.
  * @param {{
  *   onToast?: (text: string, opts?: { star?: boolean, tone?: "default" | "error" }) => void,
- *   onReload?: () => void
+ *   onReload?: () => void,
+ *   onDialogOpenChange?: (open: boolean) => void
  * }} [actions]
  */
 export function createDiagnosticsSection(actions = {}) {
@@ -96,21 +98,9 @@ export function createDiagnosticsSection(actions = {}) {
       });
   });
 
-  const resetBtn = document.createElement("button");
-  resetBtn.type = "button";
-  resetBtn.className = "set-row";
-  resetBtn.dataset.action = "reset-sw-cache";
-  const resetContent = createRowContent(
-    "Сбросить кэш приложения",
-    "Очистит кэш Service Worker и обновит экран",
-    "reset"
-  );
-  resetBtn.append(resetContent.copy, resetContent.val);
-  resetBtn.addEventListener("click", () => {
+  const runCacheReset = () => {
     if (isBusy) return;
     isBusy = true;
-    AudioFX.playTick();
-    Haptics.tick();
     void resetServiceWorkerCache()
       .then((res) => {
         if (destroyed) {
@@ -147,6 +137,28 @@ export function createDiagnosticsSection(actions = {}) {
         Haptics.tick();
         actions.onToast?.("Не удалось полностью очистить кэш", { tone: "error" });
       });
+  };
+
+  const resetDialog = createSettingsCacheResetDialog({
+    onConfirm: runCacheReset,
+    onOpenChange: actions.onDialogOpenChange
+  });
+
+  const resetBtn = document.createElement("button");
+  resetBtn.type = "button";
+  resetBtn.className = "set-row";
+  resetBtn.dataset.action = "reset-sw-cache";
+  const resetContent = createRowContent(
+    "Сбросить кэш приложения",
+    "Очистит кэш Service Worker и обновит экран",
+    "reset"
+  );
+  resetBtn.append(resetContent.copy, resetContent.val);
+  resetBtn.addEventListener("click", () => {
+    if (isBusy) return;
+    AudioFX.playTick();
+    Haptics.tick();
+    resetDialog.open(resetBtn);
   });
 
   const issueLink = document.createElement("a");
@@ -166,8 +178,13 @@ export function createDiagnosticsSection(actions = {}) {
 
   return {
     el: card,
+    dialogEl: resetDialog.el,
+    closeDialog() {
+      resetDialog.close(false);
+    },
     destroy() {
       destroyed = true;
+      resetDialog.destroy();
       clearReloadTimer();
       isBusy = false;
     }

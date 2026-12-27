@@ -76,7 +76,7 @@ export function createPosesScreen(root, actions) {
   const scrollBody = document.createElement("div");
   scrollBody.className = "poses-scroll-body";
 
-  const { headerBlock, uploadBtn, favFilterBtn } = buildPosesHeader(
+  const { headerBlock, countEl, seriesTriggerBtn, uploadBtn, favFilterBtn } = buildPosesHeader(
     () => {
       AudioFX.playTick();
       Haptics.tick();
@@ -87,8 +87,22 @@ export function createPosesScreen(root, actions) {
       AudioFX.toggleSwitch(nextFav);
       Haptics.tick();
       setHubFavOnly(nextFav);
+    },
+    () => {
+      const s = getState();
+      if (s.seriesMode) {
+        AudioFX.softDismiss();
+        Haptics.tick();
+        clearSeriesSelection();
+      } else {
+        AudioFX.opticalDroplet(true);
+        Haptics.tap();
+        setSeriesMode(true);
+      }
     }
   );
+  // Явно сохраняем контрактную подпись «Собрать подборку» для экранных дикторов
+  seriesTriggerBtn.setAttribute("aria-label", "Собрать подборку");
 
   const { filterRow, filterBtns } = buildPosesFilterRow(FILTER_TABS, (key) => {
     AudioFX.tabClick(1.04);
@@ -96,34 +110,6 @@ export function createPosesScreen(root, actions) {
     setHubFilter(key);
   });
   const filterFade = bindPosesFilterFade(filterRow);
-
-  const subbar = document.createElement("div");
-  subbar.className = "hub-subbar";
-
-  const countEl = document.createElement("span");
-  countEl.className = "hub-count tabnum";
-
-  const seriesTriggerBtn = document.createElement("button");
-  seriesTriggerBtn.type = "button";
-  seriesTriggerBtn.id = "poses-btn-series";
-  seriesTriggerBtn.className = "series-trigger-btn";
-  const seriesTriggerTxt = document.createElement("span");
-  seriesTriggerTxt.textContent = "Собрать подборку";
-  seriesTriggerBtn.append(createUiIcon("layers", 14, 1.9), seriesTriggerTxt);
-  seriesTriggerBtn.addEventListener("click", () => {
-    const s = getState();
-    if (s.seriesMode) {
-      AudioFX.softDismiss();
-      Haptics.tick();
-      clearSeriesSelection();
-    } else {
-      AudioFX.opticalDroplet(true);
-      Haptics.tap();
-      setSeriesMode(true);
-    }
-  });
-
-  subbar.append(countEl, seriesTriggerBtn);
 
   const myPacksHost = document.createElement("div");
   myPacksHost.className = "my-packs-host";
@@ -148,7 +134,7 @@ export function createPosesScreen(root, actions) {
     onToast: actions.onToast
   });
 
-  scrollBody.append(headerBlock, filterRow, myPacksHost, subbar, contentHost);
+  scrollBody.append(headerBlock, filterRow, myPacksHost, contentHost);
   root.replaceChildren(scrollBody, seriesDockWrap);
 
   /** @param {import("../../core/types.js").AppState} state */
@@ -188,8 +174,9 @@ export function createPosesScreen(root, actions) {
     }
     filterFade.sync();
 
-    subbar.hidden = isEmptyMine;
-    countEl.textContent = pluralPoses(list.length);
+    countEl.hidden = isEmptyMine;
+    countEl.textContent = String(list.length);
+    countEl.setAttribute("aria-label", pluralPoses(list.length));
 
     const showMyPacksShelf =
       state.hubFilter === "all" &&

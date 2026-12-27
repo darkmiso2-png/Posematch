@@ -193,11 +193,51 @@ const ICON_SPECS = {
     { tag: "path", attrs: { d: "M5 18h14" } },
     { tag: "path", attrs: { d: "M7 18L16 6" } },
     { tag: "path", attrs: { d: "M12.5 18a5.5 5.5 0 0 0-2.1-4.3" } }
+  ],
+  moreHorizontal: [
+    {
+      tag: "circle",
+      attrs: { cx: "5.5", cy: "12", r: "1.45", fill: "currentColor", stroke: "none" }
+    },
+    {
+      tag: "circle",
+      attrs: { cx: "12", cy: "12", r: "1.45", fill: "currentColor", stroke: "none" }
+    },
+    {
+      tag: "circle",
+      attrs: { cx: "18.5", cy: "12", r: "1.45", fill: "currentColor", stroke: "none" }
+    }
+  ],
+  eye: [
+    {
+      tag: "path",
+      attrs: { d: "M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z" }
+    },
+    { tag: "circle", attrs: { cx: "12", cy: "12", r: "2.8" } }
+  ],
+  eyeOff: [
+    { tag: "path", attrs: { d: "M3 3l18 18" } },
+    {
+      tag: "path",
+      attrs: { d: "M10.6 5.7A9.7 9.7 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a15.3 15.3 0 0 1-3.3 4" }
+    },
+    {
+      tag: "path",
+      attrs: { d: "M6.2 7.8C3.8 9.6 2.5 12 2.5 12s3.5 6.5 9.5 6.5c1.5 0 2.9-.4 4.1-1" }
+    }
+  ],
+  info: [
+    { tag: "circle", attrs: { cx: "12", cy: "12", r: "9" } },
+    { tag: "path", attrs: { d: "M12 11v5" } },
+    {
+      tag: "circle",
+      attrs: { cx: "12", cy: "7.8", r: "0.75", fill: "currentColor", stroke: "none" }
+    }
   ]
 };
 
 /**
- * @typedef {"shield" | "check" | "x" | "next" | "arrowRight" | "camera" | "download" | "upload" | "plus" | "heart" | "layers" | "moreVertical" | "pencil" | "trash" | "skeletonNodes" | "gridCatalog" | "timer" | "flash" | "flashOff" | "settings" | "switchCam" | "gallery" | "manual" | "sparkle" | "burst" | "opacity" | "back" | "undo" | "reset" | "flip" | "qr" | "link" | "star" | "mapPin" | "tiltAngle"} UiIconName
+ * @typedef {"shield" | "check" | "x" | "next" | "arrowRight" | "camera" | "download" | "upload" | "plus" | "heart" | "layers" | "moreVertical" | "moreHorizontal" | "pencil" | "trash" | "skeletonNodes" | "gridCatalog" | "timer" | "flash" | "flashOff" | "settings" | "switchCam" | "gallery" | "manual" | "sparkle" | "burst" | "opacity" | "back" | "undo" | "reset" | "flip" | "qr" | "link" | "star" | "mapPin" | "tiltAngle" | "eye" | "eyeOff" | "info"} UiIconName
  */
 
 /**

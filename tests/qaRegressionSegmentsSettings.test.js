@@ -84,7 +84,10 @@ describe("QA Batch P02: BUG-02 (Segments) & BUG-34 (Settings layout & range fill
 
     expect(controlsCss).toMatch(/\.seg-item:hover:not\(:disabled\):not\(\.is-active\)/);
     expect(controlsCss).toMatch(
-      /\.seg-item\.is-active,\s*\.seg-item\.is-active:hover,\s*\.seg-item\.is-active:active,\s*\.seg-item\.is-active:focus-visible\s*\{[^}]*color:\s*var\(--pearl-ink\)/s
+      /\.seg-item\.is-active,\s*\.seg-item\.is-active:hover,\s*\.seg-item\.is-active:active,\s*\.seg-item\.is-active:focus-visible\s*\{[^}]*color:\s*#ffffff/is
+    );
+    expect(controlsCss).toMatch(
+      /\.seg-track--pearl-thumb\s+\.seg-item\.is-active[\s\S]*?color:\s*var\(--pearl-ink\)/s
     );
     expect(controlsCss).not.toMatch(/\.seg-item\s*\{[^}]*transition:[^;]*\bcolor\b/s);
 
@@ -177,7 +180,7 @@ describe("QA Batch P02: BUG-02 (Segments) & BUG-34 (Settings layout & range fill
   });
 
   it("BUG-34 Range Fill: initializes and updates .set-range-fill on input, change, and programmatic reset", () => {
-    const controlsCss = readRepoFile("styles/controls.css");
+    const controlsCss = readRepoFile("styles/rangeSlider.css");
     expect(controlsCss).toMatch(/\.set-range-fill\s*\{[^}]*background:[^;]*--coat-c1[^;]*--pearl/s);
 
     const onThresholdChange = vi.fn();

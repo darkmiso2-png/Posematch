@@ -24,7 +24,8 @@ import { POSE_HINT_DICTIONARY, PORTRAIT_HINT_DICTIONARY } from "./voiceHintsCata
  * @typedef {{
  *   ref: import("./types.js").PoseReference | null, faceDetection: FaceInput,
  *   mirrorCamera?: boolean, mirrorRef?: boolean, dtMs?: number, timestamp?: number,
- *   threshold?: number, captureMode?: import("./types.js").CaptureMode, streamReady?: boolean,
+ *   threshold?: number, captureMode?: import("./types.js").CaptureMode,
+ *   shootingRole?: import("./types.js").ShootingRole, streamReady?: boolean,
  *   isTimerRunning?: boolean, prevHoldMs?: number, prevCooldownMs?: number
  * }} EvaluateFaceFrameInput
  */
@@ -220,7 +221,7 @@ export function createFacePoseEvaluator() {
     const isTimer = Boolean(input.isTimerRunning);
     const cameraReady = input.streamReady !== false;
     const faceEvaluation = evaluate(input);
-    const autoOn = (input.captureMode || "auto") !== "manual";
+    const autoOn = (input.captureMode || "auto") !== "manual" && input.shootingRole !== "friend";
 
     const detected = faceEvaluation.detected;
     const shouldResetProximity = !detected && presence.wasStable();

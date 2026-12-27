@@ -7,8 +7,8 @@ import {
 } from "./calibrationSilhouetteHelper.js";
 import { drawCalibrationSkeletonAndHandles } from "./calibrationSkeletonDraw.js";
 
-const DEFAULT_COAT_C1 = "#fbcfe8";
-const DEFAULT_COAT_C2 = "#fde68a";
+const DEFAULT_COAT_C1 = "#c7d2fe";
+const DEFAULT_COAT_C2 = "#f9a8d4";
 
 /**
  * @typedef {Object} CoatingPalette

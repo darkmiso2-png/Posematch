@@ -1,0 +1,140 @@
+/* Wave 2 Unified >= 44x44px Touch Target Layer (last stylesheet, 0 emerald) */
+
+/* 1. Camera dock info button (16px icon -> 44x44px hit area) */
+.dock-info-btn {
+  position: relative;
+}
+.dock-info-btn::after {
+  content: "";
+  position: absolute;
+  inset: -14px;
+  border-radius: 50%;
+}
+
+/* 2. Calibration inline title trigger & top/tool buttons */
+#calib-title-btn {
+  position: relative;
+  min-width: 44px;
+  min-height: 44px;
+}
+.calib-pill-nav,
+.calib-pitch-btn,
+.calib-tool-btn,
+.calib-seg-btn {
+  min-height: 44px;
+}
+.calib-pill-nav {
+  min-width: 44px;
+}
+
+/* 3. Settings privacy pill, switches, combo buttons & segmented items */
+.privacy-badge {
+  position: relative;
+}
+.privacy-badge::after {
+  content: "";
+  position: absolute;
+  inset: -7px -4px;
+  border-radius: var(--r-full);
+}
+.switch::before {
+  content: "";
+  position: absolute;
+  inset: -9px -2px;
+  border-radius: var(--r-full);
+}
+.set-combo-btn {
+  min-height: 44px;
+}
+.seg-item {
+  min-height: 36px;
+}
+.seg-item::after {
+  content: "";
+  position: absolute;
+  inset: -4px 0;
+  border-radius: var(--r-seg-in);
+}
+
+/* 4. Poses header pills, filter chips & card utility buttons */
+.upload-pill-btn,
+.series-trigger-btn,
+.fav-filter-btn {
+  position: relative;
+}
+.upload-pill-btn::after,
+.series-trigger-btn::after {
+  content: "";
+  position: absolute;
+  inset: -5px 0;
+  border-radius: 14px;
+}
+.fav-filter-btn::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  border-radius: 50%;
+}
+.pill-chip,
+.ideas-filter-chip,
+.ideas-cond-pill,
+.idea-cond-chip,
+.ideas-all-btn {
+  position: relative;
+}
+.pill-chip::after,
+.ideas-filter-chip::after,
+.ideas-cond-pill::after,
+.ideas-all-btn::after {
+  content: "";
+  position: absolute;
+  inset: -7px 0;
+  border-radius: 14px;
+}
+.idea-cond-chip::after {
+  content: "";
+  position: absolute;
+  inset: -9px 0;
+  border-radius: 14px;
+}
+.pose-more-btn {
+  position: relative;
+}
+.pose-more-btn::after {
+  content: "";
+  position: absolute;
+  inset: -8px -10px;
+  border-radius: 12px;
+}
+.fav-dot::before {
+  content: "";
+  position: absolute;
+  inset: -7px;
+  border-radius: 50%;
+}
+
+/* 5. Camera 44x44 controls (header catalog, more, series steps, dock adjust, eye) */
+#cam-btn-hub,
+.cam-catalog-btn,
+#btn-cam-more,
+#btn-cam-eye,
+.cam-adj-btn {
+  min-width: 44px;
+  min-height: 44px;
+}
+.queue-pill-side {
+  position: relative;
+}
+.queue-pill-side::after {
+  content: "";
+  position: absolute;
+  inset: -7px;
+  border-radius: 50%;
+}
+
+/* 6. Ideas Hero CTA & shared Pearl buttons */
+.ideas-hero-cta,
+.ideas-hero-btn,
+.btn-pearl {
+  min-height: 44px;
+}

@@ -331,7 +331,7 @@ describe("QA Wave 5: BUG-39, BUG-67, BUG-38, BUG-33 (Themes, Lenses, Diagnostics
     screen.render(getState());
     const coatingCard = findAll(root, (n) => n.className?.includes("coating-card"))[0];
     expect(coatingCard.className).toContain("opal");
-    expect(findAll(coatingCard, (n) => n.className === "coating-lens-core")).toHaveLength(3);
+    expect(findAll(coatingCard, (n) => n.className === "coating-lens-core")).toHaveLength(4);
     screen.destroy();
   });
 

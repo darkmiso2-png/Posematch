@@ -1,0 +1,149 @@
+/* Метка на полу «Стой здесь» и 1-строчный шёпот Пози (pre-extract Wave 2) */
+.cam-anchor-btn {
+  pointer-events: auto;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  color: rgba(248, 250, 252, 0.84);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease,
+    transform 0.16s var(--spring);
+}
+.cam-anchor-btn:active {
+  transform: scale(0.92);
+}
+.cam-anchor-btn.is-active {
+  background: color-mix(in srgb, var(--coat-c1) 24%, rgba(14, 16, 20, 0.72));
+  border-color: var(--coat-rim-1);
+  color: #ffffff;
+  box-shadow:
+    0 0 14px var(--coat-glow-soft),
+    0 4px 14px rgba(0, 0, 0, 0.4);
+}
+.cam-spot-anchor {
+  position: absolute;
+  z-index: 9;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  transition:
+    opacity 0.18s ease,
+    transform 0.2s var(--spring);
+}
+#screen-camera.has-morph-open .cam-spot-anchor {
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, -50%) scale(0.92);
+}
+.cam-spot-anchor[hidden] {
+  display: none;
+}
+.cam-spot-anchor:active,
+.cam-spot-anchor.is-dragging {
+  cursor: grabbing;
+}
+.cam-spot-ring {
+  position: relative;
+  width: 72px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1.6px solid var(--coat-c1);
+  background: radial-gradient(
+    ellipse at center,
+    color-mix(in srgb, var(--coat-c1) 30%, transparent) 0%,
+    color-mix(in srgb, var(--coat-c2) 10%, transparent) 55%,
+    transparent 76%
+  );
+  box-shadow:
+    0 0 16px var(--coat-glow-soft),
+    0 3px 12px rgba(0, 0, 0, 0.45);
+  display: grid;
+  place-items: center;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    transform 0.2s var(--spring);
+}
+.cam-spot-ring::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow:
+    0 0 0 2px rgba(14, 16, 20, 0.75),
+    0 0 8px var(--coat-c1);
+}
+.cam-spot-anchor.is-dragging .cam-spot-ring {
+  border-color: var(--coat-c2);
+  transform: scale(1.06);
+}
+.cam-spot-anchor.is-drifted .cam-spot-ring,
+.cam-spot-anchor.is-warn .cam-spot-ring {
+  border-color: var(--warn-amber);
+  background: radial-gradient(ellipse at center, rgba(245, 158, 11, 0.28) 0%, transparent 74%);
+  box-shadow: 0 0 16px rgba(245, 158, 11, 0.45);
+}
+.cam-spot-tag {
+  height: 22px;
+  padding: 0 9px;
+  border-radius: var(--r-full);
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #f8fafc;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+.cam-spot-anchor.is-drifted .cam-spot-tag,
+.cam-spot-anchor.is-warn .cam-spot-tag {
+  color: #fde68a;
+  border-color: rgba(245, 158, 11, 0.48);
+}
+.cam-spot-whisper {
+  position: absolute;
+  left: 50%;
+  bottom: calc(150px + var(--safe-bottom));
+  transform: translateX(-50%);
+  z-index: 25;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  min-height: 38px;
+  padding: 5px 13px 5px 8px;
+  border-radius: var(--r-full);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink);
+  white-space: nowrap;
+  pointer-events: none;
+  transition:
+    opacity 200ms ease,
+    transform 200ms var(--spring);
+}
+.cam-spot-whisper[hidden],
+#screen-camera.has-morph-open .cam-spot-whisper {
+  display: none;
+}
+#screen-camera.has-series-bar .cam-spot-whisper {
+  bottom: calc(226px + var(--safe-bottom));
+}
+@media (prefers-reduced-motion: reduce) {
+  .cam-anchor-btn,
+  .cam-spot-ring,
+  .cam-spot-whisper {
+    transition: none;
+  }
+}

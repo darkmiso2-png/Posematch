@@ -100,11 +100,10 @@ function createUnclumpPillDom() {
  * Создаёт DOM-элементы 3-вкладочного переключения режимов (`Скелет | Силуэт | Портрет`),
  * интерактивной пилюли раздвижки с мини-сквирклом Pozy, карточки `< 2` сегментов,
  * бара видимости силуэта, портретных контролов `[AI-40]` и кнопки ракурса `[2.7]`.
- * @param {HTMLElement} layerDockEl
  * @param {HTMLElement} dockEl
  * @returns {CalibrationModeDomRefs}
  */
-export function createCalibrationModeDom(layerDockEl, dockEl) {
+export function createCalibrationModeDom(dockEl) {
   const modeTrackEl = document.createElement("div");
   modeTrackEl.id = "calib-mode-track";
   modeTrackEl.className = "calib-mode-track seg-track seg-track--3 glass opal";
@@ -192,7 +191,7 @@ export function createCalibrationModeDom(layerDockEl, dockEl) {
 
   const controlsEl = document.createElement("div");
   controlsEl.className = "calib-mode-controls";
-  controlsEl.append(layerDockEl, silOpacityBarEl, portraitDom.faceStyleTrackEl, dockEl);
+  controlsEl.append(silOpacityBarEl, portraitDom.faceStyleTrackEl, dockEl);
 
   return {
     modeTrackEl,

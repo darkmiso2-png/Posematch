@@ -268,7 +268,7 @@ describe("Camera v2b: series 1/N + swipe, 0.8s hold arc, flight + thumb hop, foc
     const texts = new Set();
     for (let i = 0; i < 6; i += 1) {
       toast.showCaptureToast({ mode: "manual" });
-      texts.add(toastEl.children[1]?.textContent);
+      texts.add(toastEl.children[0]?.textContent);
     }
     expect(texts.size).toBeGreaterThan(2);
 
@@ -276,9 +276,9 @@ describe("Camera v2b: series 1/N + swipe, 0.8s hold arc, flight + thumb hop, foc
     toast.dismiss();
     toast.show("Первый", { queue: true, durationMs: 1000 });
     toast.show("Второй", { queue: true, durationMs: 1000 });
-    expect(toastEl.children[1]?.textContent).toBe("Первый");
+    expect(toastEl.children[0]?.textContent).toBe("Первый");
     vi.advanceTimersByTime(1000);
-    expect(toastEl.children[1]?.textContent).toBe("Второй");
+    expect(toastEl.children[0]?.textContent).toBe("Второй");
     vi.advanceTimersByTime(1000);
     expect(toast.isVisible()).toBe(false);
 

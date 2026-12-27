@@ -118,64 +118,6 @@
   border: 1px solid rgba(255, 255, 255, 0.16);
   background: rgba(255, 255, 255, 0.06);
 }
-
-.calib-layer-dock {
-  position: relative;
-  box-sizing: border-box;
-  height: 38px;
-  padding: var(--p-seg);
-  border-radius: var(--r-seg-out);
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 4px;
-  flex-shrink: 0;
-}
-.calib-layer-dock.is-disabled {
-  opacity: 0.48;
-}
-.calib-layer-thumb {
-  position: absolute;
-  top: var(--p-seg);
-  bottom: var(--p-seg);
-  left: var(--p-seg);
-  z-index: 1;
-  width: calc((100% - (var(--p-seg) * 2) - 8px) / 3);
-  border-radius: var(--r-seg-in);
-  background: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--coat-c1) 24%, rgba(255, 255, 255, 0.08)) 0%,
-    color-mix(in srgb, var(--coat-c2) 18%, rgba(255, 255, 255, 0.05)) 100%
-  );
-  border: 1px solid var(--coat-rim-1);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.22),
-    0 2px 10px rgba(0, 0, 0, 0.25);
-  transform: translate3d(calc(var(--layer-idx, 1) * (100% + 4px)), 0, 0);
-  transition: transform 300ms var(--spring-snappy);
-  pointer-events: none;
-}
-.calib-layer-btn {
-  position: relative;
-  z-index: 2;
-  height: 28px;
-  padding: 0 6px;
-  border-radius: var(--r-seg-in);
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--ink-2);
-  font-size: 12px;
-  font-weight: 500;
-  transition: color 0.2s ease;
-}
-.calib-layer-btn.is-active {
-  color: #ffffff;
-  font-weight: 600;
-}
-.calib-layer-btn:disabled {
-  color: var(--calib-tool-disabled);
-  cursor: not-allowed;
-}
-.calib-layer-btn:focus-visible,
 .calib-tool-btn:focus-visible {
   outline: 2px solid var(--coat-c1);
   outline-offset: 2px;
@@ -183,7 +125,7 @@
 
 .calib-dock {
   box-sizing: border-box;
-  height: 42px;
+  min-height: 44px;
   padding: var(--p-seg);
   border-radius: var(--r-seg-out);
   display: grid;
@@ -192,7 +134,7 @@
   flex-shrink: 0;
 }
 .calib-tool-btn {
-  height: 32px;
+  height: 36px;
   padding: 0 8px;
   border-radius: var(--r-seg-in);
   border: 1px solid transparent;
@@ -218,40 +160,52 @@
   border-color: rgba(255, 255, 255, 0.2);
 }
 .calib-name-input {
-  flex: 1;
-  min-width: 110px;
-  height: 44px;
-  padding: 0 14px;
+  width: 100%;
+  max-width: 196px;
+  height: 34px;
+  padding: 0 11px;
   border-radius: var(--r-full);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(16, 19, 25, 0.84);
+  border: 1px solid var(--coat-rim-1);
+  background: rgba(16, 19, 25, 0.92);
   color: var(--ink);
-  font-size: 13px;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-align: center;
+}
+.calib-name-input[hidden] {
+  display: none;
 }
 .calib-name-input::placeholder {
   color: var(--ink-3);
 }
 .calib-name-input:focus {
   outline: none;
-  border-color: var(--coat-rim-1);
+  border-color: var(--coat-c1);
 }
 .calib-name-input:disabled {
   opacity: 0.48;
   cursor: not-allowed;
 }
 .calib-save-btn {
-  width: auto;
-  flex-shrink: 0;
-  height: 44px;
-  padding: 0 14px;
-  font-size: 13px;
-  gap: 6px;
+  width: 100%;
+  flex: 1 1 auto;
+  height: 48px;
+  padding: 0 18px;
+  font-size: 14px;
+  gap: 7px;
   white-space: nowrap;
+}
+.calib-save-btn:disabled {
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(248, 250, 252, 0.54);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: none;
+  opacity: 1;
+  cursor: not-allowed;
 }
 @media (prefers-reduced-motion: reduce) {
   .calib-loupe,
   .calib-framing-thumb,
-  .calib-layer-thumb,
   .calib-canvas-slot,
   .calib-pill-nav {
     animation: none;

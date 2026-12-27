@@ -1,4 +1,5 @@
 import { createCameraFramePipeline } from "../core/cameraFramePipeline.js";
+import { formatRoleCameraHint } from "../core/cameraRoleLogic.js";
 import { AUTO_SHUTTER_HOLD_MS, VOICE_COOLDOWN_MS } from "../core/constants.js";
 import { normalizeEngineProfile } from "../core/engineProfileLogic.js";
 import { resolveEffectiveVoiceLang } from "../core/legacyMigrationLogic.js";
@@ -194,12 +195,11 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
         gates.resetForWaiting();
         cameraView.evaluateSpotAnchorFrame?.({ userLandmarks: null, mirrorCamera });
       }
-      cameraView.updateHud(
-        0,
-        decision.mode === "waiting" ? decision.hint : "",
-        0,
-        decision.mode === "waiting" ? "waiting" : "free"
-      );
+      const waitingHint =
+        decision.mode === "waiting"
+          ? formatRoleCameraHint(decision.hint, st.settings.shootingRole, "waiting")
+          : "";
+      cameraView.updateHud(0, waitingHint, 0, decision.mode === "waiting" ? "waiting" : "free");
       return;
     }
 
@@ -213,6 +213,7 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
       userLandmarks: det.userLandmarks,
       threshold: st.settings.threshold,
       captureMode: st.settings.captureMode,
+      shootingRole: st.settings.shootingRole,
       isTimerRunning,
       dtMs,
       now,
@@ -265,7 +266,10 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
       suppressFeedback
     });
 
-    cameraView.updateHud(decision.score, displayHint, st.runtime.holdMs, decision.trackingState);
+    const roleHint = resolvedHint.isPitchHint
+      ? displayHint
+      : formatRoleCameraHint(displayHint, st.settings.shootingRole, decision.trackingState);
+    cameraView.updateHud(decision.score, roleHint, st.runtime.holdMs, decision.trackingState);
     feedback.applyFrameFeedback({
       suppressFeedback,
       score: decision.score,

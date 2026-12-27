@@ -50,17 +50,17 @@
 | **Концентрические радиусы и пропорции** | `--r-tab-out: 28px`, `--p-tab: 5px`, `--r-tab-in: 23px`; `--r-card: 24px`, `--p-card: 16px`; `--r-seg-out: 20px`, `--p-seg: 4px`, `--r-seg-in: 16px`; `--r-ctl: 14px`, `--radius-card: 14px`, `--r-full: 999px`; `--ratio-card-pose: 10 / 11`, `--ratio-card-pack: 4 / 3`, `--photo-bleed-scale: 1.035` |
 | **Кривые анимации** | `--spring: cubic-bezier(0.22, 1, 0.36, 1)`, `--spring-snappy: cubic-bezier(0.34, 1.32, 0.64, 1)` |
 
-### 3 палитры просветления (`data-coating` на `.app-shell`)
-Анимируются через CSS `@property --coat-*` (`300ms ease`, отключается при `prefers-reduced-motion: reduce`):
+### 4 палитры просветления (`data-coating` на `<html>` / `document.documentElement`)
+Анимируются через CSS `@property --coat-*` на `:root` (`300ms ease`, отключается при `prefers-reduced-motion: reduce`), а `--opal-rim`, `--glass-shadow` и `--pearl-shadow` переобъявлены на `[data-coating]` (Опал по умолчанию и первым в ряду):
 
-| Токен | `sakura` | `opal` (по умолчанию) | `mint` |
-| --- | --- | --- | --- |
-| `--coat-c1` | `#fbcfe8` | `#c7d2fe` | `#e2e8f0` |
-| `--coat-c2` | `#fde68a` | `#f9a8d4` | `#99f6e4` |
-| `--coat-c3` | `#f5b8d4` | `#fde68a` | `#bae6fd` |
-| `--coat-c4` | `#c7d2fe` | `#99f6e4` | `#c7d2fe` |
-| `--coat-spark-mid` | `#fef3c7` | `#fef3c7` | `#ccfbf1` |
-| `--coat-pearl-ring` | `rgba(251, 207, 232, 0.4)` | `rgba(199, 210, 254, 0.38)` | `rgba(153, 246, 228, 0.36)` |
+| Токен | `opal` (по умолчанию) | `sakura` | `champagne` | `mint` («Лунный лёд») |
+| --- | --- | --- | --- | --- |
+| `--coat-c1` | `#c7d2fe` | `#fbcfe8` | `#fef3c7` | `#f1f5f9` |
+| `--coat-c2` | `#f9a8d4` | `#f472b6` | `#dda458` | `#72b8f8` |
+| `--coat-c3` | `#fde68a` | `#f9a8d4` | `#fde68a` | `#bae6fd` |
+| `--coat-c4` | `#99f6e4` | `#e9d5ff` | `#f5d0b5` | `#e2e8f0` |
+| `--coat-spark-mid` | `#fef3c7` | `#fce7f3` | `#fffbeb` | `#e0f2fe` |
+| `--coat-pearl-ring` | `rgba(199, 210, 254, 0.38)` | `rgba(244, 114, 182, 0.38)` | `rgba(221, 164, 88, 0.36)` | `rgba(114, 184, 248, 0.38)` |
 
 ---
 
@@ -180,14 +180,22 @@
 }
 .seg-sliding-thumb {
   border-radius: var(--r-seg-in);
-  background: var(--pearl);
-  box-shadow: var(--pearl-shadow);
+  background: linear-gradient(
+    var(--opal-angle),
+    color-mix(in srgb, var(--coat-c1) 26%, rgba(255, 255, 255, 0.14)),
+    color-mix(in srgb, var(--coat-c2) 22%, rgba(255, 255, 255, 0.08))
+  );
+  border: 1px solid var(--coat-rim-1);
   transform: translate3d(calc(var(--seg-index, 0) * (100% + 4px)), 0, 0);
   transition: transform 320ms var(--spring-snappy), box-shadow 300ms ease;
 }
 .switch.is-on {
-  background: linear-gradient(var(--opal-angle), var(--coat-c1), #f8fafc 54%, var(--coat-c2));
-  border-color: rgba(255, 255, 255, 0.44);
+  background: linear-gradient(
+    var(--opal-angle),
+    color-mix(in srgb, var(--coat-c1) 54%, #181c2a),
+    color-mix(in srgb, var(--coat-c2) 72%, #181c2a)
+  );
+  border-color: var(--coat-rim-1);
   box-shadow: 0 0 12px var(--coat-glow-soft);
 }
 ```
@@ -206,7 +214,7 @@
   overflow: visible;
 }
 ```
-*Использование:* 5-слотовая нижняя навигация (`Позы`, `Идеи` со sparkle-иконкой на `--coat-*` без `#34D399`, центральный слот Пози / Камера `52×52px` с вылетом `margin-top: -20px`, круглым утопленным оптическим гнездом `.tab-cam-btn::before` (`border-radius: 50%`), тактильным прожатием `translateY(2px) scale(0.94)` и круглым ореолом `.is-armed::after` с `tabBarDeltaPx = 0px`, `Галерея`, `Настройки`) на слое `z-index: 40` над затемняющей подложкой `.tab-bottom-scrim` (`z-index: 32`).
+*Использование:* 5-слотовая нижняя навигация (`Позы` с сеткой `2×2`, `Идеи` с SVG-компасом на `--coat-*` без `#34D399`, центральный слот Пози / Камера `52×52px` с вылетом `margin-top: -20px`, круглым утопленным оптическим гнездом `.tab-cam-btn::before` (`border-radius: 50%`), тактильным прожатием `translateY(2px) scale(0.94)` и круглым ореолом `.is-armed::after` с `tabBarDeltaPx = 0px`, `Галерея`, `Настройки`) на слое `z-index: 40` над затемняющей подложкой `.tab-bottom-scrim` (`z-index: 32`).
 
 ### Компонент 4: Deep Evening Ambient Mist Loader (`.deep-mist-overlay` и `.mist-pill` — `styles/mistLoader.css`)
 - **3 GPU-слоя тумана (`.deep-mist-blob--1..3`):** радиальные градиенты на `--coat-c1..c4`, анимируются строго через `transform` и `opacity` (`animation-play-state: paused` в скрытом состоянии).
@@ -260,3 +268,8 @@
 - **Интерактивные тосты и отмена загрузки (`styles/controls.css`, `styles/mistLoaderPill.css`):** `.app-toast.is-show.is-interactive` открывает `pointer-events: auto` строго пока показан тост с кнопкой `.toast-action-btn` (`min-height: 44px`, `--coat-c1`); в `MistLoader` (`mode: "photo"`) при переданном `onCancel` рендерится `.mist-cancel-btn.clear-glass` (`min-height: 44px`, `Escape`, `0` `#34D399`).
 - **Честный «Силуэт» (`styles/posesCards.css`, `styles/ideasPoseDetail.css`, `styles/cameraHeader.css`):** янтарные бейджи `.pose-track-badge--sil` (`Силуэт, 5с`), `.pose-detail-track-pill--sil` и кликабельная плашка Камеры `#cam-silhouette-pill` (`Силуэт: без авто, таймер 5с`, `::after` `44px`, 1-тап шёпот Пози + `Таймер 5с`) с дублированием смысла иконкой и текстом (`0` `\u00B7`, `0` `#34D399`).
 - **Галерея и одиночная подборка (`styles/galleryStage.css`, `styles/galleryCompare.css`, `styles/posesMyPacks.css`):** `object-fit: contain` + `xMidYMid meet` в полном X-Ray и синхронно на обеих половинах `50/50 Split`, ряд действий `44px`; при `1` личной подборке — широкая горизонтальная карточка `.my-pack-stack--single` (`width: 100%`, `0` нового `backdrop-filter`).
+
+### Компонент 13: Паттерны Волны 2 (`styles/touchTargets.css`, `cameraHeaderRail.css`, `cameraDockControls.css`, `cameraSpotAnchor.css`, `sheet.css`)
+- **Единый слой тач-таргетов `>= 44×44px` (`styles/touchTargets.css`, подключается последним, `0` `#34D399`):** расширяет хит-зону (`::after`/`::before`/`min-height`) мелких кнопок (`dock-info-btn`, `#calib-title-btn`, `privacy-badge`, тумблеры, чипы шапки «Позы», `fav-dot`, `pose-more-btn`, контролы Камеры и CTA) без поломки `position: absolute` у `.fav-dot-anchor` и без горизонтального переполнения.
+- **Камера Волны 2 (`cameraHeader.css`, `cameraHeaderRail.css`, `cameraDockControls.css`, `cameraSpotAnchor.css`, `camera.css`):** 3-элементная шапка (`⊞ 44×44` | кликабельная Clear Glass капсула `#hud-pill` с коротким статусом и `›` | `#btn-cam-more 44×44` с меню `Таймер`/`Вспышка`/`Настройки` и индикатором активных опций), `overflow: clip` на `#screen-camera` и `.viewport-box`, приглушение кольца затвора `.track` (`0.24`) во время зелёного удержания `#34D399`, 4 переключаемых чипа `Вид → Стиль` + `#btn-cam-eye` + независимый PiP `#cam-pip-card` + `[ Соло | Друг ]`, засечка `100%` (`left: 44.44%`, под бегунком), единая «Метка на полу» со шёпотом `#cam-spot-whisper` (`0` `#34D399`), горизонт `opacity: 0.28` вне выравнивания, 2 шага восстановления в `#camera-error-steps`.
+- **Настройки, Калибровка, Позы и чистые тосты (`settingsCards.css`, `sheet.css`, `calibration.css`, `poses.css`):** 4 линзы покрытий в 1 строку (`repeat(4, minmax(0, 1fr))`) сверху Настроек, сворачиваемые подстроки звука/языка, диалог сброса кэша `role="alertdialog"` (`.cache-reset-*` вне `.glass`), инлайн-имя в `.calib-head` + `100%` CTA + `overflow: clip` + фото-выравнивание `.calib-hud-top`, 1-строчная шапка «Позы» (`0 .hub-subbar`), чистые тосты (`0 ✦`).

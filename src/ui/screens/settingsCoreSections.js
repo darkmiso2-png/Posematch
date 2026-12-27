@@ -50,22 +50,32 @@ function createStackRow(title, control) {
 /**
  * Секции 1–3 экрана Настроек: «Помощник позы», «Съёмка и кадр», «Видоискатель и качество».
  * Выделено из `settingsScreen.js` для соблюдения бюджета строк.
+ * @param {{ onToast?: (text: string, opts?: { star?: boolean, tone?: "default" | "error" }) => void }} [options]
  */
-export function createSettingsCoreSections() {
+export function createSettingsCoreSections(options = {}) {
   let lastThresholdVal = getState().settings.autoThreshold;
+
+  /** @param {Partial<import("../../core/types.js").AppSettings>} patch */
+  function commitSetting(patch) {
+    const res = updateSettings(patch);
+    if (!res.ok && res.quotaExceeded) {
+      options.onToast?.(res.error || "Не удалось сохранить настройку", { tone: "error" });
+    }
+    return res;
+  }
 
   // 1. Помощник позы
   const coachLabel = createSectionLabel("Помощник позы");
   const coachCard = createSettingsCard();
   const rowPark = createToggleRow(
     "parktronic",
-    "Парктроник",
+    "Сигналы наведения",
     "Цветная рамка, подсказки и звуковой отклик",
     () => {
       const next = !getState().settings.parktronic;
       AudioFX.toggleSwitch(next);
       Haptics.tick();
-      updateSettings({ parktronic: next });
+      commitSetting({ parktronic: next });
     }
   );
   const rowThreshold = createThresholdRow((nextVal) => {
@@ -73,7 +83,7 @@ export function createSettingsCoreSections() {
     lastThresholdVal = nextVal;
     AudioFX.playDetent((nextVal - 70) / 25, dir);
     Haptics.tick();
-    updateSettings({ autoThreshold: nextVal });
+    commitSetting({ autoThreshold: nextVal });
   });
 
   const voiceGroup = document.createElement("div");
@@ -86,7 +96,7 @@ export function createSettingsCoreSections() {
       const next = !getState().settings.voiceHints;
       AudioFX.toggleSwitch(next);
       Haptics.tick();
-      updateSettings({ voiceHints: next });
+      commitSetting({ voiceHints: next });
     },
     "set-voice-head"
   );
@@ -108,13 +118,13 @@ export function createSettingsCoreSections() {
     onSelect: (hintLang) => {
       AudioFX.tabClick();
       Haptics.tick();
-      updateSettings({ hintLang });
+      commitSetting({ hintLang });
     }
   });
   const engineProfileRow = createEngineProfileRow((engineProfile) => {
     AudioFX.tabClick();
     Haptics.tick();
-    updateSettings({ engineProfile });
+    commitSetting({ engineProfile });
   });
   voiceSubrow.append(voiceSubCopy, hintLangSeg.el);
   voiceGroup.append(rowVoice.el, voiceSubrow);
@@ -129,7 +139,7 @@ export function createSettingsCoreSections() {
     onSelect: (aspectRatio) => {
       AudioFX.tabClick();
       Haptics.tick();
-      updateSettings({ aspectRatio });
+      commitSetting({ aspectRatio });
     }
   });
   const timerSeg = createSegmentedControl({
@@ -139,7 +149,7 @@ export function createSettingsCoreSections() {
     onSelect: (timer) => {
       AudioFX.tabClick();
       Haptics.tick();
-      updateSettings({ timer });
+      commitSetting({ timer });
     }
   });
   const cameraSeg = createSegmentedControl({
@@ -148,7 +158,7 @@ export function createSettingsCoreSections() {
     onSelect: (defaultCamera) => {
       AudioFX.tabClick();
       Haptics.tick();
-      updateSettings({ defaultCamera, activeDeviceId: "" });
+      commitSetting({ defaultCamera, activeDeviceId: "" });
     }
   });
   shootCard.append(
@@ -164,7 +174,7 @@ export function createSettingsCoreSections() {
     const next = !getState().settings.grid;
     AudioFX.toggleSwitch(next);
     Haptics.tick();
-    updateSettings({ grid: next });
+    commitSetting({ grid: next });
   });
   const rowHorizon = createToggleRow(
     "horizonLevel",
@@ -175,7 +185,7 @@ export function createSettingsCoreSections() {
       if (next) void requestOrientationPermission();
       AudioFX.toggleSwitch(next);
       Haptics.tick();
-      updateSettings({ horizonLevel: next });
+      commitSetting({ horizonLevel: next });
     }
   );
   const rowMirrorFront = createToggleRow(
@@ -186,7 +196,7 @@ export function createSettingsCoreSections() {
       const next = !getState().settings.mirrorFrontCamera;
       AudioFX.toggleSwitch(next);
       Haptics.tick();
-      updateSettings({ mirrorFrontCamera: next });
+      commitSetting({ mirrorFrontCamera: next });
     }
   );
   const rowHd = createToggleRow(
@@ -197,11 +207,13 @@ export function createSettingsCoreSections() {
       const next = !getState().settings.hdQuality;
       AudioFX.toggleSwitch(next);
       Haptics.tick();
-      updateSettings({ hdQuality: next });
+      commitSetting({ hdQuality: next });
     }
   );
 
-  const audioGroup = createAudioSettingsGroup();
+  const audioGroup = createAudioSettingsGroup({
+    onQuotaError: (error) => options.onToast?.(error, { tone: "error" })
+  });
   viewCard.append(rowGrid.el, rowHorizon.el, rowMirrorFront.el, rowHd.el, audioGroup.el);
 
   /** @param {import("../../core/types.js").AppSettings} s */
@@ -210,6 +222,13 @@ export function createSettingsCoreSections() {
     rowPark.setChecked(s.parktronic);
     rowThreshold.update(s.autoThreshold);
     rowVoice.setChecked(s.voiceHints);
+    rowVoice.setSubtitle(
+      s.voiceHints
+        ? "Офлайн-подсказки по позе во время съёмки"
+        : "Выключено — настройки языка скрыты"
+    );
+    voiceSubrow.hidden = !s.voiceHints;
+    voiceSubrow.classList.toggle("is-collapsed", !s.voiceHints);
     voiceSubrow.classList.toggle("is-disabled", !s.voiceHints);
     voiceSubrow.setAttribute("aria-disabled", String(!s.voiceHints));
     voiceSubMeta.textContent =

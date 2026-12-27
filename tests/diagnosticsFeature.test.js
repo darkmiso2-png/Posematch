@@ -241,6 +241,8 @@ describe("Settings Diagnostics section UI (0.17b)", () => {
     vi.useFakeTimers();
     const resetBtn = findAll(root, (n) => n.dataset?.action === "reset-sw-cache")[0];
     resetBtn.click();
+    const confirmResetBtn = findAll(root, (n) => n.dataset?.action === "cache-reset-confirm")[0];
+    confirmResetBtn.click();
     await vi.advanceTimersByTimeAsync(0);
     expect(onToast).toHaveBeenCalledWith("Кэш сброшен — обновляю...");
     expect(onReload).not.toHaveBeenCalled();

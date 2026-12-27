@@ -36,15 +36,6 @@ import { playUnclumpSpark } from "../../services/audioFxV13.js";
  */
 
 /**
- * @param {string | undefined} style
- * @returns {import("./calibrationSilhouetteHelper.js").CalibrationLayerMode}
- */
-function normalizeInitialLayerMode(style) {
-  if (style === "outline" || style === "skeleton" || style === "ghost") return style;
-  return "skeleton";
-}
-
-/**
  * Зеркально отражает портретный эталон в памяти без мутации оригинала (`[AI-40]`).
  * @param {import("../../core/faceTypes.js").FaceReferencePose | null | undefined} faceData
  * @returns {import("../../core/faceTypes.js").FaceReferencePose | null}
@@ -62,7 +53,7 @@ export function mirrorDraftFacePose(faceData) {
  */
 export function initializeCalibrationDraftSession(draft, settings) {
   const currentFraming = resolvePoseFraming(draft);
-  const currentLayerMode = normalizeInitialLayerMode(settings?.overlayStyle);
+  const currentLayerMode = /** @type {const} */ ("skeleton");
   const trackingMode = resolveInitialCalibrationTrackingMode(draft);
   const savedOp = settings?.overlayOpacity;
   const silOpacity =

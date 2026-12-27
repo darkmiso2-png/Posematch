@@ -11,7 +11,7 @@ const THRESH_TICKS = [70, 75, 80, 85, 90, 95];
 
 /** Классы интерактивных контролов Камеры, исключённые из Focus Mode, свайпа и подгонки оверлея. */
 const CAMERA_CONTROL_CLASSES = Object.freeze(
-  "cam-top cam-bottom morph-dock-wrap cam-queue-pill-wrap cam-denied-overlay cam-nopose-stage cam-nopose-card cam-spot-anchor cam-anchor-btn cam-series-row cam-burst-pill cam-pozy-pill cam-pitch-perm-wrap cam-hud-whisper cam-pitch-tag cam-park-muted hud-pill dock-mentor-bar".split(
+  "cam-top cam-bottom morph-dock-wrap cam-queue-pill-wrap cam-denied-overlay cam-nopose-stage cam-nopose-card cam-spot-anchor cam-spot-whisper cam-anchor-btn cam-series-row cam-burst-pill cam-pozy-pill cam-pitch-perm-wrap cam-hud-whisper cam-pitch-tag cam-park-muted hud-pill dock-mentor-bar cam-pip-card cam-more-wrap cam-more-menu cam-active-flags".split(
     " "
   )
 );
@@ -88,32 +88,27 @@ export function buildDockThresholdSection() {
   return { threshShell, threshVal, rangeFill, slider, tickEls, infoBtn };
 }
 
-/** Собирает шапку дока «Режим съёмки» с кнопкой `Убрать позу` (`#btn-clear-pose`) и `×`. */
+/** Собирает шапку дока «Режим съёмки» (кнопка «Убрать позу» перенесена в док «Вид»). */
 export function buildModeDockHeader() {
   const head = mkEl("div", "morph-head");
   const title = mkEl("span", "morph-title", "Режим съёмки");
   const actions = mkEl("div", "morph-head-actions");
-  const clearBtn = /** @type {HTMLButtonElement} */ (
-    mkEl("button", "ov-clear-pose-btn ov-clear-pose-btn--head", "Убрать позу")
-  );
-  clearBtn.type = "button";
-  clearBtn.id = "btn-clear-pose";
   const closeBtn = /** @type {HTMLButtonElement} */ (mkEl("button", "morph-close"));
   closeBtn.type = "button";
   closeBtn.id = "btn-morph-close";
   closeBtn.setAttribute("aria-label", "Свернуть");
   closeBtn.appendChild(createUiIcon("x", 15, 2));
-  actions.append(clearBtn, closeBtn);
+  actions.append(closeBtn);
   head.append(title, actions);
-  return { head, clearBtn, closeBtn };
+  return { head, closeBtn };
 }
 
 /** @type {readonly { key: import("../../core/types.js").OverlayStyle, label: string }[]} */
 export const SKELETON_STYLE_OPTIONS = [
   { key: "skeleton", label: "Скелет" },
+  { key: "outline", label: "Контур" },
   { key: "ghost", label: "Призрак" },
-  { key: "photo", label: "Фото" },
-  { key: "outline", label: "Контур" }
+  { key: "photo", label: "Фото" }
 ];
 
 /** @type {readonly { key: "oval" | "axes" | "photo", label: string }[]} */
@@ -165,4 +160,58 @@ export function buildViewDockHeader() {
   closeBtn.appendChild(createUiIcon("x", 15, 2));
   head.append(tabTrack, closeBtn);
   return { head, tabTrack, styleTabBtn, adjustTabBtn, closeBtn };
+}
+
+/** Собирает строку ползунка прозрачности с кнопкой-глазиком `#btn-cam-eye` (`0% <-> opacity`). */
+export function buildViewDockOpacityRow() {
+  const ctlRow = mkEl("div", "dock-slider-inline");
+  const eyeBtn = /** @type {HTMLButtonElement} */ (mkEl("button", "cam-eye-btn"));
+  eyeBtn.type = "button";
+  eyeBtn.id = "btn-cam-eye";
+  eyeBtn.setAttribute("aria-label", "Показать или скрыть подсказку позы");
+  eyeBtn.setAttribute("aria-pressed", "true");
+  eyeBtn.appendChild(createUiIcon("eye", 15, 1.9));
+
+  const sliderLabel = mkEl("span", "dock-slider-label", "Видимость");
+  const rangeWrap = mkEl("div", "set-range-wrap");
+  const rangeTrack = mkEl("div", "set-range-track");
+  const rangeFill = mkEl("div", "set-range-fill");
+  rangeTrack.appendChild(rangeFill);
+
+  const opacitySlider = mkEl("input", "set-range-input");
+  opacitySlider.id = "dock-opacity-slider";
+  opacitySlider.type = "range";
+  opacitySlider.min = "0";
+  opacitySlider.max = "100";
+  opacitySlider.step = "1";
+  opacitySlider.setAttribute("aria-label", "Видимость контура позы");
+  rangeWrap.append(rangeTrack, opacitySlider);
+
+  const opacityVal = mkEl("span", "ctl-val tabnum");
+  opacityVal.id = "dock-opacity-value";
+  ctlRow.append(eyeBtn, sliderLabel, rangeWrap, opacityVal);
+  return { ctlRow, eyeBtn, rangeFill, opacitySlider, opacityVal };
+}
+
+/** Собирает utility-ряд дока «Вид»: независимый тумблер «Образец в углу» (`#sw-cam-ref`) и `#btn-clear-pose`. */
+export function buildViewDockUtilityRow() {
+  const utilityRow = mkEl("div", "cam-dock-utility-row");
+  const refToggleBtn = /** @type {HTMLButtonElement} */ (mkEl("button", "cam-dock-ref-pair"));
+  refToggleBtn.type = "button";
+  refToggleBtn.id = "sw-cam-ref";
+  refToggleBtn.setAttribute("role", "switch");
+  refToggleBtn.setAttribute("aria-checked", "false");
+  const refSw = mkEl("span", "switch");
+  refSw.setAttribute("aria-hidden", "true");
+  const refLbl = mkEl("span", "cam-dock-toggle-title", "Образец в углу");
+  refToggleBtn.append(refSw, refLbl);
+
+  const clearPoseBtn = /** @type {HTMLButtonElement} */ (
+    mkEl("button", "ov-clear-pose-btn", "× Убрать позу")
+  );
+  clearPoseBtn.type = "button";
+  clearPoseBtn.id = "btn-clear-pose";
+
+  utilityRow.append(refToggleBtn, clearPoseBtn);
+  return { utilityRow, refToggleBtn, refSw, clearPoseBtn };
 }

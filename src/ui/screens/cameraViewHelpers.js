@@ -4,6 +4,7 @@ import {
   computeThresholdTickCoords,
   resolveHudMatchVisual
 } from "../../core/cameraHudLogic.js";
+import { resolveHudStatusLabel } from "../../core/cameraRoleLogic.js";
 import { AUTO_SHUTTER_HOLD_MS } from "../../core/constants.js";
 import { createUiIcon } from "../uiIcons.js";
 
@@ -107,10 +108,10 @@ export function mountShutterRow(dockEl) {
     y2: "100%"
   });
   for (const [offset, stopColor] of [
-    ["0%", "var(--coat-c1, #FBCFE8)"],
-    ["35%", "var(--coat-c2, #FDE68A)"],
-    ["68%", "var(--coat-c3, #F5B8D4)"],
-    ["100%", "var(--coat-c4, #C7D2FE)"]
+    ["0%", "var(--coat-c1, #C7D2FE)"],
+    ["35%", "var(--coat-c2, #F9A8D4)"],
+    ["68%", "var(--coat-c3, #FDE68A)"],
+    ["100%", "var(--coat-c4, #99F6E4)"]
   ]) {
     const s = svgEl("stop", { offset });
     s.style.stopColor = stopColor;
@@ -151,6 +152,7 @@ export function mountShutterRow(dockEl) {
  *   tickBg: SVGLineElement,
  *   tickFg: SVGLineElement,
  *   hudScore: HTMLElement,
+ *   hudStatusLabel?: HTMLElement,
  *   hudHint: HTMLElement,
  *   ringProgress: SVGCircleElement,
  *   btnShutter: HTMLButtonElement
@@ -162,6 +164,7 @@ export function mountShutterRow(dockEl) {
  *   holdMs: number,
  *   threshold: number,
  *   captureMode: import("../../core/types.js").CaptureMode,
+ *   shootingRole?: import("../../core/types.js").ShootingRole,
  *   hasCameraError: boolean,
  *   ringRadius: number
  * }} p
@@ -189,7 +192,10 @@ export function updateShutterAndHeaderHud(els, p) {
   const ringColor = isLocked ? "#34D399" : isAmberHint ? "#F59E0B" : "#CBD5E1";
   els.fgCircle.style.stroke = ringColor;
   els.fgCircle.style.strokeDashoffset = computeHudRingOffset(safeScore).toFixed(2);
-  els.tickGroup.classList.toggle("is-hidden", p.captureMode === "manual");
+  els.tickGroup.classList.toggle(
+    "is-hidden",
+    p.captureMode === "manual" || p.shootingRole === "friend"
+  );
   const coords = computeThresholdTickCoords(p.threshold);
   for (const line of [els.tickBg, els.tickFg]) {
     line.setAttribute("x1", coords.x1);
@@ -200,6 +206,9 @@ export function updateShutterAndHeaderHud(els, p) {
 
   els.hudScore.textContent = visual.showPill ? `${safeScore}%` : "";
   els.hudScore.style.color = isLocked ? "#34D399" : isAmberHint ? "#FCD34D" : "#F8FAFC";
+  if (els.hudStatusLabel) {
+    els.hudStatusLabel.textContent = visual.showPill ? resolveHudStatusLabel(visual.tier) : "";
+  }
 
   els.hudHint.textContent = visual.showHint ? visual.resolvedHint : "";
   els.hudHint.classList.toggle("is-hidden", !visual.showHint);

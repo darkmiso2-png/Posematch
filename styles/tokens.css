@@ -190,24 +190,19 @@
   --spring-snappy: cubic-bezier(0.34, 1.32, 0.64, 1);
 }
 
-[data-coating="sakura"] {
-  --coat-c1: #fbcfe8;
-  --coat-c2: #fde68a;
-  --coat-c3: #f5b8d4;
-  --coat-c4: #c7d2fe;
-  --coat-spark-mid: #fef3c7;
-  --coat-rim-1: rgba(251, 207, 232, 0.54);
-  --coat-rim-2: rgba(253, 230, 138, 0.38);
-  --coat-rim-3: rgba(245, 184, 212, 0.42);
-  --coat-rim-4: rgba(199, 210, 254, 0.48);
-  --coat-ambient-1: rgba(251, 207, 232, 0.125);
-  --coat-ambient-2: rgba(253, 230, 138, 0.085);
-  --coat-ambient-3: rgba(245, 184, 212, 0.065);
-  --coat-glow-soft: rgba(251, 207, 232, 0.24);
-  --coat-glow-sec: rgba(253, 230, 138, 0.15);
-  --coat-squircle-sheen-1: rgba(251, 207, 232, 0.2);
-  --coat-squircle-sheen-2: rgba(253, 230, 138, 0.08);
-  --coat-pearl-ring: rgba(251, 207, 232, 0.4);
+[data-coating] {
+  --opal-rim: linear-gradient(
+    var(--opal-angle),
+    var(--coat-rim-1) 0%,
+    var(--coat-rim-2) 34%,
+    var(--coat-rim-3) 66%,
+    var(--coat-rim-4) 100%
+  );
+  --glass-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 -1px 0 var(--coat-glow-sec),
+    0 14px 32px rgba(0, 0, 0, 0.48);
+  --pearl-shadow:
+    inset 0 1px 0 #ffffff, 0 0 0 1px var(--coat-pearl-ring), 0 6px 18px rgba(14, 16, 20, 0.26);
 }
 
 [data-coating="opal"] {
@@ -230,24 +225,64 @@
   --coat-pearl-ring: rgba(199, 210, 254, 0.38);
 }
 
+[data-coating="sakura"] {
+  --coat-c1: #fbcfe8;
+  --coat-c2: #f472b6;
+  --coat-c3: #f9a8d4;
+  --coat-c4: #e9d5ff;
+  --coat-spark-mid: #fce7f3;
+  --coat-rim-1: rgba(251, 207, 232, 0.56);
+  --coat-rim-2: rgba(244, 114, 182, 0.44);
+  --coat-rim-3: rgba(249, 168, 212, 0.4);
+  --coat-rim-4: rgba(233, 213, 255, 0.46);
+  --coat-ambient-1: rgba(244, 114, 182, 0.125);
+  --coat-ambient-2: rgba(251, 207, 232, 0.09);
+  --coat-ambient-3: rgba(233, 213, 255, 0.06);
+  --coat-glow-soft: rgba(244, 114, 182, 0.25);
+  --coat-glow-sec: rgba(249, 168, 212, 0.16);
+  --coat-squircle-sheen-1: rgba(251, 207, 232, 0.2);
+  --coat-squircle-sheen-2: rgba(244, 114, 182, 0.09);
+  --coat-pearl-ring: rgba(244, 114, 182, 0.42);
+}
+
+[data-coating="champagne"] {
+  --coat-c1: #fef3c7;
+  --coat-c2: #dda458;
+  --coat-c3: #fde68a;
+  --coat-c4: #f5d0b5;
+  --coat-spark-mid: #fffbeb;
+  --coat-rim-1: rgba(254, 243, 199, 0.56);
+  --coat-rim-2: rgba(221, 164, 88, 0.46);
+  --coat-rim-3: rgba(253, 230, 138, 0.38);
+  --coat-rim-4: rgba(245, 208, 181, 0.46);
+  --coat-ambient-1: rgba(221, 164, 88, 0.12);
+  --coat-ambient-2: rgba(254, 243, 199, 0.085);
+  --coat-ambient-3: rgba(245, 208, 181, 0.06);
+  --coat-glow-soft: rgba(221, 164, 88, 0.24);
+  --coat-glow-sec: rgba(253, 230, 138, 0.15);
+  --coat-squircle-sheen-1: rgba(254, 243, 199, 0.18);
+  --coat-squircle-sheen-2: rgba(221, 164, 88, 0.08);
+  --coat-pearl-ring: rgba(253, 230, 138, 0.42);
+}
+
 [data-coating="mint"] {
-  --coat-c1: #e2e8f0;
-  --coat-c2: #99f6e4;
+  --coat-c1: #f1f5f9;
+  --coat-c2: #72b8f8;
   --coat-c3: #bae6fd;
-  --coat-c4: #c7d2fe;
-  --coat-spark-mid: #ccfbf1;
-  --coat-rim-1: rgba(226, 232, 240, 0.54);
-  --coat-rim-2: rgba(153, 246, 228, 0.44);
+  --coat-c4: #e2e8f0;
+  --coat-spark-mid: #e0f2fe;
+  --coat-rim-1: rgba(241, 245, 249, 0.56);
+  --coat-rim-2: rgba(114, 184, 248, 0.48);
   --coat-rim-3: rgba(186, 230, 253, 0.4);
-  --coat-rim-4: rgba(199, 210, 254, 0.44);
-  --coat-ambient-1: rgba(153, 246, 228, 0.105);
+  --coat-rim-4: rgba(226, 232, 240, 0.46);
+  --coat-ambient-1: rgba(114, 184, 248, 0.12);
   --coat-ambient-2: rgba(186, 230, 253, 0.085);
-  --coat-ambient-3: rgba(226, 232, 240, 0.055);
-  --coat-glow-soft: rgba(153, 246, 228, 0.22);
+  --coat-ambient-3: rgba(241, 245, 249, 0.055);
+  --coat-glow-soft: rgba(114, 184, 248, 0.24);
   --coat-glow-sec: rgba(186, 230, 253, 0.15);
-  --coat-squircle-sheen-1: rgba(153, 246, 228, 0.16);
-  --coat-squircle-sheen-2: rgba(186, 230, 253, 0.07);
-  --coat-pearl-ring: rgba(153, 246, 228, 0.36);
+  --coat-squircle-sheen-1: rgba(186, 230, 253, 0.16);
+  --coat-squircle-sheen-2: rgba(114, 184, 248, 0.08);
+  --coat-pearl-ring: rgba(114, 184, 248, 0.4);
 }
 
 * {

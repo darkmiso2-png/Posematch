@@ -29,7 +29,7 @@ import { createWelcomeTrainerView } from "./welcomeTrainerView.js";
 /** @typedef {import("../core/welcomeLogic.js").WelcomeOpenMode} WelcomeOpenMode */
 /** @typedef {import("../core/welcomeLogic.js").WelcomeExitAction} WelcomeExitAction */
 
-/** @typedef {{ onExit: (action: WelcomeExitAction, mode: WelcomeOpenMode) => void, getSettings?: () => import("../core/welcomeLogic.js").WelcomeSettingsSnapshot, onUpdateSettings?: (patch: import("../core/welcomeLogic.js").WelcomeSettingsPatch) => void, getCoating?: () => import("../core/types.js").CoatingTheme, isAudioEnabled?: () => boolean }} OverlayCallbacks */
+/** @typedef {{ onExit: (action: WelcomeExitAction, mode: WelcomeOpenMode) => void, getSettings?: () => import("../core/welcomeLogic.js").WelcomeSettingsSnapshot, onUpdateSettings?: (patch: import("../core/welcomeLogic.js").WelcomeSettingsPatch) => { ok?: boolean, quotaExceeded?: boolean } | void, getCoating?: () => import("../core/types.js").CoatingTheme, isAudioEnabled?: () => boolean }} OverlayCallbacks */
 
 /** @param {HTMLElement} container @param {OverlayCallbacks} callbacks */
 export function createWelcomeOverlay(container, callbacks) {

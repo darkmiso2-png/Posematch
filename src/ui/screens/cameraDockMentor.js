@@ -25,9 +25,13 @@ export const THRESHOLD_MENTOR_TIP =
  * @param {import("../../core/types.js").CaptureMode} mode
  * @param {number} autoThreshold
  * @param {boolean} isSilhouette
+ * @param {boolean} [isFriend]
  * @returns {string}
  */
-export function resolveModeMentorTip(mode, autoThreshold, isSilhouette) {
+export function resolveModeMentorTip(mode, autoThreshold, isSilhouette, isFriend = false) {
+  if (isFriend) {
+    return "Режим «Друг»: автозатвор выключен — направляй модель и снимай вручную или серией из 3 кадров.";
+  }
   if (isSilhouette) {
     if (mode === "burst") {
       return "Силуэт работает по контуру без голоса и автозатвора — 3 кадра снимутся по кнопке или таймеру 5с.";

@@ -135,6 +135,12 @@ export function createCameraHudMentor(deps) {
       });
       return;
     }
+    if (st.settings.shootingRole === "friend") {
+      show(
+        `Сейчас ${safeScore}% совпадения. В режиме «Друг» автоспуск выключен — жми затвор сам, когда модель готова.`
+      );
+      return;
+    }
     if (st.settings.captureMode === "manual") {
       show(`Сейчас ${safeScore}% совпадения. В режиме «Авто» кадр снимется сам на пороге ${thr}%.`);
       return;
@@ -176,7 +182,7 @@ export function createCameraHudMentor(deps) {
   function handleParkMutedClick(e) {
     e?.stopPropagation?.();
     if (!parkMuted.classList.contains("is-show") || deps.isDockOpen()) return;
-    show("Парктроник подсказывает звуком, когда поза близко — удобно сниматься одному.", {
+    show("Сигналы наведения подсказывают звуком, когда поза близко — удобно сниматься одному.", {
       actionLabel: "Включить",
       onAction: () => {
         AudioFX.toggleSwitch(true);

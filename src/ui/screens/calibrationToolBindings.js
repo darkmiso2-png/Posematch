@@ -15,24 +15,18 @@ import {
 } from "../../core/calibrationUnclumpLogic.js";
 import { FRAMING_LABELS } from "../../core/constants.js";
 import { cloneLandmarks, createDefaultSkeleton } from "../../core/poseMath.js";
-import { isDraftNoHumanBlocked, validateCalibrationForMode } from "../../core/trackingModeLogic.js";
+import { isDraftNoHumanBlocked } from "../../core/trackingModeLogic.js";
 import { AudioFX } from "../../services/audioFx.js";
-import { playErrorThud } from "../../services/audioFxV13.js";
 import { Haptics } from "../../services/hapticsService.js";
-import {
-  cancelCalibrationDraft,
-  commitCalibrationDraft,
-  navigateTo,
-  updateSettings
-} from "../../state/store.js";
-import { bakeMirroredImageDataUrl } from "./calibrationViewHelpers.js";
+import { cancelCalibrationDraft, navigateTo } from "../../state/store.js";
+import { bindCalibrationSaveBindings } from "./calibrationSaveBindings.js";
 
 /**
  * Подключает тулбар (`Отменить | Л ↔ П | Отразить | Сброс`), Empty-state `0 людей`,
  * закрытие пилюли раздвижки, скрытые точки, soft-disabled `QR-поза`, Назад и Сохранить.
  * @param {import("./calibrationScreenBindings.js").CalibrationBindingsContext} ctx
  * @param {{
- *   flushNameSync: (immediate?: boolean) => void,
+ *   nameCtrl: ReturnType<import("./calibrationNameSync.js").createCalibrationNameSync>,
  *   resetDragState: () => void,
  *   resetDetentBucket: () => void
  * }} helpers
@@ -104,35 +98,9 @@ export function bindCalibrationToolButtons(ctx, helpers) {
     ctx.resetEditorSession();
     ctx.clearNotice();
     ctx.updateFramingUi();
-    ctx.updateLayerUi();
     ctx.explainMentor("manual_unlocked", { wink: true, playSound: true });
     Haptics.tick();
     ctx.draw();
-  });
-
-  dom.qrBtn.addEventListener("click", () => {
-    const draft = ctx.getDraft();
-    if (!draft) return;
-    const mode = ctx.getTrackingMode();
-    const blockKey = isDraftNoHumanBlocked(draft)
-      ? "qr_locked_nohuman"
-      : mode !== "skeleton"
-        ? "qr_locked_mode"
-        : countActiveSegments(draft.landmarks) < 2
-          ? "qr_locked_sparse"
-          : null;
-    if (blockKey) {
-      ctx.explainMentor(blockKey, { wink: blockKey !== "qr_locked_nohuman", playSound: true });
-      Haptics.tick();
-      return;
-    }
-    if (!draft.id) return;
-    helpers.flushNameSync(true);
-    draft.trackingMode = mode;
-    syncDraftFraming(draft);
-    AudioFX.playTick();
-    Haptics.tick();
-    ctx.onOpenShareQr?.(draft.id);
   });
 
   dom.modeUi.unclumpCloseBtn.addEventListener("click", (e) => {
@@ -277,69 +245,5 @@ export function bindCalibrationToolButtons(ctx, helpers) {
     finishSoftDismiss();
   });
 
-  dom.backBtn.addEventListener("click", () => {
-    helpers.flushNameSync(true);
-    helpers.resetDragState();
-    ctx.hideLoupe();
-    ctx.clearNotice();
-    cancelCalibrationDraft();
-  });
-
-  dom.confirmBtn.addEventListener("click", () => {
-    const draft = ctx.getDraft();
-    if (!draft) return;
-    helpers.flushNameSync(true);
-    const trackingMode = ctx.getTrackingMode();
-    const faceData = ctx.getFaceData();
-    const skelCheck = validateCalibrationForMode(
-      draft.landmarks,
-      trackingMode,
-      faceData,
-      isDraftNoHumanBlocked(draft)
-    );
-    if (!skelCheck.ok) {
-      playErrorThud(true);
-      Haptics.tick();
-      return ctx.showNotice(skelCheck.error, "error");
-    }
-    const mirrored = ctx.getIsMirrored();
-    const framing = trackingMode === "face" ? "closeup" : ctx.getEffectiveFraming();
-    const loadedImg = ctx.getLoadedImg();
-    const bakedUrl =
-      mirrored && loadedImg
-        ? bakeMirroredImageDataUrl(loadedImg, dom.canvas.width, dom.canvas.height)
-        : null;
-    const payload = {
-      ...draft,
-      name: draft.name,
-      trackingMode,
-      framing,
-      framingLabel: FRAMING_LABELS[framing],
-      ...(faceData ? { faceData: { ...faceData } } : {}),
-      ...(trackingMode === "face" ? { faceGuideStyle: ctx.getFaceGuideStyle() } : {}),
-      targetPitchDeg: ctx.getTargetPitchDeg(),
-      imageDataUrl: bakedUrl || draft.imageDataUrl,
-      ...(bakedUrl?.startsWith("data:image/") ? { photoUrl: bakedUrl } : {}),
-      autoLandmarks: mirrored
-        ? mirrorCalibrationLandmarks(draft.autoLandmarks)
-        : draft.autoLandmarks
-    };
-    const res = commitCalibrationDraft(payload, true);
-    if (!res.ok) {
-      playErrorThud(true);
-      Haptics.tick();
-      ctx.showNotice(res.error, "error");
-      if (res.error.toLowerCase().includes("название")) dom.nameInput.focus();
-      return;
-    }
-    if (trackingMode === "silhouette") {
-      updateSettings({ overlayStyle: "ghost", overlayOpacity: ctx.getSilOpacity() });
-    } else if (trackingMode === "skeleton") {
-      updateSettings({ overlayStyle: ctx.getLayerMode() });
-    }
-    helpers.resetDragState();
-    ctx.hideLoupe();
-    ctx.resetEditorSession();
-    ctx.clearNotice();
-  });
+  bindCalibrationSaveBindings(ctx, { ...helpers, syncDraftFraming });
 }

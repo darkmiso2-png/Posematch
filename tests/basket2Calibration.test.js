@@ -337,9 +337,7 @@ describe("Basket 2 Calibration — Variant A (0-human empty state) & Variant B (
     // Floating ∠ Ракурс inside .calib-hud-top
     expect(root.querySelector(".calib-hud-top #calib-btn-pitch")).not.toBeNull();
     expect(root.querySelector(".calib-hud-top .calib-framing-bar")).not.toBeNull();
-    expect(Array.from(root.querySelectorAll(".calib-layer-btn")).map((b) => b.textContent)).toEqual(
-      ["Контур", "Линии", "Призрак"]
-    );
+    expect(root.querySelectorAll(".calib-layer-btn")).toHaveLength(0);
 
     // Interactive unclump pill body tap explains via Pozy + playMentorTip(true)
     root.querySelector("#calib-unclump-body").click();

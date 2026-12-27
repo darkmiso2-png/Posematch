@@ -61,6 +61,12 @@
   padding: 0 7px;
   font-size: 10.5px;
 }
+@media (max-width: 390px) {
+  .calib-framing-btn {
+    padding: 0 5.5px;
+    font-size: 10px;
+  }
+}
 
 .pozy-squircle--chip {
   display: inline-flex;
@@ -195,10 +201,10 @@
   flex-direction: column;
   gap: 8px;
   flex-shrink: 0;
-  height: 88px;
+  height: auto;
+  min-height: 44px;
   box-sizing: border-box;
 }
-.calib-layer-dock[hidden],
 .calib-sil-opacity-bar[hidden],
 .calib-face-style[hidden],
 .calib-tool-btn[hidden] {

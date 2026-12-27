@@ -63,9 +63,6 @@ export function resolveCalibrationStageHint(p) {
   if (p.isSparse) {
     return { text: CALIBRATION_MENTOR_TIPS.sparse, showPozy: true, puzzled: true };
   }
-  if (p.currentLayerMode === "ghost") {
-    return { text: CALIBRATION_MENTOR_TIPS.layer_ghost, showPozy: true, puzzled: false };
-  }
   if (p.showSwapHint) {
     return { text: CALIBRATION_MENTOR_TIPS.swap, showPozy: true, puzzled: false };
   }
@@ -160,12 +157,6 @@ export function syncCalibrationModeUi(p) {
   dom.modeUi.setFaceErrorVisible(!noHumanBlocked && isFaceUnavailable);
 
   const showSkeletonControls = noHumanBlocked || isSkeleton;
-  dom.layerDockEl.hidden = !showSkeletonControls;
-  dom.layerDockEl.classList.toggle("is-disabled", noHumanBlocked);
-  for (const btn of Object.values(dom.layerButtons)) {
-    btn.disabled = noHumanBlocked;
-    btn.setAttribute("aria-disabled", String(noHumanBlocked));
-  }
   dom.modeUi.silOpacityBarEl.hidden = !isSilhouette;
   dom.modeUi.silOpacityBarEl.classList.toggle("is-disabled", noHumanBlocked);
   dom.modeUi.silOpacityInput.disabled = noHumanBlocked;
@@ -224,6 +215,7 @@ export function syncCalibrationModeUi(p) {
   dom.qrBtn.setAttribute("aria-disabled", String(qrSoftDisabled));
   dom.qrBtn.classList.toggle("is-soft-disabled", qrSoftDisabled);
 
+  dom.titleBtn.disabled = noHumanBlocked;
   dom.nameInput.disabled = noHumanBlocked;
   const confirmDisabled =
     noHumanBlocked || (isSkeleton ? isSparse : isFace ? !hasReadyFace : false);

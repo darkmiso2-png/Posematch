@@ -229,23 +229,24 @@ describe("QA Parity Wave 5: E2 Camera P2 Polish (BUG-08, 32, 46, 47, 53, 54)", (
     expect(layoutCss).toMatch(/\.shutter-flash\.flash\s*\{[^}]*opacity:\s*0\.55;/s);
   });
 
-  it("BUG-47: applies yellow flash accent strictly to #btn-cam-flash (.cap-btn), never .cam-right-capsule", () => {
+  it("BUG-47: applies yellow flash accent strictly to #btn-cam-flash (.cap-btn), never .cam-more-menu", () => {
     const view = mountScreen();
-    const capsule = /** @type {HTMLElement} */ (root.querySelector(".cam-right-capsule"));
+    const menu = /** @type {HTMLElement} */ (root.querySelector(".cam-more-menu"));
     const btnFlash = /** @type {HTMLButtonElement} */ (root.querySelector("#btn-cam-flash"));
 
     // off -> auto -> on
     btnFlash.click();
     expect(btnFlash.classList.contains("is-on")).toBe(true);
     expect(btnFlash.classList.contains("is-flash-on")).toBe(false);
-    expect(capsule.classList.contains("is-flash-on")).toBe(false);
+    expect(menu.classList.contains("is-flash-on")).toBe(false);
 
     btnFlash.click();
     expect(btnFlash.classList.contains("is-flash-on")).toBe(true);
-    expect(capsule.classList.contains("is-flash-on")).toBe(false);
-    expect(capsule.classList.contains("is-on")).toBe(false);
+    expect(menu.classList.contains("is-flash-on")).toBe(false);
+    expect(menu.classList.contains("is-on")).toBe(false);
 
-    const headerCss = readRel("styles/cameraHeader.css");
+    const headerCss =
+      readRel("styles/cameraHeader.css") + "\n" + readRel("styles/cameraHeaderRail.css");
     expect(headerCss).toMatch(/\.cap-btn\.is-flash-on\s*\{[^}]*color:\s*#fde68a;/s);
     expect(headerCss).toMatch(/\.cap-btn\.is-flash-on:hover\s*\{[^}]*color:\s*#fde68a;/s);
     expect(headerCss).not.toMatch(/\.cam-right-capsule\.is-flash-on/);

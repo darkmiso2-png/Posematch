@@ -27,6 +27,19 @@ export function mountCameraDeniedOverlay() {
   msg.className = "cam-denied-sub";
   msg.textContent = "Дай заглянуть в камеру — без неё не поймаю позу";
 
+  const steps = document.createElement("ol");
+  steps.id = "camera-error-steps";
+  steps.className = "cam-denied-steps";
+  steps.hidden = true;
+  for (const stepText of [
+    "Нажми на значок замка или «АА» в адресной строке браузера",
+    "Разреши доступ к камере для Pozy и нажми «Включить камеру»"
+  ]) {
+    const li = document.createElement("li");
+    li.textContent = stepText;
+    steps.appendChild(li);
+  }
+
   const actionsWrap = document.createElement("div");
   actionsWrap.className = "cam-denied-actions";
 
@@ -43,6 +56,6 @@ export function mountCameraDeniedOverlay() {
   btnFallbackHub.textContent = "Позы";
 
   actionsWrap.append(btnRetryCam, btnFallbackHub);
-  overlay.append(mascot.el, title, msg, actionsWrap);
-  return { overlay, mascot, title, msg, btnRetryCam, btnFallbackHub };
+  overlay.append(mascot.el, title, msg, steps, actionsWrap);
+  return { overlay, mascot, title, msg, steps, btnRetryCam, btnFallbackHub };
 }

@@ -64,12 +64,16 @@ export function createCameraAdjustDock(callbacks = {}) {
   label.textContent = "Масштаб";
 
   const rangeWrap = document.createElement("div");
-  rangeWrap.className = "set-range-wrap";
+  rangeWrap.className = "set-range-wrap adj-scale-track-wrap";
   const rangeTrack = document.createElement("div");
   rangeTrack.className = "set-range-track";
   const rangeFill = document.createElement("div");
   rangeFill.className = "set-range-fill";
   rangeTrack.appendChild(rangeFill);
+
+  const scaleTick = document.createElement("span");
+  scaleTick.className = "adj-scale-tick";
+  scaleTick.setAttribute("aria-hidden", "true");
 
   const slider = document.createElement("input");
   slider.id = "dock-scale-slider";
@@ -79,7 +83,7 @@ export function createCameraAdjustDock(callbacks = {}) {
   slider.max = "150";
   slider.step = "1";
   slider.setAttribute("aria-label", "Масштаб силуэта");
-  rangeWrap.append(rangeTrack, slider);
+  rangeWrap.append(rangeTrack, scaleTick, slider);
 
   const valEl = document.createElement("span");
   valEl.id = "dock-scale-value";
@@ -155,6 +159,7 @@ export function createCameraAdjustDock(callbacks = {}) {
     slider.value = String(pct);
     valEl.textContent = `${pct}%`;
     rangeFill.style.width = `${Math.max(0, Math.min(100, ((pct - 60) / 90) * 100))}%`;
+    rangeWrap.classList.toggle("is-at-100", pct === 100);
     lastScaleStep = Math.round(t.scale * 10);
 
     const canAnchor = Boolean(

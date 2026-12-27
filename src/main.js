@@ -14,6 +14,7 @@ import {
   updateRuntime,
   updateSettings
 } from "./state/store.js";
+import { applyCoatingTheme, installAppLifecycleListeners } from "./ui/appLifecycleWiring.js";
 import { createAppSheetsWiring } from "./ui/appSheetsWiring.js";
 import { createAppWelcomeWiring } from "./ui/appWelcomeWiring.js";
 import { createCameraController } from "./ui/cameraController.js";
@@ -151,9 +152,7 @@ const settingsView = createSettingsScreen(screens.settings, {
   onOpenLangSheet: () => bottomSheet?.open("uiLang"),
   onImportPoses: () => bottomSheet?.open("importPoses"),
   onToast: (text, opts) => toast?.show(text, opts),
-  onApplyCoating: (coating) => {
-    if (appShell) appShell.dataset.coating = coating;
-  },
+  onApplyCoating: (coating) => applyCoatingTheme(appShell, coating),
   onExportPoses: exportPosesToClipboard,
   onReplayWelcome: () => welcomeWiring?.openReplay()
 });
@@ -225,10 +224,8 @@ function syncUI(state) {
   }
   mpText.textContent = state.runtime.mpMessage;
 
+  applyCoatingTheme(appShell, state.settings.coating);
   if (appShell) {
-    if (appShell.dataset.coating !== state.settings.coating) {
-      appShell.dataset.coating = state.settings.coating;
-    }
     const isCamera = state.currentScreen === "camera";
     const isGallery = state.currentScreen === "gallery";
     appShell.classList.toggle("is-camera-screen", isCamera);
@@ -280,39 +277,19 @@ installOpalGlint(appShell);
 installAudioUnlockListener();
 installGlobalErrorCapture();
 
-document.addEventListener("visibilitychange", () => {
-  if (document.hidden) {
-    welcomeWiring?.pauseTransient();
-    mistLoader?.hideImmediate();
-    camController?.deactivate();
-  } else if (getState().currentScreen === "camera" && !welcomeWiring?.isOpen()) {
-    camController?.activate();
-  }
-});
-
-window.addEventListener("pagehide", (event) => {
-  welcomeWiring?.pauseTransient();
-  mistLoader?.hideImmediate();
-  camController?.deactivate();
-  if (!event.persisted) {
-    welcomeWiring?.destroy();
-    importFlow?.cleanup();
-    void disposeFaceImageLandmarker();
-    clearShots();
-    clearCutoutMemoryCache();
-    clearGhostSilhouetteCache();
-  }
-});
-
-window.addEventListener("beforeunload", () => {
-  welcomeWiring?.destroy();
-  mistLoader?.hideImmediate();
-  camController?.deactivate();
-  importFlow?.cleanup();
-  void disposeFaceImageLandmarker();
-  clearShots();
-  clearCutoutMemoryCache();
-  clearGhostSilhouetteCache();
+installAppLifecycleListeners({
+  getState,
+  isWelcomeOpen: () => Boolean(welcomeWiring?.isOpen()),
+  pauseWelcome: () => welcomeWiring?.pauseTransient(),
+  destroyWelcome: () => welcomeWiring?.destroy(),
+  hideMistImmediate: () => mistLoader?.hideImmediate(),
+  activateCamera: () => camController?.activate(),
+  deactivateCamera: () => camController?.deactivate(),
+  cleanupImportFlow: () => importFlow?.cleanup(),
+  disposeFaceImageLandmarker,
+  clearShots,
+  clearCutoutMemoryCache,
+  clearGhostSilhouetteCache
 });
 
 initPoseLandmarker((mpStatus, mpMessage) => {

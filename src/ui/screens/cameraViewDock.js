@@ -12,7 +12,9 @@ import {
   FACE_STYLE_OPTIONS,
   SILHOUETTE_STYLE_OPTIONS,
   SKELETON_STYLE_OPTIONS,
-  buildViewDockHeader
+  buildViewDockHeader,
+  buildViewDockOpacityRow,
+  buildViewDockUtilityRow
 } from "./cameraDockHelpers.js";
 import {
   ADJUST_MENTOR_ALT,
@@ -26,6 +28,7 @@ import {
  * @param {{
  *   onOpenView: () => void,
  *   onClose: () => void,
+ *   onClearPose?: () => void,
  *   onAdjustTabChange?: (isAdjust: boolean) => void,
  *   onApplyScale?: (nextScale: number) => void,
  *   onResetTransform?: () => void,
@@ -35,13 +38,16 @@ import {
  */
 export function createCameraViewDock(callbacks) {
   let lastOpacityStep = Math.round(getState().settings.overlayOpacity / 5);
+  let lastNonZeroOpacity = Math.max(10, getState().settings.overlayOpacity || 80);
   /** @type {"style" | "adjust"} */
   let activeTab = "style";
   let isPaneActive = false;
   /** @type {"" | "skeleton" | "face" | "silhouette"} */
   let renderedStyleMode = "";
+  let activeStyleKey = "skeleton";
   let activeStyleTipKey = "skeleton";
   let adjustAltTip = false;
+  let lastEyeVisible = true;
 
   const triggerBtn = document.createElement("button");
   triggerBtn.type = "button";
@@ -117,17 +123,29 @@ export function createCameraViewDock(callbacks) {
       btn.addEventListener("click", () => {
         AudioFX.tabClick();
         Haptics.tick();
+        const curOpacity = getState().settings.overlayOpacity;
+        if (opt.key === activeStyleKey) {
+          if (curOpacity > 0) {
+            lastNonZeroOpacity = curOpacity;
+            updateSettings({ overlayOpacity: 0 });
+          } else {
+            updateSettings({ overlayOpacity: lastNonZeroOpacity });
+          }
+          return;
+        }
+        const restorePatch = curOpacity <= 0 ? { overlayOpacity: lastNonZeroOpacity } : {};
         if (mode === "face") {
           if (opt.key === "oval" || opt.key === "axes") {
             setCameraFaceGuideStyle(opt.key);
-            updateSettings({ overlayStyle: "skeleton" });
+            updateSettings({ overlayStyle: "skeleton", ...restorePatch });
           } else {
-            updateSettings({ overlayStyle: "photo" });
+            updateSettings({ overlayStyle: "photo", ...restorePatch });
           }
           return;
         }
         updateSettings({
-          overlayStyle: /** @type {import("../../core/types.js").OverlayStyle} */ (opt.key)
+          overlayStyle: /** @type {import("../../core/types.js").OverlayStyle} */ (opt.key),
+          ...restorePatch
         });
       });
       styleButtons.set(opt.key, btn);
@@ -135,37 +153,34 @@ export function createCameraViewDock(callbacks) {
     }
   }
 
-  const ctlRow = document.createElement("div");
-  ctlRow.className = "dock-slider-inline";
+  const { ctlRow, eyeBtn, rangeFill, opacitySlider, opacityVal } = buildViewDockOpacityRow();
+  eyeBtn.addEventListener("click", () => {
+    AudioFX.playTick();
+    Haptics.tick();
+    const curOpacity = getState().settings.overlayOpacity;
+    if (curOpacity > 0) {
+      lastNonZeroOpacity = curOpacity;
+      updateSettings({ overlayOpacity: 0 });
+    } else {
+      updateSettings({ overlayOpacity: lastNonZeroOpacity });
+    }
+  });
 
-  const sliderLabel = document.createElement("span");
-  sliderLabel.className = "dock-slider-label";
-  sliderLabel.textContent = "Видимость";
+  const { utilityRow, refToggleBtn, refSw, clearPoseBtn } = buildViewDockUtilityRow();
+  refToggleBtn.addEventListener("click", () => {
+    const next = !getState().settings.showRefPip;
+    AudioFX.toggleSwitch(next);
+    Haptics.tick();
+    updateSettings({ showRefPip: next });
+  });
+  clearPoseBtn.addEventListener("click", () => {
+    AudioFX.softDismiss();
+    Haptics.tick();
+    callbacks.onClose();
+    callbacks.onClearPose?.();
+  });
 
-  const rangeWrap = document.createElement("div");
-  rangeWrap.className = "set-range-wrap";
-  const rangeTrack = document.createElement("div");
-  rangeTrack.className = "set-range-track";
-  const rangeFill = document.createElement("div");
-  rangeFill.className = "set-range-fill";
-  rangeTrack.appendChild(rangeFill);
-
-  const opacitySlider = document.createElement("input");
-  opacitySlider.id = "dock-opacity-slider";
-  opacitySlider.className = "set-range-input";
-  opacitySlider.type = "range";
-  opacitySlider.min = "0";
-  opacitySlider.max = "100";
-  opacitySlider.step = "1";
-  opacitySlider.setAttribute("aria-label", "Видимость контура позы");
-  rangeWrap.append(rangeTrack, opacitySlider);
-
-  const opacityVal = document.createElement("span");
-  opacityVal.id = "dock-opacity-value";
-  opacityVal.className = "ctl-val tabnum";
-
-  ctlRow.append(sliderLabel, rangeWrap, opacityVal);
-  subpane.append(segTrack, ctlRow);
+  subpane.append(segTrack, ctlRow, utilityRow);
 
   const dockMentor = createCameraDockMentor({
     initialText: STYLE_MENTOR_TIPS.skeleton,
@@ -227,6 +242,7 @@ export function createCameraViewDock(callbacks) {
   });
   opacitySlider.addEventListener("input", () => {
     const nextVal = Number(opacitySlider.value);
+    if (nextVal > 0) lastNonZeroOpacity = nextVal;
     const nextStep = Math.round(nextVal / 5);
     if (nextStep !== lastOpacityStep) {
       const dir = nextStep > lastOpacityStep ? 1 : -1;
@@ -242,7 +258,8 @@ export function createCameraViewDock(callbacks) {
     if (!state.activeReference && activeTab !== "style") {
       setActiveTab("style");
     }
-    const { overlayStyle, overlayOpacity } = state.settings;
+    const { overlayStyle, overlayOpacity, showRefPip } = state.settings;
+    if (overlayOpacity > 0) lastNonZeroOpacity = overlayOpacity;
     const isSilhouette = isSilhouetteTrackingMode(state.activeReference);
     const isFace = isFaceTrackingMode(state.activeReference);
     const mode = isFace ? "face" : isSilhouette ? "silhouette" : "skeleton";
@@ -254,16 +271,31 @@ export function createCameraViewDock(callbacks) {
         ? "photo"
         : state.cameraFaceGuideStyle || state.activeReference?.faceGuideStyle || "oval"
       : effectiveStyle;
+    activeStyleKey = activeKey;
     activeStyleTipKey = activeKey;
 
+    const isVisible = overlayOpacity > 0;
     const keys = Array.from(styleButtons.keys());
     const styleIdx = Math.max(0, keys.indexOf(activeKey));
+    segTrack.classList.toggle("is-overlay-hidden", !isVisible);
     segTrack.style.setProperty("--seg-index", String(styleIdx));
     for (const [key, btn] of styleButtons) {
-      const active = key === activeKey;
+      const active = key === activeKey && isVisible;
       btn.classList.toggle("is-active", active);
       btn.setAttribute("aria-checked", String(active));
     }
+
+    eyeBtn.classList.toggle("is-off", !isVisible);
+    eyeBtn.setAttribute("aria-pressed", String(isVisible));
+    if (lastEyeVisible !== isVisible) {
+      lastEyeVisible = isVisible;
+      eyeBtn.replaceChildren(createUiIcon(isVisible ? "eye" : "eyeOff", 15, 1.9));
+    }
+
+    const refOn = Boolean(showRefPip);
+    refToggleBtn.setAttribute("aria-checked", String(refOn));
+    refSw.classList.toggle("is-on", refOn);
+    clearPoseBtn.hidden = !state.activeReference;
 
     opacitySlider.value = String(overlayOpacity);
     opacityVal.textContent = `${overlayOpacity}%`;

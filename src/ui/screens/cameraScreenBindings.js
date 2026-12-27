@@ -16,6 +16,7 @@ import { updateShutterAndHeaderHud } from "./cameraViewHelpers.js";
  *   viewport: ReturnType<import("./cameraViewHelpers.js").mountCameraViewport>,
  *   dock: ReturnType<import("./cameraDock.js").createCameraDock>,
  *   topControls: ReturnType<import("./cameraTopControls.js").createCameraTopControls>,
+ *   moreMenu?: ReturnType<import("./cameraHeaderRoleAndPip.js").createCameraMoreMenuController>,
  *   actions: {
  *     onSwitchCamera: () => void,
  *     onRetryCamera: () => void,
@@ -26,10 +27,11 @@ import { updateShutterAndHeaderHud } from "./cameraViewHelpers.js";
  * }} deps
  */
 export function bindCameraScreenControls(deps) {
-  const { header, bottom, denied, dock, topControls, actions, clearNotice } = deps;
+  const { header, bottom, denied, dock, topControls, moreMenu, actions, clearNotice } = deps;
 
   function openHub() {
     clearNotice();
+    moreMenu?.close();
     dock.close();
     navigateTo("hub");
   }
@@ -53,6 +55,7 @@ export function bindCameraScreenControls(deps) {
     AudioFX.tabClick();
     Haptics.tick();
     clearNotice();
+    moreMenu?.close();
     dock.close();
     navigateTo("settings");
   });
@@ -80,7 +83,7 @@ export function bindCameraScreenControls(deps) {
   });
 
   topControls.syncSwitchControl();
-  topControls.syncMirrorControl();
+  topControls.syncMirrorControl(getState(), false);
   topControls.syncFlashCapsule();
 }
 
@@ -110,6 +113,7 @@ export function applyCameraScreenHud(p) {
       tickBg: p.header.tickBg,
       tickFg: p.header.tickFg,
       hudScore: p.header.hudScore,
+      hudStatusLabel: p.header.hudStatusLabel,
       hudHint: p.header.hudHint,
       ringProgress: p.bottom.ringProgress,
       btnShutter: p.bottom.btnShutter
@@ -121,6 +125,7 @@ export function applyCameraScreenHud(p) {
       holdMs: 0,
       threshold: p.state.settings.threshold,
       captureMode: p.state.settings.captureMode,
+      shootingRole: p.state.settings.shootingRole,
       hasCameraError,
       ringRadius: p.ringRadius
     }
@@ -130,6 +135,40 @@ export function applyCameraScreenHud(p) {
     trackingState,
     captureMode: p.state.settings.captureMode,
     hasCameraError
+  });
+}
+
+/**
+ * Синхронизирует фото-оверлей и PiP-миниатюру с актуальным зеркалом камеры и `AppState`.
+ * @param {{
+ *   viewport: ReturnType<import("./cameraViewHelpers.js").mountCameraViewport>,
+ *   photoOverlay: ReturnType<import("../cameraPhotoOverlay.js").createCameraPhotoOverlay>,
+ *   refPip?: ReturnType<import("./cameraHeaderRoleAndPip.js").createCameraRefPipCard>
+ * }} deps
+ * @param {import("../../core/types.js").AppState} state
+ */
+export function syncCameraMirrorOverlays(deps, state) {
+  const hasCameraError = Boolean(state.runtime.cameraError);
+  const effectiveCameraMirror = deps.viewport.overlayCanvas.classList.contains("is-mirrored");
+  deps.photoOverlay.sync({
+    ref: state.activeReference,
+    overlayStyle: resolveEffectiveCameraOverlayStyle(
+      state.activeReference,
+      state.settings.overlayStyle
+    ),
+    overlayOpacity: state.settings.overlayOpacity,
+    mirrorRef: state.settings.mirrorRef,
+    effectiveCameraMirror,
+    hasCameraError,
+    overlayTransform: state.overlayTransform
+  });
+  deps.refPip?.sync({
+    ref: state.activeReference,
+    showRefPip: Boolean(state.settings.showRefPip),
+    hasCameraError,
+    mirrorRef: state.settings.mirrorRef,
+    effectiveCameraMirror,
+    flipX: Boolean(state.overlayTransform?.flipX)
   });
 }
 
@@ -148,6 +187,8 @@ export function applyCameraScreenHud(p) {
  *   topControls: ReturnType<import("./cameraTopControls.js").createCameraTopControls>,
  *   waveB?: ReturnType<import("./cameraWaveBSlot.js").createCameraWaveBSlot>,
  *   hudMentor?: ReturnType<import("./cameraHudMentor.js").createCameraHudMentor> | null,
+ *   moreMenu?: ReturnType<import("./cameraHeaderRoleAndPip.js").createCameraMoreMenuController>,
+ *   refPip?: ReturnType<import("./cameraHeaderRoleAndPip.js").createCameraRefPipCard>,
  *   syncNoPoseUi: (state: import("../../core/types.js").AppState) => import("../../core/cameraFreeShotLogic.js").CameraNoPoseUiState,
  *   getGestures: () => ReturnType<import("../cameraOverlayGestures.js").createCameraOverlayGestures> | null,
  *   getCameraErrorInfo: () => import("../../core/cameraHudLogic.js").CameraErrorInfo | null,
@@ -170,6 +211,8 @@ export function renderCameraScreenState(deps, state) {
     topControls,
     waveB,
     hudMentor,
+    moreMenu,
+    refPip,
     syncNoPoseUi,
     getGestures,
     getCameraErrorInfo,
@@ -182,19 +225,8 @@ export function renderCameraScreenState(deps, state) {
   const cameraErrorInfo = getCameraErrorInfo();
 
   const isSilhouette = isSilhouetteTrackingMode(state.activeReference);
-  topControls.syncMirrorControl(state);
-  photoOverlay.sync({
-    ref: state.activeReference,
-    overlayStyle: resolveEffectiveCameraOverlayStyle(
-      state.activeReference,
-      state.settings.overlayStyle
-    ),
-    overlayOpacity: state.settings.overlayOpacity,
-    mirrorRef: state.settings.mirrorRef,
-    effectiveCameraMirror: viewport.overlayCanvas.classList.contains("is-mirrored"),
-    hasCameraError,
-    overlayTransform: state.overlayTransform
-  });
+  topControls.syncMirrorControl(state, false);
+  syncCameraMirrorOverlays({ viewport, photoOverlay, refPip }, state);
   if (hasCameraError || !state.activeReference) clearCanvasNow();
   topControls.syncTimerCapsule(state.settings.timer);
   topControls.syncFlashCapsule();
@@ -209,7 +241,10 @@ export function renderCameraScreenState(deps, state) {
     captureFx.ensureListeners?.();
     hudMentor?.attach();
   }
-  if (state.currentScreen !== "camera") dock.close();
+  if (state.currentScreen !== "camera") {
+    dock.close();
+    moreMenu?.close();
+  }
   if (hasCameraError || state.currentScreen !== "camera" || !state.activeReference) {
     hudMentor?.hide();
   }
@@ -237,15 +272,18 @@ export function renderCameraScreenState(deps, state) {
   viewport.viewportBox.classList.toggle("is-stream-ready", streamReady);
   viewport.viewportBox.classList.toggle("has-camera-error", hasCameraError);
   if (hasCameraError) {
+    const isPermErr = !cameraErrorInfo || cameraErrorInfo.code === "permission";
     denied.title.textContent =
       cameraErrorInfo && cameraErrorInfo.code !== "permission" && cameraErrorInfo.title
         ? cameraErrorInfo.title
         : "Нет доступа к камере";
-    denied.msg.textContent =
-      cameraErrorInfo?.code === "permission"
-        ? "Дай заглянуть в камеру — без неё не поймаю позу"
-        : r.cameraError || "Дай заглянуть в камеру — без неё не поймаю позу";
+    denied.msg.textContent = isPermErr
+      ? "Дай заглянуть в камеру — без неё не поймаю позу"
+      : r.cameraError || "Дай заглянуть в камеру — без неё не поймаю позу";
+    if (denied.steps) denied.steps.hidden = !isPermErr;
     denied.btnRetryCam.hidden = cameraErrorInfo ? !cameraErrorInfo.canRetry : false;
+  } else if (denied.steps) {
+    denied.steps.hidden = true;
   }
 
   const showSilhouettePill = Boolean(state.activeReference) && isSilhouette && !hasCameraError;

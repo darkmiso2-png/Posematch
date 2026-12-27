@@ -24,7 +24,7 @@ function listCodeFiles(dirRel, exts) {
 
 describe("P03 Regression: Camera chrome, dock & tabBar CSS", () => {
   it("cameraHeader.css enforces 40px right capsule parity, readable cap-btn and centered hints", () => {
-    const css = readRel("styles/cameraHeader.css");
+    const css = readRel("styles/cameraHeader.css") + "\n" + readRel("styles/cameraHeaderRail.css");
     expect(css).toMatch(/\.cap-btn\s*\{[^}]*height:\s*34px;/s);
     expect(css).toMatch(/\.cap-btn\s*\{[^}]*min-width:\s*32px;/s);
     expect(css).toMatch(/\.cap-btn\s*\{[^}]*color:\s*rgba\(248,\s*250,\s*252,\s*0\.84\);/s);

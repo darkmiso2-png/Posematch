@@ -127,12 +127,18 @@ export const {
 
 /**
  * @param {Partial<import("../core/types.js").AppSettings>} patch
- * @returns {void}
+ * @returns {import("../services/storageService.js").StorageWriteResult}
  */
 export function updateSettings(patch) {
-  state.settings = mergeSettingsPatch(state.settings, patch);
-  saveSettings(state.settings);
+  const nextSettings = mergeSettingsPatch(state.settings, patch);
+  const res = saveSettings(nextSettings);
+  if (!res.ok && res.quotaExceeded) {
+    notify();
+    return res;
+  }
+  state.settings = nextSettings;
   notify();
+  return res;
 }
 
 /**

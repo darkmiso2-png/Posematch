@@ -38,6 +38,7 @@ export function createCameraController(cameraView, deps = {}) {
   let [lastFrameTime, isActive, rafId, sessionToken] = [performance.now(), false, 0, 0];
   let lastEngineProfile = getState().settings.engineProfile;
   let lastDefaultCamera = getState().settings.defaultCamera;
+  let lastShootingRole = getState().settings.shootingRole;
   /** @type {(() => void) | null} */
   let cleanupPanelWatch = null;
   const lightSampler = createFrameLightSamplerService();
@@ -128,6 +129,7 @@ export function createCameraController(cameraView, deps = {}) {
     const st = getState();
     lastEngineProfile = st.settings.engineProfile;
     lastDefaultCamera = st.settings.defaultCamera;
+    lastShootingRole = st.settings.shootingRole;
     void setVideoEngineProfile(lastEngineProfile);
     cleanupPanelWatch?.();
     cleanupPanelWatch = watchCameraPanels(cameraView, syncSpeechPanelState);
@@ -178,6 +180,12 @@ export function createCameraController(cameraView, deps = {}) {
   /** @param {import("../core/types.js").AppSettings} settings */
   function syncSettings(settings) {
     capture.syncTimerSetting(settings.timer);
+    if (settings.shootingRole !== lastShootingRole) {
+      lastShootingRole = settings.shootingRole;
+      capture.cancelTimer();
+      capture.cancelBurst();
+      getState().runtime.holdMs = 0;
+    }
     if (settings.engineProfile !== lastEngineProfile) {
       lastEngineProfile = settings.engineProfile;
       void setVideoEngineProfile(settings.engineProfile);

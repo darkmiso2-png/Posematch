@@ -211,7 +211,7 @@ export function createCameraFramePipeline() {
       visibilityMask
     );
 
-    const autoEnabled = settings.captureMode !== "manual";
+    const autoEnabled = settings.captureMode !== "manual" && settings.shootingRole !== "friend";
     const shutterStep = stepAutoShutter(
       { holdMs: runtime.holdMs, cooldownMs: runtime.shutterCooldownMs },
       {

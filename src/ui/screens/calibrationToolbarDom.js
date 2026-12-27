@@ -1,13 +1,6 @@
 import { CALIBRATION_LOUPE_SIZE } from "../../core/calibrationLoupeLogic.js";
 import { createUiIcon } from "../uiIcons.js";
 
-/** @type {readonly [import("./calibrationSilhouetteHelper.js").CalibrationLayerMode, string][]} */
-export const CALIBRATION_LAYER_MODES = [
-  ["outline", "Контур"],
-  ["skeleton", "Линии"],
-  ["ghost", "Призрак"]
-];
-
 /**
  * Создаёт стандартную кнопку тулбара Калибровки (иконка 13px + подпись в 1 строку).
  * @param {string} id
@@ -88,48 +81,6 @@ export function createCalibrationLoupeDom() {
   loupeLens.append(loupeCanvas, crosshair, sheen);
   loupeEl.appendChild(loupeLens);
   return { loupeEl, loupeCanvas };
-}
-
-/**
- * Создаёт слайдинг-сегмент слоёв `Контур | Линии | Призрак` в стиле Opal Layer 2.
- * @returns {{
- *   layerDockEl: HTMLElement,
- *   layerButtons: Record<import("./calibrationSilhouetteHelper.js").CalibrationLayerMode, HTMLButtonElement>
- * }}
- */
-export function createCalibrationLayerDock() {
-  const layerDockEl = document.createElement("div");
-  layerDockEl.className = "calib-layer-dock glass opal";
-  layerDockEl.setAttribute("role", "tablist");
-  layerDockEl.setAttribute("aria-label", "Стиль наложения");
-  layerDockEl.style.setProperty("--layer-idx", "1");
-
-  const thumb = document.createElement("span");
-  thumb.className = "calib-layer-thumb";
-  thumb.setAttribute("aria-hidden", "true");
-  layerDockEl.appendChild(thumb);
-
-  /** @type {Record<string, HTMLButtonElement>} */
-  const buttons = {};
-  for (const [key, label] of CALIBRATION_LAYER_MODES) {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "calib-layer-btn";
-    btn.setAttribute("role", "tab");
-    btn.setAttribute("aria-selected", key === "skeleton" ? "true" : "false");
-    btn.dataset.layer = key;
-    btn.textContent = label;
-    buttons[key] = btn;
-    layerDockEl.appendChild(btn);
-  }
-
-  return {
-    layerDockEl,
-    layerButtons:
-      /** @type {Record<import("./calibrationSilhouetteHelper.js").CalibrationLayerMode, HTMLButtonElement>} */ (
-        buttons
-      )
-  };
 }
 
 /**

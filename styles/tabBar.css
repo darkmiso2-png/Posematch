@@ -143,9 +143,9 @@
   position: relative;
   z-index: 8;
   isolation: isolate;
-  margin-top: -20px;
-  width: 52px;
-  height: 52px;
+  margin-top: -32px;
+  width: 48px;
+  height: 48px;
   border-radius: 50%;
   border: none;
   background: transparent;
@@ -155,27 +155,28 @@
   cursor: pointer;
   transition: transform 220ms var(--spring);
 }
-/* Recessed circular optical shutter well behind Variant D cabochon */
+/* Soft borderless radial backing behind Variant D cabochon (clean clearance above label) */
 .tab-cam-btn::before {
   content: "";
   position: absolute;
-  inset: -2px;
+  inset: 2px;
   border-radius: 50%;
   background: radial-gradient(
     circle at 50% 54%,
-    rgba(6, 8, 13, 0.94) 58%,
-    rgba(18, 22, 32, 0.45) 100%
+    rgba(6, 8, 13, 0.72) 0%,
+    rgba(6, 8, 13, 0.24) 52%,
+    transparent 74%
   );
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow:
-    inset 0 2px 6px rgba(0, 0, 0, 0.7),
-    0 4px 12px rgba(0, 0, 0, 0.45);
+  border: none;
+  box-shadow: none;
   z-index: 1;
   pointer-events: none;
 }
 .tab-cam-btn > .pozy-squircle {
   position: relative;
   z-index: 2;
+  width: 46px;
+  height: 46px;
 }
 @media (hover: hover) {
   .tab-cam-btn:hover {
@@ -231,16 +232,18 @@
     width: 54px;
   }
   .tab-cam-btn {
-    width: 42px;
-    height: 42px;
-    margin-top: -12px;
+    width: 38px;
+    height: 38px;
+    margin-top: -22px;
     border-radius: 50%;
   }
   .tab-cam-btn::before {
     border-radius: 50%;
   }
   .tab-cam-btn > .pozy-squircle {
-    transform: scale(0.82);
+    width: 36px;
+    height: 36px;
+    transform: none;
   }
 }
 
