@@ -1,6 +1,6 @@
 /**
  * Шаг 7 («Голос и звук»): 4-точечная слепая мини-игра Вариант А (`armR -> armL -> legL -> legR`, <= 14°),
- * парктроник (`AudioFX.proximityPing` + `resetProximityGate`), прямой `speechSynthesis` (`ru-RU`) и 0 emerald в JS.
+ * сигналы наведения (`AudioFX.proximityPing` + `resetProximityGate`), прямой `speechSynthesis` (`ru-RU`) и 0 emerald в JS.
  */
 import { WELCOME_AUDIO_POSE as POSE, WELCOME_STEP_COPY as C } from "../core/welcomeContentData.js";
 import {
@@ -17,7 +17,7 @@ import { W } from "./welcomeFinishView.js";
 const M7_DONE =
   "Все 4 точки совпали на слух — так голос и автозатвор ведут на позах со скелетом и портретах";
 const M7_PLAY =
-  "На позах со скелетом и портретах веду голосом и парктроником — выставляй точки на слух";
+  "На позах со скелетом и портретах веду голосом и сигналами наведения — выставляй точки на слух";
 /** @param {number} ms */
 const band = (ms) => (ms <= 130 ? 0 : ms <= 200 ? 1 : 2);
 /** @param {() => void} fn */

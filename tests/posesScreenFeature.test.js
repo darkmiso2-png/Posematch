@@ -100,7 +100,8 @@ describe("0.3b: Poses screen, PoseRefMedia, sheets & tabBar", () => {
     screen.render(state);
     expect(root.querySelector(".mine-empty")).not.toBeNull();
     expect(root.querySelector(".pozy-squircle")).not.toBeNull();
-    expect(root.querySelector(".hub-subbar")?.hasAttribute("hidden")).toBe(true);
+    expect(root.querySelector(".hub-subbar")).toBeNull();
+    expect(root.querySelector(".hub-count")?.hasAttribute("hidden")).toBe(true);
 
     state.hubFilter = "closeup";
     screen.render(state);

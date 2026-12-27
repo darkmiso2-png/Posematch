@@ -4,6 +4,7 @@ import {
   isWelcomeSeen,
   markWelcomeSeen
 } from "../services/welcomeStorageService.js";
+import { applyCoatingTheme } from "./appLifecycleWiring.js";
 import { createWelcomeOverlay } from "./welcomeOverlay.js";
 
 /**
@@ -105,8 +106,8 @@ export function createAppWelcomeWiring(deps) {
           };
         },
         onUpdateSettings: (patch) => {
-          if (patch.coating && appShell) {
-            appShell.dataset.coating = patch.coating;
+          if (patch.coating) {
+            applyCoatingTheme(appShell, patch.coating);
           }
           updateSettings(patch);
         },

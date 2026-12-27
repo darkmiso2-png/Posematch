@@ -1,6 +1,6 @@
 /**
  * @typedef {Object} ToastShowOptions
- * @property {boolean} [star] - Показать нейтральную искру ✦ перед текстом (без зелёной точки)
+ * @property {boolean} [star] - Устаревшая совместимая опция (в Wave 2 ✦ не рендерится)
  * @property {"default" | "error"} [tone]
  * @property {number} [durationMs]
  * @property {boolean} [queue] - Поставить в очередь, если тост уже виден (без наслоения)
@@ -75,16 +75,10 @@ export function createToastController(container, options = {}) {
   container.setAttribute("role", "status");
   container.setAttribute("aria-live", "polite");
 
-  const starEl = document.createElement("span");
-  starEl.className = "toast-star";
-  starEl.setAttribute("aria-hidden", "true");
-  starEl.textContent = "✦";
-  starEl.hidden = true;
-
   const textEl = document.createElement("span");
   textEl.className = "tabnum";
 
-  container.replaceChildren(starEl, textEl);
+  container.replaceChildren(textEl);
 
   /** @returns {HTMLButtonElement} */
   function ensureActionButton() {
@@ -139,8 +133,7 @@ export function createToastController(container, options = {}) {
     if (!text || isBlocked?.()) return false;
     clearTimer();
     clearAction();
-    const { star = false, tone = "default", durationMs = 2400, action } = opts;
-    starEl.hidden = !star;
+    const { tone = "default", durationMs = 2400, action } = opts;
     textEl.textContent = text;
     if (action && typeof action.onClick === "function" && action.label) {
       const btn = ensureActionButton();

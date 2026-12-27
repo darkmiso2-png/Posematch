@@ -1,4 +1,5 @@
 /* Clear Glass, Lens Coating Liquid Glass, Pearl CTA & Ambient Background */
+:root,
 .app-shell {
   transition:
     --coat-c1 300ms ease,
@@ -172,6 +173,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  :root,
   .app-shell,
   .ambient-bg span,
   .btn-pearl {

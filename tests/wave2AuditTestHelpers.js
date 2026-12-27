@@ -259,8 +259,11 @@ export function setupWave2Dom() {
     class MockImage {
       constructor() {
         this.src = "";
+        this.complete = false;
         this.naturalWidth = 600;
         this.naturalHeight = 800;
+        this.addEventListener = vi.fn();
+        this.removeEventListener = vi.fn();
       }
     }
   );

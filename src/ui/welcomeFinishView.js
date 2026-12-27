@@ -71,8 +71,7 @@ export function createWelcomeFinishView({ onExit }) {
     mascot.pulse();
     onExit("surprise");
   };
-  const spk = h("span.wb-surprise-spark!GP", A1, "✦");
-  const sLbl = h("span!IER", { s: "z-index:2" }, spk, h("span", "Подкинь идею"));
+  const sLbl = h("span!IER", { s: "z-index:2" }, h("span", "Подкинь идею"));
   const shn = h("span.wb-surprise-sheen", A1);
   const arr = h("span.wb-surprise-arrow!R", A1, "→");
   const sBtn = hb("#wb-s8-bubble-surprise.wb-surprise-btn.opal!RWBSKP", onSurp, shn, sLbl, arr);

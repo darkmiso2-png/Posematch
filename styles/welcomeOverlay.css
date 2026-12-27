@@ -1,16 +1,4 @@
 /* Welcome Shell, Utilities, 9-Seg Progressbar, Docks & Step 1 Fan (0 emerald) */
-.app-shell[data-coating] .welcome-cinema-overlay {
-  --opal-rim: linear-gradient(
-    var(--opal-angle),
-    var(--coat-rim-1),
-    var(--coat-rim-2) 34%,
-    var(--coat-rim-3) 66%,
-    var(--coat-rim-4)
-  );
-  --glass-shadow:
-    inset 0 1px 0 #ffffff47, inset 0 -1px 0 var(--coat-glow-sec), 0 14px 32px #0000007a;
-  --pearl-shadow: inset 0 1px 0 #fff, 0 0 0 1px var(--coat-pearl-ring), 0 6px 18px #0e101442;
-}
 .welcome-cinema-overlay {
   --wb-f: "Inter", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
   --fan-w: 264px;

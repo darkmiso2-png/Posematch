@@ -81,38 +81,49 @@ export function clearTimerMap(timers) {
 }
 
 /**
- * Создаёт шапку экрана «Позы» (заголовок, кнопка загрузки фото, фильтр избранного).
+ * Создаёт компактную 1-строчную шапку экрана «Позы» (заголовок + счётчик | Собрать | ♡ | Из фото).
  * @param {() => void} onUploadPhoto
  * @param {() => void} onToggleFav
+ * @param {() => void} onToggleSeries
  * @returns {{
  *   headerBlock: HTMLDivElement,
+ *   countEl: HTMLSpanElement,
+ *   seriesTriggerBtn: HTMLButtonElement,
  *   uploadBtn: HTMLButtonElement,
  *   favFilterBtn: HTMLButtonElement
  * }}
  */
-export function buildPosesHeader(onUploadPhoto, onToggleFav) {
+export function buildPosesHeader(onUploadPhoto, onToggleFav, onToggleSeries) {
   const headerBlock = document.createElement("div");
   headerBlock.className = "hub-header-block";
 
   const head = document.createElement("div");
   head.className = "hub-head";
 
+  const titleWrap = document.createElement("div");
+  titleWrap.className = "hub-title-wrap";
+
   const titleEl = document.createElement("h1");
   titleEl.className = "hub-title";
   titleEl.textContent = "Позы";
 
+  const countEl = document.createElement("span");
+  countEl.className = "hub-count tabnum";
+
+  titleWrap.append(titleEl, countEl);
+
   const headActions = document.createElement("div");
   headActions.className = "hub-head-actions";
 
-  const uploadBtn = document.createElement("button");
-  uploadBtn.type = "button";
-  uploadBtn.id = "poses-btn-upload";
-  uploadBtn.className = "btn-pearl upload-pill-btn";
-  uploadBtn.appendChild(createUiIcon("plus", 14, 2.3));
-  const uploadSpan = document.createElement("span");
-  uploadSpan.textContent = "Загрузить фото";
-  uploadBtn.appendChild(uploadSpan);
-  uploadBtn.addEventListener("click", onUploadPhoto);
+  const seriesTriggerBtn = document.createElement("button");
+  seriesTriggerBtn.type = "button";
+  seriesTriggerBtn.id = "poses-btn-series";
+  seriesTriggerBtn.className = "series-trigger-btn";
+  seriesTriggerBtn.setAttribute("aria-label", "Собрать подборку");
+  const seriesTriggerTxt = document.createElement("span");
+  seriesTriggerTxt.textContent = "Собрать";
+  seriesTriggerBtn.append(createUiIcon("layers", 13, 1.9), seriesTriggerTxt);
+  seriesTriggerBtn.addEventListener("click", onToggleSeries);
 
   const favFilterBtn = document.createElement("button");
   favFilterBtn.type = "button";
@@ -123,15 +134,21 @@ export function buildPosesHeader(onUploadPhoto, onToggleFav) {
   favFilterBtn.appendChild(createUiIcon("heart", 16, 1.65, "none"));
   favFilterBtn.addEventListener("click", onToggleFav);
 
-  headActions.append(uploadBtn, favFilterBtn);
-  head.append(titleEl, headActions);
+  const uploadBtn = document.createElement("button");
+  uploadBtn.type = "button";
+  uploadBtn.id = "poses-btn-upload";
+  uploadBtn.className = "btn-pearl upload-pill-btn";
+  uploadBtn.appendChild(createUiIcon("plus", 14, 2.3));
+  const uploadSpan = document.createElement("span");
+  uploadSpan.textContent = "Из фото";
+  uploadBtn.appendChild(uploadSpan);
+  uploadBtn.addEventListener("click", onUploadPhoto);
 
-  const subtitle = document.createElement("p");
-  subtitle.className = "hub-subtitle";
-  subtitle.textContent = "Твоя коллекция — хранится только у тебя";
+  headActions.append(seriesTriggerBtn, favFilterBtn, uploadBtn);
+  head.append(titleWrap, headActions);
 
-  headerBlock.append(head, subtitle);
-  return { headerBlock, uploadBtn, favFilterBtn };
+  headerBlock.append(head);
+  return { headerBlock, countEl, seriesTriggerBtn, uploadBtn, favFilterBtn };
 }
 
 /**

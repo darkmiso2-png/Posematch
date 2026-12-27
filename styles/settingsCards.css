@@ -19,16 +19,17 @@
 }
 .coating-row {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
 }
 .coating-lens-btn {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  padding: 9px 4px 8px;
+  min-height: 64px;
+  gap: 6px;
+  padding: 8px 2px 7px;
   border-radius: 15px;
   background: rgba(255, 255, 255, 0.035);
   border: 1px solid rgba(255, 255, 255, 0.07);
@@ -43,20 +44,33 @@
   transform: scale(0.96);
 }
 .coating-lens-btn.is-active {
-  background: rgba(255, 255, 255, 0.09);
+  background: linear-gradient(
+    var(--opal-angle),
+    color-mix(in srgb, var(--coat-c1) 20%, rgba(255, 255, 255, 0.06)),
+    color-mix(in srgb, var(--coat-c2) 16%, rgba(255, 255, 255, 0.04))
+  );
   border-color: var(--coat-rim-1);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.22),
     0 6px 16px var(--coat-glow-soft);
 }
+[data-coating="opal"] .coating-lens-btn.is-active {
+  background: linear-gradient(
+    var(--opal-angle),
+    rgba(199, 210, 254, 0.22) 0%,
+    rgba(153, 246, 228, 0.14) 50%,
+    rgba(249, 168, 212, 0.14) 100%
+  );
+}
 .coating-lens {
   position: relative;
-  width: 34px;
-  height: 34px;
-  border-radius: 12px;
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
   padding: 2px;
   display: grid;
   place-items: center;
+  flex-shrink: 0;
   transition:
     transform 240ms var(--spring-snappy),
     box-shadow 260ms ease;
@@ -68,7 +82,7 @@
   position: relative;
   width: 100%;
   height: 100%;
-  border-radius: 10px;
+  border-radius: 8px;
   display: block;
   box-shadow:
     inset 0 1px 2px rgba(255, 255, 255, 0.42),
@@ -77,58 +91,80 @@
 .coating-lens-core::after {
   content: "";
   position: absolute;
-  top: 4px;
-  left: 5px;
-  width: 9px;
-  height: 5px;
+  top: 3px;
+  left: 4px;
+  width: 8px;
+  height: 4px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.55);
+  background: rgba(255, 255, 255, 0.58);
   transform: rotate(-28deg);
-  filter: blur(0.6px);
+  filter: blur(0.5px);
+}
+.coating-lens--opal {
+  background: linear-gradient(
+    135deg,
+    #eef2ff 0%,
+    #c7d2fe 26%,
+    #99f6e4 52%,
+    #f9a8d4 78%,
+    #fde68a 100%
+  );
+  box-shadow: 0 4px 12px rgba(199, 210, 254, 0.3);
+}
+.coating-lens--opal .coating-lens-core {
+  background: radial-gradient(
+    circle at 26% 22%,
+    rgba(248, 250, 255, 0.72) 0%,
+    rgba(199, 210, 254, 0.52) 26%,
+    rgba(153, 246, 228, 0.36) 52%,
+    rgba(249, 168, 212, 0.24) 72%,
+    #121622 88%,
+    #0e1014 100%
+  );
 }
 .coating-lens--sakura {
-  background: linear-gradient(135deg, #fbcfe8 0%, #fde68a 48%, #f5b8d4 78%, #c7d2fe 100%);
-  box-shadow: 0 4px 14px rgba(251, 207, 232, 0.28);
+  background: linear-gradient(135deg, #fbcfe8 0%, #f472b6 48%, #f9a8d4 78%, #e9d5ff 100%);
+  box-shadow: 0 4px 12px rgba(244, 114, 182, 0.28);
 }
 .coating-lens--sakura .coating-lens-core {
   background: radial-gradient(
     circle at 28% 24%,
-    rgba(251, 207, 232, 0.62) 0%,
-    rgba(253, 230, 138, 0.34) 42%,
-    #181520 82%,
+    rgba(251, 207, 232, 0.64) 0%,
+    rgba(244, 114, 182, 0.48) 46%,
+    #1c131d 84%,
     #0e1014 100%
   );
 }
-.coating-lens--opal {
-  background: linear-gradient(135deg, #c7d2fe 0%, #f9a8d4 36%, #fde68a 68%, #99f6e4 100%);
-  box-shadow: 0 4px 14px rgba(199, 210, 254, 0.26);
+.coating-lens--champagne {
+  background: linear-gradient(135deg, #fef3c7 0%, #dda458 48%, #fde68a 78%, #f5d0b5 100%);
+  box-shadow: 0 4px 12px rgba(221, 164, 88, 0.28);
 }
-.coating-lens--opal .coating-lens-core {
+.coating-lens--champagne .coating-lens-core {
   background: radial-gradient(
     circle at 28% 24%,
-    rgba(199, 210, 254, 0.58) 0%,
-    rgba(249, 168, 212, 0.3) 40%,
-    rgba(153, 246, 228, 0.22) 66%,
-    #121622 86%,
+    rgba(254, 243, 199, 0.64) 0%,
+    rgba(221, 164, 88, 0.46) 46%,
+    #1c1812 84%,
     #0e1014 100%
   );
 }
 .coating-lens--mint {
-  background: linear-gradient(135deg, #e2e8f0 0%, #99f6e4 45%, #bae6fd 76%, #c7d2fe 100%);
-  box-shadow: 0 4px 14px rgba(153, 246, 228, 0.24);
+  background: linear-gradient(135deg, #f1f5f9 0%, #72b8f8 48%, #bae6fd 78%, #e2e8f0 100%);
+  box-shadow: 0 4px 12px rgba(114, 184, 248, 0.28);
 }
 .coating-lens--mint .coating-lens-core {
   background: radial-gradient(
     circle at 28% 24%,
-    rgba(226, 232, 240, 0.54) 0%,
-    rgba(153, 246, 228, 0.38) 44%,
-    #111a1e 82%,
+    rgba(241, 245, 249, 0.62) 0%,
+    rgba(114, 184, 248, 0.46) 46%,
+    #111822 84%,
     #0e1014 100%
   );
 }
 .coating-lens-label {
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 500;
+  letter-spacing: -0.01em;
   color: var(--ink-2);
   white-space: nowrap;
 }

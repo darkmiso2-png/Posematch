@@ -1,35 +1,54 @@
-/* Step 3 Coating Lenses & Compact Viewport Overrides (pre-extract Wave 2, 0 emerald) */
+/* Step 3 Coating Lenses & Compact Viewport Overrides (Wave 2 4 themes, 0 emerald) */
 .wb-s8-lens-mini {
-  width: 20px;
-  height: 20px;
-  border-radius: 7px;
+  width: 18px;
+  height: 18px;
+  border-radius: 6px;
   padding: 1.5px;
+  flex-shrink: 0;
 }
 .wb-style-lens-core {
   width: 100%;
   height: 100%;
-  border-radius: 5.5px;
-}
-.wb-style-lens--sakura {
-  background: linear-gradient(135deg, #fbcfe8, #fde68a 48%, #c7d2fe);
-  box-shadow: 0 0 12px rgba(251, 207, 232, 0.46);
-}
-.wb-style-lens--sakura .wb-style-lens-core {
-  background: radial-gradient(circle at 30% 26%, #fff9f5, #fbcfe8 46%, #fde68a 82%, #9d7ea8);
+  border-radius: 4.5px;
 }
 .wb-style-lens--opal {
-  background: linear-gradient(135deg, #c7d2fe, #f9a8d4 40%, #99f6e4);
-  box-shadow: 0 0 12px rgba(199, 210, 254, 0.5);
+  background: linear-gradient(135deg, #eef2ff, #c7d2fe 26%, #99f6e4 52%, #f9a8d4 78%, #fde68a);
+  box-shadow: 0 0 10px rgba(199, 210, 254, 0.48);
 }
 .wb-style-lens--opal .wb-style-lens-core {
-  background: radial-gradient(circle at 30% 26%, #ffffff, #c7d2fe 42%, #f9a8d4 76%, #64748b);
+  background: radial-gradient(circle at 28% 24%, #ffffff, #c7d2fe 38%, #99f6e4 68%, #64748b);
+}
+.wb-style-lens--sakura {
+  background: linear-gradient(135deg, #fbcfe8, #f472b6 50%, #e9d5ff);
+  box-shadow: 0 0 10px rgba(244, 114, 182, 0.44);
+}
+.wb-style-lens--sakura .wb-style-lens-core {
+  background: radial-gradient(circle at 30% 26%, #fff5f9, #fbcfe8 42%, #f472b6 76%, #6b3b60);
+}
+.wb-style-lens--champagne {
+  background: linear-gradient(135deg, #fef3c7, #dda458 50%, #f5d0b5);
+  box-shadow: 0 0 10px rgba(221, 164, 88, 0.44);
+}
+.wb-style-lens--champagne .wb-style-lens-core {
+  background: radial-gradient(circle at 30% 26%, #fffbeb, #fef3c7 42%, #dda458 76%, #5c4529);
 }
 .wb-style-lens--mint {
-  background: linear-gradient(135deg, #e2e8f0, #99f6e4 45%, #c7d2fe);
-  box-shadow: 0 0 12px rgba(153, 246, 228, 0.46);
+  background: linear-gradient(135deg, #f1f5f9, #72b8f8 50%, #bae6fd);
+  box-shadow: 0 0 10px rgba(114, 184, 248, 0.44);
 }
 .wb-style-lens--mint .wb-style-lens-core {
-  background: radial-gradient(circle at 30% 26%, #f8fafc, #99f6e4 48%, #c7d2fe 82%, #475569);
+  background: radial-gradient(circle at 30% 26%, #f8fafc, #bae6fd 42%, #72b8f8 76%, #334a66);
+}
+@media (max-width: 380px) {
+  .wb-s8-coat-pill {
+    padding: 0 3px;
+    gap: 3px;
+    font-size: 10.5px;
+  }
+  .wb-s8-lens-mini {
+    width: 15px;
+    height: 15px;
+  }
 }
 
 @media (max-height: 700px) {

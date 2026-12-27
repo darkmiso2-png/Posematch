@@ -96,6 +96,7 @@
   color: var(--ink-2);
 }
 .sheet-close-btn {
+  position: relative;
   width: 32px;
   height: 32px;
   border-radius: 50%;
@@ -110,6 +111,12 @@
     background 0.18s ease,
     color 0.18s ease,
     transform 0.16s var(--spring);
+}
+.sheet-close-btn::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
 }
 @media (hover: hover) {
   .sheet-close-btn:hover {

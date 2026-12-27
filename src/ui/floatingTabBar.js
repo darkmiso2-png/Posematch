@@ -14,11 +14,9 @@ const TAB_ICON_SPECS = {
     { tag: "rect", x: "3.5", y: "13.5", width: "7", height: "7", rx: "2" },
     { tag: "rect", x: "13.5", y: "13.5", width: "7", height: "7", rx: "2" }
   ],
-  sparkle: [
-    {
-      tag: "path",
-      d: "M12 2.8 C12.55 8.1 15.9 11.45 21.2 12 C15.9 12.55 12.55 15.9 12 21.2 C11.45 15.9 8.1 12.55 2.8 12 C8.1 11.45 11.45 8.1 12 2.8 Z"
-    }
+  compass: [
+    { tag: "circle", cx: "12", cy: "12", r: "9" },
+    { tag: "polygon", points: "16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" }
   ],
   gallery: [
     { tag: "rect", x: "3.5", y: "4.5", width: "17", height: "15", rx: "3.5" },
@@ -197,7 +195,7 @@ export function createFloatingTabBar(options) {
   }
 
   const posesBtn = makeTabBtn("hub", "pose", "Позы", () => handleTabClick("hub"));
-  const ideasBtn = makeTabBtn("ideas", "sparkle", "Идеи", () => handleTabClick("ideas"));
+  const ideasBtn = makeTabBtn("ideas", "compass", "Идеи", () => handleTabClick("ideas"));
   const galleryBtn = makeTabBtn("gallery", "gallery", "Галерея", () => handleTabClick("gallery"));
   const settingsBtn = makeTabBtn("settings", "settings", "Настройки", () => {
     cancelLaunch();
