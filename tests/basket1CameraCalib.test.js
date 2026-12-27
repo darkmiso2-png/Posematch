@@ -118,7 +118,7 @@ describe("Basket 1 (@camera-calib): Camera & Calibration", () => {
       ["camera", /\.thumb-btn\s*\{[^}]*grid-column:\s*3;[^}]*end;/s],
       ["cameraDock", /\.morph-head\s*\{[^}]*gap:\s*8px;/s],
       ["cameraDock", /\.morph-dock\.is-expanded\s*\{[^}]*6px 6px 10px;/s],
-      ["cameraDock", /\.thresh-shell\.is-hidden\s*\{[^}]*margin-top:\s*-8px;/s],
+      ["cameraDockControls", /\.thresh-shell\.is-hidden\s*\{[^}]*margin-top:\s*-8px;/s],
       ["cameraStyleOverlay", /\.adj-chip:disabled\s*\{[^}]*0\.62/s],
       ["cameraFx", /\.morph-dock-wrap\.is-dock-open\s*\{\s*opacity:\s*1;/s],
       ["calibration", /\.calib-framing-bar\s*\{[^}]*rgba\(12,\s*15,\s*22,\s*0\.78\)/s]

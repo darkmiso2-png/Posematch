@@ -5,11 +5,8 @@ import { createSettingsCoreSections } from "./settingsCoreSections.js";
 import { createDiagnosticsTapToggle, downloadPosesJsonFile } from "./settingsDataHelpers.js";
 import { createDiagnosticsSection } from "./settingsDiagnosticsSection.js";
 import { createAboutPozyCard, createAppDataSection } from "./settingsExtraSections.js";
-import {
-  createCoatingCard,
-  createPrivacyBadge,
-  createSectionLabel
-} from "./settingsViewHelpers.js";
+import { createCoatingCard, createPrivacyBadge } from "./settingsCoatingCard.js";
+import { createSectionLabel } from "./settingsViewHelpers.js";
 
 /**
  * @typedef {Object} SettingsScreenActions

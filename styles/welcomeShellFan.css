@@ -1,0 +1,70 @@
+/* Welcome Step 1 Fan Cards & Compact Viewport Media (pre-extract Wave 2, 0 emerald) */
+.wb-fan-card {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  width: var(--fan-w);
+  height: var(--fan-h);
+  border-radius: 22px;
+  overflow: hidden;
+  background: #131720;
+  border: 1px solid #ffffff38;
+  box-shadow: 0 20px 42px #0009;
+  transition: 720ms var(--spring);
+}
+.wb-fan-card:is([data-slot="left"], [data-slot="right"]) {
+  transform: translate3d(calc(-50% + var(--fan-dx) * var(--fd, 1)), 14px, 0)
+    rotate(calc(8.5deg * var(--fd, 1))) scale(0.82);
+  opacity: 0.88;
+  z-index: 2;
+}
+.wb-fan-card[data-slot="left"] {
+  --fd: -1;
+}
+.wb-fan-card[data-slot="center"] {
+  transform: translate3d(-50%, 0, 0);
+  z-index: 3;
+  border-color: var(--coat-rim-1);
+  box-shadow:
+    0 22px 44px #000c,
+    0 0 28px var(--coat-glow-soft);
+}
+.wb-fan-card[data-slot="back"] {
+  transform: translate3d(-50%, 26px, 0) scale(0.62);
+  opacity: 0;
+  z-index: 1;
+}
+.wb-step1-panel.is-animating .wb-fan-card {
+  transition: none;
+  animation: wbIn 0.8s var(--spring) 0.52s both;
+  --fx: -50%;
+  --fy: 18px;
+  --fs: 0.72;
+}
+.wb-step1-panel.is-animating .wb-fan-card[data-slot="center"] {
+  --fo: 0.14;
+  --fy: 36px;
+  --fs: 1.36;
+  animation: wbIn 1.25s var(--spring) both;
+}
+.wb-step1-panel.is-animating .wb-step1-dock {
+  animation: wbIn 0.48s var(--spring) 0.82s both;
+}
+@keyframes wbIn {
+  from {
+    opacity: var(--fo, 0);
+    transform: translate3d(var(--fx, 0), var(--fy, 20px), 0) scale(var(--fs, 1));
+  }
+}
+
+@media (max-height: 700px) {
+  .welcome-cinema-overlay {
+    --fan-w: 204px;
+    --fan-h: 284px;
+    --fan-dx: 98px;
+    --halo-sz: 112px;
+    --pozy-s2: 70px;
+    --title-sz: 19px;
+    --title-sm: 17.5px;
+  }
+}

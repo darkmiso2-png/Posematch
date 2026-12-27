@@ -1,14 +1,9 @@
-import {
-  resolveCameraNoPoseUiState,
-  shouldResetNoPoseDismissed
-} from "../../core/cameraFreeShotLogic.js";
 import { resolveCameraTrackingState } from "../../core/poseHints.js";
-import { AudioFX } from "../../services/audioFx.js";
-import { setSpeechUnavailableHandler } from "../../services/audioVoiceService.js";
-import { clearActivePose, getState, navigateTo } from "../../state/store.js";
+import { getState, navigateTo } from "../../state/store.js";
 import { createCameraPhotoOverlay } from "../cameraPhotoOverlay.js";
 import { createScreenNotice } from "../screenNotice.js";
 import { createCameraDock } from "./cameraDock.js";
+import { createCameraScreenActions } from "./cameraScreenActions.js";
 import {
   applyCameraScreenHud,
   bindCameraScreenControls,
@@ -20,8 +15,8 @@ import { mountCameraHeader, mountCameraViewport, mountShutterRow } from "./camer
 const SHUTTER_RING_RADIUS = 33;
 
 /**
- * Экран 3: Полноэкранная Камера v1.3, компактная шапка `⊞  ◯ %  [⏱|⚡|⚙]`,
- * морфинг-док «Вид / Режим» и состояние «Нет доступа к камере».
+ * Экран 3: Полноэкранная Камера v1.3, компактная шапка, морфинг-док «Вид / Режим»
+ * и состояния ошибок камеры.
  * @param {HTMLElement} root
  * @param {{
  *   onSelectCamera?: (id: string) => void,
@@ -51,11 +46,34 @@ export function createCameraScreen(root, actions) {
   let waveB = null;
   /** @type {ReturnType<typeof import("./cameraHudMentor.js").createCameraHudMentor> | null} */
   let hudMentor = null;
-  const clearCanvasNow = () => {
-    const c = viewport.overlayCanvas;
-    const ctx = c.getContext?.("2d");
-    if (ctx && c.width && c.height) ctx.clearRect(0, 0, c.width, c.height);
-  };
+  /** @type {ReturnType<typeof import("./cameraNoPoseCard.js").mountCameraNoPoseCard> | null} */
+  let noPoseCardRef = null;
+  /** @type {ReturnType<typeof import("./cameraFreeShotView.js").mountCameraFreeShotView> | null} */
+  let freePoseViewRef = null;
+
+  /** @type {import("../../core/cameraHudLogic.js").CameraErrorInfo | null} */
+  let cameraErrorInfo = null;
+  let lastHudScore = 0;
+  let lastHudHint = "";
+  let lastHoldMs = 0;
+  /** @type {import("../../core/types.js").CameraTrackingState} */
+  let lastTrackingState = getState().activeReference ? "waiting" : "free";
+
+  const screenActions = createCameraScreenActions({
+    overlayCanvas: viewport.overlayCanvas,
+    photoOverlay,
+    showNotice,
+    getNoPoseCard: () => noPoseCardRef,
+    getFreePoseView: () => freePoseViewRef,
+    onPoseCleared: () => {
+      lastHudScore = 0;
+      lastHudHint = "";
+      lastHoldMs = 0;
+      lastTrackingState = "free";
+      render(getState());
+    }
+  });
+
   const dock = createCameraDock({
     onOpenChange: (open) => {
       if (open) {
@@ -76,18 +94,7 @@ export function createCameraScreen(root, actions) {
     onResetTransform: () => gestures?.resetDragHint(),
     isSpotAnchorActive: () => Boolean(waveB?.spotAnchor.isActive()),
     onToggleSpotAnchor: () => Boolean(waveB?.toggleSpotAnchor()),
-    onClearPose: () => {
-      noPoseDismissed = true;
-      AudioFX.resetProximityGate();
-      photoOverlay.hide();
-      clearCanvasNow();
-      clearActivePose();
-      lastHudScore = 0;
-      lastHudHint = "";
-      lastHoldMs = 0;
-      lastTrackingState = "free";
-      render(getState());
-    }
+    onClearPose: screenActions.handleClearPose
   });
   const bottom = mountShutterRow(dock.el);
   const openHub = () => {
@@ -120,58 +127,20 @@ export function createCameraScreen(root, actions) {
     },
     onDismissNoPose: () => {
       clearNotice();
-      noPoseDismissed = true;
-      syncNoPoseUi(getState());
+      screenActions.dismissNoPose();
     },
     onSeriesPoseStep: actions.onSeriesPoseStep,
     onFlashModeChange: actions.onFlashModeChange,
     onSpotAnchorActiveChange: (active) => dock.syncSpotAnchor?.(active)
   });
-  const { denied, freePoseView, noPoseCard, topControls } = sub;
+  const { denied, topControls } = sub;
+  noPoseCardRef = sub.noPoseCard;
+  freePoseViewRef = sub.freePoseView;
   waveB = sub.waveB;
   hudMentor = sub.hudMentor;
   gestures = sub.gestures;
   const { guides, seriesBar, captureFx } = waveB;
   resetFocusMode = () => captureFx.setFocusMode(false);
-
-  /** @type {import("../../core/cameraHudLogic.js").CameraErrorInfo | null} */
-  let cameraErrorInfo = null;
-  let noPoseDismissed = false;
-  let isTimerRunning = false;
-  let missingRuVoiceNotified = false;
-  let lastHudScore = 0;
-  let lastHudHint = "";
-  let lastHoldMs = 0;
-  /** @type {import("../../core/types.js").CameraTrackingState} */
-  let lastTrackingState = getState().activeReference ? "waiting" : "free";
-
-  const syncNoPoseUi = (/** @type {import("../../core/types.js").AppState} */ state) => {
-    const r = state.runtime;
-    const isCameraScreen = state.currentScreen === "camera";
-    const ui = resolveCameraNoPoseUiState({
-      hasPose: Boolean(state.activeReference),
-      hasCameraError: Boolean(r.cameraError),
-      isTimerRunning,
-      noPoseDismissed,
-      isCameraScreen
-    });
-    noPoseCard.sync({ show: ui.showNoPoseCard, isCameraScreen });
-    freePoseView.sync(ui.showFreePosePill);
-    return ui;
-  };
-
-  function notifyMissingRuVoice() {
-    if (missingRuVoiceNotified) return;
-    missingRuVoiceNotified = true;
-    showNotice(
-      "Озвучка речи недоступна в этом браузере или не установлен русский TTS (включён звуковой сигнал)",
-      "info"
-    );
-  }
-
-  setSpeechUnavailableHandler(() => {
-    if (getState().settings.voice) notifyMissingRuVoice();
-  });
 
   function applyHudState() {
     applyCameraScreenHud({
@@ -196,10 +165,7 @@ export function createCameraScreen(root, actions) {
     topControls,
     actions,
     clearNotice,
-    onBeforeShutterNoPose: () => {
-      noPoseDismissed = true;
-      syncNoPoseUi(getState());
-    }
+    onBeforeShutterNoPose: screenActions.dismissNoPose
   });
 
   /**
@@ -244,23 +210,16 @@ export function createCameraScreen(root, actions) {
     topControls,
     waveB,
     hudMentor,
-    syncNoPoseUi,
+    syncNoPoseUi: screenActions.syncNoPoseUi,
     getGestures: () => gestures,
     getCameraErrorInfo: () => cameraErrorInfo,
-    clearCanvasNow,
+    clearCanvasNow: screenActions.clearCanvasNow,
     applyHudState
   };
 
   /** @param {import("../../core/types.js").AppState} state */
   function render(state) {
-    if (
-      shouldResetNoPoseDismissed({
-        hasPose: Boolean(state.activeReference),
-        isCameraScreen: state.currentScreen === "camera"
-      })
-    ) {
-      noPoseDismissed = false;
-    }
+    screenActions.maybeResetNoPose(state);
     renderCameraScreenState(renderDeps, state);
   }
 
@@ -277,7 +236,7 @@ export function createCameraScreen(root, actions) {
     },
     showNotice,
     clearNotice,
-    notifyMissingRuVoice,
+    notifyMissingRuVoice: screenActions.notifyMissingRuVoice,
     updateHud,
     triggerFlash,
     /**
@@ -294,11 +253,11 @@ export function createCameraScreen(root, actions) {
     /** @param {number | null} secondsLeft */
     setTimerCountdown(secondsLeft) {
       const active = typeof secondsLeft === "number" && secondsLeft > 0;
-      isTimerRunning = active;
+      screenActions.setTimerRunning(active);
       viewport.viewportBox.dataset.timerSec = active ? String(secondsLeft) : "";
       bottom.btnShutter.setAttribute("aria-busy", String(active));
       guides.setTimerCountdown(secondsLeft);
-      syncNoPoseUi(getState());
+      screenActions.syncNoPoseUi(getState());
     },
     /** @param {boolean} active */
     setScreenFlash(active) {
@@ -320,15 +279,14 @@ export function createCameraScreen(root, actions) {
       captureFx.setFocusMode(next);
     },
     cleanup() {
-      noPoseDismissed = false;
-      isTimerRunning = false;
+      screenActions.reset();
       dock.cleanup();
       root.classList.remove("has-morph-open");
       photoOverlay.hide();
       gestures?.cleanup();
       hudMentor?.cleanup();
       waveB.cleanup();
-      noPoseCard.cleanup();
+      noPoseCardRef?.cleanup();
       denied.mascot.update({ active: false });
     }
   };

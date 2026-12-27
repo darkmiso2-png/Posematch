@@ -177,7 +177,7 @@ describe("QA Batch P02: BUG-02 (Segments) & BUG-34 (Settings layout & range fill
   });
 
   it("BUG-34 Range Fill: initializes and updates .set-range-fill on input, change, and programmatic reset", () => {
-    const controlsCss = readRepoFile("styles/controls.css");
+    const controlsCss = readRepoFile("styles/rangeSlider.css");
     expect(controlsCss).toMatch(/\.set-range-fill\s*\{[^}]*background:[^;]*--coat-c1[^;]*--pearl/s);
 
     const onThresholdChange = vi.fn();

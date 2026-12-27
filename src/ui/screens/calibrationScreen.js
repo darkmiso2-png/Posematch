@@ -1,10 +1,5 @@
 import { toggleJointVisibility } from "../../core/calibrationLogic.js";
-import {
-  createCalibrationSnapshot,
-  popCalibrationHistory,
-  pushCalibrationHistory,
-  resolveCalibrationFraming
-} from "../../core/calibrationLoupeLogic.js";
+import { resolveCalibrationFraming } from "../../core/calibrationLoupeLogic.js";
 import { FRAMING_LABELS } from "../../core/constants.js";
 import { clamp } from "../../core/poseMath.js";
 import { DEFAULT_SILHOUETTE_OPACITY, isDraftNoHumanBlocked } from "../../core/trackingModeLogic.js";
@@ -22,6 +17,7 @@ import {
   initializeCalibrationDraftSession,
   mirrorDraftFacePose
 } from "./calibrationDraftSession.js";
+import { createCalibrationHistory } from "./calibrationHistory.js";
 import { createCalibrationLoaders } from "./calibrationLoaders.js";
 import { bindCalibrationScreenEvents } from "./calibrationScreenBindings.js";
 import {
@@ -80,14 +76,13 @@ export function createCalibrationScreen(root, callbacks = {}) {
     defaultTone: "error"
   });
 
-  const syncUndoButton = () => {
-    const blocked = isDraftNoHumanBlocked(getState().draftCalibration);
-    dom.undoBtn.disabled = blocked || s.historyStack.length === 0;
-  };
-  const dismissUnclump = () => {
-    s.unclumpPillVisible = false;
-    s.unclumpedJointIndices = [];
-  };
+  const history = createCalibrationHistory({
+    undoBtn: dom.undoBtn,
+    getDraft: () => getState().draftCalibration,
+    state: s
+  });
+  const { syncUndoButton, dismissUnclump, pushHistory, commitHistorySnapshot, popHistory } =
+    history;
   const syncDraftFaceForMirror = () => {
     s.faceData = s.initialFaceData
       ? s.isMirrored
@@ -126,30 +121,6 @@ export function createCalibrationScreen(root, callbacks = {}) {
     });
   }
 
-  /** @param {import("../../core/types.js").PoseReference} draft */
-  const pushHistory = (draft) => {
-    s.historyStack = pushCalibrationHistory(
-      s.historyStack,
-      createCalibrationSnapshot(
-        draft.landmarks,
-        s.isMirrored,
-        s.isSwappedLr,
-        s.targetPitchDeg,
-        s.currentFraming
-      )
-    );
-    syncUndoButton();
-  };
-  /** @param {import("../../core/calibrationLoupeLogic.js").CalibrationHistoryEntry} entry */
-  const commitHistorySnapshot = (entry) => {
-    s.historyStack = pushCalibrationHistory(s.historyStack, entry);
-    syncUndoButton();
-  };
-  const popHistory = () => {
-    const popped = popCalibrationHistory(s.historyStack);
-    s.historyStack = popped.stack;
-    return popped.entry;
-  };
   const updateFramingUi = () =>
     syncCalibrationFramingUi({
       dom,
@@ -190,13 +161,7 @@ export function createCalibrationScreen(root, callbacks = {}) {
   function toggleJoint(idx) {
     const draft = getState().draftCalibration;
     if (!draft || idx < 0 || s.trackingMode !== "skeleton" || isDraftNoHumanBlocked(draft)) return;
-    const snap = createCalibrationSnapshot(
-      draft.landmarks,
-      s.isMirrored,
-      s.isSwappedLr,
-      s.targetPitchDeg,
-      s.currentFraming
-    );
+    const snap = history.makeSnapshot(draft);
     if (toggleJointVisibility(draft.landmarks, idx) === null) return;
     dismissUnclump();
     dom.mentorUi.clearExplanation();
@@ -241,14 +206,7 @@ export function createCalibrationScreen(root, callbacks = {}) {
     pushHistory,
     commitHistorySnapshot,
     popHistory,
-    resetEditorSession: () => {
-      s.isMirrored = false;
-      s.isSwappedLr = false;
-      s.showSwapHint = false;
-      dismissUnclump();
-      s.historyStack = [];
-      syncUndoButton();
-    },
+    resetEditorSession: history.resetEditorSession,
     hideLoupe,
     updateFramingUi,
     updateLayerUi,

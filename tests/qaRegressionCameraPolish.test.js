@@ -245,7 +245,8 @@ describe("QA Parity Wave 5: E2 Camera P2 Polish (BUG-08, 32, 46, 47, 53, 54)", (
     expect(capsule.classList.contains("is-flash-on")).toBe(false);
     expect(capsule.classList.contains("is-on")).toBe(false);
 
-    const headerCss = readRel("styles/cameraHeader.css");
+    const headerCss =
+      readRel("styles/cameraHeader.css") + "\n" + readRel("styles/cameraHeaderRail.css");
     expect(headerCss).toMatch(/\.cap-btn\.is-flash-on\s*\{[^}]*color:\s*#fde68a;/s);
     expect(headerCss).toMatch(/\.cap-btn\.is-flash-on:hover\s*\{[^}]*color:\s*#fde68a;/s);
     expect(headerCss).not.toMatch(/\.cam-right-capsule\.is-flash-on/);
