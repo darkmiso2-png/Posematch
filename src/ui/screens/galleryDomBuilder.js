@@ -40,17 +40,6 @@ export function mountGalleryShell(root) {
   const stageInner = mk("div", "gal-stage-inner");
   const stageMedia = mk("div", "gal-stage-media");
 
-  const xrayPill = mk("button", "gal-xray-pill clear-glass", "gal-xray-pill");
-  xrayPill.type = "button";
-  xrayPill.tabIndex = -1;
-  xrayPill.setAttribute("aria-hidden", "true");
-  xrayPill.setAttribute("aria-expanded", "false");
-  xrayPill.setAttribute("aria-label", "Пояснение точности от Пози");
-  const xrayPct = mk("span", "gal-xray-pct tabnum");
-  const xrayLbl = mk("span", "gal-xray-lbl");
-  xrayLbl.textContent = "Точность";
-  xrayPill.append(xrayPct, xrayLbl);
-
   const unrecognizedPill = mk(
     "button",
     "gal-unrecognized-pill clear-glass",
@@ -75,13 +64,6 @@ export function mountGalleryShell(root) {
   xrayWhisper.append(xrayWhisperPozy, xrayWhisperText, xrayWhisperStep);
 
   const stageTools = mk("div", "gal-stage-tools");
-  const btnCompare = mk("button", "gal-stage-chip clear-glass", "gal-btn-compare");
-  btnCompare.type = "button";
-  btnCompare.setAttribute("aria-pressed", "false");
-  const compareLbl = mk("span");
-  compareLbl.textContent = "Эталон";
-  btnCompare.append(createUiIcon("layers", 13, 2), compareLbl);
-
   const btnSkeleton = mk("button", "gal-stage-chip clear-glass", "gal-btn-skeleton");
   btnSkeleton.type = "button";
   btnSkeleton.setAttribute("aria-pressed", "false");
@@ -92,9 +74,18 @@ export function mountGalleryShell(root) {
   btnSkeletonDot.hidden = true;
   btnSkeleton.append(createUiIcon("skeletonNodes", 13, 2), skelLbl, btnSkeletonDot);
 
-  stageTools.append(btnCompare, btnSkeleton);
-  stageInner.append(stageMedia, xrayPill, unrecognizedPill, xrayWhisper, stageTools);
+  const btnCompare = mk("button", "gal-stage-chip clear-glass", "gal-btn-compare");
+  btnCompare.type = "button";
+  btnCompare.setAttribute("aria-pressed", "false");
+  const compareLbl = mk("span");
+  compareLbl.textContent = "50/50";
+  btnCompare.append(createUiIcon("layers", 13, 2), compareLbl);
+
+  stageTools.append(btnSkeleton, btnCompare);
+  stageInner.append(stageMedia, unrecognizedPill, xrayWhisper, stageTools);
   stage.appendChild(stageInner);
+
+  const splitScrubberSlot = mk("div", "gal-split-scrubber-slot");
 
   const metaRow = mk("div", "gal-meta-row");
   const metaLeft = mk("div", "gal-meta-left");
@@ -105,6 +96,7 @@ export function mountGalleryShell(root) {
   metaLeft.append(metaTitle, metaScore);
 
   const metaSubrow = mk("div", "gal-meta-subrow");
+  const metaDetails = mk("span", "gal-meta-details tabnum", "gal-meta-details");
   const metaBestInline = mk("button", "gal-best-inline", "gal-best-inline");
   metaBestInline.type = "button";
   metaBestInline.setAttribute("aria-expanded", "false");
@@ -112,8 +104,7 @@ export function mountGalleryShell(root) {
   const bestInlineLbl = mk("span");
   bestInlineLbl.textContent = "Лучший кадр серии";
   metaBestInline.append(createUiIcon("star", 11, 1.8, "currentColor"), bestInlineLbl);
-  const metaDetails = mk("span", "gal-meta-details tabnum", "gal-meta-details");
-  metaSubrow.append(metaBestInline, metaDetails);
+  metaSubrow.append(metaDetails, metaBestInline);
 
   const mentorTip = mk("button", "gal-mentor-tip", "gal-mentor-tip");
   mentorTip.type = "button";
@@ -144,18 +135,24 @@ export function mountGalleryShell(root) {
   dlLbl.textContent = "Скачать";
   btnDownload.append(createUiIcon("download", 14, 2.2), dlLbl);
 
+  const btnShare = mk("button", "gal-share-btn clear-glass", "gal-btn-share");
+  btnShare.type = "button";
+  btnShare.setAttribute("aria-label", "Поделиться снимком");
+  btnShare.title = "Поделиться";
+  btnShare.appendChild(createUiIcon("share", 15, 1.9));
+
   const btnDelete = mk("button", "gal-del-btn clear-glass", "gal-btn-delete");
   btnDelete.type = "button";
   btnDelete.setAttribute("aria-label", "Удалить кадр");
   btnDelete.title = "Удалить кадр";
   btnDelete.appendChild(createUiIcon("trash", 15, 1.9));
-  actionsBar.append(btnRetake, btnDownload, btnDelete);
+  actionsBar.append(btnRetake, btnDownload, btnShare, btnDelete);
 
   const strip = mk("div", "gal-strip", "gal-strip");
   strip.setAttribute("role", "listbox");
   strip.setAttribute("aria-label", "Плёнка снимков");
 
-  contentBox.append(stage, metaRow, actionsBar, strip);
+  contentBox.append(stage, splitScrubberSlot, metaRow, actionsBar, strip);
 
   const emptyBox = mk("div", "gal-empty", "gal-empty");
   emptyBox.hidden = true;
@@ -170,9 +167,7 @@ export function mountGalleryShell(root) {
     stage,
     stageInner,
     stageMedia,
-    xrayPill,
-    xrayPct,
-    xrayLbl,
+    splitScrubberSlot,
     unrecognizedPill,
     xrayWhisper,
     xrayWhisperPozy,
@@ -194,6 +189,7 @@ export function mountGalleryShell(root) {
     xrayCoachSlot,
     btnRetake,
     btnDownload,
+    btnShare,
     btnDelete,
     strip,
     emptyBox

@@ -339,7 +339,7 @@ describe("Wave 1 Audit Polish — Frozen Acceptance Cases (AC-101..AC-112)", () 
     }
   });
 
-  it("AC-108: TabBar keeps Камера/Снять always visible, 92px bottom scrim, and Ideas button uses ✦ without cat", () => {
+  it("AC-108: TabBar keeps Снять always visible, 92px bottom scrim, and Ideas header uses winking mini-Pozy", () => {
     setupDom();
     const host = document.createElement("div");
     const tabBar = createFloatingTabBar({
@@ -349,8 +349,8 @@ describe("Wave 1 Audit Polish — Frozen Acceptance Cases (AC-101..AC-112)", () 
     });
     const st = createInitialState();
     for (const [scr, ref, lbl] of /** @type {const} */ ([
-      ["ideas", null, "Камера"],
-      ["hub", null, "Камера"],
+      ["ideas", null, "Снять"],
+      ["hub", null, "Снять"],
       ["hub", st.presets[0], "Снять"]
     ])) {
       st.currentScreen = scr;
@@ -364,8 +364,8 @@ describe("Wave 1 Audit Polish — Frozen Acceptance Cases (AC-101..AC-112)", () 
       /\.tab-bottom-scrim[\s\S]*?calc\(92px\s*\+\s*var\(--safe-bottom\)\)/
     );
     const ideasSrc = readRel("src/ui/screens/ideasScreen.js");
-    expect(ideasSrc).not.toContain("headerMascot");
-    expect(ideasSrc).toMatch(/ideas-surprise-spark|✦/);
+    expect(ideasSrc).toContain("ideas-surprise-pozy");
+    expect(ideasSrc).toContain("wink");
   });
 
   it("AC-109: renderMyPacksShelf uses wide single card for 1 pack without new blur and strip for 2+", () => {

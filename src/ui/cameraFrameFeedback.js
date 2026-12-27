@@ -29,7 +29,7 @@ export function createCameraFrameFeedback() {
       AudioFX.resetProximityGate();
       return;
     }
-    const lockThr = input.threshold || 80;
+    const lockThr = input.threshold || 85;
     const exitThr = Math.max(0, lockThr - 5);
     if (!wasFocusLocked && input.score >= lockThr) {
       wasFocusLocked = true;

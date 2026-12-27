@@ -76,6 +76,33 @@ export function buildPosesHeader(onUploadPhoto, onToggleFav, onToggleSeries) {
 }
 
 /**
+ * Создаёт липкую шапку режима сборки серии (`× Отмена | Выбрано: N`) — единственную «Отмену» на экране.
+ * @param {() => void} onCancelSeries
+ * @returns {{ seriesHeader: HTMLDivElement, seriesCountEl: HTMLSpanElement }}
+ */
+export function buildPosesSeriesHeader(onCancelSeries) {
+  const seriesHeader = document.createElement("div");
+  seriesHeader.id = "poses-series-header";
+  seriesHeader.className = "poses-series-header";
+  seriesHeader.hidden = true;
+
+  const cancelBtn = document.createElement("button");
+  cancelBtn.type = "button";
+  cancelBtn.className = "series-cancel-btn";
+  const cancelLabel = document.createElement("span");
+  cancelLabel.textContent = "Отмена";
+  cancelBtn.append(createUiIcon("x", 13, 2.2), cancelLabel);
+  cancelBtn.addEventListener("click", onCancelSeries);
+
+  const seriesCountEl = document.createElement("span");
+  seriesCountEl.className = "poses-series-count tabnum";
+  seriesCountEl.textContent = "Выбрано: 0";
+
+  seriesHeader.append(cancelBtn, seriesCountEl);
+  return { seriesHeader, seriesCountEl };
+}
+
+/**
  * Идемпотентно синхронизирует динамический mask-image фейд ленты фильтров «Поз».
  * Автоматически перепривязывает `scroll` и `ResizeObserver` при повторном входе (`sync()`).
  * @param {HTMLElement} filterRow

@@ -170,7 +170,7 @@ describe("storageService quota handling", () => {
     vi.stubGlobal("localStorage", storage);
 
     storage.setItem("posematch_settings_v1", "[1,2,3]");
-    expect(loadSettings().threshold).toBe(80);
+    expect(loadSettings().threshold).toBe(85);
 
     storage.setItem(
       "posematch_settings_v1",

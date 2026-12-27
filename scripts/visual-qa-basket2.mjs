@@ -110,9 +110,7 @@ export async function runCameraBasket2Steps({ page, snap }) {
  */
 export async function runGalleryBasket2Steps({ page, snap }) {
   await markDynamicsStep(page);
-  // Явный цикл Эталон: off -> pip -> split
-  await page.locator("#gal-btn-compare").click();
-  await sleep(180);
+  // 1-клик 50/50 (Wave 3): off <-> split + вынесенный скраббер под сценой
   await page.locator("#gal-btn-compare").click();
   await page.locator(".gal-stage.is-split-compare").waitFor({ state: "visible", timeout: 5_000 });
   await sleep(300);

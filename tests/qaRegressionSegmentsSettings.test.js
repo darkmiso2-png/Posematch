@@ -53,7 +53,7 @@ describe("QA Batch P02: BUG-02 (Segments) & BUG-34 (Settings layout & range fill
     vi.unstubAllGlobals();
     updateSettings({
       parktronic: true,
-      autoThreshold: 80,
+      autoThreshold: 85,
       voiceHints: false,
       hintLang: "auto",
       lang: "RU",
@@ -187,7 +187,7 @@ describe("QA Batch P02: BUG-02 (Segments) & BUG-34 (Settings layout & range fill
     const row = createThresholdRow(onThresholdChange);
     const rowFill = findAll(row.el, (n) => n.classList?.contains("set-range-fill"))[0];
     const rowInput = findAll(row.el, (n) => n.tagName === "INPUT")[0];
-    expect(rowFill.style.width).toBe("40%");
+    expect(rowFill.style.width).toBe("60%");
 
     rowInput.value = "90";
     rowInput.dispatchEvent({ type: "input" });
@@ -211,7 +211,7 @@ describe("QA Batch P02: BUG-02 (Segments) & BUG-34 (Settings layout & range fill
       const wrap = range.parentElement;
       const fill = findAll(wrap, (n) => n.classList?.contains("set-range-fill"))[0];
       expect(fill).toBeDefined();
-      expect(fill.style.width).toBe("40%");
+      expect(fill.style.width).toBe("60%");
 
       range.value = "90";
       range.dispatchEvent({ type: "input" });

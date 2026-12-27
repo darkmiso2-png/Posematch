@@ -21,7 +21,7 @@ import {
 /** @type {readonly [import("./ideasTypes.js").IdeaFilter, string][]} */
 export const IDEA_FILTERS = [
   ["all", "Все"],
-  ["signature", "Signature"],
+  ["signature", "Выбор Pozy"],
   ["home", "Дома"],
   ["street", "Улица"],
   ["portrait", "Портрет"],

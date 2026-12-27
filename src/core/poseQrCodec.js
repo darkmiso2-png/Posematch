@@ -20,6 +20,8 @@ import { isSkeletonTrackingMode } from "./trackingModeLogic.js";
 export { base64UrlToBytes, bytesToBase64Url };
 
 const QR_POSE_PARAM = "pose";
+const QR_IDEA_PARAM = "idea";
+const IDEA_POSE_ID_RE = /^[a-zA-Z0-9_-]{1,80}$/;
 const QR_POSE_VERSION_PREFIX = "v1.";
 const MIN_QR_ACTIVE_SEGMENTS = 2;
 
@@ -230,6 +232,85 @@ export function stripPoseParamFromUrl(urlString) {
     if (parsed.hash && parsed.hash.slice(1).includes(`${QR_POSE_PARAM}=`)) {
       const hashParams = new URLSearchParams(parsed.hash.slice(1));
       hashParams.delete(QR_POSE_PARAM);
+      const nextHash = hashParams.toString();
+      parsed.hash = nextHash ? `#${nextHash}` : "";
+    }
+    return parsed.toString();
+  } catch {
+    return urlString.split("#")[0];
+  }
+}
+
+/**
+ * Строит прямую ссылку на каталожную позу «Идей» вида `<origin><path>#idea=<poseId>`.
+ * @param {string} poseId
+ * @param {string} baseUrl
+ * @returns {string}
+ */
+export function buildIdeaPoseShareUrl(poseId, baseUrl) {
+  const cleanId = typeof poseId === "string" ? poseId.trim() : "";
+  if (!IDEA_POSE_ID_RE.test(cleanId)) {
+    throw new Error("Некорректный идентификатор позы каталога.");
+  }
+  const safeBase =
+    typeof baseUrl === "string" && baseUrl.trim() ? baseUrl.trim() : "https://pozy.app/";
+  try {
+    const url = new URL(safeBase);
+    url.search = "";
+    url.hash = `${QR_IDEA_PARAM}=${encodeURIComponent(cleanId)}`;
+    return url.toString();
+  } catch {
+    const clean = safeBase.split("#")[0].split("?")[0] || "https://pozy.app/";
+    return `${clean}#${QR_IDEA_PARAM}=${encodeURIComponent(cleanId)}`;
+  }
+}
+
+/**
+ * Извлекает и валидирует идентификатор позы каталога (`idea`) из URL, `hash` или `search`.
+ * @param {string} urlOrSearchOrHash
+ * @returns {string | null}
+ */
+export function extractIdeaPoseIdFromUrl(urlOrSearchOrHash) {
+  if (typeof urlOrSearchOrHash !== "string" || !urlOrSearchOrHash.trim()) return null;
+  const input = urlOrSearchOrHash.trim();
+
+  /** @param {string} rawParams */
+  const readFromParams = (rawParams) => {
+    const cleaned = rawParams.replace(/^[#?]+/, "");
+    if (!cleaned) return null;
+    const val = new URLSearchParams(cleaned).get(QR_IDEA_PARAM);
+    if (val === null) return null;
+    const trimmed = val.trim();
+    return IDEA_POSE_ID_RE.test(trimmed) ? trimmed : null;
+  };
+
+  if (input.startsWith("#") || input.startsWith("?")) return readFromParams(input);
+  try {
+    const parsed = new URL(input);
+    return readFromParams(parsed.hash) ?? readFromParams(parsed.search);
+  } catch {
+    const hashIdx = input.indexOf("#");
+    const fromHash = hashIdx >= 0 ? readFromParams(input.slice(hashIdx)) : null;
+    if (fromHash !== null) return fromHash;
+    const qIdx = input.indexOf("?");
+    if (qIdx < 0) return null;
+    const end = hashIdx > qIdx ? hashIdx : input.length;
+    return readFromParams(input.slice(qIdx, end));
+  }
+}
+
+/**
+ * Удаляет параметр `idea` из query и hash URL для безопасного `history.replaceState`.
+ * @param {string} urlString
+ * @returns {string}
+ */
+export function stripIdeaParamFromUrl(urlString) {
+  try {
+    const parsed = new URL(urlString);
+    parsed.searchParams.delete(QR_IDEA_PARAM);
+    if (parsed.hash && parsed.hash.slice(1).includes(`${QR_IDEA_PARAM}=`)) {
+      const hashParams = new URLSearchParams(parsed.hash.slice(1));
+      hashParams.delete(QR_IDEA_PARAM);
       const nextHash = hashParams.toString();
       parsed.hash = nextHash ? `#${nextHash}` : "";
     }

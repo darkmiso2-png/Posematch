@@ -16,7 +16,6 @@ import { buildSeriesSaveForm, updateSeriesSaveForm } from "./posesSeriesSaveForm
  * @property {string} [saveError]
  * @property {boolean} [scrollChipsToEnd]
  * @property {(poseId: string) => void} onToggleSeriesPose
- * @property {() => void} onCancelSeries
  * @property {() => void} onStartSeries
  * @property {() => void} [onOpenSavePack]
  * @property {() => void} [onCancelSavePack]
@@ -37,7 +36,6 @@ function renderSeriesDock(dockWrap, params) {
     savingPack = false,
     scrollChipsToEnd = false,
     onToggleSeriesPose,
-    onCancelSeries,
     onStartSeries,
     onOpenSavePack
   } = params;
@@ -94,13 +92,7 @@ function renderSeriesDock(dockWrap, params) {
     });
   }
 
-  const cancelBtn = document.createElement("button");
-  cancelBtn.type = "button";
-  cancelBtn.className = "series-cancel-btn";
-  cancelBtn.textContent = "Отмена";
-  cancelBtn.addEventListener("click", onCancelSeries);
-
-  top.append(chips, cancelBtn);
+  top.append(chips);
 
   const actions = document.createElement("div");
   actions.className = "series-dock-actions";
@@ -160,6 +152,36 @@ export function createSeriesDockController(dockWrap, deps) {
   let packDraft = "";
   let saveError = "";
   let prevSeriesLen = 0;
+  let vvAttached = false;
+
+  function syncVisualViewportOffset() {
+    const vv = typeof window !== "undefined" ? window.visualViewport : null;
+    const offset = vv ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0;
+    dockWrap.style.setProperty("--vv-bottom-offset", `${offset}px`);
+  }
+
+  function attachVisualViewport() {
+    if (vvAttached) {
+      syncVisualViewportOffset();
+      return;
+    }
+    const vv = typeof window !== "undefined" ? window.visualViewport : null;
+    if (!vv) return;
+    vvAttached = true;
+    vv.addEventListener("resize", syncVisualViewportOffset);
+    vv.addEventListener("scroll", syncVisualViewportOffset);
+    syncVisualViewportOffset();
+  }
+
+  function detachVisualViewport() {
+    if (vvAttached) {
+      const vv = typeof window !== "undefined" ? window.visualViewport : null;
+      vv?.removeEventListener("resize", syncVisualViewportOffset);
+      vv?.removeEventListener("scroll", syncVisualViewportOffset);
+      vvAttached = false;
+    }
+    dockWrap.style.setProperty("--vv-bottom-offset", "0px");
+  }
 
   /** @param {import("../../core/types.js").AppState} s */
   const catalogOf = (s) => [...s.savedCalibrations, ...s.presets];
@@ -169,11 +191,17 @@ export function createSeriesDockController(dockWrap, deps) {
     selectOnMount = false;
     packDraft = "";
     saveError = "";
+    detachVisualViewport();
   }
 
   /** @param {import("../../core/types.js").AppState} state */
   function render(state) {
     if (!state.seriesMode || state.seriesIds.length === 0) resetForm();
+    if (savingPack && state.seriesMode && state.seriesIds.length > 0) {
+      attachVisualViewport();
+    } else {
+      detachVisualViewport();
+    }
     const shouldSelectOnMount = selectOnMount;
     selectOnMount = false;
     const nextLen = state.seriesMode ? state.seriesIds.length : 0;
@@ -194,12 +222,6 @@ export function createSeriesDockController(dockWrap, deps) {
         const added = after.includes(id);
         AudioFX.seriesStep(after.length, added, true);
         Haptics.tick();
-      },
-      onCancelSeries: () => {
-        AudioFX.softDismiss();
-        Haptics.tick();
-        resetForm();
-        deps.clearSeriesSelection();
       },
       onStartSeries: () => {
         const ids = deps.getState().seriesIds;
@@ -261,5 +283,9 @@ export function createSeriesDockController(dockWrap, deps) {
     });
   }
 
-  return { render };
+  function cleanup() {
+    resetForm();
+  }
+
+  return { render, cleanup };
 }

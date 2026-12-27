@@ -12,7 +12,6 @@ import { createUiIcon } from "../uiIcons.js";
  *   img: HTMLImageElement,
  *   src: string,
  *   bestEl: HTMLSpanElement | null,
- *   scoreEl: HTMLSpanElement | null,
  *   isSiblingSwitch: boolean
  * }} ThumbEntry
  *
@@ -123,7 +122,6 @@ function createThumbEntry(shotId, cache) {
     img,
     src: "",
     bestEl: null,
-    scoreEl: null,
     isSiblingSwitch: false
   };
 
@@ -207,7 +205,6 @@ export function renderGalleryFilmstrip(stripEl, params) {
     const view = resolveGalleryShotView(shot, presets, savedCalibrations, myPacks);
     const isActive = activeId === shot.id;
     const isBest = bestShotIds.has(shot.id);
-    const showThumbScore = Boolean(shot.referenceId && view.score > 0);
     const shotGroupId = typeof shot.burstGroupId === "string" ? shot.burstGroupId.trim() : "";
 
     entry.isSiblingSwitch = Boolean(
@@ -217,7 +214,7 @@ export function renderGalleryFilmstrip(stripEl, params) {
     entry.btn.setAttribute("aria-selected", String(isActive));
     entry.btn.setAttribute(
       "aria-label",
-      `${view.title}${showThumbScore ? `, точность ${view.score}%` : ""}${isBest ? ", лучший кадр" : ""}, кадр ${flatIdx} из ${shots.length}`
+      `${view.title}${isBest ? ", лучший кадр" : ""}, кадр ${flatIdx} из ${shots.length}`
     );
 
     const nextSrc = getShotImageSrc(shot);
@@ -240,20 +237,6 @@ export function renderGalleryFilmstrip(stripEl, params) {
     } else if (entry.bestEl) {
       removeChildSafe(entry.btn, entry.bestEl);
       entry.bestEl = null;
-    }
-
-    if (showThumbScore) {
-      if (!entry.scoreEl) {
-        const scoreEl = document.createElement("span");
-        scoreEl.className = "gal-thumb-score tabnum";
-        entry.btn.appendChild(scoreEl);
-        entry.scoreEl = scoreEl;
-      }
-      entry.scoreEl.dataset.tier = view.tier;
-      entry.scoreEl.textContent = `${view.score}%`;
-    } else if (entry.scoreEl) {
-      removeChildSafe(entry.btn, entry.scoreEl);
-      entry.scoreEl = null;
     }
 
     if (isActive) activeBtn = entry.btn;

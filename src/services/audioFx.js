@@ -20,7 +20,7 @@ import {
   scheduleTickCue
 } from "./audioUiCues.js";
 
-const PARKTRONIC_DEFAULT_THRESHOLD = 80;
+const PARKTRONIC_DEFAULT_THRESHOLD = 85;
 const PARKTRONIC_STEP_COOLDOWN_MS = 320;
 const POSE_LOCK_DEBOUNCE_MS = 500;
 

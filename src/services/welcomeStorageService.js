@@ -3,7 +3,7 @@
  * + детектор входящих deep-link (`#pose=`, `?pose=`, `?share-target=1`, `?share-error=`).
  */
 
-import { extractPosePayloadFromUrl } from "../core/poseQrCodec.js";
+import { extractIdeaPoseIdFromUrl, extractPosePayloadFromUrl } from "../core/poseQrCodec.js";
 import { parseShareTargetUrl } from "../core/shareTargetLogic.js";
 import { COACH_HINT_KEYS, WELCOME_SEEN_KEY } from "../core/welcomeLogic.js";
 
@@ -80,7 +80,10 @@ export function hasStartupDeepLink(loc) {
   if (
     extractPosePayloadFromUrl(href) ||
     extractPosePayloadFromUrl(hash) ||
-    extractPosePayloadFromUrl(search)
+    extractPosePayloadFromUrl(search) ||
+    extractIdeaPoseIdFromUrl(href) ||
+    extractIdeaPoseIdFromUrl(hash) ||
+    extractIdeaPoseIdFromUrl(search)
   ) {
     return true;
   }

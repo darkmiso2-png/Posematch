@@ -140,8 +140,8 @@ describe("galleryV2Logic: accuracy tiers, statuses and best-take calculation", (
     ]).toEqual(["t2"]);
   });
 
-  it("cycles compare mode (off -> pip -> split -> off) and resets on free/deleted/unrecognized", () => {
-    expect(nextCompareMode("off", "button")).toBe("pip");
+  it("cycles compare mode (off <-> split) and resets on free/deleted/unrecognized", () => {
+    expect(nextCompareMode("off", "button")).toBe("split");
     expect(nextCompareMode("pip", "button")).toBe("split");
     expect(nextCompareMode("split", "button")).toBe("off");
     expect(nextCompareMode("pip", "pip")).toBe("split");
@@ -172,7 +172,7 @@ describe("galleryScreen v1.2 UI: compare cycle, Hold/Pin X-Ray, resets, Pozy emp
     vi.unstubAllGlobals();
   });
 
-  it("cycles off -> pip -> split -> off, shifts pill on PiP, hides Compare on free/deleted, 0 toasts", () => {
+  it("cycles 1-click off <-> split, hides Compare on free/deleted, 0 toasts", () => {
     const root = setupGalleryDom();
     const onToast = vi.fn();
     const screen = createGalleryScreen(root, { onToast });
@@ -196,21 +196,17 @@ describe("galleryScreen v1.2 UI: compare cycle, Hold/Pin X-Ray, resets, Pozy emp
 
     expect(btnCompare.hidden).toBe(false);
     expect(btnSkel.hidden).toBe(false);
-    expect(stage.classList.contains("has-ref-pip")).toBe(false);
+    expect(stage.classList.contains("is-split-compare")).toBe(false);
 
     btnCompare.click();
-    expect(stage.classList.contains("has-ref-pip")).toBe(true);
-    expect(root.querySelector("#gal-ref-pip")).not.toBeNull();
-    expect(btnCompare.classList.contains("is-active")).toBe(true);
-
-    /** @type {HTMLButtonElement} */ (root.querySelector("#gal-ref-pip")).click();
     expect(stage.classList.contains("is-split-compare")).toBe(true);
     expect(stage.classList.contains("has-ref-pip")).toBe(false);
     expect(root.querySelector(".gal-split-view")).not.toBeNull();
+    expect(btnCompare.classList.contains("is-active")).toBe(true);
 
     btnCompare.click();
     expect(stage.classList.contains("is-split-compare")).toBe(false);
-    expect(root.querySelector("#gal-ref-pip")).toBeNull();
+    expect(root.querySelector(".gal-split-view")).toBeNull();
 
     btnSkel.click();
     expect(stage.classList.contains("is-xray")).toBe(true);
@@ -219,7 +215,7 @@ describe("galleryScreen v1.2 UI: compare cycle, Hold/Pin X-Ray, resets, Pozy emp
     btnCompare.click();
     screen.render({ ...baseState, selectedShotId: freeShot.id });
     expect(stage.classList.contains("is-xray")).toBe(false);
-    expect(stage.classList.contains("has-ref-pip")).toBe(false);
+    expect(stage.classList.contains("is-split-compare")).toBe(false);
     expect(btnCompare.hidden).toBe(true);
     expect(btnSkel.hidden).toBe(true);
     expect(root.querySelector("#gal-meta-title")?.textContent).toBe("Свободный кадр");
@@ -227,7 +223,7 @@ describe("galleryScreen v1.2 UI: compare cycle, Hold/Pin X-Ray, resets, Pozy emp
     screen.render({ ...baseState, selectedShotId: detected.id });
     btnCompare.click();
     screen.render({ ...baseState, selectedShotId: deletedShot.id });
-    expect(stage.classList.contains("has-ref-pip")).toBe(false);
+    expect(stage.classList.contains("is-split-compare")).toBe(false);
     expect(btnCompare.hidden).toBe(true);
     expect(root.querySelector("#gal-meta-title")?.textContent).toBe("Поза удалена");
 
@@ -284,13 +280,14 @@ describe("galleryScreen v1.2 UI: compare cycle, Hold/Pin X-Ray, resets, Pozy emp
     );
 
     /** @type {HTMLButtonElement} */ (root.querySelector("#gal-btn-compare")).click();
-    expect(stage.classList.contains("has-ref-pip")).toBe(true);
+    expect(stage.classList.contains("is-split-compare")).toBe(true);
     screen.cleanup();
-    expect(stage.classList.contains("has-ref-pip")).toBe(false);
+    expect(stage.classList.contains("is-split-compare")).toBe(false);
 
     screen.render({ ...baseState, shots: [], selectedShotId: null });
     expect(root.querySelector(".pozy-squircle")).not.toBeNull();
     expect(root.querySelector(".gal-empty-text")?.textContent).toBe("Здесь появятся твои снимки");
+    expect(root.querySelector(".gal-empty-sub")?.textContent).toContain("сесси");
     clearSpy.mockClear();
     screen.cleanup();
     expect(clearSpy).toHaveBeenCalled();

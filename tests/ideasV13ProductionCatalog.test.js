@@ -429,8 +429,9 @@ describe("IDEAS-V13 — Frozen Acceptance Cases (115-photo production catalog)",
     try {
       renderIdeaPackSheet(panel, { packId: "pack-sig-runway90s" }, ctx, deps, () => true);
       expect(panel.querySelectorAll(".pack-pose-tile")).toHaveLength(7);
-      expect(panel.querySelector(".pack-sheet-save-btn")?.textContent).toContain(
-        "Добавить подборку (7)"
+      expect(panel.querySelector(".pack-sheet-save-btn")?.textContent).toContain("В Позы");
+      expect(panel.querySelector(".pack-sheet-shoot-btn")?.textContent).toContain(
+        "Снимать подборку"
       );
       const pills = panel.querySelectorAll(".idea-cond-chip");
       expect(pills.length).toBeGreaterThanOrEqual(1);

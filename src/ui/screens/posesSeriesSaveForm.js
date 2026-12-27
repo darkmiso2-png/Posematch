@@ -1,8 +1,10 @@
+import { CUSTOM_POSE_TITLE_MAX_LENGTH } from "../../core/constants.js";
 import { pluralPoses } from "../../core/poseCatalogLogic.js";
 
 /**
  * @typedef {Object} SeriesSaveFormRefs
  * @property {HTMLSpanElement} label
+ * @property {HTMLSpanElement} counter
  * @property {HTMLInputElement} input
  * @property {HTMLButtonElement} submitBtn
  * @property {HTMLParagraphElement} errEl
@@ -47,13 +49,21 @@ export function buildSeriesSaveForm(params) {
   label.className = "series-save-label tabnum";
   label.textContent = formatSaveLabel(seriesIds.length);
 
+  const headRight = document.createElement("div");
+  headRight.className = "series-save-head-right";
+
+  const counter = document.createElement("span");
+  counter.className = "series-save-counter tabnum";
+  counter.textContent = `${packDraft.length} / ${CUSTOM_POSE_TITLE_MAX_LENGTH}`;
+
   const backBtn = document.createElement("button");
   backBtn.type = "button";
-  backBtn.className = "series-cancel-btn series-save-back-btn";
+  backBtn.className = "series-save-back-btn";
   backBtn.textContent = "Назад";
   backBtn.addEventListener("click", () => formRefsMap.get(form)?.params.onCancelSavePack?.());
 
-  head.append(label, backBtn);
+  headRight.append(counter, backBtn);
+  head.append(label, headRight);
 
   const row = document.createElement("div");
   row.className = "series-save-row";
@@ -62,12 +72,13 @@ export function buildSeriesSaveForm(params) {
   input.type = "text";
   input.className = "series-save-input";
   input.placeholder = "Название подборки...";
-  input.maxLength = 28;
+  input.maxLength = CUSTOM_POSE_TITLE_MAX_LENGTH;
   input.value = packDraft;
   input.setAttribute("aria-label", "Название подборки");
-  input.addEventListener("input", () =>
-    formRefsMap.get(form)?.params.onPackDraftChange?.(input.value)
-  );
+  input.addEventListener("input", () => {
+    counter.textContent = `${input.value.length} / ${CUSTOM_POSE_TITLE_MAX_LENGTH}`;
+    formRefsMap.get(form)?.params.onPackDraftChange?.(input.value);
+  });
   input.addEventListener("keydown", (e) => {
     if (e.key === "Escape") formRefsMap.get(form)?.params.onCancelSavePack?.();
   });
@@ -87,7 +98,7 @@ export function buildSeriesSaveForm(params) {
   row.append(input, submitBtn);
   form.append(head, row, errEl);
 
-  formRefsMap.set(form, { label, input, submitBtn, errEl, params });
+  formRefsMap.set(form, { label, counter, input, submitBtn, errEl, params });
 
   form.addEventListener("submit", (e) => {
     e.preventDefault();
@@ -121,5 +132,6 @@ export function updateSeriesSaveForm(form, params) {
     refs.input.value = params.packDraft || "";
     scheduleFocusAndSelect(refs.input);
   }
+  refs.counter.textContent = `${refs.input.value.length} / ${CUSTOM_POSE_TITLE_MAX_LENGTH}`;
   return true;
 }

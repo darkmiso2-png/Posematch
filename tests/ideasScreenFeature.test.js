@@ -98,8 +98,7 @@ describe("0.18b / v1.3: ideasScreenLogic & IdeasScreen", () => {
       root.querySelector(".ideas-surprise-btn")
     );
     expect(surpriseBtn).not.toBeNull();
-    expect(surpriseBtn?.querySelector(".ideas-surprise-spark")).not.toBeNull();
-    expect(surpriseBtn?.querySelector(".pozy-squircle")).toBeNull();
+    expect(surpriseBtn?.querySelector(".pozy-squircle")).not.toBeNull();
     expect(root.textContent).not.toContain("\u00b7");
     surpriseBtn?.click();
     expect(onOpenSurprise).toHaveBeenCalledTimes(1);

@@ -108,7 +108,7 @@
   filter: drop-shadow(0 0 10px rgba(52, 211, 153, 0.5)) drop-shadow(0 2px 8px rgba(0, 0, 0, 0.88));
 }
 .hud-pill.is-lock .hud-tick {
-  opacity: 0.42;
+  opacity: 0.72;
 }
 .hud-ring {
   position: relative;

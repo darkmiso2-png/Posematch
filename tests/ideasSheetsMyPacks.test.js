@@ -85,7 +85,10 @@ describe("0.18b: ideaPack / userPack BottomSheets & полка «Мои подб
       container.querySelector(".pack-sheet-save-btn")
     );
     expect(saveBtn).toBeTruthy();
-    expect(saveBtn?.textContent).toContain(`Добавить подборку (${pack.poses.length})`);
+    expect(saveBtn?.textContent).toContain("В Позы");
+    expect(container.querySelector(".pack-sheet-shoot-btn")?.textContent).toContain(
+      "Снимать подборку"
+    );
 
     // Проверяем ошибку QuotaExceededError при сохранении
     const setItemSpy = vi.spyOn(localStorage, "setItem").mockImplementationOnce(() => {

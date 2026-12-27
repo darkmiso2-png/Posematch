@@ -38,6 +38,39 @@
   justify-content: space-between;
   gap: 8px;
 }
+.pose-detail-counter {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.pose-detail-nav-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.pose-detail-share-btn {
+  position: relative;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--ink);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: transform 0.16s var(--spring);
+}
+.pose-detail-share-btn::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
+.pose-detail-share-btn:active {
+  transform: scale(0.92);
+}
 .pose-detail-back {
   position: relative;
   height: 30px;
@@ -100,9 +133,60 @@
   overflow: hidden;
   background: #0e1014;
   border: 1px solid rgba(255, 255, 255, 0.14);
+  touch-action: pan-y;
+  transition: transform 0.24s var(--spring);
   box-shadow:
     0 0 0 1px var(--coat-rim-1),
     0 16px 36px rgba(0, 0, 0, 0.52);
+}
+.pose-detail-stage.is-swiping {
+  transition: none;
+}
+.pose-detail-nav-arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 4;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(12, 15, 22, 0.72);
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.pose-detail-nav-arrow::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
+}
+.pose-detail-prev-btn {
+  left: 8px;
+}
+.pose-detail-next-btn {
+  right: 8px;
+}
+.pose-detail-dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 8px;
+}
+.pose-detail-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.24);
+  transition:
+    width 0.2s var(--spring),
+    background 0.2s ease;
+}
+.pose-detail-dot.is-active {
+  width: 16px;
+  background: var(--coat-c1);
 }
 .pose-detail-track-pill {
   max-width: 100%;

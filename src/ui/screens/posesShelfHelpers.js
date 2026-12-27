@@ -2,7 +2,11 @@ import { resolvePosePhotoSrc } from "../poseRefMedia.js";
 import { createSquircleMascot } from "../squircleMascot.js";
 import { createUiIcon } from "../uiIcons.js";
 
-export { bindPosesFilterFade, buildPosesHeader } from "./posesHeaderHelpers.js";
+export {
+  bindPosesFilterFade,
+  buildPosesHeader,
+  buildPosesSeriesHeader
+} from "./posesHeaderHelpers.js";
 
 /**
  * @typedef {Object} ResolvedPackCover

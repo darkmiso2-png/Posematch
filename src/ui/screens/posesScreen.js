@@ -19,7 +19,7 @@ import {
 import { createUiIcon } from "../uiIcons.js";
 import { preloadPoseMediaImages, resolvePosePhotoSrc } from "../poseRefMedia.js";
 import { reconcilePoseGrid } from "./posesCardFx.js";
-import { renderMyPacksShelf } from "./posesMyPacksShelf.js";
+import { bindMyPacksRowFade, renderMyPacksShelf } from "./posesMyPacksShelf.js";
 import { createSeriesDockController } from "./posesSeriesDock.js";
 import {
   bindPosesFilterFade,
@@ -27,6 +27,7 @@ import {
   buildEmptyMineState,
   buildPosesFilterRow,
   buildPosesHeader,
+  buildPosesSeriesHeader,
   clearTimerMap
 } from "./posesShelfHelpers.js";
 import { buildPoseCard, updatePoseCard } from "./posesViewHelpers.js";
@@ -104,6 +105,12 @@ export function createPosesScreen(root, actions) {
   // Явно сохраняем контрактную подпись «Собрать подборку» для экранных дикторов
   seriesTriggerBtn.setAttribute("aria-label", "Собрать подборку");
 
+  const { seriesHeader, seriesCountEl } = buildPosesSeriesHeader(() => {
+    AudioFX.softDismiss();
+    Haptics.tick();
+    clearSeriesSelection();
+  });
+
   const { filterRow, filterBtns } = buildPosesFilterRow(FILTER_TABS, (key) => {
     AudioFX.tabClick(1.04);
     Haptics.tick();
@@ -114,6 +121,7 @@ export function createPosesScreen(root, actions) {
   const myPacksHost = document.createElement("div");
   myPacksHost.className = "my-packs-host";
   myPacksHost.hidden = true;
+  const myPacksFade = bindMyPacksRowFade(myPacksHost);
 
   const contentHost = document.createElement("div");
   contentHost.className = "poses-content-host";
@@ -134,7 +142,7 @@ export function createPosesScreen(root, actions) {
     onToast: actions.onToast
   });
 
-  scrollBody.append(headerBlock, filterRow, myPacksHost, contentHost);
+  scrollBody.append(headerBlock, seriesHeader, filterRow, myPacksHost, contentHost);
   root.replaceChildren(scrollBody, seriesDockWrap);
 
   /** @param {import("../../core/types.js").AppState} state */
@@ -155,6 +163,9 @@ export function createPosesScreen(root, actions) {
 
     scrollBody.classList.toggle("is-series-mode", state.seriesMode);
     scrollBody.classList.toggle("is-empty-mine", isEmptyMine);
+    headerBlock.hidden = state.seriesMode;
+    seriesHeader.hidden = !state.seriesMode;
+    seriesCountEl.textContent = `Выбрано: ${state.seriesIds.length}`;
     uploadBtn.classList.toggle("is-muted-glass", isEmptyMine);
 
     favFilterBtn.classList.toggle("is-active", state.hubFavOnly);
@@ -192,6 +203,7 @@ export function createPosesScreen(root, actions) {
         actions.onOpenMyPack?.(packId);
       }
     });
+    myPacksFade.sync();
 
     const canBuildSeries = !state.seriesMode && list.length >= 2;
     seriesTriggerBtn.hidden = !canBuildSeries;
@@ -287,6 +299,8 @@ export function createPosesScreen(root, actions) {
     cleanup: () => {
       prevSeriesMode = false;
       filterFade.destroy();
+      myPacksFade.destroy();
+      seriesDock.cleanup();
       destroyMascot();
       clearTimerMap(burstTimers);
       clearTimerMap(sweepTimers);

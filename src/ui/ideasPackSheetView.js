@@ -121,9 +121,7 @@ export function renderIdeaPackSheet(panel, payload, ctx, deps, navigateSheet) {
     `pack-badge ${isSig ? "pack-badge--signature" : "pack-badge--base"}`
   );
   if (isSig) {
-    const star = mkEl("span", "pack-sig-star", "★");
-    star.setAttribute("aria-hidden", "true");
-    tierBadge.append(star, mkEl("span", "", "Signature"));
+    tierBadge.appendChild(mkEl("span", "", isEn ? "Pozy Pick" : "Выбор Pozy"));
   } else {
     tierBadge.appendChild(mkEl("span", "", isEn ? "Everyday picks" : "На каждый день"));
   }
@@ -172,6 +170,9 @@ export function renderIdeaPackSheet(panel, payload, ctx, deps, navigateSheet) {
   top.appendChild(head);
 
   const scroll = mkEl("div", "pack-sheet-scroll");
+  const syncScrollDivider = () => top.classList.toggle("is-scrolled", scroll.scrollTop > 4);
+  scroll.addEventListener("scroll", syncScrollDivider, { passive: true });
+  ctx.registerCleanup?.(() => scroll.removeEventListener("scroll", syncScrollDivider));
   if (pack.poses.length === 0) {
     const empty = createSheetEmptyState(
       isEn ? "This pack is empty" : "В этой подборке пока пусто",
@@ -229,8 +230,24 @@ export function renderIdeaPackSheet(panel, payload, ctx, deps, navigateSheet) {
   const actionsWrap = mkEl("div", "pack-sheet-actions");
 
   const renderFooter = () => {
+    const split = mkEl("div", "pack-sheet-cta-split");
+
+    const shootBtn = mkEl("button", "btn-pearl pack-sheet-cta pack-sheet-shoot-btn tabnum");
+    shootBtn.append(
+      createUiIcon("camera", 16, 2),
+      mkEl("span", "", isEn ? "Shoot pack" : "Снимать подборку")
+    );
+    shootBtn.addEventListener("click", () => {
+      errBox.hidden = true;
+      const res = deps.onShootIdeaPack(pack);
+      if (res && !res.ok) {
+        errBox.textContent =
+          res.error || (isEn ? "Could not start this pack." : "Не удалось запустить подборку.");
+        errBox.hidden = false;
+      }
+    });
+
     if (isAdded) {
-      const split = mkEl("div", "pack-sheet-cta-split");
       const addedBtn = mkEl("button", "pack-sheet-added-btn");
       addedBtn.setAttribute(
         "aria-label",
@@ -241,45 +258,27 @@ export function renderIdeaPackSheet(panel, payload, ctx, deps, navigateSheet) {
       ic.appendChild(createUiIcon("check", 14, 2.4));
       addedBtn.append(ic, mkEl("span", "", isEn ? "In Poses" : "В Позах"));
       addedBtn.addEventListener("click", () => ctx.close(true));
-
-      const shootBtn = mkEl("button", "btn-pearl pack-sheet-cta pack-sheet-shoot-btn tabnum");
-      shootBtn.append(
-        createUiIcon("camera", 16, 2),
-        mkEl("span", "", isEn ? "Shoot pack" : "Снимать подборку")
-      );
-      shootBtn.addEventListener("click", () => {
-        errBox.hidden = true;
-        const res = deps.onShootIdeaPack(pack);
-        if (res && !res.ok) {
-          errBox.textContent =
-            res.error || (isEn ? "Could not start this pack." : "Не удалось запустить подборку.");
-          errBox.hidden = false;
-        }
-      });
       split.append(addedBtn, shootBtn);
-      actionsWrap.replaceChildren(split);
-      return;
+    } else {
+      const saveBtn = mkEl("button", "pack-sheet-added-btn pack-sheet-save-btn tabnum");
+      saveBtn.append(createUiIcon("plus", 14, 2.2), mkEl("span", "", isEn ? "To Poses" : "В Позы"));
+      saveBtn.addEventListener("click", () => {
+        errBox.hidden = true;
+        const res = deps.onAddIdeaPack(pack);
+        if (!res.ok) {
+          errBox.textContent =
+            res.error || (isEn ? "Could not save this pack." : "Не удалось сохранить подборку.");
+          errBox.hidden = false;
+          return;
+        }
+        isAdded = true;
+        addedBadge.hidden = false;
+        renderFooter();
+      });
+      split.append(saveBtn, shootBtn);
     }
 
-    const label = isEn
-      ? `Add pack (${pack.poses.length})`
-      : `Добавить подборку (${pack.poses.length})`;
-    const saveBtn = mkEl("button", "btn-pearl pack-sheet-cta pack-sheet-save-btn tabnum");
-    saveBtn.append(createUiIcon("plus", 16, 2.2), mkEl("span", "", label));
-    saveBtn.addEventListener("click", () => {
-      errBox.hidden = true;
-      const res = deps.onAddIdeaPack(pack);
-      if (!res.ok) {
-        errBox.textContent =
-          res.error || (isEn ? "Could not save this pack." : "Не удалось сохранить подборку.");
-        errBox.hidden = false;
-        return;
-      }
-      isAdded = true;
-      addedBadge.hidden = false;
-      renderFooter();
-    });
-    actionsWrap.replaceChildren(saveBtn);
+    actionsWrap.replaceChildren(split);
   };
 
   renderFooter();

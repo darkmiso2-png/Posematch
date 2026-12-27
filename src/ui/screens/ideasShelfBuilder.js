@@ -21,17 +21,13 @@ export function buildIdeaPosterCard(pack, addedIds, opts) {
   const variantClass = opts.variantClass || "idea-pack-card";
   const isAdded = addedIds.has(pack.id);
   const coverUrl = pack.coverPhotoUrl || pack.poses[0]?.photoUrl || "";
-  const isSignature = pack.tier === "signature";
 
   const btn = document.createElement("button");
   btn.type = "button";
   btn.className = `${variantClass} ideas-poster-card opal`;
   btn.dataset.packId = pack.id;
   if (opts.role) btn.setAttribute("role", opts.role);
-  btn.setAttribute(
-    "aria-label",
-    isSignature ? `Signature подборка «${pack.title}»` : `Открыть подборку «${pack.title}»`
-  );
+  btn.setAttribute("aria-label", `Открыть подборку «${pack.title}»`);
   btn.addEventListener("click", () => opts.onOpenPack(pack.id));
 
   const stage = document.createElement("span");
@@ -117,13 +113,6 @@ export function buildShelfSection(params) {
   head.className = "ideas-section-head";
   const titleEl = document.createElement("h2");
   titleEl.className = "ideas-section-title";
-  if (shelfId === "signature") {
-    const star = document.createElement("span");
-    star.className = "ideas-sig-star";
-    star.setAttribute("aria-hidden", "true");
-    star.textContent = "★";
-    titleEl.appendChild(star);
-  }
   const titleText = document.createElement("span");
   titleText.textContent = title;
   titleEl.appendChild(titleText);

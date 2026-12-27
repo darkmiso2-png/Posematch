@@ -282,6 +282,7 @@ export function createSurpriseDeckController(options) {
 
   return {
     cancelPendingThrow,
+    flushPendingThrow,
     triggerSwipeLeft: () => commitSwipe("left"),
     triggerSwipeRight: () => commitSwipe("right"),
     isCommitting: () => isCommitting,

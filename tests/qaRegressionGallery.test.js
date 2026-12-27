@@ -190,16 +190,12 @@ describe("BUG-57 Regression: 50/50 split comparison mode tags & unrecognized bad
     const btnCompare = /** @type {HTMLButtonElement} */ (root.querySelector("#gal-btn-compare"));
     expect(unrecPill.hidden).toBe(false);
 
-    // off -> pip -> split
+    // Direct 1-click off -> split (Wave 3)
     btnCompare.click();
-    expect(unrecPill.hidden).toBe(false);
-    /** @type {HTMLButtonElement} */ (root.querySelector("#gal-ref-pip")).click();
-
     expect(unrecPill.hidden).toBe(true);
-    const refPane = root.querySelector(".gal-split-pane--ref");
-    const shotPane = root.querySelector(".gal-split-pane--shot");
-    const refTag = refPane?.querySelector(".gal-split-tag");
-    const shotTag = shotPane?.querySelector(".gal-split-tag");
+    const splitView = root.querySelector(".gal-split-view");
+    const refTag = splitView?.querySelector(".gal-split-tag--ref");
+    const shotTag = splitView?.querySelector(".gal-split-tag--shot");
     expect(refTag?.textContent).toBe("Эталон");
     expect(refTag?.classList.contains("gal-split-tag--ref")).toBe(true);
     expect(shotTag?.textContent).toBe("Нет позы");
@@ -215,8 +211,7 @@ describe("BUG-57 Regression: 50/50 split comparison mode tags & unrecognized bad
       selectedShotId: detected.id
     });
     btnCompare.click();
-    /** @type {HTMLButtonElement} */ (root.querySelector("#gal-ref-pip")).click();
-    const detShotTag = root.querySelector(".gal-split-pane--shot")?.querySelector(".gal-split-tag");
+    const detShotTag = root.querySelector(".gal-split-tag--shot");
     expect(detShotTag?.textContent).toBe("Твой кадр");
     expect(detShotTag?.classList.contains("gal-split-tag--unrecognized")).toBe(false);
     screen.cleanup();
@@ -248,7 +243,7 @@ describe("BUG-43 & BUG-52 Regression: strip breathing room, X-Ray pill, active b
     expect(mb).toBeLessThanOrEqual(8);
   });
 
-  it("renders X-Ray pill without middot (73% Точность, 97% Отлично) and keeps scanner visible when active", () => {
+  it("keeps single header score badge without duplicate #gal-xray-pill and shows scanner when active", () => {
     const root = setupGalleryDom();
     const screen = createGalleryScreen(root);
     const pose = makePose("pose-stand", "Стоя прямо");
@@ -266,11 +261,8 @@ describe("BUG-43 & BUG-52 Regression: strip breathing room, X-Ray pill, active b
     const btnSkeleton = /** @type {HTMLButtonElement} */ (root.querySelector("#gal-btn-skeleton"));
     btnSkeleton.click();
 
-    const pct = root.querySelector(".gal-xray-pct")?.textContent;
-    const lbl = root.querySelector(".gal-xray-lbl")?.textContent;
-    expect(root.querySelector(".gal-xray-sep")).toBeNull();
-    expect(`${pct} ${lbl}`).toBe("73% Точность");
-    expect(root.querySelector("#gal-xray-pill")?.textContent).not.toContain("·");
+    expect(root.querySelector("#gal-xray-pill")).toBeNull();
+    expect(root.querySelector("#gal-meta-score")?.textContent).toContain("73%");
     expect(root.querySelector(".gal-xray-scanner")).not.toBeNull();
 
     screen.render({
@@ -279,9 +271,7 @@ describe("BUG-43 & BUG-52 Regression: strip breathing room, X-Ray pill, active b
       shots: [shot, perfectShot],
       selectedShotId: perfectShot.id
     });
-    expect(
-      `${root.querySelector(".gal-xray-pct")?.textContent} ${root.querySelector(".gal-xray-lbl")?.textContent}`
-    ).toBe("97% Отлично");
+    expect(root.querySelector("#gal-meta-score")?.textContent).toContain("97%");
     screen.cleanup();
   });
 

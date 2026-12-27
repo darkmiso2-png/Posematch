@@ -123,7 +123,7 @@ export function getShelfMeta(shelf, count) {
   if (shelf === "signature") {
     return {
       title: "Золотой стандарт",
-      subtitle: `Редакционные подборки Signature, ${pluralCollections(count)}`
+      subtitle: `Редакционные подборки Pozy, ${pluralCollections(count)}`
     };
   }
   if (shelf === "home") {

@@ -141,7 +141,7 @@ export function createFloatingTabBar(options) {
   const camLabel = document.createElement("span");
   camLabel.className = "tab-cam-label is-visible";
   camLabel.setAttribute("aria-hidden", "true");
-  camLabel.textContent = "Камера";
+  camLabel.textContent = "Снять";
   camSlot.append(camBtn, camLabel);
 
   const armedCtrl = createTabBarArmedController({

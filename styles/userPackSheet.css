@@ -34,10 +34,13 @@
 .pack-preview-stage {
   position: relative;
   width: 100%;
-  aspect-ratio: var(--ratio-card-pack, 4 / 3);
+  aspect-ratio: 3 / 4;
   display: grid;
   place-items: center;
   overflow: hidden;
+}
+.pack-preview-stage .pose-ref-photo {
+  object-position: var(--pos, 50% 18%);
 }
 .pack-preview-stage svg {
   height: 82%;

@@ -1,13 +1,11 @@
+import { flattenGalleryStripShots } from "../../core/galleryBurstLogic.js";
 import { buildShotDownloadFilename } from "../../core/galleryLogic.js";
 import {
   getCompareButtonLabel,
   getGallerySubhint,
   nextCompareMode
 } from "../../core/galleryV2Logic.js";
-import {
-  BREAKDOWN_HIDE_SCORE_THRESHOLD,
-  shouldShowShotBreakdown
-} from "../../core/shotBreakdownLogic.js";
+import { shouldShowShotBreakdown } from "../../core/shotBreakdownLogic.js";
 import { AudioFX } from "../../services/audioFx.js";
 import { playMentorTip } from "../../services/audioFxBasket2.js";
 import { Haptics } from "../../services/hapticsService.js";
@@ -96,12 +94,21 @@ export function createGalleryDownloadManager() {
 }
 
 /**
- * Синхронизирует DOM-состояние сцены Галереи, пилюль X-Ray, Clear Glass полосы-шёпота и слоя сравнения.
+ * Синхронизирует DOM-состояние сцены Галереи, 50/50 шторки, Clear Glass полосы-шёпота и слоя сравнения.
  * @param {GalleryDomRefs} dom
- * @param {{ shot: import("../../core/types.js").CapturedShot, view: import("../../core/galleryV2Logic.js").GalleryShotView, compareMode: import("../../core/galleryV2Logic.js").GalleryCompareMode, xrayHold: boolean, xrayPinned: boolean, xrayScanSeq: number, deletingId: string | null, showBreakdown?: boolean, focusedReasonIdx?: number, whisperMascot?: { el: HTMLElement } | null, onSelectJoint?: ((jointIndex: number) => void) | null, onCycleCompareLayout: () => void }} params
+ * @param {{ shot: import("../../core/types.js").CapturedShot, view: import("../../core/galleryV2Logic.js").GalleryShotView, compareMode: import("../../core/galleryV2Logic.js").GalleryCompareMode, splitRatio?: number, xrayHold: boolean, xrayPinned: boolean, xrayScanSeq: number, deletingId: string | null, showBreakdown?: boolean, focusedReasonIdx?: number, whisperMascot?: { el: HTMLElement } | null, onSelectJoint?: ((jointIndex: number) => void) | null, onCycleCompareLayout: () => void }} params
  */
 export function applyGalleryStageState(dom, params) {
-  const { shot, view, compareMode, xrayHold, xrayPinned, xrayScanSeq, deletingId } = params;
+  const {
+    shot,
+    view,
+    compareMode,
+    splitRatio = 0.5,
+    xrayHold,
+    xrayPinned,
+    xrayScanSeq,
+    deletingId
+  } = params;
   const showBreakdown = Boolean(params.showBreakdown);
   const focusedReasonIdx = params.focusedReasonIdx ?? 0;
   const xrayActive = view.canXray && (xrayHold || xrayPinned);
@@ -113,11 +120,6 @@ export function applyGalleryStageState(dom, params) {
   dom.stage.classList.toggle("has-ref-pip", compareMode === "pip" && Boolean(view.pose));
   dom.stage.classList.toggle("is-deleting", deletingId === shot.id);
 
-  dom.xrayPill.hidden = !view.canXray || isSplit;
-  dom.xrayPill.tabIndex = xrayActive && !isSplit ? 0 : -1;
-  dom.xrayPill.setAttribute("aria-hidden", String(!xrayActive || isSplit));
-  dom.xrayPct.textContent = `${view.score}%`;
-  dom.xrayLbl.textContent = view.score >= BREAKDOWN_HIDE_SCORE_THRESHOLD ? "Отлично" : "Точность";
   dom.unrecognizedPill.hidden = !view.isUnrecognized || isSplit;
 
   dom.stageTools.hidden = !view.canCompareRef;
@@ -139,6 +141,7 @@ export function applyGalleryStageState(dom, params) {
     shot,
     view,
     compareMode,
+    splitRatio,
     xrayActive,
     xrayScanSeq,
     showBreakdown,
@@ -161,21 +164,23 @@ export function applyGalleryStageState(dom, params) {
 }
 
 /**
- * Подключает жесты сцены, кнопки Эталон/Разбор, полосу-шёпот, 1-тап ментор-пилюли и пересъёмку.
+ * Подключает жесты сцены, кнопки Разбор/50/50, полосу-шёпот, 1-тап ментор-пилюли и пересъёмку.
  * @param {GalleryDomRefs} dom
- * @param {{ getLastState: () => import("../../core/types.js").AppState | null, getCurrentShot: () => import("../../core/types.js").CapturedShot | null, getCurrentView: () => import("../../core/galleryV2Logic.js").GalleryShotView | null, getDeletingId: () => string | null, getCompareMode: () => import("../../core/galleryV2Logic.js").GalleryCompareMode, setCompareMode: (next: import("../../core/galleryV2Logic.js").GalleryCompareMode) => void, getXrayHold: () => boolean, setXrayHold: (next: boolean) => void, getXrayPinned: () => boolean, setXrayPinned: (next: boolean) => void, bumpXrayScanSeq: () => void, resetBreakdownState?: () => void, onCycleWhisperReason?: () => void, onTapMetaScore?: () => void, onToggleMentorTip?: (kind: import("./galleryMetaMentorView.js").GalleryMentorTipKind) => void, onDismissMentorTip?: () => void, syncStageView: () => void }} ctx
+ * @param {{ getLastState: () => import("../../core/types.js").AppState | null, getCurrentShot: () => import("../../core/types.js").CapturedShot | null, getCurrentView: () => import("../../core/galleryV2Logic.js").GalleryShotView | null, getDeletingId: () => string | null, getCompareMode: () => import("../../core/galleryV2Logic.js").GalleryCompareMode, setCompareMode: (next: import("../../core/galleryV2Logic.js").GalleryCompareMode) => void, onSplitRatioChange?: (ratio: number) => void, getXrayHold: () => boolean, setXrayHold: (next: boolean) => void, getXrayPinned: () => boolean, setXrayPinned: (next: boolean) => void, bumpXrayScanSeq: () => void, resetBreakdownState?: () => void, onCycleWhisperReason?: () => void, onTapMetaScore?: () => void, onToggleMentorTip?: (kind: import("./galleryMetaMentorView.js").GalleryMentorTipKind) => void, onDismissMentorTip?: () => void, syncStageView: () => void }} ctx
  * @returns {{ reset: () => void }}
  */
 export function bindGalleryStageControls(dom, ctx) {
   const stageGestures = bindGalleryStageGestures(dom.stage, dom.stageInner, {
     isBlocked: () => !ctx.getCurrentShot() || Boolean(ctx.getDeletingId()),
+    isSplitActive: () => ctx.getCompareMode() === "split",
+    onSplitDrag: (ratio) => ctx.onSplitRatioChange?.(ratio),
     canXrayHold: () => Boolean(ctx.getCurrentView()?.canXray && !ctx.getXrayPinned()),
     getSwipeBounds: () => {
-      const shots = ctx.getLastState()?.shots || [];
+      const flat = flattenGalleryStripShots(ctx.getLastState()?.shots || []);
       const current = ctx.getCurrentShot();
       return {
-        index: current ? shots.findIndex((s) => s.id === current.id) : -1,
-        total: shots.length
+        index: current ? flat.findIndex((s) => s.id === current.id) : -1,
+        total: flat.length
       };
     },
     onHoldStart: () => {
@@ -204,7 +209,8 @@ export function bindGalleryStageControls(dom, ctx) {
       const state = ctx.getLastState();
       const current = ctx.getCurrentShot();
       if (!state || !current) return;
-      const target = state.shots[state.shots.findIndex((s) => s.id === current.id) + delta];
+      const flat = flattenGalleryStripShots(state.shots);
+      const target = flat[flat.findIndex((s) => s.id === current.id) + delta];
       if (!target) return;
       AudioFX.tabClick();
       Haptics.tick();
@@ -212,7 +218,7 @@ export function bindGalleryStageControls(dom, ctx) {
     }
   });
 
-  for (const el of [dom.stageTools, dom.xrayWhisper, dom.xrayPill, dom.unrecognizedPill]) {
+  for (const el of [dom.stageTools, dom.xrayWhisper, dom.unrecognizedPill]) {
     el.addEventListener("pointerdown", stopEvent);
   }
   dom.stageTools.addEventListener("click", stopEvent);
@@ -222,15 +228,6 @@ export function bindGalleryStageControls(dom, ctx) {
     playMentorTip(true);
     Haptics.tick();
     ctx.onCycleWhisperReason?.();
-  });
-
-  dom.xrayPill.addEventListener("click", (e) => {
-    e.stopPropagation();
-    if (!ctx.getCurrentView()?.canXray || !(ctx.getXrayHold() || ctx.getXrayPinned())) return;
-    getGalleryXrayCoachEntry(dom).hint.dismiss();
-    playMentorTip(true);
-    Haptics.tick();
-    ctx.onToggleMentorTip?.("score");
   });
 
   dom.unrecognizedPill.addEventListener("click", (e) => {

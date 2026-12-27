@@ -8,7 +8,11 @@ import {
 import { AudioFX } from "../services/audioFx.js";
 import { Haptics } from "../services/hapticsService.js";
 import { createPozyMiniChip, createSheetInlineError, mkEl } from "./ideasCoachView.js";
-import { buildSurpriseDeckStage, buildSurpriseWhisper } from "./ideasSurpriseActions.js";
+import {
+  buildSurpriseDeckStage,
+  buildSurpriseSaveBar,
+  buildSurpriseWhisper
+} from "./ideasSurpriseActions.js";
 import {
   buildSurpriseActions,
   buildSurpriseEmptyView,
@@ -46,10 +50,21 @@ export function renderIdeaSurpriseSheet(panel, payload, ctx, deps, navigateSheet
     typeof payload?.homeProp === "string" && VALID_PROPS.has(payload.homeProp)
       ? /** @type {import("../core/ideasTypes.js").SurpriseHomeProp} */ (payload.homeProp)
       : null;
-  let index =
-    typeof payload?.index === "number" && Number.isFinite(payload.index) && payload.index >= 0
-      ? Math.trunc(payload.index)
-      : 0;
+  const hasExplicitIndex =
+    typeof payload?.index === "number" && Number.isFinite(payload.index) && payload.index >= 0;
+  let index = hasExplicitIndex ? Math.trunc(/** @type {number} */ (payload.index)) : 0;
+  if (!hasExplicitIndex) {
+    const existingSet = new Set(deps.getState().ideaSetIds ?? []);
+    if (existingSet.size > 0) {
+      const initialPool = buildSurprisePool(
+        IDEA_PACKS,
+        context,
+        context === "home" ? homeProp : null
+      );
+      const firstFresh = initialPool.findIndex((item) => !existingSet.has(item.pose.id));
+      if (firstFresh >= 0) index = firstFresh;
+    }
+  }
   /** @type {import("../core/ideasTypes.js").SurpriseHistoryEntry[]} */
   let history = Array.isArray(payload?.history) ? [...payload.history] : [];
   let flickCount = typeof payload?.flickCount === "number" ? Math.trunc(payload.flickCount) : 0;
@@ -124,22 +139,14 @@ export function renderIdeaSurpriseSheet(panel, payload, ctx, deps, navigateSheet
     const showSetBumped = setBumped;
     setBumped = false;
 
+    const curIdx = pool.length > 0 ? ((index % pool.length) + pool.length) % pool.length : 0;
     const head = buildSurpriseHeader({
       headSq,
       isEn,
-      ideaSetIds,
-      setBumped: showSetBumped,
+      deckIndex: curIdx,
+      deckTotal: pool.length,
       hasHistory: history.length > 0,
       onClose: () => ctx.close(true),
-      onShootSet: () => {
-        errBox.hidden = true;
-        const res = deps.onShootIdeaSet?.(ideaSetIds);
-        if (res && !res.ok) {
-          errBox.textContent =
-            res.error || t("Не удалось запустить твою подборку.", "Could not start your set.");
-          errBox.hidden = false;
-        }
-      },
       onUndo: () => {
         const last = history.pop();
         if (!last) return;
@@ -150,6 +157,36 @@ export function renderIdeaSurpriseSheet(panel, payload, ctx, deps, navigateSheet
         const foundIdx = pool.findIndex((it) => it.pose.id === last.poseId);
         index = foundIdx >= 0 ? foundIdx : 0;
         enterDir = last.direction === "right" ? "from-right" : "from-left";
+        render();
+      }
+    });
+
+    const saveBar = buildSurpriseSaveBar({
+      count: ideaSetIds.length,
+      isEn,
+      setBumped: showSetBumped,
+      onShootSet: () => {
+        errBox.hidden = true;
+        deckCtrl?.flushPendingThrow?.();
+        const freshIds = deps.getState().ideaSetIds ?? [];
+        const res = deps.onShootIdeaSet?.(freshIds);
+        if (res && !res.ok) {
+          errBox.textContent =
+            res.error || t("Не удалось запустить твою подборку.", "Could not start your set.");
+          errBox.hidden = false;
+        }
+      },
+      onSaveSet: () => {
+        errBox.hidden = true;
+        deckCtrl?.flushPendingThrow?.();
+        const freshIds = deps.getState().ideaSetIds ?? [];
+        const res = deps.onSaveIdeaSet?.(freshIds);
+        if (res && !res.ok) {
+          errBox.textContent =
+            res.error || t("Не удалось сохранить подборку.", "Could not save your set.");
+          errBox.hidden = false;
+          return;
+        }
         render();
       }
     });
@@ -181,19 +218,23 @@ export function renderIdeaSurpriseSheet(panel, payload, ctx, deps, navigateSheet
       emptyMascot = emptyView.mascot;
       stageBody.appendChild(emptyView.emptyEl);
       actions.appendChild(emptyView.resetBtn);
-      wrap.replaceChildren(head, filters, stageBody, errBox, actions);
+      wrap.replaceChildren(
+        ...[head, filters, ...(saveBar ? [saveBar] : []), stageBody, errBox, actions]
+      );
       return;
     }
 
-    const curIdx = ((index % pool.length) + pool.length) % pool.length;
     const nextIdx = pickNextDeckIndex(pool.length, curIdx);
+    const backIdx = nextIdx >= 0 ? pickNextDeckIndex(pool.length, nextIdx) : curIdx;
     const item = pool[curIdx];
     const nextItem = pool[nextIdx >= 0 ? nextIdx : curIdx] || item;
+    const backItem = pool[backIdx >= 0 ? backIdx : nextIdx >= 0 ? nextIdx : curIdx] || nextItem;
     const inSet = ideaSetIds.includes(item.pose.id);
 
     const { deckStage, nextCard, cardEl, skipStamp, saveStamp } = buildSurpriseDeckStage({
       item,
       nextItem,
+      backItem,
       inSet,
       isEn,
       enterDir,
@@ -265,9 +306,11 @@ export function renderIdeaSurpriseSheet(panel, payload, ctx, deps, navigateSheet
     swipeHint = mountSurpriseSwipeCoachHint(topGroup, isEn ? "EN" : "RU");
     topGroup.append(meta, whisper);
     stageBody.appendChild(topGroup);
-    const { rerollBtn, shootBtn } = buildSurpriseActions({
+    const { rerollBtn, addBtn, shootBtn } = buildSurpriseActions({
       isEn,
+      inSet,
       onReroll: () => deckCtrl?.triggerSwipeLeft(),
+      onAdd: () => deckCtrl?.triggerSwipeRight(),
       onShoot: () => {
         errBox.hidden = true;
         const res = deps.onShootSinglePose?.(item.pose);
@@ -283,8 +326,10 @@ export function renderIdeaSurpriseSheet(panel, payload, ctx, deps, navigateSheet
         }
       }
     });
-    actions.append(rerollBtn, shootBtn);
-    wrap.replaceChildren(head, filters, stageBody, errBox, actions);
+    actions.append(rerollBtn, addBtn, shootBtn);
+    wrap.replaceChildren(
+      ...[head, filters, ...(saveBar ? [saveBar] : []), stageBody, errBox, actions]
+    );
   };
 
   render();

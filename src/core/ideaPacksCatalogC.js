@@ -32,7 +32,7 @@ export const IDEA_PACK_SPECS_C = [
   makePack(
     "pack-sig-chair|s12-chair|Один стул — весь глянец|amber|signature|chair|all,signature,home|chair,home",
     [
-      "Обычный стул и ломаные линии высокой моды 90-х — снимается в любой комнате за 2 минуты.",
+      "Обычный стул и ломаные линии высокой моды 90\u2011х — снимается в любой комнате за 2 минуты.",
       "Обычный домашний стул вместо фотостудии",
       "One minimalist chair for effortless 90s editorial geometry",
       "Отодвинь стул на шаг от стены и садись неглубоко на край — прямая спина и диагонали ног решают весь кадр",
@@ -112,12 +112,12 @@ export const IDEA_PACK_SPECS_C = [
     ]
   ),
   makePack(
-    "pack-sig-flash90s|s15-flash90s|Вспышка 90-х и папарацци|blush|signature||all,signature,street,portrait|evening_flash,street,high_angle,portrait",
+    "pack-sig-flash90s|s15-flash90s|Вспышка 90\u2011х и папарацци|blush|signature||all,signature,street,portrait|evening_flash,street,high_angle,portrait",
     [
       "Сырая прямая вспышка, жест «без комментариев» и ракурс лифта — анти-глянец для вечера.",
       "Прямая вспышка задней камеры и живой анти-глянец",
       "Raw direct 35mm flash, paparazzi blocks and elevator angles",
-      "Включи вспышку на задней камере и не позируй слишком идеально — живой полушаг и даёт магию 90-х",
+      "Включи вспышку на задней камере и не позируй слишком идеально — живой полушаг и даёт магию 90\u2011х",
       "Turn on rear camera flash and stay mid-motion — candid timing is the whole magic of 90s flash"
     ],
     [
@@ -127,7 +127,7 @@ export const IDEA_PACK_SPECS_C = [
         "Lift an open palm toward the flash while turning slightly away for an instant candid paparazzi frame"
       ),
       p(
-        "sig-fls-elevator|full|skeleton|20|02-elevator-cctv-angle.webp|street,evening_flash,high_angle|Камера в лифте (+20°)|Elevator CCTV High Angle",
+        "sig-fls-elevator|full|skeleton|20|02-elevator-cctv-angle.webp|street,evening_flash,high_angle|Камера в лифте|Elevator CCTV High Angle",
         "Подними телефон в угол выше головы и смотри вверх в объектив — ракурс камеры наблюдения сразу даёт стиль",
         "Hold the phone high in the corner and look up toward the lens for an edgy elevator CCTV look"
       ),
@@ -159,12 +159,12 @@ export const IDEA_PACK_SPECS_C = [
         "Lock your forearms at crisp 90-degree angles around your face with a lifted chin for bold geometry"
       ),
       p(
-        "sig-vog-freeze|full|silhouette|-10|03-baby-freeze-street.webp|no_props,street,low_angle,silhouette,acrobatics|Уличный брейк-фриз|Low Street Baby Freeze",
+        "sig-vog-freeze|full|silhouette|-10|03-baby-freeze-street.webp|street,low_angle,silhouette,acrobatics|Уличный брейк-фриз|Low Street Baby Freeze",
         "Сначала разомни кисти, упрись локтем уверенно в корпус и снимай снизу в режиме Силуэт — кадр выйдет дерзким",
         "Warm up wrists first, brace your elbow firmly and shoot low in Silhouette mode for a crisp freeze"
       ),
       p(
-        "sig-vog-breakdance|full|silhouette|-10|02-breakdance-freeze.webp|no_props,street,low_angle,silhouette,acrobatics|Брейк-фриз на руке|Breakdance Freeze",
+        "sig-vog-breakdance|full|silhouette|-10|02-breakdance-freeze.webp|street,low_angle,silhouette,acrobatics|Брейк-фриз на руке|Breakdance Freeze",
         "Найди ровную площадку, выведи свободную ногу по длинной диагонали и фиксируй паузу на секунду для резкости",
         "Pick flat ground, extend your top leg along a clean diagonal and hold for one beat so the silhouette pops"
       )
@@ -181,7 +181,7 @@ export const IDEA_PACK_SPECS_C = [
     ],
     [
       p(
-        "sig-shd-asphalt|full|silhouette|25||bare_wall,home,hard_light,high_angle,silhouette|Сверху с длинной тенью (+25°)|Overhead Street Shadow",
+        "sig-shd-asphalt|full|silhouette|25||home,hard_light,high_angle,silhouette|Сверху с длинной тенью|Overhead Street Shadow",
         "Встань на низком солнце так, чтобы твоя тень тянулась диагональю по полу, и снимай под углом сверху",
         "Stand in low direct sun so your long shadow stretches diagonally across the ground and shoot from above"
       ),

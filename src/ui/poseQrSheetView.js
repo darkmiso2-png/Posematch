@@ -1,9 +1,13 @@
 import { FRAMING_LABELS } from "../core/constants.js";
+import { findIdeaPoseLocation } from "../core/ideaPacksData.js";
 import { findPoseById, resolvePoseFraming } from "../core/poseCatalogLogic.js";
 import {
+  buildIdeaPoseShareUrl,
   buildPoseShareUrl,
   decodePoseFromQrPayload,
+  extractIdeaPoseIdFromUrl,
   extractPosePayloadFromUrl,
+  stripIdeaParamFromUrl,
   stripPoseParamFromUrl
 } from "../core/poseQrCodec.js";
 import { generateQrMatrix } from "../core/qrMatrixGenerator.js";
@@ -12,9 +16,10 @@ import { AudioFX } from "../services/audioFx.js";
 import { playErrorThud } from "../services/audioFxV13.js";
 import { copyTextSafe } from "../services/clipboardService.js";
 import { Haptics } from "../services/hapticsService.js";
+import { createQrSvgElement, shareQrPose } from "./poseQrShareHelper.js";
 import { createUiIcon } from "./uiIcons.js";
 
-const SVG_NS = "http://www.w3.org/2000/svg";
+export { shareQrPose } from "./poseQrShareHelper.js";
 
 /**
  * Общая шапка нижних шторок экрана «Позы» (используется в posesSheetViews и poseQrSheetView).
@@ -44,43 +49,40 @@ export function buildPoseSheetHead(title, sub, onClose, closeAriaLabel) {
 }
 
 /**
- * Строит чёткий SVG-элемент QR-кода с тихой зоной (без innerHTML).
- * @param {string} text
- * @returns {SVGSVGElement}
+ * Рендерит матрицу QR в PNG `Blob` на временном `<canvas>` с гарантированным сбросом `0×0` в `finally`.
+ * @param {ReturnType<typeof generateQrMatrix>} qr
+ * @returns {Promise<Blob | null>}
  */
-function createQrSvgElement(text) {
-  const qr = generateQrMatrix(text, { ecLevel: "L" });
+async function renderQrPngBlob(qr) {
+  if (typeof document === "undefined") return null;
   const total = qr.size + qr.quietZone * 2;
-
-  const svg = document.createElementNS(SVG_NS, "svg");
-  svg.setAttribute("class", "pose-qr-svg");
-  svg.setAttribute("viewBox", `0 0 ${total} ${total}`);
-  svg.setAttribute("role", "img");
-  svg.setAttribute("aria-label", "QR-код позы");
-  svg.setAttribute("shape-rendering", "crispEdges");
-
-  const bg = document.createElementNS(SVG_NS, "rect");
-  bg.setAttribute("width", String(total));
-  bg.setAttribute("height", String(total));
-  bg.setAttribute("fill", "#ffffff");
-  svg.appendChild(bg);
-
-  let pathD = "";
-  for (let r = 0; r < qr.size; r += 1) {
-    const y = r + qr.quietZone;
-    for (let c = 0; c < qr.size; c += 1) {
-      if (qr.modules[r][c]) {
-        pathD += `M${c + qr.quietZone} ${y}h1v1h-1z`;
+  const scale = Math.max(6, Math.floor(480 / Math.max(1, total)));
+  const px = total * scale;
+  const canvas = document.createElement("canvas");
+  canvas.width = px;
+  canvas.height = px;
+  try {
+    const g = canvas.getContext("2d");
+    if (!g || typeof canvas.toBlob !== "function") return null;
+    g.fillStyle = "#ffffff";
+    g.fillRect(0, 0, px, px);
+    g.fillStyle = "#0b0d12";
+    for (let r = 0; r < qr.size; r += 1) {
+      for (let c = 0; c < qr.size; c += 1) {
+        if (qr.modules[r][c]) {
+          g.fillRect((c + qr.quietZone) * scale, (r + qr.quietZone) * scale, scale, scale);
+        }
       }
     }
+    return await new Promise((resolve) =>
+      canvas.toBlob((blob) => resolve(blob || null), "image/png")
+    );
+  } catch {
+    return null;
+  } finally {
+    canvas.width = 0;
+    canvas.height = 0;
   }
-
-  const path = document.createElementNS(SVG_NS, "path");
-  path.setAttribute("d", pathD);
-  path.setAttribute("fill", "#0b0d12");
-  svg.appendChild(path);
-
-  return svg;
 }
 
 /**
@@ -91,23 +93,30 @@ function createQrSvgElement(text) {
  */
 
 /**
- * Регистрирует шторку «QR-поза» (`poseQr`) в BottomSheet.
+ * Регистрирует шторку «QR-поза» (`poseQr`) в BottomSheet:
+ * поддерживает как пользовательские/встроенные скелеты (`#pose=v1...`),
+ * так и все 115 поз каталога «Идеи» (`source: "ideas"`, прямая ссылка `#idea=<poseId>`).
  * @param {{ registerView: (kind: string, renderer: import("./bottomSheet.js").SheetViewRenderer) => void }} bottomSheet
  * @param {PoseQrSheetDeps} deps
  */
 export function registerPoseQrSheetView(bottomSheet, deps) {
   bottomSheet.registerView("poseQr", (panel, payload, ctx) => {
     const poseId = typeof payload?.poseId === "string" ? payload.poseId : "";
+    const isIdeaSource = payload?.source === "ideas";
     const state = deps.getState();
-    const pose =
-      state.currentScreen === "calibration" && state.draftCalibration?.id === poseId
+
+    const ideaLocated = isIdeaSource ? findIdeaPoseLocation(poseId) : null;
+    const pose = isIdeaSource
+      ? ideaLocated?.pose || null
+      : state.currentScreen === "calibration" && state.draftCalibration?.id === poseId
         ? state.draftCalibration
         : findPoseById(poseId, state);
+
     if (!pose) {
       ctx.close(false);
       return;
     }
-    if (!isSkeletonTrackingMode(pose)) {
+    if (!isIdeaSource && !isSkeletonTrackingMode(pose)) {
       playErrorThud(true);
       Haptics.tick();
       ctx.close(false);
@@ -123,13 +132,16 @@ export function registerPoseQrSheetView(bottomSheet, deps) {
 
     /** @type {string} */
     let shareUrl;
+    /** @type {ReturnType<typeof generateQrMatrix>} */
+    let qrMatrix;
     /** @type {SVGSVGElement} */
     let qrSvg;
     try {
-      shareUrl = buildPoseShareUrl(pose, baseUrl, {
-        mirrored: Boolean(state.settings.mirrorRef)
-      });
-      qrSvg = createQrSvgElement(shareUrl);
+      shareUrl = isIdeaSource
+        ? buildIdeaPoseShareUrl(pose.id, baseUrl)
+        : buildPoseShareUrl(pose, baseUrl, { mirrored: Boolean(state.settings.mirrorRef) });
+      qrMatrix = generateQrMatrix(shareUrl, { ecLevel: "L" });
+      qrSvg = createQrSvgElement(qrMatrix);
     } catch {
       playErrorThud(true);
       Haptics.tick();
@@ -138,11 +150,17 @@ export function registerPoseQrSheetView(bottomSheet, deps) {
       return;
     }
 
+    let disposed = false;
+    let isSharing = false;
+    ctx.registerCleanup?.(() => {
+      disposed = true;
+    });
+
     const framing = resolvePoseFraming(pose);
     const framingLabel = pose.framingLabel || FRAMING_LABELS[framing];
     const head = buildPoseSheetHead(
       pose.name,
-      `${framingLabel}, QR-поза`,
+      isIdeaSource ? `${framingLabel}, Идея Pozy` : `${framingLabel}, QR-поза`,
       () => ctx.close(true),
       "Закрыть QR-код позы"
     );
@@ -159,24 +177,70 @@ export function registerPoseQrSheetView(bottomSheet, deps) {
 
     const note = document.createElement("p");
     note.className = "pose-qr-note";
-    note.textContent = "Только скелет — без фото. Наведи камеру или отправь ссылку.";
+    note.textContent = isIdeaSource
+      ? "Откроет эту позу в Pozy. Наведи камеру или отправь ссылку."
+      : "Только скелет — без фото. Наведи камеру или отправь ссылку.";
 
     const errEl = document.createElement("p");
     errEl.className = "pose-sheet-error";
     errEl.setAttribute("role", "alert");
     errEl.hidden = true;
 
+    const actions = document.createElement("div");
+    actions.className = "pose-qr-actions";
+
+    const shareBtn = document.createElement("button");
+    shareBtn.type = "button";
+    shareBtn.className = "btn-pearl pose-qr-share-btn";
+    shareBtn.append(
+      createUiIcon("share", 15, 2),
+      Object.assign(document.createElement("span"), { textContent: "Поделиться" })
+    );
+    shareBtn.addEventListener("click", () => {
+      if (isSharing || disposed) return;
+      isSharing = true;
+      errEl.hidden = true;
+      errEl.textContent = "";
+      void shareQrPose({
+        shareUrl,
+        title: pose.name,
+        text: isIdeaSource ? `Поза «${pose.name}» в Pozy` : `Повтори позу «${pose.name}» в Pozy`,
+        renderPngBlob: () => renderQrPngBlob(qrMatrix),
+        isDisposed: () => disposed
+      })
+        .then((res) => {
+          if (disposed) return;
+          if (res.method === "aborted") return;
+          if (res.ok) {
+            AudioFX.opticalDroplet(true);
+            Haptics.tick();
+            ctx.close(false);
+            if (res.method === "copy") deps.onToast?.("Ссылка скопирована", { star: true });
+          } else {
+            errEl.textContent = "Не удалось поделиться позой";
+            errEl.hidden = false;
+            playErrorThud(true);
+            Haptics.tick();
+          }
+        })
+        .finally(() => {
+          isSharing = false;
+        });
+    });
+
     const copyBtn = document.createElement("button");
     copyBtn.type = "button";
-    copyBtn.className = "btn-pearl pose-qr-copy-btn";
+    copyBtn.className = "act-btn pose-qr-copy-btn";
     copyBtn.append(
       createUiIcon("link", 15, 2),
       Object.assign(document.createElement("span"), { textContent: "Скопировать ссылку" })
     );
     copyBtn.addEventListener("click", () => {
+      if (disposed) return;
       errEl.hidden = true;
       errEl.textContent = "";
       void copyTextSafe(shareUrl).then((ok) => {
+        if (disposed) return;
         if (ok) {
           AudioFX.opticalDroplet(true);
           Haptics.tick();
@@ -191,7 +255,8 @@ export function registerPoseQrSheetView(bottomSheet, deps) {
       });
     });
 
-    body.append(card, note, errEl, copyBtn);
+    actions.append(shareBtn, copyBtn);
+    body.append(card, note, errEl, actions);
     panel.append(head, divider, body);
   });
 }
@@ -235,9 +300,41 @@ export function handleStartupQrPoseImport(opts) {
   }
 
   safeStripUrl();
-  if (decoded.mirrored) {
-    opts.setMirrorRef?.(true);
-  }
+  if (decoded.mirrored) opts.setMirrorRef?.(true);
   opts.onToast?.("Поза добавлена", { star: true });
   return { handled: true, ok: true, poseId: decoded.pose.id };
+}
+
+/**
+ * Открывает карточку каталожной позы из входящего `#idea=<poseId>` при старте приложения
+ * и очищает параметр `idea` через `replaceUrl`.
+ * @param {{
+ *   locationHref: string,
+ *   replaceUrl: (nextUrl: string) => void,
+ *   navigateToIdeas?: () => void,
+ *   openIdeaPoseDetail: (packId: string, poseId: string) => void,
+ *   onToast?: (text: string, opts?: { tone?: "default" | "error", star?: boolean }) => void
+ * }} opts
+ * @returns {{ handled: boolean, ok?: boolean, packId?: string, poseId?: string, error?: string }}
+ */
+export function handleStartupIdeaPoseOpen(opts) {
+  const rawId = extractIdeaPoseIdFromUrl(opts.locationHref);
+  if (rawId === null) return { handled: false };
+
+  const cleanUrl = stripIdeaParamFromUrl(opts.locationHref);
+  try {
+    opts.replaceUrl(cleanUrl);
+  } catch {
+    // игнорируем ограничения history.replaceState
+  }
+
+  const located = findIdeaPoseLocation(rawId);
+  if (!located) {
+    opts.onToast?.("Эту позу не удалось найти", { tone: "error" });
+    return { handled: true, ok: false, error: "not_found" };
+  }
+
+  opts.navigateToIdeas?.();
+  opts.openIdeaPoseDetail(located.pack.id, located.pose.id);
+  return { handled: true, ok: true, packId: located.pack.id, poseId: located.pose.id };
 }

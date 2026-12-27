@@ -205,7 +205,7 @@ function renderShareTargetSheet(panel, payload, ctx, deps) {
     goBtn.type = "button";
     goBtn.className = "btn-pearl tabnum";
     goBtn.id = "share-btn-go";
-    goBtn.textContent = count > 1 ? `Открыть ${count} фото` : "Продолжить";
+    goBtn.textContent = count > 1 ? `Открыть ${count} фото` : "Перейти к обрезке";
     goBtn.addEventListener("click", () => {
       const selectedFiles = items.map((it) => it.file);
       AudioFX.playTick(1.04);

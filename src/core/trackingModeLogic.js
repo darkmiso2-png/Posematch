@@ -9,6 +9,8 @@ export const ALLOWED_PHOTO_MIME_TYPES = Object.freeze(["image/jpeg", "image/png"
 
 export const ALLOWED_PHOTO_ACCEPT = "image/jpeg,image/png,image/webp";
 
+export const PHOTO_FILE_INPUT_ACCEPT = "image/*";
+
 const INVALID_PHOTO_MIME_ERROR = "Этот файл не получится открыть — нужен JPG, PNG или WebP.";
 
 const ALLOWED_MIME_SET = new Set(ALLOWED_PHOTO_MIME_TYPES);

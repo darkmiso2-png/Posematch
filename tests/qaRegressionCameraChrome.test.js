@@ -127,8 +127,9 @@ describe("P03 Regression: Toast hygiene, sacred #34D399 & terminology", () => {
     }
 
     const galleryCode = readRel("src/ui/screens/galleryScreen.js");
-    const toastMatches = galleryCode.match(/onToast\?\.\(/g) || [];
-    expect(toastMatches.length).toBe(3); // download error, download ok, delete ok
+    const shareCode = readRel("src/ui/screens/galleryShareAction.js");
+    expect((galleryCode.match(/onToast\?\.\(/g) || []).length).toBe(1); // delete undo
+    expect((shareCode.match(/onToast\?\.\(/g) || []).length).toBe(5); // download ok/err, share pass-through + fallback ok/err
   });
 
   it("restricts #34D399 strictly to Camera locked/level and Gallery >=85%/X-Ray", () => {

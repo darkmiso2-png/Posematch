@@ -2,14 +2,16 @@ const XRAY_HOLD_MS = 180;
 const CLICK_SUPPRESS_FALLBACK_MS = 400;
 const TAP_DEDUP_WINDOW_MS = 150;
 const IGNORED_STAGE_TARGETS =
-  ".gal-stage-tools, #gal-ref-pip, .gal-xray-joint-hit, .gal-xray-whisper, #gal-unrecognized-pill, #gal-xray-pill";
+  ".gal-stage-tools, #gal-ref-pip, .gal-xray-joint-hit, .gal-xray-whisper, #gal-unrecognized-pill";
 
 /**
- * Подключает Hold-to-X-Ray, тап по сцене и горизонтальный свайп кадров на сцене Галереи.
+ * Подключает Hold-to-X-Ray, шторку 50/50, тап по сцене и горизонтальный свайп кадров на сцене Галереи.
  * @param {HTMLElement} stage
  * @param {HTMLElement} stageInner
  * @param {{
  *   isBlocked: () => boolean,
+ *   isSplitActive?: () => boolean,
+ *   onSplitDrag?: (ratio: number) => void,
  *   canXrayHold: () => boolean,
  *   getSwipeBounds: () => { index: number, total: number },
  *   onHoldStart: () => void,
@@ -20,7 +22,7 @@ const IGNORED_STAGE_TARGETS =
  * @returns {{ reset: () => void }}
  */
 export function bindGalleryStageGestures(stage, stageInner, handlers) {
-  /** @type {{ pointerId: number, startX: number, startY: number | null, dx: number, dist: number, swiping: boolean, movedBeyondTap: boolean, downAt: number, xrayHoldTriggered: boolean, longHoldFired: boolean } | null} */
+  /** @type {{ pointerId: number, startX: number, startY: number | null, dx: number, dist: number, swiping: boolean, splitDragging: boolean, movedBeyondTap: boolean, downAt: number, xrayHoldTriggered: boolean, longHoldFired: boolean } | null} */
   let gesture = null;
   /** @type {number | null} */
   let holdTimerId = null;
@@ -60,7 +62,8 @@ export function bindGalleryStageGestures(stage, stageInner, handlers) {
     holdTimerId = clearTimer(holdTimerId);
     clearSuppressClick();
     lastPointerTapAt = -1;
-    const canHold = handlers.canXrayHold();
+    const isSplit = Boolean(handlers.isSplitActive?.());
+    const canHold = !isSplit && handlers.canXrayHold();
     const pointerId = e.pointerId;
     const startY = typeof e.clientY === "number" ? e.clientY : null;
     gesture = {
@@ -70,6 +73,7 @@ export function bindGalleryStageGestures(stage, stageInner, handlers) {
       dx: 0,
       dist: 0,
       swiping: false,
+      splitDragging: isSplit,
       movedBeyondTap: false,
       downAt: Date.now(),
       xrayHoldTriggered: false,
@@ -108,6 +112,18 @@ export function bindGalleryStageGestures(stage, stageInner, handlers) {
     const dist = Math.hypot(dx, dy);
     gesture.dx = dx;
     gesture.dist = dist;
+
+    if (gesture.splitDragging) {
+      if (Math.abs(dx) >= 6) {
+        gesture.movedBeyondTap = true;
+        e.preventDefault?.();
+        const rect = stage.getBoundingClientRect?.();
+        if (rect && rect.width > 0) {
+          handlers.onSplitDrag?.((e.clientX - rect.left) / rect.width);
+        }
+      }
+      return;
+    }
 
     if (dist > 10) {
       gesture.movedBeyondTap = true;
@@ -155,6 +171,10 @@ export function bindGalleryStageGestures(stage, stageInner, handlers) {
     }
     resetVisual();
     if (!g || !allowSwitch) return;
+    if (g.splitDragging) {
+      if (g.movedBeyondTap) armSuppressNextClick();
+      return;
+    }
 
     if (g.swiping && Math.abs(g.dx) >= 42) {
       const { index, total } = handlers.getSwipeBounds();

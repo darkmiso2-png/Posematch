@@ -209,7 +209,7 @@ describe("calibrationScreen v1.2 UI, coating colors, loupe and framing (0.6b)", 
 
     const active = getState().activeReference;
     expect(active?.framing).toBe("closeup");
-    expect(active?.framingLabel).toBe("Крупный план");
+    expect(active?.framingLabel).toBe("Портрет");
     if (active?.id && active.id !== preset.id) {
       deleteSavedCalibration(active.id);
     }

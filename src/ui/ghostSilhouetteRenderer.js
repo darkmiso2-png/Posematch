@@ -109,7 +109,7 @@ function paintSilhouetteParts(ctx, pts, unit, excl, dimmedOnly) {
   }
   if (head) {
     ctx.beginPath();
-    if (typeof ctx.ellipse === "function") ctx.ellipse(...head, 0, 0, Math.PI * 2);
+    if (typeof ctx.ellipse === "function") ctx.ellipse(...head, 0, Math.PI * 2);
     else ctx.arc(head[0], head[1], head[2], 0, Math.PI * 2);
     emit();
   }

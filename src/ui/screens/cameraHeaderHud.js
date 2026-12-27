@@ -60,12 +60,12 @@ export function mountCameraHeader() {
   const tickGroup = svgEl("g", { id: "hud-tick", class: "hud-tick" });
   const tickBg = svgEl("line", {
     stroke: "#0E1014",
-    "stroke-width": "3.2",
+    "stroke-width": "3.8",
     "stroke-linecap": "round"
   });
   const tickFg = svgEl("line", {
     stroke: "#FFFFFF",
-    "stroke-width": "1.6",
+    "stroke-width": "1.9",
     "stroke-linecap": "round"
   });
   tickGroup.append(tickBg, tickFg);

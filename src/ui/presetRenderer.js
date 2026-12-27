@@ -122,6 +122,7 @@ export function buildInitialPresets() {
     favorite: def.favorite,
     isCustom: false,
     photoUrl: def.photoUrl,
+    ...(def.photoPosition ? { photoPosition: def.photoPosition } : {}),
     bg: def.bg,
     imageDataUrl: renderPresetDataUrl(def),
     aspect:

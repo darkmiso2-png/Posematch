@@ -58,6 +58,41 @@
   color: #fff;
   white-space: nowrap;
 }
+.surprise-deck-counter {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.surprise-save-bar {
+  width: 100%;
+  padding: 6px 8px 6px 10px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid var(--coat-rim-1);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.surprise-save-bar.is-bumping {
+  animation: surprisePillBump 340ms var(--spring);
+}
+.surprise-save-my-btn {
+  height: 30px;
+  padding: 0 10px;
+  border-radius: var(--r-full);
+  border: 1px solid var(--coat-rim-1);
+  background: var(--coat-ambient-1);
+  color: var(--coat-c1);
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+  cursor: pointer;
+}
 .surprise-set-pill {
   height: 28px;
   padding: 0 9px;
@@ -114,15 +149,38 @@
 }
 .surprise-actions {
   width: 100%;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr) minmax(0, 1fr);
   align-items: stretch;
-  gap: 8px;
+  gap: 7px;
 }
 .surprise-reroll-btn,
+.surprise-add-btn,
 .surprise-shoot-btn {
-  height: 46px;
+  height: 48px;
   border-radius: 16px;
   white-space: nowrap;
+}
+.surprise-add-btn {
+  padding: 0 10px;
+  background: rgba(255, 255, 255, 0.075);
+  border: 1px solid var(--coat-rim-1);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+  transition: transform 0.18s var(--spring);
+}
+.surprise-add-btn.is-in-set {
+  background: var(--coat-ambient-1);
+  color: var(--coat-c1);
+}
+.surprise-add-btn:active {
+  transform: scale(0.96);
 }
 .surprise-reroll-btn {
   flex: 0 0 auto;

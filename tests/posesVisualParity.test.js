@@ -182,7 +182,7 @@ describe("Visual QA parity: Poses & UserPack sheet", () => {
     expect(headSub).not.toContain("Локально");
   });
 
-  it("seriesMode cycle resets scrollTop on every entry, keeps header/filter visible, and preserves scroll when toggling cards", () => {
+  it("seriesMode cycle resets scrollTop on every entry, swaps header for #poses-series-header, and preserves scroll when toggling cards", () => {
     const root = document.createElement("section");
     /** @type {any} */ (root).scrollTop = 0;
 
@@ -194,16 +194,21 @@ describe("Visual QA parity: Poses & UserPack sheet", () => {
     // Initial render: false
     screen.render(getState());
     const header = /** @type {HTMLElement | null} */ (root.querySelector(".hub-header-block"));
+    const seriesHeader = /** @type {HTMLElement | null} */ (
+      root.querySelector("#poses-series-header")
+    );
     const filterRow = /** @type {HTMLElement | null} */ (root.querySelector(".filter-row"));
     expect(header?.hidden).toBeFalsy();
+    expect(seriesHeader?.hidden).toBe(true);
     expect(filterRow?.hidden).toBeFalsy();
 
-    // First entry: false -> true resets scrollTop 180 -> 0
+    // First entry: false -> true resets scrollTop 180 -> 0 and shows #poses-series-header
     /** @type {any} */ (root).scrollTop = 180;
     setSeriesMode(true);
     screen.render(getState());
     expect(/** @type {any} */ (root).scrollTop).toBe(0);
-    expect(header?.hidden).toBeFalsy();
+    expect(header?.hidden).toBe(true);
+    expect(seriesHeader?.hidden).toBe(false);
     expect(filterRow?.hidden).toBeFalsy();
 
     // Toggling a pose card while already in seriesMode does NOT reset scrollTop
@@ -214,10 +219,11 @@ describe("Visual QA parity: Poses & UserPack sheet", () => {
     screen.render(getState());
     expect(/** @type {any} */ (root).scrollTop).toBe(90);
 
-    // Exit: true -> false
+    // Exit: true -> false restores normal header
     setSeriesMode(false);
     screen.render(getState());
     expect(header?.hidden).toBeFalsy();
+    expect(seriesHeader?.hidden).toBe(true);
     expect(filterRow?.hidden).toBeFalsy();
 
     // Second entry: false -> true resets scrollTop 180 -> 0 again
@@ -225,7 +231,8 @@ describe("Visual QA parity: Poses & UserPack sheet", () => {
     setSeriesMode(true);
     screen.render(getState());
     expect(/** @type {any} */ (root).scrollTop).toBe(0);
-    expect(header?.hidden).toBeFalsy();
+    expect(header?.hidden).toBe(true);
+    expect(seriesHeader?.hidden).toBe(false);
     expect(filterRow?.hidden).toBeFalsy();
 
     screen.cleanup();

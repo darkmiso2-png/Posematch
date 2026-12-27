@@ -3,6 +3,7 @@ import {
   getExcludedJointsForFraming,
   getFramingCutoffY
 } from "../../core/calibrationLoupeLogic.js";
+import { computeAnatomicalHeadOval } from "../../core/overlayGeometryLogic.js";
 import { clamp, isJointActive, midpoint } from "../../core/poseMath.js";
 import { computeGhostLayerAlpha, drawGhostSilhouette } from "../ghostSilhouetteRenderer.js";
 
@@ -202,15 +203,26 @@ export function drawCalibrationSilhouetteLayer(ctx, params) {
     paintPath(!isJointDimmedForFraming(a, framing) && !isJointDimmedForFraming(b, framing));
   }
 
-  if (isJointActive(landmarks[0])) {
-    const head = ptPx(0);
-    const rx = unit * 1.32;
-    const ry = unit * 1.68;
+  const targetPts = landmarks.map((p) => ({
+    x: (p?.x ?? 0) * width,
+    y: (p?.y ?? 0) * height,
+    active: isJointActive(p)
+  }));
+  const headOval = computeAnatomicalHeadOval(targetPts, unit);
+  if (headOval) {
     ctx.beginPath();
     if (typeof ctx.ellipse === "function") {
-      ctx.ellipse(head.x, head.y, rx, ry, 0, 0, Math.PI * 2);
+      ctx.ellipse(
+        headOval.x,
+        headOval.y,
+        headOval.rx,
+        headOval.ry,
+        headOval.rotation,
+        0,
+        Math.PI * 2
+      );
     } else {
-      ctx.arc(head.x, head.y, rx, 0, Math.PI * 2);
+      ctx.arc(headOval.x, headOval.y, headOval.rx, 0, Math.PI * 2);
     }
     paintPath(!isJointDimmedForFraming(0, framing));
   }

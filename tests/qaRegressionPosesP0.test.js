@@ -144,7 +144,9 @@ describe("E3 QA Regressions: Poses P0 (BUG-09, BUG-23, BUG-24, BUG-29, BUG-62)",
 
     const sheetsCss = readRepoFile("styles/posesSheets.css");
     const dockWrapRule = extractRuleBody(sheetsCss, ".series-dock-wrap");
-    expect(dockWrapRule).toContain("bottom: calc(16px + var(--safe-bottom))");
+    expect(dockWrapRule).toContain(
+      "bottom: calc(16px + var(--safe-bottom) + var(--vv-bottom-offset, 0px))"
+    );
     expect(dockWrapRule).not.toContain("98px");
 
     const tabBarCss = readRepoFile("styles/tabBar.css");
@@ -209,12 +211,13 @@ describe("E3 QA Regressions: Poses P0 (BUG-09, BUG-23, BUG-24, BUG-29, BUG-62)",
     unsub = subscribe((s) => screen.render(s));
 
     setSeriesMode(true);
-    const cancelTop = root.querySelector(".series-dock-top .series-cancel-btn");
+    const cancelTop = root.querySelector("#poses-series-header .series-cancel-btn");
     const saveBtn0 = /** @type {HTMLButtonElement | null} */ (
       root.querySelector(".series-save-btn")
     );
     const ctaBtn0 = /** @type {HTMLButtonElement | null} */ (root.querySelector(".series-cta-btn"));
-    expect(cancelTop?.textContent).toBe("Отмена");
+    expect(cancelTop?.textContent).toContain("Отмена");
+    expect(root.querySelectorAll(".series-cancel-btn")).toHaveLength(1);
     expect(saveBtn0?.disabled).toBe(true);
     expect(ctaBtn0?.disabled).toBe(true);
     expect(ctaBtn0?.textContent).toBe("Снимать (0) →");

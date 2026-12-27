@@ -84,7 +84,7 @@ export function drawStageOverlay(
   _attachToBody,
   _smoothing,
   evalResult,
-  threshold = 80,
+  threshold = 85,
   styleOptions = {}
 ) {
   ctx.clearRect(0, 0, width, height);

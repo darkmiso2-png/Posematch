@@ -176,7 +176,7 @@ export async function runScreenScenario(ctx) {
     await sleep(220);
     await snap("05-series-mode", "05 Series mode");
 
-    await page.locator(".series-dock-wrap .series-cancel-btn").click();
+    await page.locator("#poses-series-header .series-cancel-btn").click();
     await sleep(280);
 
     await resetImageObserver(page);

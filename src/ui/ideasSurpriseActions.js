@@ -1,29 +1,40 @@
 /**
- * Строители сцены карточек и подписи-шёпота шторки «Подкинь идею»
+ * Строители 3-карточной сцены, шёпота и панели сохранения шторки «Подкинь идею»
  * (pre-extract из `src/ui/ideasSurpriseSheetView.js` для соблюдения бюджета строк).
  */
 import { IDEA_WARMUP_TAG_EN, IDEA_WARMUP_TAG_RU } from "../core/ideasConditions.js";
 import { createSheetPoseCover, mkEl } from "./ideasCoachView.js";
 import { buildSurpriseSwipeStamp } from "./ideasSurpriseChrome.js";
+import { createUiIcon } from "./uiIcons.js";
 
 /**
- * Создаёт DOM сцены стопки карточек и штампов свайпа для текущей позы.
+ * Создаёт DOM 3-карточной сцены стопки и штампов свайпа для текущей позы.
  * @param {{
  *   item: import("../core/ideasTypes.js").SurprisePoolItem,
  *   nextItem: import("../core/ideasTypes.js").SurprisePoolItem,
+ *   backItem?: import("../core/ideasTypes.js").SurprisePoolItem,
  *   inSet: boolean,
  *   isEn: boolean,
  *   enterDir: "from-left" | "from-right" | null,
  *   reduced: boolean
  * }} params
  */
-export function buildSurpriseDeckStage({ item, nextItem, inSet, isEn, enterDir, reduced }) {
+export function buildSurpriseDeckStage({
+  item,
+  nextItem,
+  backItem,
+  inSet,
+  isEn,
+  enterDir,
+  reduced
+}) {
   /** @param {string} ru @param {string} en */
   const t = (ru, en) => (isEn ? en : ru);
 
   const deckStage = mkEl("div", "surprise-deck-stage");
-  const ghost = mkEl("span", "surprise-deck-ghost surprise-deck-ghost--2");
-  ghost.setAttribute("aria-hidden", "true");
+  const backCard = mkEl("div", "surprise-deck-ghost surprise-deck-ghost--2 surprise-deck-back");
+  backCard.setAttribute("aria-hidden", "true");
+  if (backItem) backCard.appendChild(createSheetPoseCover(backItem.pose, ""));
 
   const nextCard = mkEl("div", "surprise-deck-next");
   nextCard.setAttribute("aria-hidden", "true");
@@ -42,9 +53,9 @@ export function buildSurpriseDeckStage({ item, nextItem, inSet, isEn, enterDir, 
     inSet ? t("Уже в подборке", "In set") : t("В подборку", "Add to set")
   );
   cardEl.append(createSheetPoseCover(item.pose, item.pose.name), skipStamp, saveStamp);
-  deckStage.append(ghost, nextCard, cardEl);
+  deckStage.append(backCard, nextCard, cardEl);
 
-  return { deckStage, ghost, nextCard, cardEl, skipStamp, saveStamp };
+  return { deckStage, ghost: backCard, nextCard, cardEl, skipStamp, saveStamp };
 }
 
 /**
@@ -66,4 +77,36 @@ export function buildSurpriseWhisper(item, isEn) {
   }
   whisper.appendChild(mkEl("span", "", isEn ? item.coachTipEn : item.coachTip));
   return whisper;
+}
+
+/**
+ * Строит компактную панель накопленной подборки (`В подборке: N | Сохранить в Мои ›`).
+ * @param {{
+ *   count: number,
+ *   isEn: boolean,
+ *   setBumped: boolean,
+ *   onShootSet: () => void,
+ *   onSaveSet: () => void
+ * }} opts
+ * @returns {HTMLDivElement | null}
+ */
+export function buildSurpriseSaveBar({ count, isEn, setBumped, onShootSet, onSaveSet }) {
+  if (count <= 0) return null;
+  const bar = mkEl("div", `surprise-save-bar${setBumped ? " is-bumping" : ""}`);
+  const shootPill = mkEl("button", "surprise-set-pill tabnum");
+  shootPill.append(
+    createUiIcon("check", 12, 2.5),
+    mkEl("span", "", isEn ? `In set: ${count}` : `В подборке: ${count}`)
+  );
+  shootPill.addEventListener("click", onShootSet);
+
+  const saveBtn = mkEl("button", "surprise-save-my-btn");
+  saveBtn.append(
+    mkEl("span", "", isEn ? "Save to Mine" : "Сохранить в Мои"),
+    createUiIcon("next", 12, 2.2)
+  );
+  saveBtn.addEventListener("click", onSaveSet);
+
+  bar.append(shootPill, saveBtn);
+  return bar;
 }

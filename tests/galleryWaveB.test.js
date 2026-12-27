@@ -322,7 +322,8 @@ describe("galleryScreen Wave B UI: burst groups, X-Ray breakdown in-place focus,
 
     screen.render({ ...baseState, selectedShotId: perfectShot.id });
     expect(whisper.hidden).toBe(true);
-    expect(root.querySelector(".gal-xray-lbl")?.textContent).toBe("Отлично");
+    expect(root.querySelector("#gal-xray-pill")).toBeNull();
+    expect(root.querySelector("#gal-meta-score")?.textContent).toBe("97%");
 
     screen.render({ ...baseState, selectedShotId: faceShot.id });
     expect(whisper.hidden).toBe(false);
@@ -364,6 +365,11 @@ describe("galleryScreen Wave B UI: burst groups, X-Ray breakdown in-place focus,
       }
     }
     const galScreen = fs.readFileSync(path.join(ROOT, "src/ui/screens/galleryScreen.js"), "utf8");
-    expect((galScreen.match(/onToast\?\.\(/g) || []).length).toBe(3);
+    const galShare = fs.readFileSync(
+      path.join(ROOT, "src/ui/screens/galleryShareAction.js"),
+      "utf8"
+    );
+    expect((galScreen.match(/onToast\?\.\(/g) || []).length).toBe(1);
+    expect((galShare.match(/onToast\?\.\(/g) || []).length).toBe(5);
   });
 });

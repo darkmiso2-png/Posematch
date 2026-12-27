@@ -1,4 +1,8 @@
-import { computeEffectiveBestShotIds, resolveShotBurstMeta } from "../../core/galleryBurstLogic.js";
+import {
+  computeEffectiveBestShotIds,
+  flattenGalleryStripShots,
+  resolveShotBurstMeta
+} from "../../core/galleryBurstLogic.js";
 import { formatGalleryMetaDetails, resolveSelectedShot } from "../../core/galleryLogic.js";
 import {
   formatGalleryMetaTime,
@@ -13,7 +17,7 @@ import {
   shouldShowShotBreakdown
 } from "../../core/shotBreakdownLogic.js";
 import { AudioFX } from "../../services/audioFx.js";
-import { playErrorThud, playXrayFocusTick } from "../../services/audioFxV13.js";
+import { playXrayFocusTick } from "../../services/audioFxV13.js";
 import { Haptics } from "../../services/hapticsService.js";
 import { navigateTo, selectShot } from "../../state/store.js";
 import { createGalleryDeleteUndoController } from "./galleryDeleteUndo.js";
@@ -23,6 +27,8 @@ import {
   bindGalleryStageControls,
   createGalleryDownloadManager
 } from "./galleryScreenBindings.js";
+import { bindGalleryActionButtons } from "./galleryShareAction.js";
+import { createGallerySplitScrubber } from "./gallerySplitScrubber.js";
 import {
   createGalleryMentorController,
   createGalleryMiniMascot,
@@ -60,8 +66,18 @@ export function createGalleryScreen(root, options = {}) {
   let xrayPinned = false;
   let xrayScanSeq = 0;
   let focusedReasonIdx = 0;
+  let activeScreen = true;
   /** @type {{ destroy: () => void } | null} */
   let emptyMascot = null;
+
+  const applySplitPct = (/** @type {number} */ ratio) => {
+    const splitEl = /** @type {HTMLElement | null} */ (
+      dom.stageMedia.querySelector(".gal-split-view")
+    );
+    if (splitEl) splitEl.style.setProperty("--split-pct", `${Math.round(ratio * 100)}%`);
+  };
+  const splitScrubber = createGallerySplitScrubber(applySplitPct);
+  dom.splitScrubberSlot.appendChild(splitScrubber.el);
 
   const deleteCtrl = createGalleryDeleteUndoController({
     stage: dom.stage,
@@ -122,10 +138,13 @@ export function createGalleryScreen(root, options = {}) {
     const showBreakdown = Boolean(
       currentView.canXray && xrayPinned && shouldShowShotBreakdown(currentShot)
     );
+    const isSplit = compareMode === "split" && Boolean(currentView.canCompareRef);
+    splitScrubber.el.hidden = !isSplit;
     applyGalleryStageState(dom, {
       shot: currentShot,
       view: currentView,
       compareMode,
+      splitRatio: splitScrubber.getRatio(),
       xrayHold,
       xrayPinned,
       xrayScanSeq,
@@ -150,7 +169,11 @@ export function createGalleryScreen(root, options = {}) {
     getCurrentView: () => currentView,
     getDeletingId: () => deleteCtrl.getDeletingId(),
     getCompareMode: () => compareMode,
-    setCompareMode: (next) => (compareMode = next),
+    setCompareMode: (next) => {
+      compareMode = next;
+      if (next !== "split") splitScrubber.reset();
+    },
+    onSplitRatioChange: (ratio) => splitScrubber.setRatio(ratio, true),
     getXrayHold: () => xrayHold,
     setXrayHold: (next) => (xrayHold = next),
     getXrayPinned: () => xrayPinned,
@@ -187,25 +210,18 @@ export function createGalleryScreen(root, options = {}) {
     syncStageView
   });
 
-  dom.btnDownload.addEventListener("click", () => {
-    if (!downloadMgr.saveShot(currentShot, currentView?.title || "pose")) {
-      playErrorThud(true);
-      Haptics.tick();
-      options.onToast?.("Нет корректного изображения для скачивания", { tone: "error" });
-      return;
-    }
-    AudioFX.opticalDroplet(true);
-    Haptics.tick();
-    options.onToast?.("Снимок сохранён", { star: true });
-  });
-
-  dom.btnDelete.addEventListener("click", () => {
-    if (!currentShot) return;
-    deleteCtrl.requestDelete(currentShot.id);
+  const actionBtns = bindGalleryActionButtons(dom, {
+    getCurrentShot: () => currentShot,
+    getCurrentTitle: () => currentView?.title || "pose",
+    isScreenActive: () => activeScreen,
+    saveShot: downloadMgr.saveShot,
+    requestDelete: deleteCtrl.requestDelete,
+    onToast: options.onToast
   });
 
   /** @param {import("../../core/types.js").AppState} state */
   function render(state) {
+    activeScreen = true;
     lastState = state;
     currentShot = resolveSelectedShot(state.shots, state.selectedShotId);
 
@@ -213,6 +229,8 @@ export function createGalleryScreen(root, options = {}) {
       lastShotId = null;
       currentView = null;
       compareMode = "off";
+      splitScrubber.reset();
+      splitScrubber.el.hidden = true;
       xrayHold = false;
       xrayPinned = false;
       resetBreakdownState();
@@ -248,6 +266,7 @@ export function createGalleryScreen(root, options = {}) {
     if (shotChanged) {
       resetBreakdownState();
       mentorCtrl.hide();
+      splitScrubber.reset();
       const reset = shouldResetGalleryOverlays(nextView);
       if (reset.resetCompare) compareMode = "off";
       if (reset.resetXray) {
@@ -263,11 +282,12 @@ export function createGalleryScreen(root, options = {}) {
       }
     }
 
+    const flatShots = flattenGalleryStripShots(state.shots);
     const activeIdx = Math.max(
       0,
-      state.shots.findIndex((s) => s.id === currentShot?.id)
+      flatShots.findIndex((s) => s.id === currentShot?.id)
     );
-    dom.counterEl.textContent = `${activeIdx + 1} / ${state.shots.length}`;
+    dom.counterEl.textContent = `${activeIdx + 1} / ${flatShots.length}`;
     dom.counterEl.hidden = false;
 
     const burstMeta = resolveShotBurstMeta(currentShot, state.shots);
@@ -303,10 +323,14 @@ export function createGalleryScreen(root, options = {}) {
   }
 
   function cleanup() {
+    activeScreen = false;
+    actionBtns.reset();
     AudioFX.xraySuedeStop();
     xrayHold = false;
     xrayPinned = false;
     compareMode = "off";
+    splitScrubber.reset();
+    splitScrubber.el.hidden = true;
     resetBreakdownState();
     deleteCtrl.cleanup();
     stageGestures.reset();

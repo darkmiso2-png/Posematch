@@ -247,6 +247,7 @@
  * @property {boolean} favorite - Избранное по умолчанию
  * @property {string} bg - Градиентный фон карточки
  * @property {string} photoUrl - Локальный путь к фото-референсу
+ * @property {string} [photoPosition] - Позиция кадра для обложки (CSS object-position)
  * @property {string} accent - Акцентный цвет превью
  * @property {number} aspect - Точное соотношение сторон width / height исходного фото
  * @property {"skeleton" | "silhouette" | "face"} [recommendedTrackingMode] - Рекомендуемый режим трекинга для будущих этапов (напр. [AI-40])

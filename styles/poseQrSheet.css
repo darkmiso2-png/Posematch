@@ -35,6 +35,14 @@
   max-width: 280px;
 }
 
+.pose-qr-actions {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pose-qr-share-btn,
 .pose-qr-copy-btn {
   width: 100%;
   height: 46px;
