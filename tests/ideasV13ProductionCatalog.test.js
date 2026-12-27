@@ -396,7 +396,7 @@ describe("IDEAS-V13 — Frozen Acceptance Cases (115-photo production catalog)",
   });
 
   it("AC-10: balanced 2+2+3 CSS for [data-count='7'] and renderIdeaPackSheet for pack-sig-runway90s", () => {
-    const css = readFileSync(resolve(ROOT, "styles/ideasPoseDetail.css"), "utf8");
+    const css = `${readFileSync(resolve(ROOT, "styles/ideasPoseDetail.css"), "utf8")}\n${readFileSync(resolve(ROOT, "styles/ideasPackGrid.css"), "utf8")}`;
     expect(css).toMatch(/\.pack-pose-tile\s*\{[^}]*grid-column:\s*span\s+2/s);
     expect(css).toMatch(
       /\[data-count="7"\]\s+\.pack-pose-tile:nth-child\(\s*-n\s*\+\s*4\s*\)[^{]*\{[^}]*grid-column:\s*span\s+3/s

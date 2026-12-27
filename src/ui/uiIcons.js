@@ -233,11 +233,16 @@ const ICON_SPECS = {
       tag: "circle",
       attrs: { cx: "12", cy: "7.8", r: "0.75", fill: "currentColor", stroke: "none" }
     }
+  ],
+  share: [
+    { tag: "path", attrs: { d: "M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7" } },
+    { tag: "polyline", attrs: { points: "16 6 12 2 8 6" } },
+    { tag: "line", attrs: { x1: "12", y1: "2", x2: "12", y2: "15" } }
   ]
 };
 
 /**
- * @typedef {"shield" | "check" | "x" | "next" | "arrowRight" | "camera" | "download" | "upload" | "plus" | "heart" | "layers" | "moreVertical" | "moreHorizontal" | "pencil" | "trash" | "skeletonNodes" | "gridCatalog" | "timer" | "flash" | "flashOff" | "settings" | "switchCam" | "gallery" | "manual" | "sparkle" | "burst" | "opacity" | "back" | "undo" | "reset" | "flip" | "qr" | "link" | "star" | "mapPin" | "tiltAngle" | "eye" | "eyeOff" | "info"} UiIconName
+ * @typedef {"shield" | "check" | "x" | "next" | "arrowRight" | "camera" | "download" | "upload" | "plus" | "heart" | "layers" | "moreVertical" | "moreHorizontal" | "pencil" | "trash" | "skeletonNodes" | "gridCatalog" | "timer" | "flash" | "flashOff" | "settings" | "switchCam" | "gallery" | "manual" | "sparkle" | "burst" | "opacity" | "back" | "undo" | "reset" | "flip" | "qr" | "link" | "star" | "mapPin" | "tiltAngle" | "eye" | "eyeOff" | "info" | "share"} UiIconName
  */
 
 /**

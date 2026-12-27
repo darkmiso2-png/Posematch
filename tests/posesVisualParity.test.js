@@ -21,7 +21,7 @@ import { createPosesScreen } from "../src/ui/screens/posesScreen.js";
 import { buildPoseCard } from "../src/ui/screens/posesViewHelpers.js";
 import { installPosesMinimalDom } from "./posesDomMock.js";
 
-const IDEAS_SHEETS_CSS = readFileSync(resolve(process.cwd(), "styles/ideasSheets.css"), "utf8");
+const IDEAS_SHEETS_CSS = `${readFileSync(resolve(process.cwd(), "styles/ideasSheets.css"), "utf8")}\n${readFileSync(resolve(process.cwd(), "styles/userPackSheet.css"), "utf8")}`;
 
 describe("Visual QA parity: Poses & UserPack sheet", () => {
   beforeEach(() => {

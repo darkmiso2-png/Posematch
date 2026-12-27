@@ -195,9 +195,9 @@ describe("E3 QA Regressions: Poses P0 (BUG-09, BUG-23, BUG-24, BUG-29, BUG-62)",
 
   it("BUG-29: .series-dock показывает Отмена, В подборки (сохраняет в myPacks) и Снимать (N) →", () => {
     const sheetsCss = readRepoFile("styles/posesSheets.css");
-    const myPacksCss = readRepoFile("styles/posesMyPacks.css");
+    const seriesSaveCss = readRepoFile("styles/posesSeriesSave.css");
     expect(extractRuleBody(sheetsCss, ".series-cta-btn")).toContain("width: auto");
-    expect(extractRuleBody(myPacksCss, ".series-save-submit")).toContain("width: auto");
+    expect(extractRuleBody(seriesSaveCss, ".series-save-submit")).toContain("width: auto");
 
     const root = document.createElement("section");
     const onToast = vi.fn();

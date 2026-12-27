@@ -1,0 +1,100 @@
+/* Surprise Me Context & Home Prop Filters (pre-extract from ideasSurprise.css) */
+.surprise-ctx-row::-webkit-scrollbar,
+.surprise-prop-row::-webkit-scrollbar {
+  display: none;
+}
+.surprise-filters {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.surprise-ctx-row,
+.surprise-prop-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.surprise-ctx-row {
+  padding: 1px 0;
+}
+.surprise-prop-row {
+  padding-top: 7px;
+}
+.surprise-ctx-chip,
+.surprise-prop-chip {
+  border-radius: var(--r-full);
+  border: 1px solid transparent;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  transition:
+    transform 0.16s var(--spring),
+    background 0.18s ease,
+    border-color 0.18s ease;
+}
+.surprise-ctx-chip {
+  height: 30px;
+  padding: 0 12px;
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(244, 246, 250, 0.72);
+  font-size: 12px;
+  font-weight: 500;
+}
+.surprise-prop-chip {
+  height: 26px;
+  padding: 0 10px;
+  background: rgba(255, 255, 255, 0.045);
+  color: var(--ink-2);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+.surprise-ctx-chip:active,
+.surprise-prop-chip:active {
+  transform: scale(0.96);
+}
+.surprise-ctx-chip.is-active {
+  background: linear-gradient(135deg, var(--coat-ambient-1), rgba(255, 255, 255, 0.09));
+  border-color: var(--coat-rim-1);
+  color: #fff;
+  font-weight: 600;
+  box-shadow: 0 3px 12px -4px var(--coat-glow-soft);
+}
+.surprise-prop-chip.is-active {
+  background: var(--coat-ambient-1);
+  border-color: var(--coat-rim-1);
+  color: var(--coat-c1);
+  font-weight: 600;
+}
+.surprise-prop-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 240ms var(--spring);
+}
+.surprise-prop-collapse.is-open {
+  grid-template-rows: 1fr;
+}
+.surprise-prop-inner {
+  overflow: hidden;
+}
+.surprise-ctx-chip:focus-visible,
+.surprise-prop-chip:focus-visible {
+  outline: 2px solid var(--coat-c1);
+  outline-offset: 2px;
+}
+@media (hover: hover) {
+  .surprise-ctx-chip:hover:not(.is-active),
+  .surprise-prop-chip:hover:not(.is-active) {
+    background: rgba(255, 255, 255, 0.11);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .surprise-prop-collapse {
+    transition: none;
+    animation: none;
+  }
+}

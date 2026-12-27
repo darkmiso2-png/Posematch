@@ -1,4 +1,3 @@
-import { IDEA_WARMUP_TAG_EN, IDEA_WARMUP_TAG_RU } from "../core/ideasConditions.js";
 import { IDEA_PACKS } from "../core/ideaPacksData.js";
 import {
   SURPRISE_HISTORY_LIMIT,
@@ -8,19 +7,14 @@ import {
 } from "../core/ideaSurpriseLogic.js";
 import { AudioFX } from "../services/audioFx.js";
 import { Haptics } from "../services/hapticsService.js";
-import {
-  createPozyMiniChip,
-  createSheetInlineError,
-  createSheetPoseCover,
-  mkEl
-} from "./ideasCoachView.js";
+import { createPozyMiniChip, createSheetInlineError, mkEl } from "./ideasCoachView.js";
+import { buildSurpriseDeckStage, buildSurpriseWhisper } from "./ideasSurpriseActions.js";
 import {
   buildSurpriseActions,
   buildSurpriseEmptyView,
   buildSurpriseFilters,
   buildSurpriseHeader,
-  buildSurpriseMeta,
-  buildSurpriseSwipeStamp
+  buildSurpriseMeta
 } from "./ideasSurpriseChrome.js";
 import { createSurpriseDeckController } from "./ideasSurpriseDeck.js";
 import { mountSurpriseSwipeCoachHint } from "./welcomeCoachHints.js";
@@ -197,19 +191,15 @@ export function renderIdeaSurpriseSheet(panel, payload, ctx, deps, navigateSheet
     const nextItem = pool[nextIdx >= 0 ? nextIdx : curIdx] || item;
     const inSet = ideaSetIds.includes(item.pose.id);
 
-    const deckStage = mkEl("div", "surprise-deck-stage");
-    const ghost = mkEl("span", "surprise-deck-ghost surprise-deck-ghost--2");
-    ghost.setAttribute("aria-hidden", "true");
-    const nextCard = mkEl("div", "surprise-deck-next");
-    nextCard.setAttribute("aria-hidden", "true");
-    nextCard.appendChild(createSheetPoseCover(nextItem.pose, ""));
-
-    const cardEl = mkEl("div", "surprise-single-card");
-    cardEl.setAttribute("role", "button");
-    cardEl.setAttribute("tabindex", "0");
-    cardEl.setAttribute("aria-label", item.pose.name);
-    if (enterDir && !reduced) cardEl.classList.add(`is-entering-${enterDir}`);
-    else if (!nudgePlayed && !reduced) {
+    const { deckStage, nextCard, cardEl, skipStamp, saveStamp } = buildSurpriseDeckStage({
+      item,
+      nextItem,
+      inSet,
+      isEn,
+      enterDir,
+      reduced
+    });
+    if (!enterDir && !nudgePlayed && !reduced) {
       nudgePlayed = true;
       nudgeTimerId = window.setTimeout(() => {
         nudgeTimerId = null;
@@ -221,14 +211,6 @@ export function renderIdeaSurpriseSheet(panel, payload, ctx, deps, navigateSheet
       }, 340);
     }
     enterDir = null;
-
-    const skipStamp = buildSurpriseSwipeStamp("skip", "reset", t("Дальше", "Next"));
-    const saveStamp = buildSurpriseSwipeStamp(
-      "save",
-      inSet ? "check" : "plus",
-      inSet ? t("Уже в подборке", "In set") : t("В подборку", "Add to set")
-    );
-    cardEl.append(createSheetPoseCover(item.pose, item.pose.name), skipStamp, saveStamp);
 
     /** @param {"left" | "right"} dir @param {boolean} didAddToSet */
     const advance = (dir, didAddToSet) => {
@@ -269,17 +251,7 @@ export function renderIdeaSurpriseSheet(panel, payload, ctx, deps, navigateSheet
       }
     });
 
-    deckStage.append(ghost, nextCard, cardEl);
-    const hasAcro = item.conditions.includes("acrobatics");
-    const whisper = mkEl(
-      "p",
-      `surprise-editorial-whisper${hasAcro ? " surprise-editorial-whisper--warn" : ""}`
-    );
-    if (hasAcro)
-      whisper.appendChild(
-        mkEl("span", "surprise-warmup-inline", t(IDEA_WARMUP_TAG_RU, IDEA_WARMUP_TAG_EN))
-      );
-    whisper.appendChild(mkEl("span", "", isEn ? item.coachTipEn : item.coachTip));
+    const whisper = buildSurpriseWhisper(item, isEn);
     const meta = buildSurpriseMeta(item, inSet, isEn, () => {
       AudioFX.playTick(1.08);
       Haptics.tick();

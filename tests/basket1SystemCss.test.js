@@ -16,12 +16,16 @@ const OWNED_CSS_FILES = [
   "styles/settings.css",
   "styles/settingsCards.css",
   "styles/ideas.css",
+  "styles/ideasSubscreen.css",
   "styles/ideasCards.css",
   "styles/ideasHeroShelves.css",
+  "styles/ideasShelves.css",
   "styles/ideasSheets.css",
+  "styles/userPackSheet.css",
   "styles/poses.css",
   "styles/posesCards.css",
   "styles/posesMyPacks.css",
+  "styles/posesSeriesSave.css",
   "styles/posesParity.css",
   "styles/posesSheets.css",
   "styles/posesUploadSheet.css"
@@ -255,8 +259,8 @@ describe("Basket 1 System CSS: scrollbars, hover guards, backdrop leaks, legacy 
     expect(badge?.body).not.toMatch(/backdrop-filter/i);
     expect(badge?.body).toMatch(/background:\s*rgba\(\s*20,\s*24,\s*34,\s*0\.84\s*\);/);
 
-    const ideas = parseCssBlocks(readCss("styles/ideas.css"));
-    const backBtn = findExactRule(ideas.rules, ".ideas-back-btn");
+    const ideasSub = parseCssBlocks(readCss("styles/ideasSubscreen.css"));
+    const backBtn = findExactRule(ideasSub.rules, ".ideas-back-btn");
     expect(backBtn?.body).not.toMatch(/backdrop-filter/i);
     expect(backBtn?.body).toMatch(/background:\s*rgba\(\s*18,\s*21,\s*28,\s*0\.88\s*\);/);
 
