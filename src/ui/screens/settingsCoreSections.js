@@ -211,7 +211,9 @@ export function createSettingsCoreSections(options = {}) {
     }
   );
 
-  const audioGroup = createAudioSettingsGroup({ onToast: options.onToast });
+  const audioGroup = createAudioSettingsGroup({
+    onQuotaError: (error) => options.onToast?.(error, { tone: "error" })
+  });
   viewCard.append(rowGrid.el, rowHorizon.el, rowMirrorFront.el, rowHd.el, audioGroup.el);
 
   /** @param {import("../../core/types.js").AppSettings} s */

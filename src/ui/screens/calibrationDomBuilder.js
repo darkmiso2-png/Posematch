@@ -3,13 +3,9 @@ import { createUiIcon } from "../uiIcons.js";
 import { createCalibrationMentorView } from "./calibrationMentorView.js";
 import { createCalibrationModeDom } from "./calibrationModeDom.js";
 import {
-  CALIBRATION_LAYER_MODES,
-  createCalibrationLayerDock,
   createCalibrationLoupeDom,
   createCalibrationToolbarDock
 } from "./calibrationToolbarDom.js";
-
-export { CALIBRATION_LAYER_MODES };
 
 /**
  * @typedef {Object} CalibrationDomRefs
@@ -17,6 +13,7 @@ export { CALIBRATION_LAYER_MODES };
  * @property {HTMLButtonElement} backBtn
  * @property {HTMLElement} backLabelEl
  * @property {HTMLButtonElement} qrBtn
+ * @property {HTMLButtonElement} titleBtn
  * @property {HTMLElement} titleEl
  * @property {HTMLElement} subtitleEl
  * @property {HTMLElement} stageEl
@@ -34,8 +31,6 @@ export { CALIBRATION_LAYER_MODES };
  * @property {HTMLElement} hiddenCountEl
  * @property {HTMLButtonElement} restoreAllBtn
  * @property {HTMLElement} hiddenChipsEl
- * @property {HTMLElement} layerDockEl
- * @property {Record<import("./calibrationSilhouetteHelper.js").CalibrationLayerMode, HTMLButtonElement>} layerButtons
  * @property {HTMLElement} dockEl
  * @property {HTMLButtonElement} undoBtn
  * @property {HTMLButtonElement} swapLrBtn
@@ -76,13 +71,35 @@ export function mountCalibrationScreenDom(root) {
 
   const titles = document.createElement("div");
   titles.className = "calib-titles";
+
+  const titleBtn = document.createElement("button");
+  titleBtn.id = "calib-title-btn";
+  titleBtn.type = "button";
+  titleBtn.className = "calib-title-btn";
+  titleBtn.setAttribute("aria-label", "Изменить название позы");
+
   const titleEl = document.createElement("b");
   titleEl.id = "calib-title";
   titleEl.textContent = "Калибровка";
+  const editIcon = document.createElement("span");
+  editIcon.className = "calib-title-edit-ic";
+  editIcon.setAttribute("aria-hidden", "true");
+  editIcon.appendChild(createUiIcon("pencil", 12, 2));
+  titleBtn.append(titleEl, editIcon);
+
+  const nameInput = document.createElement("input");
+  nameInput.id = "calib-name-input";
+  nameInput.className = "calib-name-input";
+  nameInput.type = "text";
+  nameInput.maxLength = 40;
+  nameInput.placeholder = "Название позы";
+  nameInput.setAttribute("aria-label", "Название позы");
+  nameInput.hidden = true;
+
   const subtitleEl = document.createElement("span");
   subtitleEl.id = "calib-subtitle";
   subtitleEl.textContent = "Полный рост";
-  titles.append(titleEl, subtitleEl);
+  titles.append(titleBtn, nameInput, subtitleEl);
 
   const qrBtn = document.createElement("button");
   qrBtn.id = "calib-btn-qr";
@@ -159,9 +176,8 @@ export function mountCalibrationScreenDom(root) {
   hiddenChipsEl.className = "calib-hidden-chips";
   hiddenBoxEl.append(hiddenHead, hiddenChipsEl);
 
-  const { layerDockEl, layerButtons } = createCalibrationLayerDock();
   const { dockEl, undoBtn, swapLrBtn, mirrorBtn, resetBtn } = createCalibrationToolbarDock();
-  const modeUi = createCalibrationModeDom(layerDockEl, dockEl);
+  const modeUi = createCalibrationModeDom(dockEl);
   const mentorUi = createCalibrationMentorView();
 
   const hudTopEl = document.createElement("div");
@@ -181,13 +197,6 @@ export function mountCalibrationScreenDom(root) {
 
   const actions = document.createElement("div");
   actions.className = "calib-actions";
-  const nameInput = document.createElement("input");
-  nameInput.id = "calib-name-input";
-  nameInput.className = "calib-name-input";
-  nameInput.type = "text";
-  nameInput.maxLength = 40;
-  nameInput.placeholder = "Название позы";
-  nameInput.setAttribute("aria-label", "Название позы");
 
   const confirmBtn = document.createElement("button");
   confirmBtn.id = "calib-btn-confirm";
@@ -196,7 +205,7 @@ export function mountCalibrationScreenDom(root) {
   const confirmLabel = document.createElement("span");
   confirmLabel.textContent = "Снимать эту позу";
   confirmBtn.append(createUiIcon("camera", 16, 1.9), confirmLabel);
-  actions.append(nameInput, confirmBtn);
+  actions.append(confirmBtn);
 
   wrap.append(noticeEl, head, modeUi.modeTrackEl, stageEl, hiddenBoxEl, modeUi.controlsEl, actions);
   root.replaceChildren(wrap);
@@ -206,6 +215,7 @@ export function mountCalibrationScreenDom(root) {
     backBtn,
     backLabelEl: backLabel,
     qrBtn,
+    titleBtn,
     titleEl,
     subtitleEl,
     stageEl,
@@ -226,8 +236,6 @@ export function mountCalibrationScreenDom(root) {
     hiddenCountEl,
     restoreAllBtn,
     hiddenChipsEl,
-    layerDockEl,
-    layerButtons,
     dockEl,
     undoBtn,
     swapLrBtn,

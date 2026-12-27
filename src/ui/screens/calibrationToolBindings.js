@@ -26,7 +26,7 @@ import { bindCalibrationSaveBindings } from "./calibrationSaveBindings.js";
  * закрытие пилюли раздвижки, скрытые точки, soft-disabled `QR-поза`, Назад и Сохранить.
  * @param {import("./calibrationScreenBindings.js").CalibrationBindingsContext} ctx
  * @param {{
- *   flushNameSync: (immediate?: boolean) => void,
+ *   nameCtrl: ReturnType<import("./calibrationNameSync.js").createCalibrationNameSync>,
  *   resetDragState: () => void,
  *   resetDetentBucket: () => void
  * }} helpers
@@ -98,7 +98,6 @@ export function bindCalibrationToolButtons(ctx, helpers) {
     ctx.resetEditorSession();
     ctx.clearNotice();
     ctx.updateFramingUi();
-    ctx.updateLayerUi();
     ctx.explainMentor("manual_unlocked", { wink: true, playSound: true });
     Haptics.tick();
     ctx.draw();

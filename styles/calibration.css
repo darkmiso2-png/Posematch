@@ -7,8 +7,11 @@
   position: relative;
   height: 100%;
   min-height: 0;
-  overflow: hidden;
+  overflow: clip;
   padding: calc(var(--safe-top, 0px) + 10px) 14px calc(var(--safe-bottom, 0px) + 14px);
+}
+#screen-calibration button:focus:not(:focus-visible) {
+  outline: none;
 }
 #screen-calibration,
 .calib-wrap,
@@ -38,7 +41,6 @@
 
 .calib-pill-nav,
 .calib-framing-btn,
-.calib-layer-btn,
 .calib-tool-btn {
   display: inline-flex;
   align-items: center;
@@ -64,7 +66,40 @@
 .calib-titles {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   text-align: center;
+}
+.calib-title-btn {
+  max-width: 100%;
+  padding: 0 8px;
+  border: none;
+  border-radius: 12px;
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  color: var(--ink);
+  cursor: pointer;
+}
+.calib-title-btn[hidden] {
+  display: none;
+}
+.calib-title-btn:disabled {
+  opacity: 0.56;
+  cursor: not-allowed;
+}
+.calib-title-btn:focus-visible {
+  outline: 2px solid var(--coat-c1);
+  outline-offset: 2px;
+}
+.calib-title-edit-ic {
+  display: inline-flex;
+  color: var(--ink-2);
+  flex-shrink: 0;
+  opacity: 0.8;
 }
 .calib-titles b,
 .calib-titles span {
@@ -78,9 +113,10 @@
   font-weight: 600;
   color: var(--ink);
 }
-.calib-titles span {
+.calib-titles > span {
   font-size: 11px;
   color: var(--ink-2);
+  margin-top: -6px;
 }
 
 .calib-stage {
@@ -90,7 +126,7 @@
   flex: 1 1 0;
   min-height: 0;
   border-radius: var(--r-card);
-  overflow: hidden;
+  overflow: clip;
   background: #131720;
   border: 1px solid rgba(255, 255, 255, 0.14);
   box-shadow: var(--glass-shadow);

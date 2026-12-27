@@ -15,13 +15,14 @@ import { bakeMirroredImageDataUrl } from "./calibrationViewHelpers.js";
  * Привязывает кнопки `QR-поза`, `Назад` и `Снимать эту позу` (`pre-extract` из `calibrationToolBindings.js`).
  * @param {import("./calibrationScreenBindings.js").CalibrationBindingsContext} ctx
  * @param {{
- *   flushNameSync: (immediate?: boolean) => void,
+ *   nameCtrl: ReturnType<import("./calibrationNameSync.js").createCalibrationNameSync>,
  *   resetDragState: () => void,
  *   syncDraftFraming: (draft: import("../../core/types.js").PoseReference) => void
  * }} helpers
  */
 export function bindCalibrationSaveBindings(ctx, helpers) {
   const { dom } = ctx;
+  const { nameCtrl } = helpers;
 
   dom.qrBtn.addEventListener("click", () => {
     const draft = ctx.getDraft();
@@ -39,8 +40,8 @@ export function bindCalibrationSaveBindings(ctx, helpers) {
       Haptics.tick();
       return;
     }
-    if (!draft.id) return;
-    helpers.flushNameSync(true);
+    if (!draft.id || nameCtrl.hasPendingError()) return;
+    if (!nameCtrl.commitEdit().ok) return;
     draft.trackingMode = mode;
     helpers.syncDraftFraming(draft);
     AudioFX.playTick();
@@ -49,7 +50,8 @@ export function bindCalibrationSaveBindings(ctx, helpers) {
   });
 
   dom.backBtn.addEventListener("click", () => {
-    helpers.flushNameSync(true);
+    nameCtrl.cancelEdit({ restoreFocus: false });
+    nameCtrl.clearPendingError();
     helpers.resetDragState();
     ctx.hideLoupe();
     ctx.clearNotice();
@@ -58,8 +60,8 @@ export function bindCalibrationSaveBindings(ctx, helpers) {
 
   dom.confirmBtn.addEventListener("click", () => {
     const draft = ctx.getDraft();
-    if (!draft) return;
-    helpers.flushNameSync(true);
+    if (!draft || nameCtrl.hasPendingError()) return;
+    if (!nameCtrl.commitEdit().ok) return;
     const trackingMode = ctx.getTrackingMode();
     const faceData = ctx.getFaceData();
     const skelCheck = validateCalibrationForMode(
@@ -100,13 +102,11 @@ export function bindCalibrationSaveBindings(ctx, helpers) {
       playErrorThud(true);
       Haptics.tick();
       ctx.showNotice(res.error, "error");
-      if (res.error.toLowerCase().includes("название")) dom.nameInput.focus();
+      if (res.error.toLowerCase().includes("название")) nameCtrl.openEdit();
       return;
     }
     if (trackingMode === "silhouette") {
       updateSettings({ overlayStyle: "ghost", overlayOpacity: ctx.getSilOpacity() });
-    } else if (trackingMode === "skeleton") {
-      updateSettings({ overlayStyle: ctx.getLayerMode() });
     }
     helpers.resetDragState();
     ctx.hideLoupe();

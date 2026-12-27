@@ -23,7 +23,7 @@ import { bindCalibrationScreenEvents } from "./calibrationScreenBindings.js";
 import {
   renderCalibrationFrame,
   syncCalibrationFramingUi,
-  syncCalibrationLayerUi
+  syncCalibrationHudPosition
 } from "./calibrationStageSync.js";
 
 /**
@@ -72,9 +72,20 @@ export function createCalibrationScreen(root, callbacks = {}) {
     unclumpPillVisible: false
   };
 
+  let onNoticeCleared = () => {};
   const { show: showNotice, clear: clearNotice } = createScreenNotice(root, "calib", {
-    defaultTone: "error"
+    defaultTone: "error",
+    onClear: () => onNoticeCleared()
   });
+
+  /** @type {ResizeObserver | null} */
+  let hudRo = null;
+  function ensureHudObserver() {
+    if (hudRo || typeof ResizeObserver !== "function") return;
+    hudRo = new ResizeObserver(() => syncCalibrationHudPosition(dom));
+    hudRo.observe(dom.stageEl);
+    hudRo.observe(dom.canvas);
+  }
 
   const history = createCalibrationHistory({
     undoBtn: dom.undoBtn,
@@ -129,7 +140,6 @@ export function createCalibrationScreen(root, callbacks = {}) {
       resolvedFraming: getEffectiveFraming(),
       trackingMode: s.trackingMode
     });
-  const updateLayerUi = () => syncCalibrationLayerUi(dom, s.currentLayerMode);
   const hideLoupe = () => {
     dom.loupeEl.hidden = true;
     dom.stageEl.classList.remove("is-dragging");
@@ -143,6 +153,7 @@ export function createCalibrationScreen(root, callbacks = {}) {
     const effectiveFraming = getEffectiveFraming();
     if (isSkeleton && s.currentFraming === "auto" && activeJointIdx < 0) updateFramingUi();
     syncUndoButton();
+    syncCalibrationHudPosition(dom);
     renderCalibrationFrame({
       ...s,
       hasHistory: s.historyStack.length > 0,
@@ -184,8 +195,6 @@ export function createCalibrationScreen(root, callbacks = {}) {
     getInitialFraming: () => s.initialFraming,
     setInitialFraming: (next) => (s.initialFraming = next),
     getEffectiveFraming,
-    getLayerMode: () => s.currentLayerMode,
-    setLayerMode: (next) => (s.currentLayerMode = next),
     getTrackingMode: () => s.trackingMode,
     setTrackingMode: (next) => (s.trackingMode = next),
     getSilOpacity: () => s.silOpacity,
@@ -209,7 +218,9 @@ export function createCalibrationScreen(root, callbacks = {}) {
     resetEditorSession: history.resetEditorSession,
     hideLoupe,
     updateFramingUi,
-    updateLayerUi,
+    resetScroll: () => {
+      root.scrollTop = 0;
+    },
     finishToolEdit: (tickPitch = 1) => {
       clearNotice();
       AudioFX.playTick(tickPitch);
@@ -225,11 +236,14 @@ export function createCalibrationScreen(root, callbacks = {}) {
     onOpenShareQr: callbacks.onOpenShareQr,
     onOpenUploadPhoto: callbacks.onOpenUploadPhoto
   });
+  onNoticeCleared = gestures.clearNamePendingError;
 
   /** @param {import("../../core/types.js").AppState} state */
   function render(state) {
     const draft = state.draftCalibration;
     if (!draft) return;
+    root.scrollTop = 0;
+    ensureHudObserver();
     dom.backLabelEl.textContent = getCalibrationReturnScreen() === "camera" ? "Камера" : "Позы";
     if (draft !== activeDraftObj) {
       activeDraftObj = draft;
@@ -253,20 +267,22 @@ export function createCalibrationScreen(root, callbacks = {}) {
         draft.framingLabel = FRAMING_LABELS[effFraming];
       }
       dom.mentorUi.reset();
-      dom.nameInput.value = draft.name || "";
-      dom.titleEl.textContent = draft.name || "Калибровка";
       dom.stageEl.style.background = draft.bg || "";
       clearNotice();
       gestures.reset(draft);
       hideLoupe();
       updateFramingUi();
-      updateLayerUi();
     }
+    syncCalibrationHudPosition(dom);
     if (!loaders.loadForDraft(draft)) draw();
   }
 
   function cleanup() {
     activeDraftObj = null;
+    if (hudRo) {
+      hudRo.disconnect();
+      hudRo = null;
+    }
     loaders.cleanup();
     gestures.cleanup();
     hideLoupe();

@@ -1,88 +1,214 @@
 import { getState, renameSavedCalibration } from "../../state/store.js";
 
 /**
- * Контроллер мгновенной синхронизации названия позы (input debounce 250ms, blur, Enter, cleanup flush).
- * Вынесен из calibrationScreenBindings.js (pre-extract).
+ * Контроллер инлайн-редактирования названия позы в `.calib-head` (контракт B5 Wave 2):
+ * единый буфер без 250ms таймера, `Enter` (с `isComposing`), `Escape`, iOS `backPointerActive`,
+ * откат и блокировка сохранения при `QuotaExceededError`, lockstep `clearPendingError` и `destroy()`.
  * @param {{
- *   nameInput: HTMLInputElement,
+ *   titleBtn: HTMLButtonElement,
  *   titleEl: HTMLElement,
- *   getDraft: () => import("../../core/types.js").PoseReference | null
+ *   nameInput: HTMLInputElement,
+ *   backBtn: HTMLButtonElement,
+ *   confirmBtn: HTMLButtonElement,
+ *   qrBtn: HTMLButtonElement,
+ *   getDraft: () => import("../../core/types.js").PoseReference | null,
+ *   showNotice: (text: string, tone?: "info" | "error" | "success") => void,
+ *   clearNotice: () => void
  * }} opts
  */
-export function createCalibrationNameSync({ nameInput, titleEl, getDraft }) {
-  let lastValidName = "Моя поза";
-  /** @type {ReturnType<typeof setTimeout> | null} */
-  let nameSaveTimer = null;
-  let pendingSaveDraftId = "";
-  let pendingSaveName = "";
+export function createCalibrationNameSync(opts) {
+  const { titleBtn, titleEl, nameInput, backBtn, confirmBtn, qrBtn, getDraft, showNotice } = opts;
 
-  function clearNameSaveTimer() {
-    if (nameSaveTimer !== null) clearTimeout(nameSaveTimer);
-    nameSaveTimer = null;
-    pendingSaveDraftId = pendingSaveName = "";
+  let committedName = "Моя поза";
+  let editing = false;
+  let backPointerActive = false;
+  /** @type {string | null} */
+  let pendingError = null;
+
+  /** @param {string} name */
+  function syncDisplayedName(name) {
+    const draft = getDraft();
+    if (draft) draft.name = name;
+    titleEl.textContent = name;
+    nameInput.value = name;
   }
 
-  /** @param {string} id @param {string} name */
-  function persistSavedName(id, name) {
-    const saved = id && name ? getState().savedCalibrations.find((c) => c.id === id) : null;
-    if (saved && saved.name !== name) renameSavedCalibration(id, name);
-  }
-
-  function flushPendingNameTimer() {
-    if (nameSaveTimer === null) return;
-    const [id, name] = [pendingSaveDraftId, pendingSaveName];
-    clearNameSaveTimer();
-    persistSavedName(id, name);
+  function clearPendingError() {
+    pendingError = null;
   }
 
   /** @param {import("../../core/types.js").PoseReference | null | undefined} draft */
   function initNameState(draft) {
-    flushPendingNameTimer();
-    lastValidName = draft?.name?.trim() || "Моя поза";
+    editing = false;
+    backPointerActive = false;
+    pendingError = null;
+    committedName = draft?.name?.trim() || "Моя поза";
+    nameInput.hidden = true;
+    titleBtn.hidden = false;
+    titleEl.textContent = committedName;
+    nameInput.value = committedName;
   }
 
-  /** @param {boolean} [restoreEmptyInput] */
-  function flushNameSync(restoreEmptyInput = true) {
+  function openEdit() {
     const draft = getDraft();
-    if (!draft) return flushPendingNameTimer();
-    clearNameSaveTimer();
-    const trimmed = nameInput.value.trim();
-    const nextName = trimmed || lastValidName || draft.name?.trim() || "Моя поза";
-    lastValidName = draft.name = titleEl.textContent = nextName;
-    if (!trimmed && restoreEmptyInput) nameInput.value = nextName;
-    persistSavedName(draft.id, nextName);
+    if (!draft || nameInput.disabled || titleBtn.disabled) return;
+    editing = true;
+    backPointerActive = false;
+    pendingError = null;
+    titleBtn.hidden = true;
+    nameInput.hidden = false;
+    nameInput.value = committedName;
+    nameInput.focus?.();
+    nameInput.select?.();
   }
 
-  nameInput.addEventListener("input", () => {
+  /** @param {{ restoreFocus?: boolean }} [cfg] */
+  function cancelEdit(cfg = {}) {
+    const wasEditing = editing;
+    editing = false;
+    backPointerActive = false;
+    nameInput.hidden = true;
+    titleBtn.hidden = false;
+    syncDisplayedName(committedName);
+    if (wasEditing && cfg.restoreFocus) {
+      titleBtn.focus?.();
+    }
+  }
+
+  /** @returns {{ ok: boolean, error?: string }} */
+  function commitEdit() {
+    if (!editing) {
+      if (pendingError) return { ok: false, error: pendingError };
+      const draft = getDraft();
+      const raw = nameInput.value.trim();
+      if (draft && raw && raw !== committedName) {
+        return persistNameChange(draft, raw);
+      }
+      return { ok: true };
+    }
+    editing = false;
+    backPointerActive = false;
+    nameInput.hidden = true;
+    titleBtn.hidden = false;
+
     const draft = getDraft();
-    if (!draft) return;
+    if (!draft) return { ok: true };
     const trimmed = nameInput.value.trim();
-    clearNameSaveTimer();
-    if (!trimmed) {
-      draft.name = titleEl.textContent = lastValidName || draft.name?.trim() || "Моя поза";
+    if (!trimmed || trimmed === committedName) {
+      pendingError = null;
+      syncDisplayedName(committedName);
+      return { ok: true };
+    }
+    return persistNameChange(draft, trimmed);
+  }
+
+  /**
+   * @param {import("../../core/types.js").PoseReference} draft
+   * @param {string} nextName
+   * @returns {{ ok: boolean, error?: string }}
+   */
+  function persistNameChange(draft, nextName) {
+    const isSaved = getState().savedCalibrations.some((c) => c.id === draft.id);
+    if (isSaved) {
+      const res = renameSavedCalibration(draft.id, nextName);
+      if (!res.ok) {
+        pendingError = res.error || "Не удалось сохранить название позы.";
+        syncDisplayedName(committedName);
+        showNotice(pendingError, "error");
+        return { ok: false, error: pendingError };
+      }
+      committedName = res.name;
+    } else {
+      committedName = nextName;
+    }
+    pendingError = null;
+    syncDisplayedName(committedName);
+    return { ok: true };
+  }
+
+  titleBtn.addEventListener("click", openEdit);
+
+  /** @param {Event} e */
+  const onBackPointerDown = (e) => {
+    if (!editing) return;
+    e.preventDefault?.();
+    backPointerActive = true;
+  };
+  backBtn.addEventListener("pointerdown", onBackPointerDown);
+  backBtn.addEventListener("mousedown", onBackPointerDown);
+
+  /** @param {Event} e */
+  const onActionPointerDown = (e) => {
+    if (!editing) return;
+    e.preventDefault?.();
+  };
+  confirmBtn.addEventListener("pointerdown", onActionPointerDown);
+  confirmBtn.addEventListener("mousedown", onActionPointerDown);
+
+  /** @param {Event} e */
+  const onQrPointerDown = (e) => {
+    if (!editing || qrBtn.getAttribute("aria-disabled") === "true") return;
+    e.preventDefault?.();
+  };
+  qrBtn.addEventListener("pointerdown", onQrPointerDown);
+  qrBtn.addEventListener("mousedown", onQrPointerDown);
+
+  /** @param {Event} e */
+  const onDocPointerEnd = (e) => {
+    if (!backPointerActive) return;
+    const target = /** @type {Node | null} */ (e.target);
+    if (!target || !backBtn.contains?.(target)) {
+      backPointerActive = false;
+    }
+  };
+  if (typeof document !== "undefined") {
+    document.addEventListener?.("pointerup", onDocPointerEnd);
+    document.addEventListener?.("pointercancel", onDocPointerEnd);
+  }
+
+  nameInput.addEventListener("blur", (e) => {
+    if (!editing) return;
+    const rel = /** @type {FocusEvent} */ (e).relatedTarget;
+    if (backPointerActive || rel === backBtn) {
+      cancelEdit({ restoreFocus: false });
       return;
     }
-    lastValidName = draft.name = titleEl.textContent = trimmed;
-    if (getState().savedCalibrations.some((c) => c.id === draft.id)) {
-      pendingSaveDraftId = draft.id;
-      pendingSaveName = trimmed;
-      nameSaveTimer = setTimeout(() => {
-        clearNameSaveTimer();
-        const latest = getDraft();
-        if (latest && latest.id === draft.id && latest.name.trim()) {
-          renameSavedCalibration(latest.id, latest.name);
-        }
-      }, 250);
+    commitEdit();
+  });
+
+  nameInput.addEventListener("keydown", (e) => {
+    if (!editing) return;
+    if (e.key === "Escape") {
+      e.preventDefault?.();
+      cancelEdit({ restoreFocus: true });
+      return;
+    }
+    if (e.key === "Enter") {
+      if (/** @type {KeyboardEvent} */ (e).isComposing) return;
+      e.preventDefault?.();
+      commitEdit();
+      nameInput.blur?.();
     }
   });
 
-  nameInput.addEventListener("blur", () => flushNameSync(true));
-  nameInput.addEventListener("keydown", (e) => {
-    if (e.key !== "Enter") return;
-    e.preventDefault();
-    flushNameSync(true);
-    nameInput.blur?.();
-  });
+  function destroy() {
+    editing = false;
+    backPointerActive = false;
+    pendingError = null;
+    if (typeof document !== "undefined") {
+      document.removeEventListener?.("pointerup", onDocPointerEnd);
+      document.removeEventListener?.("pointercancel", onDocPointerEnd);
+    }
+  }
 
-  return { initNameState, flushNameSync };
+  return {
+    initNameState,
+    openEdit,
+    commitEdit,
+    cancelEdit,
+    isEditing: () => editing,
+    hasPendingError: () => pendingError !== null,
+    clearPendingError,
+    destroy
+  };
 }

@@ -9,7 +9,6 @@ import { nextTargetPitchPreset } from "../../core/pitchGuidanceLogic.js";
 import { DEFAULT_SILHOUETTE_OPACITY, isDraftNoHumanBlocked } from "../../core/trackingModeLogic.js";
 import { AudioFX } from "../../services/audioFx.js";
 import { Haptics } from "../../services/hapticsService.js";
-import { CALIBRATION_LAYER_MODES } from "./calibrationDomBuilder.js";
 import { getPitchMentorTipKey } from "./calibrationMentorView.js";
 import { CALIBRATION_TRACKING_MODES } from "./calibrationModeDom.js";
 import { createCalibrationNameSync } from "./calibrationNameSync.js";
@@ -32,8 +31,6 @@ import { bindCalibrationCanvasGestures } from "./calibrationViewHelpers.js";
  * @property {() => import("../../core/calibrationLoupeLogic.js").CalibrationFramingSelection} getInitialFraming
  * @property {(next: import("../../core/calibrationLoupeLogic.js").CalibrationFramingSelection) => void} setInitialFraming
  * @property {() => import("../../core/types.js").PoseFraming} getEffectiveFraming
- * @property {() => import("./calibrationSilhouetteHelper.js").CalibrationLayerMode} getLayerMode
- * @property {(next: import("./calibrationSilhouetteHelper.js").CalibrationLayerMode) => void} setLayerMode
  * @property {() => import("../../core/types.js").TrackingMode} getTrackingMode
  * @property {(next: import("../../core/types.js").TrackingMode) => void} setTrackingMode
  * @property {() => number} getSilOpacity
@@ -57,7 +54,7 @@ import { bindCalibrationCanvasGestures } from "./calibrationViewHelpers.js";
  * @property {() => void} resetEditorSession
  * @property {() => void} hideLoupe
  * @property {() => void} updateFramingUi
- * @property {() => void} updateLayerUi
+ * @property {() => void} resetScroll
  * @property {(tickPitch?: number) => void} finishToolEdit
  * @property {() => void} draw
  * @property {(idx: number) => void} toggleJoint
@@ -76,6 +73,7 @@ import { bindCalibrationCanvasGestures } from "./calibrationViewHelpers.js";
  * @returns {{
  *   reset: (draft?: import("../../core/types.js").PoseReference | null) => void,
  *   cleanup: () => void,
+ *   clearNamePendingError: () => void,
  *   getDraggedJointIndex: () => number
  * }}
  */
@@ -84,10 +82,16 @@ export function bindCalibrationScreenEvents(ctx) {
   /** @type {import("../../core/calibrationLoupeLogic.js").CalibrationHistoryEntry | null} */
   let pendingDragSnapshot = null;
   let lastDetentBucket = Math.round(DEFAULT_SILHOUETTE_OPACITY / 5);
-  const { initNameState, flushNameSync } = createCalibrationNameSync({
-    nameInput: dom.nameInput,
+  const nameCtrl = createCalibrationNameSync({
+    titleBtn: dom.titleBtn,
     titleEl: dom.titleEl,
-    getDraft: ctx.getDraft
+    nameInput: dom.nameInput,
+    backBtn: dom.backBtn,
+    confirmBtn: dom.confirmBtn,
+    qrBtn: dom.qrBtn,
+    getDraft: ctx.getDraft,
+    showNotice: ctx.showNotice,
+    clearNotice: ctx.clearNotice
   });
 
   const gestures = bindCalibrationCanvasGestures(dom.canvas, {
@@ -211,6 +215,7 @@ export function bindCalibrationScreenEvents(ctx) {
     ctx.explainMentor(getPitchMentorTipKey(next), { wink: true, playSound: true });
     Haptics.tick();
     ctx.draw();
+    ctx.resetScroll();
   });
 
   dom.modeUi.silOpacityInput.addEventListener("input", () => {
@@ -260,22 +265,6 @@ export function bindCalibrationScreenEvents(ctx) {
     });
   }
 
-  for (const [layerKey] of CALIBRATION_LAYER_MODES) {
-    dom.layerButtons[layerKey]?.addEventListener("click", () => {
-      if (isDraftNoHumanBlocked(ctx.getDraft()) || ctx.getLayerMode() === layerKey) return;
-      ctx.setLayerMode(layerKey);
-      ctx.ensureCutoutLoaded();
-      const layerTipKey = /** @type {"layer_outline" | "layer_skeleton" | "layer_ghost"} */ (
-        `layer_${layerKey}`
-      );
-      ctx.explainMentor(layerTipKey, { wink: false, playSound: false });
-      AudioFX.tabClick(1.04);
-      Haptics.tick();
-      ctx.updateLayerUi();
-      ctx.draw();
-    });
-  }
-
   dom.mentorUi.pozyStripEl.addEventListener("click", () => {
     dom.mentorUi.cycleTip();
     Haptics.tick();
@@ -287,7 +276,7 @@ export function bindCalibrationScreenEvents(ctx) {
   });
 
   bindCalibrationToolButtons(ctx, {
-    flushNameSync,
+    nameCtrl,
     resetDragState: () => {
       pendingDragSnapshot = null;
       gestures.reset();
@@ -301,14 +290,17 @@ export function bindCalibrationScreenEvents(ctx) {
     reset: (nextDraft = null) => {
       pendingDragSnapshot = null;
       lastDetentBucket = Math.round(ctx.getSilOpacity() / 5);
-      initNameState(nextDraft || ctx.getDraft());
+      nameCtrl.initNameState(nextDraft || ctx.getDraft());
       gestures.reset();
     },
     cleanup: () => {
-      flushNameSync(true);
+      nameCtrl.cancelEdit({ restoreFocus: false });
+      nameCtrl.clearPendingError();
+      nameCtrl.destroy();
       pendingDragSnapshot = null;
       gestures.reset();
     },
+    clearNamePendingError: nameCtrl.clearPendingError,
     getDraggedJointIndex: gestures.getDraggedJointIndex
   };
 }

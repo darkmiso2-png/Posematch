@@ -34,7 +34,7 @@ function getShutterMeta(id) {
 
 /**
  * Подгруппа «Звук затвора и отклика» (профиль Калимба/Студия + 4 затвора + кнопка ▶ Пример).
- * @param {{ onToast?: (text: string, opts?: { star?: boolean, tone?: "default" | "error" }) => void }} [options]
+ * @param {{ onQuotaError?: (error: string) => void }} [options]
  */
 export function createAudioSettingsGroup(options = {}) {
   const group = document.createElement("div");
@@ -44,7 +44,7 @@ export function createAudioSettingsGroup(options = {}) {
   function commitAudioSetting(patch) {
     const res = updateSettings(patch);
     if (!res.ok) {
-      options.onToast?.(res.error || "Не удалось сохранить настройку", { tone: "error" });
+      options.onQuotaError?.(res.error || "Не удалось сохранить настройку");
     }
     return res;
   }

@@ -1,3 +1,4 @@
+import { computeCalibrationHudInsets } from "../../core/calibrationHudGeometry.js";
 import {
   computePortraitZoomOrigin,
   formatCalibrationHeaderSubtitle
@@ -9,9 +10,23 @@ import {
   renderCalibrationStageCanvas,
   updateCalibrationLoupeOverlay
 } from "./calibrationCanvasRenderer.js";
-import { CALIBRATION_LAYER_MODES } from "./calibrationDomBuilder.js";
 import { syncCalibrationModeUi } from "./calibrationModeSync.js";
 import { renderHiddenJointChips } from "./calibrationViewHelpers.js";
+
+/**
+ * Выравнивает плавающие HUD-чипы `.calib-hud-top` строго по границам не-зумированного холста фото.
+ * @param {import("./calibrationDomBuilder.js").CalibrationDomRefs} dom
+ */
+export function syncCalibrationHudPosition(dom) {
+  const { leftPx, rightPx } = computeCalibrationHudInsets({
+    stageWidth: dom.stageEl.clientWidth,
+    stageHeight: dom.stageEl.clientHeight,
+    canvasLeft: dom.canvas.offsetLeft,
+    canvasWidth: dom.canvas.offsetWidth
+  });
+  dom.hudTopEl.style.left = `${leftPx}px`;
+  dom.hudTopEl.style.right = `${rightPx}px`;
+}
 
 /**
  * Синхронизирует UI-капсулу кадрирования, портретный зум и подзаголовок Калибровки.
@@ -62,26 +77,6 @@ export function syncCalibrationFramingUi({
     dom.framingThumbEl.style.width = `${activeBtn.offsetWidth}px`;
     dom.framingThumbEl.style.transform = `translate3d(${activeBtn.offsetLeft}px, 0, 0)`;
     dom.framingThumbEl.classList.add("is-ready");
-  }
-}
-
-/**
- * Синхронизирует слайдинг-сегмент слоёв `Контур | Скелет | Призрак`.
- * @param {import("./calibrationDomBuilder.js").CalibrationDomRefs} dom
- * @param {import("./calibrationSilhouetteHelper.js").CalibrationLayerMode} currentLayerMode
- */
-export function syncCalibrationLayerUi(dom, currentLayerMode) {
-  const activeIdx = Math.max(
-    0,
-    CALIBRATION_LAYER_MODES.findIndex(([key]) => key === currentLayerMode)
-  );
-  dom.layerDockEl.style.setProperty("--layer-idx", String(activeIdx));
-  for (const [key] of CALIBRATION_LAYER_MODES) {
-    const btn = dom.layerButtons[key];
-    if (!btn) continue;
-    const selected = key === currentLayerMode;
-    btn.classList.toggle("is-active", selected);
-    btn.setAttribute("aria-selected", String(selected));
   }
 }
 

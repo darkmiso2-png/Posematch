@@ -296,27 +296,15 @@ describe("QA Wave 4 Calibration regressions (BUG-55, BUG-56, BUG-49, BUG-50)", (
     expect(root.querySelector("#calib-btn-undo")).not.toBeNull();
     expect(root.querySelector("#calib-btn-mirror")).not.toBeNull();
     expect(root.querySelector("#calib-btn-reset")).not.toBeNull();
+    expect(root.querySelector("#calib-title-btn")).not.toBeNull();
     expect(root.querySelector("#calib-name-input")).not.toBeNull();
-
-    const layerBtns = root.querySelectorAll(".calib-layer-btn");
-    expect(layerBtns.map((/** @type {any} */ b) => b.textContent)).toEqual([
-      "Контур",
-      "Линии",
-      "Призрак"
-    ]);
+    expect(root.querySelectorAll(".calib-layer-btn")).toHaveLength(0);
     expect(root.innerHTML).not.toContain("Подписи");
 
-    const ghostBtn = layerBtns.find((/** @type {any} */ b) => b.dataset.layer === "ghost");
     stageCtx.quadraticCurveTo.mockClear();
-    ghostBtn.click();
-    expect(ghostBtn.classList.contains("is-active")).toBe(true);
+    root.querySelector("#calib-mode-silhouette").click();
     expect(stageCtx.quadraticCurveTo).toHaveBeenCalled();
-
-    const outlineBtn = layerBtns.find((/** @type {any} */ b) => b.dataset.layer === "outline");
-    stageCtx.quadraticCurveTo.mockClear();
-    outlineBtn.click();
-    expect(outlineBtn.classList.contains("is-active")).toBe(true);
-    expect(stageCtx.quadraticCurveTo).toHaveBeenCalled();
+    root.querySelector("#calib-mode-skeleton").click();
 
     // Ensure no #34D399 anywhere in Calibration JS, CSS, or rendered DOM
     expect(root.innerHTML.toLowerCase()).not.toContain("#34d399");

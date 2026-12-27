@@ -98,17 +98,14 @@ describe("Wave 3 Calibration Parity (FT-23..FT-30, FT-32)", () => {
     vi.restoreAllMocks();
   });
 
-  it("FT-23: renders Ghost silhouette and persists selected layerMode into Camera overlayStyle", () => {
+  it("FT-23: removes layer dock in Calibration and preserves Camera overlayStyle on skeleton save", () => {
     const screen = createCalibrationScreen(root);
     const preset = { ...getState().presets[0] };
     openCalibrationDraft(preset);
     screen.render(getState());
 
-    const ghostBtn = root
-      .querySelectorAll(".calib-layer-btn")
-      .find((/** @type {any} */ b) => b.dataset.layer === "ghost");
-    ghostBtn.click();
-    expect(ghostBtn.classList.contains("is-active")).toBe(true);
+    expect(root.querySelectorAll(".calib-layer-btn")).toHaveLength(0);
+    root.querySelector("#calib-mode-silhouette").click();
     expect(stageCtx.fillStyles.join(" ").toLowerCase()).not.toContain("#34d399");
 
     root.querySelector("#calib-name-input").value = "Призрак теста";
@@ -196,55 +193,56 @@ describe("Wave 3 Calibration Parity (FT-23..FT-30, FT-32)", () => {
     root.querySelector("#calib-btn-mirror").click();
     expect(undoBtn.disabled).toBe(false);
 
+    const titleBtn = root.querySelector("#calib-title-btn");
     const nameInput = root.querySelector("#calib-name-input");
     const titleEl = root.querySelector("#calib-title");
 
-    // Empty input keeps fallback without blanking title or draft
+    // Empty input restores committed fallback silently on blur
+    titleBtn.click();
     nameInput.value = "   ";
-    nameInput.dispatchEvent(makeEvt("input"));
+    nameInput.dispatchEvent(makeEvt("blur"));
     expect(titleEl.textContent).toBe("Исходное имя");
     expect(draft.name).toBe("Исходное имя");
-    nameInput.dispatchEvent(makeEvt("blur"));
     expect(nameInput.value).toBe("Исходное имя");
 
-    // Valid edit updates synchronously, preserves undo stack, and debounces to localStorage
+    // Valid edit commits on blur (0 debounce writes during input), preserving undo stack
+    titleBtn.click();
     nameInput.value = "Новое имя";
     nameInput.dispatchEvent(makeEvt("input"));
-    expect(titleEl.textContent).toBe("Новое имя");
-    expect(draft.name).toBe("Новое имя");
+    expect(draft.name).toBe("Исходное имя");
     expect(undoBtn.disabled).toBe(false);
-
-    vi.advanceTimersByTime(260);
+    nameInput.dispatchEvent(makeEvt("blur"));
     screen.render(getState());
+    expect(titleEl.textContent).toBe("Новое имя");
     expect(getState().savedCalibrations.find((c) => c.id === "custom-ft25")?.name).toBe(
       "Новое имя"
     );
     expect(localStorage.getItem("posematch_calibrations_v1")).toContain("Новое имя");
     expect(undoBtn.disabled).toBe(false);
 
-    // Enter key flushes synchronously
+    // Enter key commits synchronously
+    titleBtn.click();
     nameInput.value = "Имя по Enter";
-    nameInput.dispatchEvent(makeEvt("input"));
     nameInput.dispatchEvent(makeEvt("keydown", { key: "Enter" }));
     expect(getState().savedCalibrations.find((c) => c.id === "custom-ft25")?.name).toBe(
       "Имя по Enter"
     );
 
-    // QR flush happens synchronously BEFORE onOpenShareQr without prior blur
+    // QR commits synchronously BEFORE onOpenShareQr without prior blur
+    titleBtn.click();
     nameInput.value = "Имя для QR";
-    nameInput.dispatchEvent(makeEvt("input"));
     root.querySelector("#calib-btn-qr").click();
     expect(onOpenShareQr).toHaveBeenCalledWith("custom-ft25");
     expect(getState().savedCalibrations.find((c) => c.id === "custom-ft25")?.name).toBe(
       "Имя для QR"
     );
 
-    // Back button persists edited name while cancelling unsaved skeleton edits
-    nameInput.value = "Имя после назад";
-    nameInput.dispatchEvent(makeEvt("input"));
+    // Back button cancels unsaved inline draft edit cleanly
+    titleBtn.click();
+    nameInput.value = "Отменённое имя";
     root.querySelector("#calib-btn-cancel").click();
     expect(getState().savedCalibrations.find((c) => c.id === "custom-ft25")?.name).toBe(
-      "Имя после назад"
+      "Имя для QR"
     );
     expect(getState().draftCalibration).toBeNull();
 
@@ -395,7 +393,7 @@ describe("Wave 3 Calibration Parity (FT-23..FT-30, FT-32)", () => {
     screen.cleanup();
   });
 
-  it("FT-25 (cleanup): flushes pending debounced rename to storage and clears timer on leave", () => {
+  it("FT-25 (cleanup): cancels uncommitted inline edit on leave without writing to storage", () => {
     vi.useFakeTimers();
     try {
       const screen = createCalibrationScreen(root);
@@ -410,18 +408,17 @@ describe("Wave 3 Calibration Parity (FT-23..FT-30, FT-32)", () => {
       openCalibrationDraft(savedPose);
       screen.render(getState());
 
+      root.querySelector("#calib-title-btn").click();
       const nameInput = root.querySelector("#calib-name-input");
-      nameInput.value = "Сохранено при уходе";
+      nameInput.value = "Несохранённое имя";
       nameInput.dispatchEvent({ type: "input" });
-      // Debounce timer (250ms) has not fired yet
       expect(getState().savedCalibrations.find((c) => c.id === "cleanup-flush-pose")?.name).toBe(
         "Исходная поза"
       );
 
-      // Leaving Calibration via cleanup() flushes synchronously and clears timer
       screen.cleanup();
       expect(getState().savedCalibrations.find((c) => c.id === "cleanup-flush-pose")?.name).toBe(
-        "Сохранено при уходе"
+        "Исходная поза"
       );
 
       // Mutate draft name after leave; advancing timers must NOT re-trigger stale timer
@@ -429,7 +426,7 @@ describe("Wave 3 Calibration Parity (FT-23..FT-30, FT-32)", () => {
       if (draftAfterLeave) draftAfterLeave.name = "Призрак таймера";
       vi.advanceTimersByTime(500);
       expect(getState().savedCalibrations.find((c) => c.id === "cleanup-flush-pose")?.name).toBe(
-        "Сохранено при уходе"
+        "Исходная поза"
       );
       deleteSavedCalibration("cleanup-flush-pose");
     } finally {

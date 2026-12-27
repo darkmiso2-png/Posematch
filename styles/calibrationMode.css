@@ -195,10 +195,10 @@
   flex-direction: column;
   gap: 8px;
   flex-shrink: 0;
-  height: 88px;
+  height: auto;
+  min-height: 44px;
   box-sizing: border-box;
 }
-.calib-layer-dock[hidden],
 .calib-sil-opacity-bar[hidden],
 .calib-face-style[hidden],
 .calib-tool-btn[hidden] {

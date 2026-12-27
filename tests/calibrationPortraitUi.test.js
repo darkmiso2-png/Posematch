@@ -240,7 +240,7 @@ describe("calibrationScreen [AI-40] & [2.7] — 3 tabs, Овал|Оси, error r
     expect([
       getCssVar(qEl(root, "#calib-mode-track"), "--seg-index"),
       qEl(root, "#calib-subtitle").textContent,
-      qEl(root, ".calib-layer-dock").hidden,
+      qEl(root, "#calib-btn-undo").hidden,
       qEl(root, "#calib-sil-opacity-bar").hidden,
       qEl(root, "#calib-face-style-track").hidden,
       qEl(root, ".calib-dock").classList.contains("calib-dock--2"),
@@ -387,7 +387,7 @@ describe("calibrationScreen [AI-40] & [2.7] — 3 tabs, Овал|Оси, error r
     expect([
       getCssVar(qEl(root, "#calib-mode-track"), "--seg-index"),
       errCard.hidden,
-      qEl(root, ".calib-layer-dock").hidden,
+      qEl(root, "#calib-btn-undo").hidden,
       qBtn(root, "#calib-btn-confirm").disabled
     ]).toEqual(["0", true, false, false]);
 
