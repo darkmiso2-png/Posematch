@@ -125,9 +125,9 @@ describe("Wave 2 Codex Review Regressions (P1-1..P1-2, P2-1..P2-8)", () => {
     expect([img?.hidden, fb?.hidden]).toEqual([true, false]);
     pip.cleanup();
 
-    // Live camera switch via setCameraMirrored immediately resyncs mounted PiP without extra render()
+    // Live camera switch via setCameraMirrored immediately resyncs mounted PiP & photoOverlay without extra render()
     store.setActiveReference(photoPose);
-    store.updateSettings({ showRefPip: true, mirrorRef: false });
+    store.updateSettings({ showRefPip: true, mirrorRef: false, overlayStyle: "photo" });
     store.updateRuntime({ cameraReady: true, cameraError: null });
     store.navigateTo("camera");
     const camRoot = document.createElement("section");
@@ -137,11 +137,31 @@ describe("Wave 2 Codex Review Regressions (P1-1..P1-2, P2-1..P2-8)", () => {
       onManualShutter: vi.fn()
     });
     cam.render(store.getState());
+    const mountedPip = qEl(camRoot, "#cam-pip-card");
     const mountedPipImg = qEl(camRoot, "#cam-pip-card .cam-pip-img");
+    const mountedPhotoImg = qEl(camRoot, "#cam-photo-overlay .cam-photo-overlay-img");
     cam.setCameraMirrored(true);
     expect(mountedPipImg?.classList.contains("is-mirrored")).toBe(true);
+    expect(mountedPhotoImg?.classList.contains("is-mirrored")).toBe(true);
+    expect(mountedPhotoImg?.style.transform).toContain("scaleX(-1)");
     cam.setCameraMirrored(false);
     expect(mountedPipImg?.classList.contains("is-mirrored")).toBe(false);
+    expect(mountedPhotoImg?.classList.contains("is-mirrored")).toBe(false);
+    expect(mountedPhotoImg?.style.transform || "").not.toContain("scaleX(-1)");
+
+    // Leaving camera + deactivate resetSession (setCameraSwitchState) must NOT resurrect PiP or photoOverlay
+    cam.cleanup();
+    cam.setCameraSwitchState({ canSwitch: true, currentFacing: "user", isSwitching: false });
+    expect(mountedPip?.hidden).toBe(true);
+    expect(cam.hasActivePhotoOverlay()).toBe(false);
+
+    // Re-enter camera re-enables live mirror resync
+    cam.render(store.getState());
+    cam.setCameraMirrored(false);
+    expect(mountedPip?.hidden).toBe(false);
+    expect(mountedPipImg?.classList.contains("is-mirrored")).toBe(false);
+    cam.setCameraMirrored(true);
+    expect(mountedPipImg?.classList.contains("is-mirrored")).toBe(true);
     cam.cleanup();
   });
 
@@ -167,9 +187,10 @@ describe("Wave 2 Codex Review Regressions (P1-1..P1-2, P2-1..P2-8)", () => {
     /** @type {any} */ (document).activeElement = cancelBtn;
     env.dispatchWin("keydown", { key: "Tab", shiftKey: false });
     expect(confirmBtn?.focus).toHaveBeenCalled();
+    /** @type {any} */ (cancelBtn)?.focus?.mockClear?.();
     /** @type {any} */ (document).activeElement = confirmBtn;
     env.dispatchWin("keydown", { key: "Tab", shiftKey: true });
-    expect(cancelBtn?.focus).toHaveBeenCalled();
+    expect(cancelBtn?.focus).toHaveBeenCalledTimes(1);
 
     // Leaving Settings closes dialog without restoring focus and unbinds Escape listener
     /** @type {any} */ (resetBtn)?.focus?.mockClear?.();
@@ -248,8 +269,15 @@ describe("Wave 2 Codex Review Regressions (P1-1..P1-2, P2-1..P2-8)", () => {
     proc.processFrame(33, 100, true, false);
     expect(updateHudSpy).toHaveBeenLastCalledWith(0, "Попроси модель встать в кадр", 0, "waiting");
 
-    const validLms = cloneLandmarks(createDefaultSkeleton()).map((p) => ({
+    const validLms = cloneLandmarks(createDefaultSkeleton()).map((p, idx) => ({
       ...p,
+      x:
+        idx === 14 || idx === 16 || idx === 26 || idx === 28
+          ? p.x + 0.18
+          : idx === 13 || idx === 15 || idx === 25 || idx === 27
+            ? p.x - 0.18
+            : p.x,
+      y: idx >= 13 && idx <= 16 ? p.y - 0.3 : idx >= 25 && idx <= 28 ? p.y - 0.08 : p.y,
       visibility: (p.visibility ?? 1) > 0 ? 0.95 : 0
     }));
     pitchSnap = {
@@ -270,6 +298,7 @@ describe("Wave 2 Codex Review Regressions (P1-1..P1-2, P2-1..P2-8)", () => {
     cands = [validLms];
     proc.processFrame(33, 200, true, false);
     const pitchCall = updateHudSpy.mock.calls.at(-1);
+    expect(pitchCall?.[3]).toBe("in_frame");
     expect(pitchCall?.[1]).toBe("Наклони телефон вверх");
     expect(pitchCall?.[1]).not.toContain("Скажи модели");
     proc.dispose();

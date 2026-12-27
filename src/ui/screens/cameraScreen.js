@@ -54,6 +54,7 @@ export function createCameraScreen(root, actions) {
   let freePoseViewRef = null;
   /** @type {ReturnType<typeof import("./cameraHeaderRoleAndPip.js").createCameraRefPipCard> | null} */
   let refPipRef = null;
+  let isActiveView = false;
 
   /** @type {import("../../core/cameraHudLogic.js").CameraErrorInfo | null} */
   let cameraErrorInfo = null;
@@ -142,8 +143,9 @@ export function createCameraScreen(root, actions) {
     onSeriesPoseStep: actions.onSeriesPoseStep,
     onFlashModeChange: actions.onFlashModeChange,
     onMirrorChange: () => {
-      if (refPipRef) {
-        syncCameraMirrorOverlays({ viewport, photoOverlay, refPip: refPipRef }, getState());
+      const st = getState();
+      if (isActiveView && refPipRef && st.currentScreen === "camera") {
+        syncCameraMirrorOverlays({ viewport, photoOverlay, refPip: refPipRef }, st);
       }
     },
     onSpotAnchorActiveChange: (active) => dock.syncSpotAnchor?.(active)
@@ -239,6 +241,7 @@ export function createCameraScreen(root, actions) {
 
   /** @param {import("../../core/types.js").AppState} state */
   function render(state) {
+    isActiveView = state.currentScreen === "camera";
     screenActions.maybeResetNoPose(state);
     renderCameraScreenState(renderDeps, state);
   }
@@ -299,6 +302,7 @@ export function createCameraScreen(root, actions) {
       captureFx.setFocusMode(next);
     },
     cleanup() {
+      isActiveView = false;
       screenActions.reset();
       dock.cleanup();
       moreMenu.destroy();

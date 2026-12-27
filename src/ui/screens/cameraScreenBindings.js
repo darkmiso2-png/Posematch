@@ -83,7 +83,7 @@ export function bindCameraScreenControls(deps) {
   });
 
   topControls.syncSwitchControl();
-  topControls.syncMirrorControl();
+  topControls.syncMirrorControl(getState(), false);
   topControls.syncFlashCapsule();
 }
 

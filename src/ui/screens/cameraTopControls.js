@@ -37,9 +37,10 @@ export function createCameraTopControls(els) {
 
   /** @param {boolean} mirrored @param {boolean} [notify] */
   function setCameraMirrored(mirrored, notify = true) {
+    const prev = viewport.overlayCanvas.classList.contains("is-mirrored");
     viewport.video.classList.toggle("is-mirrored", mirrored);
     viewport.overlayCanvas.classList.toggle("is-mirrored", mirrored);
-    if (notify) els.onMirrorChange?.(mirrored);
+    if (notify && mirrored !== prev) els.onMirrorChange?.(mirrored);
   }
 
   /** @param {import("../../core/types.js").AppState} [state] @param {boolean} [notify] */
