@@ -271,8 +271,8 @@ welcomeWiring = createAppWelcomeWiring({
 
 subscribe(syncUI);
 welcomeWiring.maybeOpenOnColdStart(window.location);
-syncUI(getState());
 runStartupImports();
+syncUI(getState());
 installOpalGlint(appShell);
 installAudioUnlockListener();
 installGlobalErrorCapture();

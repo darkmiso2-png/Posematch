@@ -116,10 +116,8 @@ describe("Basket 1 Integration: appSheetsWiring, main.js & audioVoiceService cle
     expect(freePack).toBeTruthy();
     if (!freePack) return;
 
-    // 1. ideaPack: открываем уже добавленную подборку, затем имитируем storage error на запуске съёмки
-    expect(addIdeaPack(freePack).ok).toBe(true);
+    // 1. ideaPack: имитируем storage error на сохранении в «Позы» (inline без тоста)
     expect(wiring.bottomSheet?.open("ideaPack", { packId: freePack.id })).toBe(true);
-    expect(removeUserPack(freePack.id).ok).toBe(true);
 
     const thudSpy = vi.spyOn(audioFxV13, "playErrorThud").mockImplementation(() => {});
     vi.spyOn(Haptics, "tick").mockImplementation(() => {});
@@ -129,11 +127,11 @@ describe("Basket 1 Integration: appSheetsWiring, main.js & audioVoiceService cle
       throw err;
     });
 
-    const shootBtn = /** @type {HTMLButtonElement | null} */ (
-      sheetEl.querySelector(".pack-sheet-shoot-btn")
+    const saveBtn = /** @type {HTMLButtonElement | null} */ (
+      sheetEl.querySelector(".pack-sheet-save-btn")
     );
-    expect(shootBtn).toBeTruthy();
-    shootBtn?.click();
+    expect(saveBtn).toBeTruthy();
+    saveBtn?.click();
 
     const ideaErr = /** @type {HTMLElement | null} */ (sheetEl.querySelector(".pose-sheet-error"));
     expect(ideaErr?.hidden).toBe(false);

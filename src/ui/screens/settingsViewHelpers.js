@@ -195,7 +195,7 @@ export function createThresholdRow(onChange) {
   label.textContent = "Порог автозатвора";
   const valEl = document.createElement("span");
   valEl.className = "set-slider-val tabnum";
-  valEl.textContent = "80%";
+  valEl.textContent = "85%";
   head.append(label, valEl);
 
   const wrap = document.createElement("div");
@@ -221,7 +221,7 @@ export function createThresholdRow(onChange) {
   input.min = "70";
   input.max = "95";
   input.step = "5";
-  input.value = "80";
+  input.value = "85";
   input.setAttribute("aria-label", "Порог автозатвора");
 
   /** @param {number} rawVal @returns {number} */

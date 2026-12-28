@@ -33,7 +33,7 @@ export const CUSTOM_POSE_DEFAULT_PREFIX = "Моя поза";
 export const FRAMING_LABELS = {
   full: "Полный рост",
   waist: "По пояс",
-  closeup: "Крупный план"
+  closeup: "Портрет"
 };
 
 /** @type {readonly number[]} */
@@ -115,8 +115,8 @@ export const DEFAULT_SETTINGS = {
   overlayStyle: "skeleton",
   showRefPip: false,
   overlayOpacity: 62,
-  threshold: 80,
-  autoThreshold: 80,
+  threshold: 85,
+  autoThreshold: 85,
   lang: "RU",
   aspectRatio: "4:3",
   timer: 0,

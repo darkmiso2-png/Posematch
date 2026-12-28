@@ -85,7 +85,10 @@ describe("0.18b: ideaPack / userPack BottomSheets & полка «Мои подб
       container.querySelector(".pack-sheet-save-btn")
     );
     expect(saveBtn).toBeTruthy();
-    expect(saveBtn?.textContent).toContain(`Добавить подборку (${pack.poses.length})`);
+    expect(saveBtn?.textContent).toContain("В Позы");
+    expect(container.querySelector(".pack-sheet-shoot-btn")?.textContent).toContain(
+      "Снимать подборку"
+    );
 
     // Проверяем ошибку QuotaExceededError при сохранении
     const setItemSpy = vi.spyOn(localStorage, "setItem").mockImplementationOnce(() => {
@@ -345,5 +348,71 @@ describe("0.18b: ideaPack / userPack BottomSheets & полка «Мои подб
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("hides per-tile silhouette pill in all-silhouette packs and renders compact inline 5с row in mixed packs", () => {
+    const registered = new Map();
+    const bottomSheet = {
+      registerView: (kind, renderer) => registered.set(kind, renderer),
+      open: vi.fn(() => true)
+    };
+    const deps = {
+      getState: /** @type {any} */ (
+        () => ({
+          myPacks: [],
+          ideaSetIds: ["edit-sil-coat", "sig-alt-arch"]
+        })
+      ),
+      onAddIdeaPack: vi.fn(() => ({ ok: true, added: true })),
+      onShootIdeaPack: vi.fn(() => ({ ok: true })),
+      onShootUserPack: vi.fn(),
+      onRemoveUserPack: vi.fn()
+    };
+    registerIdeasSheetViews(bottomSheet, deps);
+    const renderIdeaPack = registered.get("ideaPack");
+
+    // 1) Полностью силуэтная подборка («Альтер-эго и тень»): 0 плашек на фото, но aria-label хранит «Силуэт, 5с»
+    const pureSilPanel = document.createElement("div");
+    renderIdeaPack(
+      pureSilPanel,
+      { packId: "pack-sig-alterego" },
+      { close: vi.fn(), uiLang: "RU", registerCleanup: vi.fn() }
+    );
+    expect(pureSilPanel.querySelectorAll(".pose-track-badge--tile")).toHaveLength(0);
+    const pureTile = Array.from(pureSilPanel.querySelectorAll(".pack-pose-tile")).find(
+      (el) => /** @type {HTMLElement} */ (el).dataset.poseId === "sig-alt-arch"
+    );
+    expect(pureTile?.getAttribute("aria-label")).toContain("Силуэт, 5с");
+    expect(
+      pureTile?.querySelector(".pack-pose-top")?.querySelector(".pack-pose-in-set")
+    ).toBeTruthy();
+
+    // 2) Смешанная подборка («Архитектура силуэта», 3 авто + 1 силуэт): ровно 1 компактная плашка «5с» справа в .pack-pose-top-right
+    const mixedPanel = document.createElement("div");
+    renderIdeaPack(
+      mixedPanel,
+      { packId: "pack-edit-silhouette" },
+      { close: vi.fn(), uiLang: "RU", registerCleanup: vi.fn() }
+    );
+    const silBadges = mixedPanel.querySelectorAll(".pose-track-badge--tile");
+    expect(silBadges).toHaveLength(1);
+    expect(silBadges[0].textContent).toBe("5с");
+    const mixedSilTile = Array.from(mixedPanel.querySelectorAll(".pack-pose-tile")).find(
+      (el) => /** @type {HTMLElement} */ (el).dataset.poseId === "edit-sil-coat"
+    );
+    expect(
+      mixedSilTile?.querySelector(".pack-pose-top-right")?.querySelector(".pose-track-badge--tile")
+    ).toBeTruthy();
+    expect(
+      mixedSilTile?.querySelector(".pack-pose-top-right")?.querySelector(".pack-pose-in-set")
+    ).toBeTruthy();
+
+    // 3) CSS: плашка внутри верхней flex-строки (position: static), мягкий нижний градиент <= 38%
+    const gridCss = readFileSync(resolve(process.cwd(), "styles/ideasPackGrid.css"), "utf8");
+    expect(gridCss).toMatch(/\.pack-pose-top\s*\{[^}]*display:\s*flex;/s);
+    expect(gridCss).toMatch(
+      /\.pack-pose-tile\s+\.pose-track-badge--tile\s*\{[^}]*position:\s*static;/s
+    );
+    expect(gridCss).toMatch(/\.pack-pose-scrim\s*\{[^}]*height:\s*36%;/s);
   });
 });

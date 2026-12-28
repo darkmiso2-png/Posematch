@@ -152,7 +152,7 @@ export function apply3dAnalysisToEvaluation(
   ev,
   analysis3d,
   framing = "full",
-  threshold = 80,
+  threshold = 85,
   visibilityMask = null
 ) {
   if (!ev || !analysis3d || (ev.totalScore === 0 && ev.hintId === "enter_frame")) {

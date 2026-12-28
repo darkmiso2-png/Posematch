@@ -1,4 +1,5 @@
 import { GALLERY_MAX_SHOTS } from "./constants.js";
+import { flattenGalleryStripShots } from "./galleryBurstLogic.js";
 import { findPoseById } from "./poseCatalogLogic.js";
 import { clamp } from "./poseMath.js";
 
@@ -116,10 +117,16 @@ export function removeShotAndResolveSelection(shots, targetId, currentSelectedId
       return { shots: nextShots, selectedShotId: preserved.id, removed: true, removedShot };
   }
 
-  const fallbackIdx = Math.min(removeIdx, nextShots.length - 1);
+  const visualBefore = flattenGalleryStripShots(shots);
+  const visualIdx = visualBefore.findIndex((shot) => shot.id === targetId);
+  const visualAfter = visualBefore.filter((shot) => shot.id !== targetId);
+  const fallbackShot =
+    visualIdx >= 0 && visualAfter.length > 0
+      ? visualAfter[Math.min(visualIdx, visualAfter.length - 1)]
+      : nextShots[Math.min(removeIdx, nextShots.length - 1)];
   return {
     shots: nextShots,
-    selectedShotId: nextShots[fallbackIdx].id,
+    selectedShotId: fallbackShot.id,
     removed: true,
     removedShot
   };

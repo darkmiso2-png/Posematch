@@ -137,14 +137,13 @@ describe("Basket 2 Core: 3 warm breakdown tips, joint anchors & explicit Эта�
     expect(nextBreakdownReasonIndex(0, 0)).toBe(-1);
   });
 
-  it("cycles Эталон explicitly off -> pip -> split -> off with dynamic labels and Разбор subhint", () => {
-    expect(nextCompareMode("off", "button")).toBe("pip");
-    expect(nextCompareMode("pip", "button")).toBe("split");
+  it("cycles 50/50 directly off -> split -> off with 50/50 label and Разбор subhint", () => {
+    expect(nextCompareMode("off", "button")).toBe("split");
     expect(nextCompareMode("split", "button")).toBe("off");
+    expect(nextCompareMode("pip", "button")).toBe("split");
     expect(nextCompareMode("pip", "pip")).toBe("split");
 
-    expect(getCompareButtonLabel("off")).toBe("Эталон");
-    expect(getCompareButtonLabel("pip")).toBe("Эталон: PiP");
+    expect(getCompareButtonLabel("off")).toBe("50/50");
     expect(getCompareButtonLabel("split")).toBe("50/50");
     expect(
       getGallerySubhint(
@@ -276,7 +275,7 @@ describe("Basket 2 Gallery X-Ray Variant C: Glass whisper, clickable joints, 50/
     expect(root.querySelector("#gal-xray-whisper-pozy")?.children).toHaveLength(0);
   });
 
-  it("handles explicit Эталон button cycle, PiP ⤢ 50/50 badge, split tags & hides #gal-xray-pill in split", () => {
+  it("handles direct 1-click 50/50 button toggle, split tags & keeps #gal-xray-pill absent", () => {
     const root = setupGalleryDom();
     const screen = createGalleryScreen(root);
     const pose = makePose("pose-stand", "Полоборота к камере");
@@ -285,34 +284,31 @@ describe("Basket 2 Gallery X-Ray Variant C: Glass whisper, clickable joints, 50/
 
     const btnCompare = /** @type {HTMLButtonElement} */ (root.querySelector("#gal-btn-compare"));
     const btnSkel = /** @type {HTMLButtonElement} */ (root.querySelector("#gal-btn-skeleton"));
-    const xrayPill = /** @type {HTMLButtonElement} */ (root.querySelector("#gal-xray-pill"));
 
-    expect(btnCompare.querySelector("span")?.textContent).toBe("Эталон");
-    btnCompare.click();
-    expect(btnCompare.querySelector("span")?.textContent).toBe("Эталон: PiP");
-    expect(root.querySelector("#gal-ref-pip .gal-ref-pip-expand")?.textContent).toBe("⤢ 50/50");
+    expect(root.querySelector("#gal-xray-pill")).toBeNull();
+    expect(btnCompare.querySelector("span")?.textContent).toBe("50/50");
 
-    // Clicking Эталон again upgrades straight to 50/50 split!
+    // 1st click opens 50/50 split directly (no intermediate PiP)
     btnCompare.click();
     expect(btnCompare.querySelector("span")?.textContent).toBe("50/50");
+    expect(root.querySelector("#gal-ref-pip")).toBeNull();
     expect(root.querySelector(".gal-split-view")).not.toBeNull();
     expect(root.querySelector(".gal-split-tag--ref")?.textContent).toBe("Эталон");
     expect(root.querySelector(".gal-split-tag--shot")?.textContent).toBe("Твой кадр");
 
-    // Pin Разбор inside 50/50 -> #gal-xray-pill hidden (no seam collision), shot tag shows "84% Твой кадр"
+    // Pin Разбор inside 50/50 -> shot tag stays "Твой кадр" (single score badge in header)
     btnSkel.click();
-    expect(xrayPill.hidden).toBe(true);
-    expect(root.querySelector(".gal-split-tag--shot")?.textContent).toBe("84% Твой кадр");
+    expect(root.querySelector("#gal-xray-pill")).toBeNull();
+    expect(root.querySelector(".gal-split-tag--shot")?.textContent).toBe("Твой кадр");
 
-    // Clicking 50/50 closes compare -> off ("Эталон"), #gal-xray-pill returns
+    // 2nd click closes compare -> off
     btnCompare.click();
-    expect(btnCompare.querySelector("span")?.textContent).toBe("Эталон");
+    expect(btnCompare.querySelector("span")?.textContent).toBe("50/50");
     expect(root.querySelector(".gal-split-view")).toBeNull();
-    expect(xrayPill.hidden).toBe(false);
     screen.cleanup();
   });
 
-  it("makes %, #gal-xray-pill, ★ Лучший кадр серии & Поза не распознана clickable 1-tap Pozy mentor pills", () => {
+  it("makes %, ★ Лучший кадр серии & Поза не распознана clickable 1-tap Pozy mentor pills", () => {
     const root = setupGalleryDom();
     const mentorSpy = vi.spyOn(audioFxBasket2, "playMentorTip").mockImplementation(() => {});
     const screen = createGalleryScreen(root);
@@ -341,14 +337,9 @@ describe("Basket 2 Gallery X-Ray Variant C: Glass whisper, clickable joints, 50/
     const mentorText = /** @type {HTMLElement} */ (root.querySelector("#gal-mentor-tip-text"));
     const bestBtn = /** @type {HTMLButtonElement} */ (root.querySelector("#gal-best-inline"));
     const metaScore = /** @type {HTMLButtonElement} */ (root.querySelector("#gal-meta-score"));
-    const xrayPill = /** @type {HTMLButtonElement} */ (root.querySelector("#gal-xray-pill"));
 
     expect(mentorTip.hidden).toBe(true);
-    // While X-Ray is inactive, #gal-xray-pill is unfocusable (tabIndex=-1) and ignores clicks
-    expect(xrayPill.tabIndex).toBe(-1);
-    xrayPill.click();
-    expect(mentorSpy).not.toHaveBeenCalled();
-    expect(mentorTip.hidden).toBe(true);
+    expect(root.querySelector("#gal-xray-pill")).toBeNull();
 
     bestBtn.click();
     expect(mentorSpy).toHaveBeenCalledWith(true);
@@ -357,20 +348,16 @@ describe("Basket 2 Gallery X-Ray Variant C: Glass whisper, clickable joints, 50/
     expect(mentorText.textContent).not.toContain("·");
     expect(root.querySelector("#gal-mentor-tip-pozy .pozy-squircle")).not.toBeNull();
 
-    // Tap meta % opens X-Ray + switches mentor tip to accuracy copy & unlocks #gal-xray-pill focus
+    // Tap meta % opens X-Ray + switches mentor tip to accuracy copy; 2nd tap closes both
     mentorSpy.mockClear();
     metaScore.click();
     expect(mentorSpy).toHaveBeenCalledWith(true);
     expect(root.querySelector("#gal-stage")?.classList.contains("is-xray")).toBe(true);
-    expect(xrayPill.tabIndex).toBe(0);
     expect(mentorTip.dataset.mentorKind).toBe("score");
 
-    // Tap #gal-xray-pill stops propagation and toggles score tip without closing PiP/X-Ray
-    const pillStop = vi.fn();
-    xrayPill.dispatchEvent(/** @type {any} */ ({ type: "click", stopPropagation: pillStop }));
-    expect(pillStop).toHaveBeenCalled();
+    metaScore.click();
     expect(mentorTip.hidden).toBe(true);
-    expect(root.querySelector("#gal-stage")?.classList.contains("is-xray")).toBe(true);
+    expect(root.querySelector("#gal-stage")?.classList.contains("is-xray")).toBe(false);
 
     // Switch to unrecognized shot -> tip resets, tapping #gal-unrecognized-pill opens puzzled Pozy tip
     screen.render({ ...base, selectedShotId: unrecShot.id });
@@ -413,15 +400,11 @@ describe("Basket 2 Settings residual fix & strict Gallery/Settings CSS & DOM-fre
 
   it("enforces IGNORED_STAGE_TARGETS, pointer-events isolation, 7px split tags, hover media, 0 emerald leaks & DOM-free core", () => {
     const gestures = readRepo("src/ui/screens/galleryStageGestures.js");
-    for (const sel of [
-      ".gal-xray-joint-hit",
-      ".gal-xray-whisper",
-      "#gal-unrecognized-pill",
-      "#gal-xray-pill"
-    ]) {
+    for (const sel of [".gal-xray-joint-hit", ".gal-xray-whisper", "#gal-unrecognized-pill"]) {
       expect(gestures).toContain(sel);
     }
     expect(gestures).not.toContain("#gal-xray-card");
+    expect(gestures).not.toContain("#gal-xray-pill");
 
     const xrayCss = readRepo("styles/galleryXray.css");
     expect(xrayCss).toMatch(/\.gal-xray-skeleton\s+svg\s*\{[^}]*pointer-events:\s*none/s);

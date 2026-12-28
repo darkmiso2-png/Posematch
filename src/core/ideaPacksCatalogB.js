@@ -13,42 +13,42 @@ export const IDEA_PACK_SPECS_B = [
     ],
     [
       p(
-        "sig-zg-sheet-06|full|silhouette|-10||no_props,street,low_angle,jump_burst,acrobatics|Невесомое кресло в пиджаке|Reclined Suit Levitation",
+        "sig-zg-sheet-06|full|silhouette|-10||street,low_angle,jump_burst,acrobatics|Невесомое кресло в пиджаке|Reclined Suit Levitation",
         "Откинь плечи чуть назад и согни колени в воздухе, будто сидишь в невидимом кресле — серия поймает идеальный кадр",
         "Lean back and tuck your knees mid-air as if resting in an invisible chair while burst catches the peak"
       ),
       p(
-        "sig-zg-sheet-07|full|silhouette|-10|07-midair-twist.webp|no_props,street,low_angle,jump_burst,acrobatics|Воздушная скрутка и выпад|Mid-Air Dynamic Twist",
+        "sig-zg-sheet-07|full|silhouette|-10|07-midair-twist.webp|street,low_angle,jump_burst,acrobatics|Воздушная скрутка и выпад|Mid-Air Dynamic Twist",
         "Сделай лёгкий разворот плеч в противоход ногам на прыжке — скрутка сразу добавит кинематографичной динамики",
         "Twist your shoulders gently opposite your legs mid-hop for crisp cinematic motion"
       ),
       p(
-        "sig-zg-sheet-09|full|silhouette|-10|09-reclined-kick.webp|no_props,street,low_angle,jump_burst,acrobatics|Откинутый воздушный кик|Reclined Mid-Air Kick",
+        "sig-zg-sheet-09|full|silhouette|-10|09-reclined-kick.webp|street,low_angle,jump_burst,acrobatics|Откинутый воздушный кик|Reclined Mid-Air Kick",
         "Выброси одну ногу вперёд в лёгком прыжке и держи взгляд спокойным — длинная линия ноги вытянет всю композицию",
         "Extend one leg cleanly forward mid-hop while keeping your face calm to stretch the whole frame"
       ),
       p(
-        "sig-zg-sheet-10|full|silhouette|-10|10-wide-wings.webp|no_props,street,low_angle,jump_burst,acrobatics|Парение крыльями|Wide-Wings Float",
+        "sig-zg-sheet-10|full|silhouette|-10|10-wide-wings.webp|street,low_angle,jump_burst,acrobatics|Парение крыльями|Wide-Wings Float",
         "Разведи руки широко в стороны и поймай свободное пространство за спиной — чистый размах читается на обложке",
         "Open both arms wide against an uncluttered backdrop so your silhouette reads clean and expansive"
       ),
       p(
-        "sig-zg-sheet-12|full|silhouette|-10|12-air-sprint-fan.webp|no_props,street,low_angle,jump_burst,acrobatics|Воздушный бег и веер пальцев|Air-Sprint Splayed Hands",
+        "sig-zg-sheet-12|full|silhouette|-10|12-air-sprint-fan.webp|street,low_angle,jump_burst,acrobatics|Воздушный бег и веер пальцев|Air-Sprint Splayed Hands",
         "Изобрази широкий шаг в воздухе с раскрытыми ладонями — серия зафиксирует момент между землёй и небом",
         "Take a wide running stride mid-air with open palms so burst freezes the split second off the ground"
       ),
       p(
-        "sig-zg-sheet-13|full|silhouette|-10|13-vertical-sail.webp|no_props,street,low_angle,jump_burst,acrobatics|Вертикальное зависание (Парус)|Vertical Sail Levitation",
+        "sig-zg-sheet-13|full|silhouette|-10|13-vertical-sail.webp|street,low_angle,jump_burst,acrobatics|Вертикальное зависание (Парус)|Vertical Sail Levitation",
         "Вытянись струной вверх с поднятыми руками — расстёгнутый пиджак сработает как парус на чистом фоне",
         "Stretch vertically upward with arms raised so an unbuttoned jacket catches air like a sail"
       )
     ]
   ),
   makePack(
-    "pack-sig-runway90s|s06-runway90s|Иконы подиума 90-х|amber|signature||all,signature,street|no_props,street,back_view,high_angle",
+    "pack-sig-runway90s|s06-runway90s|Иконы подиума 90\u2011х|amber|signature||all,signature,street|no_props,street,back_view,high_angle",
     [
-      "Культовый поворот со спины, «лезвия» рук, воротник стойкой, фламинго и ракурс +25° сверху.",
-      "Поворот со спины, острые кисти и подиум 90-х",
+      "Культовый поворот со спины, «лезвия» рук, воротник стойкой, фламинго и верхний ракурс.",
+      "Поворот со спины, острые кисти и подиум 90\u2011х",
       "Iconic back turns, blade arms and 90s runway silhouettes",
       "Веди движение от плеч и держи подбородок свободным — в подиумной классике решает уверенная пауза",
       "Lead every pose from your shoulders with a level chin — classic runway frames live in calm poise"
@@ -76,7 +76,7 @@ export const IDEA_PACK_SPECS_B = [
         "Pop your coat collar, lower your chin slightly and step toward the camera for pure 90s mystique"
       ),
       p(
-        "sig-run-overhead|full|silhouette|25|05-talkin-loud-overhead.webp|no_props,street,high_angle,silhouette|Лёжа сверху (+25°)|Couture Overhead Lounge",
+        "sig-run-overhead|full|silhouette|25|05-talkin-loud-overhead.webp|no_props,street,high_angle,silhouette|Лёжа сверху|Couture Overhead Lounge",
         "Снимай сверху под углом и вытяни ноги чуть по диагонали — верхний ракурс красиво раскладывает весь образ",
         "Angle the camera down from above and stretch your legs diagonally so the full silhouette opens up"
       ),
@@ -165,8 +165,8 @@ export const IDEA_PACK_SPECS_B = [
   makePack(
     "pack-sig-boldduos|s09-boldduos|Дерзкий дуэт|blush|signature||all,signature,duo,street|duo,street,low_angle,silhouette",
     [
-      "Никаких приторных обнимашек — только глянец 90-х, ирония и уличное кино на двоих.",
-      "Ирония, геометрия и глянец 90-х для двоих",
+      "Никаких приторных обнимашек — только глянец 90\u2011х, ирония и уличное кино на двоих.",
+      "Ирония, геометрия и глянец 90\u2011х для двоих",
       "Bold 90s editorial geometry and street cinema for two",
       "Играйте на разнице уровней: один ниже, второй выше — парная композиция сразу станет живой и без неловкости",
       "Play with different height levels — one high, one low — so your duo frame feels sharp and natural"

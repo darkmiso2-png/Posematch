@@ -98,9 +98,9 @@
   flex-shrink: 0;
 }
 .gal-burst-group .gal-thumb {
-  width: 52px;
-  height: 64px;
-  flex: 0 0 52px;
+  width: 42px;
+  height: 52px;
+  flex: 0 0 42px;
 }
 .gal-xray-whisper {
   position: absolute;

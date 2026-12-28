@@ -88,15 +88,19 @@
 .gal-retake-btn {
   color: rgba(248, 250, 252, 0.94);
 }
+.gal-share-btn,
 .gal-del-btn {
   width: 44px;
   height: 44px;
   flex-shrink: 0;
   border-radius: 50%;
-  color: rgba(248, 250, 252, 0.78);
+  color: rgba(248, 250, 252, 0.86);
   display: grid;
   place-items: center;
   cursor: pointer;
+}
+.gal-del-btn {
+  color: rgba(248, 250, 252, 0.78);
 }
 @media (hover: hover) {
   .gal-del-btn:hover:not(:disabled) {
@@ -124,6 +128,13 @@
   font-size: 14.5px;
   font-weight: 500;
   color: var(--ink-2);
+}
+.gal-empty-sub {
+  margin: -6px 0 0;
+  max-width: 280px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: rgba(248, 250, 252, 0.56);
 }
 .gal-empty-btn {
   width: auto;

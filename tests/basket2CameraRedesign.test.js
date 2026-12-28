@@ -398,7 +398,7 @@ describe("Basket 2 Track 4 (@camera-redesign): Optical HUD, Arbitration, Symmetr
     const infoBtn = q(root, "#btn-dock-thresh-info");
     infoBtn.click();
     expect(infoBtn.getAttribute("aria-expanded")).toBe("true");
-    expect(q(paneMode, ".dock-mentor-text").textContent).toContain("80%");
+    expect(q(paneMode, ".dock-mentor-text").textContent).toContain("85%");
     view.cleanup();
   });
 

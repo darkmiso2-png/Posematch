@@ -1,0 +1,90 @@
+/* Ideas Screen Horizontal Shelves & Section Headers (pre-extract from ideasHeroShelves.css) */
+.ideas-shelf,
+.ideas-all-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ideas-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ideas-section-title {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 14.5px;
+  font-weight: 600;
+  letter-spacing: -0.018em;
+  line-height: 1.2;
+  color: rgba(248, 250, 252, 0.94);
+}
+.ideas-section-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 21px;
+  height: 19px;
+  padding: 0 6.5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--coat-c1);
+}
+.ideas-shelf-all-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2.5px;
+  height: 24px;
+  padding: 0 7px 0 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border: 1px solid var(--coat-rim-1);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 3px 12px -5px var(--coat-glow-soft);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  color: var(--coat-c1);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    transform 0.16s var(--spring),
+    background 0.2s ease,
+    border-color 0.2s ease;
+}
+.ideas-shelf-all-btn:active {
+  transform: scale(0.96);
+}
+.ideas-shelf-all-btn:focus-visible {
+  outline: 2px solid var(--coat-c1);
+  outline-offset: 2px;
+}
+.ideas-shelf-row {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+  width: calc(100% + 28px);
+  margin-inline: -14px;
+  padding: 2px 34px 2px 14px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-padding-inline: 14px;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+  -webkit-mask-image: linear-gradient(to right, #000 0%, #000 88%, transparent 100%);
+  mask-image: linear-gradient(to right, #000 0%, #000 88%, transparent 100%);
+}
+.ideas-shelf-row::-webkit-scrollbar {
+  display: none;
+}

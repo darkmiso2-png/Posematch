@@ -166,19 +166,20 @@ describe("Basket 1 (@poses-sheets): series form, inline errors, Pre-Crop, filter
       onToast
     });
     onToast.mockClear();
-    expect(handlers.handleShootIdeaPack(IDEA_PACKS[0], false)).toMatchObject({
+    expect(handlers.handleAddIdeaPack(IDEA_PACKS[0], false)).toMatchObject({
       ok: false,
-      reason: "storage"
+      error: "Мало памяти"
     });
-    store.addIdeaPack(IDEA_PACKS[0]);
-    const userPackId = store.getState().myPacks[0].id;
     wireIdeas(sheet, {
-      onShootIdeaPack: (pack) => handlers.handleShootIdeaPack(pack, false),
+      onAddIdeaPack: (pack) => handlers.handleAddIdeaPack(pack, false),
+      onShootIdeaPack: (pack) => handlers.handleShootIdeaPack(pack),
       onRemoveUserPack: handlers.handleRemoveUserPack
     });
     sheet.open("ideaPack", { packId: IDEA_PACKS[0].id });
-    q(el, ".pack-sheet-shoot-btn").click();
+    q(el, ".pack-sheet-save-btn").click();
     expect(q(el, ".pose-sheet-error").hidden).toBe(false);
+    store.addIdeaPack(IDEA_PACKS[0]);
+    const userPackId = store.getState().myPacks[0].id;
     sheet.open("userPack", { packId: userPackId });
     expect(q(el, ".pack-sheet-desc").textContent).not.toContain("·");
     q(el, ".act-btn--danger").click();
@@ -200,8 +201,10 @@ describe("Basket 1 (@poses-sheets): series form, inline errors, Pre-Crop, filter
       }
     );
     q(optPanel, ".pose-opt-row.is-danger").click();
+    q(optPanel, ".pose-delete-confirm-yes").click();
     expect(optClose).not.toHaveBeenCalled();
     expect(q(optPanel, ".pose-sheet-error").textContent).toBe("Не удалось удалить.");
+    q(optPanel, ".pose-delete-confirm-no").click();
     /** @type {any} */ (optPanel.querySelectorAll(".pose-opt-row")[1]).click();
     q(optPanel, "#pose-rename-input").value = "   ";
     thud.mockClear();

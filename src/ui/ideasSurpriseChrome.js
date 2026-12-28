@@ -41,28 +41,28 @@ export function buildSurpriseSwipeStamp(mod, icon, label) {
  * @param {{
  *   headSq: HTMLSpanElement,
  *   isEn: boolean,
- *   ideaSetIds: readonly string[],
- *   setBumped: boolean,
+ *   deckIndex?: number,
+ *   deckTotal?: number,
  *   hasHistory: boolean,
- *   onShootSet: () => void,
  *   onUndo: () => void,
  *   onClose: () => void
  * }} opts
  * @returns {HTMLDivElement}
  */
 export function buildSurpriseHeader(opts) {
-  const { headSq, isEn, ideaSetIds, setBumped, hasHistory, onShootSet, onUndo, onClose } = opts;
+  const { headSq, isEn, deckIndex = 0, deckTotal = 0, hasHistory, onUndo, onClose } = opts;
   const head = mkEl("div", "surprise-head");
   const left = mkEl("div", "surprise-head-left");
   left.append(headSq, mkEl("h3", "surprise-title", isEn ? "Surprise me" : "Подкинь идею"));
 
   const right = mkEl("div", "surprise-head-right");
-  if (ideaSetIds.length > 0) {
-    const cls = `surprise-set-pill tabnum${setBumped ? " is-bumping" : ""}`;
-    const label = isEn ? `In set ${ideaSetIds.length}` : `В подборке ${ideaSetIds.length}`;
-    const pill = buildSurpriseIconBtn(cls, "check", 12, 2.5, label);
-    pill.addEventListener("click", onShootSet);
-    right.appendChild(pill);
+  if (deckTotal > 0) {
+    const counter = mkEl(
+      "span",
+      "surprise-deck-counter tabnum",
+      `${Math.min(deckTotal, deckIndex + 1)} / ${deckTotal}`
+    );
+    right.appendChild(counter);
   }
   if (hasHistory) {
     const undo = mkEl("button", "surprise-head-undo");
@@ -170,13 +170,6 @@ export function buildSurpriseMeta(item, inSet, isEn, onOpenPack) {
   mTop.append(mkEl("span", "surprise-pose-name", item.pose.name), packLink);
 
   const mSub = mkEl("div", "surprise-meta-sub");
-  if (item.pack.tier === "signature") {
-    const sig = mkEl("span", "surprise-sig-inline");
-    const star = mkEl("span", "pack-sig-star", "★");
-    star.setAttribute("aria-hidden", "true");
-    sig.append(star, mkEl("span", "", "Signature"));
-    mSub.appendChild(sig);
-  }
   mSub.appendChild(mkEl("span", "surprise-pack-name", item.pack.title));
   if (inSet) {
     const pill = mkEl("span", "surprise-inset-pill");
@@ -212,29 +205,38 @@ export function buildSurpriseEmptyView(isEn, onReset) {
 }
 
 /**
- * Собирает нижнюю пару кнопок «Ещё вариант» и «Снять сейчас» для колоды «Подкинь идею».
- * Выделено из `ideasSurpriseSheetView.js` в рамках `pre-extract` под `[WELCOME-V13]`.
- * @param {{ isEn: boolean, onReroll: () => void, onShoot: () => void }} opts
+ * Собирает нижний ряд из 3 кнопок «Дальше | + В подборку | Снять» для колоды «Подкинь идею».
+ * @param {{ isEn: boolean, inSet: boolean, onReroll: () => void, onAdd: () => void, onShoot: () => void }} opts
  */
-export function buildSurpriseActions({ isEn, onReroll, onShoot }) {
+export function buildSurpriseActions({ isEn, inSet, onReroll, onAdd, onShoot }) {
   const rerollBtn = buildSurpriseIconBtn(
     "surprise-reroll-btn",
     "reset",
     15,
     2,
-    isEn ? "Next idea" : "Ещё вариант"
+    isEn ? "Next" : "Дальше"
   );
   rerollBtn.addEventListener("click", () => {
     rerollBtn.classList.add("is-spinning");
     onReroll();
   });
+  const addBtn = buildSurpriseIconBtn(
+    `surprise-add-btn${inSet ? " is-in-set" : ""}`,
+    inSet ? "check" : "plus",
+    15,
+    2.3,
+    inSet ? (isEn ? "In set" : "В подборке") : isEn ? "Add" : "В подборку"
+  );
+  addBtn.setAttribute("aria-pressed", String(inSet));
+  addBtn.addEventListener("click", onAdd);
+
   const shootBtn = buildSurpriseIconBtn(
     "btn-pearl surprise-shoot-btn",
     "camera",
     16,
     2,
-    isEn ? "Shoot now" : "Снять сейчас"
+    isEn ? "Shoot" : "Снять"
   );
   shootBtn.addEventListener("click", onShoot);
-  return { rerollBtn, shootBtn };
+  return { rerollBtn, addBtn, shootBtn };
 }

@@ -134,10 +134,9 @@ describe("Basket 1 Gallery: X-Ray contain sync, 180ms hold, strip memoization, C
     /** @type {HTMLButtonElement} */ (root.querySelector("#gal-xray-whisper")).click();
     expect(stageSvgBox()).toBe("0 0 711.1 400");
 
-    // Cache keeps aspect across off -> pip -> split
+    // Cache keeps aspect across off -> split (1-click 50/50 in Wave 3)
     const btnCompare = /** @type {HTMLButtonElement} */ (root.querySelector("#gal-btn-compare"));
     btnCompare.click();
-    /** @type {HTMLButtonElement} */ (root.querySelector("#gal-ref-pip")).click();
     expect(splitSvgBox()).toBe("0 0 711.1 400");
 
     // 50/50 Split img load updates right pane & stale detached img load is ignored

@@ -10,7 +10,7 @@ import {
 } from "../../core/ideasScreenLogic.js";
 import { AudioFX } from "../../services/audioFx.js";
 import { Haptics } from "../../services/hapticsService.js";
-import { createUiIcon } from "../uiIcons.js";
+import { createPozyMiniChip } from "../ideasCoachView.js";
 import { buildIdeasAllFlow, buildIdeasFilteredView } from "./ideasDomBuilder.js";
 import { preloadIdeaCoverImages } from "./ideasMediaHelper.js";
 import { renderIdeasSubscreenContent } from "./ideasShelfBuilder.js";
@@ -75,14 +75,14 @@ export function createIdeasScreen(root, actions) {
   const surpriseSheen = document.createElement("span");
   surpriseSheen.className = "ideas-surprise-sheen";
   surpriseSheen.setAttribute("aria-hidden", "true");
-  const surpriseSpark = document.createElement("span");
-  surpriseSpark.className = "ideas-surprise-spark";
-  surpriseSpark.setAttribute("aria-hidden", "true");
-  surpriseSpark.appendChild(createUiIcon("sparkle", 15, 1.85, "currentColor"));
+  const { wrap: surprisePozy } = createPozyMiniChip(
+    "pozy-squircle--chip ideas-surprise-pozy",
+    "wink"
+  );
   const surpriseLabel = document.createElement("span");
   surpriseLabel.className = "ideas-surprise-label";
   surpriseLabel.textContent = "Подкинь идею";
-  surpriseBtn.append(surpriseSheen, surpriseSpark, surpriseLabel);
+  surpriseBtn.append(surpriseSheen, surprisePozy, surpriseLabel);
   surpriseBtn.addEventListener("click", openSurprise);
   headerBlock.append(titleEl, surpriseBtn);
 
@@ -101,13 +101,6 @@ export function createIdeasScreen(root, actions) {
     chip.type = "button";
     chip.className = "ideas-filter-chip";
     chip.dataset.filter = key;
-    if (key === "signature") {
-      const star = document.createElement("span");
-      star.className = "ideas-sig-star";
-      star.setAttribute("aria-hidden", "true");
-      star.textContent = "★";
-      chip.appendChild(star);
-    }
     const span = document.createElement("span");
     span.textContent = label;
     chip.appendChild(span);

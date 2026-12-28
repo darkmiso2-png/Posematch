@@ -88,7 +88,7 @@ describe("QA Wave 2 — Экран «Идеи» (BUG-59, BUG-12, BUG-60, BUG-61,
 
     const heroCta = /** @type {HTMLButtonElement | null} */ (root.querySelector(".ideas-hero-cta"));
     expect(heroCta).not.toBeNull();
-    expect(heroCta?.innerHTML).toContain("Добавить в Позы");
+    expect(heroCta?.innerHTML).toContain("+ В Позы");
     expect(heroCta?.classList.contains("is-added")).toBe(false);
 
     // Клик по кнопке не открывает шторку, сохраняет в localStorage и сразу переключает в «✓ В Позах»
@@ -148,24 +148,26 @@ describe("QA Wave 2 — Экран «Идеи» (BUG-59, BUG-12, BUG-60, BUG-61,
     screen.cleanup();
   });
 
-  it("BUG-60 / v1.3: шторка ideaPack — одна кнопка до добавления, горизонтальная пара после, без pay-gate", () => {
+  it("BUG-60 / v1.3 Wave 3: шторка ideaPack — сразу 2 кнопки [В Позы] + [Снимать (N)], без pay-gate", () => {
     const { container, bottomSheet } = setupIdeasSheet();
     expect(IDEA_PACKS.every((p) => p.priceRub === null && !p.authorHandle)).toBe(true);
     const freePack = IDEA_PACKS.find((p) => p.priceRub === null && !p.isHero);
     expect(freePack).toBeTruthy();
 
-    // 1) Недобавленная: только одна кнопка «Добавить подборку (4)», без «Снимать подборку» и pay-gate
+    // 1) Недобавленная: сразу горизонтальная пара [ В Позы ] [ Снимать (N) ], без pay-gate
     bottomSheet.open("ideaPack", { packId: freePack?.id });
-    expect(container.querySelector(".pack-sheet-cta-split")).toBeNull();
-    expect(container.querySelector(".pack-sheet-shoot-btn")).toBeNull();
+    expect(container.querySelector(".pack-sheet-cta-split")).not.toBeNull();
     expect(container.querySelector(".pack-sheet-pay-btn")).toBeNull();
     expect(container.querySelector(".pack-sheet-gate-note")).toBeNull();
     const addBtn = /** @type {HTMLButtonElement | null} */ (
       container.querySelector(".pack-sheet-save-btn")
     );
-    expect(addBtn?.textContent).toContain(`Добавить подборку (${freePack?.poses.length})`);
+    expect(addBtn?.textContent).toContain("В Позы");
+    expect(container.querySelector(".pack-sheet-shoot-btn")?.textContent).toContain(
+      "Снимать подборку"
+    );
 
-    // После добавления: горизонтальная пара [ В Позах ] [ Снимать подборку ]
+    // После добавления: горизонтальная пара [ В Позах ] [ Снимать (N) ]
     addBtn?.click();
     expect(getState().myPacks).toHaveLength(1);
     const split = container.querySelector(".pack-sheet-cta-split");

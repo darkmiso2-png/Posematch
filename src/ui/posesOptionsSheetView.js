@@ -125,40 +125,99 @@ export function renderPoseOptionsSheet(panel, poseId, ctx, deps) {
     );
     if (isCustom) {
       addRow("trash", "Удалить", "", "is-danger", () => {
-        menuErrEl.hidden = true;
-        menuErrEl.textContent = "";
-        const res = deps.deleteCustomPose(pose.id);
-        if (!res.ok) {
-          menuErrEl.textContent = res.error || "Не удалось удалить позу.";
-          menuErrEl.hidden = false;
-          playErrorThud(true);
-          Haptics.tick();
-          return;
-        }
-        ctx.close(false);
-        AudioFX.softDismiss();
+        AudioFX.playTick();
         Haptics.tick();
-        deps.onToast?.("Поза удалена");
+        showDeleteConfirm();
       });
     }
 
     bodyHost.replaceChildren(list, menuErrEl);
   }
 
+  function showDeleteConfirm() {
+    const box = document.createElement("div");
+    box.className = "pose-delete-confirm";
+
+    const title = document.createElement("p");
+    title.className = "pose-delete-confirm-title";
+    title.textContent = `Удалить позу «${pose.name}»?`;
+
+    const sub = document.createElement("p");
+    sub.className = "pose-delete-confirm-sub";
+    sub.textContent = "Она исчезнет из «Моих поз». Это действие нельзя отменить.";
+
+    const errEl = document.createElement("p");
+    errEl.className = "pose-sheet-error";
+    errEl.setAttribute("role", "alert");
+    errEl.hidden = true;
+
+    const actions = document.createElement("div");
+    actions.className = "sheet-actions";
+
+    const noBtn = document.createElement("button");
+    noBtn.type = "button";
+    noBtn.className = "act-btn pose-delete-confirm-no";
+    noBtn.textContent = "Отмена";
+    noBtn.addEventListener("click", () => {
+      AudioFX.softDismiss();
+      Haptics.tick();
+      showMenu();
+    });
+
+    const yesBtn = document.createElement("button");
+    yesBtn.type = "button";
+    yesBtn.className = "act-btn act-btn--danger pose-delete-confirm-yes";
+    yesBtn.textContent = "Удалить";
+    yesBtn.addEventListener("click", () => {
+      errEl.hidden = true;
+      errEl.textContent = "";
+      const res = deps.deleteCustomPose(pose.id);
+      if (!res.ok) {
+        errEl.textContent = res.error || "Не удалось удалить позу.";
+        errEl.hidden = false;
+        playErrorThud(true);
+        Haptics.tick();
+        return;
+      }
+      ctx.close(false);
+      AudioFX.softDismiss();
+      Haptics.tick();
+      deps.onToast?.("Поза удалена");
+    });
+
+    actions.append(noBtn, yesBtn);
+    box.append(title, sub, errEl, actions);
+    bodyHost.replaceChildren(box);
+  }
+
   function showRenameForm() {
     const form = document.createElement("form");
     form.className = "pose-rename-form";
+
+    const headRow = document.createElement("div");
+    headRow.className = "pose-rename-head";
 
     const label = document.createElement("label");
     label.className = "pose-rename-label";
     label.htmlFor = "pose-rename-input";
     label.textContent = "Новое название позы";
 
+    const counter = document.createElement("span");
+    counter.className = "pose-rename-counter tabnum";
+    counter.textContent = `${pose.name.length} / ${CUSTOM_POSE_TITLE_MAX_LENGTH}`;
+
+    headRow.append(label, counter);
+
     const input = document.createElement("input");
     input.id = "pose-rename-input";
     input.type = "text";
     input.className = "pose-rename-input";
     input.value = pose.name;
+    input.addEventListener("input", () => {
+      const len = input.value.length;
+      counter.textContent = `${len} / ${CUSTOM_POSE_TITLE_MAX_LENGTH}`;
+      counter.classList.toggle("is-over", len > CUSTOM_POSE_TITLE_MAX_LENGTH);
+    });
 
     const errEl = document.createElement("p");
     errEl.className = "pose-sheet-error";
@@ -184,7 +243,7 @@ export function renderPoseOptionsSheet(panel, poseId, ctx, deps) {
     saveBtn.textContent = "Сохранить";
 
     actions.append(cancelBtn, saveBtn);
-    form.append(label, input, errEl, actions);
+    form.append(headRow, input, errEl, actions);
 
     form.addEventListener("submit", (e) => {
       e.preventDefault();

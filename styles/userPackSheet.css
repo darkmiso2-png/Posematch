@@ -1,0 +1,124 @@
+/* UserPack BottomSheet Grid, Preview Cards & Secondary Actions (pre-extract from ideasSheets.css) */
+.pack-sheet-grid::-webkit-scrollbar {
+  display: none;
+}
+.pack-sheet-grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  max-height: 360px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.pack-preview-card {
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(14, 17, 23, 0.62);
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+}
+.pack-preview-card.is-tappable {
+  padding: 0;
+  cursor: pointer;
+  transition:
+    transform 0.2s var(--spring),
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+.pack-preview-card.is-tappable:active {
+  transform: scale(0.975);
+}
+.pack-preview-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.pack-preview-stage .pose-ref-photo {
+  object-position: var(--pos, 50% 18%);
+}
+.pack-preview-stage svg {
+  height: 82%;
+  width: auto;
+  opacity: 0.92;
+}
+.pack-preview-meta {
+  padding: 7px 9px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+.pack-preview-meta b {
+  font-size: 12px;
+  font-weight: 600;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pack-preview-meta span {
+  font-size: 10.5px;
+  color: rgba(248, 250, 252, 0.56);
+}
+.user-pack-shoot-cta {
+  width: 100%;
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 0 0 1px var(--coat-rim-1),
+    0 8px 22px var(--coat-glow-soft);
+}
+.user-pack-sec-btn--full {
+  width: 100%;
+}
+.user-pack-pose-idx {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  z-index: 3;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(14, 16, 22, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  font-size: 10px;
+  font-weight: 600;
+  color: rgba(248, 250, 252, 0.9);
+  display: grid;
+  place-items: center;
+}
+.user-pack-sec-btn {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  padding: 0 12px;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.act-btn.act-btn--danger {
+  background: rgba(248, 113, 113, 0.09);
+  border-color: rgba(248, 113, 113, 0.26);
+  color: var(--danger);
+}
+@media (hover: hover) {
+  .pack-preview-card.is-tappable:hover {
+    border-color: var(--coat-rim-1);
+  }
+  .pack-preview-card.is-tappable:hover .pose-ref-photo {
+    transform: scale(1.07);
+  }
+  .act-btn.act-btn--danger:hover:not(:disabled) {
+    background: rgba(248, 113, 113, 0.18);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pack-preview-card.is-tappable {
+    transition: none;
+  }
+}

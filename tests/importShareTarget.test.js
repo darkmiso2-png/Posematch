@@ -457,10 +457,10 @@ describe("[0.15] BottomSheet registerCleanup, paste UX, JSON quota card & ShareT
     expect(sheetEl.innerHTML).not.toContain("IMG_");
     expect(sheetEl.innerHTML).not.toContain("shared-photo-");
 
-    // Delete first thumbnail -> revokes blob:share-1 immediately, CTA switches to "Продолжить"
+    // Delete first thumbnail -> revokes blob:share-1 immediately, CTA switches to "Перейти к обрезке"
     /** @type {HTMLButtonElement} */ (sheetEl.querySelector(".share-thumb-del")).click();
     expect(revoked).toEqual(["blob:share-1"]);
-    expect(sheetEl.querySelector("#share-btn-go")?.textContent).toBe("Продолжить");
+    expect(sheetEl.querySelector("#share-btn-go")?.textContent).toBe("Перейти к обрезке");
 
     // Confirm closes sheet and revokes remaining blob:share-2
     /** @type {HTMLButtonElement} */ (sheetEl.querySelector("#share-btn-go")).click();

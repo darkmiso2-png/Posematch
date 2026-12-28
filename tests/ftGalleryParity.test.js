@@ -232,14 +232,14 @@ describe("FT-19: stable header height and subhints on free/deleted shots", () =>
  */
 const ptr = (type, pointerId, clientX) => ({ type, pointerId, pointerType: "touch", clientX });
 
-describe("FT-22: long-press X-Ray vs short-tap closing PiP Эталон", () => {
+describe("FT-22: long-press X-Ray, 1-click 50/50 split & gesture cancellation", () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
 
-  function mountWithOpenPip() {
+  function mountGalleryStage() {
     const root = setupGalleryDom();
     const onToast = vi.fn();
     const screen = createGalleryScreen(root, { onToast });
@@ -256,15 +256,12 @@ describe("FT-22: long-press X-Ray vs short-tap closing PiP Эталон", () => 
 
     const stage = /** @type {HTMLElement} */ (root.querySelector("#gal-stage"));
     const btnCompare = /** @type {HTMLButtonElement} */ (root.querySelector("#gal-btn-compare"));
-    btnCompare.click();
-    expect(stage.classList.contains("has-ref-pip")).toBe(true);
-    expect(root.querySelector("#gal-ref-pip")).not.toBeNull();
     return { root, screen, stage, btnCompare, onToast };
   }
 
-  it("keeps PiP open on long-press X-Ray (>=180ms) + pointerup + synthetic click, then lets next short tap close PiP", () => {
+  it("triggers Hold-to-X-Ray (>=180ms), suppresses synthetic click, and toggles 1-click 50/50 cleanly", () => {
     vi.useFakeTimers();
-    const { root, screen, stage, onToast } = mountWithOpenPip();
+    const { root, screen, stage, btnCompare, onToast } = mountGalleryStage();
 
     stage.dispatchEvent(ptr("pointerdown", 1, 120));
     expect(stage.classList.contains("is-xray")).toBe(false);
@@ -272,53 +269,47 @@ describe("FT-22: long-press X-Ray vs short-tap closing PiP Эталон", () => 
     expect(stage.classList.contains("is-xray")).toBe(true);
     stage.dispatchEvent(ptr("pointerup", 1, 120));
     expect(stage.classList.contains("is-xray")).toBe(false);
-    expect(stage.classList.contains("has-ref-pip")).toBe(true);
-    expect(root.querySelector("#gal-ref-pip")).not.toBeNull();
 
     const stopSpy = vi.fn();
     stage.dispatchEvent(/** @type {any} */ ({ type: "click", stopPropagation: stopSpy }));
     expect(stopSpy).toHaveBeenCalledTimes(1);
-    expect(stage.classList.contains("has-ref-pip")).toBe(true);
-    expect(root.querySelector("#gal-ref-pip")).not.toBeNull();
 
-    stage.dispatchEvent(ptr("pointerdown", 2, 120));
-    vi.advanceTimersByTime(50);
-    stage.dispatchEvent(ptr("pointerup", 2, 120));
-    expect(stage.classList.contains("has-ref-pip")).toBe(false);
-    expect(root.querySelector("#gal-ref-pip")).toBeNull();
+    btnCompare.click();
+    expect(stage.classList.contains("is-split-compare")).toBe(true);
+    expect(root.querySelector(".gal-split-view")).not.toBeNull();
+    btnCompare.click();
+    expect(stage.classList.contains("is-split-compare")).toBe(false);
+    expect(root.querySelector(".gal-split-view")).toBeNull();
     expect(onToast).not.toHaveBeenCalled();
     screen.cleanup();
   });
 
-  it("closes PiP on short tap (<180ms) and resets fallback click suppression if browser skips click", () => {
+  it("does not trigger X-Ray on short tap (<180ms) and resets fallback click suppression if browser skips click", () => {
     vi.useFakeTimers();
-    const { root, screen, stage, btnCompare, onToast } = mountWithOpenPip();
+    const { screen, stage, onToast } = mountGalleryStage();
 
     stage.dispatchEvent(ptr("pointerdown", 1, 90));
     vi.advanceTimersByTime(60);
     stage.dispatchEvent(ptr("pointerup", 1, 90));
     expect(stage.classList.contains("is-xray")).toBe(false);
-    expect(stage.classList.contains("has-ref-pip")).toBe(false);
-    expect(root.querySelector("#gal-ref-pip")).toBeNull();
-
-    btnCompare.click();
-    expect(stage.classList.contains("has-ref-pip")).toBe(true);
 
     stage.dispatchEvent(ptr("pointerdown", 2, 90));
     vi.advanceTimersByTime(190);
     stage.dispatchEvent(ptr("pointerup", 2, 90));
-    expect(stage.classList.contains("has-ref-pip")).toBe(true);
+    expect(stage.classList.contains("is-xray")).toBe(false);
 
     vi.advanceTimersByTime(450);
-    stage.click();
-    expect(stage.classList.contains("has-ref-pip")).toBe(false);
+    const afterTimeoutStop = vi.fn();
+    stage.dispatchEvent(/** @type {any} */ ({ type: "click", stopPropagation: afterTimeoutStop }));
+    expect(afterTimeoutStop).not.toHaveBeenCalled();
+    expect(stage.classList.contains("is-xray")).toBe(false);
     expect(onToast).not.toHaveBeenCalled();
     screen.cleanup();
   });
 
   it("cancels X-Ray timer on pointercancel, swipe (>10px) and cleanup()", () => {
     vi.useFakeTimers();
-    const { screen, stage } = mountWithOpenPip();
+    const { screen, stage } = mountGalleryStage();
     const clearSpy = vi.spyOn(window, "clearTimeout");
 
     stage.dispatchEvent(ptr("pointerdown", 1, 100));
@@ -328,7 +319,6 @@ describe("FT-22: long-press X-Ray vs short-tap closing PiP Эталон", () => 
     expect(clearSpy).toHaveBeenCalled();
     vi.advanceTimersByTime(200);
     expect(stage.classList.contains("is-xray")).toBe(false);
-    expect(stage.classList.contains("has-ref-pip")).toBe(true);
 
     stage.dispatchEvent(ptr("pointerdown", 2, 100));
     clearSpy.mockClear();
@@ -337,31 +327,31 @@ describe("FT-22: long-press X-Ray vs short-tap closing PiP Эталон", () => 
     expect(stage.classList.contains("is-xray")).toBe(false);
     vi.advanceTimersByTime(220);
     stage.dispatchEvent(ptr("pointerup", 2, 124));
-    expect(stage.classList.contains("has-ref-pip")).toBe(true);
 
     stage.dispatchEvent(ptr("pointerdown", 3, 100));
     clearSpy.mockClear();
     screen.cleanup();
     expect(clearSpy).toHaveBeenCalled();
     expect(stage.classList.contains("is-xray")).toBe(false);
-    expect(stage.classList.contains("has-ref-pip")).toBe(false);
   });
 
-  it("suppresses trailing click after short drag (20px) so PiP stays open, while normal tap still closes PiP", () => {
+  it("suppresses trailing click after short drag (20px) in 50/50 split cleanly", () => {
     vi.useFakeTimers();
-    const { screen, stage, onToast } = mountWithOpenPip();
+    const { screen, stage, btnCompare, onToast } = mountGalleryStage();
+    btnCompare.click();
+    expect(stage.classList.contains("is-split-compare")).toBe(true);
 
     stage.dispatchEvent(ptr("pointerdown", 5, 100));
     stage.dispatchEvent(ptr("pointermove", 5, 120));
     stage.dispatchEvent(ptr("pointerup", 5, 120));
-    stage.click();
+    const dragStop = vi.fn();
+    stage.dispatchEvent(/** @type {any} */ ({ type: "click", stopPropagation: dragStop }));
+    expect(dragStop).toHaveBeenCalledTimes(1);
 
-    expect(stage.classList.contains("has-ref-pip")).toBe(true);
-
-    stage.dispatchEvent(ptr("pointerdown", 6, 100));
-    vi.advanceTimersByTime(40);
-    stage.dispatchEvent(ptr("pointerup", 6, 100));
-    expect(stage.classList.contains("has-ref-pip")).toBe(false);
+    const nextStop = vi.fn();
+    stage.dispatchEvent(/** @type {any} */ ({ type: "click", stopPropagation: nextStop }));
+    expect(nextStop).not.toHaveBeenCalled();
+    expect(stage.classList.contains("is-split-compare")).toBe(true);
     expect(onToast).not.toHaveBeenCalled();
     screen.cleanup();
   });

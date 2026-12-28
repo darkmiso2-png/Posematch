@@ -38,12 +38,17 @@ export function buildHeroCard(heroPack, isAdded, handlers) {
   article.setAttribute("aria-label", `Открыть подборку «${heroPack.title}»`);
 
   const openHero = () => handlers.onOpenPack(heroPack.id);
+  /** @param {EventTarget | null} target */
+  const isHeroActionTarget = (target) => {
+    const el = /** @type {Element | null} */ (target);
+    return Boolean(el?.closest?.(".ideas-hero-actions") || el?.closest?.(".ideas-hero-cta"));
+  };
   article.addEventListener("click", (e) => {
-    if (/** @type {Element | null} */ (e.target)?.closest?.(".ideas-hero-cta")) return;
+    if (isHeroActionTarget(e.target)) return;
     openHero();
   });
   article.addEventListener("keydown", (e) => {
-    if (/** @type {Element | null} */ (e.target)?.closest?.(".ideas-hero-cta")) return;
+    if (isHeroActionTarget(e.target)) return;
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
       openHero();
@@ -60,19 +65,6 @@ export function buildHeroCard(heroPack, isAdded, handlers) {
   kicker.className = "ideas-hero-kicker";
   kicker.textContent = heroPack.heroBadge || "Выбор Pozy";
   badges.appendChild(kicker);
-
-  if (heroPack.tier === "signature") {
-    const sigPill = document.createElement("span");
-    sigPill.className = "ideas-hero-sig-pill";
-    const star = document.createElement("span");
-    star.className = "ideas-sig-star";
-    star.setAttribute("aria-hidden", "true");
-    star.textContent = "★";
-    const sigText = document.createElement("span");
-    sigText.textContent = "Signature";
-    sigPill.append(star, sigText);
-    badges.appendChild(sigPill);
-  }
 
   const title = document.createElement("h2");
   title.className = "ideas-hero-title";
@@ -110,6 +102,21 @@ export function buildHeroCard(heroPack, isAdded, handlers) {
   }
 
   let added = isAdded;
+  const actionsWrap = document.createElement("div");
+  actionsWrap.className = "ideas-hero-actions";
+
+  const shootCta = document.createElement("button");
+  shootCta.type = "button";
+  shootCta.className = "ideas-hero-shoot-cta";
+  shootCta.textContent = "Снимать";
+  shootCta.setAttribute("aria-label", `Снимать подборку «${heroPack.title}»`);
+  shootCta.addEventListener("pointerdown", (e) => e.stopPropagation());
+  shootCta.addEventListener("keydown", (e) => e.stopPropagation());
+  shootCta.addEventListener("click", (e) => {
+    e.stopPropagation();
+    handlers.onShootPack(heroPack);
+  });
+
   const cta = document.createElement("button");
   cta.type = "button";
   const ctaLabel = document.createElement("span");
@@ -117,7 +124,7 @@ export function buildHeroCard(heroPack, isAdded, handlers) {
   const syncCta = () => {
     cta.className = `ideas-hero-cta${added ? " is-added" : ""}`;
     cta.setAttribute("aria-pressed", String(added));
-    ctaLabel.textContent = added ? "✓ В Позах" : "Добавить в Позы";
+    ctaLabel.textContent = added ? "✓ В Позах" : "+ В Позы";
   };
   syncCta();
 
@@ -135,10 +142,11 @@ export function buildHeroCard(heroPack, isAdded, handlers) {
     syncCta();
   });
 
+  actionsWrap.append(shootCta, cta);
   if (teaser) {
-    copy.append(badges, title, meta, teaser, cta);
+    copy.append(badges, title, meta, teaser, actionsWrap);
   } else {
-    copy.append(badges, title, meta, cta);
+    copy.append(badges, title, meta, actionsWrap);
   }
 
   const media = document.createElement("div");

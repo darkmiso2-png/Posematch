@@ -132,3 +132,65 @@ export function renderMyPacksShelf(host, params) {
   section.append(head, row);
   host.replaceChildren(section);
 }
+
+/**
+ * Идемпотентный контроллер краевой маски ленты `.my-packs-row` внутри `host`.
+ * Корректно перепривязывается на `init -> cleanup -> re-enter` даже при cache-hit полки.
+ * @param {HTMLElement} host
+ * @returns {{ sync: () => void, destroy: () => void }}
+ */
+export function bindMyPacksRowFade(host) {
+  /** @type {HTMLElement | null} */
+  let boundRow = null;
+  /** @type {ResizeObserver | null} */
+  let ro = null;
+
+  function applyClasses() {
+    if (!boundRow) return;
+    const sw = boundRow.scrollWidth || 0;
+    const cw = boundRow.clientWidth || 0;
+    if (cw <= 0 || sw <= cw + 2) {
+      boundRow.classList.add("is-fade-none");
+      boundRow.classList.remove("is-fade-left", "is-fade-both");
+      return;
+    }
+    const maxScroll = sw - cw;
+    const sl = boundRow.scrollLeft || 0;
+    const atLeft = sl <= 2;
+    const atRight = sl >= maxScroll - 2;
+    boundRow.classList.remove("is-fade-none");
+    boundRow.classList.toggle("is-fade-left", !atLeft && atRight);
+    boundRow.classList.toggle("is-fade-both", !atLeft && !atRight);
+  }
+
+  function detach() {
+    if (boundRow) {
+      boundRow.removeEventListener("scroll", applyClasses);
+      boundRow = null;
+    }
+    if (ro) {
+      ro.disconnect();
+      ro = null;
+    }
+  }
+
+  function sync() {
+    const row = /** @type {HTMLElement | null} */ (host.querySelector(".my-packs-row"));
+    if (!row || row.classList.contains("my-packs-row--single")) {
+      detach();
+      return;
+    }
+    if (row !== boundRow) {
+      detach();
+      boundRow = row;
+      boundRow.addEventListener("scroll", applyClasses, { passive: true });
+      if (typeof ResizeObserver === "function") {
+        ro = new ResizeObserver(applyClasses);
+        ro.observe(boundRow);
+      }
+    }
+    applyClasses();
+  }
+
+  return { sync, destroy: detach };
+}

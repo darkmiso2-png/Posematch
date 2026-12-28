@@ -61,7 +61,7 @@ export const IDEA_PACK_SPECS_D = [
         "Rest one shoulder against a plain wall and clasp your wrist calmly — stillness projects quiet confidence"
       ),
       p(
-        "sig-big-monument|waist|silhouette|-18|03-monument-low-angle.webp|no_props,street,low_angle,silhouette|Снизу в небо (-18°)|Low-Angle Sky Monument",
+        "sig-big-monument|waist|silhouette|-18|03-monument-low-angle.webp|no_props,street,low_angle,silhouette|Снизу в небо|Low-Angle Sky Monument",
         "Снимай снизу на фоне чистого неба и слегка разверни плечи — низкий ракурс сразу делает силуэт монументальным",
         "Shoot low against open sky with angled shoulders so the frame gives effortless monumental scale"
       ),
@@ -93,9 +93,10 @@ export const IDEA_PACK_SPECS_D = [
         "Turn into crisp profile and hold both flat palms parallel so graphic rhythm leads the whole portrait"
       ),
       p(
-        "sig-avh-peep|closeup|silhouette|-8|02-ultrawide-fingers-peep.webp|no_props,home,wide_05x,portrait,silhouette|Взгляд сквозь пальцы (0.5x)|0.5x Splayed Fingers Peep",
+        "sig-avh-peep|closeup|silhouette|-8|02-ultrawide-fingers-peep.webp|home,wide_05x,portrait,silhouette|Взгляд сквозь пальцы (0.5x)|0.5x Splayed Fingers Peep",
         "Включи 0.5x, поднеси раскрытые пальцы ближе к объективу и смотри ровно между ними — резкий фокус на глазах",
-        "Switch to 0.5x, bring splayed fingers close to the lens and lock your eyes right through the gap"
+        "Switch to 0.5x, bring splayed fingers close to the lens and lock your eyes right through the gap",
+        { homeProp: "no_props" }
       ),
       p(
         "sig-avh-vframe|closeup|face|-5|03-eye-vframe-clavicle-shelf.webp|no_props,home,portrait|V-рамка у глаза и полка|Eye V-Frame & Clavicle Shelf",
@@ -155,7 +156,7 @@ export const IDEA_PACK_SPECS_D = [
   makePack(
     "pack-sig-golden-era|s22-golden-era|Золотая эра позинга|dusk|signature||all,signature,street|no_props,hard_light,low_angle,street",
     [
-      "Театральный позинг 70–80-х в жёстком прожекторе: легендарные выпады, арки и пирамида трио.",
+      "Театральный позинг 70–80\u2011х в жёстком прожекторе: легендарные выпады, арки и пирамида трио.",
       "Классические выпады, арка Зейна и жёсткий свет",
       "Classic 70s–80s theatrical lunges, arches and hard spotlight",
       "Выводи грудную клетку вверх на вдохе и снимай чуть снизу — жёсткий свет подчеркнёт каждую линию",
@@ -164,7 +165,7 @@ export const IDEA_PACK_SPECS_D = [
     [
       p(
         "sig-gep-lungebi|full|skeleton|-12||no_props,street,hard_light,low_angle|Низкий выпад и бицепс|Deep Lunge Double Biceps",
-        "Уйди в глубокий устойчивый выпад, подними локти чуть выше плеч и держи осанку раскрытой — чистая классика 70-х",
+        "Уйди в глубокий устойчивый выпад, подними локти чуть выше плеч и держи осанку раскрытой — чистая классика 70\u2011х",
         "Drop into a deep steady lunge, lift elbows just above shoulder line and open your chest for classic power"
       ),
       p(

@@ -62,7 +62,7 @@ describe("P03 QA Regressions: TabBar, Branding, Debug Topbar & Landscape", () =>
 
     state.activeReference = null;
     tabBar.render(state);
-    expect(camLabel?.textContent).toBe("Камера");
+    expect(camLabel?.textContent).toBe("Снять");
     expect(camLabel?.classList.contains("is-visible")).toBe(true);
     expect(camLabel?.classList.contains("is-armed")).toBe(false);
     expect(camBtn?.classList.contains("is-armed")).toBe(false);
@@ -70,7 +70,7 @@ describe("P03 QA Regressions: TabBar, Branding, Debug Topbar & Landscape", () =>
     state.activeReference = state.presets[0];
     state.seriesMode = true;
     tabBar.render(state);
-    expect(camLabel?.textContent).toBe("Камера");
+    expect(camLabel?.textContent).toBe("Снять");
     expect(camLabel?.classList.contains("is-visible")).toBe(true);
     expect(camLabel?.classList.contains("is-armed")).toBe(false);
     expect(camBtn?.classList.contains("is-armed")).toBe(false);
@@ -107,7 +107,7 @@ describe("P03 QA Regressions: TabBar, Branding, Debug Topbar & Landscape", () =>
       tabBar.render(state);
       expect(camLabel?.classList.contains("is-visible")).toBe(true);
       expect(camLabel?.classList.contains("is-armed")).toBe(tabScreen === "hub");
-      expect(camLabel?.textContent).toBe(tabScreen === "hub" ? "Снять" : "Камера");
+      expect(camLabel?.textContent).toBe("Снять");
       expect(camBtn?.classList.contains("is-armed")).toBe(tabScreen === "hub");
       expect(pill?.classList.contains("is-visible")).toBe(true);
       expect(/** @type {any} */ (pill).style.width).toBe("60px");

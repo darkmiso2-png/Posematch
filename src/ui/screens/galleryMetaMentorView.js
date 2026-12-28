@@ -80,13 +80,17 @@ export function mountGalleryEmptyState(emptyBox, onOpenCamera) {
   const text = document.createElement("p");
   text.className = "gal-empty-text";
   text.textContent = "Здесь появятся твои снимки";
+  const sub = document.createElement("p");
+  sub.className = "gal-empty-sub";
+  sub.textContent =
+    "Снимки хранятся в памяти этой сессии — скачай или отправь нужные кадры до перезагрузки";
   const btnCamera = document.createElement("button");
   btnCamera.id = "gal-empty-camera";
   btnCamera.className = "btn-pearl btn-pearl--pill gal-empty-btn";
   btnCamera.type = "button";
   btnCamera.textContent = "Перейти в камеру";
   btnCamera.addEventListener("click", onOpenCamera);
-  emptyBox.replaceChildren(mascot.el, text, btnCamera);
+  emptyBox.replaceChildren(mascot.el, text, sub, btnCamera);
   return { destroy: () => mascot.destroy() };
 }
 
@@ -242,7 +246,7 @@ export function syncGalleryXrayWhisper(dom, params) {
 
 /**
  * Контроллер 1-тап инлайн-подсказки Пози-наставника под мета-строкой Галереи (`#gal-mentor-tip`).
- * @param {{ mentorTip: HTMLElement, mentorTipPozy: HTMLElement, mentorTipText: HTMLElement, metaScore: HTMLElement, metaBestInline: HTMLElement, unrecognizedPill: HTMLElement, xrayPill: HTMLElement }} dom
+ * @param {{ mentorTip: HTMLElement, mentorTipPozy: HTMLElement, mentorTipText: HTMLElement, metaScore: HTMLElement, metaBestInline: HTMLElement, unrecognizedPill: HTMLElement }} dom
  */
 export function createGalleryMentorController(dom) {
   /** @type {GalleryMentorTipKind | null} */
@@ -252,7 +256,6 @@ export function createGalleryMentorController(dom) {
   /** @param {GalleryMentorTipKind | null} kind */
   const syncAria = (kind) => {
     dom.metaScore.setAttribute("aria-expanded", String(kind === "score"));
-    dom.xrayPill.setAttribute("aria-expanded", String(kind === "score"));
     dom.metaBestInline.setAttribute("aria-expanded", String(kind === "best"));
     dom.unrecognizedPill.setAttribute("aria-expanded", String(kind === "unrecognized"));
   };

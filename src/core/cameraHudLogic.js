@@ -200,10 +200,10 @@ export function computeHudRingOffset(score, radius = 9.5) {
 export function computeThresholdTickCoords(threshold) {
   const rad = (((clamp(threshold, 0, 100) / 100) * 360 - 90) * Math.PI) / 180;
   return {
-    x1: (12 + 7.4 * Math.cos(rad)).toFixed(2),
-    y1: (12 + 7.4 * Math.sin(rad)).toFixed(2),
-    x2: (12 + 11.6 * Math.cos(rad)).toFixed(2),
-    y2: (12 + 11.6 * Math.sin(rad)).toFixed(2)
+    x1: (12 + 6.5 * Math.cos(rad)).toFixed(2),
+    y1: (12 + 6.5 * Math.sin(rad)).toFixed(2),
+    x2: (12 + 12.3 * Math.cos(rad)).toFixed(2),
+    y2: (12 + 12.3 * Math.sin(rad)).toFixed(2)
   };
 }
 
@@ -263,7 +263,7 @@ export function resolveHudMatchVisual(input) {
       resolvedHint: input.hint || "Встань в кадр"
     };
   }
-  const safeThreshold = Math.max(1, Math.min(100, Math.round(Number(input.threshold) || 80)));
+  const safeThreshold = Math.max(1, Math.min(100, Math.round(Number(input.threshold) || 85)));
   const tier = safeScore >= safeThreshold ? "lock" : safeScore >= 45 ? "hint" : "search";
   return { tier, showPill: true, showHint: Boolean(input.hint), resolvedHint: input.hint || "" };
 }

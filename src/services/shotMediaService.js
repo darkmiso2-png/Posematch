@@ -183,3 +183,22 @@ export function createShotDownloadUrl(shot) {
 
   return null;
 }
+
+/**
+ * Извлекает `Blob` изображения из снимка (`imageBlob` или `data:` URL)
+ * для передачи в `navigator.share` без зависимости от DOM и сетевых вызовов.
+ * @param {import("../core/types.js").CapturedShot | null | undefined} shot
+ * @returns {Promise<Blob | null>}
+ */
+export async function resolveShotBlob(shot) {
+  if (!shot) return null;
+  if (shot.imageBlob instanceof Blob) return shot.imageBlob;
+  if (typeof shot.imageDataUrl === "string" && shot.imageDataUrl) {
+    const parsed = dataUrlToBlob(shot.imageDataUrl);
+    if (parsed) return parsed;
+  }
+  if (typeof shot.imageUrl === "string" && shot.imageUrl.startsWith("data:")) {
+    return dataUrlToBlob(shot.imageUrl);
+  }
+  return null;
+}

@@ -115,6 +115,23 @@ export function buildGalleryStripItems(shots) {
 }
 
 /**
+ * Разворачивает `buildGalleryStripItems(shots)` в плоский визуальный порядок плёнки
+ * (серии по возрастанию `burstIndex`, одиночные — на своих позициях) без мутации входа.
+ * @param {readonly import("./types.js").CapturedShot[]} shots
+ * @returns {import("./types.js").CapturedShot[]}
+ */
+export function flattenGalleryStripShots(shots) {
+  const items = buildGalleryStripItems(shots);
+  /** @type {import("./types.js").CapturedShot[]} */
+  const flat = [];
+  for (const item of items) {
+    if (item.kind === "burstGroup") flat.push(...item.shots);
+    else flat.push(item.shot);
+  }
+  return flat;
+}
+
+/**
  * Возвращает серийные метаданные выбранного кадра (для `.gal-meta-subrow` и `#gal-best-inline`).
  * @param {import("./types.js").CapturedShot | null | undefined} shot
  * @param {readonly import("./types.js").CapturedShot[]} allShots

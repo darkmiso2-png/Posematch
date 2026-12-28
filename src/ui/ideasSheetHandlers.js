@@ -1,3 +1,5 @@
+import { findIdeaPoseLocation } from "../core/ideaPacksData.js";
+import { pluralPoses } from "../core/poseCatalogLogic.js";
 import { AudioFX } from "../services/audioFx.js";
 import { playErrorThud } from "../services/audioFxV13.js";
 import { Haptics } from "../services/hapticsService.js";
@@ -12,6 +14,8 @@ import { Haptics } from "../services/hapticsService.js";
  *   navigateTo: (screen: import("../core/types.js").ScreenId) => void,
  *   closeSheet: () => void,
  *   setActiveReference?: (pose: import("../core/types.js").PoseReference) => void,
+ *   addCustomUserPack?: (title: string, poses: readonly import("../core/types.js").PoseReference[]) => { ok: true, pack: import("../core/ideasTypes.js").UserPack } | { ok: false, error: string },
+ *   clearIdeaSet?: () => void,
  *   onToast?: (text: string, opts?: { tone?: "default" | "error", star?: boolean }) => void
  * }} deps
  */
@@ -39,19 +43,12 @@ export function createIdeasSheetHandlers(deps) {
   }
 
   /**
+   * Запускает съёмку подборки в Камере напрямую без принудительного сохранения в `myPacks`.
    * @param {import("../core/ideasTypes.js").IdeaPack} pack
-   * @param {boolean} [showToastOnError]
-   * @returns {{ ok: true } | { ok: false, error: string, reason?: "storage" }}
+   * @returns {{ ok: true } | { ok: false, error: string }}
    */
-  function handleShootIdeaPack(pack, showToastOnError = true) {
+  function handleShootIdeaPack(pack) {
     if (!pack.poses.length) return { ok: false, error: "В подборке пока нет поз." };
-    const res = deps.addIdeaPack(pack);
-    if (!res.ok) {
-      playErrorThud(true);
-      Haptics.tick();
-      if (showToastOnError) deps.onToast?.(res.error, { tone: "error" });
-      return { ok: false, error: res.error, reason: "storage" };
-    }
     AudioFX.poseSelect(true);
     Haptics.tap();
     deps.closeSheet();
@@ -144,12 +141,48 @@ export function createIdeasSheetHandlers(deps) {
     return { ok: true };
   }
 
+  /**
+   * Сохраняет собранные в «Подкинь идею» позы в «Мои подборки» через каталожный источник
+   * (`findIdeaPoseLocation`, без коллизии ID с локальными позами) и очищает `ideaSetIds` строго после `res.ok`.
+   * @param {readonly string[]} poseIds
+   * @returns {{ ok: true, pack: import("../core/ideasTypes.js").UserPack } | { ok: false, error: string }}
+   */
+  function handleSaveIdeaSet(poseIds) {
+    const uniqueIds = Array.isArray(poseIds)
+      ? [...new Set(poseIds.filter((id) => typeof id === "string" && id.trim().length > 0))]
+      : [];
+    const poses = uniqueIds
+      .map((id) => findIdeaPoseLocation(id)?.pose || null)
+      .filter((pose) => pose !== null);
+    if (poses.length === 0) {
+      playErrorThud(true);
+      Haptics.tick();
+      return { ok: false, error: "В твоей подборке пока нет поз." };
+    }
+    if (!deps.addCustomUserPack) {
+      return { ok: false, error: "Сохранение подборки сейчас недоступно." };
+    }
+    const title = `Из «Идей» (${pluralPoses(poses.length)})`;
+    const res = deps.addCustomUserPack(title, poses);
+    if (!res.ok) {
+      playErrorThud(true);
+      Haptics.tick();
+      return { ok: false, error: res.error || "Не удалось сохранить подборку." };
+    }
+    deps.clearIdeaSet?.();
+    AudioFX.opticalDroplet(true);
+    Haptics.tap();
+    deps.onToast?.(`Сохранено в «Мои подборки»: «${res.pack.title}»`, { star: true });
+    return { ok: true, pack: res.pack };
+  }
+
   return {
     handleAddIdeaPack,
     handleShootIdeaPack,
     handleShootUserPack,
     handleRemoveUserPack,
     handleShootSinglePose,
-    handleShootIdeaSet
+    handleShootIdeaSet,
+    handleSaveIdeaSet
   };
 }

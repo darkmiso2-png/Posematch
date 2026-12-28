@@ -396,7 +396,7 @@ describe("IDEAS-V13 — Frozen Acceptance Cases (115-photo production catalog)",
   });
 
   it("AC-10: balanced 2+2+3 CSS for [data-count='7'] and renderIdeaPackSheet for pack-sig-runway90s", () => {
-    const css = readFileSync(resolve(ROOT, "styles/ideasPoseDetail.css"), "utf8");
+    const css = `${readFileSync(resolve(ROOT, "styles/ideasPoseDetail.css"), "utf8")}\n${readFileSync(resolve(ROOT, "styles/ideasPackGrid.css"), "utf8")}`;
     expect(css).toMatch(/\.pack-pose-tile\s*\{[^}]*grid-column:\s*span\s+2/s);
     expect(css).toMatch(
       /\[data-count="7"\]\s+\.pack-pose-tile:nth-child\(\s*-n\s*\+\s*4\s*\)[^{]*\{[^}]*grid-column:\s*span\s+3/s
@@ -429,8 +429,9 @@ describe("IDEAS-V13 — Frozen Acceptance Cases (115-photo production catalog)",
     try {
       renderIdeaPackSheet(panel, { packId: "pack-sig-runway90s" }, ctx, deps, () => true);
       expect(panel.querySelectorAll(".pack-pose-tile")).toHaveLength(7);
-      expect(panel.querySelector(".pack-sheet-save-btn")?.textContent).toContain(
-        "Добавить подборку (7)"
+      expect(panel.querySelector(".pack-sheet-save-btn")?.textContent).toContain("В Позы");
+      expect(panel.querySelector(".pack-sheet-shoot-btn")?.textContent).toContain(
+        "Снимать подборку"
       );
       const pills = panel.querySelectorAll(".idea-cond-chip");
       expect(pills.length).toBeGreaterThanOrEqual(1);

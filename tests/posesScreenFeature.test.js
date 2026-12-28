@@ -258,6 +258,11 @@ describe("0.3b: Poses screen, PoseRefMedia, sheets & tabBar", () => {
       sheetEl.querySelector(".pose-opt-row.is-danger")
     );
     delRow.click();
+    expect(sheet.isOpen()).toBe(true);
+    const confirmYes = /** @type {HTMLButtonElement} */ (
+      sheetEl.querySelector(".pose-delete-confirm-yes")
+    );
+    confirmYes.click();
     expect(sheet.isOpen()).toBe(false);
     expect(toast.isVisible()).toBe(true);
     expect(getState().activeReference?.id).toBe(getState().presets[0].id);

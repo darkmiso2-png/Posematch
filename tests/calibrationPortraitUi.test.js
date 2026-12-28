@@ -310,7 +310,7 @@ describe("calibrationScreen [AI-40] & [2.7] — 3 tabs, Овал|Оси, error r
     expect(saved).toMatchObject({
       trackingMode: "face",
       framing: "closeup",
-      framingLabel: "Крупный план",
+      framingLabel: "Портрет",
       faceGuideStyle: "axes",
       targetPitchDeg: -15
     });

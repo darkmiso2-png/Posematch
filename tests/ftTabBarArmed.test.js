@@ -110,10 +110,10 @@ describe("FT-07: Floating TabBar Pozy Armed Choreography", () => {
     const camLabel = /** @type {any} */ (nav.querySelector(".tab-cam-label"));
     const squircle = /** @type {any} */ (nav.querySelector(".pozy-squircle"));
 
-    expect(camLabel.textContent).toBe("Камера");
+    expect(camLabel.textContent).toBe("Снять");
     expect(camLabel.classList.contains("is-visible")).toBe(true);
     expect(camLabel.classList.contains("is-armed")).toBe(false);
-    expect(camBtn.getAttribute("aria-label")).toBe("Открыть камеру");
+    expect(camBtn.getAttribute("aria-label")).toBe("Снять");
     expect(squircle.dataset.emotion).toBe("idle");
 
     state.activeReference = state.presets[0];
@@ -219,7 +219,7 @@ describe("FT-07: Floating TabBar Pozy Armed Choreography", () => {
     expect(camBtn.classList.contains("is-reacting")).toBe(false);
     expect(camLabel.classList.contains("is-visible")).toBe(true);
     expect(camLabel.classList.contains("is-armed")).toBe(false);
-    expect(camLabel.textContent).toBe("Камера");
+    expect(camLabel.textContent).toBe("Снять");
     expect(squircle.dataset.emotion).toBe("idle");
 
     // 2) seriesMode = true mid-reaction
@@ -232,7 +232,7 @@ describe("FT-07: Floating TabBar Pozy Armed Choreography", () => {
     expect(camBtn.classList.contains("is-reacting")).toBe(false);
     expect(camLabel.classList.contains("is-visible")).toBe(true);
     expect(camLabel.classList.contains("is-armed")).toBe(false);
-    expect(camLabel.textContent).toBe("Камера");
+    expect(camLabel.textContent).toBe("Снять");
     expect(squircle.dataset.emotion).toBe("idle");
 
     // 3) leaving hub mid-reaction
@@ -245,7 +245,7 @@ describe("FT-07: Floating TabBar Pozy Armed Choreography", () => {
     expect(camBtn.classList.contains("is-reacting")).toBe(false);
     expect(camLabel.classList.contains("is-visible")).toBe(true);
     expect(camLabel.classList.contains("is-armed")).toBe(false);
-    expect(camLabel.textContent).toBe("Камера");
+    expect(camLabel.textContent).toBe("Снять");
     expect(squircle.dataset.emotion).toBe("idle");
 
     // 4) camBtn click cancels reaction and launches camera after 185ms

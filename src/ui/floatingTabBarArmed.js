@@ -72,8 +72,8 @@ export function createTabBarArmedController({ camSlot, camBtn, camLabel, pozy, i
     camBtn.classList.toggle("is-armed", isArmed);
     camLabel.classList.add("is-visible");
     camLabel.classList.toggle("is-armed", isArmed);
-    camLabel.textContent = isArmed ? "Снять" : "Камера";
-    camBtn.setAttribute("aria-label", isArmed ? "Снимать выбранную позу" : "Открыть камеру");
+    camLabel.textContent = "Снять";
+    camBtn.setAttribute("aria-label", isArmed ? "Снимать выбранную позу" : "Снять");
 
     const armedTriggered =
       isArmed && (!wasArmed || (activeRefId !== null && activeRefId !== lastArmedRefId));

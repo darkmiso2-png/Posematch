@@ -87,7 +87,7 @@ export function evaluatePose(
   videoAspect,
   refAspect,
   framing = "full",
-  threshold = 80,
+  threshold = 85,
   visibilityMask = null
 ) {
   const mask = visibilityMask || computeVisibilityMask(refLms, { framing });

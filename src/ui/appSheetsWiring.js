@@ -4,8 +4,10 @@ import { playErrorThud } from "../services/audioFxV13.js";
 import { copyTextSafe } from "../services/clipboardService.js";
 import { Haptics } from "../services/hapticsService.js";
 import {
+  addCustomUserPack,
   addIdeaPack,
   addIdeaSetPose,
+  clearIdeaSet,
   deleteCustomPose,
   getState,
   importPosesCollection,
@@ -27,7 +29,11 @@ import { createBottomSheetController } from "./bottomSheet.js";
 import { createIdeasSheetHandlers } from "./ideasSheetHandlers.js";
 import { registerIdeasSheetViews } from "./ideasSheetViews.js";
 import { createImportFlowController } from "./importFlowController.js";
-import { handleStartupQrPoseImport, registerPoseQrSheetView } from "./poseQrSheetView.js";
+import {
+  handleStartupIdeaPoseOpen,
+  handleStartupQrPoseImport,
+  registerPoseQrSheetView
+} from "./poseQrSheetView.js";
 import { registerPosesSheetViews } from "./posesSheetViews.js";
 import { registerShareTargetSheetView } from "./shareTargetSheetView.js";
 
@@ -87,6 +93,8 @@ export function createAppSheetsWiring(deps) {
   const ideasSheetHandlers = createIdeasSheetHandlers({
     getState,
     addIdeaPack,
+    addCustomUserPack,
+    clearIdeaSet,
     removeUserPack,
     startPoseQueue,
     setActiveReference,
@@ -118,7 +126,7 @@ export function createAppSheetsWiring(deps) {
     registerIdeasSheetViews(bottomSheet, {
       getState,
       onAddIdeaPack: (pack) => ideasSheetHandlers.handleAddIdeaPack(pack, false),
-      onShootIdeaPack: (pack) => ideasSheetHandlers.handleShootIdeaPack(pack, false),
+      onShootIdeaPack: (pack) => ideasSheetHandlers.handleShootIdeaPack(pack),
       onShootUserPack: ideasSheetHandlers.handleShootUserPack,
       onRemoveUserPack: (packId) => ideasSheetHandlers.handleRemoveUserPack(packId),
       onAddIdeaSetPose: addIdeaSetPose,
@@ -126,6 +134,7 @@ export function createAppSheetsWiring(deps) {
       onToggleIdeaSetPose: toggleIdeaSetPose,
       onShootSinglePose: ideasSheetHandlers.handleShootSinglePose,
       onShootIdeaSet: ideasSheetHandlers.handleShootIdeaSet,
+      onSaveIdeaSet: ideasSheetHandlers.handleSaveIdeaSet,
       onSetActiveReference: setActiveReference
     });
   }
@@ -153,13 +162,23 @@ export function createAppSheetsWiring(deps) {
   }
 
   function runStartupImports() {
-    handleStartupQrPoseImport({
+    const qrRes = handleStartupQrPoseImport({
       locationHref: window.location.href,
       replaceUrl: (nextUrl) => window.history.replaceState(null, "", nextUrl),
       importSharedPose,
       setMirrorRef: (mirrored) => updateSettings({ mirrorRef: mirrored }),
       onToast: deps.onToast
     });
+    if (!qrRes.handled) {
+      handleStartupIdeaPoseOpen({
+        locationHref: window.location.href,
+        replaceUrl: (nextUrl) => window.history.replaceState(null, "", nextUrl),
+        navigateToIdeas: () => navigateTo("ideas"),
+        openIdeaPoseDetail: (packId, poseId) =>
+          bottomSheet?.open("ideaPoseDetail", { packId, poseId, fromDeepLink: true }),
+        onToast: deps.onToast
+      });
+    }
     void importFlow?.handleStartupShareTarget({
       locationHref: window.location.href,
       replaceUrl: (nextUrl) => window.history.replaceState(null, "", nextUrl)

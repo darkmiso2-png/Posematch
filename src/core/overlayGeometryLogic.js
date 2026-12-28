@@ -232,6 +232,64 @@ function buildCapsulePathOps(p1, p2, r1, r2) {
 }
 
 /**
+ * Вычисляет анатомический центр, полуоси и угол наклона овала головы вдоль оси шеи
+ * (`neckMid -> nose`) без изменения самой точки носа `pts[0]`.
+ * @param {readonly import("./types.js").TargetPointPx[]} pts
+ * @param {number} unit
+ * @returns {{ x: number, y: number, rx: number, ry: number, rotation: number } | null}
+ */
+export function computeAnatomicalHeadOval(pts, unit) {
+  const nose = Array.isArray(pts) ? pts[0] : null;
+  if (
+    !nose?.active ||
+    !Number.isFinite(nose.x) ||
+    !Number.isFinite(nose.y) ||
+    !Number.isFinite(unit) ||
+    unit <= 0
+  ) {
+    return null;
+  }
+  const rx = unit * 1.32;
+  const ry = unit * 1.68;
+  const shL = pts[11];
+  const shR = pts[12];
+  const hasShoulders =
+    Boolean(shL?.active && shR?.active) &&
+    Number.isFinite(shL.x) &&
+    Number.isFinite(shL.y) &&
+    Number.isFinite(shR.x) &&
+    Number.isFinite(shR.y);
+  if (hasShoulders) {
+    const neckX = (shL.x + shR.x) * 0.5;
+    const neckY = (shL.y + shR.y) * 0.5;
+    const dx = nose.x - neckX;
+    const dy = nose.y - neckY;
+    const len = Math.hypot(dx, dy);
+    if (Number.isFinite(len) && len >= Math.max(1e-3, unit * 0.5)) {
+      const ux = dx / len;
+      const uy = dy / len;
+      const offset = Math.min(ry * 0.24, len * 0.35);
+      const rawRot = Math.atan2(ux, -uy);
+      const rotation = Math.abs(rawRot) < 1e-9 ? 0 : rawRot;
+      return {
+        x: nose.x + ux * offset,
+        y: nose.y + uy * offset,
+        rx,
+        ry,
+        rotation
+      };
+    }
+  }
+  return {
+    x: nose.x,
+    y: nose.y - ry * 0.24,
+    rx,
+    ry,
+    rotation: 0
+  };
+}
+
+/**
  * Собирает геометрические команды частей силуэта тела для активного или затемнённого слоя.
  * @param {import("./types.js").TargetPointPx[]} pts
  * @param {number} unit
@@ -261,10 +319,15 @@ export function buildSilhouetteDrawOps(pts, unit, excl, dimmedOnly) {
     if (Boolean(excl && (excl.has(a) || excl.has(b))) !== dimmedOnly) continue;
     capsules.push(buildCapsulePathOps(pa, pb, unit * r1Mul, unit * r2Mul));
   }
-  const h = pts[0];
-  const head =
-    h?.active && Boolean(excl?.has(0)) === dimmedOnly
-      ? /** @type {[number, number, number, number]} */ ([h.x, h.y, unit * 1.32, unit * 1.68])
-      : null;
+  const oval = Boolean(excl?.has(0)) === dimmedOnly ? computeAnatomicalHeadOval(pts, unit) : null;
+  const head = oval
+    ? /** @type {[number, number, number, number, number]} */ ([
+        oval.x,
+        oval.y,
+        oval.rx,
+        oval.ry,
+        oval.rotation
+      ])
+    : null;
   return { torso, capsules, head };
 }

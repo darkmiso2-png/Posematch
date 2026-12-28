@@ -1,7 +1,7 @@
 import { MIST_COPY, resolvePhotoReadyText } from "../core/mistLoaderLogic.js";
 import { validatePhotoUploadEntry } from "../core/preCropLogic.js";
 import { extractImageFilesFromClipboard } from "../core/shareTargetLogic.js";
-import { ALLOWED_PHOTO_ACCEPT } from "../core/trackingModeLogic.js";
+import { PHOTO_FILE_INPUT_ACCEPT } from "../core/trackingModeLogic.js";
 import { AudioFX } from "../services/audioFx.js";
 import { playMentorTip } from "../services/audioFxBasket2.js";
 import { playErrorThud } from "../services/audioFxV13.js";
@@ -52,7 +52,7 @@ export function renderUploadPhotoSheet(panel, ctx, deps, payload = {}) {
 
   const fileInput = Object.assign(document.createElement("input"), {
     type: "file",
-    accept: ALLOWED_PHOTO_ACCEPT,
+    accept: PHOTO_FILE_INPUT_ACCEPT,
     hidden: true
   });
   const feedbackSlot = Object.assign(document.createElement("div"), {

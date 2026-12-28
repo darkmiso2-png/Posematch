@@ -211,25 +211,22 @@ export function getGallerySubhint(view, compareMode) {
  */
 export function getCompareButtonLabel(compareMode) {
   if (compareMode === "pip") return "Эталон: PiP";
-  if (compareMode === "split") return "50/50";
-  return "Эталон";
+  return "50/50";
 }
 
 /**
  * Переход состояния сравнения «Эталон ↔ Твой кадр»:
- * - кнопка «Эталон»: off -> pip -> split -> off;
- * - тап по PiP-карточке (вкл. бейдж `⤢ 50/50`): pip -> split, split -> pip.
+ * - кнопка «50/50»: 1-клик `off <-> split`;
+ * - тап по PiP-карточке (legacy): `pip -> split`, иначе `off`.
  * @param {GalleryCompareMode} current
  * @param {"button" | "pip"} trigger
  * @returns {GalleryCompareMode}
  */
 export function nextCompareMode(current, trigger) {
   if (trigger === "button") {
-    if (current === "off") return "pip";
-    if (current === "pip") return "split";
-    return "off";
+    return current === "split" ? "off" : "split";
   }
-  return current === "pip" ? "split" : "pip";
+  return current === "pip" ? "split" : "off";
 }
 
 /**

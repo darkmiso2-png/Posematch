@@ -133,6 +133,7 @@ function buildPreviewCard(pose, idx, onTap = null) {
  * @property {(poseId: string) => { ok: boolean, inSet: boolean, ids: string[] }} [onToggleIdeaSetPose]
  * @property {(pose: import("../core/types.js").PoseReference) => void | { ok: boolean, error?: string }} [onShootSinglePose]
  * @property {(poseIds: readonly string[]) => void | { ok: boolean, error?: string }} [onShootIdeaSet]
+ * @property {(poseIds: readonly string[]) => { ok: boolean, pack?: import("../core/ideasTypes.js").UserPack, error?: string }} [onSaveIdeaSet]
  * @property {(pose: import("../core/types.js").PoseReference) => void} [onSetActiveReference]
  */
 
@@ -172,6 +173,8 @@ export function registerIdeasSheetViews(bottomSheet, deps) {
       return;
     }
 
+    panel.classList.add("sheet--v13");
+    const top = mk("div", "pack-sheet-top");
     const { head } = buildPackSheetHead(
       pluralPoses(pack.poses.length),
       pack.title,
@@ -181,6 +184,12 @@ export function registerIdeasSheetViews(bottomSheet, deps) {
       pack.source === "custom",
       pack.author || "Подборка Pozy"
     );
+    top.appendChild(head);
+
+    const scroll = mk("div", "pack-sheet-scroll");
+    const syncScroll = () => top.classList.toggle("is-scrolled", scroll.scrollTop > 4);
+    scroll.addEventListener("scroll", syncScroll, { passive: true });
+    ctx.registerCleanup?.(() => scroll.removeEventListener("scroll", syncScroll));
 
     const desc = mk(
       "p",
@@ -193,7 +202,9 @@ export function registerIdeasSheetViews(bottomSheet, deps) {
     pack.poses.forEach((pose, idx) =>
       grid.appendChild(buildPreviewCard(pose, idx, () => deps.onShootUserPack(pack, pose.id)))
     );
+    scroll.append(desc, grid);
 
+    const footer = mk("div", "pack-sheet-footer");
     const errBox = createSheetErrorBox();
     const shootBtn = mk(
       "button",
@@ -217,12 +228,13 @@ export function registerIdeasSheetViews(bottomSheet, deps) {
       }
     });
     secRow.appendChild(removeBtn);
+    footer.append(errBox, shootBtn, secRow);
 
     if (!panel.querySelector(".sheet-handle")) {
       const handle = mk("span", "sheet-handle");
       handle.setAttribute("aria-hidden", "true");
       panel.insertBefore(handle, panel.firstChild ?? panel.children?.[0] ?? null);
     }
-    panel.append(head, desc, grid, errBox, shootBtn, secRow);
+    panel.append(top, scroll, footer);
   });
 }

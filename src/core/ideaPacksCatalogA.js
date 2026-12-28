@@ -39,7 +39,7 @@ export const IDEA_PACK_SPECS_A = [
   makePack(
     "pack-sig-contrapposto|s01-contrapposto|Подиум и маньеризм|lilac|signature||all,signature,street|no_props,street,low_angle",
     [
-      "Сломанные оси, S-изгибы и подиумная пластика высокой моды 90-х.",
+      "Сломанные оси, S-изгибы и подиумная пластика высокой моды 90\u2011х.",
       "S-изгибы и подиумная графика в полный рост",
       "Broken diagonals and dramatic 90s runway S-curves",
       "Перенеси вес на одну ногу и уведи бедро чуть в сторону — простая стойка сразу станет подиумной",
@@ -141,8 +141,8 @@ export const IDEA_PACK_SPECS_A = [
         "Crouch low with one knee aimed at the lens and drop your chin slightly for sharp wide-angle power"
       ),
       p(
-        "sig-wid-squat|full|silhouette|-8|05-couture-deep-squat.webp|wide_05x,street,low_angle,silhouette|Широкий присед 90-х|90s Couture Deep Squat",
-        "Расставь колени широко, спину держи ровно, а кисти свободно опусти по центру — классика глянца 90-х",
+        "sig-wid-squat|full|silhouette|-8|05-couture-deep-squat.webp|wide_05x,street,low_angle,silhouette|Широкий присед 90\u2011х|90s Couture Deep Squat",
+        "Расставь колени широко, спину держи ровно, а кисти свободно опусти по центру — классика глянца 90\u2011х",
         "Open your knees wide with a tall spine and let your wrists rest calmly at center for 90s poise"
       )
     ]
@@ -205,12 +205,12 @@ export const IDEA_PACK_SPECS_A = [
         "Check your grip on non-slip ground, point your toes and hold steady so the split reads weightless"
       ),
       p(
-        "sig-zg-drift|full|silhouette|-12|03-zerog-diagonal-drift.webp|no_props,street,low_angle,jump_burst,acrobatics|Невесомый прыжок|Zero-G Diagonal Drift",
+        "sig-zg-drift|full|silhouette|-12|03-zerog-diagonal-drift.webp|street,low_angle,jump_burst,acrobatics|Невесомый прыжок|Zero-G Diagonal Drift",
         "Сделай короткий лёгкий прыжок в серии и расслабь лицо — диагональ рук и ног создаст иллюзию невесомости",
         "Use a light burst hop with a calm face — diagonal limbs create the illusion of floating mid-air"
       ),
       p(
-        "sig-zg-arch|full|silhouette|-10|04-weightless-midair-arch.webp|no_props,street,low_angle,jump_burst,acrobatics|Полёт с прогибом|Weightless Mid-Air Arch",
+        "sig-zg-arch|full|silhouette|-10|04-weightless-midair-arch.webp|street,low_angle,jump_burst,acrobatics|Полёт с прогибом|Weightless Mid-Air Arch",
         "Раскрой грудь в верхней точке прыжка и уведи кисти чуть назад — серия поймает чистый воздушный изгиб",
         "Open your chest at the apex of a small jump and sweep hands back so burst captures the arch"
       ),
@@ -232,32 +232,32 @@ export const IDEA_PACK_SPECS_A = [
     ],
     [
       p(
-        "sig-zg-sheet-01|full|silhouette|-10||no_props,street,low_angle,jump_burst,acrobatics|Звезда в невесомости|Star Zero-G Drift",
+        "sig-zg-sheet-01|full|silhouette|-10||street,low_angle,jump_burst,acrobatics|Звезда в невесомости|Star Zero-G Drift",
         "Раскрой руки и ноги звездой на лёгком подскоке, снимай снизу в серии — силуэт сразу зависнет в воздухе",
         "Spread arms and legs into a loose star on a small burst hop from below to look truly suspended"
       ),
       p(
-        "sig-zg-sheet-02|full|silhouette|-10|02-tucked-peace.webp|no_props,street,low_angle,jump_burst,acrobatics|Свёрнутый прыжок с V-жестом|Tucked Mid-Air Peace",
+        "sig-zg-sheet-02|full|silhouette|-10|02-tucked-peace.webp|street,low_angle,jump_burst,acrobatics|Свёрнутый прыжок с V-жестом|Tucked Mid-Air Peace",
         "Подтяни колени чуть вверх и покажи спокойный V-жест рукой — контраст спокойствия и полёта работает безотказно",
         "Tuck your knees gently and flash a relaxed peace sign — calm attitude mid-air steals the shot"
       ),
       p(
-        "sig-zg-sheet-03|full|silhouette|-10|03-collar-float.webp|no_props,street,low_angle,jump_burst,acrobatics|Парящий шаг с рукой у ворота|Collar-Touch Float",
+        "sig-zg-sheet-03|full|silhouette|-10|03-collar-float.webp|street,low_angle,jump_burst,acrobatics|Парящий шаг с рукой у ворота|Collar-Touch Float",
         "Коснись ворота одной рукой на лёгком шаге-прыжке — поза выглядит так, будто гравитацию просто выключили",
         "Touch your collar mid-hop as if walking through air — subtle styling makes the jump look effortless"
       ),
       p(
-        "sig-zg-sheet-04|full|silhouette|-10|04-crossed-drift.webp|no_props,street,low_angle,jump_burst,acrobatics|Диагональный дрифт со скрестом|Crossed-Leg Zero-G Drift",
+        "sig-zg-sheet-04|full|silhouette|-10|04-crossed-drift.webp|street,low_angle,jump_burst,acrobatics|Диагональный дрифт со скрестом|Crossed-Leg Zero-G Drift",
         "Скрести лодыжки в воздухе и слегка наклони корпус по диагонали — свободный оверсайз красиво подхватит движение",
         "Cross your ankles mid-air and tilt slightly along the diagonal so loose clothing amplifies the drift"
       ),
       p(
-        "sig-zg-sheet-05|full|silhouette|-10|05-pockets-tilt45.webp|no_props,street,low_angle,jump_burst,acrobatics|Завал 45° руки в карманах|45° Hands-In-Pockets Drift",
+        "sig-zg-sheet-05|full|silhouette|-10|05-pockets-tilt45.webp|street,low_angle,jump_burst,acrobatics|Завал 45° руки в карманах|45° Hands-In-Pockets Drift",
         "Оставь руки в карманах на коротком подскоке и наклонись чуть вбок — получится дерзкий эффект зависания",
         "Keep hands in pockets on a light hop with a subtle lean — effortless mid-air gravity trick"
       ),
       p(
-        "sig-zg-sheet-08|full|silhouette|-10|08-loose-float.webp|no_props,street,low_angle,jump_burst,acrobatics|Свободный дрифт в оверсайзе|Loose Oversized Drift",
+        "sig-zg-sheet-08|full|silhouette|-10|08-loose-float.webp|street,low_angle,jump_burst,acrobatics|Свободный дрифт в оверсайзе|Loose Oversized Drift",
         "Отпусти плечи и кисти на выдохе в верхней точке — чем меньше напряжения в теле, тем чище ощущение парения",
         "Let shoulders and hands go totally loose at the peak — zero tension sells the floating feeling"
       )

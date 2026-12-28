@@ -209,14 +209,14 @@ export function createFacePoseEvaluator() {
       return EMPTY_FACE_EVALUATION;
     }
     smoothedLive = smoothFacePose(smoothedLive, liveRaw, input.dtMs ?? 33);
-    lastEvaluation = scoreFaceMatch(target, smoothedLive, input.threshold ?? 80);
+    lastEvaluation = scoreFaceMatch(target, smoothedLive, input.threshold ?? 85);
     return lastEvaluation;
   }
 
   /** @param {EvaluateFaceFrameInput} input */
   function evaluateFrame(input) {
     const dtMs = input.dtMs ?? 16;
-    const threshold = input.threshold ?? 80;
+    const threshold = input.threshold ?? 85;
     const prev = { holdMs: input.prevHoldMs ?? 0, cooldownMs: input.prevCooldownMs ?? 0 };
     const isTimer = Boolean(input.isTimerRunning);
     const cameraReady = input.streamReady !== false;

@@ -114,15 +114,16 @@ function buildPoseRefMediaBox(pose, className) {
 }
 
 /**
- * Рендерит содержимое сцены Галереи (полный кадр + X-Ray + PiP или сплит 50/50).
+ * Рендерит содержимое сцены Галереи (полный кадр + X-Ray или интерактивный сплит 50/50 со шторкой).
  * @param {HTMLElement} container
- * @param {{ shot: import("../../core/types.js").CapturedShot, view: import("../../core/galleryV2Logic.js").GalleryShotView, compareMode: import("../../core/galleryV2Logic.js").GalleryCompareMode, xrayActive: boolean, xrayScanSeq: number, showBreakdown?: boolean, focusedReasonIdx?: number, onSelectJoint?: ((jointIndex: number) => void) | null, onCycleCompareLayout: () => void }} params
+ * @param {{ shot: import("../../core/types.js").CapturedShot, view: import("../../core/galleryV2Logic.js").GalleryShotView, compareMode: import("../../core/galleryV2Logic.js").GalleryCompareMode, splitRatio?: number, xrayActive: boolean, xrayScanSeq: number, showBreakdown?: boolean, focusedReasonIdx?: number, onSelectJoint?: ((jointIndex: number) => void) | null, onCycleCompareLayout: () => void }} params
  */
 export function renderGalleryStageMedia(container, params) {
   const {
     shot,
     view,
     compareMode,
+    splitRatio = 0.5,
     xrayActive,
     xrayScanSeq,
     showBreakdown = false,
@@ -147,19 +148,10 @@ export function renderGalleryStageMedia(container, params) {
   });
 
   if (compareMode === "split" && pose) {
+    const pct = Math.round(Math.max(5, Math.min(95, splitRatio * 100)));
     const split = document.createElement("div");
-    split.className = "gal-split-view";
-
-    const refPane = document.createElement("div");
-    refPane.className = "gal-split-pane gal-split-pane--ref";
-    const refTag = document.createElement("span");
-    refTag.className = "gal-split-tag gal-split-tag--ref clear-glass";
-    refTag.textContent = "Эталон";
-    refPane.append(buildPoseRefMediaBox(pose, "gal-split-media"), refTag);
-
-    const divider = document.createElement("div");
-    divider.className = "gal-split-divider";
-    divider.setAttribute("aria-hidden", "true");
+    split.className = "gal-split-view gal-split-curtain";
+    split.style.setProperty("--split-pct", `${pct}%`);
 
     const shotPane = document.createElement("div");
     shotPane.className = "gal-split-pane gal-split-pane--shot";
@@ -184,16 +176,24 @@ export function renderGalleryStageMedia(container, params) {
         )
       );
     }
+
+    const refPane = document.createElement("div");
+    refPane.className = "gal-split-pane gal-split-pane--ref";
+    refPane.appendChild(buildPoseRefMediaBox(pose, "gal-split-media"));
+
+    const divider = document.createElement("div");
+    divider.className = "gal-split-divider";
+    divider.setAttribute("aria-hidden", "true");
+
+    const refTag = document.createElement("span");
+    refTag.className = "gal-split-tag gal-split-tag--ref clear-glass";
+    refTag.textContent = "Эталон";
+
     const shotTag = document.createElement("span");
     shotTag.className = `gal-split-tag gal-split-tag--shot${view.isUnrecognized ? " gal-split-tag--unrecognized" : ""} clear-glass`;
-    shotTag.textContent = view.isUnrecognized
-      ? "Нет позы"
-      : xrayActive && view.showScore
-        ? `${view.score}% Твой кадр`
-        : "Твой кадр";
-    shotPane.appendChild(shotTag);
+    shotTag.textContent = view.isUnrecognized ? "Нет позы" : "Твой кадр";
 
-    split.append(refPane, divider, shotPane);
+    split.append(shotPane, refPane, divider, refTag, shotTag);
     container.replaceChildren(split);
     return;
   }

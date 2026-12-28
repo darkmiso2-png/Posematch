@@ -1,6 +1,7 @@
 import { BONE_CONNECTIONS, DEFAULT_SETTINGS, EDITABLE_JOINTS } from "../core/constants.js";
 import {
   SILHOUETTE_LIMB_SPECS,
+  computeAnatomicalHeadOval,
   computeCapsuleContour,
   computeTorsoCurvePoints
 } from "../core/overlayGeometryLogic.js";
@@ -188,13 +189,21 @@ function drawOutlineSilhouette(
     strokeSegment(segId);
   }
 
-  if (targetPts[0]?.active) {
-    const head = targetPts[0];
+  const headOval = computeAnatomicalHeadOval(targetPts, unit);
+  if (headOval) {
     ctx.beginPath();
     if (typeof ctx.ellipse === "function") {
-      ctx.ellipse(head.x, head.y, unit * 1.32, unit * 1.68, 0, 0, Math.PI * 2);
+      ctx.ellipse(
+        headOval.x,
+        headOval.y,
+        headOval.rx,
+        headOval.ry,
+        headOval.rotation,
+        0,
+        Math.PI * 2
+      );
     } else {
-      ctx.arc(head.x, head.y, unit * 1.32, 0, Math.PI * 2);
+      ctx.arc(headOval.x, headOval.y, headOval.rx, 0, Math.PI * 2);
     }
     strokeSegment("head_neck");
   }
