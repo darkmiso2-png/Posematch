@@ -3,10 +3,8 @@
  * переключатель `Контур | Силуэт`, ползунок (старт `42%`), `0.8с` автозатвор и офлайн-деградация (0 emerald в JS).
  */
 import { AUTO_SHUTTER_HOLD_MS } from "../core/constants.js";
-import {
-  WELCOME_STEP_COPY as C,
-  WELCOME_TRAINER_POSE as POSE
-} from "../core/welcomeContentData.js";
+import { t } from "../core/i18n.js";
+import { WELCOME_TRAINER_POSE as POSE, getWelcomeStepCopy } from "../core/welcomeContentData.js";
 import { computeWelcomeStep5FrameTransform } from "../core/welcomeLogic.js";
 import { AudioFX } from "../services/audioFx.js";
 import { Haptics } from "../services/hapticsService.js";
@@ -30,13 +28,16 @@ const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
  *   stageWrapEl: HTMLElement, overlayEl: HTMLElement, skelSvgEl: SVGElement,
  *   photoLayerEl: HTMLElement, photoImgEl: HTMLImageElement,
  *   go: (stepId: import("../core/welcomeLogic.js").WelcomeAnyStepId, dir: -1 | 1) => void,
- *   onStyleChange?: () => void, onRetry?: () => void
+ *   onStyleChange?: () => void, onRetry?: () => void,
+ *   lang?: import("../core/types.js").UiLang
  * }} TrainerDeps
  */
 
 /** @param {TrainerDeps} deps */
 export function createWelcomeTrainerView(deps) {
   const { stageWrapEl, overlayEl, skelSvgEl, photoLayerEl, photoImgEl, go } = deps;
+  const lang = deps.lang || "RU";
+  const C = getWelcomeStepCopy(lang);
   const { h, hb } = W;
   const calData = P.cal(POSE.photoUrl);
 
@@ -57,22 +58,26 @@ export function createWelcomeTrainerView(deps) {
   let lastLockSoundAt = -Infinity;
   let destroyed = false;
 
-  const vf = createStep5ViewfinderDom(CENTER_CIRC);
-  const hud = createStep5HudDom(HUD_CIRC, () => {
-    AudioFX.unlock(true);
-    const next = matchScore >= 85 ? 42 : matchScore < 58 ? 68 : 88;
-    matchScore = lastSliderVal = next;
-    if (next < 85) {
-      cancelHold();
-      isCaptured = false;
-      AudioFX.tabClick(0.98);
-      Haptics.tick();
-    } else {
-      isCaptured = false;
-      startHold(true);
-    }
-    render();
-  });
+  const vf = createStep5ViewfinderDom(CENTER_CIRC, lang);
+  const hud = createStep5HudDom(
+    HUD_CIRC,
+    () => {
+      AudioFX.unlock(true);
+      const next = matchScore >= 85 ? 42 : matchScore < 58 ? 68 : 88;
+      matchScore = lastSliderVal = next;
+      if (next < 85) {
+        cancelHold();
+        isCaptured = false;
+        AudioFX.tabClick(0.98);
+        Haptics.tick();
+      } else {
+        isCaptured = false;
+        startHold(true);
+      }
+      render();
+    },
+    lang
+  );
 
   const styleToggle = createStep2StyleToggleDom((modeId) => {
     if (trainerStyle === modeId) return;
@@ -80,7 +85,7 @@ export function createWelcomeTrainerView(deps) {
     AudioFX.toggleSwitch(modeId === "silhouette");
     Haptics.tick();
     deps.onStyleChange?.();
-  });
+  }, lang);
 
   const m2 = W.mentor(
     "wb-s3-whisper-text",
@@ -100,7 +105,8 @@ export function createWelcomeTrainerView(deps) {
         AudioFX.playDetent((val - 35) / 61, dir);
       } else if (!isHolding && !isCaptured) startHold(true);
       render();
-    }
+    },
+    lang
   );
 
   const onRetryTap = () => {
@@ -112,7 +118,7 @@ export function createWelcomeTrainerView(deps) {
     "#wb-offline-retry.wb-offline-retry-btn!IX",
     onRetryTap,
     { hide: true },
-    "Повторить"
+    t("common.retry", lang)
   );
   const onCta = () => go("v13-welcome-step3", 1);
   const ctaBtn = hb("#wb-s4-trainer-next.btn-pearl.wb-cta-pearl!F", onCta, C.s2Cta);
@@ -123,7 +129,7 @@ export function createWelcomeTrainerView(deps) {
     h("div!WE", { s: "margin-top:2px" }, retryBtn, ctaBtn)
   );
   const dockWrap = h("div.wb-s2-dock-wrap!CS", styleToggle.el, dock);
-  const pAt = { "data-panel": "v13-welcome-step2", l: "Шаг 2: Живой тренажёр 85%" };
+  const pAt = { "data-panel": "v13-welcome-step2", l: t("wb.ch.s2Aria", lang) };
   const panel = h("section#panel-step2.wb-step-panel!C", pAt, dockWrap);
 
   function cancelHold() {
@@ -232,7 +238,8 @@ export function createWelcomeTrainerView(deps) {
       hud,
       retryBtn,
       ctaBtn,
-      m2
+      m2,
+      lang
     });
   }
 

@@ -39,7 +39,6 @@ import { supportsSpotAnchor } from "./spotAnchorLogic.js";
  */
 
 export const PLAYLIST_AUTO_ADVANCE_MS = 1400;
-export const PLAYLIST_COMPLETE_TEXT = "Вся подборка готова";
 
 /**
  * Определяет действие плейлиста после удачного снимка или серии (`[3.1]`).

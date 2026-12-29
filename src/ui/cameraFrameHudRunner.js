@@ -1,7 +1,33 @@
 import { formatRoleCameraHint } from "../core/cameraRoleLogic.js";
+import { t } from "../core/i18n.js";
+import { resolveEffectiveVoiceLang } from "../core/legacyMigrationLogic.js";
+import { VOICE_HINTS_CATALOG, resolveVoiceHintText } from "../core/voiceHintsCatalog.js";
 import { cancelSpeech } from "../services/audioVoiceService.js";
 import { resolveFrameHudAndSpeech } from "./cameraFrameOverlayDraw.js";
 import { isCameraPanelOpen } from "./cameraPanelWatch.js";
+
+/**
+ * Локализует текст HUD-подсказки по `uiLang`, не затрагивая язык голосовой озвучки (`AC-514`).
+ * @param {string} hintId
+ * @param {string} rawHint
+ * @param {import("../core/types.js").UiLang} uiLang
+ * @returns {string}
+ */
+function localizeHudHint(hintId, rawHint, uiLang) {
+  if (!rawHint && !hintId) return "";
+  if (rawHint === "Снимок сохранён!" || rawHint === "Shot saved!") {
+    return t("cam.shotSaved", uiLang);
+  }
+  if (hintId && Object.prototype.hasOwnProperty.call(VOICE_HINTS_CATALOG, hintId)) {
+    return resolveVoiceHintText(
+      /** @type {import("../core/voiceHintsCatalog.js").AnyVoiceHintId} */ (hintId),
+      rawHint,
+      uiLang
+    );
+  }
+  if (rawHint === "Встань в кадр") return t("cam.hud.enterFrame", uiLang);
+  return rawHint;
+}
 
 /**
  * Обрабатывает кадр в не-трекинговом состоянии (`silhouette` / `waiting`):
@@ -17,6 +43,7 @@ import { isCameraPanelOpen } from "./cameraPanelWatch.js";
  */
 export function applyNonTrackingCameraFrame(input) {
   const { cameraView, feedback, gates, state: st, decision, mirrorCamera } = input;
+  const uiLang = st.settings.lang || "RU";
   feedback.reset(Boolean(decision.shouldResetProximity));
   if (decision.mode === "silhouette") {
     gates.resetForFree();
@@ -24,9 +51,13 @@ export function applyNonTrackingCameraFrame(input) {
     gates.resetForWaiting();
     cameraView.evaluateSpotAnchorFrame?.({ userLandmarks: null, mirrorCamera });
   }
+  const waitingRaw =
+    decision.mode === "waiting"
+      ? localizeHudHint(decision.hintId || "", decision.hint || "", uiLang)
+      : "";
   const waitingHint =
     decision.mode === "waiting"
-      ? formatRoleCameraHint(decision.hint, st.settings.shootingRole, "waiting")
+      ? formatRoleCameraHint(waitingRaw, st.settings.shootingRole, "waiting", uiLang)
       : "";
   cameraView.updateHud(0, waitingHint, 0, decision.mode === "waiting" ? "waiting" : "free");
 }
@@ -60,7 +91,12 @@ export function applyCameraFrameHudAndFeedback(input) {
     suppressFeedback
   } = input;
 
-  const { displayHint, activeSpeech } = resolveFrameHudAndSpeech({
+  const uiLang = st.settings.lang || "RU";
+  const voiceLang = resolveEffectiveVoiceLang({
+    lang: st.settings.lang,
+    hintLang: st.settings.hintLang
+  });
+  const { displayHint, displayHintId, activeSpeech } = resolveFrameHudAndSpeech({
     anchorDrift,
     gateBlocked,
     resolvedHint,
@@ -70,9 +106,10 @@ export function applyCameraFrameHudAndFeedback(input) {
     suppressFeedback
   });
 
+  const localizedHint = localizeHudHint(displayHintId, displayHint, uiLang);
   const roleHint = resolvedHint.isPitchHint
-    ? displayHint
-    : formatRoleCameraHint(displayHint, st.settings.shootingRole, decision.trackingState);
+    ? localizedHint
+    : formatRoleCameraHint(localizedHint, st.settings.shootingRole, decision.trackingState, uiLang);
   cameraView.updateHud(decision.score, roleHint, st.runtime.holdMs, decision.trackingState);
 
   feedback.applyFrameFeedback({
@@ -83,7 +120,22 @@ export function applyCameraFrameHudAndFeedback(input) {
     shouldPingProximity: decision.shouldPingProximity
   });
 
+  const canonicalRu =
+    voiceLang === "RU" &&
+    activeSpeech?.id &&
+    Object.prototype.hasOwnProperty.call(VOICE_HINTS_CATALOG, activeSpeech.id)
+      ? VOICE_HINTS_CATALOG[
+          /** @type {import("../core/voiceHintsCatalog.js").AnyVoiceHintId} */ (activeSpeech.id)
+        ]
+      : "";
+  const finalSpeech = activeSpeech
+    ? {
+        ...activeSpeech,
+        text: canonicalRu || resolveVoiceHintText(activeSpeech.id, activeSpeech.text, voiceLang)
+      }
+    : null;
+
   const speechBlocked = st.currentScreen !== "camera" || isCameraPanelOpen(cameraView);
   if (speechBlocked) cancelSpeech();
-  return { speechBlocked, activeSpeech };
+  return { speechBlocked, activeSpeech: finalSpeech };
 }

@@ -1,3 +1,4 @@
+import { normalizeUiLang, t } from "../../core/i18n.js";
 import { filterPoses, pluralPoses } from "../../core/poseCatalogLogic.js";
 import { AudioFX } from "../../services/audioFx.js";
 import { Haptics } from "../../services/hapticsService.js";
@@ -16,8 +17,9 @@ import {
   togglePoseFavorite,
   toggleSeriesPose
 } from "../../state/store.js";
-import { createUiIcon } from "../uiIcons.js";
+import { applyI18nTree } from "../i18nDom.js";
 import { preloadPoseMediaImages, resolvePosePhotoSrc } from "../poseRefMedia.js";
+import { createUiIcon } from "../uiIcons.js";
 import { reconcilePoseGrid } from "./posesCardFx.js";
 import { bindMyPacksRowFade, renderMyPacksShelf } from "./posesMyPacksShelf.js";
 import { createSeriesDockController } from "./posesSeriesDock.js";
@@ -32,13 +34,14 @@ import {
 } from "./posesShelfHelpers.js";
 import { buildPoseCard, updatePoseCard } from "./posesViewHelpers.js";
 
+/** Экран «Позы» (каталог, фильтры, «Мои подборки» и режим «Собрать подборку»). */
 /** @type {readonly [import("../../core/types.js").HubFilter, string][]} */
 const FILTER_TABS = [
-  ["all", "Все"],
-  ["mine", "Мои"],
-  ["full", "Полный рост"],
-  ["waist", "По пояс"],
-  ["closeup", "Портрет"]
+  ["all", "common.all"],
+  ["mine", "poses.filterMine"],
+  ["full", "poses.filterFull"],
+  ["waist", "poses.filterWaist"],
+  ["closeup", "poses.filterCloseup"]
 ];
 
 /**
@@ -102,9 +105,6 @@ export function createPosesScreen(root, actions) {
       }
     }
   );
-  // Явно сохраняем контрактную подпись «Собрать подборку» для экранных дикторов
-  seriesTriggerBtn.setAttribute("aria-label", "Собрать подборку");
-
   const { seriesHeader, seriesCountEl } = buildPosesSeriesHeader(() => {
     AudioFX.softDismiss();
     Haptics.tick();
@@ -148,6 +148,8 @@ export function createPosesScreen(root, actions) {
   /** @param {import("../../core/types.js").AppState} state */
   function render(state) {
     destroyMascot();
+    const lang = normalizeUiLang(state.settings?.lang);
+    applyI18nTree(root, lang);
 
     const allPoses = [...state.savedCalibrations, ...state.presets];
     preloadPoseMediaImages(allPoses.map((p) => resolvePosePhotoSrc(p)).filter(Boolean));
@@ -165,7 +167,7 @@ export function createPosesScreen(root, actions) {
     scrollBody.classList.toggle("is-empty-mine", isEmptyMine);
     headerBlock.hidden = state.seriesMode;
     seriesHeader.hidden = !state.seriesMode;
-    seriesCountEl.textContent = `Выбрано: ${state.seriesIds.length}`;
+    seriesCountEl.textContent = t("poses.selectedN", lang, { n: state.seriesIds.length });
     uploadBtn.classList.toggle("is-muted-glass", isEmptyMine);
 
     favFilterBtn.classList.toggle("is-active", state.hubFavOnly);
@@ -180,14 +182,14 @@ export function createPosesScreen(root, actions) {
       btn.setAttribute("aria-pressed", String(isActive));
       if (key === "mine") {
         const span = btn.querySelector("span");
-        if (span) span.textContent = `Мои (${customCount})`;
+        if (span) span.textContent = t("poses.filterMineN", lang, { n: customCount });
       }
     }
     filterFade.sync();
 
     countEl.hidden = isEmptyMine;
     countEl.textContent = String(list.length);
-    countEl.setAttribute("aria-label", pluralPoses(list.length));
+    countEl.setAttribute("aria-label", pluralPoses(list.length, lang));
 
     const showMyPacksShelf =
       state.hubFilter === "all" &&
@@ -197,6 +199,7 @@ export function createPosesScreen(root, actions) {
     renderMyPacksShelf(myPacksHost, {
       visible: showMyPacksShelf,
       myPacks: state.myPacks,
+      lang,
       onOpenMyPack: (packId) => {
         AudioFX.playTick();
         Haptics.tick();
@@ -216,6 +219,7 @@ export function createPosesScreen(root, actions) {
       seriesIds: state.seriesIds,
       selectedPoseId: state.activeReference?.id || null,
       hubFilter: state.hubFilter,
+      lang,
       sweepTimers,
       onToggleFavorite: (p) => {
         const nextLiked = !p.favorite;
@@ -261,19 +265,23 @@ export function createPosesScreen(root, actions) {
         AudioFX.playTick();
         Haptics.tick();
         actions.onOpenUploadPhoto();
-      });
+      }, lang);
       activeMascotCleanup = empty.destroy;
       contentHost.replaceChildren(empty.el);
     } else if (list.length === 0) {
       currentGrid = null;
       renderedIds = [];
       cardMap.clear();
-      const empty = buildEmptyFilterState(state.hubFavOnly, () => {
-        AudioFX.playTick();
-        Haptics.tick();
-        setHubFilter("all");
-        setHubFavOnly(false);
-      });
+      const empty = buildEmptyFilterState(
+        state.hubFavOnly,
+        () => {
+          AudioFX.playTick();
+          Haptics.tick();
+          setHubFilter("all");
+          setHubFavOnly(false);
+        },
+        lang
+      );
       activeMascotCleanup = empty.destroy;
       contentHost.replaceChildren(empty.el);
     } else {

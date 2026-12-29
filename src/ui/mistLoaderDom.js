@@ -1,3 +1,4 @@
+import { t } from "../core/i18n.js";
 import { createSquircleMascot } from "./squircleMascot.js";
 
 /**
@@ -64,7 +65,7 @@ export function mountMistLoaderDom(container, initialText) {
   cancelBtn.type = "button";
   cancelBtn.className = "mist-cancel-btn clear-glass";
   cancelBtn.hidden = true;
-  cancelBtn.textContent = "Отмена";
+  cancelBtn.textContent = t("common.cancel", "RU");
 
   dotWrap.append(dotRing, dot);
   pill.append(sheen, miniWrap, textEl, dotWrap);

@@ -1,3 +1,4 @@
+import { normalizeUiLang, t } from "../core/i18n.js";
 import {
   IDEA_CONDITIONS,
   IDEA_WARMUP_NOTE_EN,
@@ -146,15 +147,13 @@ function createWarmupNote(lang = "RU") {
  * @returns {{ row: HTMLDivElement, strip: HTMLDivElement, warmupNote: HTMLDivElement | null, cleanup: () => void }}
  */
 export function createInteractiveConditionCoach(options) {
-  const { conditionIds, defaultText, lang = "RU", isWarmupDefault = false } = options;
+  const { conditionIds, defaultText, isWarmupDefault = false } = options;
+  const lang = normalizeUiLang(options.lang);
   const isEn = lang === "EN";
 
   const row = mkEl("div", "idea-cond-row");
   row.setAttribute("role", "group");
-  row.setAttribute(
-    "aria-label",
-    isEn ? "Tap a tag for Pozy's tip" : "Нажми на метку и Пози подскажет"
-  );
+  row.setAttribute("aria-label", t("ideas.coachPrompt", lang));
 
   const strip = mkEl("div", `pozy-director-strip${isWarmupDefault ? " is-warmup" : ""}`);
   const { wrap, mascot } = createPozyMiniChip("pozy-squircle--director", "happy");

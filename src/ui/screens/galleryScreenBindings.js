@@ -96,7 +96,7 @@ export function createGalleryDownloadManager() {
 /**
  * Синхронизирует DOM-состояние сцены Галереи, 50/50 шторки, Clear Glass полосы-шёпота и слоя сравнения.
  * @param {GalleryDomRefs} dom
- * @param {{ shot: import("../../core/types.js").CapturedShot, view: import("../../core/galleryV2Logic.js").GalleryShotView, compareMode: import("../../core/galleryV2Logic.js").GalleryCompareMode, splitRatio?: number, xrayHold: boolean, xrayPinned: boolean, xrayScanSeq: number, deletingId: string | null, showBreakdown?: boolean, focusedReasonIdx?: number, whisperMascot?: { el: HTMLElement } | null, onSelectJoint?: ((jointIndex: number) => void) | null, onCycleCompareLayout: () => void }} params
+ * @param {{ shot: import("../../core/types.js").CapturedShot, view: import("../../core/galleryV2Logic.js").GalleryShotView, compareMode: import("../../core/galleryV2Logic.js").GalleryCompareMode, splitRatio?: number, xrayHold: boolean, xrayPinned: boolean, xrayScanSeq: number, deletingId: string | null, showBreakdown?: boolean, focusedReasonIdx?: number, whisperMascot?: { el: HTMLElement } | null, onSelectJoint?: ((jointIndex: number) => void) | null, onCycleCompareLayout: () => void, lang?: import("../../core/types.js").UiLang }} params
  */
 export function applyGalleryStageState(dom, params) {
   const {
@@ -107,7 +107,8 @@ export function applyGalleryStageState(dom, params) {
     xrayHold,
     xrayPinned,
     xrayScanSeq,
-    deletingId
+    deletingId,
+    lang = "RU"
   } = params;
   const showBreakdown = Boolean(params.showBreakdown);
   const focusedReasonIdx = params.focusedReasonIdx ?? 0;
@@ -124,7 +125,7 @@ export function applyGalleryStageState(dom, params) {
 
   dom.stageTools.hidden = !view.canCompareRef;
   dom.btnCompare.hidden = !view.canCompareRef;
-  dom.compareLbl.textContent = getCompareButtonLabel(compareMode);
+  dom.compareLbl.textContent = getCompareButtonLabel(compareMode, lang);
   dom.btnCompare.classList.toggle("is-active", compareMode !== "off");
   dom.btnCompare.setAttribute("aria-pressed", String(compareMode !== "off"));
 
@@ -133,7 +134,7 @@ export function applyGalleryStageState(dom, params) {
   dom.btnSkeleton.setAttribute("aria-pressed", String(xrayPinned && view.canXray));
   dom.btnSkeletonDot.hidden = !(view.canXray && !xrayPinned && shouldShowShotBreakdown(shot));
 
-  const subhint = getGallerySubhint(view, compareMode);
+  const subhint = getGallerySubhint(view, compareMode, lang);
   dom.subhintEl.textContent = subhint;
   dom.subhintEl.hidden = !subhint;
 
@@ -147,19 +148,21 @@ export function applyGalleryStageState(dom, params) {
     showBreakdown,
     focusedReasonIdx,
     onSelectJoint: params.onSelectJoint ?? null,
-    onCycleCompareLayout: params.onCycleCompareLayout
+    onCycleCompareLayout: params.onCycleCompareLayout,
+    lang
   });
   syncGalleryXrayWhisper(dom, {
     shot,
     visible: Boolean(xrayActive && showBreakdown),
     focusedIdx: focusedReasonIdx,
-    mascot: params.whisperMascot ?? null
+    mascot: params.whisperMascot ?? null,
+    lang
   });
   const coachEntry = getGalleryXrayCoachEntry(dom);
   if (coachEntry.suppressNextSync) {
     coachEntry.suppressNextSync = false;
   } else {
-    coachEntry.hint.sync({ canXray: view.canXray, xrayActive });
+    coachEntry.hint.sync({ canXray: view.canXray, xrayActive, lang });
   }
 }
 

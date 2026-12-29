@@ -1,4 +1,6 @@
+import { t } from "../../core/i18n.js";
 import { resolvePoseTrackingBadge } from "../../core/trackingModeLogic.js";
+import { markI18n } from "../i18nDom.js";
 import { createUiIcon } from "../uiIcons.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -31,8 +33,7 @@ export function mountCameraHeader() {
   btnHub.type = "button";
   btnHub.id = "cam-btn-hub";
   btnHub.className = "cam-catalog-btn clear-glass";
-  btnHub.setAttribute("aria-label", "Позы");
-  btnHub.title = "Позы";
+  markI18n(markI18n(btnHub, "tab.poses", "aria"), "tab.poses", "title");
   btnHub.appendChild(createUiIcon("gridCatalog", 18, 1.9));
   leftSlot.appendChild(btnHub);
 
@@ -43,7 +44,7 @@ export function mountCameraHeader() {
   hudPill.tabIndex = -1;
   hudPill.setAttribute("aria-hidden", "true");
   hudPill.setAttribute("aria-live", "polite");
-  hudPill.setAttribute("aria-label", "Точность совпадения позы");
+  markI18n(hudPill, "cam.accuracyAria", "aria");
 
   const ringWrap = document.createElement("div");
   ringWrap.className = "hud-ring";
@@ -91,10 +92,9 @@ export function mountCameraHeader() {
   btnMore.type = "button";
   btnMore.id = "btn-cam-more";
   btnMore.className = "cam-more-btn clear-glass";
-  btnMore.setAttribute("aria-label", "Параметры камеры");
+  markI18n(markI18n(btnMore, "cam.paramsAria", "aria"), "cam.paramsAria", "title");
   btnMore.setAttribute("aria-expanded", "false");
   btnMore.setAttribute("aria-controls", "cam-more-menu");
-  btnMore.title = "Параметры камеры";
   btnMore.appendChild(createUiIcon("moreHorizontal", 18, 2));
 
   const moreDot = document.createElement("span");
@@ -107,7 +107,7 @@ export function mountCameraHeader() {
   moreMenu.id = "cam-more-menu";
   moreMenu.className = "cam-more-menu glass glass--strong opal";
   moreMenu.setAttribute("role", "menu");
-  moreMenu.setAttribute("aria-label", "Параметры камеры");
+  markI18n(moreMenu, "cam.paramsAria", "aria");
   moreMenu.hidden = true;
 
   const btnTimer = document.createElement("button");
@@ -115,13 +115,13 @@ export function mountCameraHeader() {
   btnTimer.id = "btn-cam-timer";
   btnTimer.className = "cap-btn cam-more-item tabnum";
   btnTimer.setAttribute("role", "menuitem");
-  btnTimer.title = "Таймер";
+  markI18n(btnTimer, "cam.timer", "title");
   const timerIc = document.createElement("span");
   timerIc.className = "cap-ic";
   timerIc.appendChild(createUiIcon("timer", 15, 1.9));
   const timerName = document.createElement("span");
   timerName.className = "cam-more-item-name";
-  timerName.textContent = "Таймер";
+  markI18n(timerName, "cam.timer");
   const timerLbl = document.createElement("span");
   timerLbl.className = "cap-lbl cam-more-item-val";
   btnTimer.append(timerIc, timerName, timerLbl);
@@ -131,13 +131,13 @@ export function mountCameraHeader() {
   btnFlash.id = "btn-cam-flash";
   btnFlash.className = "cap-btn cam-more-item";
   btnFlash.setAttribute("role", "menuitem");
-  btnFlash.title = "Вспышка";
+  markI18n(btnFlash, "cam.flash", "title");
   const flashIc = document.createElement("span");
   flashIc.className = "cap-ic";
   flashIc.appendChild(createUiIcon("flashOff", 15, 1.9));
   const flashName = document.createElement("span");
   flashName.className = "cam-more-item-name";
-  flashName.textContent = "Вспышка";
+  markI18n(flashName, "cam.flash");
   const flashLbl = document.createElement("span");
   flashLbl.className = "cap-lbl cam-more-item-val";
   btnFlash.append(flashIc, flashName, flashLbl);
@@ -147,14 +147,13 @@ export function mountCameraHeader() {
   btnSettings.id = "btn-cam-settings";
   btnSettings.className = "cap-btn cam-more-item is-steady";
   btnSettings.setAttribute("role", "menuitem");
-  btnSettings.setAttribute("aria-label", "Настройки");
-  btnSettings.title = "Настройки";
+  markI18n(markI18n(btnSettings, "tab.settings", "aria"), "tab.settings", "title");
   const setIc = document.createElement("span");
   setIc.className = "cap-ic";
   setIc.appendChild(createUiIcon("settings", 15, 1.9));
   const setName = document.createElement("span");
   setName.className = "cam-more-item-name";
-  setName.textContent = "Настройки";
+  markI18n(setName, "tab.settings");
   btnSettings.append(setIc, setName);
 
   moreMenu.append(btnTimer, btnFlash, btnSettings);
@@ -166,7 +165,7 @@ export function mountCameraHeader() {
   activeFlagsEl.id = "cam-active-flags";
   activeFlagsEl.className = "cam-active-flags cam-dimmable";
   activeFlagsEl.hidden = true;
-  activeFlagsEl.setAttribute("aria-label", "Активные параметры камеры");
+  markI18n(activeFlagsEl, "cam.activeParamsAria", "aria");
 
   const hintStack = document.createElement("div");
   hintStack.className = "cam-hint-stack";
@@ -179,7 +178,7 @@ export function mountCameraHeader() {
   silhouettePill.tabIndex = -1;
   silhouettePill.setAttribute("aria-hidden", "true");
   silhouettePill.setAttribute("aria-pressed", "false");
-  silhouettePill.setAttribute("aria-label", `${silLabel} — нажми для подсказки Пози`);
+  silhouettePill.setAttribute("aria-label", t("cam.silPillAria", "RU", { label: silLabel }));
   const silIc = document.createElement("span");
   silIc.className = "cam-silhouette-pill-ic";
   silIc.setAttribute("aria-hidden", "true");
@@ -199,8 +198,7 @@ export function mountCameraHeader() {
   parkMuted.className = "cam-park-muted";
   parkMuted.tabIndex = -1;
   parkMuted.setAttribute("aria-hidden", "true");
-  parkMuted.textContent = "Сигналы наведения выключены";
-  parkMuted.setAttribute("aria-label", "Сигналы наведения выключены — нажми, чтобы включить");
+  markI18n(markI18n(parkMuted, "cam.soundOff"), "cam.soundOffAria", "aria");
   hintStack.append(silhouettePill, hudHint, parkMuted);
 
   header.append(barRow, activeFlagsEl, hintStack);
@@ -228,6 +226,7 @@ export function mountCameraHeader() {
     btnSettings,
     hudHint,
     parkMuted,
-    silhouettePill
+    silhouettePill,
+    silText
   };
 }

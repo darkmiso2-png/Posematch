@@ -1,11 +1,13 @@
 /**
  * Полноэкранный darkroom-контроллер Pre-Crop одной позы (`z-index: 54`).
  */
+import { t } from "../core/i18n.js";
 import { computeCropPixelRect, createFullCropRect, isFullCropRect } from "../core/preCropLogic.js";
 import { AudioFX } from "../services/audioFx.js";
 import { playApertureSnap, playErrorThud } from "../services/audioFxV13.js";
 import { Haptics } from "../services/hapticsService.js";
-import { createQuotaAlertCard } from "./importAlertCard.js";
+import { getState } from "../state/store.js";
+import { createImportAlertCard } from "./importAlertCard.js";
 import { buildPreCropDom } from "./preCropDomBuilder.js";
 import { syncPreCropCropDom, syncPreCropFrames } from "./preCropDomSync.js";
 import { bindPreCropInteractions } from "./preCropInteractions.js";
@@ -72,7 +74,8 @@ export function createPreCropOverlay(container, callbacks) {
       resetDisabled: !st.cropTouched && st.ratioId === "free" && isFullCropRect(st.cropRect),
       busy: st.busy,
       errMsg: st.errMsg,
-      whisperExpanded: st.whisperExpanded
+      whisperExpanded: st.whisperExpanded,
+      lang: getState().settings.lang
     });
   }
 
@@ -133,7 +136,15 @@ export function createPreCropOverlay(container, callbacks) {
       const openMy = callbacks.onOpenMyPoses
         ? () => (close(false), callbacks.onOpenMyPoses?.())
         : null;
-      dom.quotaSlot.replaceChildren(createQuotaAlertCard(openMy));
+      const lang = getState().settings.lang;
+      dom.quotaSlot.replaceChildren(
+        createImportAlertCard({
+          tone: "danger",
+          title: t("imp.quotaTitle", lang),
+          desc: t("imp.quotaDesc", lang),
+          ...(openMy ? { actionLabel: t("imp.quotaOpenMine", lang), onAction: openMy } : {})
+        })
+      );
       dom.quotaSlot.hidden = false;
       errFx();
       render();

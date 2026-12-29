@@ -1,3 +1,4 @@
+import { markI18n } from "../i18nDom.js";
 import { createUiIcon } from "../uiIcons.js";
 
 export { bindGalleryStageGestures } from "./galleryStageGestures.js";
@@ -25,8 +26,7 @@ export function mountGalleryShell(root) {
 
   const head = mk("header", "gal-head");
   const titleRow = mk("div", "gal-title-row");
-  const h1 = mk("h1");
-  h1.textContent = "Галерея";
+  const h1 = markI18n(mk("h1"), "screen.gallery");
   const counterEl = mk("span", "gal-counter tabnum", "gal-counter");
   counterEl.setAttribute("aria-live", "polite");
   titleRow.append(h1, counterEl);
@@ -47,8 +47,8 @@ export function mountGalleryShell(root) {
   );
   unrecognizedPill.type = "button";
   unrecognizedPill.setAttribute("aria-expanded", "false");
-  unrecognizedPill.setAttribute("aria-label", "Поза не распознана — почему так вышло");
-  unrecognizedPill.textContent = "Поза не распознана";
+  markI18n(unrecognizedPill, "gal.unrecAria", "aria");
+  markI18n(unrecognizedPill, "gal.unrec");
   unrecognizedPill.hidden = true;
 
   const xrayWhisper = mk("button", "gal-xray-whisper", "gal-xray-whisper");
@@ -67,8 +67,7 @@ export function mountGalleryShell(root) {
   const btnSkeleton = mk("button", "gal-stage-chip clear-glass", "gal-btn-skeleton");
   btnSkeleton.type = "button";
   btnSkeleton.setAttribute("aria-pressed", "false");
-  const skelLbl = mk("span");
-  skelLbl.textContent = "Разбор";
+  const skelLbl = markI18n(mk("span"), "gal.breakdown");
   const btnSkeletonDot = mk("span", "gal-chip-dot", "gal-btn-skeleton-dot");
   btnSkeletonDot.setAttribute("aria-hidden", "true");
   btnSkeletonDot.hidden = true;
@@ -101,15 +100,14 @@ export function mountGalleryShell(root) {
   metaBestInline.type = "button";
   metaBestInline.setAttribute("aria-expanded", "false");
   metaBestInline.hidden = true;
-  const bestInlineLbl = mk("span");
-  bestInlineLbl.textContent = "Лучший кадр серии";
+  const bestInlineLbl = markI18n(mk("span"), "gal.bestShot");
   metaBestInline.append(createUiIcon("star", 11, 1.8, "currentColor"), bestInlineLbl);
   metaSubrow.append(metaDetails, metaBestInline);
 
   const mentorTip = mk("button", "gal-mentor-tip", "gal-mentor-tip");
   mentorTip.type = "button";
   mentorTip.setAttribute("aria-live", "polite");
-  mentorTip.setAttribute("aria-label", "Скрыть подсказку Пози");
+  markI18n(mentorTip, "gal.hideCoach", "aria");
   mentorTip.hidden = true;
   const mentorTipPozy = mk("span", "gal-mentor-tip-pozy", "gal-mentor-tip-pozy");
   mentorTipPozy.setAttribute("aria-hidden", "true");
@@ -125,32 +123,30 @@ export function mountGalleryShell(root) {
   const actionsBar = mk("div", "gal-actions-bar");
   const btnRetake = mk("button", "gal-retake-btn clear-glass", "gal-btn-retake");
   btnRetake.type = "button";
-  const retakeLbl = mk("span");
-  retakeLbl.textContent = "Переснять";
+  const retakeLbl = markI18n(mk("span"), "gal.reshoot");
   btnRetake.append(createUiIcon("reset", 14, 2.1), retakeLbl);
 
   const btnDownload = mk("button", "gal-dl-btn btn-pearl", "gal-btn-download");
   btnDownload.type = "button";
-  const dlLbl = mk("span");
-  dlLbl.textContent = "Скачать";
+  const dlLbl = markI18n(mk("span"), "common.download");
   btnDownload.append(createUiIcon("download", 14, 2.2), dlLbl);
 
   const btnShare = mk("button", "gal-share-btn clear-glass", "gal-btn-share");
   btnShare.type = "button";
-  btnShare.setAttribute("aria-label", "Поделиться снимком");
-  btnShare.title = "Поделиться";
+  markI18n(btnShare, "gal.shareAria", "aria");
+  markI18n(btnShare, "common.share", "title");
   btnShare.appendChild(createUiIcon("share", 15, 1.9));
 
   const btnDelete = mk("button", "gal-del-btn clear-glass", "gal-btn-delete");
   btnDelete.type = "button";
-  btnDelete.setAttribute("aria-label", "Удалить кадр");
-  btnDelete.title = "Удалить кадр";
+  markI18n(btnDelete, "gal.deleteAria", "aria");
+  markI18n(btnDelete, "gal.deleteAria", "title");
   btnDelete.appendChild(createUiIcon("trash", 15, 1.9));
   actionsBar.append(btnRetake, btnDownload, btnShare, btnDelete);
 
   const strip = mk("div", "gal-strip", "gal-strip");
   strip.setAttribute("role", "listbox");
-  strip.setAttribute("aria-label", "Плёнка снимков");
+  markI18n(strip, "gal.filmAria", "aria");
 
   contentBox.append(stage, splitScrubberSlot, metaRow, actionsBar, strip);
 

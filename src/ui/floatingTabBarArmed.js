@@ -1,3 +1,4 @@
+import { t } from "../core/i18n.js";
 import { playKalimbaNote } from "../services/audioFx.js";
 
 const ARMED_REACT_MS = 1150;
@@ -65,6 +66,7 @@ export function createTabBarArmedController({ camSlot, camBtn, camLabel, pozy, i
    * @returns {TabBarArmedSyncResult}
    */
   function sync(state, visible) {
+    const lang = state.settings?.lang || "RU";
     const isArmed = computeIsPozyArmed(state);
     const activeRefId = state.activeReference?.id || null;
 
@@ -72,8 +74,8 @@ export function createTabBarArmedController({ camSlot, camBtn, camLabel, pozy, i
     camBtn.classList.toggle("is-armed", isArmed);
     camLabel.classList.add("is-visible");
     camLabel.classList.toggle("is-armed", isArmed);
-    camLabel.textContent = "Снять";
-    camBtn.setAttribute("aria-label", isArmed ? "Снимать выбранную позу" : "Снять");
+    camLabel.textContent = t("tab.shoot", lang);
+    camBtn.setAttribute("aria-label", t(isArmed ? "tab.shootSelected" : "tab.shoot", lang));
 
     const armedTriggered =
       isArmed && (!wasArmed || (activeRefId !== null && activeRefId !== lastArmedRefId));

@@ -1,7 +1,9 @@
+import { t } from "../../core/i18n.js";
 import { AudioFX } from "../../services/audioFx.js";
 import { Haptics } from "../../services/hapticsService.js";
 import { requestOrientationPermission } from "../../services/orientationService.js";
 import { getState, updateSettings } from "../../state/store.js";
+import { markI18n } from "../i18nDom.js";
 import { createAudioSettingsGroup, createEngineProfileRow } from "./settingsExtraSections.js";
 import {
   createSectionLabel,
@@ -12,7 +14,7 @@ import {
 } from "./settingsViewHelpers.js";
 
 const HINT_LANG_OPTIONS = /** @type {const} */ ([
-  ["auto", "Авто"],
+  ["auto", "common.auto"],
   ["RU", "RU"],
   ["EN", "EN"]
 ]);
@@ -20,30 +22,30 @@ const ASPECT_OPTIONS = /** @type {const} */ ([
   ["4:3", "4:3"],
   ["16:9", "16:9"],
   ["1:1", "1:1"],
-  ["full", "Полный"]
+  ["full", "common.full"]
 ]);
 const TIMER_OPTIONS = /** @type {const} */ ([
-  [0, "Выкл"],
-  [3, "3 сек"],
-  [5, "5 сек"],
-  [10, "10 сек"]
+  [0, "common.off"],
+  [3, "set.timerSec", { n: 3 }],
+  [5, "set.timerSec", { n: 5 }],
+  [10, "set.timerSec", { n: 10 }]
 ]);
 const CAMERA_OPTIONS = /** @type {const} */ ([
-  ["rear", "Задняя"],
-  ["front", "Передняя"]
+  ["rear", "common.rear"],
+  ["front", "common.front"]
 ]);
 
 /**
- * @param {string} title
+ * @param {string} titleKey
  * @param {HTMLElement} control
  */
-function createStackRow(title, control) {
+function createStackRow(titleKey, control) {
   const row = document.createElement("div");
   row.className = "set-row set-row--static set-row--stack";
-  const t = document.createElement("div");
-  t.className = "set-title";
-  t.textContent = title;
-  row.append(t, control);
+  const titleEl = document.createElement("div");
+  titleEl.className = "set-title";
+  markI18n(titleEl, titleKey);
+  row.append(titleEl, control);
   return row;
 }
 
@@ -59,25 +61,20 @@ export function createSettingsCoreSections(options = {}) {
   function commitSetting(patch) {
     const res = updateSettings(patch);
     if (!res.ok && res.quotaExceeded) {
-      options.onToast?.(res.error || "Не удалось сохранить настройку", { tone: "error" });
+      options.onToast?.(res.error || t("set.saveErr", getState().settings.lang), { tone: "error" });
     }
     return res;
   }
 
   // 1. Помощник позы
-  const coachLabel = createSectionLabel("Помощник позы");
+  const coachLabel = createSectionLabel("set.poseHelper");
   const coachCard = createSettingsCard();
-  const rowPark = createToggleRow(
-    "parktronic",
-    "Сигналы наведения",
-    "Цветная рамка, подсказки и звуковой отклик",
-    () => {
-      const next = !getState().settings.parktronic;
-      AudioFX.toggleSwitch(next);
-      Haptics.tick();
-      commitSetting({ parktronic: next });
-    }
-  );
+  const rowPark = createToggleRow("parktronic", "set.parktronic", "set.parktronicSub", () => {
+    const next = !getState().settings.parktronic;
+    AudioFX.toggleSwitch(next);
+    Haptics.tick();
+    commitSetting({ parktronic: next });
+  });
   const rowThreshold = createThresholdRow((nextVal) => {
     const dir = nextVal >= lastThresholdVal ? 1 : -1;
     lastThresholdVal = nextVal;
@@ -90,8 +87,8 @@ export function createSettingsCoreSections(options = {}) {
   voiceGroup.className = "set-voice-group";
   const rowVoice = createToggleRow(
     "voiceHints",
-    "Голосовые подсказки",
-    "Офлайн-подсказки по позе во время съёмки",
+    "set.voiceHints",
+    "set.voiceHintsSub",
     () => {
       const next = !getState().settings.voiceHints;
       AudioFX.toggleSwitch(next);
@@ -101,18 +98,18 @@ export function createSettingsCoreSections(options = {}) {
     "set-voice-head"
   );
   const voiceSubrow = document.createElement("div");
-  voiceSubrow.className = "set-voice-subrow set-voice-subrow--stack set-row--stack";
+  voiceSubrow.className = "set-voice-subrow";
   const voiceSubCopy = document.createElement("div");
   voiceSubCopy.className = "set-voice-subcopy";
   const voiceSubTitle = document.createElement("div");
   voiceSubTitle.className = "set-subrow-title";
-  voiceSubTitle.textContent = "Язык подсказок";
+  markI18n(voiceSubTitle, "set.voiceLang");
   const voiceSubMeta = document.createElement("div");
   voiceSubMeta.className = "set-subrow-meta";
   voiceSubCopy.append(voiceSubTitle, voiceSubMeta);
 
   const hintLangSeg = createSegmentedControl({
-    ariaLabel: "Язык подсказок",
+    ariaLabel: "set.voiceLang",
     options: HINT_LANG_OPTIONS,
     extraClass: "seg-track--hint",
     onSelect: (hintLang) => {
@@ -131,10 +128,10 @@ export function createSettingsCoreSections(options = {}) {
   coachCard.append(rowPark.el, rowThreshold.el, voiceGroup, engineProfileRow.el);
 
   // 2. Съёмка и кадр
-  const shootLabel = createSectionLabel("Съёмка и кадр");
+  const shootLabel = createSectionLabel("set.shootFrame");
   const shootCard = createSettingsCard();
   const aspectSeg = createSegmentedControl({
-    ariaLabel: "Формат кадра",
+    ariaLabel: "set.aspect",
     options: ASPECT_OPTIONS,
     onSelect: (aspectRatio) => {
       AudioFX.tabClick();
@@ -143,7 +140,7 @@ export function createSettingsCoreSections(options = {}) {
     }
   });
   const timerSeg = createSegmentedControl({
-    ariaLabel: "Таймер",
+    ariaLabel: "set.timer",
     options: TIMER_OPTIONS,
     tabnum: true,
     onSelect: (timer) => {
@@ -153,7 +150,7 @@ export function createSettingsCoreSections(options = {}) {
     }
   });
   const cameraSeg = createSegmentedControl({
-    ariaLabel: "Камера по умолчанию",
+    ariaLabel: "set.defaultCam",
     options: CAMERA_OPTIONS,
     onSelect: (defaultCamera) => {
       AudioFX.tabClick();
@@ -162,54 +159,39 @@ export function createSettingsCoreSections(options = {}) {
     }
   });
   shootCard.append(
-    createStackRow("Формат кадра", aspectSeg.el),
-    createStackRow("Таймер", timerSeg.el),
-    createStackRow("Камера по умолчанию", cameraSeg.el)
+    createStackRow("set.aspect", aspectSeg.el),
+    createStackRow("set.timer", timerSeg.el),
+    createStackRow("set.defaultCam", cameraSeg.el)
   );
 
   // 3. Видоискатель и качество
-  const viewLabel = createSectionLabel("Видоискатель и качество");
+  const viewLabel = createSectionLabel("set.viewfinderQuality");
   const viewCard = createSettingsCard();
-  const rowGrid = createToggleRow("grid", "Сетка 3×3", undefined, () => {
+  const rowGrid = createToggleRow("grid", "set.grid", undefined, () => {
     const next = !getState().settings.grid;
     AudioFX.toggleSwitch(next);
     Haptics.tick();
     commitSetting({ grid: next });
   });
-  const rowHorizon = createToggleRow(
-    "horizonLevel",
-    "Уровень горизонта",
-    "Подсвечивает ровный горизонт при 0°",
-    () => {
-      const next = !getState().settings.horizonLevel;
-      if (next) void requestOrientationPermission();
-      AudioFX.toggleSwitch(next);
-      Haptics.tick();
-      commitSetting({ horizonLevel: next });
-    }
-  );
-  const rowMirrorFront = createToggleRow(
-    "mirrorFront",
-    "Зеркалить переднюю камеру",
-    undefined,
-    () => {
-      const next = !getState().settings.mirrorFrontCamera;
-      AudioFX.toggleSwitch(next);
-      Haptics.tick();
-      commitSetting({ mirrorFrontCamera: next });
-    }
-  );
-  const rowHd = createToggleRow(
-    "hdQuality",
-    "HD-качество",
-    "Максимальное разрешение при сохранении",
-    () => {
-      const next = !getState().settings.hdQuality;
-      AudioFX.toggleSwitch(next);
-      Haptics.tick();
-      commitSetting({ hdQuality: next });
-    }
-  );
+  const rowHorizon = createToggleRow("horizonLevel", "set.horizon", "set.horizonSub", () => {
+    const next = !getState().settings.horizonLevel;
+    if (next) void requestOrientationPermission();
+    AudioFX.toggleSwitch(next);
+    Haptics.tick();
+    commitSetting({ horizonLevel: next });
+  });
+  const rowMirrorFront = createToggleRow("mirrorFront", "set.mirrorFront", undefined, () => {
+    const next = !getState().settings.mirrorFrontCamera;
+    AudioFX.toggleSwitch(next);
+    Haptics.tick();
+    commitSetting({ mirrorFrontCamera: next });
+  });
+  const rowHd = createToggleRow("hdQuality", "set.hd", "set.hdSub", () => {
+    const next = !getState().settings.hdQuality;
+    AudioFX.toggleSwitch(next);
+    Haptics.tick();
+    commitSetting({ hdQuality: next });
+  });
 
   const audioGroup = createAudioSettingsGroup({
     onQuotaError: (error) => options.onToast?.(error, { tone: "error" })
@@ -218,27 +200,22 @@ export function createSettingsCoreSections(options = {}) {
 
   /** @param {import("../../core/types.js").AppSettings} s */
   function update(s) {
+    const lang = s.lang;
     lastThresholdVal = s.autoThreshold;
     rowPark.setChecked(s.parktronic);
     rowThreshold.update(s.autoThreshold);
     rowVoice.setChecked(s.voiceHints);
-    rowVoice.setSubtitle(
-      s.voiceHints
-        ? "Офлайн-подсказки по позе во время съёмки"
-        : "Выключено — настройки языка скрыты"
-    );
+    rowVoice.setSubtitle(t(s.voiceHints ? "set.voiceHintsSub" : "set.voiceLangHidden", lang));
     voiceSubrow.hidden = !s.voiceHints;
     voiceSubrow.classList.toggle("is-collapsed", !s.voiceHints);
     voiceSubrow.classList.toggle("is-disabled", !s.voiceHints);
     voiceSubrow.setAttribute("aria-disabled", String(!s.voiceHints));
     voiceSubMeta.textContent =
       s.hintLang === "auto"
-        ? `Как интерфейс (${s.lang})`
-        : s.hintLang === "RU"
-          ? "Русский"
-          : "English";
+        ? t("set.voiceLangAuto", lang, { lang: s.lang })
+        : t(s.hintLang === "RU" ? "set.voiceLangRu" : "set.voiceLangEn", lang);
     hintLangSeg.update(s.hintLang, !s.voiceHints);
-    engineProfileRow.update(s.engineProfile);
+    engineProfileRow.update(s.engineProfile, lang);
     aspectSeg.update(s.aspectRatio);
     timerSeg.update(s.timer);
     cameraSeg.update(s.defaultCamera);

@@ -1,12 +1,15 @@
+import { t } from "../../core/i18n.js";
+import { getConditionLabel } from "../../core/ideasConditions.js";
 import { DEFAULT_SILHOUETTE_OPACITY } from "../../core/trackingModeLogic.js";
+import { markI18n } from "../i18nDom.js";
 import { createSquircleMascot } from "../squircleMascot.js";
 import { createCalibrationPortraitDom } from "./calibrationPortraitDom.js";
 
 /** @type {readonly [import("../../core/types.js").TrackingMode, string][]} */
 export const CALIBRATION_TRACKING_MODES = [
-  ["skeleton", "Скелет"],
-  ["silhouette", "Силуэт"],
-  ["face", "Портрет"]
+  ["skeleton", t("cam.dock.skeleton", "RU")],
+  ["silhouette", getConditionLabel("silhouette", "RU")],
+  ["face", t("poses.filterCloseup", "RU")]
 ];
 
 /**
@@ -56,7 +59,7 @@ function createUnclumpPillDom() {
   unclumpBodyBtn.id = "calib-unclump-body";
   unclumpBodyBtn.type = "button";
   unclumpBodyBtn.className = "calib-unclump-body";
-  unclumpBodyBtn.setAttribute("aria-label", "Почему Пози раздвинул точки");
+  markI18n(unclumpBodyBtn, "calib.unclumpAria", "aria");
 
   const mascotWrap = document.createElement("span");
   mascotWrap.className = "pozy-squircle--chip";
@@ -71,14 +74,14 @@ function createUnclumpPillDom() {
 
   const textEl = document.createElement("span");
   textEl.className = "calib-unclump-text";
-  textEl.textContent = "Развёл близкие точки";
+  markI18n(textEl, "calib.unclumpBadge");
   unclumpBodyBtn.append(mascotWrap, textEl);
 
   const unclumpCloseBtn = document.createElement("button");
   unclumpCloseBtn.id = "calib-unclump-close";
   unclumpCloseBtn.type = "button";
   unclumpCloseBtn.className = "calib-unclump-close";
-  unclumpCloseBtn.setAttribute("aria-label", "Скрыть уведомление");
+  markI18n(unclumpCloseBtn, "common.closeNotice", "aria");
   unclumpCloseBtn.textContent = "×";
 
   unclumpPillEl.append(unclumpBodyBtn, unclumpCloseBtn);
@@ -108,7 +111,7 @@ export function createCalibrationModeDom(dockEl) {
   modeTrackEl.id = "calib-mode-track";
   modeTrackEl.className = "calib-mode-track seg-track seg-track--3 glass opal";
   modeTrackEl.setAttribute("role", "tablist");
-  modeTrackEl.setAttribute("aria-label", "Режим трекинга позы");
+  markI18n(modeTrackEl, "calib.modeAria", "aria");
   modeTrackEl.style.setProperty("--seg-count", "3");
   modeTrackEl.style.setProperty("--seg-index", "0");
 
@@ -129,7 +132,9 @@ export function createCalibrationModeDom(dockEl) {
     btn.setAttribute("aria-selected", modeKey === "skeleton" ? "true" : "false");
     btn.dataset.trackingMode = modeKey;
     btn.setAttribute("data-tracking-mode", modeKey);
-    btn.textContent = label;
+    if (modeKey === "skeleton") markI18n(btn, "cam.dock.skeleton");
+    else if (modeKey === "face") markI18n(btn, "poses.filterCloseup");
+    else btn.textContent = label;
     modeButtonsMap[modeKey] = btn;
     modeTrackEl.appendChild(btn);
   }
@@ -142,13 +147,12 @@ export function createCalibrationModeDom(dockEl) {
   sparseCardEl.setAttribute("role", "status");
   sparseCardEl.hidden = true;
 
-  const sparseText = document.createElement("span");
-  sparseText.textContent = "Мало точек для скелета";
+  const sparseText = markI18n(document.createElement("span"), "calib.tooFew");
   const sparseSwitchBtn = document.createElement("button");
   sparseSwitchBtn.id = "calib-btn-switch-silhouette";
   sparseSwitchBtn.type = "button";
   sparseSwitchBtn.className = "calib-sparse-btn";
-  sparseSwitchBtn.textContent = "В «Силуэт»";
+  markI18n(sparseSwitchBtn, "calib.toSil");
   sparseCardEl.append(sparseText, sparseSwitchBtn);
 
   const silOpacityBarEl = document.createElement("div");
@@ -159,7 +163,7 @@ export function createCalibrationModeDom(dockEl) {
   const silLabel = document.createElement("label");
   silLabel.className = "calib-sil-opacity-label";
   silLabel.htmlFor = "calib-sil-opacity";
-  silLabel.textContent = "Видимость";
+  markI18n(silLabel, "cam.dock.opacity");
 
   const rangeWrap = document.createElement("div");
   rangeWrap.className = "set-range-wrap calib-sil-range-wrap";
@@ -178,7 +182,7 @@ export function createCalibrationModeDom(dockEl) {
   silOpacityInput.max = "100";
   silOpacityInput.step = "1";
   silOpacityInput.value = String(DEFAULT_SILHOUETTE_OPACITY);
-  silOpacityInput.setAttribute("aria-label", "Видимость силуэта");
+  markI18n(silOpacityInput, "calib.silOpacityAria", "aria");
   rangeWrap.append(rangeTrack, silOpacityInput);
 
   const silOpacityValEl = document.createElement("span");

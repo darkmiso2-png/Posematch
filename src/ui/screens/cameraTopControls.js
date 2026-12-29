@@ -1,5 +1,6 @@
 import { resolveCameraMirrorState } from "../../core/cameraMirrorLogic.js";
 import { getSwitchCameraCopy } from "../../core/cameraSwitchLogic.js";
+import { t } from "../../core/i18n.js";
 import { AudioFX } from "../../services/audioFx.js";
 import { Haptics } from "../../services/hapticsService.js";
 import { getState, updateSettings } from "../../state/store.js";
@@ -19,7 +20,7 @@ const FLASH_CYCLE = ["off", "auto", "on"];
  *   onFlashModeChange?: (mode: import("../../core/types.js").FlashMode) => void,
  *   onFacingModeChange?: (facingMode: "user" | "environment" | "") => void,
  *   onMirrorChange?: (mirrored: boolean) => void,
- *   onFlagsChange?: (flags: { timerSec: number, flashMode: import("../../core/types.js").FlashMode }) => void
+ *   onFlagsChange?: (flags: { timerSec: number, flashMode: import("../../core/types.js").FlashMode, lang?: unknown }) => void
  * }} els
  */
 export function createCameraTopControls(els) {
@@ -54,8 +55,11 @@ export function createCameraTopControls(els) {
     setCameraMirrored(mirrorState.effectiveMirror, notify);
   }
 
-  function syncSwitchControl() {
-    const copy = getSwitchCameraCopy(activeFacingMode, canSwitchCamera, isSwitchingCamera);
+  const uiLang = () => getState().settings.lang;
+
+  /** @param {unknown} [lang] */
+  function syncSwitchControl(lang = uiLang()) {
+    const copy = getSwitchCameraCopy(activeFacingMode, canSwitchCamera, isSwitchingCamera, lang);
     bottom.btnSwitchCam.hidden = !canSwitchCamera;
     bottom.btnSwitchCam.disabled = !canSwitchCamera || isSwitchingCamera;
     bottom.btnSwitchCam.classList.toggle("is-spin", isSwitchingCamera);
@@ -63,34 +67,45 @@ export function createCameraTopControls(els) {
     bottom.btnSwitchCam.title = copy.title;
   }
 
-  /** @param {import("../../core/types.js").TimerSeconds} timerSec */
-  function syncTimerCapsule(timerSec) {
+  /** @param {import("../../core/types.js").TimerSeconds} timerSec @param {unknown} [lang] */
+  function syncTimerCapsule(timerSec, lang = uiLang()) {
     lastTimerSec = timerSec;
     header.btnTimer.classList.toggle("is-on", timerSec > 0);
     header.btnTimer.classList.toggle("has-lbl", timerSec > 0);
-    header.timerLbl.textContent = timerSec > 0 ? `${timerSec}с` : "Выкл";
+    header.timerLbl.textContent =
+      timerSec > 0 ? t("common.secShort", lang, { n: timerSec }) : t("common.off", lang);
     header.btnTimer.setAttribute(
       "aria-label",
-      timerSec > 0 ? `Таймер ${timerSec}с` : "Таймер выкл"
+      timerSec > 0 ? t("cam.timerVal", lang, { n: timerSec }) : t("cam.timerOff", lang)
     );
-    els.onFlagsChange?.({ timerSec: lastTimerSec, flashMode });
+    els.onFlagsChange?.({ timerSec: lastTimerSec, flashMode, lang });
   }
 
-  function syncFlashCapsule() {
+  /** @param {unknown} [lang] */
+  function syncFlashCapsule(lang = uiLang()) {
     header.btnFlash.classList.toggle("is-on", flashMode === "auto");
     header.btnFlash.classList.toggle("has-lbl", flashMode !== "off");
     header.btnFlash.classList.toggle("is-flash-on", flashMode === "on");
     header.flashLbl.textContent =
-      flashMode === "off" ? "Выкл" : flashMode === "auto" ? "Авто" : "Вкл";
+      flashMode === "off"
+        ? t("common.off", lang)
+        : flashMode === "auto"
+          ? t("common.auto", lang)
+          : t("common.on", lang);
     if (renderedFlashMode !== flashMode) {
       renderedFlashMode = flashMode;
       header.flashIc.replaceChildren(
         createUiIcon(flashMode === "off" ? "flashOff" : "flash", 15, 1.9)
       );
     }
-    const label = flashMode === "off" ? "выкл" : flashMode === "auto" ? "авто" : "вкл";
-    header.btnFlash.setAttribute("aria-label", `Вспышка: ${label}`);
-    els.onFlagsChange?.({ timerSec: lastTimerSec, flashMode });
+    const label =
+      flashMode === "off"
+        ? t("cam.flashOffLow", lang)
+        : flashMode === "auto"
+          ? t("cam.flashAutoLow", lang)
+          : t("cam.flashOnLow", lang);
+    header.btnFlash.setAttribute("aria-label", t("cam.flashAria", lang, { val: label }));
+    els.onFlagsChange?.({ timerSec: lastTimerSec, flashMode, lang });
   }
 
   function cycleTimer() {

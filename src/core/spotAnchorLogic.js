@@ -35,8 +35,6 @@ const SPOT_DRIFT_ENTER_RADIUS = 0.14;
 const SPOT_DRIFT_EXIT_RADIUS = 0.1;
 const SPOT_DRIFT_ENTER_FRAMES = 3;
 const SPOT_DRIFT_EXIT_FRAMES = 2;
-export const SPOT_TAG_DEFAULT = "Стой здесь";
-export const SPOT_TAG_DRAGGING = "Перетяни, где стоять";
 
 /**
  * Возвращает локализованную подпись метки «Стой здесь» (`RU | EN`).

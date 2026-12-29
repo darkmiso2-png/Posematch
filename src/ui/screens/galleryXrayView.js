@@ -1,4 +1,5 @@
 import { BONE_CONNECTIONS, JOINT_VISIBILITY_THRESHOLD } from "../../core/constants.js";
+import { t } from "../../core/i18n.js";
 import {
   DEFAULT_XRAY_ASPECT,
   mapNormalizedPointToXray,
@@ -34,6 +35,7 @@ const resolveColorArg = (t) =>
  * @param {number} [focusedIdx]
  * @param {number} [photoAspect]
  * @param {((jointIndex: number) => void) | null} [onSelectJoint]
+ * @param {import("../../core/types.js").UiLang} [lang]
  * @returns {SVGSVGElement}
  */
 export function buildXraySkeletonSvg(
@@ -42,7 +44,8 @@ export function buildXraySkeletonSvg(
   breakdownReasons = null,
   focusedIdx = -1,
   photoAspect = DEFAULT_XRAY_ASPECT,
-  onSelectJoint = null
+  onSelectJoint = null,
+  lang = "RU"
 ) {
   const { vw, vh } = resolveXrayViewBoxSize(photoAspect);
   const reasons = Array.isArray(breakdownReasons)
@@ -53,7 +56,10 @@ export function buildXraySkeletonSvg(
   reasons.forEach((reason, rIdx) => {
     const jIdx = resolveBreakdownJointAnchor(reason);
     if (jIdx !== null && !lagByJoint.has(jIdx)) {
-      lagByJoint.set(jIdx, { reasonIdx: rIdx, text: getBreakdownReasonText(reason.reasonId) });
+      lagByJoint.set(jIdx, {
+        reasonIdx: rIdx,
+        text: getBreakdownReasonText(reason.reasonId, lang)
+      });
     }
   });
 
@@ -62,7 +68,7 @@ export function buildXraySkeletonSvg(
       viewBox: `0 0 ${vw} ${vh}`,
       preserveAspectRatio: "xMidYMid meet",
       ...(lagByJoint.size > 0 && onSelectJoint
-        ? { role: "group", "aria-label": "Интерактивные точки разбора позы" }
+        ? { role: "group", "aria-label": t("gal.xrayGroupAria", lang) }
         : { "aria-hidden": "true" })
     })
   );
@@ -107,7 +113,7 @@ export function buildXraySkeletonSvg(
     const lagMeta = lagByJoint.get(idx);
     svg.appendChild(
       lagMeta
-        ? buildLagJointHit(cx, cy, idx, lagMeta, idx === focusedJoint, onSelectJoint)
+        ? buildLagJointHit(cx, cy, idx, lagMeta, idx === focusedJoint, onSelectJoint, lang)
         : mkXrayCircle(cx, cy, String(idx), {
             r: "4.2",
             fill: "#FFFFFF",
@@ -173,6 +179,7 @@ export function updateGalleryXrayFocus(stageEl, dom, shot, focusedIdx, mascot = 
  * @param {number} focusedReasonIdx
  * @param {number} photoAspect
  * @param {((jointIndex: number) => void) | null} [onSelectJoint]
+ * @param {import("../../core/types.js").UiLang} [lang]
  * @returns {HTMLDivElement}
  */
 export function buildXraySkeletonHost(
@@ -181,7 +188,8 @@ export function buildXraySkeletonHost(
   reasons,
   focusedReasonIdx,
   photoAspect,
-  onSelectJoint = null
+  onSelectJoint = null,
+  lang = "RU"
 ) {
   const skel = document.createElement("div");
   skel.className = "gal-xray-skeleton";
@@ -194,7 +202,8 @@ export function buildXraySkeletonHost(
       reasons,
       focusedReasonIdx,
       photoAspect,
-      onSelectJoint
+      onSelectJoint,
+      lang
     )
   );
   return skel;
@@ -203,7 +212,7 @@ export function buildXraySkeletonHost(
 /**
  * Перестраивает `<svg>` внутри `.gal-xray-skeleton` после загрузки `<img>` с сохранением фокуса и кликов.
  * @param {HTMLElement} skel
- * @param {{ view: import("../../core/galleryV2Logic.js").GalleryShotView, reasons: readonly import("../../core/runtimeTypes.js").ShotBreakdownReason[] | null, focusedReasonIdx: number, onSelectJoint?: ((jointIndex: number) => void) | null }} snap
+ * @param {{ view: import("../../core/galleryV2Logic.js").GalleryShotView, reasons: readonly import("../../core/runtimeTypes.js").ShotBreakdownReason[] | null, focusedReasonIdx: number, onSelectJoint?: ((jointIndex: number) => void) | null, lang?: import("../../core/types.js").UiLang }} snap
  * @param {number} loadedAspect
  */
 export function refreshXraySkeletonAspect(skel, snap, loadedAspect) {
@@ -229,7 +238,8 @@ export function refreshXraySkeletonAspect(skel, snap, loadedAspect) {
       snap.reasons,
       focusIdx,
       loadedAspect,
-      snap.onSelectJoint ?? null
+      snap.onSelectJoint ?? null,
+      snap.lang ?? "RU"
     )
   );
 }

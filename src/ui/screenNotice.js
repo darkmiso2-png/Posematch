@@ -1,3 +1,5 @@
+import { markI18n } from "./i18nDom.js";
+
 /**
  * Идемпотентный контроллер баннера уведомлений `.app-notice` для экранов приложения.
  * @param {HTMLElement} root
@@ -25,7 +27,7 @@ export function createScreenNotice(root, prefix, options = {}) {
     noticeClose.id = closeId;
     noticeClose.className = "app-notice-close";
     noticeClose.type = "button";
-    noticeClose.setAttribute("aria-label", "Закрыть уведомление");
+    markI18n(noticeClose, "common.closeNotice", "aria");
     noticeClose.textContent = "×";
 
     noticeEl.replaceChildren(noticeText, noticeClose);

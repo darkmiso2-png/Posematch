@@ -1,4 +1,5 @@
-import { IDEA_FILTERS } from "../../core/ideaPacksData.js";
+import { normalizeUiLang, t } from "../../core/i18n.js";
+import { getLocalizedIdeaFilterLabel } from "../../core/i18nCatalogEn.js";
 import { pluralCollections } from "../../core/ideasScreenLogic.js";
 import { createSquircleMascot } from "../squircleMascot.js";
 import { createUiIcon } from "../uiIcons.js";
@@ -26,9 +27,10 @@ function buildLoadSentinel() {
  * @param {number} totalPackCount
  * @param {boolean} showEndNote
  * @param {() => void} onOpenSurprise
+ * @param {unknown} [lang]
  * @returns {{ el: HTMLDivElement, destroy: () => void }}
  */
-function buildFinaleSurpriseBlock(totalPackCount, showEndNote, onOpenSurprise) {
+function buildFinaleSurpriseBlock(totalPackCount, showEndNote, onOpenSurprise, lang = "RU") {
   const finale = document.createElement("div");
   finale.className = "ideas-finale";
 
@@ -48,10 +50,10 @@ function buildFinaleSurpriseBlock(totalPackCount, showEndNote, onOpenSurprise) {
   copy.className = "ideas-finale-copy";
   const kicker = document.createElement("span");
   kicker.className = "ideas-finale-kicker";
-  kicker.textContent = "Не знаешь, с чего начать?";
+  kicker.textContent = t("ideas.bannerTitle", lang);
   const action = document.createElement("span");
   action.className = "ideas-finale-action";
-  action.textContent = "Пози подкинет идею";
+  action.textContent = t("ideas.bannerSub", lang);
   copy.append(kicker, action);
 
   const arrow = document.createElement("span");
@@ -65,7 +67,9 @@ function buildFinaleSurpriseBlock(totalPackCount, showEndNote, onOpenSurprise) {
   if (showEndNote) {
     const note = document.createElement("p");
     note.className = "ideas-end-note tabnum";
-    note.textContent = `Все ${pluralCollections(totalPackCount)} просмотрены`;
+    note.textContent = t("ideas.allViewed", lang, {
+      count: pluralCollections(totalPackCount, lang)
+    });
     finale.appendChild(note);
   }
 
@@ -76,9 +80,10 @@ function buildFinaleSurpriseBlock(totalPackCount, showEndNote, onOpenSurprise) {
  * Пустое состояние фильтра с растерянным сквиртлом Пози и двумя действиями.
  * @param {() => void} onReset
  * @param {() => void} onOpenSurprise
+ * @param {unknown} [lang]
  * @returns {{ el: HTMLElement, destroy: () => void }}
  */
-function buildEmptyIdeasFilterState(onReset, onOpenSurprise) {
+function buildEmptyIdeasFilterState(onReset, onOpenSurprise, lang = "RU") {
   const box = document.createElement("div");
   box.className = "empty-box ideas-state-box opal";
 
@@ -91,12 +96,11 @@ function buildEmptyIdeasFilterState(onReset, onOpenSurprise) {
 
   const title = document.createElement("h2");
   title.className = "ideas-state-title";
-  title.textContent = "Пока здесь тихо";
+  title.textContent = t("ideas.emptyTitle", lang);
 
   const text = document.createElement("p");
   text.className = "ideas-state-text";
-  text.textContent =
-    "По этому фильтру подборок не нашлось. Посмотри все идеи или попроси Пози выбрать кадр";
+  text.textContent = t("ideas.emptyDesc", lang);
 
   const actions = document.createElement("div");
   actions.className = "ideas-state-actions";
@@ -104,13 +108,13 @@ function buildEmptyIdeasFilterState(onReset, onOpenSurprise) {
   const resetBtn = document.createElement("button");
   resetBtn.type = "button";
   resetBtn.className = "btn-pearl btn-pearl--pill empty-reset-btn";
-  resetBtn.textContent = "Показать все";
+  resetBtn.textContent = t("ideas.showAll", lang);
   resetBtn.addEventListener("click", onReset);
 
   const surpriseBtn = document.createElement("button");
   surpriseBtn.type = "button";
   surpriseBtn.className = "ideas-state-secondary-btn";
-  surpriseBtn.textContent = "Подкинь идею";
+  surpriseBtn.textContent = t("ideas.surprise", lang);
   surpriseBtn.addEventListener("click", onOpenSurprise);
 
   actions.append(resetBtn, surpriseBtn);
@@ -129,6 +133,7 @@ function buildEmptyIdeasFilterState(onReset, onOpenSurprise) {
  *   supportsObserver: boolean,
  *   subscreenClosed: boolean,
  *   addedIds: ReadonlySet<string>,
+ *   lang?: unknown,
  *   onOpenPack: (packId: string) => void,
  *   onQuickAddPack: (pack: import("../../core/ideasTypes.js").IdeaPack) => { ok?: boolean } | void,
  *   onShootPack: (pack: import("../../core/ideasTypes.js").IdeaPack) => void,
@@ -138,11 +143,13 @@ function buildEmptyIdeasFilterState(onReset, onOpenSurprise) {
  * @returns {{ el: HTMLElement, sentinel: HTMLElement | null, destroyMascot: (() => void) | null }}
  */
 export function buildIdeasAllFlow(params) {
+  const lang = normalizeUiLang(params.lang);
   const flow = document.createElement("div");
   flow.className = "ideas-editorial-flow";
 
   flow.appendChild(
     buildHeroCard(params.heroPack, params.addedIds.has(params.heroPack.id), {
+      lang,
       onOpenPack: params.onOpenPack,
       onQuickAddPack: params.onQuickAddPack,
       onShootPack: params.onShootPack
@@ -156,6 +163,7 @@ export function buildIdeasAllFlow(params) {
       packs: shelf.packs,
       previewPacks: shelf.previewPacks,
       addedIds: params.addedIds,
+      lang,
       onOpenShelf: params.onOpenShelf,
       onOpenPack: params.onOpenPack
     });
@@ -164,13 +172,14 @@ export function buildIdeasAllFlow(params) {
 
   const allSection = document.createElement("section");
   allSection.className = "ideas-all-section";
-  allSection.setAttribute("aria-label", "Все подборки");
+  const allPacksLabel = t("ideas.allPacks", lang);
+  allSection.setAttribute("aria-label", allPacksLabel);
 
   const head = document.createElement("div");
   head.className = "ideas-section-head";
   const h2 = document.createElement("h2");
   h2.className = "ideas-section-title";
-  h2.textContent = "Все подборки";
+  h2.textContent = allPacksLabel;
   const count = document.createElement("span");
   count.className = "ideas-section-count tabnum";
   count.textContent = String(params.allCollectionPacks.length);
@@ -188,6 +197,7 @@ export function buildIdeasAllFlow(params) {
     grid.appendChild(
       buildIdeaPosterCard(pack, params.addedIds, {
         variantClass: "idea-pack-card",
+        lang,
         onOpenPack: params.onOpenPack
       })
     );
@@ -205,7 +215,8 @@ export function buildIdeasAllFlow(params) {
     const finale = buildFinaleSurpriseBlock(
       params.allCollectionPacks.length,
       true,
-      params.onOpenSurprise
+      params.onOpenSurprise,
+      lang
     );
     destroyMascot = finale.destroy;
     allSection.appendChild(finale.el);
@@ -220,6 +231,7 @@ export function buildIdeasAllFlow(params) {
  *   activeFilter: import("../../core/ideasTypes.js").IdeaFilter,
  *   filteredPacks: readonly import("../../core/ideasTypes.js").IdeaPack[],
  *   addedIds: ReadonlySet<string>,
+ *   lang?: unknown,
  *   onOpenPack: (packId: string) => void,
  *   onOpenSurprise: () => void,
  *   onResetFilter: () => void
@@ -227,6 +239,7 @@ export function buildIdeasAllFlow(params) {
  * @returns {{ el: HTMLElement, destroyMascot: (() => void) | null }}
  */
 export function buildIdeasFilteredView(params) {
+  const lang = normalizeUiLang(params.lang);
   const wrap = document.createElement("div");
   wrap.className = "ideas-filtered-view";
 
@@ -234,15 +247,15 @@ export function buildIdeasFilteredView(params) {
   head.className = "ideas-section-head ideas-filtered-head";
   const h2 = document.createElement("h2");
   h2.className = "ideas-section-title";
-  h2.textContent = IDEA_FILTERS.find(([k]) => k === params.activeFilter)?.[1] || "Все";
+  h2.textContent = getLocalizedIdeaFilterLabel(params.activeFilter, lang);
   const count = document.createElement("span");
   count.className = "ideas-filtered-count tabnum";
-  count.textContent = pluralCollections(params.filteredPacks.length);
+  count.textContent = pluralCollections(params.filteredPacks.length, lang);
   head.append(h2, count);
   wrap.appendChild(head);
 
   if (params.filteredPacks.length === 0) {
-    const empty = buildEmptyIdeasFilterState(params.onResetFilter, params.onOpenSurprise);
+    const empty = buildEmptyIdeasFilterState(params.onResetFilter, params.onOpenSurprise, lang);
     wrap.appendChild(empty.el);
     return { el: wrap, destroyMascot: empty.destroy };
   }
@@ -253,6 +266,7 @@ export function buildIdeasFilteredView(params) {
     grid.appendChild(
       buildIdeaPosterCard(pack, params.addedIds, {
         variantClass: "idea-pack-card",
+        lang,
         onOpenPack: params.onOpenPack
       })
     );
@@ -260,7 +274,8 @@ export function buildIdeasFilteredView(params) {
   const finale = buildFinaleSurpriseBlock(
     params.filteredPacks.length,
     false,
-    params.onOpenSurprise
+    params.onOpenSurprise,
+    lang
   );
   wrap.append(grid, finale.el);
   return { el: wrap, destroyMascot: finale.destroy };

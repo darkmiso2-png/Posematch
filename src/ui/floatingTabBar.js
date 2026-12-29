@@ -1,6 +1,8 @@
+import { normalizeUiLang } from "../core/i18n.js";
 import { AudioFX } from "../services/audioFx.js";
 import { Haptics } from "../services/hapticsService.js";
 import { createTabBarArmedController, createTabPozyActivity } from "./floatingTabBarArmed.js";
+import { applyI18nTree, markI18n } from "./i18nDom.js";
 import { createSquircleMascot } from "./squircleMascot.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -93,7 +95,7 @@ export function createFloatingTabBar(options) {
 
   const nav = document.createElement("nav");
   nav.className = "tab-bar glass glass--strong opal";
-  nav.setAttribute("aria-label", "Навигация");
+  markI18n(nav, "tab.nav", "aria");
 
   const pill = document.createElement("span");
   pill.className = "tab-sliding-pill";
@@ -106,17 +108,17 @@ export function createFloatingTabBar(options) {
   /**
    * @param {string} id
    * @param {string} iconKind
-   * @param {string} label
+   * @param {string} labelKey
    * @param {() => void} onClick
    */
-  function makeTabBtn(id, iconKind, label, onClick) {
+  function makeTabBtn(id, iconKind, labelKey, onClick) {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "tab-btn";
     btn.dataset.tab = id;
     btn.appendChild(createTabIcon(iconKind));
     const span = document.createElement("span");
-    span.textContent = label;
+    markI18n(span, labelKey);
     btn.appendChild(span);
     btn.addEventListener("click", onClick);
     tabBtns[id] = btn;
@@ -136,12 +138,12 @@ export function createFloatingTabBar(options) {
   const camBtn = document.createElement("button");
   camBtn.type = "button";
   camBtn.className = "tab-cam-btn";
-  camBtn.setAttribute("aria-label", "Открыть камеру");
+  markI18n(camBtn, "tab.openCamera", "aria");
   camBtn.appendChild(pozy.el);
   const camLabel = document.createElement("span");
   camLabel.className = "tab-cam-label is-visible";
   camLabel.setAttribute("aria-hidden", "true");
-  camLabel.textContent = "Снять";
+  markI18n(camLabel, "tab.shoot");
   camSlot.append(camBtn, camLabel);
 
   const armedCtrl = createTabBarArmedController({
@@ -194,10 +196,12 @@ export function createFloatingTabBar(options) {
     }
   }
 
-  const posesBtn = makeTabBtn("hub", "pose", "Позы", () => handleTabClick("hub"));
-  const ideasBtn = makeTabBtn("ideas", "compass", "Идеи", () => handleTabClick("ideas"));
-  const galleryBtn = makeTabBtn("gallery", "gallery", "Галерея", () => handleTabClick("gallery"));
-  const settingsBtn = makeTabBtn("settings", "settings", "Настройки", () => {
+  const posesBtn = makeTabBtn("hub", "pose", "tab.poses", () => handleTabClick("hub"));
+  const ideasBtn = makeTabBtn("ideas", "compass", "tab.ideas", () => handleTabClick("ideas"));
+  const galleryBtn = makeTabBtn("gallery", "gallery", "tab.gallery", () =>
+    handleTabClick("gallery")
+  );
+  const settingsBtn = makeTabBtn("settings", "settings", "tab.settings", () => {
     cancelLaunch();
     if (onOpenSettings) {
       const wasSleeping = activity.registerActivity();
@@ -243,6 +247,8 @@ export function createFloatingTabBar(options) {
 
   /** @param {import("../core/types.js").AppState} state */
   function render(state) {
+    const lang = normalizeUiLang(state.settings?.lang);
+    applyI18nTree(nav, lang);
     const visible =
       TAB_SCREENS.has(state.currentScreen) && !(state.currentScreen === "hub" && state.seriesMode);
     if (!visible || state.currentScreen !== currentScreen) {

@@ -1,3 +1,4 @@
+import { t } from "../core/i18n.js";
 import { parseShareTargetUrl, stripShareTargetParamsFromUrl } from "../core/shareTargetLogic.js";
 import { AudioFX } from "../services/audioFx.js";
 import { playErrorThud } from "../services/audioFxV13.js";
@@ -11,19 +12,20 @@ import { consumePendingSharedPhotos } from "../services/shareTargetService.js";
 export function createImportJsonHandlers(deps) {
   /** @param {string} rawJson */
   function handleImportPosesJson(rawJson) {
-    const res = deps.importPosesCollection(rawJson);
+    const lang = deps.getState().settings.lang;
+    const res = deps.importPosesCollection(rawJson, lang);
     if (!res.ok) {
       if (res.quotaExceeded && !deps.isSheetOpen?.()) {
         playErrorThud(true);
         Haptics.tick();
-        deps.onToast?.("Мало места для новых поз — удали пару старых в «Моих»", { tone: "error" });
+        deps.onToast?.(t("imp.quotaToast", lang), { tone: "error" });
       }
       return res;
     }
     AudioFX.opticalDroplet(true);
     Haptics.tap();
     deps.closeSheet(false);
-    deps.onToast?.(`Импортировано поз: ${res.importedCount}`, { star: true });
+    deps.onToast?.(t("imp.importedN", lang, { n: res.importedCount }), { star: true });
     return res;
   }
 

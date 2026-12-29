@@ -1,4 +1,5 @@
 import { resolveCameraNoPoseUiState } from "../../core/cameraFreeShotLogic.js";
+import { t } from "../../core/i18n.js";
 import { AudioFX } from "../../services/audioFx.js";
 import { setSpeechUnavailableHandler } from "../../services/audioVoiceService.js";
 import { clearActivePose, getState } from "../../state/store.js";
@@ -76,10 +77,7 @@ export function createCameraScreenActions(deps) {
   function notifyMissingRuVoice() {
     if (missingRuVoiceNotified) return;
     missingRuVoiceNotified = true;
-    deps.showNotice(
-      "Озвучка речи недоступна в этом браузере или не установлен русский TTS (включён звуковой сигнал)",
-      "info"
-    );
+    deps.showNotice(t("cam.voiceFallback", getState().settings.lang), "info");
   }
 
   setSpeechUnavailableHandler(() => {

@@ -1,3 +1,4 @@
+import { t } from "../../core/i18n.js";
 import { buildPlaylistUiSnapshot } from "../../core/playlistSessionLogic.js";
 import { AudioFX } from "../../services/audioFx.js";
 import { Haptics } from "../../services/hapticsService.js";
@@ -155,19 +156,23 @@ export function createCameraSeriesBar(options) {
       return;
     }
 
+    const lang = state.settings?.lang || "RU";
+
     if (hasBurst && burstStatus) {
-      const key = `burst:${burstStatus.phase}:${burstStatus.completed}:${burstStatus.total}:${burstStatus.bestBurstIndex ?? ""}`;
+      const key = `burst:${lang}:${burstStatus.phase}:${burstStatus.completed}:${burstStatus.total}:${burstStatus.bestBurstIndex ?? ""}`;
       if (key === renderedKey) return;
       renderedKey = key;
-      playlistDom.renderBurstPill(burstStatus);
+      playlistDom.renderBurstPill(burstStatus, lang);
       return;
     }
 
     if (playlistBanner) {
-      const key = `banner:${playlistBanner.phase}:${playlistBanner.text}`;
+      const bannerText =
+        playlistBanner.phase === "completed" ? t("pl.complete", lang) : playlistBanner.text;
+      const key = `banner:${lang}:${playlistBanner.phase}:${bannerText}`;
       if (key === renderedKey) return;
       renderedKey = key;
-      playlistDom.renderPlaylistBanner(playlistBanner);
+      playlistDom.renderPlaylistBanner({ ...playlistBanner, text: bannerText }, lang);
       return;
     }
 
@@ -178,12 +183,13 @@ export function createCameraSeriesBar(options) {
       poses,
       myPacks: state.myPacks,
       phase: "active",
-      activeRef: state.activeReference
+      activeRef: state.activeReference,
+      lang
     });
-    const key = `pl:${snapshot.index}:${snapshot.total}:${snapshot.poseName}`;
+    const key = `pl:${lang}:${snapshot.index}:${snapshot.total}:${snapshot.poseName}`;
     if (key === renderedKey) return;
     renderedKey = key;
-    playlistDom.renderPlaylistRow(snapshot);
+    playlistDom.renderPlaylistRow(snapshot, lang);
   }
 
   /** @param {import("../cameraBurstPlaylistFlow.js").BurstPillStatus | null} next */

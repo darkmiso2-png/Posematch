@@ -2,7 +2,8 @@
  * Хелперы синхронизации видоискателя, HUD и полосы ментора для Шага 2 онбординга (`v13-welcome-step2`).
  */
 import { AUTO_SHUTTER_HOLD_MS } from "../core/constants.js";
-import { WELCOME_STEP_COPY as C } from "../core/welcomeContentData.js";
+import { t } from "../core/i18n.js";
+import { getWelcomeStepCopy } from "../core/welcomeContentData.js";
 import { computeWelcomeStep5FrameTransform } from "../core/welcomeLogic.js";
 import { renderStep5TrainerSvg } from "./welcomeStageHelpers.js";
 
@@ -71,10 +72,13 @@ export function applyTrainerSvgFrame(opts) {
  *   hud: ReturnType<typeof import("./welcomeStageHelpers.js").createStep5HudDom>,
  *   retryBtn: HTMLButtonElement,
  *   ctaBtn: HTMLButtonElement,
- *   m2: ReturnType<typeof import("./welcomeFinishView.js").W.mentor>
+ *   m2: ReturnType<typeof import("./welcomeFinishView.js").W.mentor>,
+ *   lang?: import("../core/types.js").UiLang
  * }} o
  */
 export function syncTrainerHudAndDock(o) {
+  const lang = o.lang || "RU";
+  const C = getWelcomeStepCopy(lang);
   const [lk, htTier] = [o.tf.tier === "lock", o.tf.tier === "hint"];
   o.stageWrapEl.classList.toggle("is-locked", o.active && lk);
   o.stageWrapEl.classList.toggle("is-hint", o.active && htTier);
@@ -93,20 +97,21 @@ export function syncTrainerHudAndDock(o) {
     "stroke-dashoffset",
     (o.centerCirc * (1 - clamp(o.holdProgress, 0, 1))).toFixed(2)
   );
-  o.vf.centerHoldLblEl.textContent = `${Math.max(0.1, ((1 - o.holdProgress) * AUTO_SHUTTER_HOLD_MS) / 1000).toFixed(1)}с`;
+  const holdSec = Math.max(0.1, ((1 - o.holdProgress) * AUTO_SHUTTER_HOLD_MS) / 1000).toFixed(1);
+  o.vf.centerHoldLblEl.textContent = t("common.secShort", lang, { n: holdSec });
   o.hud.hudArcEl.setAttribute(
     "stroke-dashoffset",
     (o.hudCirc * (1 - o.matchScore / 100)).toFixed(2)
   );
   o.hud.hudStateEl.textContent = o.isCaptured
-    ? "Готово!"
+    ? t("cam.hud.lock", lang)
     : o.isHolding
-      ? "Замри"
+      ? t("wb.st.hold", lang)
       : o.offline
-        ? "Офлайн"
+        ? t("wb.st.offline", lang)
         : htTier
-          ? "Почти!"
-          : "Наводим";
+          ? t("cam.hud.hint", lang)
+          : t("cam.hud.search", lang);
 
   o.retryBtn.style.display = o.offline ? "inline-flex" : "none";
   o.ctaBtn.textContent = o.isCaptured ? C.s2CtaLock : C.s2Cta;

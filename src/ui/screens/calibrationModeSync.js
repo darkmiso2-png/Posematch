@@ -4,6 +4,8 @@ import {
 } from "../../core/calibrationFramingLogic.js";
 import { countActiveSegments } from "../../core/calibrationLogic.js";
 import { hasSwappablePairedJoints } from "../../core/calibrationUnclumpLogic.js";
+import { t } from "../../core/i18n.js";
+import { getConditionLabel } from "../../core/ideasConditions.js";
 import {
   formatTargetPitchPillLabel,
   formatTargetPitchShortLabel,
@@ -14,7 +16,7 @@ import {
   sanitizeFaceGuideStyle,
   sanitizeFaceReferencePose
 } from "../../core/waveBSanitizerHelpers.js";
-import { CALIBRATION_MENTOR_TIPS } from "./calibrationMentorView.js";
+import { getCalibrationMentorTip } from "./calibrationMentorView.js";
 import { CALIBRATION_TRACKING_MODES } from "./calibrationModeDom.js";
 import { CALIBRATION_FACE_STYLES } from "./calibrationPortraitDom.js";
 
@@ -34,48 +36,47 @@ const MIN_SKELETON_SEGMENTS = 2;
  *   noHumanBlocked?: boolean,
  *   cutoutStatus?: import("./calibrationCutoutLoader.js").CutoutLoadStatus,
  *   faceGuideStyle?: import("../../core/faceTypes.js").FaceGuideStyle,
- *   faceStatus?: import("./calibrationFaceLoader.js").FaceLoadStatus
+ *   faceStatus?: import("./calibrationFaceLoader.js").FaceLoadStatus,
+ *   lang?: unknown
  * }} p
  * @returns {{ text: string, showPozy: boolean, puzzled: boolean }}
  */
 export function resolveCalibrationStageHint(p) {
+  const lang = p.lang ?? "RU";
+  const tip = (/** @type {string} */ k) => getCalibrationMentorTip(k, lang);
   if (p.noHumanBlocked) {
-    return { text: CALIBRATION_MENTOR_TIPS.default_nohuman, showPozy: true, puzzled: true };
+    return { text: tip("default_nohuman"), showPozy: true, puzzled: true };
   }
   if (p.trackingMode === "face") {
     if (p.faceStatus === "missing" || p.faceStatus === "error") {
-      return { text: CALIBRATION_MENTOR_TIPS.face_missing, showPozy: true, puzzled: true };
+      return { text: tip("face_missing"), showPozy: true, puzzled: true };
     }
     if (p.faceGuideStyle === "axes") {
-      return { text: CALIBRATION_MENTOR_TIPS.face_axes, showPozy: true, puzzled: false };
+      return { text: tip("face_axes"), showPozy: true, puzzled: false };
     }
-    return { text: CALIBRATION_MENTOR_TIPS.face_oval, showPozy: true, puzzled: false };
+    return { text: tip("face_oval"), showPozy: true, puzzled: false };
   }
   if (p.trackingMode === "silhouette") {
     if ((p.silOpacity ?? DEFAULT_SILHOUETTE_OPACITY) <= 0) {
-      return { text: CALIBRATION_MENTOR_TIPS.sil_hidden, showPozy: true, puzzled: false };
+      return { text: tip("sil_hidden"), showPozy: true, puzzled: false };
     }
     if (p.cutoutStatus === "fallback") {
-      return { text: CALIBRATION_MENTOR_TIPS.sil_fallback, showPozy: true, puzzled: true };
+      return { text: tip("sil_fallback"), showPozy: true, puzzled: true };
     }
-    return { text: CALIBRATION_MENTOR_TIPS.default_silhouette, showPozy: true, puzzled: false };
+    return { text: tip("default_silhouette"), showPozy: true, puzzled: false };
   }
   if (p.isSparse) {
-    return { text: CALIBRATION_MENTOR_TIPS.sparse, showPozy: true, puzzled: true };
+    return { text: tip("sparse"), showPozy: true, puzzled: true };
   }
   if (p.showSwapHint) {
-    return { text: CALIBRATION_MENTOR_TIPS.swap, showPozy: true, puzzled: false };
+    return { text: tip("swap"), showPozy: true, puzzled: false };
   }
   if (p.currentFraming && p.resolvedFraming && p.currentFraming !== "auto") {
-    const framingKey = /** @type {"framing_full" | "framing_waist" | "framing_closeup"} */ (
-      `framing_${p.resolvedFraming}`
-    );
-    if (CALIBRATION_MENTOR_TIPS[framingKey]) {
-      return { text: CALIBRATION_MENTOR_TIPS[framingKey], showPozy: true, puzzled: false };
-    }
+    const frText = tip(`framing_${p.resolvedFraming}`);
+    if (frText) return { text: frText, showPozy: true, puzzled: false };
   }
   return {
-    text: CALIBRATION_MENTOR_TIPS.default_skeleton,
+    text: tip("default_skeleton"),
     showPozy: true,
     puzzled: false
   };
@@ -105,11 +106,13 @@ export function resolveCalibrationStageHint(p) {
  *   faceStatus?: import("./calibrationFaceLoader.js").FaceLoadStatus,
  *   faceData?: import("../../core/faceTypes.js").FaceReferencePose | null,
  *   targetPitchDeg?: number | null,
- *   initialTargetPitchDeg?: number | null
+ *   initialTargetPitchDeg?: number | null,
+ *   lang?: unknown
  * }} p
  */
 export function syncCalibrationModeUi(p) {
   const { dom, draft, trackingMode, isMirrored, isSwappedLr, silOpacity, cutoutStatus } = p;
+  const lang = p.lang ?? "RU";
   const noHumanBlocked = isDraftNoHumanBlocked(draft);
   const isSilhouette = !noHumanBlocked && trackingMode === "silhouette";
   const isFace = !noHumanBlocked && trackingMode === "face";
@@ -133,6 +136,7 @@ export function syncCalibrationModeUi(p) {
   for (const [key] of CALIBRATION_TRACKING_MODES) {
     const btn = dom.modeUi.modeButtons[key];
     if (!btn) continue;
+    if (key === "silhouette") btn.textContent = getConditionLabel("silhouette", lang);
     const selected = !noHumanBlocked && key === trackingMode;
     btn.disabled = noHumanBlocked;
     btn.setAttribute("aria-disabled", String(noHumanBlocked));
@@ -198,7 +202,7 @@ export function syncCalibrationModeUi(p) {
   const cleanPitch = sanitizeTargetPitchDeg(p.targetPitchDeg);
   const initialPitch = sanitizeTargetPitchDeg(p.initialTargetPitchDeg);
   const pitchActive = cleanPitch !== null;
-  dom.modeUi.pitchLabelEl.textContent = formatTargetPitchPillLabel(cleanPitch);
+  dom.modeUi.pitchLabelEl.textContent = formatTargetPitchPillLabel(cleanPitch, lang);
   dom.modeUi.pitchBtn.disabled = faceToolsDisabled;
   dom.modeUi.pitchBtn.setAttribute("aria-disabled", String(faceToolsDisabled));
   dom.modeUi.pitchBtn.classList.toggle("is-active", pitchActive);
@@ -206,8 +210,8 @@ export function syncCalibrationModeUi(p) {
   dom.modeUi.pitchBtn.setAttribute(
     "aria-label",
     pitchActive
-      ? `Целевой ракурс камеры: ${formatTargetPitchShortLabel(cleanPitch)}`
-      : "Целевой ракурс камеры: любой"
+      ? t("pitch.calVal", lang, { val: formatTargetPitchShortLabel(cleanPitch, lang) })
+      : t("pitch.calAny", lang)
   );
 
   const qrSoftDisabled = noHumanBlocked || !isSkeleton || isSparse;
@@ -245,12 +249,12 @@ export function syncCalibrationModeUi(p) {
   dom.resetBtn.disabled = !hasResettable;
 
   dom.subtitleEl.textContent = noHumanBlocked
-    ? "Человек не найден"
+    ? t("calib.noHumanShort", lang)
     : isFace
-      ? "Портрет"
+      ? t("poses.filterCloseup", lang)
       : isSilhouette
-        ? "По силуэту"
-        : formatCalibrationHeaderSubtitle(p.currentFraming, p.resolvedFraming);
+        ? t("calib.bySilhouette", lang)
+        : formatCalibrationHeaderSubtitle(p.currentFraming, p.resolvedFraming, lang);
 
   const hint = resolveCalibrationStageHint({
     trackingMode,
@@ -264,12 +268,14 @@ export function syncCalibrationModeUi(p) {
     noHumanBlocked,
     cutoutStatus,
     faceGuideStyle: faceStyle,
-    faceStatus
+    faceStatus,
+    lang
   });
   dom.mentorUi.syncStrip({
     defaultText: hint.text,
     mode: trackingMode,
     noHumanBlocked,
-    puzzled: hint.puzzled
+    puzzled: hint.puzzled,
+    lang
   });
 }

@@ -1,3 +1,4 @@
+import { t } from "../core/i18n.js";
 import { AudioFX } from "../services/audioFx.js";
 import { Haptics } from "../services/hapticsService.js";
 import { buildSurpriseSaveBar } from "./ideasSurpriseActions.js";
@@ -12,7 +13,6 @@ import {
  * @param {{
  *   headSq: HTMLElement,
  *   isEn: boolean,
- *   t: (ru: string, en: string) => string,
  *   curIdx: number,
  *   pool: ReturnType<typeof import("../core/ideaSurpriseLogic.js").buildSurprisePool>,
  *   history: import("../core/ideasTypes.js").SurpriseHistoryEntry[],
@@ -34,7 +34,6 @@ export function buildSurpriseSheetTopControls(opts) {
   const {
     headSq,
     isEn,
-    t,
     curIdx,
     pool,
     history,
@@ -51,6 +50,7 @@ export function buildSurpriseSheetTopControls(opts) {
     onSelectContext,
     onToggleHomeProp
   } = opts;
+  const lang = isEn ? "EN" : "RU";
 
   const head = buildSurpriseHeader({
     headSq,
@@ -85,10 +85,7 @@ export function buildSurpriseSheetTopControls(opts) {
       const freshIds = deps.getState().ideaSetIds ?? [];
       const res = deps.onShootIdeaSet?.(freshIds);
       if (res && !res.ok) {
-        onStatusChange(
-          res.error || t("Не удалось запустить твою подборку.", "Could not start your set."),
-          ""
-        );
+        onStatusChange(res.error || t("ideas.surpStartErr", lang), "");
       }
     },
     onSaveSet: () => {
@@ -97,13 +94,10 @@ export function buildSurpriseSheetTopControls(opts) {
       const freshIds = deps.getState().ideaSetIds ?? [];
       const res = deps.onSaveIdeaSet?.(freshIds);
       if (res && !res.ok) {
-        onStatusChange(
-          res.error || t("Не удалось сохранить подборку.", "Could not save your set."),
-          ""
-        );
+        onStatusChange(res.error || t("ideas.savePackErr", lang), "");
         return;
       }
-      onStatusChange("", t("Сохранено в «Мои подборки»", "Saved to My Packs"));
+      onStatusChange("", t("ideas.surpSaved", lang));
     }
   });
 
@@ -122,7 +116,6 @@ export function buildSurpriseSheetTopControls(opts) {
  * Собирает нижние кнопки действий карточки «Подкинь идею» (пропуск, в набор, снять сейчас).
  * @param {{
  *   isEn: boolean,
- *   t: (ru: string, en: string) => string,
  *   inSet: boolean,
  *   pose: import("../core/types.js").PoseReference,
  *   errBox: HTMLElement,
@@ -132,7 +125,8 @@ export function buildSurpriseSheetTopControls(opts) {
  * }} opts
  */
 export function buildSurpriseSheetActions(opts) {
-  const { isEn, t, inSet, pose, errBox, ctx, deps, getDeckCtrl } = opts;
+  const { isEn, inSet, pose, errBox, ctx, deps, getDeckCtrl } = opts;
+  const lang = isEn ? "EN" : "RU";
   return buildSurpriseActions({
     isEn,
     inSet,
@@ -142,8 +136,7 @@ export function buildSurpriseSheetActions(opts) {
       errBox.hidden = true;
       const res = deps.onShootSinglePose?.(pose);
       if (res && !res.ok) {
-        errBox.textContent =
-          res.error || t("Не удалось открыть камеру.", "Could not open the camera.");
+        errBox.textContent = res.error || t("ideas.openCamErr", lang);
         errBox.hidden = false;
       } else if (!deps.onShootSinglePose) {
         AudioFX.poseSelect(true);

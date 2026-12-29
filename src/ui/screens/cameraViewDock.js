@@ -6,6 +6,7 @@ import {
 import { AudioFX } from "../../services/audioFx.js";
 import { Haptics } from "../../services/hapticsService.js";
 import { getState, updateSettings } from "../../state/store.js";
+import { markI18n } from "../i18nDom.js";
 import { createUiIcon } from "../uiIcons.js";
 import { createCameraAdjustDock } from "./cameraAdjustDock.js";
 import {
@@ -14,10 +15,9 @@ import {
   buildViewDockUtilityRow
 } from "./cameraDockHelpers.js";
 import {
-  ADJUST_MENTOR_ALT,
-  ADJUST_MENTOR_PRIMARY,
-  STYLE_MENTOR_TIPS,
-  createCameraDockMentor
+  createCameraDockMentor,
+  getAdjustMentorTip,
+  getStyleMentorTip
 } from "./cameraDockMentor.js";
 import { createCameraStyleTrack } from "./cameraStylePaneHelpers.js";
 
@@ -43,12 +43,14 @@ export function createCameraViewDock(callbacks) {
   let activeStyleTipKey = "skeleton";
   let adjustAltTip = false;
   let lastEyeVisible = true;
+  /** @type {import("../../core/types.js").UiLang} */
+  let lastLang = getState().settings.lang || "RU";
 
   const triggerBtn = document.createElement("button");
   triggerBtn.type = "button";
   triggerBtn.id = "btn-morph-view";
   triggerBtn.className = "morph-trigger-btn";
-  triggerBtn.setAttribute("aria-label", "Вид позы");
+  markI18n(triggerBtn, "cam.dock.viewTitle", "aria");
   triggerBtn.setAttribute("aria-expanded", "false");
 
   const icWrap = document.createElement("span");
@@ -56,7 +58,7 @@ export function createCameraViewDock(callbacks) {
   icWrap.appendChild(createUiIcon("layers", 16, 1.8));
   const lbl = document.createElement("span");
   lbl.className = "morph-trigger-lbl";
-  lbl.textContent = "Вид";
+  markI18n(lbl, "cam.dock.viewShort", "text", lastLang);
   triggerBtn.append(icWrap, lbl);
 
   const pane = document.createElement("div");
@@ -113,8 +115,8 @@ export function createCameraViewDock(callbacks) {
   subpane.append(styleTrack.el, ctlRow, utilityRow);
 
   const dockMentor = createCameraDockMentor({
-    initialText: STYLE_MENTOR_TIPS.skeleton,
-    ariaLabel: "Подсказка Пози по виду позы",
+    initialText: getStyleMentorTip("skeleton", lastLang),
+    ariaKey: "cam.dock.viewMentorAria",
     onTap: () => {
       if (activeTab === "adjust") {
         adjustAltTip = !adjustAltTip;
@@ -127,10 +129,10 @@ export function createCameraViewDock(callbacks) {
 
   function syncMentorText() {
     if (activeTab === "adjust") {
-      dockMentor.setText(adjustAltTip ? ADJUST_MENTOR_ALT : ADJUST_MENTOR_PRIMARY);
+      dockMentor.setText(getAdjustMentorTip(adjustAltTip, lastLang));
       return;
     }
-    dockMentor.setText(STYLE_MENTOR_TIPS[activeStyleTipKey] || STYLE_MENTOR_TIPS.ghost);
+    dockMentor.setText(getStyleMentorTip(activeStyleTipKey, lastLang));
   }
 
   /** @param {"style" | "adjust"} nextTab */
@@ -185,6 +187,7 @@ export function createCameraViewDock(callbacks) {
 
   /** @param {import("../../core/types.js").AppState} state */
   function render(state) {
+    lastLang = state.settings.lang || "RU";
     if (!state.activeReference && activeTab !== "style") {
       setActiveTab("style");
     }
@@ -193,7 +196,7 @@ export function createCameraViewDock(callbacks) {
     const isSilhouette = isSilhouetteTrackingMode(state.activeReference);
     const isFace = isFaceTrackingMode(state.activeReference);
     const mode = isFace ? "face" : isSilhouette ? "silhouette" : "skeleton";
-    styleTrack.rebuild(mode);
+    styleTrack.rebuild(mode, lastLang);
 
     const effectiveStyle = resolveEffectiveCameraOverlayStyle(state.activeReference, overlayStyle);
     const activeKey = isFace

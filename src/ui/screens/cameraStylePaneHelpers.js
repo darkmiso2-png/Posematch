@@ -1,6 +1,7 @@
 import { AudioFX } from "../../services/audioFx.js";
 import { Haptics } from "../../services/hapticsService.js";
 import { getState, setCameraFaceGuideStyle, updateSettings } from "../../state/store.js";
+import { markI18n } from "../i18nDom.js";
 import {
   FACE_STYLE_OPTIONS,
   SILHOUETTE_STYLE_OPTIONS,
@@ -22,7 +23,7 @@ export function createCameraStyleTrack(opts) {
   const segTrack = document.createElement("div");
   segTrack.className = "seg-track seg-track--4 ov-style-track";
   segTrack.setAttribute("role", "radiogroup");
-  segTrack.setAttribute("aria-label", "Стиль контура позы");
+  markI18n(segTrack, "cam.dock.styleAria", "aria");
 
   const segThumb = document.createElement("span");
   segThumb.className = "seg-sliding-thumb";
@@ -31,8 +32,8 @@ export function createCameraStyleTrack(opts) {
   /** @type {Map<string, HTMLButtonElement>} */
   const styleButtons = new Map();
 
-  /** @param {"skeleton" | "face" | "silhouette"} mode */
-  function rebuild(mode) {
+  /** @param {"skeleton" | "face" | "silhouette"} mode @param {unknown} [lang] */
+  function rebuild(mode, lang = "RU") {
     if (renderedStyleMode === mode) return;
     renderedStyleMode = mode;
     styleButtons.clear();
@@ -57,7 +58,7 @@ export function createCameraStyleTrack(opts) {
       }
       btn.setAttribute("role", "radio");
       btn.setAttribute("aria-checked", "false");
-      btn.textContent = opt.label;
+      markI18n(btn, opt.i18nKey, "text", lang);
       btn.addEventListener("click", () => {
         AudioFX.tabClick();
         Haptics.tick();

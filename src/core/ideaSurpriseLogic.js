@@ -9,22 +9,6 @@ const SURPRISE_FLICK_VELOCITY_PX_MS = 0.45;
 export const SURPRISE_DRAG_FLICK_VELOCITY_PX_MS = 0.32;
 export const SURPRISE_HISTORY_LIMIT = 20;
 
-/** @type {readonly [import("./ideasTypes.js").SurpriseContext, string][]} */
-export const SURPRISE_CONTEXT_CHIPS = Object.freeze([
-  ["anywhere", "Где угодно"],
-  ["home", "Дома"],
-  ["street", "Улица"],
-  ["duo", "Вдвоём"]
-]);
-
-/** @type {readonly [import("./ideasTypes.js").SurpriseHomeProp, string][]} */
-export const SURPRISE_HOME_PROP_CHIPS = Object.freeze([
-  ["no_props", "Без всего"],
-  ["chair", "Есть стул"],
-  ["mirror", "Зеркало"],
-  ["bare_wall", "Стена"]
-]);
-
 /**
  * Локализованные чипы контекста «Подкинь идею» (`RU | EN`).
  * @param {unknown} [lang]

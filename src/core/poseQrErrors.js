@@ -3,26 +3,13 @@
  */
 import { t } from "./i18n.js";
 
-export const POSE_QR_ERRORS = Object.freeze({
-  skeletonOnly: "QR-код доступен только для поз в режиме «Скелет».",
-  invalidPoseData: "Некорректные данные позы для кодирования в QR.",
-  tooFewEncode: "В позе слишком мало активных точек скелета для QR-кода.",
-  emptyPayload: "Ссылка позы пустая или повреждена.",
-  unsupportedVersion: "Неподдерживаемая версия ссылки позы.",
-  truncatedPayload: "Ссылка позы обрезана или повреждена.",
-  unsupportedBinary: "Неподдерживаемая бинарная версия позы.",
-  invalidFlags: "Некорректные флаги в ссылке позы.",
-  invalidFraming: "Некорректное кадрирование в ссылке позы.",
-  invalidLength: "Неверная длина данных в ссылке позы.",
-  invalidUtf8: "Повреждённая кодировка названия позы.",
-  tooFewDecode: "В QR-позе слишком мало активных точек скелета.",
-  invalidIdeaId: "Некорректный идентификатор позы каталога.",
-  defaultPoseName: "Поза из QR"
-});
+/**
+ * @typedef {"skeletonOnly" | "invalidPoseData" | "tooFewEncode" | "emptyPayload" | "unsupportedVersion" | "truncatedPayload" | "unsupportedBinary" | "invalidFlags" | "invalidFraming" | "invalidLength" | "invalidUtf8" | "tooFewDecode" | "invalidIdeaId" | "defaultPoseName"} PoseQrErrorKey
+ */
 
 /**
  * Возвращает локализованный текст ошибки QR-кодека по ключу (`RU | EN`).
- * @param {keyof typeof POSE_QR_ERRORS} key
+ * @param {PoseQrErrorKey} key
  * @param {unknown} [lang]
  * @returns {string}
  */

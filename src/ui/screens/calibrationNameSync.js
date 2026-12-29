@@ -1,3 +1,4 @@
+import { t } from "../../core/i18n.js";
 import { getState, renameSavedCalibration } from "../../state/store.js";
 
 /**
@@ -29,7 +30,8 @@ export function createCalibrationNameSync(opts) {
     clearNotice
   } = opts;
 
-  let committedName = "Моя поза";
+  const uiLang = () => getState().settings.lang;
+  let committedName = t("calib.defaultName", uiLang());
   let editing = false;
   let backPointerActive = false;
   let docListenersBound = false;
@@ -57,7 +59,7 @@ export function createCalibrationNameSync(opts) {
     backPointerActive = false;
     pendingError = null;
     hasRenameNotice = false;
-    committedName = draft?.name?.trim() || "Моя поза";
+    committedName = draft?.name?.trim() || t("calib.defaultName", uiLang());
     nameInput.hidden = true;
     titleBtn.hidden = false;
     titleEl.textContent = committedName;
@@ -127,7 +129,7 @@ export function createCalibrationNameSync(opts) {
     if (isSaved) {
       const res = renameSavedCalibration(draft.id, nextName);
       if (!res.ok) {
-        pendingError = res.error || "Не удалось сохранить название позы.";
+        pendingError = res.error || t("calib.nameSaveErr", uiLang());
         hasRenameNotice = true;
         syncDisplayedName(committedName);
         showNotice(pendingError, "error");

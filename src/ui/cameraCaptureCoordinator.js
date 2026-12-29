@@ -1,4 +1,5 @@
 import { SHUTTER_COOLDOWN_MS } from "../core/constants.js";
+import { t } from "../core/i18n.js";
 import { syncFlashDiagnostics, turnOffTorchSafe } from "../services/cameraFlashService.js";
 import { getActiveVideoTrack } from "../services/cameraService.js";
 import { getState } from "../state/store.js";
@@ -86,7 +87,9 @@ export function createCameraCaptureCoordinator(deps) {
         cur.runtime.holdMs = 0;
         cur.runtime.shutterCooldownMs = SHUTTER_COOLDOWN_MS;
         burstPlaylistFlow.handleBurstFinished(savedCount, frames);
-        if (cur.activeReference) cameraView.updateHud(lastBurstScore, "Снимок сохранён!", 0);
+        if (cur.activeReference) {
+          cameraView.updateHud(lastBurstScore, t("cam.shotSaved", cur.settings.lang), 0);
+        }
       }
       if (!cameraView.isDockOpen?.()) {
         deps.onShotSaved?.({ mode: "burst", score: lastBurstScore, burstCount: savedCount });
@@ -111,7 +114,8 @@ export function createCameraCaptureCoordinator(deps) {
     if (st.settings.captureMode !== "burst" || !st.activeReference) {
       const saved = await deps.takeShot(score, mirrorCamera, fromGesture, buildFlashContext(false));
       if (saved) {
-        if (st.activeReference) cameraView.updateHud(score, "Снимок сохранён!", 0);
+        if (st.activeReference)
+          cameraView.updateHud(score, t("cam.shotSaved", st.settings.lang), 0);
         if (!cameraView.isDockOpen?.()) {
           const toastMode = !st.activeReference ? "manual" : st.settings.captureMode;
           deps.onShotSaved?.({ mode: toastMode, score });

@@ -2,6 +2,8 @@
  * Строитель шапки экрана «Позы» и динамического фейда ленты фильтров
  * (pre-extract из `src/ui/screens/posesShelfHelpers.js` для соблюдения бюджета строк).
  */
+import { t } from "../../core/i18n.js";
+import { markI18n } from "../i18nDom.js";
 import { createUiIcon } from "../uiIcons.js";
 
 /**
@@ -29,7 +31,7 @@ export function buildPosesHeader(onUploadPhoto, onToggleFav, onToggleSeries) {
 
   const titleEl = document.createElement("h1");
   titleEl.className = "hub-title";
-  titleEl.textContent = "Позы";
+  markI18n(titleEl, "tab.poses");
 
   const countEl = document.createElement("span");
   countEl.className = "hub-count tabnum";
@@ -43,9 +45,9 @@ export function buildPosesHeader(onUploadPhoto, onToggleFav, onToggleSeries) {
   seriesTriggerBtn.type = "button";
   seriesTriggerBtn.id = "poses-btn-series";
   seriesTriggerBtn.className = "series-trigger-btn";
-  seriesTriggerBtn.setAttribute("aria-label", "Собрать подборку");
+  markI18n(seriesTriggerBtn, "poses.buildPack", "aria");
   const seriesTriggerTxt = document.createElement("span");
-  seriesTriggerTxt.textContent = "Собрать";
+  markI18n(seriesTriggerTxt, "poses.buildShort");
   seriesTriggerBtn.append(createUiIcon("layers", 13, 1.9), seriesTriggerTxt);
   seriesTriggerBtn.addEventListener("click", onToggleSeries);
 
@@ -53,7 +55,7 @@ export function buildPosesHeader(onUploadPhoto, onToggleFav, onToggleSeries) {
   favFilterBtn.type = "button";
   favFilterBtn.id = "poses-btn-fav";
   favFilterBtn.className = "circle-btn fav-filter-btn opal";
-  favFilterBtn.setAttribute("aria-label", "Только избранное");
+  markI18n(favFilterBtn, "poses.favOnly", "aria");
   favFilterBtn.setAttribute("aria-pressed", "false");
   favFilterBtn.appendChild(createUiIcon("heart", 16, 1.65, "none"));
   favFilterBtn.addEventListener("click", onToggleFav);
@@ -64,7 +66,7 @@ export function buildPosesHeader(onUploadPhoto, onToggleFav, onToggleSeries) {
   uploadBtn.className = "btn-pearl upload-pill-btn";
   uploadBtn.appendChild(createUiIcon("plus", 14, 2.3));
   const uploadSpan = document.createElement("span");
-  uploadSpan.textContent = "Из фото";
+  markI18n(uploadSpan, "poses.fromPhoto");
   uploadBtn.appendChild(uploadSpan);
   uploadBtn.addEventListener("click", onUploadPhoto);
 
@@ -90,13 +92,13 @@ export function buildPosesSeriesHeader(onCancelSeries) {
   cancelBtn.type = "button";
   cancelBtn.className = "series-cancel-btn";
   const cancelLabel = document.createElement("span");
-  cancelLabel.textContent = "Отмена";
+  markI18n(cancelLabel, "common.cancel");
   cancelBtn.append(createUiIcon("x", 13, 2.2), cancelLabel);
   cancelBtn.addEventListener("click", onCancelSeries);
 
   const seriesCountEl = document.createElement("span");
   seriesCountEl.className = "poses-series-count tabnum";
-  seriesCountEl.textContent = "Выбрано: 0";
+  seriesCountEl.textContent = t("poses.selectedN", "RU", { n: 0 });
 
   seriesHeader.append(cancelBtn, seriesCountEl);
   return { seriesHeader, seriesCountEl };

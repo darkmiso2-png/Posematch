@@ -2,20 +2,22 @@
  * Построитель DOM для darkroom-этапа Pre-Crop одной позы (`v1.3`).
  * Чистый DOM API, только токены Lens Coating.
  */
+import { t } from "../core/i18n.js";
+import { markI18n } from "./i18nDom.js";
 import { createSquircleMascot } from "./squircleMascot.js";
 import { createUiIcon } from "./uiIcons.js";
 
 const RATIOS = /** @type {const} */ ([
-  ["free", "Свободно"],
-  ["3:4", "3:4"],
-  ["4:3", "4:3"],
-  ["1:1", "1:1"]
+  ["free", "crop.free"],
+  ["3:4", ""],
+  ["4:3", ""],
+  ["1:1", ""]
 ]);
 const CORNERS = /** @type {const} */ ([
-  ["tl", "Верхний левый угол"],
-  ["tr", "Верхний правый угол"],
-  ["bl", "Нижний левый угол"],
-  ["br", "Нижний правый угол"]
+  ["tl", "crop.tl"],
+  ["tr", "crop.tr"],
+  ["bl", "crop.bl"],
+  ["br", "crop.br"]
 ]);
 
 /**
@@ -36,12 +38,12 @@ function mk(tag, cls = "", text = "", id = "") {
 export function buildPreCropDom(container) {
   const screen = mk("section", "precrop-screen", "", "precrop-screen");
   screen.hidden = true;
-  screen.setAttribute("aria-label", "Выдели позу");
+  markI18n(screen, "crop.title", "aria");
 
   const backBtn = mk("button", "calib-pill-nav clear-glass", "", "precrop-back-btn");
-  backBtn.append(createUiIcon("back", 15, 2), mk("span", "", "Назад"));
-  const titleEl = mk("b", "precrop-head-title", "Выдели позу", "precrop-title");
-  const resetLabelEl = mk("span", "", "Сброс", "precrop-reset-label");
+  backBtn.append(createUiIcon("back", 15, 2), markI18n(mk("span"), "common.back"));
+  const titleEl = markI18n(mk("b", "precrop-head-title", "", "precrop-title"), "crop.title");
+  const resetLabelEl = markI18n(mk("span", "", "", "precrop-reset-label"), "common.reset");
   const resetBtn = mk("button", "calib-pill-nav clear-glass", "", "precrop-reset-btn");
   resetBtn.disabled = true;
   resetBtn.appendChild(resetLabelEl);
@@ -53,7 +55,7 @@ export function buildPreCropDom(container) {
   const photoFrame = mk("div", "precrop-photo-frame", "", "precrop-photo-frame");
   const photoClip = mk("div", "precrop-photo-clip");
   const photoImg = mk("img", "precrop-photo", "", "precrop-photo");
-  photoImg.alt = "Фото для обрезки";
+  photoImg.alt = t("crop.photoAlt", "RU");
   const rectEl = mk("div", "precrop-rect", "", "precrop-rect");
   for (const c of [
     "precrop-thirds-h1",
@@ -69,10 +71,10 @@ export function buildPreCropDom(container) {
   photoClip.append(photoImg, rectEl);
 
   const handlesWrap = mk("div", "precrop-rect-handles", "", "precrop-rect-handles");
-  const handleButtons = CORNERS.map(([id, label]) => {
+  const handleButtons = CORNERS.map(([id, key]) => {
     const b = mk("button", `precrop-handle precrop-handle--${id}`);
     b.dataset.corner = id;
-    b.setAttribute("aria-label", label);
+    markI18n(b, key, "aria");
     handlesWrap.appendChild(b);
     return b;
   });
@@ -97,19 +99,15 @@ export function buildPreCropDom(container) {
     fixedExpression: "happy"
   });
   pozySlot.appendChild(mascot.el);
-  const pozyTextEl = mk(
-    "span",
-    "precrop-pozy-text",
-    "Оставь в рамке одного человека — так я точнее найду все точки позы",
-    "precrop-pozy-text"
-  );
+  const pozyTextEl = mk("span", "precrop-pozy-text", t("crop.tipFree", "RU"), "precrop-pozy-text");
   pozyWhisperBtn.append(pozySlot, pozyTextEl);
 
   const ratioBar = mk("div", "precrop-chips", "", "precrop-ratio-bar");
   ratioBar.setAttribute("role", "group");
-  ratioBar.setAttribute("aria-label", "Пропорции обрезки");
-  const ratioButtons = RATIOS.map(([val, label], i) => {
-    const b = mk("button", `precrop-chip${i === 0 ? " is-active" : ""}`, label);
+  markI18n(ratioBar, "crop.ratiosAria", "aria");
+  const ratioButtons = RATIOS.map(([val, i18nKey], i) => {
+    const b = mk("button", `precrop-chip${i === 0 ? " is-active" : ""}`, i18nKey ? "" : val);
+    if (i18nKey) markI18n(b, i18nKey);
     b.dataset.ratio = val;
     b.setAttribute("aria-pressed", String(i === 0));
     ratioBar.appendChild(b);
@@ -119,7 +117,7 @@ export function buildPreCropDom(container) {
   const ctaBtn = mk(
     "button",
     "btn-pearl btn-pearl--pill precrop-cta tabnum",
-    "Найти позу",
+    t("crop.ctaFind", "RU"),
     "precrop-cta"
   );
   const dock = mk("div", "precrop-dock");

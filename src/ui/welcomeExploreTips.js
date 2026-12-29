@@ -1,10 +1,11 @@
 /**
  * Шаг 1 добровольного тура (`v13-tour-tips`, 2×2 советы Пози) и SVG-рендер X-Ray (`v13-tour-xray`).
  */
+import { t } from "../core/i18n.js";
 import {
-  WELCOME_SETUP_TIPS as TIPS,
-  WELCOME_STEP_COPY as C,
-  WELCOME_XRAY_DATA as XRAY
+  getWelcomeSetupTips,
+  getWelcomeStepCopy,
+  getWelcomeXrayData
 } from "../core/welcomeContentData.js";
 import { computeWelcomeCoverTransform } from "../core/welcomeLogic.js";
 import { playMentorTip } from "../services/audioFxBasket2.js";
@@ -14,11 +15,14 @@ import { W } from "./welcomeFinishView.js";
  * Собирает панель Шага 1 тура (`v13-tour-tips`: 2×2 карточки советов и ментор-полоса Пози).
  * @param {{
  *   go: (stepId: import("../core/welcomeLogic.js").WelcomeAnyStepId, dir: -1 | 1) => void,
- *   timers: Record<string, number>
+ *   timers: Record<string, number>,
+ *   lang?: import("../core/types.js").UiLang
  * }} opts
  */
-export function createWelcomeTourTipsPanel({ go, timers }) {
+export function createWelcomeTourTipsPanel({ go, timers, lang = "RU" }) {
   const { h, hb, ic } = W;
+  const TIPS = getWelcomeSetupTips(lang);
+  const C = getWelcomeStepCopy(lang);
   const A1 = { a: 1 };
   let activeTipId = /** @type {string} */ (TIPS[0].id);
 
@@ -46,12 +50,24 @@ export function createWelcomeTourTipsPanel({ go, timers }) {
     h("h2.wb-title", C.tourTipsTitle),
     h("p.wb-setup-sub", C.tourTipsSub)
   );
-  const tipsGrid = h("div.wb-setup-grid", { role: "group", l: "Советы" }, ...setupBtns);
-  const tipsActs = W.acts(go, null, "v13-tour-audio", "wb-s7-setup-next", C.tourTipsCta);
+  const tipsGrid = h(
+    "div.wb-setup-grid",
+    { role: "group", l: t("wb.ch.tipsTag", lang) },
+    ...setupBtns
+  );
+  const tipsActs = W.acts(
+    go,
+    null,
+    "v13-tour-audio",
+    "wb-s7-setup-next",
+    C.tourTipsCta,
+    null,
+    lang
+  );
   const tipsBot = h("div!CE", mTips.el, tipsActs);
   const tipsPanel = h(
     "section#panel-tour-tips.wb-step-panel.wb-setup-panel!CB",
-    { "data-panel": "v13-tour-tips", l: "Тур 1: Советы съёмки" },
+    { "data-panel": "v13-tour-tips", l: t("wb.ch.t1Aria", lang) },
     tipsHero,
     tipsGrid,
     tipsBot
@@ -83,7 +99,8 @@ export function createWelcomeTourTipsPanel({ go, timers }) {
  *   xraySvg: SVGElement,
  *   activeXrayId: string,
  *   primitives: typeof import("./welcomeExploreViews.js").P,
- *   onSelectPoint: (pointId: string) => void
+ *   onSelectPoint: (pointId: string) => void,
+ *   lang?: import("../core/types.js").UiLang
  * }} opts
  */
 export function renderWelcomeTourXraySvg({
@@ -92,9 +109,11 @@ export function renderWelcomeTourXraySvg({
   xraySvg,
   activeXrayId,
   primitives,
-  onSelectPoint
+  onSelectPoint,
+  lang = "RU"
 }) {
   const { s } = W;
+  const XRAY = getWelcomeXrayData(lang);
   const { cal, box, mapJoints, bones, line, joints, circ } = primitives;
   const [wt, ht] = W.sz(xrayStage, 260, 180, 358, 340);
   const cd = cal(XRAY.photoUrl);

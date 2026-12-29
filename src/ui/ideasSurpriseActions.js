@@ -2,6 +2,8 @@
  * Строители 3-карточной сцены, шёпота и панели сохранения шторки «Подкинь идею»
  * (pre-extract из `src/ui/ideasSurpriseSheetView.js` для соблюдения бюджета строк).
  */
+import { t } from "../core/i18n.js";
+import { getLocalizedPoseName } from "../core/i18nCatalogEn.js";
 import { IDEA_PACKS } from "../core/ideaPacksData.js";
 import { buildSurprisePool } from "../core/ideaSurpriseLogic.js";
 import { IDEA_WARMUP_TAG_EN, IDEA_WARMUP_TAG_RU } from "../core/ideasConditions.js";
@@ -49,8 +51,8 @@ export function buildSurpriseDeckStage({
   enterDir,
   reduced
 }) {
-  /** @param {string} ru @param {string} en */
-  const t = (ru, en) => (isEn ? en : ru);
+  const lang = isEn ? "EN" : "RU";
+  const poseName = getLocalizedPoseName(item.pose, lang) || item.pose.name;
 
   const deckStage = mkEl("div", "surprise-deck-stage");
   const backCard = mkEl("div", "surprise-deck-ghost surprise-deck-ghost--2 surprise-deck-back");
@@ -64,16 +66,16 @@ export function buildSurpriseDeckStage({
   const cardEl = mkEl("div", "surprise-single-card");
   cardEl.setAttribute("role", "button");
   cardEl.setAttribute("tabindex", "0");
-  cardEl.setAttribute("aria-label", item.pose.name);
+  cardEl.setAttribute("aria-label", poseName);
   if (enterDir && !reduced) cardEl.classList.add(`is-entering-${enterDir}`);
 
-  const skipStamp = buildSurpriseSwipeStamp("skip", "reset", t("Дальше", "Next"));
+  const skipStamp = buildSurpriseSwipeStamp("skip", "reset", t("common.next", lang));
   const saveStamp = buildSurpriseSwipeStamp(
     "save",
     inSet ? "check" : "plus",
-    inSet ? t("Уже в подборке", "In set") : t("В подборку", "Add to set")
+    t(inSet ? "ideas.surpAlready" : "ideas.addToPack", lang)
   );
-  cardEl.append(createSheetPoseCover(item.pose, item.pose.name), skipStamp, saveStamp);
+  cardEl.append(createSheetPoseCover(item.pose, poseName), skipStamp, saveStamp);
   deckStage.append(backCard, nextCard, cardEl);
 
   return { deckStage, ghost: backCard, nextCard, cardEl, skipStamp, saveStamp };
@@ -121,6 +123,7 @@ export function buildSurpriseSaveBar({
   onShootSet,
   onSaveSet
 }) {
+  const lang = isEn ? "EN" : "RU";
   if (count <= 0) {
     if (!noticeText) return null;
     const notice = mkEl("div", "surprise-save-notice");
@@ -132,15 +135,12 @@ export function buildSurpriseSaveBar({
   const shootPill = mkEl("button", "surprise-set-pill tabnum");
   shootPill.append(
     createUiIcon("check", 12, 2.5),
-    mkEl("span", "", isEn ? `In set: ${count}` : `В подборке: ${count}`)
+    mkEl("span", "", t("ideas.surpCount", lang, { n: count }))
   );
   shootPill.addEventListener("click", onShootSet);
 
   const saveBtn = mkEl("button", "surprise-save-my-btn");
-  saveBtn.append(
-    mkEl("span", "", isEn ? "Save to Mine" : "Сохранить в Мои"),
-    createUiIcon("next", 12, 2.2)
-  );
+  saveBtn.append(mkEl("span", "", t("ideas.surpSaveMine", lang)), createUiIcon("next", 12, 2.2));
   saveBtn.addEventListener("click", onSaveSet);
 
   bar.append(shootPill, saveBtn);

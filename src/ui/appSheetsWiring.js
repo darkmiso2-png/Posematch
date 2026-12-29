@@ -1,3 +1,4 @@
+import { t } from "../core/i18n.js";
 import { formatExportToastText, serializePosesCollection } from "../core/poseTransferLogic.js";
 import { AudioFX } from "../services/audioFx.js";
 import { playErrorThud } from "../services/audioFxV13.js";
@@ -62,13 +63,19 @@ export function createAppSheetsWiring(deps) {
         onSelectUiLang: (lang) => {
           AudioFX.playTick();
           Haptics.tick();
-          updateSettings({ lang });
+          const res = updateSettings({ lang });
+          if (!res.ok && res.quotaExceeded) {
+            deps.onToast(res.error || t("set.saveErr", getState().settings.lang), {
+              tone: "error"
+            });
+            return;
+          }
           bottomSheet?.close(false);
         },
         onImportPosesJson: (rawJson) =>
           importFlow?.handleImportPosesJson(rawJson) ?? {
             ok: false,
-            error: "Импорт недоступен."
+            error: t("imp.unavail", getState().settings.lang)
           },
         onOpenMyPoses: () => importFlow?.handleOpenMyPoses()
       })
@@ -145,29 +152,32 @@ export function createAppSheetsWiring(deps) {
     const collection = [...s.presets, ...s.savedCalibrations];
     const json = serializePosesCollection(collection);
     void copyTextSafe(json).then((ok) => {
+      const lang = getState().settings.lang;
       if (ok) {
         AudioFX.opticalDroplet(true);
         Haptics.tick();
-        deps.onToast(formatExportToastText(collection.length), { star: true });
+        deps.onToast(formatExportToastText(collection.length, lang), { star: true });
       } else if (fileSaved) {
         AudioFX.opticalDroplet(true);
         Haptics.tick();
-        deps.onToast("Коллекция сохранена в файл", { star: true });
+        deps.onToast(t("imp.savedFile", lang), { star: true });
       } else {
         playErrorThud(true);
         Haptics.tick();
-        deps.onToast("Не удалось скопировать коллекцию в буфер обмена", { tone: "error" });
+        deps.onToast(t("imp.copyErr", lang), { tone: "error" });
       }
     });
   }
 
   function runStartupImports() {
+    const lang = getState().settings.lang;
     const qrRes = handleStartupQrPoseImport({
       locationHref: window.location.href,
       replaceUrl: (nextUrl) => window.history.replaceState(null, "", nextUrl),
       importSharedPose,
       setMirrorRef: (mirrored) => updateSettings({ mirrorRef: mirrored }),
-      onToast: deps.onToast
+      onToast: deps.onToast,
+      lang
     });
     if (!qrRes.handled) {
       handleStartupIdeaPoseOpen({
@@ -176,7 +186,8 @@ export function createAppSheetsWiring(deps) {
         navigateToIdeas: () => navigateTo("ideas"),
         openIdeaPoseDetail: (packId, poseId) =>
           bottomSheet?.open("ideaPoseDetail", { packId, poseId, fromDeepLink: true }),
-        onToast: deps.onToast
+        onToast: deps.onToast,
+        lang
       });
     }
     void importFlow?.handleStartupShareTarget({

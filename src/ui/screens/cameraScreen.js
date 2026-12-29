@@ -1,5 +1,6 @@
 import { getState, navigateTo } from "../../state/store.js";
 import { createCameraPhotoOverlay } from "../cameraPhotoOverlay.js";
+import { applyI18nTree } from "../i18nDom.js";
 import { createScreenNotice } from "../screenNotice.js";
 import { createCameraDock } from "./cameraDock.js";
 import { createCameraScreenActions } from "./cameraScreenActions.js";
@@ -223,6 +224,7 @@ export function createCameraScreen(root, actions) {
   /** @param {import("../../core/types.js").AppState} state */
   function render(state) {
     isActiveView = state.currentScreen === "camera";
+    applyI18nTree(root, state.settings.lang);
     renderCameraScreenState(renderDeps, state);
     syncSoloTips(state);
   }

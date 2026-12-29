@@ -219,7 +219,8 @@ export function createCameraGuidesOverlay({
    *   isCameraScreen: boolean,
    *   targetPitchDeg?: number | null,
    *   facingMode?: "user" | "environment" | "",
-   *   hidePermissionPill?: boolean
+   *   hidePermissionPill?: boolean,
+   *   lang?: unknown
    * }} next
    */
   function sync(next) {
@@ -235,7 +236,8 @@ export function createCameraGuidesOverlay({
       targetPitchDeg,
       facingMode: next.facingMode ?? "",
       suppressed,
-      hidePermissionPill: Boolean(next.hidePermissionPill)
+      hidePermissionPill: Boolean(next.hidePermissionPill),
+      lang: next.lang
     });
 
     if (suppressed) {

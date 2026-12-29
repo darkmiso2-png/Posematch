@@ -2,10 +2,11 @@
  * Шаг 1 (`01 Знакомство`, `[WELCOME-V13-COMPACT]`): объединённый веер из 3 фото,
  * кликабельная карточка с живым Пози (`sm`, 0 вложенных `<button>`) и один Pearl CTA.
  */
+import { t } from "../core/i18n.js";
 import {
   WELCOME_FAN_COVERS as FAN,
-  WELCOME_HELLO_QUOTES as HELLO,
-  WELCOME_STEP_COPY as C
+  getWelcomeHelloQuotes,
+  getWelcomeStepCopy
 } from "../core/welcomeContentData.js";
 import { AudioFX } from "../services/audioFx.js";
 import { Haptics } from "../services/hapticsService.js";
@@ -20,11 +21,14 @@ const FAN_CARDS = /** @type {const} */ ([
 
 /**
  * @param {{
- *   go: (id: import("../core/welcomeLogic.js").WelcomeAnyStepId, dir: -1 | 1) => void
+ *   go: (id: import("../core/welcomeLogic.js").WelcomeAnyStepId, dir: -1 | 1) => void,
+ *   lang?: import("../core/types.js").UiLang
  * }} deps
  */
-export function createWelcomeIntroViews({ go }) {
+export function createWelcomeIntroViews({ go, lang = "RU" }) {
   const { h, hb, hi } = W;
+  const HELLO = getWelcomeHelloQuotes(lang);
+  const C = getWelcomeStepCopy(lang);
   let quoteIdx = 0;
 
   const cards = FAN_CARDS.map(([slot, src]) => {
@@ -53,7 +57,7 @@ export function createWelcomeIntroViews({ go }) {
   const pozyRow = hb(
     "#wb-speech-bubble.wb-s1-pozy-row.glass.opal!WK",
     onPozyTap,
-    { title: "Нажми, чтобы услышать другую фразу Пози" },
+    { title: t("wb.ch.quoteAria", lang) },
     h("span.wb-s1-pozy-host", mascot.el),
     h("span.wb-s1-pozy-copy!C", greetEl, subEl)
   );
@@ -74,7 +78,7 @@ export function createWelcomeIntroViews({ go }) {
 
   const step1Panel = h(
     "section#panel-step1.wb-step-panel.wb-step1-panel!CB",
-    { "data-panel": "v13-welcome-step1", l: "Шаг 1: Знакомство с Пози" },
+    { "data-panel": "v13-welcome-step1", l: t("wb.ch.s1Aria", lang) },
     visual,
     footer
   );

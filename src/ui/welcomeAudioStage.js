@@ -1,7 +1,7 @@
 /**
  * Геометрия и SVG-рендер слепой мини-игры Тура Шаг 2 (`v13-tour-audio`).
  */
-import { WELCOME_AUDIO_POSE as POSE } from "../core/welcomeContentData.js";
+import { WELCOME_AUDIO_POSE as POSE, getWelcomeAudioLimbs } from "../core/welcomeContentData.js";
 import { WELCOME_AUDIO_LIMB_ORDER as ORDER } from "../core/welcomeLogic.js";
 import { P } from "./welcomeExploreViews.js";
 import { W } from "./welcomeFinishView.js";
@@ -45,11 +45,21 @@ export function computeAudioGameRig(overlayEl, st) {
  *   poseSvg: SVGElement,
  *   handlesLayer: HTMLElement,
  *   st: import("../core/welcomeLogic.js").WelcomeAudioGameState,
- *   view: ReturnType<typeof import("../core/welcomeLogic.js").computeWelcomeAudioGameView>
+ *   view: ReturnType<typeof import("../core/welcomeLogic.js").computeWelcomeAudioGameView>,
+ *   lang?: import("../core/types.js").UiLang
  * }} opts
  */
-export function renderAudioGamePoseSvg({ overlayEl, photoEl, poseSvg, handlesLayer, st, view }) {
+export function renderAudioGamePoseSvg({
+  overlayEl,
+  photoEl,
+  poseSvg,
+  handlesLayer,
+  st,
+  view,
+  lang = "RU"
+}) {
   const { h, s, ic } = W;
+  const limbs = getWelcomeAudioLimbs(lang);
   const { line, circ, ell } = P;
   const { wt, ht, x0, y0, iw, ih, live } = computeAudioGameRig(overlayEl, st);
   const lk = view.allLocked;
@@ -98,7 +108,7 @@ export function renderAudioGamePoseSvg({ overlayEl, photoEl, poseSvg, handlesLay
   });
   handlesLayer.replaceChildren();
   if (lk || !view.activePart) return;
-  const m = POSE.limbs[view.activePart];
+  const m = limbs[view.activePart];
   const pt = live[m.end];
   if (!pt) return;
   const dur = ["0.6s", "1.0s", "1.6s"][audioPingBand(view.pingIntervalMs)];

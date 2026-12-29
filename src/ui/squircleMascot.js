@@ -1,15 +1,17 @@
 import { computeVariantDEyeLayout } from "../core/squircleMascotLogic.js";
 import { playKalimbaNote } from "../services/audioFx.js";
 import { Haptics } from "../services/hapticsService.js";
+import { getState } from "../state/store.js";
+import { markI18n } from "./i18nDom.js";
 import { createSquircleSvg, renderSquircleEyes } from "./squircleSvg.js";
 
 const EMOTION_NAMES = /** @type {const} */ (["idle", "happy", "wink", "squint"]);
-const EMOTION_LABELS = [
-  "Пози в покое — нажми, чтобы сменить эмоцию",
-  "Пози улыбается — нажми ещё раз",
-  "Пози подмигивает — нажми ещё раз",
-  "Пози прищурился — нажми, чтобы вернуться в обычный режим"
-];
+const EMOTION_KEYS = /** @type {const} */ ([
+  "mascot.idle",
+  "mascot.smile",
+  "mascot.wink",
+  "mascot.squint"
+]);
 
 /**
  * @typedef {import("../core/squircleMascotLogic.js").PozySquircleSize} PozySquircleSize
@@ -67,7 +69,7 @@ export function createSquircleMascot(options = {}) {
   const root = document.createElement(interactive ? "button" : "div");
   if (interactive) {
     /** @type {HTMLButtonElement} */ (root).type = "button";
-    root.setAttribute("aria-label", EMOTION_LABELS[0]);
+    markI18n(root, EMOTION_KEYS[0], "aria", getState().settings.lang);
   } else {
     root.setAttribute("aria-hidden", "true");
   }
@@ -96,7 +98,7 @@ export function createSquircleMascot(options = {}) {
     root.dataset.emotion = expr;
     root.dataset.blinking = effectiveBlink ? "true" : "false";
     root.dataset.sleeping = isSleep ? "true" : "false";
-    if (interactive) root.setAttribute("aria-label", EMOTION_LABELS[emotionIdx]);
+    if (interactive) markI18n(root, EMOTION_KEYS[emotionIdx], "aria", getState().settings.lang);
 
     const layout = computeVariantDEyeLayout({
       size,

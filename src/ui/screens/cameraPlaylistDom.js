@@ -1,4 +1,5 @@
 /** DOM-рендерер Wave B слота над доком: `.cam-burst-pill`, `.cam-series-row`, `.cam-playlist-pill`, `.cam-anchor-btn`. */
+import { t } from "../../core/i18n.js";
 import { AudioFX } from "../../services/audioFx.js";
 import { Haptics } from "../../services/hapticsService.js";
 import { createSquircleMascot } from "../squircleMascot.js";
@@ -60,8 +61,8 @@ export function createCameraPlaylistDom(options) {
     return mascotChip;
   }
 
-  /** @param {BurstPillStatus} status */
-  function renderBurstPill(status) {
+  /** @param {BurstPillStatus} status @param {unknown} [lang] */
+  function renderBurstPill(status, lang = "RU") {
     const total = Math.max(1, Math.trunc(status.total || 3));
     const completed = Math.max(0, Math.min(total, Math.trunc(status.completed || 0)));
     const pill = document.createElement("div");
@@ -69,20 +70,17 @@ export function createCameraPlaylistDom(options) {
 
     if (status.phase === "all_failed") {
       pill.className = "cam-burst-pill cam-pozy-pill glass opal is-warn";
-      pill.append(
-        prepareMascot("puzzled"),
-        makeSpan("cam-burst-label", "Кадры вышли смазанными, давай ещё раз")
-      );
+      pill.append(prepareMascot("puzzled"), makeSpan("cam-burst-label", t("pl.blurry", lang)));
       return void wrap.replaceChildren(pill);
     }
     if (status.phase === "result") {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "cam-burst-pill cam-pozy-pill glass opal";
-      btn.setAttribute("aria-label", `Открыть лучший кадр серии из ${total} в галерее`);
+      btn.setAttribute("aria-label", t("pl.openBestAria", lang, { total }));
       btn.append(
         prepareMascot("happy"),
-        makeSpan("cam-burst-label", `Выбрал лучший кадр из ${total}`)
+        makeSpan("cam-burst-label", t("pl.bestPicked", lang, { total }))
       );
       btn.addEventListener("click", (e) => {
         e.stopPropagation?.();
@@ -101,14 +99,14 @@ export function createCameraPlaylistDom(options) {
       dots.appendChild(makeSpan(`cam-burst-dot${i <= filled ? " is-filled" : ""}`));
     }
     const label = isScoring
-      ? "Выбираю самый чёткий кадр..."
-      : `Снимаю серию: ${completed} из ${total}`;
+      ? t("pl.pickingBest", lang)
+      : t("pl.shootingN", lang, { done: completed, total });
     pill.append(prepareMascot("idle"), dots, makeSpan("cam-burst-label tabnum", label));
     wrap.replaceChildren(pill);
   }
 
-  /** @param {PlaylistBannerState} banner */
-  function renderPlaylistBanner(banner) {
+  /** @param {PlaylistBannerState} banner @param {unknown} [lang] */
+  function renderPlaylistBanner(banner, lang = "RU") {
     const row = document.createElement("div");
     row.className = "cam-series-row";
     const pill = document.createElement("div");
@@ -116,34 +114,35 @@ export function createCameraPlaylistDom(options) {
     pill.setAttribute("role", "status");
     pill.append(prepareMascot("happy"), makeSpan("cam-playlist-banner-text", banner.text));
     if (banner.phase === "completed") {
-      const btn = makeBtn("cam-pl-gallery", "cam-pozy-pill-cta", "В галерею", () =>
-        onOpenGallery?.()
-      );
-      btn.textContent = "В галерею";
+      const galLbl = t("pl.toGallery", lang);
+      const btn = makeBtn("cam-pl-gallery", "cam-pozy-pill-cta", galLbl, () => onOpenGallery?.());
+      btn.textContent = galLbl;
       pill.appendChild(btn);
     }
     row.appendChild(pill);
     wrap.replaceChildren(row);
   }
 
-  /** @param {PlaylistUiSnapshot} snapshot */
-  function renderPlaylistRow(snapshot) {
+  /** @param {PlaylistUiSnapshot} snapshot @param {unknown} [lang] */
+  function renderPlaylistRow(snapshot, lang = "RU") {
     const row = document.createElement("div");
     row.className = "cam-series-row";
 
     const pill = document.createElement("div");
     pill.className = "cam-playlist-pill clear-glass";
     pill.setAttribute("role", "group");
-    pill.setAttribute("aria-label", `Поза ${snapshot.labelText}`);
+    pill.setAttribute("aria-label", t("pl.poseAria", lang, { label: snapshot.labelText }));
 
-    const prevBtn = makeBtn("cam-pl-prev", "queue-pill-side", "Предыдущая поза", () => onStep(-1));
+    const prevBtn = makeBtn("cam-pl-prev", "queue-pill-side", t("ideas.prevPose", lang), () =>
+      onStep(-1)
+    );
     prevBtn.textContent = "‹";
     prevBtn.disabled = !snapshot.canPrev;
 
     const mid = document.createElement("button");
     mid.type = "button";
     mid.className = "cam-playlist-mid";
-    mid.setAttribute("aria-label", `Подсказка по позе ${snapshot.labelText}`);
+    mid.setAttribute("aria-label", t("pl.hintAria", lang, { label: snapshot.labelText }));
     mid.addEventListener("click", (e) => {
       e.stopPropagation?.();
       onPlaylistInfo?.(snapshot);
@@ -166,7 +165,9 @@ export function createCameraPlaylistDom(options) {
     labelEl.appendChild(infoIc);
     mid.append(stepsEl, labelEl);
 
-    const nextBtn = makeBtn("cam-pl-next", "queue-pill-side", "Следующая поза", () => onStep(1));
+    const nextBtn = makeBtn("cam-pl-next", "queue-pill-side", t("pl.nextGeneric", lang), () =>
+      onStep(1)
+    );
     nextBtn.textContent = "›";
     nextBtn.disabled = !snapshot.canNext;
 

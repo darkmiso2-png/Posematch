@@ -1,11 +1,10 @@
-import { SURPRISE_CONTEXT_CHIPS, SURPRISE_HOME_PROP_CHIPS } from "../core/ideaSurpriseLogic.js";
+import { t } from "../core/i18n.js";
+import { getLocalizedPackTitle, getLocalizedPoseName } from "../core/i18nCatalogEn.js";
+import { getSurpriseContextChips, getSurpriseHomePropChips } from "../core/ideaSurpriseLogic.js";
 import { AudioFX } from "../services/audioFx.js";
 import { Haptics } from "../services/hapticsService.js";
 import { createSheetCloseBtn, createSheetEmptyState, mkEl } from "./ideasCoachView.js";
 import { createUiIcon } from "./uiIcons.js";
-
-const CTX_EN = { anywhere: "Anywhere", home: "Home", street: "Street", duo: "Duo" };
-const PROP_EN = { no_props: "No props", chair: "Chair", mirror: "Mirror", bare_wall: "Wall" };
 
 /**
  * Создаёт кнопку с ведущей SVG-иконкой и текстовым `<span>` (совместимо с `posesDomMock.js`).
@@ -51,9 +50,10 @@ export function buildSurpriseSwipeStamp(mod, icon, label) {
  */
 export function buildSurpriseHeader(opts) {
   const { headSq, isEn, deckIndex = 0, deckTotal = 0, hasHistory, onUndo, onClose } = opts;
+  const lang = isEn ? "EN" : "RU";
   const head = mkEl("div", "surprise-head");
   const left = mkEl("div", "surprise-head-left");
-  left.append(headSq, mkEl("h3", "surprise-title", isEn ? "Surprise me" : "Подкинь идею"));
+  left.append(headSq, mkEl("h3", "surprise-title", t("ideas.surprise", lang)));
 
   const right = mkEl("div", "surprise-head-right");
   if (deckTotal > 0) {
@@ -66,14 +66,12 @@ export function buildSurpriseHeader(opts) {
   }
   if (hasHistory) {
     const undo = mkEl("button", "surprise-head-undo");
-    undo.setAttribute("aria-label", isEn ? "Previous idea" : "Предыдущая идея");
+    undo.setAttribute("aria-label", t("ideas.surpPrev", lang));
     undo.appendChild(createUiIcon("undo", 14, 2.1));
     undo.addEventListener("click", onUndo);
     right.appendChild(undo);
   }
-  right.appendChild(
-    createSheetCloseBtn(isEn ? "Close Surprise me" : "Закрыть «Подкинь идею»", onClose)
-  );
+  right.appendChild(createSheetCloseBtn(t("ideas.surpClose", lang), onClose));
   head.append(left, right);
   return head;
 }
@@ -83,15 +81,13 @@ export function buildSurpriseHeader(opts) {
  * @param {string} chipCls
  * @param {readonly (readonly [string, string])[]} items
  * @param {string | null} activeKey
- * @param {Record<string, string>} enMap
- * @param {boolean} isEn
  * @param {(key: string, active: boolean) => void} onPick
  */
-function buildChipRow(rowCls, chipCls, items, activeKey, enMap, isEn, onPick) {
+function buildChipRow(rowCls, chipCls, items, activeKey, onPick) {
   const row = mkEl("div", rowCls);
-  for (const [key, ru] of items) {
+  for (const [key, label] of items) {
     const active = activeKey === key;
-    const chip = mkEl("button", `${chipCls}${active ? " is-active" : ""}`, isEn ? enMap[key] : ru);
+    const chip = mkEl("button", `${chipCls}${active ? " is-active" : ""}`, label);
     chip.setAttribute("aria-pressed", String(active));
     chip.addEventListener("click", () => onPick(key, active));
     row.appendChild(chip);
@@ -112,14 +108,13 @@ function buildChipRow(rowCls, chipCls, items, activeKey, enMap, isEn, onPick) {
  */
 export function buildSurpriseFilters(opts) {
   const { context, homeProp, isEn, onSelectContext, onToggleHomeProp } = opts;
+  const lang = isEn ? "EN" : "RU";
   const filters = mkEl("div", "surprise-filters");
   const ctxRow = buildChipRow(
     "surprise-ctx-row",
     "surprise-ctx-chip",
-    SURPRISE_CONTEXT_CHIPS,
+    getSurpriseContextChips(lang),
     context,
-    CTX_EN,
-    isEn,
     (key) => {
       AudioFX.playTick(1.04);
       Haptics.tick();
@@ -132,10 +127,8 @@ export function buildSurpriseFilters(opts) {
     buildChipRow(
       "surprise-prop-row",
       "surprise-prop-chip",
-      SURPRISE_HOME_PROP_CHIPS,
+      getSurpriseHomePropChips(lang),
       homeProp,
-      PROP_EN,
-      isEn,
       (key, active) => {
         AudioFX.playTick(1.12);
         Haptics.tick();
@@ -151,7 +144,7 @@ export function buildSurpriseFilters(opts) {
 }
 
 /**
- * Собирает тихую 2-строчную редакционную подпись под карточкой колоды (0 средних точек).
+ * Собирает тихую 2-строчную редакционную подпись и кнопку «Вся подборка» под карточкой колоды (0 средних точек).
  * @param {import("../core/ideasTypes.js").SurprisePoolItem} item
  * @param {boolean} inSet
  * @param {boolean} isEn
@@ -159,21 +152,25 @@ export function buildSurpriseFilters(opts) {
  * @returns {HTMLDivElement}
  */
 export function buildSurpriseMeta(item, inSet, isEn, onOpenPack) {
+  const lang = isEn ? "EN" : "RU";
+  const poseName = getLocalizedPoseName(item.pose, lang) || item.pose.name;
+  const packTitle = getLocalizedPackTitle(item.pack, lang);
+
   const meta = mkEl("div", "surprise-single-meta");
   const mTop = mkEl("div", "surprise-meta-top");
   const packLink = mkEl("button", "surprise-pack-link");
   packLink.append(
-    mkEl("span", "", isEn ? "Full pack" : "Вся подборка"),
+    mkEl("span", "", t("ideas.surpFullPack", lang)),
     createUiIcon("arrowRight", 13, 2.2)
   );
   packLink.addEventListener("click", onOpenPack);
-  mTop.append(mkEl("span", "surprise-pose-name", item.pose.name), packLink);
+  mTop.append(mkEl("span", "surprise-pose-name", poseName), packLink);
 
   const mSub = mkEl("div", "surprise-meta-sub");
-  mSub.appendChild(mkEl("span", "surprise-pack-name", item.pack.title));
+  mSub.appendChild(mkEl("span", "surprise-pack-name", packTitle));
   if (inSet) {
     const pill = mkEl("span", "surprise-inset-pill");
-    pill.append(createUiIcon("check", 10, 2.5), mkEl("span", "", isEn ? "In set" : "В подборке"));
+    pill.append(createUiIcon("check", 10, 2.5), mkEl("span", "", t("ideas.inPack", lang)));
     mSub.appendChild(pill);
   }
   meta.append(mTop, mSub);
@@ -187,15 +184,12 @@ export function buildSurpriseMeta(item, inSet, isEn, onOpenPack) {
  * @param {() => void} onReset
  */
 export function buildSurpriseEmptyView(isEn, onReset) {
+  const lang = isEn ? "EN" : "RU";
   const empty = createSheetEmptyState(
-    isEn ? "No matching poses" : "Под эти условия поз не нашлось",
-    isEn ? "Try another context or show every idea" : "Попробуй другой фильтр или посмотри все идеи"
+    t("ideas.surpEmptyTitle", lang),
+    t("ideas.surpEmptyDesc", lang)
   );
-  const resetBtn = mkEl(
-    "button",
-    "btn-pearl surprise-shoot-btn",
-    isEn ? "Show all ideas" : "Показать все идеи"
-  );
+  const resetBtn = mkEl("button", "btn-pearl surprise-shoot-btn", t("ideas.surpShowAll", lang));
   resetBtn.addEventListener("click", () => {
     AudioFX.playTick(1.0);
     Haptics.tick();
@@ -209,12 +203,13 @@ export function buildSurpriseEmptyView(isEn, onReset) {
  * @param {{ isEn: boolean, inSet: boolean, onReroll: () => void, onAdd: () => void, onShoot: () => void }} opts
  */
 export function buildSurpriseActions({ isEn, inSet, onReroll, onAdd, onShoot }) {
+  const lang = isEn ? "EN" : "RU";
   const rerollBtn = buildSurpriseIconBtn(
     "surprise-reroll-btn",
     "reset",
     15,
     2,
-    isEn ? "Next" : "Дальше"
+    t("common.next", lang)
   );
   rerollBtn.addEventListener("click", () => {
     rerollBtn.classList.add("is-spinning");
@@ -225,7 +220,7 @@ export function buildSurpriseActions({ isEn, inSet, onReroll, onAdd, onShoot }) 
     inSet ? "check" : "plus",
     15,
     2.3,
-    inSet ? (isEn ? "In set" : "В подборке") : isEn ? "Add" : "В подборку"
+    t(inSet ? "ideas.inPack" : "ideas.addToPack", lang)
   );
   addBtn.setAttribute("aria-pressed", String(inSet));
   addBtn.addEventListener("click", onAdd);
@@ -235,7 +230,7 @@ export function buildSurpriseActions({ isEn, inSet, onReroll, onAdd, onShoot }) 
     "camera",
     16,
     2,
-    isEn ? "Shoot" : "Снять"
+    t("tab.shoot", lang)
   );
   shootBtn.addEventListener("click", onShoot);
   return { rerollBtn, addBtn, shootBtn };

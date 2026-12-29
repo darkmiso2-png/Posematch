@@ -143,7 +143,7 @@ describe("QA Wave 5: BUG-15 (EN Voice Hints & Disabled EN UI Language)", () => {
     runner.cancel();
   });
 
-  it("disables English option in renderUiLangSheet with aria-disabled and Скоро badge", () => {
+  it("enables English option in renderUiLangSheet without Скоро badge ([4.5])", () => {
     installTestDom();
     const sheetEl = document.createElement("div");
     const onSelectUiLang = vi.fn();
@@ -158,11 +158,11 @@ describe("QA Wave 5: BUG-15 (EN Voice Hints & Disabled EN UI Language)", () => {
       (c) => findAll(sheetEl, (n) => n.dataset?.lang === c)[0]
     );
     expect(ruBtn.disabled).toBe(false);
-    expect(enBtn.disabled).toBe(true);
-    expect(enBtn.getAttribute("aria-disabled")).toBe("true");
-    expect(collectText(enBtn)).toContain("Скоро");
+    expect(enBtn.disabled).toBe(false);
+    expect(enBtn.getAttribute("aria-disabled")).toBeNull();
+    expect(collectText(enBtn)).not.toContain("Скоро");
     enBtn.click();
-    expect(onSelectUiLang).not.toHaveBeenCalled();
+    expect(onSelectUiLang).toHaveBeenCalledWith("EN");
     ruBtn.click();
     expect(onSelectUiLang).toHaveBeenCalledWith("RU");
     sheet.destroy();

@@ -1,3 +1,5 @@
+import { normalizeUiLang, t } from "../../core/i18n.js";
+import { getLocalizedPackTitle } from "../../core/i18nCatalogEn.js";
 import { pluralPoses } from "../../core/poseCatalogLogic.js";
 import { createPoseRefMedia, preloadPoseMediaImages } from "../poseRefMedia.js";
 import { createUiIcon } from "../uiIcons.js";
@@ -16,11 +18,13 @@ import {
  * @param {{
  *   visible: boolean,
  *   myPacks: readonly import("../../core/ideasTypes.js").UserPack[],
+ *   lang?: unknown,
  *   onOpenMyPack: (packId: string) => void
  * }} params
  */
 export function renderMyPacksShelf(host, params) {
   const { visible, myPacks, onOpenMyPack } = params;
+  const lang = normalizeUiLang(params.lang);
   const cached = getMyPacksShelfCache(host);
 
   if (!visible || myPacks.length === 0) {
@@ -33,7 +37,7 @@ export function renderMyPacksShelf(host, params) {
   }
 
   const resolved = myPacks.map((pack) => ({ pack, ...resolvePackCover(pack) }));
-  const sig = buildMyPacksSignature(visible, resolved);
+  const sig = buildMyPacksSignature(visible, resolved, lang);
   if (cached && cached.populated && cached.sig === sig && host.children.length > 0) {
     cached.onOpenMyPack = onOpenMyPack;
     host.hidden = false;
@@ -46,14 +50,14 @@ export function renderMyPacksShelf(host, params) {
   host.hidden = false;
   const section = document.createElement("div");
   section.className = "my-packs-section";
-  section.setAttribute("aria-label", "Мои подборки");
+  section.setAttribute("aria-label", t("poses.myPacks", lang));
 
   const head = document.createElement("div");
   head.className = "my-packs-head";
 
   const title = document.createElement("h2");
   title.className = "my-packs-title";
-  title.textContent = "Мои подборки";
+  title.textContent = t("poses.myPacks", lang);
 
   const count = document.createElement("span");
   count.className = "my-packs-count tabnum";
@@ -67,6 +71,9 @@ export function renderMyPacksShelf(host, params) {
   row.setAttribute("role", "list");
 
   for (const { pack, coverPose, fallbackPose, coverUrl } of resolved) {
+    const packTitleText = getLocalizedPackTitle(pack, lang);
+    const countLabel = pluralPoses(pack.poses.length, lang);
+
     const stack = document.createElement("div");
     stack.className = isSingle ? "my-pack-stack my-pack-stack--single" : "my-pack-stack";
     stack.setAttribute("role", "listitem");
@@ -77,7 +84,7 @@ export function renderMyPacksShelf(host, params) {
     card.dataset.packId = pack.id;
     card.setAttribute(
       "aria-label",
-      `Открыть подборку «${pack.title}» (${pluralPoses(pack.poses.length)})`
+      t("poses.openPackAria", lang, { title: packTitleText, count: countLabel })
     );
     card.addEventListener("click", () => {
       getMyPacksShelfCache(host)?.onOpenMyPack(pack.id);
@@ -90,14 +97,14 @@ export function renderMyPacksShelf(host, params) {
     if (pack.source === "custom") {
       const badge = document.createElement("span");
       badge.className = "my-pack-badge";
-      badge.textContent = "Моя";
+      badge.textContent = t("common.mine", lang);
       stage.appendChild(badge);
     }
 
     stage.appendChild(
       createPoseRefMedia({
         src: coverUrl,
-        alt: pack.title,
+        alt: packTitleText,
         framing: fallbackPose?.framing || coverPose?.framing,
         photoPosition:
           pack.photoPosition || fallbackPose?.photoPosition || coverPose?.photoPosition,
@@ -111,10 +118,10 @@ export function renderMyPacksShelf(host, params) {
     meta.className = "my-pack-meta";
     const packTitle = document.createElement("span");
     packTitle.className = "my-pack-title";
-    packTitle.textContent = pack.title;
+    packTitle.textContent = packTitleText;
     const packSub = document.createElement("span");
     packSub.className = "my-pack-sub tabnum";
-    packSub.textContent = pluralPoses(pack.poses.length);
+    packSub.textContent = countLabel;
     meta.append(packTitle, packSub);
 
     card.append(stage, meta);

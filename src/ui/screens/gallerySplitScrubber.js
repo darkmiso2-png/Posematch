@@ -3,11 +3,13 @@
  * с pointer-драгом, стрелками клавиатуры и сбросом в центр (50%).
  */
 import { clamp } from "../../core/poseMath.js";
+import { markI18n } from "../i18nDom.js";
 
 /**
  * @param {(ratio: number) => void} onChange
+ * @param {import("../../core/types.js").UiLang} [lang]
  */
-export function createGallerySplitScrubber(onChange) {
+export function createGallerySplitScrubber(onChange, lang = "RU") {
   let ratio = 0.5;
   let dragging = false;
   let pointerId = -1;
@@ -18,7 +20,7 @@ export function createGallerySplitScrubber(onChange) {
 
   const lblRef = document.createElement("span");
   lblRef.className = "gal-scrubber-lbl";
-  lblRef.textContent = "Эталон";
+  markI18n(lblRef, "gal.refFallback", "text", lang);
 
   const track = document.createElement("div");
   track.className = "gal-split-track";
@@ -30,7 +32,7 @@ export function createGallerySplitScrubber(onChange) {
   thumb.type = "button";
   thumb.className = "gal-split-thumb";
   thumb.setAttribute("role", "slider");
-  thumb.setAttribute("aria-label", "Шторка сравнения эталона и твоего кадра");
+  markI18n(thumb, "gal.scrubberAria", "aria", lang);
   thumb.setAttribute("aria-valuemin", "5");
   thumb.setAttribute("aria-valuemax", "95");
   thumb.setAttribute("aria-valuenow", "50");
@@ -39,7 +41,7 @@ export function createGallerySplitScrubber(onChange) {
 
   const lblShot = document.createElement("span");
   lblShot.className = "gal-scrubber-lbl";
-  lblShot.textContent = "Твой кадр";
+  markI18n(lblShot, "gal.yourShot", "text", lang);
 
   wrap.append(lblRef, track, lblShot);
 

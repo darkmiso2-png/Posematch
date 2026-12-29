@@ -65,7 +65,7 @@ const PACK_EN = (() => {
 })();
 
 /** @type {Readonly<Record<import("./types.js").PoseFraming, string>>} */
-export const FRAMING_LABELS_EN = Object.freeze({
+const FRAMING_LABELS_EN = Object.freeze({
   full: "Full Body",
   waist: "Waist Up",
   closeup: "Portrait"
@@ -84,7 +84,7 @@ const FRAMING_SUMMARY_EN = Object.freeze({
 });
 
 /** @type {Readonly<Record<import("./ideasTypes.js").IdeaFilter, string>>} */
-export const IDEA_FILTERS_EN = Object.freeze({
+const IDEA_FILTERS_EN = Object.freeze({
   all: "All",
   signature: "Pozy Picks",
   home: "At Home",

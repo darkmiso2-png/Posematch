@@ -84,7 +84,7 @@ export function getAllI18nEntries() {
  * @param {string} many
  * @returns {string}
  */
-export function pluralRu(n, one, few, many) {
+function pluralRu(n, one, few, many) {
   const abs = Math.abs(Math.trunc(Number.isFinite(n) ? n : 0));
   const m10 = abs % 10;
   const m100 = abs % 100;

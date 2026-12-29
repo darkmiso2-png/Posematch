@@ -34,8 +34,6 @@ const VALID_PROPS = new Set(["no_props", "chair", "mirror", "bare_wall"]);
  */
 export function renderIdeaSurpriseSheet(panel, payload, ctx, deps, navigateSheet) {
   const isEn = ctx.uiLang === "EN";
-  /** @param {string} ru @param {string} en */
-  const t = (ru, en) => (isEn ? en : ru);
   const reduced = Boolean(window?.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
 
   /** @type {import("../core/ideasTypes.js").SurpriseContext} */
@@ -140,7 +138,6 @@ export function renderIdeaSurpriseSheet(panel, payload, ctx, deps, navigateSheet
     const { head, saveBar, filters } = buildSurpriseSheetTopControls({
       headSq,
       isEn,
-      t,
       curIdx,
       pool,
       history,
@@ -277,7 +274,6 @@ export function renderIdeaSurpriseSheet(panel, payload, ctx, deps, navigateSheet
     stageBody.appendChild(topGroup);
     const { rerollBtn, addBtn, shootBtn } = buildSurpriseSheetActions({
       isEn,
-      t,
       inSet,
       pose: item.pose,
       errBox,

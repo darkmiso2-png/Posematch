@@ -8,6 +8,7 @@ import {
   getCalibrationJointSide
 } from "../../core/calibrationUnclumpLogic.js";
 import { BONE_CONNECTIONS, EDITABLE_JOINTS } from "../../core/constants.js";
+import { t } from "../../core/i18n.js";
 import { isJointActive, midpoint } from "../../core/poseMath.js";
 import { createCalibrationCoatingStroke } from "./calibrationSilhouetteHelper.js";
 
@@ -63,13 +64,14 @@ function resolveBoneStroke(ctx, idxA, idxB, ax, ay, bx, by, width, height, palet
  * @param {import("../../core/types.js").JointPoint[]} lms
  * @param {import("./calibrationCanvasRenderer.js").CoatingPalette} palette
  * @param {import("../../core/types.js").PoseFraming} framing
+ * @param {unknown} [lang]
  */
-function drawShoulderSideBadges(ctx, width, height, lms, palette, framing) {
+function drawShoulderSideBadges(ctx, width, height, lms, palette, framing, lang = "RU") {
   if (typeof ctx.fillText !== "function" || countActiveSegments(lms) < 2) return;
   const pos = computeShoulderSideBadgePositions(lms, width, height);
   const items = [
-    { pt: pos.left, idx: 11, label: "Л", color: palette.c1 },
-    { pt: pos.right, idx: 12, label: "П", color: palette.c2 }
+    { pt: pos.left, idx: 11, label: t("calib.leftShort", lang), color: palette.c1 },
+    { pt: pos.right, idx: 12, label: t("calib.rightShort", lang), color: palette.c2 }
   ];
   for (const item of items) {
     if (!item.pt || isJointDimmedForFraming(item.idx, framing)) continue;
@@ -105,6 +107,7 @@ function drawShoulderSideBadges(ctx, width, height, lms, palette, framing) {
  * @param {number} scaleFactor
  * @param {boolean} inLoupe
  * @param {readonly number[]} [unclumpedJointIndices]
+ * @param {unknown} [lang]
  */
 export function drawCalibrationSkeletonAndHandles(
   ctx,
@@ -117,7 +120,8 @@ export function drawCalibrationSkeletonAndHandles(
   layerMode,
   scaleFactor,
   inLoupe,
-  unclumpedJointIndices = []
+  unclumpedJointIndices = [],
+  lang = "RU"
 ) {
   const inv = 1 / Math.max(0.5, scaleFactor);
   ctx.save();
@@ -244,6 +248,6 @@ export function drawCalibrationSkeletonAndHandles(
   }
 
   if (!inLoupe && layerMode !== "ghost")
-    drawShoulderSideBadges(ctx, width, height, lms, palette, framing);
+    drawShoulderSideBadges(ctx, width, height, lms, palette, framing, lang);
   ctx.restore();
 }

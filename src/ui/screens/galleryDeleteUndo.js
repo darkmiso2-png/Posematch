@@ -1,3 +1,4 @@
+import { t } from "../../core/i18n.js";
 import { AudioFX } from "../../services/audioFx.js";
 import { Haptics } from "../../services/hapticsService.js";
 import { revokeShotObjectUrl } from "../../services/shotMediaService.js";
@@ -14,6 +15,7 @@ const UNDO_DURATION_MS = 4500;
  *   stage: HTMLElement,
  *   btnDelete: HTMLButtonElement,
  *   onBeforeDelete: () => void,
+ *   getLang?: () => import("../../core/types.js").UiLang,
  *   onShowDeleteToast?: (text: string, opts?: import("../toastController.js").ToastShowOptions) => boolean | void
  * }} deps
  */
@@ -84,10 +86,11 @@ export function createGalleryDeleteUndoController(deps) {
       commitPendingNow();
       return;
     }
-    const shown = deps.onShowDeleteToast("Кадр удалён", {
+    const lang = deps.getLang?.() || "RU";
+    const shown = deps.onShowDeleteToast(t("gal.deleted", lang), {
       durationMs: UNDO_DURATION_MS,
       action: {
-        label: "Отменить",
+        label: t("calib.undo", lang),
         onClick: () => undoPending(current),
         onBindDismiss: (dismiss) => {
           if (pending === current) current.dismissToast = dismiss;

@@ -30,10 +30,13 @@ import { updateGalleryXrayFocus } from "./galleryXrayView.js";
  *   bumpXrayScanSeq: () => void,
  *   getFocusedReasonIdx: () => number,
  *   setFocusedReasonIdx: (idx: number) => void,
+ *   getLang?: () => import("../../core/types.js").UiLang,
  *   resetBreakdownState: () => void
  * }} d
  */
 export function createGalleryXrayHandlers(d) {
+  const lang = () => d.getLang?.() || "RU";
+
   /** @param {number} jointIndex */
   function handleSelectJoint(jointIndex) {
     const shot = d.getCurrentShot();
@@ -47,7 +50,7 @@ export function createGalleryXrayHandlers(d) {
     d.setFocusedReasonIdx(nextIdx);
     playXrayFocusTick(true);
     Haptics.tick();
-    updateGalleryXrayFocus(d.dom.stage, d.dom, shot, nextIdx, d.whisperMascot.show("wink"));
+    updateGalleryXrayFocus(d.dom.stage, d.dom, shot, nextIdx, d.whisperMascot.show("wink"), lang());
   }
 
   function handleCycleWhisperReason() {
@@ -57,7 +60,7 @@ export function createGalleryXrayHandlers(d) {
     if (reasons.length === 0) return;
     const nextIdx = nextBreakdownReasonIndex(d.getFocusedReasonIdx(), reasons.length);
     d.setFocusedReasonIdx(nextIdx);
-    updateGalleryXrayFocus(d.dom.stage, d.dom, shot, nextIdx, d.whisperMascot.show("wink"));
+    updateGalleryXrayFocus(d.dom.stage, d.dom, shot, nextIdx, d.whisperMascot.show("wink"), lang());
   }
 
   function syncStageView() {
@@ -82,6 +85,7 @@ export function createGalleryXrayHandlers(d) {
       focusedReasonIdx: d.getFocusedReasonIdx(),
       whisperMascot: showBreakdown ? d.whisperMascot.ensure() : null,
       onSelectJoint: showBreakdown ? handleSelectJoint : null,
+      lang: lang(),
       onCycleCompareLayout: () => {
         if (!d.getCurrentView()?.canCompareRef) return;
         AudioFX.tabClick();
@@ -96,12 +100,13 @@ export function createGalleryXrayHandlers(d) {
     const view = d.getCurrentView();
     const shot = d.getCurrentShot();
     if (!view || !shot) return;
+    const uiLang = lang();
     if (view.isUnrecognized) {
-      d.mentorCtrl.toggle("unrecognized", view, shot);
+      d.mentorCtrl.toggle("unrecognized", view, shot, uiLang);
       return;
     }
     if (!view.canXray) {
-      d.mentorCtrl.toggle("score", view, shot);
+      d.mentorCtrl.toggle("score", view, shot, uiLang);
       return;
     }
     if (!d.getXrayPinned()) {
@@ -109,13 +114,13 @@ export function createGalleryXrayHandlers(d) {
       d.resetBreakdownState();
       d.bumpXrayScanSeq();
       syncStageView();
-      d.mentorCtrl.open("score", view, shot);
+      d.mentorCtrl.open("score", view, shot, uiLang);
     } else if (d.mentorCtrl.isOpen("score")) {
       d.mentorCtrl.hide();
       d.setXrayPinned(false);
       syncStageView();
     } else {
-      d.mentorCtrl.open("score", view, shot);
+      d.mentorCtrl.open("score", view, shot, uiLang);
     }
   }
 

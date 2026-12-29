@@ -1,10 +1,11 @@
+import { markI18n } from "../i18nDom.js";
 import { createUiIcon } from "../uiIcons.js";
 
-/** @type {readonly { key: import("../../core/types.js").CaptureMode, label: string, icon: import("../uiIcons.js").UiIconName }[]} */
+/** @type {readonly { key: import("../../core/types.js").CaptureMode, label: string, i18nKey: string, icon: import("../uiIcons.js").UiIconName }[]} */
 export const MODE_OPTIONS = [
-  { key: "manual", label: "Ручной", icon: "manual" },
-  { key: "auto", label: "Авто", icon: "sparkle" },
-  { key: "burst", label: "3 кадра", icon: "burst" }
+  { key: "manual", label: "Ручной", i18nKey: "cam.dock.manual", icon: "manual" },
+  { key: "auto", label: "Авто", i18nKey: "common.auto", icon: "sparkle" },
+  { key: "burst", label: "3 кадра", i18nKey: "cam.dock.burst3", icon: "burst" }
 ];
 
 const THRESH_TICKS = [70, 75, 80, 85, 90, 95];
@@ -45,11 +46,11 @@ export function buildDockThresholdSection() {
   const threshRow = mkEl("div", "thresh-row");
   const threshHead = mkEl("div", "dock-slider-head");
   const threshTitleWrap = mkEl("span", "thresh-title-wrap");
-  const threshLabel = mkEl("span", "thresh-label", "Порог автозатвора");
+  const threshLabel = markI18n(mkEl("span", "thresh-label"), "set.threshold");
   const infoBtn = /** @type {HTMLButtonElement} */ (mkEl("button", "dock-info-btn", "i"));
   infoBtn.type = "button";
   infoBtn.id = "btn-dock-thresh-info";
-  infoBtn.setAttribute("aria-label", "Что такое порог автозатвора");
+  markI18n(infoBtn, "cam.dock.thrHelp", "aria");
   infoBtn.setAttribute("aria-expanded", "false");
   threshTitleWrap.append(threshLabel, infoBtn);
   const threshVal = mkEl("span", "ctl-val tabnum");
@@ -68,7 +69,7 @@ export function buildDockThresholdSection() {
   slider.min = "70";
   slider.max = "95";
   slider.step = "5";
-  slider.setAttribute("aria-label", "Порог автозатвора");
+  markI18n(slider, "set.threshold", "aria");
   rangeWrap.append(rangeTrack, slider);
 
   const ticksRow = mkEl("div", "thresh-ticks");
@@ -91,37 +92,37 @@ export function buildDockThresholdSection() {
 /** Собирает шапку дока «Режим съёмки» (кнопка «Убрать позу» перенесена в док «Вид»). */
 export function buildModeDockHeader() {
   const head = mkEl("div", "morph-head");
-  const title = mkEl("span", "morph-title", "Режим съёмки");
+  const title = markI18n(mkEl("span", "morph-title"), "cam.dock.modeTitle");
   const actions = mkEl("div", "morph-head-actions");
   const closeBtn = /** @type {HTMLButtonElement} */ (mkEl("button", "morph-close"));
   closeBtn.type = "button";
   closeBtn.id = "btn-morph-close";
-  closeBtn.setAttribute("aria-label", "Свернуть");
+  markI18n(closeBtn, "cam.dock.collapse", "aria");
   closeBtn.appendChild(createUiIcon("x", 15, 2));
   actions.append(closeBtn);
   head.append(title, actions);
   return { head, closeBtn };
 }
 
-/** @type {readonly { key: import("../../core/types.js").OverlayStyle, label: string }[]} */
+/** @type {readonly { key: import("../../core/types.js").OverlayStyle, label: string, i18nKey: string }[]} */
 export const SKELETON_STYLE_OPTIONS = [
-  { key: "skeleton", label: "Скелет" },
-  { key: "outline", label: "Контур" },
-  { key: "ghost", label: "Призрак" },
-  { key: "photo", label: "Фото" }
+  { key: "skeleton", label: "Скелет", i18nKey: "cam.dock.skeleton" },
+  { key: "outline", label: "Контур", i18nKey: "cam.dock.outline" },
+  { key: "ghost", label: "Призрак", i18nKey: "cam.dock.ghost" },
+  { key: "photo", label: "Фото", i18nKey: "cam.dock.photo" }
 ];
 
-/** @type {readonly { key: "oval" | "axes" | "photo", label: string }[]} */
+/** @type {readonly { key: "oval" | "axes" | "photo", label: string, i18nKey: string }[]} */
 export const FACE_STYLE_OPTIONS = [
-  { key: "oval", label: "Овал" },
-  { key: "axes", label: "Оси" },
-  { key: "photo", label: "Фото" }
+  { key: "oval", label: "Овал", i18nKey: "cam.dock.oval" },
+  { key: "axes", label: "Оси", i18nKey: "cam.dock.axes" },
+  { key: "photo", label: "Фото", i18nKey: "cam.dock.photo" }
 ];
 
-/** @type {readonly { key: "ghost" | "photo", label: string }[]} */
+/** @type {readonly { key: "ghost" | "photo", label: string, i18nKey: string }[]} */
 export const SILHOUETTE_STYLE_OPTIONS = [
-  { key: "ghost", label: "Призрак" },
-  { key: "photo", label: "Фото" }
+  { key: "ghost", label: "Призрак", i18nKey: "cam.dock.ghost" },
+  { key: "photo", label: "Фото", i18nKey: "cam.dock.photo" }
 ];
 
 /** Собирает шапку дока «Вид» с вкладками `Стиль | Подгонка` и кнопкой `×`. */
@@ -129,14 +130,14 @@ export function buildViewDockHeader() {
   const head = mkEl("div", "morph-head");
   const tabTrack = mkEl("div", "seg-track seg-track--2");
   tabTrack.setAttribute("role", "tablist");
-  tabTrack.setAttribute("aria-label", "Вкладки вида");
+  markI18n(tabTrack, "cam.dock.viewTabs", "aria");
   tabTrack.style.setProperty("--seg-count", "2");
   tabTrack.style.setProperty("--seg-index", "0");
   const tabThumb = mkEl("span", "seg-sliding-thumb");
   tabThumb.setAttribute("aria-hidden", "true");
 
   const styleTabBtn = /** @type {HTMLButtonElement} */ (
-    mkEl("button", "seg-item seg-item--sub is-active", "Стиль")
+    markI18n(mkEl("button", "seg-item seg-item--sub is-active"), "cam.dock.style")
   );
   styleTabBtn.type = "button";
   styleTabBtn.id = "btn-view-tab-style";
@@ -144,7 +145,7 @@ export function buildViewDockHeader() {
   styleTabBtn.setAttribute("aria-selected", "true");
 
   const adjustTabBtn = /** @type {HTMLButtonElement} */ (
-    mkEl("button", "seg-item seg-item--sub", "Подгонка")
+    markI18n(mkEl("button", "seg-item seg-item--sub"), "cam.dock.adjust")
   );
   adjustTabBtn.type = "button";
   adjustTabBtn.id = "btn-view-tab-adjust";
@@ -156,7 +157,7 @@ export function buildViewDockHeader() {
   const closeBtn = /** @type {HTMLButtonElement} */ (mkEl("button", "morph-close"));
   closeBtn.type = "button";
   closeBtn.id = "btn-morph-view-close";
-  closeBtn.setAttribute("aria-label", "Свернуть");
+  markI18n(closeBtn, "cam.dock.collapse", "aria");
   closeBtn.appendChild(createUiIcon("x", 15, 2));
   head.append(tabTrack, closeBtn);
   return { head, tabTrack, styleTabBtn, adjustTabBtn, closeBtn };
@@ -168,11 +169,11 @@ export function buildViewDockOpacityRow() {
   const eyeBtn = /** @type {HTMLButtonElement} */ (mkEl("button", "cam-eye-btn"));
   eyeBtn.type = "button";
   eyeBtn.id = "btn-cam-eye";
-  eyeBtn.setAttribute("aria-label", "Показать или скрыть подсказку позы");
+  markI18n(eyeBtn, "cam.dock.togglePose", "aria");
   eyeBtn.setAttribute("aria-pressed", "true");
   eyeBtn.appendChild(createUiIcon("eye", 15, 1.9));
 
-  const sliderLabel = mkEl("span", "dock-slider-label", "Видимость");
+  const sliderLabel = markI18n(mkEl("span", "dock-slider-label"), "cam.dock.opacity");
   const rangeWrap = mkEl("div", "set-range-wrap");
   const rangeTrack = mkEl("div", "set-range-track");
   const rangeFill = mkEl("div", "set-range-fill");
@@ -184,7 +185,7 @@ export function buildViewDockOpacityRow() {
   opacitySlider.min = "0";
   opacitySlider.max = "100";
   opacitySlider.step = "1";
-  opacitySlider.setAttribute("aria-label", "Видимость контура позы");
+  markI18n(opacitySlider, "cam.dock.opacityAria", "aria");
   rangeWrap.append(rangeTrack, opacitySlider);
 
   const opacityVal = mkEl("span", "ctl-val tabnum");
@@ -203,11 +204,11 @@ export function buildViewDockUtilityRow() {
   refToggleBtn.setAttribute("aria-checked", "false");
   const refSw = mkEl("span", "switch");
   refSw.setAttribute("aria-hidden", "true");
-  const refLbl = mkEl("span", "cam-dock-toggle-title", "Образец в углу");
+  const refLbl = markI18n(mkEl("span", "cam-dock-toggle-title"), "cam.dock.refPip");
   refToggleBtn.append(refSw, refLbl);
 
   const clearPoseBtn = /** @type {HTMLButtonElement} */ (
-    mkEl("button", "ov-clear-pose-btn", "× Убрать позу")
+    markI18n(mkEl("button", "ov-clear-pose-btn"), "cam.dock.clearPose")
   );
   clearPoseBtn.type = "button";
   clearPoseBtn.id = "btn-clear-pose";

@@ -114,7 +114,8 @@ export function evaluateCameraFrameDecision(p) {
           streamReady: p.streamReady,
           isTimerRunning: p.isTimerRunning,
           prevHoldMs: st.runtime.holdMs,
-          prevCooldownMs: st.runtime.shutterCooldownMs
+          prevCooldownMs: st.runtime.shutterCooldownMs,
+          lang: st.settings.lang
         })
       : null;
   const decision = faceDecision
@@ -211,6 +212,7 @@ export function renderCameraFrameOverlay(p) {
  * }} p
  * @returns {{
  *   displayHint: string,
+ *   displayHintId: string,
  *   activeSpeech: { text: string, id: import("../core/voiceHintsCatalog.js").AnyVoiceHintId | undefined, isGaze: boolean } | null
  * }}
  */
@@ -223,9 +225,13 @@ export function resolveFrameHudAndSpeech(p) {
     resolvedHint.hintId !== "enter_frame"
   );
   const displayHint = useAnchor ? anchorDrift?.hint || resolvedHint.hint : resolvedHint.hint;
+  const displayHintId = useAnchor
+    ? anchorDrift?.hintId || "spot_return_anchor"
+    : resolvedHint.hintId || "";
   if (useAnchor && anchorDrift?.hint && p.hasVoicePresence && !p.suppressFeedback) {
     return {
       displayHint,
+      displayHintId,
       activeSpeech: {
         text: anchorDrift.hint,
         id: anchorDrift.hintId || "spot_return_anchor",
@@ -244,5 +250,5 @@ export function resolveFrameHudAndSpeech(p) {
     : p.gazeVoiceHint
       ? { text: p.gazeVoiceHint.hint, id: p.gazeVoiceHint.hintId, isGaze: true }
       : null;
-  return { displayHint, activeSpeech };
+  return { displayHint, displayHintId, activeSpeech };
 }

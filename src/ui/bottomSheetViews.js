@@ -1,3 +1,4 @@
+import { normalizeUiLang, t } from "../core/i18n.js";
 import { renderImportPosesSheetView } from "./importPosesSheetView.js";
 import { createUiIcon } from "./uiIcons.js";
 
@@ -12,15 +13,22 @@ import { createUiIcon } from "./uiIcons.js";
  */
 
 const UI_LANG_OPTIONS = /** @type {const} */ ([
-  { code: "RU", native: "Русский", sub: "Russian", disabled: false, badge: "" },
-  { code: "EN", native: "English", sub: "Английский", disabled: true, badge: "Скоро" }
+  { code: "RU", native: "Русский", subKey: "", subStatic: "Russian", disabled: false, badge: "" },
+  {
+    code: "EN",
+    native: "English",
+    subKey: "set.voiceLangEn",
+    subStatic: "",
+    disabled: false,
+    badge: ""
+  }
 ]);
 
-const PRIVACY_POINTS = [
-  "Камера и распознавание позы работают полностью офлайн",
-  "Снимки и твои позы хранятся только в памяти устройства",
-  "Перенос коллекции — только вручную через файл"
-];
+const PRIVACY_POINT_KEYS = /** @type {const} */ ([
+  "set.privacyB1",
+  "set.privacyB2",
+  "set.privacyB3"
+]);
 
 /**
  * @param {string} title
@@ -59,15 +67,16 @@ function createSheetHeader(title, subtitle, closeAriaLabel, onClose, leadingEl =
  * @param {SheetRenderContext} ctx
  */
 export function renderPrivacySheet(panel, ctx) {
+  const lang = normalizeUiLang(ctx.uiLang);
   const shieldBox = document.createElement("div");
   shieldBox.className = "shield-box--glass";
   shieldBox.setAttribute("aria-hidden", "true");
   shieldBox.appendChild(createUiIcon("shield", 19, 1.9));
 
   const head = createSheetHeader(
-    "100% локально на устройстве",
-    "Без облака, трекинга и регистрации",
-    "Закрыть информацию о приватности",
+    t("set.privacyTitle", lang),
+    t("set.privacySub", lang),
+    t("set.privacyClose", lang),
     () => ctx.close(true),
     shieldBox
   );
@@ -78,19 +87,18 @@ export function renderPrivacySheet(panel, ctx) {
   const body = document.createElement("div");
   body.className = "privacy-sheet-body";
   const intro = document.createElement("p");
-  intro.textContent =
-    "Фотографии, контуры поз и расчёт совпадения не покидают твой смартфон и не требуют аккаунта.";
+  intro.textContent = t("set.privacyDesc", lang);
   const ul = document.createElement("ul");
   ul.className = "privacy-sheet-points";
 
-  for (const text of PRIVACY_POINTS) {
+  for (const key of PRIVACY_POINT_KEYS) {
     const li = document.createElement("li");
     const ic = document.createElement("span");
     ic.className = "privacy-point-ic";
     ic.setAttribute("aria-hidden", "true");
     ic.appendChild(createUiIcon("check", 13, 2.4));
     const span = document.createElement("span");
-    span.textContent = text;
+    span.textContent = t(key, lang);
     li.append(ic, span);
     ul.appendChild(li);
   }
@@ -99,7 +107,7 @@ export function renderPrivacySheet(panel, ctx) {
   const okBtn = document.createElement("button");
   okBtn.type = "button";
   okBtn.className = "btn-pearl privacy-sheet-btn";
-  okBtn.textContent = "Понятно";
+  okBtn.textContent = t("common.gotIt", lang);
   okBtn.addEventListener("click", () => ctx.close(true));
 
   panel.append(head, divider, body, okBtn);
@@ -111,10 +119,11 @@ export function renderPrivacySheet(panel, ctx) {
  * @param {SheetRenderContext} ctx
  */
 export function renderUiLangSheet(panel, ctx) {
+  const lang = normalizeUiLang(ctx.uiLang);
   const head = createSheetHeader(
-    "Язык интерфейса",
-    "Язык меню и подписей приложения",
-    "Закрыть выбор языка",
+    t("set.uiLang", lang),
+    t("set.uiLangSub", lang),
+    t("set.uiLangClose", lang),
     () => ctx.close(true)
   );
   const divider = document.createElement("div");
@@ -123,10 +132,10 @@ export function renderUiLangSheet(panel, ctx) {
   const list = document.createElement("div");
   list.className = "lang-opt-list";
   list.setAttribute("role", "radiogroup");
-  list.setAttribute("aria-label", "Язык интерфейса");
+  list.setAttribute("aria-label", t("set.uiLang", lang));
 
   for (const opt of UI_LANG_OPTIONS) {
-    const isActive = !opt.disabled && ctx.uiLang === opt.code;
+    const isActive = !opt.disabled && lang === opt.code;
     const row = document.createElement("button");
     row.type = "button";
     row.className = `lang-opt-row${isActive ? " is-active" : ""}${opt.disabled ? " is-disabled" : ""}`;
@@ -145,7 +154,7 @@ export function renderUiLangSheet(panel, ctx) {
     const b = document.createElement("b");
     b.textContent = opt.native;
     const s = document.createElement("span");
-    s.textContent = opt.sub;
+    s.textContent = opt.subKey ? t(opt.subKey, lang) : opt.subStatic;
     copy.append(b, s);
 
     row.append(code, copy);

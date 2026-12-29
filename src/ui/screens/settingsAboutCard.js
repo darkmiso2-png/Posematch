@@ -1,16 +1,19 @@
 import { APP_VERSION } from "../../core/diagnosticsLogic.js";
+import { normalizeUiLang, t } from "../../core/i18n.js";
 import { AudioFX, playKalimbaNote } from "../../services/audioFx.js";
 import { Haptics } from "../../services/hapticsService.js";
+import { getState } from "../../state/store.js";
+import { markI18n } from "../i18nDom.js";
 import { createSquircleMascot } from "../squircleMascot.js";
 import { createUiIcon } from "../uiIcons.js";
-import { POZY_EXPRESSIONS, POZY_SETTINGS_SUBTITLES } from "./settingsViewHelpers.js";
+import { POZY_EXPRESSIONS, POZY_SETTINGS_SUBTITLE_KEYS } from "./settingsViewHelpers.js";
 
 /**
  * @param {string} action
- * @param {string} labelText
+ * @param {string} labelKey
  * @param {(() => void) | undefined} onClick
  */
-function createAboutActionBtn(action, labelText, onClick) {
+function createAboutActionBtn(action, labelKey, onClick) {
   const btn = document.createElement("button");
   btn.type = "button";
   btn.className = "pozy-replay-btn";
@@ -19,7 +22,7 @@ function createAboutActionBtn(action, labelText, onClick) {
 
   const label = document.createElement("span");
   label.className = "pozy-replay-btn-label";
-  label.textContent = labelText;
+  markI18n(label, labelKey);
 
   const ic = document.createElement("span");
   ic.className = "pozy-replay-btn-ic";
@@ -42,6 +45,7 @@ function createAboutActionBtn(action, labelText, onClick) {
  */
 export function createAboutPozyCard(opts = {}) {
   let emotionIdx = 0;
+  let currentLang = normalizeUiLang(getState().settings.lang);
 
   const wrap = document.createElement("div");
   wrap.className = "pozy-about-wrap";
@@ -66,7 +70,7 @@ export function createAboutPozyCard(opts = {}) {
   title.textContent = APP_VERSION;
   const badge = document.createElement("span");
   badge.className = "pozy-settings-badge";
-  badge.textContent = "Здесь живёт Пози.";
+  markI18n(badge, "set.aboutLiving");
   top.append(title, badge);
 
   const sub = document.createElement("div");
@@ -75,7 +79,7 @@ export function createAboutPozyCard(opts = {}) {
   card.append(squircle.el, copy);
 
   function syncCard() {
-    const subtitle = POZY_SETTINGS_SUBTITLES[emotionIdx];
+    const subtitle = t(POZY_SETTINGS_SUBTITLE_KEYS[emotionIdx], currentLang);
     sub.textContent = subtitle;
     card.classList.toggle("is-awake", emotionIdx !== 0);
     card.setAttribute("aria-label", `${APP_VERSION} — ${subtitle}`);
@@ -95,19 +99,22 @@ export function createAboutPozyCard(opts = {}) {
 
   const replayBtn = createAboutActionBtn(
     "replay-welcome",
-    "Повторить знакомство с Пози",
+    "set.replayWelcome",
     opts.onReplayWelcome
   );
-  const tourBtn = createAboutActionBtn(
-    "open-pozy-tour",
-    "Советы, голос и X-Ray (тур)",
-    opts.onOpenTour
-  );
+  const tourBtn = createAboutActionBtn("open-pozy-tour", "set.openTour", opts.onOpenTour);
 
   wrap.append(card, replayBtn, tourBtn);
 
   return {
     el: wrap,
+    /** @param {unknown} lang */
+    setLang(lang) {
+      const next = normalizeUiLang(lang);
+      if (next === currentLang) return;
+      currentLang = next;
+      syncCard();
+    },
     /** @param {boolean} active */
     setActive(active) {
       squircle.update({ active });

@@ -1,3 +1,4 @@
+import { t } from "../core/i18n.js";
 import { MIST_EYE_CHOREOGRAPHY, MIST_TIMINGS } from "../core/mistLoaderLogic.js";
 
 /**
@@ -123,13 +124,14 @@ export function createMistLoaderTimers(opts) {
  * @param {{
  *   cancelBtn: HTMLButtonElement,
  *   isScanning: () => boolean,
- *   onBeforeCancel: () => void
+ *   onBeforeCancel: () => void,
+ *   getLang?: () => unknown
  * }} opts
  */
 export function createMistCancelController(opts) {
   /** @type {(() => void) | null} */
   let activeOnCancel = null;
-  let cancelLabel = "Отмена";
+  let cancelLabel = t("common.cancel", opts.getLang?.());
   let keydownBound = false;
 
   function triggerCancel() {
@@ -178,7 +180,7 @@ export function createMistCancelController(opts) {
     configure(cb, label) {
       clear();
       activeOnCancel = typeof cb === "function" ? cb : null;
-      cancelLabel = label || "Отмена";
+      cancelLabel = label || t("common.cancel", opts.getLang?.());
       if (activeOnCancel) bindKeydown();
     },
     clear,

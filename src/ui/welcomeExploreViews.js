@@ -3,8 +3,9 @@
  * `v13-tour-tips` («Совет Пози» 2×2 без blur) и `v13-tour-xray` («Сканер Разбор», янтарь 81%, `--coat-c2`).
  */
 import { BONE_CONNECTIONS, EDITABLE_JOINTS } from "../core/constants.js";
+import { t } from "../core/i18n.js";
 import { PACK_PHOTO_CALIBRATIONS } from "../core/packPhotoCalibrations.js";
-import { WELCOME_STEP_COPY as C, WELCOME_XRAY_DATA as XRAY } from "../core/welcomeContentData.js";
+import { getWelcomeStepCopy, getWelcomeXrayData } from "../core/welcomeContentData.js";
 import { AudioFX } from "../services/audioFx.js";
 import { playMentorTip } from "../services/audioFxBasket2.js";
 import { createWelcomeTourTipsPanel, renderWelcomeTourXraySvg } from "./welcomeExploreTips.js";
@@ -127,19 +128,26 @@ export const P = { ...P0, bones, joints };
 /**
  * @param {{
  *   go: (stepId: import("../core/welcomeLogic.js").WelcomeAnyStepId, dir: -1 | 1) => void,
- *   onFinishTour: () => void
+ *   onFinishTour: () => void,
+ *   lang?: import("../core/types.js").UiLang
  * }} deps
  */
-export function createWelcomeExploreViews({ go, onFinishTour }) {
+export function createWelcomeExploreViews({ go, onFinishTour, lang = "RU" }) {
   const { h, hb, hi, s, ic } = W;
+  const C = getWelcomeStepCopy(lang);
+  const XRAY = getWelcomeXrayData(lang);
   const A1 = { a: 1 };
   let activeXrayId = /** @type {string} */ (XRAY.points[0].id);
   /** @type {Record<string, number>} */
   const timers = {};
 
-  const tipsView = createWelcomeTourTipsPanel({ go, timers });
+  const tipsView = createWelcomeTourTipsPanel({ go, timers, lang });
 
-  const scanF = h("span.wb-audio-toggle-face!IPO", ic("scan", 14), h("span", "Сканировать ↻"));
+  const scanF = h(
+    "span.wb-audio-toggle-face!IPO",
+    ic("scan", 14),
+    h("span", t("wb.xr.scanAgain", lang))
+  );
   const onRes = () => {
     AudioFX.toggleSwitch(true);
     triggerScan();
@@ -148,16 +156,17 @@ export function createWelcomeExploreViews({ go, onFinishTour }) {
   const xrayRescanBtn = hb(
     "#wb-xray-rescan-btn.wb-audio-toggle-btn.is-on!HI",
     onRes,
-    { l: "Сканировать", hide: true },
+    { l: t("wb.xr.scan", lang), hide: true },
     scanF
   );
-  const xrayPhoto = hi("#wb-xray-photo.wb-xray-photo", XRAY.photoUrl, "Пример Разбора");
+  const xrayPhoto = hi("#wb-xray-photo.wb-xray-photo", XRAY.photoUrl, t("wb.xr.sampleAria", lang));
+  const dotsAria = t("wb.xr.dotsAria", lang);
   const xSvgA = { id: "wb-xray-svg", class: "wb-xray-svg wb-abs", role: "group" };
-  const xraySvg = s("svg", { ...xSvgA, "aria-label": "Точки разбора" });
+  const xraySvg = s("svg", { ...xSvgA, "aria-label": dotsAria });
   const scanline = h("div#wb-xray-scanline.wb-xray-scanline!A", A1);
   const sB = h("span.wb-xray-score-label", XRAY.badgeLabel);
   const scorePill = h("div.wb-xray-score-pill.tabnum!IPO", A1, h("span", XRAY.scoreLabel), sB);
-  const tapH = h("span.wb-xray-tap-hint!P", A1, "Нажми на светящуюся точку на фото");
+  const tapH = h("span.wb-xray-tap-hint!P", A1, t("wb.xr.tapHint", lang));
   const stKids = [xrayPhoto, h("div.wb-xray-vignette!A"), xraySvg, scanline, scorePill, tapH];
   const xrayStage = h("div#wb-xray-stage.wb-xray-stage!RFK", ...stKids);
   xrayStage.addEventListener("click", () => {
@@ -176,16 +185,12 @@ export function createWelcomeExploreViews({ go, onFinishTour }) {
     return hb(`.wb-cond-btn${on ? ".is-active" : ""}!HI`, onP, at, face);
   });
   const mXray = W.mentor("wb-xray-mentor-text");
-  const cRow = h(
-    "div#wb-xray-chips.wb-cond-row!W",
-    { role: "group", l: "Точки разбора" },
-    ...xrayChips
-  );
-  const xrayActs = W.acts(go, null, onFinishTour, "wb-s6-xray-next", C.tourXrayCta);
+  const cRow = h("div#wb-xray-chips.wb-cond-row!W", { role: "group", l: dotsAria }, ...xrayChips);
+  const xrayActs = W.acts(go, null, onFinishTour, "wb-s6-xray-next", C.tourXrayCta, null, lang);
   const xrayDock = W.dock(W.copy(h("h2.wb-title", C.tourXrayTitle)), cRow, mXray.el, xrayActs);
   const xrayPanel = h(
     "section#panel-tour-xray.wb-step-panel.wb-xray-panel!CB",
-    { "data-panel": "v13-tour-xray", l: "Тур 3: Разбор кадра" },
+    { "data-panel": "v13-tour-xray", l: t("wb.xr.panelAria", lang) },
     xrayStage,
     xrayDock
   );
@@ -209,6 +214,7 @@ export function createWelcomeExploreViews({ go, onFinishTour }) {
       xraySvg,
       activeXrayId,
       primitives: P,
+      lang,
       onSelectPoint: (pointId) => {
         activeXrayId = pointId;
         playMentorTip(true);

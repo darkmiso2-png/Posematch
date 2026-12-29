@@ -12,6 +12,7 @@ import {
 import { AudioFX } from "../../services/audioFx.js";
 import { Haptics } from "../../services/hapticsService.js";
 import { navigateTo, selectShot } from "../../state/store.js";
+import { applyI18nTree } from "../i18nDom.js";
 import { createGalleryDeleteUndoController } from "./galleryDeleteUndo.js";
 import { mountGalleryShell } from "./galleryDomBuilder.js";
 import { bindGalleryStageControls, createGalleryDownloadManager } from "./galleryScreenBindings.js";
@@ -67,6 +68,8 @@ export function createGalleryScreen(root, options = {}) {
   const splitScrubber = createGallerySplitScrubber(applySplitPct);
   dom.splitScrubberSlot.appendChild(splitScrubber.el);
 
+  const getLang = () => lastState?.settings?.lang || "RU";
+
   const deleteCtrl = createGalleryDeleteUndoController({
     stage: dom.stage,
     btnDelete: dom.btnDelete,
@@ -74,6 +77,7 @@ export function createGalleryScreen(root, options = {}) {
       xrayHold = false;
       xrayPinned = false;
     },
+    getLang,
     onShowDeleteToast: options.onToast ? (text, opts) => options.onToast?.(text, opts) : undefined
   });
 
@@ -111,6 +115,7 @@ export function createGalleryScreen(root, options = {}) {
     setFocusedReasonIdx: (idx) => {
       focusedReasonIdx = idx;
     },
+    getLang,
     resetBreakdownState
   });
 
@@ -132,7 +137,8 @@ export function createGalleryScreen(root, options = {}) {
     bumpXrayScanSeq: () => (xrayScanSeq += 1),
     resetBreakdownState,
     onCycleWhisperReason: xray.handleCycleWhisperReason,
-    onToggleMentorTip: (kind) => currentView && mentorCtrl.toggle(kind, currentView, currentShot),
+    onToggleMentorTip: (kind) =>
+      currentView && mentorCtrl.toggle(kind, currentView, currentShot, getLang()),
     onTapMetaScore: xray.handleTapMetaScore,
     onDismissMentorTip: () => mentorCtrl.hide(),
     syncStageView: xray.syncStageView
@@ -144,6 +150,7 @@ export function createGalleryScreen(root, options = {}) {
     isScreenActive: () => activeScreen,
     saveShot: downloadMgr.saveShot,
     requestDelete: deleteCtrl.requestDelete,
+    getLang,
     onToast: options.onToast
   });
 
@@ -151,6 +158,7 @@ export function createGalleryScreen(root, options = {}) {
   function render(state) {
     activeScreen = true;
     lastState = state;
+    const lang = state.settings?.lang || "RU";
     currentShot = resolveSelectedShot(state.shots, state.selectedShotId);
 
     if (!currentShot) {
@@ -172,11 +180,13 @@ export function createGalleryScreen(root, options = {}) {
       dom.contentBox.hidden = true;
       dom.emptyBox.hidden = false;
       dom.strip.replaceChildren();
-      emptyMascot ||= mountGalleryEmptyState(dom.emptyBox, () => navigateTo("camera"));
+      emptyMascot ||= mountGalleryEmptyState(dom.emptyBox, () => navigateTo("camera"), lang);
+      applyI18nTree(root, lang);
       return;
     }
 
     destroyEmptyMascot();
+    applyI18nTree(root, lang);
     dom.contentBox.hidden = false;
     dom.emptyBox.hidden = true;
     dom.btnDelete.disabled = deleteCtrl.isDeleting();
@@ -185,7 +195,8 @@ export function createGalleryScreen(root, options = {}) {
       currentShot,
       state.presets,
       state.savedCalibrations,
-      state.myPacks
+      state.myPacks,
+      lang
     );
     const shotChanged = lastShotId !== null && lastShotId !== currentShot.id;
     lastShotId = currentShot.id;
@@ -218,17 +229,20 @@ export function createGalleryScreen(root, options = {}) {
     dom.counterEl.textContent = `${activeIdx + 1} / ${flatShots.length}`;
     dom.counterEl.hidden = false;
 
-    const burstMeta = resolveShotBurstMeta(currentShot, state.shots);
+    const burstMeta = resolveShotBurstMeta(currentShot, state.shots, lang);
     syncGalleryMetaRow(
       dom,
       nextView,
       formatGalleryMetaDetails(
-        formatGalleryMetaTime(currentShot.createdAt),
+        formatGalleryMetaTime(currentShot.createdAt, lang),
         currentShot,
-        state.settings
+        state.settings,
+        lang
       ),
-      burstMeta
+      burstMeta,
+      lang
     );
+    mentorCtrl.refresh(nextView, currentShot, lang);
     xray.syncStageView();
 
     renderGalleryFilmstrip(dom.strip, {
@@ -238,6 +252,7 @@ export function createGalleryScreen(root, options = {}) {
       savedCalibrations: state.savedCalibrations,
       myPacks: state.myPacks,
       bestShotIds: computeEffectiveBestShotIds(state.shots),
+      lang,
       onSelect: (shotId, selectMeta) => {
         if (shotId !== currentShot?.id && !selectMeta?.isBurstSiblingSwitch) {
           AudioFX.tabClick();

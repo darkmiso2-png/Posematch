@@ -1,3 +1,4 @@
+import { t } from "../core/i18n.js";
 import { findIdeaPoseLocation } from "../core/ideaPacksData.js";
 import {
   decodePoseFromQrPayload,
@@ -15,13 +16,15 @@ import {
  *   replaceUrl: (nextUrl: string) => void,
  *   importSharedPose: (pose: import("../core/types.js").PoseReference) => { ok: boolean, error?: string },
  *   setMirrorRef?: (mirrored: boolean) => void,
- *   onToast?: (text: string, opts?: { tone?: "default" | "error", star?: boolean }) => void
+ *   onToast?: (text: string, opts?: { tone?: "default" | "error", star?: boolean }) => void,
+ *   lang?: unknown
  * }} opts
  * @returns {{ handled: boolean, ok?: boolean, poseId?: string, error?: string }}
  */
 export function handleStartupQrPoseImport(opts) {
   const rawPayload = extractPosePayloadFromUrl(opts.locationHref);
   if (rawPayload === null) return { handled: false };
+  const lang = opts.lang ?? "RU";
 
   const cleanUrl = stripPoseParamFromUrl(opts.locationHref);
   const safeStripUrl = () => {
@@ -32,22 +35,22 @@ export function handleStartupQrPoseImport(opts) {
     }
   };
 
-  const decoded = decodePoseFromQrPayload(rawPayload);
+  const decoded = decodePoseFromQrPayload(rawPayload, lang);
   if (!decoded.ok) {
     safeStripUrl();
-    opts.onToast?.(decoded.error || "Не удалось открыть ссылку позы", { tone: "error" });
+    opts.onToast?.(decoded.error || t("qr.openErr", lang), { tone: "error" });
     return { handled: true, ok: false, error: decoded.error };
   }
 
   const saved = opts.importSharedPose(decoded.pose);
   if (!saved.ok) {
-    opts.onToast?.(saved.error || "Не удалось сохранить позу", { tone: "error" });
+    opts.onToast?.(saved.error || t("qr.saveErr", lang), { tone: "error" });
     return { handled: true, ok: false, error: saved.error };
   }
 
   safeStripUrl();
   if (decoded.mirrored) opts.setMirrorRef?.(true);
-  opts.onToast?.("Поза добавлена", { star: true });
+  opts.onToast?.(t("qr.added", lang), { star: true });
   return { handled: true, ok: true, poseId: decoded.pose.id };
 }
 
@@ -59,13 +62,15 @@ export function handleStartupQrPoseImport(opts) {
  *   replaceUrl: (nextUrl: string) => void,
  *   navigateToIdeas?: () => void,
  *   openIdeaPoseDetail: (packId: string, poseId: string) => void,
- *   onToast?: (text: string, opts?: { tone?: "default" | "error", star?: boolean }) => void
+ *   onToast?: (text: string, opts?: { tone?: "default" | "error", star?: boolean }) => void,
+ *   lang?: unknown
  * }} opts
  * @returns {{ handled: boolean, ok?: boolean, packId?: string, poseId?: string, error?: string }}
  */
 export function handleStartupIdeaPoseOpen(opts) {
   const rawId = extractIdeaPoseIdFromUrl(opts.locationHref);
   if (rawId === null) return { handled: false };
+  const lang = opts.lang ?? "RU";
 
   const cleanUrl = stripIdeaParamFromUrl(opts.locationHref);
   try {
@@ -76,7 +81,7 @@ export function handleStartupIdeaPoseOpen(opts) {
 
   const located = findIdeaPoseLocation(rawId);
   if (!located) {
-    opts.onToast?.("Эту позу не удалось найти", { tone: "error" });
+    opts.onToast?.(t("ideas.poseMissTitle", lang), { tone: "error" });
     return { handled: true, ok: false, error: "not_found" };
   }
 

@@ -1,7 +1,9 @@
 /**
  * Оркестратор импорта фото (Pre-Crop одной позы, JSON и PWA Web Share Target).
  */
-import { MIST_COPY, resolvePhotoReadyText } from "../core/mistLoaderLogic.js";
+import { normalizeUiLang, t } from "../core/i18n.js";
+import { getMistCopy, resolvePhotoReadyText } from "../core/mistLoaderLogic.js";
+import { resolveUploadedPoseName } from "../core/poseNamingLogic.js";
 import { isFullCropRect } from "../core/preCropLogic.js";
 import { AudioFX } from "../services/audioFx.js";
 import { playErrorThud } from "../services/audioFxV13.js";
@@ -19,7 +21,7 @@ import { createPreCropOverlay } from "./preCropOverlay.js";
  * @typedef {Object} ImportFlowControllerDeps
  * @property {HTMLElement | null} preCropContainer
  * @property {() => import("../core/types.js").AppState} getState
- * @property {(rawJson: string) => import("../core/shareTargetLogic.js").ImportPosesJsonResult} importPosesCollection
+ * @property {(rawJson: string, lang?: unknown) => import("../core/shareTargetLogic.js").ImportPosesJsonResult} importPosesCollection
  * @property {(ref: import("../core/types.js").PoseReference) => void} openCalibrationDraft
  * @property {(poses: readonly import("../core/types.js").PoseReference[]) => { ok: true, savedCount: number, poses: import("../core/types.js").PoseReference[] } | { ok: false, error: string, quotaExceeded?: boolean }} saveImportedPoseBatch
  * @property {(filter: import("../core/types.js").HubFilter) => void} setHubFilter
@@ -43,6 +45,7 @@ const isLoadedResult = (v) =>
  */
 export function createImportFlowController(deps) {
   let flowSeq = 0;
+  const getLang = () => normalizeUiLang(deps.getState().settings.lang);
   const { handleImportPosesJson, handleStartupShareTarget } = createImportJsonHandlers(deps);
 
   const handleOpenMyPoses = () => {
@@ -86,9 +89,10 @@ export function createImportFlowController(deps) {
     let lastToken;
     try {
       for (let i = 0; i < loaders.length; i += 1) {
+        const curLang = getLang();
         lastToken = deps.mistLoader?.start({
           mode: "photo",
-          text: `Ищу позу ${i + 1} из ${loaders.length}...`,
+          text: t("imp.searchingN", curLang, { i: i + 1, total: loaders.length }),
           playAppearSound: i === 0 && playAppearSound,
           onCancel: cancelFlow(seq)
         });
@@ -104,32 +108,32 @@ export function createImportFlowController(deps) {
           deps.mistLoader?.hideImmediate(lastToken);
           playErrorThud(false);
           Haptics.tick();
-          deps.onToast?.("Нейросеть ещё загружается — попробуй через пару секунд", {
-            tone: "error"
-          });
+          deps.onToast?.(t("imp.aiLoading", getLang()), { tone: "error" });
           return;
         }
         if (cascade.kind === "no_human_detected") {
           skippedNoHuman += 1;
           continue;
         }
-        built.push(
-          buildImportedPoseReference(
-            item,
-            cascade,
-            [...deps.getState().savedCalibrations, ...built],
-            `upload-${baseTs}-${i + 1}`
-          )
+        const existingList = [...deps.getState().savedCalibrations, ...built];
+        const builtRef = buildImportedPoseReference(
+          item,
+          cascade,
+          existingList,
+          `upload-${baseTs}-${i + 1}`
         );
+        if (getLang() === "EN") {
+          builtRef.name = resolveUploadedPoseName("", existingList, "EN");
+        }
+        built.push(builtRef);
       }
 
       deps.mistLoader?.hideImmediate(lastToken);
+      const lang = getLang();
       if (built.length === 0) {
         playErrorThud(false);
         Haptics.tick();
-        deps.onToast?.("Не нашёл человека на выбранных фото — попробуй другие кадры", {
-          tone: "error"
-        });
+        deps.onToast?.(t("imp.noHumanBatch", lang), { tone: "error" });
         return;
       }
 
@@ -140,20 +144,22 @@ export function createImportFlowController(deps) {
         if (saved.quotaExceeded) {
           deps.openSheet("uploadPhoto", { initialAlert: "quota" });
         } else {
-          deps.onToast?.(saved.error || "Не удалось сохранить позы", { tone: "error" });
+          deps.onToast?.(saved.error || t("imp.saveBatchErr", lang), { tone: "error" });
         }
         return;
       }
       AudioFX.opticalDroplet(true);
       Haptics.tap();
-      const skipNote = skippedNoHuman > 0 ? ` (пропущено без человека: ${skippedNoHuman})` : "";
-      deps.onToast?.(`Добавлено поз: ${saved.savedCount}${skipNote}`, { star: true });
+      const skipNote = skippedNoHuman > 0 ? t("imp.skippedN", lang, { n: skippedNoHuman }) : "";
+      deps.onToast?.(t("imp.addedBatch", lang, { n: saved.savedCount, skip: skipNote }), {
+        star: true
+      });
     } catch {
       if (!isStepAlive(seq, lastToken)) return;
       deps.mistLoader?.hideImmediate(lastToken);
       playErrorThud(false);
       Haptics.tick();
-      deps.onToast?.("Не удалось обработать выбранные фото", { tone: "error" });
+      deps.onToast?.(t("imp.processBatchErr", getLang()), { tone: "error" });
     }
   }
 
@@ -162,17 +168,18 @@ export function createImportFlowController(deps) {
     const seq = ++flowSeq;
     const { loaded, rect, sessionSeq } = payload;
     if (!rect) return;
+    const lang = getLang();
     preCrop?.setBusy(true);
     const token = deps.mistLoader?.start({
       mode: "photo",
-      text: MIST_COPY.photoAnalyze,
+      text: getMistCopy("photoAnalyze", lang),
       playAppearSound: false,
       onCancel: cancelFlow(seq, true)
     });
     try {
       const prepared = isFullCropRect(rect)
         ? loaded
-        : await cropImageToLoadedResult(loaded.img, rect);
+        : await cropImageToLoadedResult(loaded.img, rect, { lang });
       if (!isStepAlive(seq, token, sessionSeq)) return;
       const cascade = await runImportPoseCascade(prepared.img, {
         aspect: prepared.aspect,
@@ -182,7 +189,7 @@ export function createImportFlowController(deps) {
       if (!isStepAlive(seq, token, sessionSeq) || cascade.kind === "stale") return;
       if (cascade.kind === "mp_loading") {
         deps.mistLoader?.hideImmediate(token);
-        return preCrop?.showInlineError("Нейросеть ещё загружается — попробуй через пару секунд");
+        return preCrop?.showInlineError(t("imp.aiLoading", getLang()));
       }
       const st = deps.getState();
       const ref = buildImportedPoseReference(
@@ -191,6 +198,9 @@ export function createImportFlowController(deps) {
         st.savedCalibrations,
         `upload-${Date.now()}`
       );
+      if (getLang() === "EN") {
+        ref.name = resolveUploadedPoseName("", st.savedCalibrations, "EN");
+      }
       preCrop?.close(false);
       if (cascade.kind === "no_human_detected") {
         deps.mistLoader?.hideImmediate(token);
@@ -202,13 +212,13 @@ export function createImportFlowController(deps) {
       deps.openCalibrationDraft(ref);
       if (token !== undefined) {
         deps.mistLoader?.complete(token, {
-          readyText: resolvePhotoReadyText(true, cascade.kind)
+          readyText: resolvePhotoReadyText(true, cascade.kind, getLang())
         });
       }
     } catch {
       if (!isStepAlive(seq, token, sessionSeq)) return;
       deps.mistLoader?.hideImmediate(token);
-      preCrop?.showInlineError("Не удалось обработать выбранную область");
+      preCrop?.showInlineError(t("imp.processCropErr", getLang()));
     }
   }
 
@@ -233,27 +243,29 @@ export function createImportFlowController(deps) {
     if (isLoadedResult(fileOrLoaded)) {
       loaded = fileOrLoaded;
     } else {
+      const lang = getLang();
       const token = deps.mistLoader?.start({
         mode: "photo",
-        text: "Открываю фото...",
+        text: t("poses.upOpening", lang),
         playAppearSound: options.playAppearSound ?? false,
         onCancel: cancelFlow(seq)
       });
       try {
-        loaded = await loadImageFile(fileOrLoaded);
+        loaded = await loadImageFile(fileOrLoaded, { lang });
         if (!isStepAlive(seq, token)) return;
         deps.mistLoader?.hideImmediate(token);
       } catch (err) {
         if (!isStepAlive(seq, token)) return;
         deps.mistLoader?.hideImmediate(token);
+        const curLang = getLang();
         const e = /** @type {{ code?: string, title?: string, desc?: string } | null} */ (err);
         playErrorThud(false);
         Haptics.tick();
         deps.openSheet("uploadPhoto", {
           initialAlert: {
             tone: e?.code === "empty" ? "warn" : "danger",
-            title: e?.title || "Этот файл не получится открыть",
-            desc: e?.desc || "Подойдёт обычное фото из галереи (до 20 МБ)"
+            title: e?.title || t("photo.openFailTitle", curLang),
+            desc: e?.desc || t("photo.galleryHint", curLang)
           }
         });
         return;
@@ -268,7 +280,7 @@ export function createImportFlowController(deps) {
     if (files.length === 1) return openPreCrop(files[0], { playAppearSound: false });
     await runBatch(
       ++flowSeq,
-      files.map((f) => () => loadImageFile(f)),
+      files.map((f) => () => loadImageFile(f, { lang: getLang() })),
       false
     );
   }

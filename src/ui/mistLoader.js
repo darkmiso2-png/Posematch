@@ -4,6 +4,7 @@ import {
   resolveMistDurations
 } from "../core/mistLoaderLogic.js";
 import { playMistAppearChime, playMistReadyChord } from "../services/mistLoaderAudio.js";
+import { getState } from "../state/store.js";
 import { mountMistLoaderDom } from "./mistLoaderDom.js";
 import { createMistCancelController, createMistLoaderTimers } from "./mistLoaderStateHelpers.js";
 
@@ -18,12 +19,14 @@ import { createMistCancelController, createMistLoaderTimers } from "./mistLoader
  * @param {{
  *   onVisibilityChange?: (visible: boolean) => void,
  *   playAppearSound?: () => boolean,
- *   playReadySound?: () => boolean
+ *   playReadySound?: () => boolean,
+ *   getLang?: () => unknown
  * }} [options]
  * @returns {import("../core/types.js").MistLoaderController}
  */
 export function createDeepEveningMistLoader(container, options = {}) {
-  let state = createMistLoaderState();
+  const getLang = () => options.getLang?.() ?? getState().settings.lang;
+  let state = createMistLoaderState(getLang());
   let lastNotifiedVisible = false;
 
   const { overlay, pill, miniWrap, mascot, textEl, cancelBtn } = mountMistLoaderDom(
@@ -49,7 +52,8 @@ export function createDeepEveningMistLoader(container, options = {}) {
   const cancelCtrl = createMistCancelController({
     cancelBtn,
     isScanning,
-    onBeforeCancel: () => hideImmediate()
+    onBeforeCancel: () => hideImmediate(),
+    getLang
   });
 
   function notifyVisibility(visible) {
@@ -104,7 +108,8 @@ export function createDeepEveningMistLoader(container, options = {}) {
     state = reduceMistLoaderState(state, {
       type: "start",
       mode: opts.mode,
-      text: opts.text
+      text: opts.text,
+      lang: getLang()
     });
     applyDomState();
     timers.scheduleEyeChoreography();
@@ -130,7 +135,8 @@ export function createDeepEveningMistLoader(container, options = {}) {
     state = reduceMistLoaderState(state, {
       type: "ready",
       text: opts.readyText,
-      token
+      token,
+      lang: getLang()
     });
     applyDomState();
     mascot.update({

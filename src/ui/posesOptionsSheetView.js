@@ -1,4 +1,6 @@
-import { CUSTOM_POSE_TITLE_MAX_LENGTH, FRAMING_LABELS } from "../core/constants.js";
+import { CUSTOM_POSE_TITLE_MAX_LENGTH } from "../core/constants.js";
+import { normalizeUiLang, t } from "../core/i18n.js";
+import { getLocalizedFramingLabel, getLocalizedPoseName } from "../core/i18nCatalogEn.js";
 import { findPoseById, resolvePoseFraming } from "../core/poseCatalogLogic.js";
 import { isSkeletonTrackingMode } from "../core/trackingModeLogic.js";
 import { AudioFX } from "../services/audioFx.js";
@@ -23,13 +25,19 @@ export function renderPoseOptionsSheet(panel, poseId, ctx, deps) {
     return;
   }
   const pose = found;
+  const lang = normalizeUiLang(ctx.uiLang || s.settings.lang);
   const isCustom = pose.isCustom === true;
   const framing = resolvePoseFraming(pose);
+  const poseName = getLocalizedPoseName(pose, lang) || pose.name;
+  const framingLabel =
+    lang === "EN"
+      ? getLocalizedFramingLabel(framing, "EN")
+      : pose.framingLabel || getLocalizedFramingLabel(framing, lang);
   const head = buildPoseSheetHead(
-    pose.name,
-    `${pose.framingLabel || FRAMING_LABELS[framing]}, ${isCustom ? "Своя" : "Встроенная"}`,
+    poseName,
+    `${framingLabel}, ${t(isCustom ? "common.custom" : "common.builtin", lang)}`,
     () => ctx.close(true),
-    "Закрыть опции"
+    t("poses.optClose", lang)
   );
 
   const thumb = document.createElement("div");
@@ -38,7 +46,7 @@ export function renderPoseOptionsSheet(panel, poseId, ctx, deps) {
   thumb.appendChild(
     createPoseRefMedia({
       src: resolvePosePhotoSrc(pose),
-      alt: pose.name,
+      alt: poseName,
       framing,
       photoPosition: pose.photoPosition,
       landmarks: pose.landmarks,
@@ -98,13 +106,19 @@ export function renderPoseOptionsSheet(panel, poseId, ctx, deps) {
     };
 
     if (isCustom) {
-      addRow("skeletonNodes", "Калибровка", "Кадрирование и линии позы", "is-coating", () => {
-        AudioFX.playTick();
-        Haptics.tick();
-        ctx.close(false);
-        deps.openCalibrationDraft(pose);
-      });
-      addRow("pencil", "Переименовать", "", "", () => {
+      addRow(
+        "skeletonNodes",
+        t("screen.calibration", lang),
+        t("poses.optCalibSub", lang),
+        "is-coating",
+        () => {
+          AudioFX.playTick();
+          Haptics.tick();
+          ctx.close(false);
+          deps.openCalibrationDraft(pose);
+        }
+      );
+      addRow("pencil", t("poses.optRename", lang), "", "", () => {
         AudioFX.playTick();
         Haptics.tick();
         showRenameForm();
@@ -113,8 +127,8 @@ export function renderPoseOptionsSheet(panel, poseId, ctx, deps) {
     const isQrDisabled = !isSkeletonTrackingMode(pose);
     addRow(
       "qr",
-      "Поделиться QR",
-      isQrDisabled ? "Только для режима «Скелет»" : "Только скелет — без фото",
+      t("poses.optShareQr", lang),
+      t(isQrDisabled ? "poses.optQrSkelOnly" : "poses.optQrSkelSub", lang),
       !isQrDisabled && !isCustom ? "is-coating" : "",
       () => {
         AudioFX.playTick();
@@ -124,7 +138,7 @@ export function renderPoseOptionsSheet(panel, poseId, ctx, deps) {
       isQrDisabled
     );
     if (isCustom) {
-      addRow("trash", "Удалить", "", "is-danger", () => {
+      addRow("trash", t("common.delete", lang), "", "is-danger", () => {
         AudioFX.playTick();
         Haptics.tick();
         showDeleteConfirm();
@@ -140,11 +154,11 @@ export function renderPoseOptionsSheet(panel, poseId, ctx, deps) {
 
     const title = document.createElement("p");
     title.className = "pose-delete-confirm-title";
-    title.textContent = `Удалить позу «${pose.name}»?`;
+    title.textContent = t("poses.optDelAsk", lang, { name: poseName });
 
     const sub = document.createElement("p");
     sub.className = "pose-delete-confirm-sub";
-    sub.textContent = "Она исчезнет из «Моих поз». Это действие нельзя отменить.";
+    sub.textContent = t("poses.optDelWarn", lang);
 
     const errEl = document.createElement("p");
     errEl.className = "pose-sheet-error";
@@ -157,7 +171,7 @@ export function renderPoseOptionsSheet(panel, poseId, ctx, deps) {
     const noBtn = document.createElement("button");
     noBtn.type = "button";
     noBtn.className = "act-btn pose-delete-confirm-no";
-    noBtn.textContent = "Отмена";
+    noBtn.textContent = t("common.cancel", lang);
     noBtn.addEventListener("click", () => {
       AudioFX.softDismiss();
       Haptics.tick();
@@ -167,13 +181,13 @@ export function renderPoseOptionsSheet(panel, poseId, ctx, deps) {
     const yesBtn = document.createElement("button");
     yesBtn.type = "button";
     yesBtn.className = "act-btn act-btn--danger pose-delete-confirm-yes";
-    yesBtn.textContent = "Удалить";
+    yesBtn.textContent = t("common.delete", lang);
     yesBtn.addEventListener("click", () => {
       errEl.hidden = true;
       errEl.textContent = "";
       const res = deps.deleteCustomPose(pose.id);
       if (!res.ok) {
-        errEl.textContent = res.error || "Не удалось удалить позу.";
+        errEl.textContent = res.error || t("poses.optDelErr", lang);
         errEl.hidden = false;
         playErrorThud(true);
         Haptics.tick();
@@ -182,7 +196,7 @@ export function renderPoseOptionsSheet(panel, poseId, ctx, deps) {
       ctx.close(false);
       AudioFX.softDismiss();
       Haptics.tick();
-      deps.onToast?.("Поза удалена");
+      deps.onToast?.(t("poses.optDeleted", lang));
     });
 
     actions.append(noBtn, yesBtn);
@@ -200,7 +214,7 @@ export function renderPoseOptionsSheet(panel, poseId, ctx, deps) {
     const label = document.createElement("label");
     label.className = "pose-rename-label";
     label.htmlFor = "pose-rename-input";
-    label.textContent = "Новое название позы";
+    label.textContent = t("poses.optRenamePh", lang);
 
     const counter = document.createElement("span");
     counter.className = "pose-rename-counter tabnum";
@@ -230,7 +244,7 @@ export function renderPoseOptionsSheet(panel, poseId, ctx, deps) {
     const cancelBtn = document.createElement("button");
     cancelBtn.type = "button";
     cancelBtn.className = "act-btn";
-    cancelBtn.textContent = "Отмена";
+    cancelBtn.textContent = t("common.cancel", lang);
     cancelBtn.addEventListener("click", () => {
       AudioFX.softDismiss();
       Haptics.tick();
@@ -240,7 +254,7 @@ export function renderPoseOptionsSheet(panel, poseId, ctx, deps) {
     const saveBtn = document.createElement("button");
     saveBtn.type = "submit";
     saveBtn.className = "act-btn act-btn--pearl";
-    saveBtn.textContent = "Сохранить";
+    saveBtn.textContent = t("common.save", lang);
 
     actions.append(cancelBtn, saveBtn);
     form.append(headRow, input, errEl, actions);
@@ -255,12 +269,12 @@ export function renderPoseOptionsSheet(panel, poseId, ctx, deps) {
         playErrorThud(true);
         Haptics.tick();
       };
-      if (!raw) return setFormErr("Введи название позы.");
+      if (!raw) return setFormErr(t("poses.optEnterName", lang));
       if (raw.length > CUSTOM_POSE_TITLE_MAX_LENGTH) {
-        return setFormErr(`Название не длиннее ${CUSTOM_POSE_TITLE_MAX_LENGTH} символов.`);
+        return setFormErr(t("poses.optMaxLen", lang, { max: CUSTOM_POSE_TITLE_MAX_LENGTH }));
       }
       const res = deps.renameCustomPose(pose.id, raw);
-      if (!res.ok) return setFormErr(res.error || "Не удалось переименовать позу.");
+      if (!res.ok) return setFormErr(res.error || t("poses.optRenameErr", lang));
       AudioFX.playTick();
       Haptics.tick();
       ctx.close(false);

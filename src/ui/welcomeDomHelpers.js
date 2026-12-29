@@ -1,6 +1,7 @@
 /**
  * Общие DOM/SVG-хелперы (`W`) для экранов 4-шагового старта и 3-шагового тура Welcome (`[WELCOME-V13-COMPACT]`).
  */
+import { t } from "../core/i18n.js";
 import { createSquircleMascot } from "./squircleMascot.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -129,10 +130,16 @@ function ic(name, sz = 16, cls = "", sw = 2) {
  * @param {string} id
  * @param {string} txt
  * @param {HTMLElement | null} [mid]
+ * @param {import("../core/types.js").UiLang} [lang]
  */
-function acts(go, prev, next, id, txt, mid = null) {
+function acts(go, prev, next, id, txt, mid = null, lang = "RU") {
   const bk = prev
-    ? hb(".wb-back-btn!GK", () => go(prev, -1), { l: "Назад" }, ic("back", 20, "", 2.2))
+    ? hb(
+        ".wb-back-btn!GK",
+        () => go(prev, -1),
+        { l: t("common.back", lang) },
+        ic("back", 20, "", 2.2)
+      )
     : null;
   const onNx = typeof next === "function" ? next : () => go(next, 1);
   const nx = hb(`#${id}.btn-pearl.wb-cta-pearl!F`, onNx, txt);
@@ -221,8 +228,8 @@ function vis(el, on) {
   el.style.display = on ? "inline-flex" : "none";
 }
 
-/** @param {number} count @param {(idx: number) => void} onJump */
-function stories(count, onJump) {
+/** @param {number} count @param {(idx: number) => void} onJump @param {import("../core/types.js").UiLang} [lang] */
+function stories(count, onJump, lang = "RU") {
   const segs = Array.from({ length: count }, () =>
     h("span.wb-story-seg", h("span.wb-story-track!RP", h("span.wb-story-fill!AP")))
   );
@@ -230,7 +237,7 @@ function stories(count, onJump) {
     "div#wb-stories.wb-stories!K",
     {
       role: "progressbar",
-      l: "Шаги знакомства",
+      l: t("wb.ch.stepsAria", lang),
       "aria-valuemin": 1,
       "aria-valuemax": count,
       "aria-valuenow": 1,

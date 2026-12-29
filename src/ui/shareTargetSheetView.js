@@ -2,6 +2,7 @@
  * Шторка приёма фото из PWA Web Share Target (`shareTarget`, `[0.15]`, 1..4 фото).
  * Без сырых имён файлов и МБ; гарантированно отзывает все `blob:` URL через `ctx.registerCleanup`.
  */
+import { normalizeUiLang, t } from "../core/i18n.js";
 import { resolveShareTargetErrorCopy } from "../core/shareTargetLogic.js";
 import { AudioFX } from "../services/audioFx.js";
 import { Haptics } from "../services/hapticsService.js";
@@ -38,6 +39,7 @@ function safeRevokeUrl(url, ownedUrls) {
  * @param {ShareTargetSheetDeps} deps
  */
 function renderShareTargetSheet(panel, payload, ctx, deps) {
+  const lang = normalizeUiLang(ctx.uiLang);
   const rawFiles = Array.isArray(payload?.files)
     ? /** @type {Array<File | Blob>} */ (payload.files.filter(Boolean))
     : [];
@@ -73,10 +75,10 @@ function renderShareTargetSheet(panel, payload, ctx, deps) {
   ctx.registerCleanup?.(revokeAll);
 
   const head = buildPoseSheetHead(
-    "Фото для новой позы",
-    "Остаётся только у тебя",
+    t("share.title", lang),
+    t("share.sub", lang),
     () => ctx.close(true),
-    "Закрыть принятые фото"
+    t("share.closeAria", lang)
   );
 
   const body = document.createElement("div");
@@ -86,7 +88,7 @@ function renderShareTargetSheet(panel, payload, ctx, deps) {
     body.replaceChildren();
 
     if (items.length === 0) {
-      const copy = resolveShareTargetErrorCopy(errorCode || "empty");
+      const copy = resolveShareTargetErrorCopy(errorCode || "empty", lang);
       const alertCard = createImportAlertCard({
         tone: copy.tone,
         title: copy.title,
@@ -99,14 +101,14 @@ function renderShareTargetSheet(panel, payload, ctx, deps) {
       cancelBtn.type = "button";
       cancelBtn.className = "act-btn";
       cancelBtn.id = "share-btn-cancel";
-      cancelBtn.textContent = copy.tone === "danger" ? "Закрыть" : "Отмена";
+      cancelBtn.textContent = t(copy.tone === "danger" ? "common.close" : "common.cancel", lang);
       cancelBtn.addEventListener("click", () => ctx.close(true));
 
       const retryBtn = document.createElement("button");
       retryBtn.type = "button";
       retryBtn.className = "btn-pearl";
       retryBtn.id = "share-btn-retry";
-      retryBtn.textContent = "Выбрать фото";
+      retryBtn.textContent = t("share.pickPhoto", lang);
       retryBtn.addEventListener("click", () => {
         AudioFX.playTick(1.04);
         Haptics.tick();
@@ -127,7 +129,7 @@ function renderShareTargetSheet(panel, payload, ctx, deps) {
     const img = document.createElement("img");
     img.className = "share-preview-img";
     img.src = active.url;
-    img.alt = "Принятое фото";
+    img.alt = t("share.receivedAlt", lang);
     card.appendChild(img);
 
     if (count > 1) {
@@ -135,7 +137,7 @@ function renderShareTargetSheet(panel, payload, ctx, deps) {
       badgeRow.className = "share-badge-row";
       const counter = document.createElement("span");
       counter.className = "share-pill tabnum";
-      counter.textContent = `${activeIdx + 1} из ${count}`;
+      counter.textContent = t("share.stepOf", lang, { i: activeIdx + 1, total: count });
       badgeRow.appendChild(counter);
       card.appendChild(badgeRow);
     }
@@ -154,7 +156,7 @@ function renderShareTargetSheet(panel, payload, ctx, deps) {
         const selectBtn = document.createElement("button");
         selectBtn.type = "button";
         selectBtn.className = "share-thumb-select";
-        selectBtn.setAttribute("aria-label", `Фото ${idx + 1}`);
+        selectBtn.setAttribute("aria-label", t("share.photoN", lang, { n: idx + 1 }));
         selectBtn.setAttribute("aria-pressed", String(idx === activeIdx));
 
         const tImg = document.createElement("img");
@@ -173,7 +175,7 @@ function renderShareTargetSheet(panel, payload, ctx, deps) {
         delBtn.type = "button";
         delBtn.className = "share-thumb-del";
         delBtn.dataset.del = String(idx);
-        delBtn.setAttribute("aria-label", `Убрать фото ${idx + 1}`);
+        delBtn.setAttribute("aria-label", t("share.removeN", lang, { n: idx + 1 }));
         delBtn.textContent = "×";
         delBtn.addEventListener("click", (ev) => {
           ev.stopPropagation();
@@ -198,14 +200,14 @@ function renderShareTargetSheet(panel, payload, ctx, deps) {
     cancelBtn.type = "button";
     cancelBtn.className = "act-btn";
     cancelBtn.id = "share-btn-cancel";
-    cancelBtn.textContent = "Отмена";
+    cancelBtn.textContent = t("common.cancel", lang);
     cancelBtn.addEventListener("click", () => ctx.close(true));
 
     const goBtn = document.createElement("button");
     goBtn.type = "button";
     goBtn.className = "btn-pearl tabnum";
     goBtn.id = "share-btn-go";
-    goBtn.textContent = count > 1 ? `Открыть ${count} фото` : "Перейти к обрезке";
+    goBtn.textContent = count > 1 ? t("share.openN", lang, { n: count }) : t("share.toCrop", lang);
     goBtn.addEventListener("click", () => {
       const selectedFiles = items.map((it) => it.file);
       AudioFX.playTick(1.04);

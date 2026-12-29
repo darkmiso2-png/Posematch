@@ -1,3 +1,6 @@
+import { t } from "../core/i18n.js";
+import { getState } from "../state/store.js";
+
 /**
  * @typedef {Object} ToastShowOptions
  * @property {boolean} [star] - Устаревшая совместимая опция (в Wave 2 ✦ не рендерится)
@@ -7,26 +10,16 @@
  * @property {{ label: string, onClick: () => void, onBindDismiss?: (dismiss: () => void) => void }} [action] - Опциональная кнопка действия
  */
 
-const MANUAL_CAPTURE_TOASTS = [
-  "Есть кадр",
-  "Снято",
-  "Готово",
-  "В галерее",
-  "В коллекцию",
-  "В копилку",
-  "Момент сохранён",
-  "На память",
-  "Хорошо вышло",
-  "Удачный дубль",
-  "Отличный дубль",
-  "Получилось",
-  "Красиво",
-  "Живой кадр",
-  "Чистый кадр",
-  "Точно в цель"
-];
+const MANUAL_CAPTURE_KEYS = Object.freeze(Array.from({ length: 16 }, (_, i) => `toast.shot.${i}`));
 
-const AUTO_CAPTURE_TOAST_PREFIXES = ["Поймали", "Точно", "Снято", "В цель", "Чисто", "Есть"];
+const AUTO_CAPTURE_KEYS = Object.freeze([
+  "toast.shot.16",
+  "toast.shot.17",
+  "toast.shot.1",
+  "toast.shot.18",
+  "toast.shot.19",
+  "toast.shot.20"
+]);
 
 /**
  * Выбирает фразу из пула без повтора последних `historyLimit` значений.
@@ -53,11 +46,13 @@ function pickNonRepeating(pool, history, historyLimit) {
  * @param {HTMLElement} container
  * @param {{
  *   isBlocked?: () => boolean,
- *   onVisibilityChange?: (visible: boolean) => void
+ *   onVisibilityChange?: (visible: boolean) => void,
+ *   getLang?: () => unknown
  * }} [options]
  */
 export function createToastController(container, options = {}) {
   const { isBlocked, onVisibilityChange } = options;
+  const getLang = () => options.getLang?.() ?? getState().settings.lang;
   /** @type {ReturnType<typeof setTimeout> | null} */
   let hideTimerId = null;
   /** @type {Array<{ text: string, opts: ToastShowOptions }>} */
@@ -200,14 +195,19 @@ export function createToastController(container, options = {}) {
    * @returns {boolean}
    */
   function showCaptureToast(info) {
+    const lang = getLang();
     if (info.burstCount && info.burstCount > 1) {
-      return show(`Серия из ${info.burstCount} кадров`, { star: true, durationMs: 2200 });
+      return show(t("toast.burst", lang, { count: info.burstCount }), {
+        star: true,
+        durationMs: 2200
+      });
     }
     if (info.mode === "manual") {
-      const text = pickNonRepeating(MANUAL_CAPTURE_TOASTS, recentManual, 6);
-      return show(text, { star: false, durationMs: 2200 });
+      const key = pickNonRepeating(MANUAL_CAPTURE_KEYS, recentManual, 6);
+      return show(t(key, lang), { star: false, durationMs: 2200 });
     }
-    const prefix = pickNonRepeating(AUTO_CAPTURE_TOAST_PREFIXES, recentAuto, 3);
+    const key = pickNonRepeating(AUTO_CAPTURE_KEYS, recentAuto, 3);
+    const prefix = t(key, lang);
     const suffix = typeof info.score === "number" && info.score > 0 ? `, ${info.score}%` : "";
     return show(`${prefix}${suffix}`, { star: true, durationMs: 2200 });
   }

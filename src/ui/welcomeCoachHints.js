@@ -11,7 +11,7 @@ import { createSquircleMascot } from "./squircleMascot.js";
 
 /** @typedef {import("../core/welcomeLogic.js").CoachHintId} CoachHintId */
 /** @typedef {{ el: HTMLButtonElement, dismiss: () => void, destroy: () => void }} OneShotCoachHintHandle */
-/** @typedef {{ sync: (opts: { canXray: boolean, xrayActive: boolean }) => void, dismiss: () => void, destroy: () => void }} GalleryXrayCoachHintHandle */
+/** @typedef {{ sync: (opts: { canXray: boolean, xrayActive: boolean, lang?: string }) => void, dismiss: () => void, destroy: () => void }} GalleryXrayCoachHintHandle */
 /** @typedef {{ sync: (opts: { show: boolean, lang?: string } | boolean) => void, dismiss: () => void, destroy: () => void }} CameraSoloTipsCoachHintHandle */
 
 /** @param {string | undefined} lang @returns {"ru" | "en"} */
@@ -151,15 +151,23 @@ export function createGalleryXrayCoachHint(slotEl, lang = "RU") {
   hideSlot();
 
   return {
-    sync({ canXray, xrayActive }) {
+    sync({ canXray, xrayActive, lang: nextLang }) {
       if (!slotEl) return;
+      const resolvedLang = nextLang || lang;
       if (!canXray || xrayActive || dismissedInSession || isCoachHintSeen("galleryXray")) {
         destroy();
         return;
       }
       if (!mounted) {
-        mounted = buildHintButton("galleryXray", lang, "wb-coach-hint--gallery-xray", dismiss);
+        mounted = buildHintButton(
+          "galleryXray",
+          resolvedLang,
+          "wb-coach-hint--gallery-xray",
+          dismiss
+        );
         slotEl.replaceChildren(mounted.el);
+      } else {
+        mounted.setLang(resolvedLang);
       }
       slotEl.hidden = false;
       slotEl.setAttribute("aria-hidden", "false");

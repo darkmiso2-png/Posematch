@@ -1,3 +1,4 @@
+import { t } from "../core/i18n.js";
 import { resolvePoseTrackingBadge } from "../core/trackingModeLogic.js";
 import { AudioFX } from "../services/audioFx.js";
 import { Haptics } from "../services/hapticsService.js";
@@ -32,6 +33,7 @@ export function isConditionChipTarget(target, boundary) {
  * }} opts
  */
 export function buildPoseDetailNav(opts) {
+  const lang = opts.isEn ? "EN" : "RU";
   const nav = mkEl("div", "pose-detail-nav");
   const backBtn = mkEl("button", "pose-detail-back");
   backBtn.append(createUiIcon("back", 14, 2.2), mkEl("span", "", opts.backLabel));
@@ -45,17 +47,14 @@ export function buildPoseDetailNav(opts) {
 
   const navRight = mkEl("div", "pose-detail-nav-right");
   const shareBtn = mkEl("button", "pose-detail-share-btn");
-  shareBtn.setAttribute("aria-label", opts.isEn ? "Share pose" : "Поделиться позой");
+  shareBtn.setAttribute("aria-label", t("ideas.sharePose", lang));
   shareBtn.appendChild(createUiIcon("share", 15, 2));
   shareBtn.addEventListener("click", () => {
     AudioFX.playTick(1.08);
     Haptics.tick();
     opts.onShare();
   });
-  navRight.append(
-    shareBtn,
-    createSheetCloseBtn(opts.isEn ? "Close pose view" : "Закрыть просмотр позы", opts.onClose)
-  );
+  navRight.append(shareBtn, createSheetCloseBtn(t("ideas.closePose", lang), opts.onClose));
   nav.append(backBtn, counterEl, navRight);
   return nav;
 }
@@ -73,17 +72,16 @@ export function buildPoseDetailNav(opts) {
  * }} opts
  */
 export function buildPoseDetailStageAndBadges(opts) {
-  const isEn = opts.lang === "EN";
   const stage = mkEl("div", "pose-detail-stage");
   stage.appendChild(createSheetPoseCover(opts.pose, opts.poseLabel));
   if (opts.total > 1) {
     const prevBtn = mkEl("button", "pose-detail-nav-arrow pose-detail-prev-btn");
-    prevBtn.setAttribute("aria-label", isEn ? "Previous pose" : "Предыдущая поза");
+    prevBtn.setAttribute("aria-label", t("ideas.prevPose", opts.lang));
     prevBtn.appendChild(createUiIcon("back", 15, 2.2));
     prevBtn.addEventListener("click", () => opts.onStep(-1));
 
     const nextBtn = mkEl("button", "pose-detail-nav-arrow pose-detail-next-btn");
-    nextBtn.setAttribute("aria-label", isEn ? "Next pose" : "Следующая поза");
+    nextBtn.setAttribute("aria-label", t("ideas.nextPose", opts.lang));
     nextBtn.appendChild(createUiIcon("next", 15, 2.2));
     nextBtn.addEventListener("click", () => opts.onStep(1));
 

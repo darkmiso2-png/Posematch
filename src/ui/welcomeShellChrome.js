@@ -1,6 +1,7 @@
 /**
  * Вспомогательный слой каркаса, верхней хромировки и синхронизации сцен Welcome/Tour overlay.
  */
+import { t } from "../core/i18n.js";
 import {
   WELCOME_FAN_COVERS,
   WELCOME_SCENES as SCENES,
@@ -29,10 +30,11 @@ import { W } from "./welcomeFinishView.js";
  * @param {{
  *   activeStep: import("../core/welcomeLogic.js").WelcomeAnyStepId,
  *   mode: import("../core/welcomeLogic.js").WelcomeOpenMode,
- *   steps: readonly import("../core/welcomeLogic.js").WelcomeAnyStepId[]
+ *   steps: readonly import("../core/welcomeLogic.js").WelcomeAnyStepId[],
+ *   lang?: import("../core/types.js").UiLang
  * }} opts
  */
-export function applyWelcomeSceneAndChrome(ui, { activeStep, mode, steps }) {
+export function applyWelcomeSceneAndChrome(ui, { activeStep, mode, steps, lang = "RU" }) {
   const { vis } = W;
   const idx = Math.max(0, resolveWelcomeStepIndex(activeStep, mode));
   W.data(ui.ov, "activeStep", activeStep);
@@ -85,7 +87,7 @@ export function applyWelcomeSceneAndChrome(ui, { activeStep, mode, steps }) {
   vis(ui.bk, idx > 0);
   vis(ui.cx, mode === "replay");
   vis(ui.sk, !(mode === "firstRun" && activeStep === "v13-welcome-step4"));
-  ui.sl.textContent = mode === "firstRun" ? "Пропустить" : "Закрыть";
+  ui.sl.textContent = t(mode === "firstRun" ? "wb.ch.skip" : "common.close", lang);
 }
 
 /**
@@ -93,6 +95,7 @@ export function applyWelcomeSceneAndChrome(ui, { activeStep, mode, steps }) {
  * @param {{
  *   mode: import("../core/welcomeLogic.js").WelcomeOpenMode,
  *   stepsCount: number,
+ *   lang?: import("../core/types.js").UiLang,
  *   onSelectSeg: (index: number) => void,
  *   onBack: () => void,
  *   onSkip: () => void,
@@ -102,7 +105,8 @@ export function applyWelcomeSceneAndChrome(ui, { activeStep, mode, steps }) {
  */
 export function createWelcomeShellScaffold(opts) {
   const { h, hb, hi, s, ic, stories } = W;
-  const l = opts.mode === "tour" ? "Тур по подсказкам Pozy" : "Добро пожаловать в Pozy";
+  const lang = opts.lang || "RU";
+  const l = t(opts.mode === "tour" ? "wb.ch.tourAria" : "wb.ch.welcomeAria", lang);
   const ov = h("section#wb-overlay.welcome-cinema-overlay.wb-overlay", {
     role: "dialog",
     "aria-modal": "true",
@@ -127,16 +131,16 @@ export function createWelcomeShellScaffold(opts) {
     style: "width:100%;height:100%;z-index:3;overflow:visible",
     "aria-hidden": "true"
   });
-  const { st, segs } = stories(opts.stepsCount, opts.onSelectSeg);
+  const { st, segs } = stories(opts.stepsCount, opts.onSelectSeg, lang);
   const bk = hb(
     "#wb-top-back.wb-top-back-btn!GPK",
     opts.onBack,
-    { l: "Назад", hide: true },
+    { l: t("common.back", lang), hide: true },
     ic("back", 18, "", 2.2)
   );
-  const cx = h("span.wb-context-pill!IP", { hide: true }, "Повтор");
+  const cx = h("span.wb-context-pill!IP", { hide: true }, t("wb.ch.replay", lang));
   bk.hidden = cx.hidden = true;
-  const sl = h("span.wb-skip-face!IPO", "Пропустить");
+  const sl = h("span.wb-skip-face!IPO", t("wb.ch.skip", lang));
   const sk = hb("#wb-skip-btn.wb-skip-btn!HI", opts.onSkip, sl);
   const photoCamLayer = h("div#wb-photo-cam-layer.wb-photo-cam-layer", ph);
 

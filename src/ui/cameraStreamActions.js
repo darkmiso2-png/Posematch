@@ -3,6 +3,7 @@ import {
   resolveConnectCameraPlan,
   resolveSelectCameraPlan
 } from "../core/cameraConstraintsLogic.js";
+import { classifyCameraError } from "../core/cameraHudLogic.js";
 import { resolveActiveCameraFacing, resolveCameraMirrorState } from "../core/cameraMirrorLogic.js";
 import {
   formatCameraSwitchError,
@@ -10,7 +11,8 @@ import {
   resolveNextCameraTarget
 } from "../core/cameraSwitchLogic.js";
 import { resolveCameraFacingFromDefault } from "../core/engineProfileLogic.js";
-import { MIST_COPY, resolveCameraMistText } from "../core/mistLoaderLogic.js";
+import { t } from "../core/i18n.js";
+import { getMistCopy, resolveCameraMistText } from "../core/mistLoaderLogic.js";
 import { playErrorThud } from "../services/audioFxV13.js";
 import { recordDiagnosticError } from "../services/diagnosticsService.js";
 import { getState, updateRuntime, updateSettings } from "../state/store.js";
@@ -45,6 +47,7 @@ export function createCameraStreamActions(deps) {
   let connectPromise = null;
   let connectingDeviceId = "";
 
+  const uiLang = () => getState().settings.lang;
   const getDefaultFacing = () => resolveCameraFacingFromDefault(getState().settings.defaultCamera);
   const curDeviceId = () => liveDeviceId || getState().settings.activeDeviceId;
   const isSessionValid = (/** @type {number} */ s) =>
@@ -54,10 +57,8 @@ export function createCameraStreamActions(deps) {
       ? deps.onToast(msg, { tone: "error", durationMs: 3200 })
       : cameraView.showNotice(msg, "error");
   const cancelPending = () => (deps.onCancelTimer?.(), deps.onCancelBurst?.());
-  const openStream = (
-    /** @type {string} */ id,
-    /** @type {"user" | "environment" | ""} */ facing
-  ) => {
+  /** @param {string} id @param {"user" | "environment" | ""} facing */
+  const openStream = (id, facing) => {
     const hdQuality = getState().settings.hdQuality;
     if (adapter) {
       return adapter.start({
@@ -74,7 +75,7 @@ export function createCameraStreamActions(deps) {
           deviceId: "",
           facingMode: "",
           deviceLabel: "",
-          error: "Камера недоступна",
+          error: t("cam.unavailable", uiLang()),
           errorInfo: null
         });
   };
@@ -124,7 +125,8 @@ export function createCameraStreamActions(deps) {
   async function applyConnected(res, pref, ses, mist, retryDevs) {
     cameraView.setCameraErrorInfo(null);
     updateRuntime({ cameraReady: true, cameraError: null });
-    if (mist !== undefined) deps.mistLoader?.complete(mist, { readyText: MIST_COPY.cameraReady });
+    if (mist !== undefined)
+      deps.mistLoader?.complete(mist, { readyText: getMistCopy("cameraReady", uiLang()) });
     activeDeviceLabel = res.deviceLabel || "";
     activeFacingMode = resolveActiveCameraFacing(
       res.facingMode,
@@ -156,7 +158,7 @@ export function createCameraStreamActions(deps) {
         : null;
     const mist = deps.mistLoader?.start({
       mode: "camera",
-      text: resolveCameraMistText(isSw, target || pref)
+      text: resolveCameraMistText(isSw, target || pref, uiLang())
     });
 
     const task = (async () => {
@@ -187,16 +189,25 @@ export function createCameraStreamActions(deps) {
         if (!isSessionValid(mySession)) return void (rb?.ok && stopActiveStream());
         if (rb?.ok) {
           await applyConnected(rb, prevCam.facingMode, mySession, undefined, false);
-          return void emitErr(formatCameraSwitchFallbackToast(switchTarget, Boolean(res.timedOut)));
+          return void emitErr(
+            formatCameraSwitchFallbackToast(switchTarget, Boolean(res.timedOut), uiLang())
+          );
         }
       }
-      cameraView.setCameraErrorInfo(res.errorInfo || null);
-      updateRuntime({ cameraReady: false, cameraError: res.error });
+      const lang = uiLang();
+      const code = res.errorInfo?.code;
+      const locInfo =
+        lang === "EN" && (res.rawError || code === "insecure" || code === "unsupported")
+          ? classifyCameraError(res.rawError, code !== "unsupported", code !== "insecure", lang)
+          : res.errorInfo || null;
+      const locErr = locInfo?.message || res.error;
+      cameraView.setCameraErrorInfo(locInfo);
+      updateRuntime({ cameraReady: false, cameraError: locErr });
       cancelPending();
       deps.clearDetectionState();
-      cameraView.updateHud(0, "Камера не активна", 0);
-      if (isSw) emitErr(formatCameraSwitchError(switchTarget, res.error));
-      else if (res.timedOut && res.error) deps.onToast?.(res.error, { tone: "error" });
+      cameraView.updateHud(0, t("cam.inactive", lang), 0);
+      if (isSw) emitErr(formatCameraSwitchError(switchTarget, locErr, lang));
+      else if (res.timedOut && locErr) deps.onToast?.(locErr, { tone: "error" });
     })().finally(() => {
       if (connectPromise === task) {
         connectPromise = null;
@@ -230,7 +241,7 @@ export function createCameraStreamActions(deps) {
   function performHudSwitch(id, pref, target) {
     cameraView.clearNotice();
     deps.clearDetectionState();
-    cameraView.updateHud(0, "Переключение камеры...", 0);
+    cameraView.updateHud(0, t("cam.switching", uiLang()), 0);
     return runConnect(id, pref, true, target);
   }
 

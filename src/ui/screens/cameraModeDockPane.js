@@ -1,9 +1,11 @@
 import { resolveRoleSwitchPatch } from "../../core/cameraRoleLogic.js";
+import { t } from "../../core/i18n.js";
 import { isSilhouetteTrackingMode } from "../../core/trackingModeLogic.js";
 import { AudioFX } from "../../services/audioFx.js";
 import { playMentorTip } from "../../services/audioFxBasket2.js";
 import { Haptics } from "../../services/hapticsService.js";
 import { getState, updateSettings } from "../../state/store.js";
+import { markI18n } from "../i18nDom.js";
 import { createUiIcon } from "../uiIcons.js";
 import {
   MODE_OPTIONS,
@@ -11,14 +13,14 @@ import {
   buildModeDockHeader
 } from "./cameraDockHelpers.js";
 import {
-  THRESHOLD_MENTOR_TIP,
   createCameraDockMentor,
+  getThresholdMentorTip,
   resolveModeMentorTip
 } from "./cameraDockMentor.js";
 
 const ROLE_OPTIONS = /** @type {const} */ ([
-  { key: "solo", label: "Соло" },
-  { key: "friend", label: "Друг" }
+  { key: "solo", i18nKey: "cam.dock.solo" },
+  { key: "friend", i18nKey: "cam.dock.friend" }
 ]);
 
 /**
@@ -37,6 +39,8 @@ export function createCameraModeDockPane(callbacks) {
   let lastAutoThreshold = getState().settings.autoThreshold;
   let lastIsSilhouette = false;
   let lastIsFriend = getState().settings.shootingRole === "friend";
+  /** @type {import("../../core/types.js").UiLang} */
+  let lastLang = getState().settings.lang || "RU";
   /** @type {import("../../core/types.js").CaptureMode | null} */
   let prevSoloCaptureMode = null;
   /** @type {import("../uiIcons.js").UiIconName | null} */
@@ -46,7 +50,7 @@ export function createCameraModeDockPane(callbacks) {
   triggerBtn.type = "button";
   triggerBtn.id = "btn-morph-mode";
   triggerBtn.className = "morph-trigger-btn";
-  triggerBtn.setAttribute("aria-label", "Режим съёмки");
+  markI18n(triggerBtn, "cam.dock.modeTitle", "aria");
   triggerBtn.setAttribute("aria-expanded", "false");
 
   const triggerIconWrap = document.createElement("span");
@@ -64,7 +68,7 @@ export function createCameraModeDockPane(callbacks) {
   const roleTrack = document.createElement("div");
   roleTrack.className = "seg-track seg-track--2 cam-role-track";
   roleTrack.setAttribute("role", "radiogroup");
-  roleTrack.setAttribute("aria-label", "Кто снимает");
+  markI18n(roleTrack, "cam.dock.whoShoots", "aria");
   roleTrack.style.setProperty("--seg-count", "2");
   roleTrack.style.setProperty("--seg-index", "0");
 
@@ -82,7 +86,7 @@ export function createCameraModeDockPane(callbacks) {
     btn.setAttribute("data-role", opt.key);
     btn.setAttribute("role", "radio");
     btn.setAttribute("aria-checked", "false");
-    btn.textContent = opt.label;
+    markI18n(btn, opt.i18nKey, "text", lastLang);
     btn.addEventListener("click", () => {
       const st = getState();
       if (st.settings.shootingRole === opt.key) return;
@@ -108,7 +112,7 @@ export function createCameraModeDockPane(callbacks) {
   const segTrack = document.createElement("div");
   segTrack.className = "seg-track seg-track--3 morph-mode-track";
   segTrack.setAttribute("role", "radiogroup");
-  segTrack.setAttribute("aria-label", "Режим съёмки");
+  markI18n(segTrack, "cam.dock.modeTitle", "aria");
   segTrack.style.setProperty("--seg-count", "3");
   segTrack.style.setProperty("--seg-index", "1");
 
@@ -127,7 +131,7 @@ export function createCameraModeDockPane(callbacks) {
     btn.setAttribute("data-mode", opt.key);
     btn.setAttribute("role", "radio");
     btn.setAttribute("aria-checked", "false");
-    btn.textContent = opt.label;
+    markI18n(btn, opt.i18nKey, "text", lastLang);
     btn.addEventListener("click", () => {
       if (btn.disabled) return;
       threshTipOpen = false;
@@ -143,8 +147,8 @@ export function createCameraModeDockPane(callbacks) {
     buildDockThresholdSection();
 
   const modeMentor = createCameraDockMentor({
-    initialText: resolveModeMentorTip("auto", lastAutoThreshold, false, false),
-    ariaLabel: "Подсказка Пози по режиму съёмки",
+    initialText: resolveModeMentorTip("auto", lastAutoThreshold, false, false, lastLang),
+    ariaKey: "cam.dock.modeMentorAria",
     onTap: () => {
       if (!threshShell.classList.contains("is-hidden")) {
         threshTipOpen = !threshTipOpen;
@@ -159,12 +163,13 @@ export function createCameraModeDockPane(callbacks) {
     infoBtn.setAttribute("aria-expanded", String(canShowTip));
     modeMentor.setText(
       canShowTip
-        ? THRESHOLD_MENTOR_TIP
+        ? getThresholdMentorTip(lastLang)
         : resolveModeMentorTip(
             lastEffectiveMode,
             lastAutoThreshold,
             lastIsSilhouette,
-            lastIsFriend
+            lastIsFriend,
+            lastLang
           ),
       canShowTip ? "wink" : "happy"
     );
@@ -201,6 +206,7 @@ export function createCameraModeDockPane(callbacks) {
 
   /** @param {import("../../core/types.js").AppState} state */
   function render(state) {
+    lastLang = state.settings.lang || "RU";
     const hasActivePose = Boolean(state.activeReference);
     const isFriend = state.settings.shootingRole === "friend";
     const supportsAuto =
@@ -218,7 +224,7 @@ export function createCameraModeDockPane(callbacks) {
       lastTriggerIcon = activeOpt.icon;
       triggerIconWrap.replaceChildren(createUiIcon(activeOpt.icon, 16, 1.8));
     }
-    triggerLabel.textContent = activeOpt.label;
+    triggerLabel.textContent = t(activeOpt.i18nKey, lastLang);
 
     roleTrack.style.setProperty("--seg-index", isFriend ? "1" : "0");
     for (const [key, btn] of roleButtons) {

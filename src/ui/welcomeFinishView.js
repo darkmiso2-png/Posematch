@@ -3,16 +3,18 @@
  * 4 чистых входа без `✦` (`#wb-entry-camera` для Камеры), режим повтора и памятка о туре в Настройках.
  * Реэкспортирует `W` для обратной совместимости.
  */
-import { WELCOME_STEP_COPY as C } from "../core/welcomeContentData.js";
+import { t } from "../core/i18n.js";
+import { getWelcomeStepCopy } from "../core/welcomeContentData.js";
 import { AudioFX } from "../services/audioFx.js";
 import { Haptics } from "../services/hapticsService.js";
 import { W } from "./welcomeDomHelpers.js";
 
 export { W };
 
-/** @param {{ onExit: (action: import("../core/welcomeLogic.js").WelcomeExitAction) => void }} deps */
-export function createWelcomeFinishView({ onExit }) {
+/** @param {{ onExit: (action: import("../core/welcomeLogic.js").WelcomeExitAction) => void, lang?: import("../core/types.js").UiLang }} deps */
+export function createWelcomeFinishView({ onExit, lang = "RU" }) {
   const { data, h, hb, ic, heroMascot } = W;
+  const C = getWelcomeStepCopy(lang);
   /** @type {import("../core/welcomeLogic.js").WelcomeOpenMode} */
   let mode = "firstRun";
 
@@ -115,7 +117,7 @@ export function createWelcomeFinishView({ onExit }) {
   const tourNote = h("div.wb-s4-tour-note", C.s4TourNote);
   const panel = h(
     "section#panel-step4.wb-step-panel.wb-step4-panel!C",
-    { "data-panel": "v13-welcome-step4", "data-s4-layout": "firstRun", l: "Шаг 4: Старт" },
+    { "data-panel": "v13-welcome-step4", "data-s4-layout": "firstRun", l: t("wb.ch.s4Aria", lang) },
     hero,
     entries,
     tourNote

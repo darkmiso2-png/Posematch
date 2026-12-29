@@ -1,3 +1,5 @@
+import { t } from "../../core/i18n.js";
+
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 /**
@@ -45,8 +47,9 @@ export function applyHaloStyle(el, focused, isRing) {
  * @param {{ reasonIdx: number, text: string }} lagMeta
  * @param {boolean} isFocused
  * @param {((jointIndex: number) => void) | null} onSelectJoint
+ * @param {import("../../core/types.js").UiLang} [lang]
  */
-export function buildLagJointHit(cx, cy, idx, lagMeta, isFocused, onSelectJoint) {
+export function buildLagJointHit(cx, cy, idx, lagMeta, isFocused, onSelectJoint, lang = "RU") {
   const jStr = String(idx);
   const g = svgEl("g", {
     class: `gal-xray-joint-hit${isFocused ? " is-focused" : ""}`,
@@ -54,7 +57,7 @@ export function buildLagJointHit(cx, cy, idx, lagMeta, isFocused, onSelectJoint)
     "data-reason-idx": String(lagMeta.reasonIdx),
     role: "button",
     tabindex: "0",
-    "aria-label": lagMeta.text || "Точка разбора позы"
+    "aria-label": lagMeta.text || t("gal.xrayDotAria", lang)
   });
   const halo = mkXrayCircle(cx, cy, jStr, {
     fill: "var(--coat-c2)",

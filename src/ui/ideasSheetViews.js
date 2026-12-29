@@ -1,4 +1,10 @@
-import { FRAMING_LABELS } from "../core/constants.js";
+import { normalizeUiLang, t } from "../core/i18n.js";
+import {
+  getLocalizedFramingLabel,
+  getLocalizedPackFramingSummary,
+  getLocalizedPackTitle,
+  getLocalizedPoseName
+} from "../core/i18nCatalogEn.js";
 import { pluralPoses } from "../core/poseCatalogLogic.js";
 import { renderIdeaPackSheet } from "./ideasPackSheetView.js";
 import { renderIdeaPoseDetailSheet } from "./ideasPoseDetailView.js";
@@ -38,6 +44,7 @@ function createSheetErrorBox() {
  * @param {boolean} [isAddedBadge]
  * @param {boolean} [isMyCustomBadge]
  * @param {string} [authorText]
+ * @param {import("../core/types.js").UiLang} [lang]
  */
 function buildPackSheetHead(
   badgeText,
@@ -46,13 +53,14 @@ function buildPackSheetHead(
   onClose,
   isAddedBadge = false,
   isMyCustomBadge = false,
-  authorText = ""
+  authorText = "",
+  lang = "RU"
 ) {
   const head = mk("div", "pack-sheet-head");
   const titleWrap = mk("div", "pack-sheet-title-wrap");
   const badges = mk("div", "pack-sheet-badges");
 
-  if (isMyCustomBadge) badges.appendChild(mk("span", "user-pack-my-badge", "Моя"));
+  if (isMyCustomBadge) badges.appendChild(mk("span", "user-pack-my-badge", t("common.mine", lang)));
   else if (authorText) badges.appendChild(mk("span", "pack-sheet-author", authorText));
 
   const statusBadge = mk(
@@ -79,15 +87,17 @@ function buildPackSheetHead(
  * @param {import("../core/types.js").PoseReference} pose
  * @param {number} idx
  * @param {(() => void) | null} [onTap]
+ * @param {import("../core/types.js").UiLang} [lang]
  * @returns {HTMLElement}
  */
-function buildPreviewCard(pose, idx, onTap = null) {
+function buildPreviewCard(pose, idx, onTap = null, lang = "RU") {
+  const poseName = getLocalizedPoseName(pose, lang) || pose.name;
   const card = mk(
     onTap ? "button" : "div",
     onTap ? "pack-preview-card is-tappable" : "pack-preview-card"
   );
   if (onTap) {
-    card.setAttribute("aria-label", `Снимать с позы №${idx + 1} «${pose.name}»`);
+    card.setAttribute("aria-label", t("ideas.shootFromPose", lang, { n: idx + 1, name: poseName }));
     card.addEventListener("click", onTap);
   }
   card.setAttribute("role", "listitem");
@@ -105,7 +115,7 @@ function buildPreviewCard(pose, idx, onTap = null) {
   stage.appendChild(
     createIdeaCoverMedia({
       src: photoSrc,
-      alt: pose.name,
+      alt: poseName,
       framing: pose.framing,
       photoPosition: pose.photoPosition,
       landmarks: pose.landmarks,
@@ -114,8 +124,11 @@ function buildPreviewCard(pose, idx, onTap = null) {
   );
 
   const meta = mk("div", "pack-preview-meta");
-  const framingText = pose.framingLabel || (pose.framing ? FRAMING_LABELS[pose.framing] : "");
-  meta.append(mk("b", "", pose.name), mk("span", "", framingText));
+  const framingText =
+    lang === "EN" && pose.framing
+      ? getLocalizedFramingLabel(pose.framing, "EN")
+      : pose.framingLabel || (pose.framing ? getLocalizedFramingLabel(pose.framing, lang) : "");
+  meta.append(mk("b", "", poseName), mk("span", "", framingText));
 
   card.append(stage, meta);
   return card;
@@ -173,16 +186,25 @@ export function registerIdeasSheetViews(bottomSheet, deps) {
       return;
     }
 
+    const lang = normalizeUiLang(ctx.uiLang || deps.getState().settings?.lang);
+    const packTitle = getLocalizedPackTitle(pack, lang);
+    const summary = getLocalizedPackFramingSummary(pack, lang);
+    const authorLabel =
+      lang === "EN" && pack.source === "idea"
+        ? t("ideas.pozyPack", lang)
+        : pack.author || t("ideas.pozyPack", lang);
+
     panel.classList.add("sheet--v13");
     const top = mk("div", "pack-sheet-top");
     const { head } = buildPackSheetHead(
-      pluralPoses(pack.poses.length),
-      pack.title,
-      "Закрыть подборку",
+      pluralPoses(pack.poses.length, lang),
+      packTitle,
+      t("ideas.closeUserPack", lang),
       () => ctx.close(true),
       false,
       pack.source === "custom",
-      pack.author || "Подборка Pozy"
+      authorLabel,
+      lang
     );
     top.appendChild(head);
 
@@ -191,16 +213,12 @@ export function registerIdeasSheetViews(bottomSheet, deps) {
     scroll.addEventListener("scroll", syncScroll, { passive: true });
     ctx.registerCleanup?.(() => scroll.removeEventListener("scroll", syncScroll));
 
-    const desc = mk(
-      "p",
-      "pack-sheet-desc",
-      `${pack.framingSummary} — тап по позе откроет камеру сразу с неё`
-    );
+    const desc = mk("p", "pack-sheet-desc", t("ideas.userPackSub", lang, { summary }));
     const grid = mk("div", "pack-sheet-grid user-pack-grid");
     grid.setAttribute("role", "list");
-    grid.setAttribute("aria-label", `Позы подборки «${pack.title}»`);
+    grid.setAttribute("aria-label", t("ideas.packPosesAria", lang, { title: packTitle }));
     pack.poses.forEach((pose, idx) =>
-      grid.appendChild(buildPreviewCard(pose, idx, () => deps.onShootUserPack(pack, pose.id)))
+      grid.appendChild(buildPreviewCard(pose, idx, () => deps.onShootUserPack(pack, pose.id), lang))
     );
     scroll.append(desc, grid);
 
@@ -209,7 +227,7 @@ export function registerIdeasSheetViews(bottomSheet, deps) {
     const shootBtn = mk(
       "button",
       "btn-pearl pack-sheet-cta user-pack-shoot-cta tabnum",
-      `Снимать всю подборку (${pack.poses.length}) →`
+      t("ideas.shootAllPack", lang, { n: pack.poses.length })
     );
     shootBtn.addEventListener("click", () => deps.onShootUserPack(pack));
 
@@ -218,12 +236,12 @@ export function registerIdeasSheetViews(bottomSheet, deps) {
       "button",
       "act-btn act-btn--danger user-pack-sec-btn user-pack-sec-btn--full"
     );
-    removeBtn.append(createUiIcon("trash", 14), mk("span", "", "Удалить из моих подборок"));
+    removeBtn.append(createUiIcon("trash", 14), mk("span", "", t("ideas.removePack", lang)));
     removeBtn.addEventListener("click", () => {
       errBox.hidden = true;
       const res = deps.onRemoveUserPack(pack.id);
       if (res && !res.ok) {
-        errBox.textContent = res.error || "Не удалось удалить подборку.";
+        errBox.textContent = res.error || t("ideas.removePackErr", lang);
         errBox.hidden = false;
       }
     });

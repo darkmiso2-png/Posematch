@@ -235,7 +235,10 @@
   font-size: 11.5px;
   font-weight: 600;
 }
-.seg-track--hint,
+.seg-track--hint {
+  flex: 0 0 auto;
+  width: 138px;
+}
 .seg-track--timbre {
   width: 100%;
 }

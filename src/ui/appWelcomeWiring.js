@@ -118,7 +118,8 @@ export function createAppWelcomeWiring(deps) {
           return res;
         },
         getCoating: () => getState().settings.coating,
-        isAudioEnabled: () => getState().settings.audioFxEnabled
+        isAudioEnabled: () => getState().settings.audioFxEnabled,
+        getLang: () => getState().settings.lang
       })
     : null;
 

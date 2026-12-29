@@ -57,7 +57,8 @@ export function readCalibrationCoatingPalette(el = null) {
  *   unclumpedJointIndices?: readonly number[],
  *   faceData?: import("../../core/faceTypes.js").FaceReferencePose | null,
  *   faceGuideStyle?: import("../../core/faceTypes.js").FaceGuideStyle,
- *   noHumanDetected?: boolean
+ *   noHumanDetected?: boolean,
+ *   lang?: unknown
  * }} params
  */
 export function renderCalibrationStageCanvas(ctx, params) {
@@ -77,7 +78,8 @@ export function renderCalibrationStageCanvas(ctx, params) {
     unclumpedJointIndices = [],
     faceData = null,
     faceGuideStyle = "oval",
-    noHumanDetected = false
+    noHumanDetected = false,
+    lang = "RU"
   } = params;
   if (!width || !height) return;
   const isSilhouette = trackingMode === "silhouette";
@@ -131,7 +133,8 @@ export function renderCalibrationStageCanvas(ctx, params) {
     layerMode,
     1,
     false,
-    unclumpedJointIndices
+    unclumpedJointIndices,
+    lang
   );
   drawFramingCutoffLine(ctx, width, height, landmarks, framing);
 }

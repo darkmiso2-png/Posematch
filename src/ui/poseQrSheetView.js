@@ -1,4 +1,5 @@
-import { FRAMING_LABELS } from "../core/constants.js";
+import { normalizeUiLang, t } from "../core/i18n.js";
+import { getLocalizedFramingLabel, getLocalizedPoseName } from "../core/i18nCatalogEn.js";
 import { findIdeaPoseLocation } from "../core/ideaPacksData.js";
 import { findPoseById, resolvePoseFraming } from "../core/poseCatalogLogic.js";
 import { buildIdeaPoseShareUrl, buildPoseShareUrl } from "../core/poseQrCodec.js";
@@ -97,6 +98,7 @@ export function registerPoseQrSheetView(bottomSheet, deps) {
     const poseId = typeof payload?.poseId === "string" ? payload.poseId : "";
     const isIdeaSource = payload?.source === "ideas";
     const state = deps.getState();
+    const lang = normalizeUiLang(ctx.uiLang || state.settings.lang);
 
     const ideaLocated = isIdeaSource ? findIdeaPoseLocation(poseId) : null;
     const pose = isIdeaSource
@@ -113,7 +115,7 @@ export function registerPoseQrSheetView(bottomSheet, deps) {
       playErrorThud(true);
       Haptics.tick();
       ctx.close(false);
-      deps.onToast?.("QR-код доступен только для поз в режиме «Скелет».", { tone: "error" });
+      deps.onToast?.(t("qr.err.skeletonOnly", lang), { tone: "error" });
       return;
     }
 
@@ -131,15 +133,15 @@ export function registerPoseQrSheetView(bottomSheet, deps) {
     let qrSvg;
     try {
       shareUrl = isIdeaSource
-        ? buildIdeaPoseShareUrl(pose.id, baseUrl)
-        : buildPoseShareUrl(pose, baseUrl, { mirrored: Boolean(state.settings.mirrorRef) });
+        ? buildIdeaPoseShareUrl(pose.id, baseUrl, lang)
+        : buildPoseShareUrl(pose, baseUrl, { mirrored: Boolean(state.settings.mirrorRef), lang });
       qrMatrix = generateQrMatrix(shareUrl, { ecLevel: "L" });
-      qrSvg = createQrSvgElement(qrMatrix);
+      qrSvg = createQrSvgElement(qrMatrix, lang);
     } catch {
       playErrorThud(true);
       Haptics.tick();
       ctx.close(false);
-      deps.onToast?.("Не удалось создать QR-код позы", { tone: "error" });
+      deps.onToast?.(t("qr.createErr", lang), { tone: "error" });
       return;
     }
 
@@ -150,12 +152,16 @@ export function registerPoseQrSheetView(bottomSheet, deps) {
     });
 
     const framing = resolvePoseFraming(pose);
-    const framingLabel = pose.framingLabel || FRAMING_LABELS[framing];
+    const framingLabel =
+      lang === "EN"
+        ? getLocalizedFramingLabel(framing, "EN")
+        : pose.framingLabel || getLocalizedFramingLabel(framing, lang);
+    const poseName = getLocalizedPoseName(pose, lang) || pose.name;
     const head = buildPoseSheetHead(
-      pose.name,
-      isIdeaSource ? `${framingLabel}, Идея Pozy` : `${framingLabel}, QR-поза`,
+      poseName,
+      t(isIdeaSource ? "qr.metaIdea" : "qr.metaQr", lang, { framing: framingLabel }),
       () => ctx.close(true),
-      "Закрыть QR-код позы"
+      t("qr.closeAria", lang)
     );
 
     const divider = document.createElement("div");
@@ -170,9 +176,7 @@ export function registerPoseQrSheetView(bottomSheet, deps) {
 
     const note = document.createElement("p");
     note.className = "pose-qr-note";
-    note.textContent = isIdeaSource
-      ? "Откроет эту позу в Pozy. Наведи камеру или отправь ссылку."
-      : "Только скелет — без фото. Наведи камеру или отправь ссылку.";
+    note.textContent = t(isIdeaSource ? "qr.hintIdea" : "qr.hintSkel", lang);
 
     const errEl = document.createElement("p");
     errEl.className = "pose-sheet-error";
@@ -187,7 +191,7 @@ export function registerPoseQrSheetView(bottomSheet, deps) {
     shareBtn.className = "btn-pearl pose-qr-share-btn";
     shareBtn.append(
       createUiIcon("share", 15, 2),
-      Object.assign(document.createElement("span"), { textContent: "Поделиться" })
+      Object.assign(document.createElement("span"), { textContent: t("common.share", lang) })
     );
     shareBtn.addEventListener("click", () => {
       if (isSharing || disposed) return;
@@ -196,8 +200,8 @@ export function registerPoseQrSheetView(bottomSheet, deps) {
       errEl.textContent = "";
       void shareQrPose({
         shareUrl,
-        title: pose.name,
-        text: isIdeaSource ? `Поза «${pose.name}» в Pozy` : `Повтори позу «${pose.name}» в Pozy`,
+        title: poseName,
+        text: t(isIdeaSource ? "qr.shareTitle" : "qr.shareText", lang, { name: poseName }),
         renderPngBlob: () => renderQrPngBlob(qrMatrix),
         isDisposed: () => disposed
       })
@@ -208,9 +212,9 @@ export function registerPoseQrSheetView(bottomSheet, deps) {
             AudioFX.opticalDroplet(true);
             Haptics.tick();
             ctx.close(false);
-            if (res.method === "copy") deps.onToast?.("Ссылка скопирована", { star: true });
+            if (res.method === "copy") deps.onToast?.(t("qr.linkCopied", lang), { star: true });
           } else {
-            errEl.textContent = "Не удалось поделиться позой";
+            errEl.textContent = t("qr.shareErr", lang);
             errEl.hidden = false;
             playErrorThud(true);
             Haptics.tick();
@@ -226,7 +230,7 @@ export function registerPoseQrSheetView(bottomSheet, deps) {
     copyBtn.className = "act-btn pose-qr-copy-btn";
     copyBtn.append(
       createUiIcon("link", 15, 2),
-      Object.assign(document.createElement("span"), { textContent: "Скопировать ссылку" })
+      Object.assign(document.createElement("span"), { textContent: t("qr.copyLink", lang) })
     );
     copyBtn.addEventListener("click", () => {
       if (disposed) return;
@@ -238,9 +242,9 @@ export function registerPoseQrSheetView(bottomSheet, deps) {
           AudioFX.opticalDroplet(true);
           Haptics.tick();
           ctx.close(false);
-          deps.onToast?.("Ссылка скопирована", { star: true });
+          deps.onToast?.(t("qr.linkCopied", lang), { star: true });
         } else {
-          errEl.textContent = "Не удалось скопировать ссылку";
+          errEl.textContent = t("qr.copyErr", lang);
           errEl.hidden = false;
           playErrorThud(true);
           Haptics.tick();

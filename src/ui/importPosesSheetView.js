@@ -1,3 +1,4 @@
+import { normalizeUiLang, t } from "../core/i18n.js";
 import { validateImportJsonFile, validateImportJsonText } from "../core/shareTargetLogic.js";
 import { AudioFX } from "../services/audioFx.js";
 import { playErrorThud } from "../services/audioFxV13.js";
@@ -12,10 +13,11 @@ import { createUiIcon } from "./uiIcons.js";
  * @param {(title: string, subtitle: string, closeAriaLabel: string, onClose: () => void, leadingEl?: HTMLElement | null) => HTMLElement} createSheetHeader
  */
 export function renderImportPosesSheetView(panel, ctx, createSheetHeader) {
+  const lang = normalizeUiLang(ctx.uiLang);
   const head = createSheetHeader(
-    "Импорт поз",
-    "Вставь скопированный код коллекции или выбери файл",
-    "Закрыть импорт",
+    t("set.importPoses", lang),
+    t("imp.sheetSub", lang),
+    t("imp.closeAria", lang),
     () => ctx.close(true)
   );
 
@@ -30,7 +32,7 @@ export function renderImportPosesSheetView(panel, ctx, createSheetHeader) {
     rows: 4,
     placeholder: '{"app":"Pozy","poses":[{"id":"...","title":"...","framing":"full"}]}'
   });
-  textarea.setAttribute("aria-label", "Код коллекции поз в формате JSON");
+  textarea.setAttribute("aria-label", t("imp.placeholder", lang));
 
   const errorEl = Object.assign(document.createElement("p"), {
     className: "import-error",
@@ -48,12 +50,12 @@ export function renderImportPosesSheetView(panel, ctx, createSheetHeader) {
   });
   pickBtn.append(
     createUiIcon("upload", 15, 2),
-    Object.assign(document.createElement("span"), { textContent: "Выбрать файл" })
+    Object.assign(document.createElement("span"), { textContent: t("imp.pickFile", lang) })
   );
   const submitBtn = Object.assign(document.createElement("button"), {
     type: "submit",
     className: "act-btn act-btn--pearl",
-    textContent: "Импортировать",
+    textContent: t("imp.submit", lang),
     disabled: true
   });
 
@@ -82,7 +84,7 @@ export function renderImportPosesSheetView(panel, ctx, createSheetHeader) {
 
   /** @param {string} rawText */
   const runImportText = (rawText) => {
-    const check = validateImportJsonText(rawText);
+    const check = validateImportJsonText(rawText, lang);
     if (!check.ok) {
       if (check.reason === "size")
         showAlertError({ tone: "danger", title: check.title, desc: check.desc });
@@ -102,27 +104,31 @@ export function renderImportPosesSheetView(panel, ctx, createSheetHeader) {
     if ("quotaExceeded" in res && res.quotaExceeded) {
       return showAlertError({
         tone: "danger",
-        title: "Мало места для новых поз",
-        desc: "Удали пару старых в «Моих», чтобы освободить место",
+        title: t("imp.quotaTitle", lang),
+        desc: t("imp.quotaDesc", lang),
         ...(ctx.onOpenMyPoses
           ? {
-              actionLabel: "Открыть «Мои»",
+              actionLabel: t("imp.quotaOpenMine", lang),
               onAction: () => (ctx.close(false), ctx.onOpenMyPoses?.())
             }
           : {})
       });
     }
+    const reason = "reason" in res && typeof res.reason === "string" ? res.reason : "";
     const errText = "error" in res && typeof res.error === "string" ? res.error : "";
-    if (errText.includes("200 поз") || errText.includes("5 МБ")) {
+    if (
+      reason === "limit" ||
+      reason === "size" ||
+      errText.includes("200 поз") ||
+      errText.includes("5 МБ")
+    ) {
       return showAlertError({
         tone: "danger",
-        title: "Коллекция слишком большая",
-        desc: "За раз поместится до 200 поз (файл до 5 МБ)"
+        title: t("imp.limitTitle", lang),
+        desc: t("imp.limitDesc", lang)
       });
     }
-    showInlineError(
-      errText || "Не удалось прочитать коллекцию. Вставь код из «Экспорта поз» или выбери файл."
-    );
+    showInlineError(errText || t("imp.readSheetErr", lang));
   };
 
   textarea.addEventListener("input", () => {
@@ -138,7 +144,7 @@ export function renderImportPosesSheetView(panel, ctx, createSheetHeader) {
     const file = fileInput.files?.[0];
     fileInput.value = "";
     if (!file) return;
-    const fc = validateImportJsonFile(file);
+    const fc = validateImportJsonFile(file, lang);
     if (!fc.ok) {
       if (fc.reason === "size") showAlertError({ tone: "danger", title: fc.title, desc: fc.desc });
       else showInlineError(fc.error);
@@ -146,8 +152,7 @@ export function renderImportPosesSheetView(panel, ctx, createSheetHeader) {
     }
     const reader = new FileReader();
     reader.onload = () => runImportText(typeof reader.result === "string" ? reader.result : "");
-    reader.onerror = () =>
-      showInlineError("Не удалось прочитать выбранный файл. Попробуй вставить JSON вручную.");
+    reader.onerror = () => showInlineError(t("imp.readFileErr", lang));
     reader.readAsText(file);
   });
   form.addEventListener("submit", (e) => {

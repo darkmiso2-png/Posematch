@@ -1,3 +1,5 @@
+import { normalizeUiLang, t } from "../../core/i18n.js";
+import { getLocalizedPoseName } from "../../core/i18nCatalogEn.js";
 import {
   getFramingLabel,
   getSeriesOrderNumber,
@@ -23,38 +25,38 @@ import {
  * @property {readonly string[]} seriesIds
  * @property {string | null} selectedPoseId
  * @property {import("../../core/types.js").HubFilter} hubFilter
+ * @property {import("../../core/types.js").UiLang} [lang]
  * @property {Map<string, number>} [sweepTimers]
  * @property {(pose: import("../../core/types.js").PoseReference) => void} onToggleFavorite
  * @property {(pose: import("../../core/types.js").PoseReference) => void} onPrimaryClick
  * @property {(pose: import("../../core/types.js").PoseReference) => void} onOpenOptions
  */
 
-/** @param {string} poseName @param {boolean} favorite */
-const favAria = (poseName, favorite) =>
-  favorite ? `Убрать «${poseName}» из избранного` : `Добавить «${poseName}» в избранное`;
+/** @param {string} name @param {boolean} favorite @param {unknown} lang */
+const favAria = (name, favorite, lang) =>
+  t(favorite ? "poses.favRemove" : "poses.favAdd", lang, { name });
 
-/** @param {import("../../core/types.js").PoseReference} pose @param {boolean} seriesMode @param {number | null} orderNum @param {boolean} isPicked @param {boolean} isActivePose */
-const stageAria = (pose, seriesMode, orderNum, isPicked, isActivePose) =>
+/** @param {string} name @param {boolean} seriesMode @param {number | null} orderNum @param {boolean} isPicked @param {boolean} isActivePose @param {unknown} lang */
+const stageAria = (name, seriesMode, orderNum, isPicked, isActivePose, lang) =>
   seriesMode
     ? isPicked
-      ? `Убрать «${pose.name}» из подборки (№${orderNum})`
-      : `Добавить «${pose.name}» в подборку`
+      ? t("poses.packRemoveOrder", lang, { name, n: orderNum ?? 0 })
+      : t("poses.packAddPose", lang, { name })
     : isActivePose
-      ? `Снять выбор позы «${pose.name}»`
-      : `Выбрать позу «${pose.name}»`;
+      ? t("poses.deselectPose", lang, { name })
+      : t("poses.selectPose", lang, { name });
 
-/** @param {import("../../core/types.js").PoseReference} pose @param {import("../../core/types.js").HubFilter} hubFilter */
-function formatPoseSub(pose, hubFilter) {
-  const framingLabel = pose.framingLabel || getFramingLabel(resolvePoseFraming(pose));
+/** @param {import("../../core/types.js").PoseReference} pose @param {import("../../core/types.js").HubFilter} hubFilter @param {import("../../core/types.js").UiLang} lang */
+function formatPoseSub(pose, hubFilter, lang) {
+  const framingLabel =
+    lang === "EN"
+      ? getFramingLabel(resolvePoseFraming(pose), "EN")
+      : pose.framingLabel || getFramingLabel(resolvePoseFraming(pose), lang);
   if (hubFilter === "mine") return framingLabel;
-  return pose.isCustom ? `${framingLabel}, Своя` : framingLabel;
+  return pose.isCustom ? `${framingLabel}, ${t("common.custom", lang)}` : framingLabel;
 }
 
-/**
- * Вешает обработчик основного тапа карточки с запуском rim-sweep.
- * @param {HTMLButtonElement} btn
- * @param {HTMLElement} card
- */
+/** @param {HTMLButtonElement} btn @param {HTMLElement} card */
 function bindPrimaryTap(btn, card) {
   btn.addEventListener("click", () => {
     const curPose = /** @type {any} */ (card)._poseRef;
@@ -64,17 +66,15 @@ function bindPrimaryTap(btn, card) {
   });
 }
 
-/**
- * @param {HTMLElement} card
- * @returns {HTMLButtonElement}
- */
-function buildMoreOptionsBtn(card) {
+/** @param {HTMLElement} card @param {import("../../core/types.js").UiLang} lang @returns {HTMLButtonElement} */
+function buildMoreOptionsBtn(card, lang) {
   const pose = /** @type {any} */ (card)._poseRef;
+  const name = getLocalizedPoseName(pose, lang) || pose.name;
   const moreBtn = document.createElement("button");
   moreBtn.type = "button";
   moreBtn.className = "pose-more-btn";
-  moreBtn.setAttribute("aria-label", `Опции позы «${pose.name}»`);
-  moreBtn.title = "Опции";
+  moreBtn.setAttribute("aria-label", t("poses.optionsAria", lang, { name }));
+  moreBtn.title = t("poses.options", lang);
   moreBtn.appendChild(createUiIcon("moreVertical", 16));
   moreBtn.addEventListener("click", (e) => {
     e.stopPropagation();
@@ -92,8 +92,9 @@ function buildMoreOptionsBtn(card) {
  * @param {number | null} orderNum
  * @param {boolean} isPicked
  * @param {boolean} isActivePose
+ * @param {import("../../core/types.js").UiLang} lang
  */
-function syncStageBadge(stage, seriesMode, orderNum, isPicked, isActivePose) {
+function syncStageBadge(stage, seriesMode, orderNum, isPicked, isActivePose, lang) {
   const curSeries = stage.querySelector(".series-badge");
   const curActive = stage.querySelector(".pose-active-badge");
 
@@ -109,13 +110,11 @@ function syncStageBadge(stage, seriesMode, orderNum, isPicked, isActivePose) {
 
   removeDomNode(curSeries);
   if (isActivePose) {
-    if (!curActive) {
-      const activeBadge = document.createElement("span");
-      activeBadge.className = "pose-active-badge";
-      activeBadge.setAttribute("aria-hidden", "true");
-      activeBadge.textContent = "Активна";
-      stage.insertBefore(activeBadge, stage.firstChild);
-    }
+    const activeBadge = curActive || document.createElement("span");
+    activeBadge.className = "pose-active-badge";
+    activeBadge.setAttribute("aria-hidden", "true");
+    activeBadge.textContent = t("poses.active", lang);
+    if (!curActive) stage.insertBefore(activeBadge, stage.firstChild);
   } else {
     removeDomNode(curActive);
   }
@@ -125,14 +124,15 @@ function syncStageBadge(stage, seriesMode, orderNum, isPicked, isActivePose) {
  * Синхронизирует честный бейдж режима «Силуэт» на превью карточки позы (иконка + текст, 0 middot).
  * @param {HTMLElement} stage
  * @param {import("../../core/types.js").PoseReference} pose
+ * @param {import("../../core/types.js").UiLang} lang
  */
-function syncTrackBadge(stage, pose) {
+function syncTrackBadge(stage, pose, lang) {
   const curBadge = stage.querySelector(".pose-track-badge--sil");
   if (!isSilhouetteTrackingMode(pose)) {
     removeDomNode(curBadge);
     return;
   }
-  const badgeMeta = resolvePoseTrackingBadge(pose, "RU");
+  const badgeMeta = resolvePoseTrackingBadge(pose, lang);
   if (!curBadge) {
     const badge = document.createElement("span");
     badge.className = "pose-track-badge pose-track-badge--sil";
@@ -140,6 +140,9 @@ function syncTrackBadge(stage, pose) {
     lbl.textContent = badgeMeta.shortLabel;
     badge.append(createUiIcon("timer", 11, 2.1), lbl);
     stage.appendChild(badge);
+  } else {
+    const lbl = curBadge.querySelector("span");
+    if (lbl && lbl.textContent !== badgeMeta.shortLabel) lbl.textContent = badgeMeta.shortLabel;
   }
 }
 
@@ -151,6 +154,8 @@ function syncTrackBadge(stage, pose) {
  */
 export function buildPoseCard(pose, handlers) {
   const { seriesMode, seriesIds, selectedPoseId, hubFilter } = handlers;
+  const lang = normalizeUiLang(handlers.lang);
+  const poseName = getLocalizedPoseName(pose, lang) || pose.name;
   const orderNum = seriesMode ? getSeriesOrderNumber(seriesIds, pose.id) : null;
   const isPicked = orderNum !== null;
   const isActivePose = !seriesMode && selectedPoseId === pose.id;
@@ -167,7 +172,7 @@ export function buildPoseCard(pose, handlers) {
   const stage = document.createElement("div");
   stage.className = `pose-stage${photoSrc ? " has-photo" : ""}`;
   if (pose.bg) stage.style.background = pose.bg;
-  syncStageBadge(stage, seriesMode, orderNum, isPicked, isActivePose);
+  syncStageBadge(stage, seriesMode, orderNum, isPicked, isActivePose, lang);
 
   const favAnchor = document.createElement("div");
   favAnchor.className = "fav-dot-anchor";
@@ -176,7 +181,7 @@ export function buildPoseCard(pose, handlers) {
   favBtn.type = "button";
   favBtn.className = `fav-dot${pose.favorite ? " is-fav" : ""}`;
   favBtn.tabIndex = seriesMode ? -1 : 0;
-  favBtn.setAttribute("aria-label", favAria(pose.name, Boolean(pose.favorite)));
+  favBtn.setAttribute("aria-label", favAria(poseName, Boolean(pose.favorite), lang));
   favBtn.setAttribute("aria-pressed", String(Boolean(pose.favorite)));
   const heartWrap = document.createElement("span");
   heartWrap.className = "fav-heart-icon";
@@ -197,13 +202,13 @@ export function buildPoseCard(pose, handlers) {
   stageBtn.className = "pose-stage-btn";
   stageBtn.setAttribute(
     "aria-label",
-    stageAria(pose, seriesMode, orderNum, isPicked, isActivePose)
+    stageAria(poseName, seriesMode, orderNum, isPicked, isActivePose, lang)
   );
   stageBtn.setAttribute("aria-pressed", String(seriesMode ? isPicked : isActivePose));
   stageBtn.appendChild(
     createPoseRefMedia({
       src: photoSrc,
-      alt: pose.name,
+      alt: poseName,
       framing,
       photoPosition: pose.photoPosition,
       landmarks: pose.landmarks,
@@ -214,7 +219,7 @@ export function buildPoseCard(pose, handlers) {
   );
   bindPrimaryTap(stageBtn, card);
   stage.appendChild(stageBtn);
-  syncTrackBadge(stage, pose);
+  syncTrackBadge(stage, pose, lang);
 
   const meta = document.createElement("div");
   meta.className = "pose-meta";
@@ -226,19 +231,17 @@ export function buildPoseCard(pose, handlers) {
 
   const titleEl = document.createElement("span");
   titleEl.className = "pose-title";
-  titleEl.textContent = pose.name;
+  titleEl.textContent = poseName;
 
   const subEl = document.createElement("span");
   subEl.className = "pose-sub";
-  subEl.textContent = formatPoseSub(pose, hubFilter);
+  subEl.textContent = formatPoseSub(pose, hubFilter, lang);
 
   metaBtn.append(titleEl, subEl);
   meta.appendChild(metaBtn);
 
   const showMore = !seriesMode && (Boolean(pose.isCustom) || isSkeletonTrackingMode(pose));
-  if (showMore) {
-    meta.appendChild(buildMoreOptionsBtn(card));
-  }
+  if (showMore) meta.appendChild(buildMoreOptionsBtn(card, lang));
 
   card.append(stage, meta);
   return card;
@@ -253,6 +256,8 @@ export function buildPoseCard(pose, handlers) {
  */
 export function updatePoseCard(card, pose, handlers, burstTimers) {
   const { seriesMode, seriesIds, selectedPoseId, hubFilter } = handlers;
+  const lang = normalizeUiLang(handlers.lang);
+  const poseName = getLocalizedPoseName(pose, lang) || pose.name;
   /** @type {any} */ (card)._poseRef = pose;
   /** @type {any} */ (card)._handlersRef = handlers;
 
@@ -265,8 +270,8 @@ export function updatePoseCard(card, pose, handlers, burstTimers) {
 
   const stage = /** @type {HTMLElement | null} */ (card.querySelector(".pose-stage"));
   if (stage) {
-    syncStageBadge(stage, seriesMode, orderNum, isPicked, isActivePose);
-    syncTrackBadge(stage, pose);
+    syncStageBadge(stage, seriesMode, orderNum, isPicked, isActivePose, lang);
+    syncTrackBadge(stage, pose, lang);
   }
 
   const favAnchor = /** @type {HTMLElement | null} */ (card.querySelector(".fav-dot-anchor"));
@@ -278,7 +283,7 @@ export function updatePoseCard(card, pose, handlers, burstTimers) {
     const wasFav = favBtn.classList.contains("is-fav");
     const nextFav = Boolean(pose.favorite);
     favBtn.classList.toggle("is-fav", nextFav);
-    favBtn.setAttribute("aria-label", favAria(pose.name, nextFav));
+    favBtn.setAttribute("aria-label", favAria(poseName, nextFav, lang));
     favBtn.setAttribute("aria-pressed", String(nextFav));
     const svg = favBtn.querySelector(".fav-heart-icon svg");
     if (svg) svg.setAttribute("fill", nextFav ? "currentColor" : "none");
@@ -290,27 +295,30 @@ export function updatePoseCard(card, pose, handlers, burstTimers) {
   if (stageBtn) {
     stageBtn.setAttribute(
       "aria-label",
-      stageAria(pose, seriesMode, orderNum, isPicked, isActivePose)
+      stageAria(poseName, seriesMode, orderNum, isPicked, isActivePose, lang)
     );
     stageBtn.setAttribute("aria-pressed", String(seriesMode ? isPicked : isActivePose));
   }
 
   const titleEl = card.querySelector(".pose-title");
-  if (titleEl && titleEl.textContent !== pose.name) titleEl.textContent = pose.name;
+  if (titleEl && titleEl.textContent !== poseName) titleEl.textContent = poseName;
   const subEl = card.querySelector(".pose-sub");
-  const nextSub = formatPoseSub(pose, hubFilter);
+  const nextSub = formatPoseSub(pose, hubFilter, lang);
   if (subEl && subEl.textContent !== nextSub) subEl.textContent = nextSub;
 
   const meta = card.querySelector(".pose-meta");
-  const existingMore = meta?.querySelector(".pose-more-btn");
+  const existingMore = /** @type {HTMLButtonElement | null} */ (
+    meta?.querySelector(".pose-more-btn") || null
+  );
   const showMore = !seriesMode && (Boolean(pose.isCustom) || isSkeletonTrackingMode(pose));
   if (meta) {
     if (showMore && !existingMore) {
-      meta.appendChild(buildMoreOptionsBtn(card));
+      meta.appendChild(buildMoreOptionsBtn(card, lang));
     } else if (!showMore && existingMore) {
       removeDomNode(existingMore);
     } else if (showMore && existingMore) {
-      existingMore.setAttribute("aria-label", `Опции позы «${pose.name}»`);
+      existingMore.setAttribute("aria-label", t("poses.optionsAria", lang, { name: poseName }));
+      existingMore.title = t("poses.options", lang);
     }
   }
 }

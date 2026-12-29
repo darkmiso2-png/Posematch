@@ -1,4 +1,4 @@
-import { POSE_HINT_DICTIONARY } from "../core/poseHints.js";
+import { t } from "../core/i18n.js";
 import { setSpeechPaused } from "../services/audioVoiceService.js";
 import {
   createCameraSessionAdapter,
@@ -136,7 +136,7 @@ export function createCameraController(cameraView, deps = {}) {
     cleanupPanelWatch = watchCameraPanels(cameraView, syncSpeechPanelState);
     syncSpeechPanelState();
     lastFrameTime = performance.now();
-    cameraView.updateHud(0, st.activeReference ? POSE_HINT_DICTIONARY.enter_frame.text : "", 0);
+    cameraView.updateHud(0, st.activeReference ? t("cam.hud.enterFrame", st.settings.lang) : "", 0);
     streamActions.connectCamera();
     rafId = requestAnimationFrame(tick);
   }
@@ -164,7 +164,7 @@ export function createCameraController(cameraView, deps = {}) {
       deps.mistLoader?.hideImmediate?.();
     }
     deps.onCancelToasts?.();
-    cameraView.updateHud(0, "Камера на паузе", 0);
+    cameraView.updateHud(0, t("cam.paused", getState().settings.lang), 0);
     resetCameraRuntime();
   }
 
@@ -175,7 +175,7 @@ export function createCameraController(cameraView, deps = {}) {
     st.runtime.shutterCooldownMs = 0;
     frameProcessor.resetSmoothing();
     frameProcessor.clearDetectionState(false);
-    const nextHint = st.activeReference ? POSE_HINT_DICTIONARY.enter_frame.text : "";
+    const nextHint = st.activeReference ? t("cam.hud.enterFrame", st.settings.lang) : "";
     cameraView.updateHud(0, nextHint, 0, st.activeReference ? "waiting" : "free");
   }
 

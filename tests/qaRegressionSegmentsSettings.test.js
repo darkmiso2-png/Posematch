@@ -154,12 +154,11 @@ describe("QA Batch P02: BUG-02 (Segments) & BUG-34 (Settings layout & range fill
     expect(btns[1].classList.contains("is-active")).toBe(true);
   });
 
-  it("BUG-34 Layout: stacks 'Профиль звука' and 'Язык подсказок' vertically with full-width tracks", () => {
+  it("BUG-34 / [4.5] Layout: keeps 'Профиль звука' stacked full-width and 'Язык подсказок' single-row 138px", () => {
     const settingsCss = readRepoFile("styles/settings.css");
     expect(settingsCss).toMatch(/\.set-row--stack:not\(\.set-voice-subrow\):hover/);
-    expect(settingsCss).not.toMatch(/\.seg-track--hint\s*\{[^}]*width:\s*138px/s);
-    expect(settingsCss).not.toMatch(/\.seg-track--timbre\s*\{[^}]*width:\s*136px/s);
-    expect(settingsCss).toMatch(/\.seg-track--hint,\s*\.seg-track--timbre\s*\{[^}]*width:\s*100%/s);
+    expect(settingsCss).toMatch(/\.seg-track--hint\s*\{[^}]*width:\s*138px/s);
+    expect(settingsCss).toMatch(/\.seg-track--timbre\s*\{[^}]*width:\s*100%/s);
 
     const root = document.createElement("section");
     const screen = createSettingsScreen(/** @type {any} */ (root), makeActions());
@@ -170,8 +169,8 @@ describe("QA Batch P02: BUG-02 (Segments) & BUG-34 (Settings layout & range fill
     const profileSubrow = subrows.find((r) => collectText(r).includes("Профиль звука"));
 
     expect(hintSubrow).toBeDefined();
-    expect(hintSubrow.classList.contains("set-row--stack")).toBe(true);
-    expect(hintSubrow.classList.contains("set-voice-subrow--stack")).toBe(true);
+    expect(hintSubrow.classList.contains("set-row--stack")).toBe(false);
+    expect(hintSubrow.classList.contains("set-voice-subrow--stack")).toBe(false);
 
     expect(profileSubrow).toBeDefined();
     expect(profileSubrow.classList.contains("set-row--stack")).toBe(true);

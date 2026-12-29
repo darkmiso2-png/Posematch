@@ -1,6 +1,7 @@
 /**
  * Хелперы SVG/PNG-рендеринга и Web Share API для QR-позы (`poseQrSheetView.js`).
  */
+import { t } from "../core/i18n.js";
 import { copyTextSafe } from "../services/clipboardService.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -8,15 +9,16 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 /**
  * Строит чёткий SVG-элемент QR-кода с тихой зоной (без innerHTML).
  * @param {ReturnType<typeof import("../core/qrMatrixGenerator.js").generateQrMatrix>} qr
+ * @param {unknown} [lang]
  * @returns {SVGSVGElement}
  */
-export function createQrSvgElement(qr) {
+export function createQrSvgElement(qr, lang = "RU") {
   const total = qr.size + qr.quietZone * 2;
   const svg = document.createElementNS(SVG_NS, "svg");
   svg.setAttribute("class", "pose-qr-svg");
   svg.setAttribute("viewBox", `0 0 ${total} ${total}`);
   svg.setAttribute("role", "img");
-  svg.setAttribute("aria-label", "QR-код позы");
+  svg.setAttribute("aria-label", t("qr.title", lang));
   svg.setAttribute("shape-rendering", "crispEdges");
 
   const bg = document.createElementNS(SVG_NS, "rect");

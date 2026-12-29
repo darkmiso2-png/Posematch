@@ -3,6 +3,7 @@
  * (`[WELCOME-V13-COMPACT]`). Жизненный цикл `open -> goToStep -> pauseTransient -> close -> destroy`,
  * динамический `progressbar` (4 или 3 сегмента), единая кнопка `‹ Назад` и сохранение паузы речи в туре.
  */
+import { normalizeUiLang } from "../core/i18n.js";
 import { WELCOME_TRAINER_POSE, WELCOME_XRAY_DATA } from "../core/welcomeContentData.js";
 import {
   WELCOME_STEP_IDS as STEPS,
@@ -26,11 +27,12 @@ import { createWelcomeTrainerView } from "./welcomeTrainerView.js";
 /** @typedef {import("../core/welcomeLogic.js").WelcomeAnyStepId} WelcomeAnyStepId */
 /** @typedef {import("../core/welcomeLogic.js").WelcomeOpenMode} WelcomeOpenMode */
 /** @typedef {import("../core/welcomeLogic.js").WelcomeExitAction} WelcomeExitAction */
-/** @typedef {{ onExit: (action: WelcomeExitAction, mode: WelcomeOpenMode) => void, getSettings?: () => import("../core/welcomeLogic.js").WelcomeSettingsSnapshot, onUpdateSettings?: (patch: import("../core/welcomeLogic.js").WelcomeSettingsPatch) => { ok?: boolean, quotaExceeded?: boolean } | void, getCoating?: () => import("../core/types.js").CoatingTheme, isAudioEnabled?: () => boolean }} OverlayCallbacks */
+/** @typedef {{ onExit: (action: WelcomeExitAction, mode: WelcomeOpenMode) => void, getSettings?: () => import("../core/welcomeLogic.js").WelcomeSettingsSnapshot, onUpdateSettings?: (patch: import("../core/welcomeLogic.js").WelcomeSettingsPatch) => { ok?: boolean, quotaExceeded?: boolean } | void, getCoating?: () => import("../core/types.js").CoatingTheme, isAudioEnabled?: () => boolean, getLang?: () => import("../core/types.js").UiLang }} OverlayCallbacks */
 
 /** @param {HTMLElement} container @param {OverlayCallbacks} callbacks */
 export function createWelcomeOverlay(container, callbacks) {
   const { h, swipe } = W;
+  const getLang = () => normalizeUiLang(callbacks.getLang?.());
   let openState = false;
   /** @type {WelcomeOpenMode} */
   let mode = "firstRun";
@@ -80,7 +82,7 @@ export function createWelcomeOverlay(container, callbacks) {
 
   function syncSceneAndChrome() {
     if (!ui) return;
-    applyWelcomeSceneAndChrome(ui, { activeStep, mode, steps: getActiveSteps() });
+    applyWelcomeSceneAndChrome(ui, { activeStep, mode, steps: getActiveSteps(), lang: getLang() });
     renderCurrentSvg();
   }
 
@@ -118,9 +120,11 @@ export function createWelcomeOverlay(container, callbacks) {
 
   function mountDom() {
     const steps = getActiveSteps();
+    const lang = getLang();
     const sc = createWelcomeShellScaffold({
       mode,
       stepsCount: steps.length,
+      lang,
       onSelectSeg: (i) => {
         const cur = getActiveSteps();
         if (cur[i] && cur[i] !== activeStep) {
@@ -154,8 +158,8 @@ export function createWelcomeOverlay(container, callbacks) {
       }
     });
 
-    const intro = createWelcomeIntroViews({ go: goToStep });
-    const style = createWelcomeStyleView({ go: goToStep, callbacks });
+    const intro = createWelcomeIntroViews({ go: goToStep, lang });
+    const style = createWelcomeStyleView({ go: goToStep, callbacks, lang });
     const trainer = createWelcomeTrainerView({
       stageWrapEl: sc.wrap,
       overlayEl: sc.ov,
@@ -163,6 +167,7 @@ export function createWelcomeOverlay(container, callbacks) {
       photoLayerEl: sc.photoCamLayer,
       photoImgEl: sc.ph,
       go: goToStep,
+      lang,
       onStyleChange: syncSceneAndChrome,
       onRetry: () => {
         sc.ph.style.opacity = "";
@@ -172,13 +177,14 @@ export function createWelcomeOverlay(container, callbacks) {
     });
     const explore = createWelcomeExploreViews({
       go: goToStep,
+      lang,
       onFinishTour: () => {
         AudioFX.opticalDroplet(true);
         triggerExit("closeReplay");
       }
     });
-    const audio = createWelcomeAudioGameView({ overlayEl: sc.ov, go: goToStep });
-    const finish = createWelcomeFinishView({ onExit: triggerExit });
+    const audio = createWelcomeAudioGameView({ overlayEl: sc.ov, go: goToStep, lang });
+    const finish = createWelcomeFinishView({ onExit: triggerExit, lang });
 
     const uC = h("div.wb-util-center!I", trainer.hudPillEl, audio.togglesEl, explore.xrayRescanBtn);
     const hdr = h(

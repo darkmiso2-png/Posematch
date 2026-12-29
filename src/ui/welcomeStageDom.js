@@ -2,6 +2,7 @@
  * DOM-конструкторы сцены онбординга Шага 2: предзагрузчик изображений, переключатель `Контур | Силуэт`,
  * видоискатель, HUD-пилюля совпадения и ползунок выравнивания 85%.
  */
+import { normalizeUiLang, t } from "../core/i18n.js";
 import { P } from "./welcomeExploreViews.js";
 import { W } from "./welcomeFinishView.js";
 
@@ -38,12 +39,14 @@ export function createImagePreloader(urls) {
 /**
  * Собирает переключатель `Контур | Силуэт` для Шага 2 (`role="tablist"`).
  * @param {(mode: "contour" | "silhouette") => void} onSelect
+ * @param {import("../core/types.js").UiLang} [lang]
  */
-export function createStep2StyleToggleDom(onSelect) {
+export function createStep2StyleToggleDom(onSelect, lang = "RU") {
   const { h, hb } = W;
+  const silLbl = normalizeUiLang(lang) === "EN" ? "Silhouette" : "Силуэт";
   const defs = /** @type {const} */ ([
-    ["contour", "Контур"],
-    ["silhouette", "Силуэт"]
+    ["contour", t("cam.dock.outline", lang)],
+    ["silhouette", silLbl]
   ]);
   const btns = defs.map(([id, label]) => {
     const on = id === "contour";
@@ -55,7 +58,11 @@ export function createStep2StyleToggleDom(onSelect) {
     };
     return hb(`.wb-s2-style-btn${on ? ".is-active" : ""}!RK`, () => onSelect(id), at, label);
   });
-  const el = h("div.wb-s2-style-toggle!IP", { role: "tablist", l: "Стиль подсказки" }, ...btns);
+  const el = h(
+    "div.wb-s2-style-toggle!IP",
+    { role: "tablist", l: t("wb.st.styleAria", lang) },
+    ...btns
+  );
   /** @param {"contour" | "silhouette"} activeId */
   const sync = (activeId) => {
     btns.forEach((btn) => {
@@ -70,8 +77,9 @@ export function createStep2StyleToggleDom(onSelect) {
 /**
  * Собирает DOM видоискателя Шага 2 (4 уголка, вспышка, шторка, линия горизонта, 0.8с кольцо).
  * @param {number} centerCirc
+ * @param {import("../core/types.js").UiLang} [lang]
  */
-export function createStep5ViewfinderDom(centerCirc) {
+export function createStep5ViewfinderDom(centerCirc, lang = "RU") {
   const { h, s } = W;
   const vfFrameEl = h("div.wb-vf-frame!A", { a: 1, hide: true });
   P.corners(vfFrameEl);
@@ -96,7 +104,10 @@ export function createStep5ViewfinderDom(centerCirc) {
     cBg,
     centerHoldArcEl
   );
-  const centerHoldLblEl = h("span#wb-center-hold-lbl.wb-center-hold-lbl.tabnum", "0.8с");
+  const centerHoldLblEl = h(
+    "span#wb-center-hold-lbl.wb-center-hold-lbl.tabnum",
+    t("wb.st.holdSec", lang)
+  );
   const centerReticleEl = h(
     "div#wb-center-reticle.wb-center-reticle",
     centerHoldSvg,
@@ -117,8 +128,9 @@ export function createStep5ViewfinderDom(centerCirc) {
  * Собирает верхнюю HUD-пилюлю совпадения для Шага 2.
  * @param {number} hudCirc
  * @param {() => void} onHud
+ * @param {import("../core/types.js").UiLang} [lang]
  */
-export function createStep5HudDom(hudCirc, onHud) {
+export function createStep5HudDom(hudCirc, onHud, lang = "RU") {
   const { h, hb, s } = W;
   const { circ } = P;
   const a0 = { id: "wb-hud-arc", class: "wb-hud-arc", cx: 12, cy: 12, r: 9.5, fill: "none" };
@@ -136,10 +148,14 @@ export function createStep5HudDom(hudCirc, onHud) {
   const rA = { width: 18, height: 18, viewBox: "0 0 24 24", "aria-hidden": "true" };
   const ringSvg = s("svg", rA, rBg, hudArcEl);
   const hudPctEl = h("span#wb-hud-pct.wb-tr-num.tabnum", "42%");
-  const hudStateEl = h("span#wb-hud-state.wb-tr-sm", { s: "color:#f8fafc" }, "Наводим");
+  const hudStateEl = h(
+    "span#wb-hud-state.wb-tr-sm",
+    { s: "color:#f8fafc" },
+    t("cam.hud.search", lang)
+  );
   const hAt = {
-    l: "Уровень совпадения",
-    title: "Нажми для быстрого переключения 42% / 68% / 88%",
+    l: t("wb.st.matchAria", lang),
+    title: t("wb.st.quickAria", lang),
     hide: true
   };
   const hudPillEl = hb("#wb-hud-pill.wb-hud-pill!IPEKO", onHud, hAt, ringSvg, hudPctEl, hudStateEl);
@@ -150,32 +166,40 @@ export function createStep5HudDom(hudCirc, onHud) {
  * Собирает ползунок выравнивания позы Шага 2 с риской `85%` и шкалой (`42% / 68% / 85% автозатвор`).
  * @param {() => void} onPointerDown
  * @param {(rawVal: number) => void} onInput
+ * @param {import("../core/types.js").UiLang} [lang]
  */
-export function createStep2SliderDom(onPointerDown, onInput) {
+export function createStep2SliderDom(onPointerDown, onInput, lang = "RU") {
   const { h } = W;
   const trainerValEl = h("span#wb-trainer-val.wb-tr-num.tabnum", "42%");
   const rangeFillEl = h("div.wb-range-fill!A");
-  const slA = { type: "range", min: 35, max: 96, step: 1, value: 42, l: "Выравнивание позы" };
+  const slA = {
+    type: "range",
+    min: 35,
+    max: 96,
+    step: 1,
+    value: 42,
+    l: t("wb.st.sliderAria", lang)
+  };
   const sliderEl = /** @type {HTMLInputElement} */ (
     h("input#wb-match-slider.wb-range-input!SK", slA)
   );
   sliderEl.value = "42";
   sliderEl.addEventListener("pointerdown", onPointerDown);
   sliderEl.addEventListener("input", () => onInput(Number(sliderEl.value)));
-  const notch = h("span.wb-range-notch!AP", { title: "Порог автозатвора 85%" });
+  const notch = h("span.wb-range-notch!AP", { title: t("wb.st.thrAria", lang) });
   const trk = h("div.wb-range-track!RSP", rangeFillEl, notch);
   const rangeWrap = h("div#wb-gyro-meter.wb-range-wrap!RWS", trk, sliderEl);
   const lbl = h(
     "label",
     { for: "wb-match-slider", s: "font:600 12px/1 var(--wb-f);color:var(--ink-2)" },
-    "Выровняй позу"
+    t("wb.st.alignLbl", lang)
   );
   const scale = h(
     "div.wb-tr-sm.wb-range-scale.tabnum!WB",
     { a: 1 },
     h("span", "42%"),
     h("span.wb-range-scale-hint", "68%"),
-    h("span.wb-range-scale-lock", "85% автозатвор")
+    h("span.wb-range-scale-lock", t("wb.st.autoLbl", lang))
   );
   const boxEl = h(
     "div!C",
