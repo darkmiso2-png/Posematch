@@ -16,7 +16,7 @@ import {
   toggleIdeaSetPose
 } from "../src/state/store.js";
 import { createInteractiveConditionCoach } from "../src/ui/ideasCoachView.js";
-import { mountCameraNoPoseCard } from "../src/ui/screens/cameraNoPoseCard.js";
+import { mountCameraFreeShotView } from "../src/ui/screens/cameraFreeShotView.js";
 import { installPosesMinimalDom } from "./posesDomMock.js";
 
 const ROOT = resolve(process.cwd());
@@ -146,7 +146,7 @@ describe("IDEAS-V13 Part 1 — Frozen UI, State, Audio & SW Acceptance Cases", (
     );
 
     const onOpenIdeas = vi.fn();
-    const view = mountCameraNoPoseCard({
+    const view = mountCameraFreeShotView({
       onOpenIdeas,
       onChoosePose: vi.fn(),
       onUploadPhoto: vi.fn()

@@ -7,6 +7,7 @@ import {
   WELCOME_AUDIO_LOCK_TOLERANCE_DEG,
   WELCOME_SEEN_KEY,
   WELCOME_STEP_IDS,
+  WELCOME_TOUR_STEP_IDS,
   applyWelcomeLimbDrag,
   computeWelcomeAudioGameView,
   computeWelcomeCoverTransform,
@@ -24,7 +25,7 @@ import {
   markCoachHintSeen,
   markWelcomeSeen
 } from "../src/services/welcomeStorageService.js";
-import { mountCameraNoPoseCard } from "../src/ui/screens/cameraNoPoseCard.js";
+import { mountCameraFreeShotView } from "../src/ui/screens/cameraFreeShotView.js";
 import { createWelcomeOverlay } from "../src/ui/welcomeOverlay.js";
 import { installPosesMinimalDom } from "./posesDomMock.js";
 
@@ -32,13 +33,6 @@ const ROOT = resolve(process.cwd());
 
 /** @param {string} rel */
 const readRel = (rel) => readFileSync(resolve(ROOT, rel), "utf8");
-
-/** @param {string} css @param {string} sel */
-function readHeightPx(css, sel) {
-  const escaped = sel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const m = css.match(new RegExp(`${escaped}[^{]*\\{[^}]*height:\\s*(\\d+)px`, "i"));
-  return m ? Number(m[1]) : 0;
-}
 
 describe("WELCOME-V13 — Frozen Acceptance Cases (AC-1..AC-15)", () => {
   beforeEach(() => {
@@ -128,21 +122,17 @@ describe("WELCOME-V13 — Frozen Acceptance Cases (AC-1..AC-15)", () => {
     expect(resolveWelcomeExitRoute("skip", "replay")).toEqual(expected);
   });
 
-  it("AC-7: WELCOME_STEP_IDS has 9 Arc A steps and getNextWelcomeStep respects boundaries", () => {
+  it("AC-7: WELCOME_STEP_IDS has 4 compact steps, WELCOME_TOUR_STEP_IDS has 3 tour steps, and getNextWelcomeStep respects boundaries", () => {
     expect(WELCOME_STEP_IDS).toEqual([
       "v13-welcome-step1",
       "v13-welcome-step2",
       "v13-welcome-step3",
-      "v13-welcome-step4",
-      "v13-welcome-step5",
-      "v13-welcome-step6",
-      "v13-welcome-step7",
-      "v13-welcome-step8",
-      "v13-welcome-step9"
+      "v13-welcome-step4"
     ]);
+    expect(WELCOME_TOUR_STEP_IDS).toEqual(["v13-tour-tips", "v13-tour-audio", "v13-tour-xray"]);
     expect(getNextWelcomeStep("v13-welcome-step1", -1)).toBeNull();
-    expect(getNextWelcomeStep("v13-welcome-step9", 1)).toBeNull();
-    let cur = /** @type {import("../src/core/welcomeLogic.js").WelcomeStepId | null} */ (
+    expect(getNextWelcomeStep("v13-welcome-step4", 1)).toBeNull();
+    let cur = /** @type {import("../src/core/welcomeLogic.js").WelcomeAnyStepId | null} */ (
       WELCOME_STEP_IDS[0]
     );
     const walked = [cur];
@@ -302,26 +292,46 @@ describe("WELCOME-V13 — Frozen Acceptance Cases (AC-1..AC-15)", () => {
     expect(hasStartupDeepLink({ href: "https://pozy.app/", search: "", hash: "" })).toBe(false);
   });
 
-  it("AC-13: cameraNoPoseCard updates copy, aria-label, upload icon, and >= 44px button heights", () => {
-    const view = mountCameraNoPoseCard({
-      onChoosePose: vi.fn(),
-      onUploadPhoto: vi.fn(),
-      onOpenIdeas: vi.fn(),
-      onDismissNoPose: vi.fn()
+  it("AC-13: mountCameraFreeShotView mounts #cam-freepose-wrap with 3 >= 44px Clear Glass buttons, 0 blur, and 0 sparkles", () => {
+    const bottomEl = document.createElement("div");
+    const shutterRowEl = document.createElement("div");
+    bottomEl.appendChild(shutterRowEl);
+    const [onOpenIdeas, onChoosePose, onUploadPhoto] = [vi.fn(), vi.fn(), vi.fn()];
+    const view = /** @type {any} */ (mountCameraFreeShotView)({
+      bottomEl,
+      shutterRowEl,
+      onOpenIdeas,
+      onChoosePose,
+      onUploadPhoto
     });
-    expect(view.card.getAttribute("aria-label")).toBe("Выбери позу для кадра");
-    const titleEl = view.card.querySelector(".cam-nopose-title");
-    expect(titleEl?.textContent).toBe("Выбери позу для кадра");
+    view.sync(true);
+    const wrap = /** @type {HTMLElement | null} */ (bottomEl.querySelector("#cam-freepose-wrap"));
+    expect(wrap && !wrap.hidden).toBe(true);
+    expect(bottomEl.children[0]).toBe(wrap);
 
-    const src = readRel("src/ui/screens/cameraNoPoseCard.js");
-    expect(src).toMatch(/btnUpload\.append\(createUiIcon\("upload"/);
-    expect(src).not.toMatch(/btnUpload\.append\(createUiIcon\("gallery"/);
+    const btnIdeas = /** @type {HTMLButtonElement | null} */ (
+      bottomEl.querySelector("#btn-cam-freepose-ideas")
+    );
+    const btnChoose = /** @type {HTMLButtonElement | null} */ (
+      bottomEl.querySelector("#btn-cam-freepose-choose")
+    );
+    const btnUpload = /** @type {HTMLButtonElement | null} */ (
+      bottomEl.querySelector("#btn-cam-freepose-upload")
+    );
+    expect(btnIdeas?.querySelector(".pozy-squircle")).toBeTruthy();
+    expect(wrap?.textContent || "").not.toContain("\u2726");
+    btnIdeas?.click();
+    btnChoose?.click();
+    btnUpload?.click();
+    expect(onOpenIdeas).toHaveBeenCalledTimes(1);
+    expect(onChoosePose).toHaveBeenCalledTimes(1);
+    expect(onUploadPhoto).toHaveBeenCalledTimes(1);
 
-    const noPoseCss = readRel("styles/cameraNoPose.css");
     const parityCss = readRel("styles/cameraParity.css");
-    expect(readHeightPx(noPoseCss, ".cam-nopose-btn-mid,")).toBeGreaterThanOrEqual(44);
-    expect(readHeightPx(parityCss, ".cam-nopose-dismiss")).toBeGreaterThanOrEqual(44);
-    view.cleanup();
+    expect(parityCss).toMatch(/min-height:\s*44px/);
+    expect(parityCss).not.toMatch(/backdrop-filter/i);
+    expect(parityCss).not.toMatch(/#34d399|52,\s*211,\s*153/i);
+    view.cleanup?.();
   });
 
   it("AC-14: welcomeOverlay lifecycle open->close->reopen->destroy and 0 #34D399 on non-lock steps", () => {
@@ -333,16 +343,7 @@ describe("WELCOME-V13 — Frozen Acceptance Cases (AC-1..AC-15)", () => {
     overlay.open({ mode: "firstRun" });
     expect(overlay.isOpen()).toBe(true);
 
-    const nonLockSteps = /** @type {const} */ ([
-      "v13-welcome-step1",
-      "v13-welcome-step2",
-      "v13-welcome-step3",
-      "v13-welcome-step4",
-      "v13-welcome-step6",
-      "v13-welcome-step8",
-      "v13-welcome-step9"
-    ]);
-    for (const stepId of nonLockSteps) {
+    for (const stepId of WELCOME_STEP_IDS) {
       overlay.goToStep(stepId, 1);
       const ov = root.querySelector(".welcome-cinema-overlay");
       expect(ov?.getAttribute("data-active-step")).toBe(stepId);
@@ -355,15 +356,17 @@ describe("WELCOME-V13 — Frozen Acceptance Cases (AC-1..AC-15)", () => {
     expect(resetSpy).toHaveBeenCalled();
     expect(cancelSpy).toHaveBeenCalled();
 
-    overlay.open({ mode: "replay", initialStep: "v13-welcome-step9" });
+    overlay.open({ mode: "replay", initialStep: "v13-welcome-step4" });
     expect(overlay.isOpen()).toBe(true);
     expect(root.querySelector(".is-locked")).toBeNull();
 
     for (const cssFile of [
       "styles/welcomeOverlay.css",
+      "styles/welcomeShellFan.css",
       "styles/welcomeAudioGame.css",
       "styles/welcomeExplore.css",
       "styles/welcomeStyle.css",
+      "styles/welcomeStyleLenses.css",
       "styles/welcomeFinishAndHints.css"
     ]) {
       expect(readRel(cssFile)).not.toMatch(/#34d399|52,\s*211,\s*153/i);

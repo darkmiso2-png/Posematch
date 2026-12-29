@@ -1,4 +1,5 @@
 import { createCameraOverlayGestures } from "../cameraOverlayGestures.js";
+import { createCameraSoloTipsCoachHint } from "../welcomeCoachHints.js";
 import { mountCameraDeniedOverlay } from "./cameraDeniedOverlay.js";
 import { mountCameraFreeShotView } from "./cameraFreeShotView.js";
 import {
@@ -6,12 +7,11 @@ import {
   createCameraRefPipCard
 } from "./cameraHeaderRoleAndPip.js";
 import { createCameraHudMentor } from "./cameraHudMentor.js";
-import { mountCameraNoPoseCard } from "./cameraNoPoseCard.js";
 import { createCameraTopControls } from "./cameraTopControls.js";
 import { createCameraWaveBSlot } from "./cameraWaveBSlot.js";
 
 /**
- * Монтирует дочерние контроллеры экрана Камеры (free-shot, noPose, denied, Wave B slot, hudMentor, topControls, gestures).
+ * Монтирует дочерние контроллеры экрана Камеры (free-shot 3-action bar, denied, Wave B slot, hudMentor, topControls, gestures).
  * Вынесено из `cameraScreen.js` (`pre-extract`) для удержания бюджета строк.
  * @param {{
  *   root: HTMLElement,
@@ -25,7 +25,6 @@ import { createCameraWaveBSlot } from "./cameraWaveBSlot.js";
  *   onOpenIdeas: () => void,
  *   clearNotice: () => void,
  *   onOpenUploadPhoto: () => void,
- *   onDismissNoPose: () => void,
  *   onSeriesPoseStep?: (index: number, dir: 1 | -1) => void,
  *   onFlashModeChange?: (mode: import("../../core/types.js").FlashMode) => void,
  *   onMirrorChange?: (mirrored: boolean) => void,
@@ -37,14 +36,17 @@ export function mountCameraScreenSubcomponents(deps) {
   const freePoseView = mountCameraFreeShotView({
     bottomEl: deps.bottom.bottom,
     shutterRowEl: deps.bottom.btnShutter.parentElement,
-    onChoosePose: deps.openHub
-  });
-  const noPoseCard = mountCameraNoPoseCard({
     onOpenIdeas: deps.onOpenIdeas,
     onChoosePose: deps.openHub,
-    onUploadPhoto: deps.onOpenUploadPhoto,
-    onDismissNoPose: deps.onDismissNoPose
+    onUploadPhoto: deps.onOpenUploadPhoto
   });
+  const soloTipsSlot = document.createElement("div");
+  soloTipsSlot.id = "cam-solo-tips-slot";
+  soloTipsSlot.className = "cam-solo-tips-slot cam-dimmable";
+  soloTipsSlot.hidden = true;
+  soloTipsSlot.setAttribute("aria-hidden", "true");
+  deps.bottom.bottom.insertBefore(soloTipsSlot, deps.dock.el);
+  const soloTipsHint = createCameraSoloTipsCoachHint(soloTipsSlot);
 
   /** @type {ReturnType<typeof createCameraTopControls> | null} */
   let topControlsRef = null;
@@ -56,7 +58,6 @@ export function mountCameraScreenSubcomponents(deps) {
     bottom: deps.bottom,
     dock: deps.dock,
     headerEl: deps.header.header,
-    noPoseStageEl: noPoseCard.stage,
     deniedOverlayEl: denied.overlay,
     isDockOpen: () => deps.dock.isOpen(),
     getActiveFacingMode: () => topControlsRef?.getActiveFacingMode?.() || "",
@@ -113,7 +114,7 @@ export function mountCameraScreenSubcomponents(deps) {
   return {
     denied,
     freePoseView,
-    noPoseCard,
+    soloTipsHint,
     waveB,
     hudMentor,
     gestures,

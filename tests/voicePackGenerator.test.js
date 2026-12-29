@@ -1,0 +1,193 @@
+/* global Response */
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { VOICE_PACK_RU_HINTS } from "../src/core/voicePackManifest.js";
+
+const PASSPORT_PATH = "../scripts/voice-pack-passport.mjs";
+const GENERATOR_PATH = "../scripts/generate-voice-pack.mjs";
+
+/** @type {string[]} */
+const tempDirs = [];
+
+function makeTempWorkspace() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pozy-voice-gen-test-"));
+  tempDirs.push(dir);
+  const coreDir = path.join(dir, "src", "core");
+  fs.mkdirSync(coreDir, { recursive: true });
+  fs.copyFileSync(
+    path.resolve(process.cwd(), "src/core/voicePackManifest.js"),
+    path.join(coreDir, "voicePackManifest.js")
+  );
+  return dir;
+}
+
+describe("[1.6] voice-pack-passport & generate-voice-pack CLI (SaluteSpeech Nec_24000)", () => {
+  afterEach(() => {
+    while (tempDirs.length > 0) {
+      const dir = /** @type {string} */ (tempDirs.pop());
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+    vi.restoreAllMocks();
+  });
+
+  it("locks Natalia Nec_24000 LUFS passport, stress overrides, ffmpeg filter and manifest rewriter", async () => {
+    const passportMod = /** @type {any} */ (await import(PASSPORT_PATH));
+    const {
+      VOICE_PASSPORT,
+      STRESS_OVERRIDES,
+      buildFfmpegVoiceFilter,
+      computeMissingVoiceClipIds,
+      resolveSynthesisText,
+      rewriteManifestAvailableIds
+    } = passportMod;
+
+    expect(VOICE_PASSPORT).toMatchObject({
+      provider: "SaluteSpeech",
+      speaker: "Наталья",
+      voice: "Nec_24000",
+      sampleRateHz: 24000,
+      channels: 1,
+      bitrate: "40k",
+      targetI_LUFS: -16,
+      truePeakMax_dBTP: -1.5
+    });
+    expect(VOICE_PASSPORT.pilotIds).toEqual([
+      "voice_prime",
+      "t3",
+      "light_backlight",
+      "left_shoulder_back",
+      "hold"
+    ]);
+    for (const id of [...VOICE_PASSPORT.pilotIds, ...Object.keys(STRESS_OVERRIDES)]) {
+      expect(Object.prototype.hasOwnProperty.call(VOICE_PACK_RU_HINTS, id)).toBe(true);
+    }
+
+    expect(resolveSynthesisText("legs_narrower", "Ноги чуть уже")).toContain("+уже");
+    expect(resolveSynthesisText("step_back", "Шаг назад")).toBe("Шаг назад");
+    expect(computeMissingVoiceClipIds(["a", "b", "c"], new Set(["b"]))).toEqual(["a", "c"]);
+
+    const filter = buildFfmpegVoiceFilter();
+    expect(filter).toContain("start_threshold=-42dB");
+    expect(filter).toContain("loudnorm=I=-16:TP=-1.5:LRA=7");
+    expect(filter).toContain("afade=t=in:st=0:d=0.020");
+
+    const origManifest = fs.readFileSync(
+      path.resolve(process.cwd(), "src/core/voicePackManifest.js"),
+      "utf8"
+    );
+    const withIds = rewriteManifestAvailableIds(origManifest, ["hold", "voice_prime"]);
+    expect(withIds).toContain('"hold"');
+    expect(withIds).toContain('"voice_prime"');
+    const cleared = rewriteManifestAvailableIds(withIds, []);
+    expect(cleared).toContain("AVAILABLE_VOICE_PACK_RU_IDS = Object.freeze(");
+    expect(cleared).toContain("([])");
+  });
+
+  it("exits 0 on CLI --dry-run without SALUTESPEECH_AUTH_KEY and reports 65 total / 5 pilot", async () => {
+    const genMod = /** @type {any} */ (await import(GENERATOR_PATH));
+    const logs = /** @type {string[]} */ ([]);
+    const tmpRoot = makeTempWorkspace();
+
+    const dry = await genMod.runVoicePackCli(["--dry-run"], {
+      rootDir: tmpRoot,
+      env: {},
+      log: (/** @type {string} */ m) => logs.push(m)
+    });
+    expect(dry).toEqual({
+      mode: "dry-run",
+      totalCount: 65,
+      pilotCount: 5,
+      existingCount: 0,
+      missingCount: 65,
+      generatedIds: []
+    });
+    expect(logs[0]).toContain("total=65, pilot=5");
+
+    const cleanEnv = { ...process.env };
+    delete cleanEnv.SALUTESPEECH_AUTH_KEY;
+    const proc = spawnSync(
+      process.execPath,
+      [path.resolve(process.cwd(), "scripts/generate-voice-pack.mjs"), "--dry-run"],
+      { encoding: "utf8", env: cleanEnv, timeout: 10000 }
+    );
+    expect(proc.status).toBe(0);
+    expect(proc.stdout).toContain("total=65");
+    expect(proc.stdout).toContain("pilot=5");
+  });
+
+  it("requires SALUTESPEECH_AUTH_KEY for live runs, generates incremental --pilot/--all and never logs secrets", async () => {
+    const genMod = /** @type {any} */ (await import(GENERATOR_PATH));
+    const tmpRoot = makeTempWorkspace();
+    const secretKey = "SUPER_SECRET_SBER_BASIC_KEY_123";
+    const secretToken = "SECRET_OAUTH_BEARER_999";
+    const logs = /** @type {string[]} */ ([]);
+
+    await expect(
+      genMod.runVoicePackCli(["--pilot"], { rootDir: tmpRoot, env: {} })
+    ).rejects.toThrow(/SALUTESPEECH_AUTH_KEY/);
+
+    const fetchMock = vi.fn(async (/** @type {string} */ url) => {
+      if (url.includes("/api/v2/oauth")) {
+        return new Response(JSON.stringify({ access_token: secretToken }), { status: 200 });
+      }
+      return new Response(new Uint8Array([82, 73, 70, 70, 1, 2, 3, 4]).buffer, { status: 200 });
+    });
+    const transcodeMock = vi.fn((/** @type {Buffer} */ buf, /** @type {string} */ outMp3) => {
+      fs.mkdirSync(path.dirname(outMp3), { recursive: true });
+      fs.writeFileSync(outMp3, buf);
+    });
+
+    // 1. Pilot generates 5 clips in .agents/handoff/voice-pilot/ without touching manifest
+    const pilotRes = await genMod.runVoicePackCli(["--pilot"], {
+      rootDir: tmpRoot,
+      env: { SALUTESPEECH_AUTH_KEY: secretKey },
+      fetchFn: fetchMock,
+      transcodeFn: transcodeMock,
+      log: (/** @type {string} */ m) => logs.push(m)
+    });
+    expect(pilotRes.generatedIds).toHaveLength(5);
+    expect(
+      fs.existsSync(path.join(tmpRoot, ".agents", "handoff", "voice-pilot", "voice_prime.mp3"))
+    ).toBe(true);
+
+    // 2. Re-running --pilot (--only-missing by default) skips all 5 with 0 network calls
+    fetchMock.mockClear();
+    const pilotSkip = await genMod.runVoicePackCli(["--pilot"], {
+      rootDir: tmpRoot,
+      env: {},
+      fetchFn: fetchMock,
+      transcodeFn: transcodeMock,
+      log: (/** @type {string} */ m) => logs.push(m)
+    });
+    expect(pilotSkip.generatedIds).toHaveLength(0);
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    // 3. --all pre-seeded with 63 clips generates only the 2 missing clips and updates manifest
+    const outRu = path.join(tmpRoot, "assets", "voice", "ru");
+    fs.mkdirSync(outRu, { recursive: true });
+    const allIds = Object.keys(VOICE_PACK_RU_HINTS);
+    for (const id of allIds.slice(0, 63)) {
+      fs.writeFileSync(path.join(outRu, `${id}.mp3`), "mp3");
+    }
+    const allRes = await genMod.runVoicePackCli(["--all"], {
+      rootDir: tmpRoot,
+      env: { SALUTESPEECH_AUTH_KEY: secretKey },
+      fetchFn: fetchMock,
+      transcodeFn: transcodeMock,
+      log: (/** @type {string} */ m) => logs.push(m)
+    });
+    expect(allRes.generatedIds).toEqual(allIds.slice(63));
+    const updatedManifest = fs.readFileSync(
+      path.join(tmpRoot, "src", "core", "voicePackManifest.js"),
+      "utf8"
+    );
+    expect(updatedManifest).toContain('"voice_prime"');
+    for (const line of logs) {
+      expect(line).not.toContain(secretKey);
+      expect(line).not.toContain(secretToken);
+    }
+  });
+});

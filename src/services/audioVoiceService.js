@@ -5,6 +5,7 @@ import {
   VOICE_PRIME_TEXT_EN,
   resolveVoiceHintText
 } from "../core/voiceHintsCatalog.js";
+import { VOICE_PACK_PRIME_ID } from "../core/voicePackManifest.js";
 import {
   cancelActiveUtterance,
   clearSpeechWatchdog,
@@ -14,22 +15,54 @@ import {
   getActiveUtterance,
   resetUtteranceState
 } from "./speechUtteranceRunner.js";
+import {
+  isVoiceClipActive,
+  playVoicePackClip,
+  resolvePlayableVoiceClipUrl,
+  setVoicePackAvailableIdsOverride,
+  stopActiveVoiceClip
+} from "./voicePackPlayer.js";
 import { ensureAudioContext, playVoiceFallbackTone } from "./webAudioService.js";
 
 export { getActiveUtterance };
+
+/**
+ * @typedef {"pack" | "tts" | "tone" | "none"} VoicePlaybackSource
+ * @typedef {Object} SpeakHintResult
+ * @property {boolean} ok
+ * @property {"disabled" | "paused" | "unsupported" | "cooldown" | "busy" | "no_russian_voice" | "error"} [reason]
+ * @property {"tone"} [fallback]
+ */
 
 const GESTURE_UNLOCK_EVENTS = ["mousedown", "mouseup", "click", "touchend", "keydown"];
 
 /** @type {Window | null} */
 let unlockInstalledWindow = null;
-let lastVoiceTime = 0;
+let lastVoiceTime = -Infinity;
 let activeSpeechStartAt = 0;
 let ttsRuntimeUnsupported = false;
 let speechPaused = false;
+let servicePlaybackSeq = 0;
+/** @type {VoicePlaybackSource} */
+let lastPlaybackSource = "none";
 /** @type {SpeechSynthesis | null} */
 let lastSynthRef = null;
 /** @type {(() => void) | null} */
 let speechUnavailableHandler = null;
+
+/** @returns {VoicePlaybackSource} */
+export function getLastVoicePlaybackSource() {
+  return lastPlaybackSource;
+}
+
+/** @param {readonly string[] | null} ids @returns {void} */
+export function setVoicePackIdsForTest(ids) {
+  lastPlaybackSource = "none";
+  lastVoiceTime = -Infinity;
+  activeSpeechStartAt = 0;
+  ttsRuntimeUnsupported = false;
+  setVoicePackAvailableIdsOverride(ids);
+}
 
 /** @param {SpeechSynthesis} synth */
 function syncSynthInstance(synth) {
@@ -38,22 +71,36 @@ function syncSynthInstance(synth) {
   ttsRuntimeUnsupported = false;
   speechPaused = false;
   activeSpeechStartAt = 0;
-  lastVoiceTime = 0;
+  lastVoiceTime = -Infinity;
   resetUtteranceState();
 }
 
-function notifySpeechUnavailable() {
-  if (speechUnavailableHandler) {
-    speechUnavailableHandler();
+/** @returns {SpeechSynthesis | null} */
+function getSyncedWebSpeechSynth() {
+  if (
+    typeof window === "undefined" ||
+    !("speechSynthesis" in window) ||
+    typeof SpeechSynthesisUtterance === "undefined"
+  ) {
+    return null;
   }
+  syncSynthInstance(window.speechSynthesis);
+  return window.speechSynthesis;
 }
 
-/**
- * @param {string | null | undefined} hintId
- * @returns {boolean}
- */
-function isTimerHint(hintId) {
-  return Boolean(hintId) && Object.prototype.hasOwnProperty.call(TIMER_HINT_DICTIONARY, hintId);
+/** @param {string | null | undefined} hintId @returns {boolean} */
+const isTimerHint = (hintId) =>
+  Boolean(hintId) && Object.prototype.hasOwnProperty.call(TIMER_HINT_DICTIONARY, hintId);
+
+/** @param {boolean} suppressFallbackTone */
+function emitToneFallback(suppressFallbackTone) {
+  if (speechUnavailableHandler) speechUnavailableHandler();
+  if (!suppressFallbackTone) {
+    lastPlaybackSource = "tone";
+    playVoiceFallbackTone();
+  } else {
+    lastPlaybackSource = "none";
+  }
 }
 
 /** @param {boolean} [suppressFallbackTone] */
@@ -61,95 +108,127 @@ function handleSpeechFallback(suppressFallbackTone = false) {
   ttsRuntimeUnsupported = true;
   activeSpeechStartAt = 0;
   resetUtteranceState();
-  notifySpeechUnavailable();
-  if (!suppressFallbackTone) {
-    playVoiceFallbackTone();
+  emitToneFallback(suppressFallbackTone);
+}
+
+/** @param {SpeechSynthesis} synth @param {string} text @param {number} rate @param {SpeechSynthesisVoice | null} voice @param {import("../core/types.js").UiLang} lang @param {boolean} suppress @param {number} seq */
+function startUtterance(synth, text, rate, voice, lang, suppress, seq) {
+  lastPlaybackSource = "tts";
+  dispatchSpeechUtterance(
+    synth,
+    text,
+    rate,
+    voice,
+    {
+      onSettled: () => {
+        if (seq === servicePlaybackSeq) activeSpeechStartAt = 0;
+      },
+      onFallback: () => handleSpeechFallback(suppress)
+    },
+    lang === "EN" ? "en-US" : "ru-RU"
+  );
+}
+
+/** @param {string} spokenText @param {import("../core/types.js").UiLang} lang @param {boolean} suppress @param {number} rate @param {number} startAt @param {number} seq */
+function fallbackFailedClipToTtsOrTone(spokenText, lang, suppress, rate, startAt, seq) {
+  if (speechPaused || seq !== servicePlaybackSeq) return;
+  const synth = getSyncedWebSpeechSynth();
+  if (!synth) return emitToneFallback(suppress);
+  try {
+    ensureVoicesChangedListener(synth);
+    const { voices, voice } = findVoiceForLang(synth, lang);
+    if (ttsRuntimeUnsupported || (voices.length > 0 && !voice)) return emitToneFallback(suppress);
+    activeSpeechStartAt = startAt;
+    startUtterance(synth, spokenText, rate, voice, lang, suppress, seq);
+  } catch (err) {
+    console.warn("SpeechSynthesis fallback skipped:", err);
+    handleSpeechFallback(suppress);
   }
 }
 
-/**
- * Регистрирует коллбэк уведомления UI о недоступности или отсутствии русского TTS.
- * @param {(() => void) | null} handler
- * @returns {void}
- */
+/** @param {number} now @param {boolean} immediate @param {SpeechSynthesis | null} synth @returns {boolean} */
+function isBusyOrUnstick(now, immediate, synth) {
+  const synthBusy = Boolean(synth && (synth.speaking || synth.pending));
+  if (!isVoiceClipActive() && !synthBusy) return false;
+  if (activeSpeechStartAt === 0) activeSpeechStartAt = now;
+  if (!immediate && now - activeSpeechStartAt < SPEECH_STUCK_MS) return true;
+  stopActiveVoiceClip();
+  clearSpeechWatchdog();
+  resetUtteranceState();
+  activeSpeechStartAt = 0;
+  if (synth && typeof synth.cancel === "function") synth.cancel();
+  return false;
+}
+
+/** @param {(() => void) | null} handler @returns {void} */
 export function setSpeechUnavailableHandler(handler) {
   speechUnavailableHandler = handler;
 }
 
-/**
- * Нормализует язык озвучки без учёта регистра: `"en"`/`"EN"` -> `"EN"`, всё остальное -> `"RU"`.
- * @param {import("../core/types.js").HintLang | import("../core/types.js").UiLang | string} [voiceLang]
- * @returns {import("../core/types.js").UiLang}
- */
+/** @param {import("../core/types.js").HintLang | import("../core/types.js").UiLang | string} [voiceLang] @returns {import("../core/types.js").UiLang} */
 export function normalizeVoiceLang(voiceLang) {
   return typeof voiceLang === "string" && voiceLang.trim().toUpperCase() === "EN" ? "EN" : "RU";
 }
 
-/**
- * Разблокировка мобильного TTS-движка. При `speakTest: true` (внутри клика по кнопке «Голос»)
- * синхронно проигрывает короткую тестовую фразу для разблокировки Android Chrome TTS.
- * @param {{ speakTest?: boolean, voiceLang?: import("../core/types.js").HintLang | import("../core/types.js").UiLang }} [options]
- * @returns {{ supported: boolean, missingRussianVoice: boolean }}
- */
+/** @param {{ speakTest?: boolean, voiceLang?: import("../core/types.js").HintLang | import("../core/types.js").UiLang }} [options] @returns {{ supported: boolean, missingRussianVoice: boolean }} */
 export function primeSpeechSynthesis(options = {}) {
   const speakTest = Boolean(options.speakTest);
   const lang = normalizeVoiceLang(options.voiceLang);
-  if (
-    typeof window === "undefined" ||
-    !("speechSynthesis" in window) ||
-    typeof SpeechSynthesisUtterance === "undefined"
-  ) {
-    if (speakTest) {
-      notifySpeechUnavailable();
-      playVoiceFallbackTone();
+  if (typeof window === "undefined") return { supported: false, missingRussianVoice: false };
+
+  const synth = getSyncedWebSpeechSynth();
+  const primeClipUrl = resolvePlayableVoiceClipUrl({
+    hintId: VOICE_PACK_PRIME_ID,
+    text: VOICE_PRIME_TEXT,
+    lang
+  });
+
+  if (speakTest && primeClipUrl) {
+    const mySeq = ++servicePlaybackSeq;
+    cancelActiveUtterance();
+    const started = playVoicePackClip(primeClipUrl, {
+      onSettled: () => {
+        if (mySeq === servicePlaybackSeq) activeSpeechStartAt = 0;
+      },
+      onFallback: () => fallbackFailedClipToTtsOrTone(VOICE_PRIME_TEXT, lang, false, 1, 0, mySeq)
+    });
+    if (started) {
+      lastPlaybackSource = "pack";
+      return { supported: true, missingRussianVoice: false };
     }
+  }
+
+  if (!synth) {
+    if (primeClipUrl) return { supported: true, missingRussianVoice: false };
+    if (speakTest) emitToneFallback(false);
     return { supported: false, missingRussianVoice: false };
   }
-  const synth = window.speechSynthesis;
-  syncSynthInstance(synth);
+
   try {
     ensureVoicesChangedListener(synth);
     const { voices, voice } = findVoiceForLang(synth, lang);
-    const missingRussianVoice = voices.length > 0 && !voice;
+    const missingRussianVoice = !primeClipUrl && voices.length > 0 && !voice;
     if (speakTest) {
       if (ttsRuntimeUnsupported || missingRussianVoice) {
-        notifySpeechUnavailable();
-        playVoiceFallbackTone();
+        emitToneFallback(false);
         return { supported: !ttsRuntimeUnsupported, missingRussianVoice };
       }
-      dispatchSpeechUtterance(
-        synth,
-        lang === "EN" ? VOICE_PRIME_TEXT_EN : VOICE_PRIME_TEXT,
-        1,
-        voice,
-        {
-          onSettled: () => {
-            activeSpeechStartAt = 0;
-          },
-          onFallback: () => handleSpeechFallback(false)
-        },
-        lang === "EN" ? "en-US" : "ru-RU"
-      );
+      const mySeq = ++servicePlaybackSeq;
+      stopActiveVoiceClip();
+      const text = lang === "EN" ? VOICE_PRIME_TEXT_EN : VOICE_PRIME_TEXT;
+      startUtterance(synth, text, 1, voice, lang, false, mySeq);
       return { supported: true, missingRussianVoice: false };
     }
     if (typeof synth.resume === "function") synth.resume();
-    return {
-      supported: !ttsRuntimeUnsupported,
-      missingRussianVoice
-    };
+    return { supported: Boolean(primeClipUrl) || !ttsRuntimeUnsupported, missingRussianVoice };
   } catch (err) {
     console.warn("SpeechSynthesis prime skipped:", err);
-    if (speakTest) {
-      handleSpeechFallback();
-    }
+    if (speakTest) handleSpeechFallback();
     return { supported: false, missingRussianVoice: false };
   }
 }
 
-/**
- * Разблокировка AudioContext и SpeechSynthesis по пользовательскому жесту (без pointerdown).
- * @returns {void}
- */
+/** @returns {void} */
 export function installAudioUnlockListener() {
   if (typeof window === "undefined" || unlockInstalledWindow === window) return;
   unlockInstalledWindow = window;
@@ -170,44 +249,21 @@ export function installAudioUnlockListener() {
   }
 }
 
-/**
- * @param {number} now
- * @param {number} intervalMs
- * @param {boolean} [suppressFallbackTone]
- * @returns {SpeakHintResult}
- */
-function runFallbackToneWithCooldown(now, intervalMs, suppressFallbackTone = false) {
-  notifySpeechUnavailable();
-  if (suppressFallbackTone) {
-    return { ok: false, reason: "unsupported" };
-  }
-  if (now - lastVoiceTime < intervalMs) {
-    return { ok: false, reason: "cooldown" };
-  }
+/** @param {number} now @param {number} intervalMs @param {boolean} [suppress] @returns {SpeakHintResult} */
+function runFallbackToneWithCooldown(now, intervalMs, suppress = false) {
+  if (speechUnavailableHandler) speechUnavailableHandler();
+  if (suppress) return { ok: false, reason: "unsupported" };
+  if (now - lastVoiceTime < intervalMs) return { ok: false, reason: "cooldown" };
   lastVoiceTime = now;
+  lastPlaybackSource = "tone";
   playVoiceFallbackTone();
   return { ok: true, fallback: "tone" };
 }
 
-/**
- * @typedef {Object} SpeakHintResult
- * @property {boolean} ok
- * @property {"disabled" | "paused" | "unsupported" | "cooldown" | "busy" | "no_russian_voice" | "error"} [reason]
- * @property {"tone"} [fallback]
- */
-
-/**
- * Ставит TTS на паузу или снимает с паузы; при постановке на паузу мгновенно отменяет речь.
- * @param {boolean} paused
- * @returns {void}
- */
+/** @param {boolean} paused @returns {void} */
 export function setSpeechPaused(paused) {
-  if (paused) {
-    speechPaused = true;
-    cancelSpeech();
-  } else {
-    speechPaused = false;
-  }
+  speechPaused = Boolean(paused);
+  if (speechPaused) cancelSpeech();
 }
 
 /** @returns {boolean} */
@@ -215,18 +271,7 @@ export function isSpeechPaused() {
   return speechPaused;
 }
 
-/**
- * Голосовая подсказка на русском или английском языке: без пустых/перекрывающихся cancel(),
- * с watchdog 1500 мс и Web Audio fallback при недоступном TTS.
- * @param {string} text
- * @param {boolean} enabled
- * @param {number} now
- * @param {number} [intervalMs]
- * @param {import("../core/voiceHintsCatalog.js").AnyVoiceHintId | ""} [hintId]
- * @param {boolean} [immediate]
- * @param {import("../core/types.js").HintLang | import("../core/types.js").UiLang} [voiceLang]
- * @returns {SpeakHintResult}
- */
+/** @param {string} text @param {boolean} enabled @param {number} now @param {number} [intervalMs] @param {import("../core/voiceHintsCatalog.js").AnyVoiceHintId | ""} [hintId] @param {boolean} [immediate] @param {import("../core/types.js").HintLang | import("../core/types.js").UiLang} [voiceLang] @returns {SpeakHintResult} */
 export function speakRussianHint(
   text,
   enabled,
@@ -242,63 +287,55 @@ export function speakRussianHint(
   if (speechPaused) return { ok: false, reason: "paused" };
   if (typeof window === "undefined") return { ok: false, reason: "unsupported" };
 
+  const synth = getSyncedWebSpeechSynth();
   const effInterval = immediate ? 0 : intervalMs;
-  const suppressFallbackTone = isTimerHint(hintId);
-  if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") {
-    return runFallbackToneWithCooldown(now, effInterval, suppressFallbackTone);
+  const suppress = isTimerHint(hintId);
+  const clipUrl = resolvePlayableVoiceClipUrl({ hintId, text, lang });
+
+  if (clipUrl) {
+    if (!immediate && now - lastVoiceTime < intervalMs) return { ok: false, reason: "cooldown" };
+    if (isBusyOrUnstick(now, immediate, synth)) return { ok: false, reason: "busy" };
+    const mySeq = ++servicePlaybackSeq;
+    const started = playVoicePackClip(clipUrl, {
+      onSettled: () => {
+        if (mySeq === servicePlaybackSeq) activeSpeechStartAt = 0;
+      },
+      onFallback: () => fallbackFailedClipToTtsOrTone(spokenText, lang, suppress, 1.05, now, mySeq)
+    });
+    if (started) {
+      lastVoiceTime = now;
+      activeSpeechStartAt = now;
+      lastPlaybackSource = "pack";
+      return { ok: true };
+    }
   }
 
-  const synth = window.speechSynthesis;
-  syncSynthInstance(synth);
+  if (!synth) return runFallbackToneWithCooldown(now, effInterval, suppress);
+
   try {
     ensureVoicesChangedListener(synth);
     const { voices, voice } = findVoiceForLang(synth, lang);
     if (ttsRuntimeUnsupported || (voices.length > 0 && !voice)) {
-      return runFallbackToneWithCooldown(now, effInterval, suppressFallbackTone);
+      return runFallbackToneWithCooldown(now, effInterval, suppress);
     }
-
-    if (!immediate && now - lastVoiceTime < intervalMs) {
-      return { ok: false, reason: "cooldown" };
-    }
-
-    if (synth.speaking || synth.pending) {
-      if (activeSpeechStartAt === 0) activeSpeechStartAt = now;
-      if (!immediate && now - activeSpeechStartAt < SPEECH_STUCK_MS) {
-        return { ok: false, reason: "busy" };
-      }
-      clearSpeechWatchdog();
-      activeSpeechStartAt = 0;
-      if (typeof synth.cancel === "function") synth.cancel();
-    }
-
+    if (!immediate && now - lastVoiceTime < intervalMs) return { ok: false, reason: "cooldown" };
+    if (isBusyOrUnstick(now, immediate, synth)) return { ok: false, reason: "busy" };
+    const mySeq = ++servicePlaybackSeq;
     lastVoiceTime = now;
     activeSpeechStartAt = now;
-    dispatchSpeechUtterance(
-      synth,
-      spokenText,
-      1.05,
-      voice,
-      {
-        onSettled: () => {
-          activeSpeechStartAt = 0;
-        },
-        onFallback: () => handleSpeechFallback(suppressFallbackTone)
-      },
-      lang === "EN" ? "en-US" : "ru-RU"
-    );
+    startUtterance(synth, spokenText, 1.05, voice, lang, suppress, mySeq);
     return { ok: true };
   } catch (err) {
     console.warn("SpeechSynthesis skipped:", err);
-    handleSpeechFallback(suppressFallbackTone);
-    return suppressFallbackTone ? { ok: false, reason: "error" } : { ok: true, fallback: "tone" };
+    handleSpeechFallback(suppress);
+    return suppress ? { ok: false, reason: "error" } : { ok: true, fallback: "tone" };
   }
 }
 
-/**
- * Остановка текущей речи и очистка watchdog-таймера.
- * @returns {void}
- */
+/** @returns {void} */
 export function cancelSpeech() {
+  servicePlaybackSeq += 1;
   activeSpeechStartAt = 0;
+  stopActiveVoiceClip();
   cancelActiveUtterance();
 }

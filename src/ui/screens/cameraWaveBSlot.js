@@ -17,7 +17,6 @@ import { createCameraSpotAnchor } from "./cameraSpotAnchor.js";
  *   bottom: ReturnType<import("./cameraViewHelpers.js").mountShutterRow>,
  *   dock: ReturnType<import("./cameraDock.js").createCameraDock>,
  *   headerEl: HTMLElement,
- *   noPoseStageEl: HTMLElement,
  *   deniedOverlayEl: HTMLElement,
  *   isDockOpen: () => boolean,
  *   getActiveFacingMode: () => "user" | "environment" | "",
@@ -34,7 +33,6 @@ export function createCameraWaveBSlot(deps) {
     bottom,
     dock,
     headerEl,
-    noPoseStageEl,
     deniedOverlayEl,
     isDockOpen,
     getActiveFacingMode,
@@ -59,7 +57,7 @@ export function createCameraWaveBSlot(deps) {
     dockEl: dock.el,
     onPitchPermissionChange: () => refreshSeriesBar()
   });
-  viewport.viewportBox.append(headerEl, noPoseStageEl, deniedOverlayEl, bottom.bottom);
+  viewport.viewportBox.append(headerEl, deniedOverlayEl, bottom.bottom);
 
   const seriesBar = createCameraSeriesBar({
     screenRoot,

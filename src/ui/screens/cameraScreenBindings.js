@@ -23,7 +23,9 @@ import { updateShutterAndHeaderHud } from "./cameraViewHelpers.js";
  *     onManualShutter: () => void
  *   },
  *   clearNotice: () => void,
- *   onBeforeShutterNoPose?: () => void
+ *   onBeforeShutterTimer?: (state: import("../../core/types.js").AppState) => boolean,
+ *   hasTimerCountdownStarted?: () => boolean,
+ *   onDisarmTimerHide?: () => void
  * }} deps
  */
 export function bindCameraScreenControls(deps) {
@@ -69,10 +71,11 @@ export function bindCameraScreenControls(deps) {
     }
   });
   bottom.btnShutter.addEventListener("click", () => {
-    if (!getState().activeReference) {
-      deps.onBeforeShutterNoPose?.();
-    }
+    const armed = Boolean(deps.onBeforeShutterTimer?.(getState()));
     actions.onManualShutter();
+    if (armed && !deps.hasTimerCountdownStarted?.()) {
+      deps.onDisarmTimerHide?.();
+    }
   });
   bottom.btnGallery.addEventListener("click", () => {
     AudioFX.tabClick();

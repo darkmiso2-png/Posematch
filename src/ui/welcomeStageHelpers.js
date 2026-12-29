@@ -1,7 +1,8 @@
 /**
- * Вспомогательные UI-хелперы сцены онбординга: прогрев фото, DOM-каркас видоискателя/HUD
- * и 1:1 SVG-рендер Шага 5 (0 emerald в JS).
+ * Вспомогательные UI-хелперы сцены онбординга: прогрев фото, DOM-каркас видоискателя/HUD,
+ * переключатель `Контур | Силуэт` и 1:1 SVG-рендер Шага 2 (0 emerald в JS).
  */
+import { buildSilhouetteDrawOps } from "../core/overlayGeometryLogic.js";
 import { WELCOME_TRAINER_POSE as POSE } from "../core/welcomeContentData.js";
 import { P } from "./welcomeExploreViews.js";
 import { W } from "./welcomeFinishView.js";
@@ -37,7 +38,39 @@ export function createImagePreloader(urls) {
 }
 
 /**
- * Собирает DOM видоискателя Шага 5 (углы, вспышка, шторка, штамп, горизонт, 0.8с кольцо, шкала наклона).
+ * Собирает переключатель `Контур | Силуэт` для Шага 2 (`role="tablist"`).
+ * @param {(mode: "contour" | "silhouette") => void} onSelect
+ */
+export function createStep2StyleToggleDom(onSelect) {
+  const { h, hb } = W;
+  const defs = /** @type {const} */ ([
+    ["contour", "Контур"],
+    ["silhouette", "Силуэт"]
+  ]);
+  const btns = defs.map(([id, label]) => {
+    const on = id === "contour";
+    const at = {
+      "data-s2-style": id,
+      "data-overlay-mode": id,
+      role: "tab",
+      "aria-selected": String(on)
+    };
+    return hb(`.wb-s2-style-btn${on ? ".is-active" : ""}!RK`, () => onSelect(id), at, label);
+  });
+  const el = h("div.wb-s2-style-toggle!IP", { role: "tablist", l: "Стиль подсказки" }, ...btns);
+  /** @param {"contour" | "silhouette"} activeId */
+  const sync = (activeId) => {
+    btns.forEach((btn) => {
+      const on = btn.dataset.s2Style === activeId;
+      btn.classList.toggle("is-active", on);
+      btn.setAttribute("aria-selected", String(on));
+    });
+  };
+  return { el, btns, sync };
+}
+
+/**
+ * Собирает DOM видоискателя Шага 2 (4 уголка, вспышка, шторка, линия горизонта, 0.8с кольцо).
  * @param {number} centerCirc
  */
 export function createStep5ViewfinderDom(centerCirc) {
@@ -47,14 +80,7 @@ export function createStep5ViewfinderDom(centerCirc) {
   const fSt = { s: "inset:-8px;border-radius:18px;border:1.5px solid var(--tc)" };
   const lockFlashEl = h("span#wb-lock-flash.wb-lock-flash!A", fSt);
   const shutterCurtainEl = h("span#wb-shutter-curtain.wb-shutter-curtain");
-  const capturedStampTextEl = h("span#wb-captured-stamp-text", "Снято 88%");
-  const capturedStampEl = h(
-    "div#wb-captured-stamp.wb-captured-stamp.tabnum",
-    h("span", "✓"),
-    capturedStampTextEl
-  );
   const horizonBarEl = h("span#wb-horizon-bar.wb-horizon-center.wb-tr-bg!P");
-  const tk = { s: "width:22px;height:1.5px;background:var(--tr)" };
   const cBg = s("circle", { class: "wb-center-hold-bg", cx: 36, cy: 36, r: 30 });
   const cArcA = {
     id: "wb-center-hold-arc",
@@ -78,73 +104,134 @@ export function createStep5ViewfinderDom(centerCirc) {
     centerHoldSvg,
     centerHoldLblEl
   );
-  const pitchDotEl = h("span#wb-pitch-dot.wb-pitch-dot.wb-tr-bg!P", { s: "width:9px;height:9px" });
-  const pitchDegEl = h("span#wb-pitch-deg.wb-pitch-deg-pill.wb-tr-c.tabnum", "-12°");
-  const pTrack = h("span!AP", { s: "inset:13px auto 13px 13px;width:2px;background:#f8fafc38" });
-  const pZone = h("span.wb-pitch-zone.wb-tr-box", {
-    s: "width:16px;height:22px;border-radius:6px"
-  });
-  const pGauge = h(
-    "div.wb-pitch-gauge!R",
-    { s: "width:28px;height:var(--pitch-h)" },
-    pTrack,
-    pZone,
-    pitchDotEl
-  );
-  const hSt = { s: "position:absolute;inset:52% 0 auto;transform:translateY(-50%);gap:10px" };
-  const pCs =
-    "position:absolute;right:6px;top:50%;transform:translateY(-50%);align-items:center;gap:6px";
-  const hRow = h("div!WX", hSt, h("span", tk), horizonBarEl, h("span", tk));
-  vfFrameEl.append(
-    lockFlashEl,
-    shutterCurtainEl,
-    capturedStampEl,
-    hRow,
-    centerReticleEl,
-    h("div!C", { s: pCs }, pGauge, pitchDegEl)
-  );
+  vfFrameEl.append(lockFlashEl, shutterCurtainEl, horizonBarEl, centerReticleEl);
   return {
     vfFrameEl,
     lockFlashEl,
     shutterCurtainEl,
-    capturedStampTextEl,
     horizonBarEl,
     centerHoldArcEl,
-    centerHoldLblEl,
-    pitchDotEl,
-    pitchDegEl
+    centerHoldLblEl
   };
 }
 
 /**
- * Собирает верхнюю HUD-пилюлю совпадения для Шага 5.
+ * Собирает верхнюю HUD-пилюлю совпадения для Шага 2.
  * @param {number} hudCirc
  * @param {() => void} onHud
  */
 export function createStep5HudDom(hudCirc, onHud) {
   const { h, hb, s } = W;
-  const { line, circ } = P;
-  const a0 = { id: "wb-hud-arc", class: "wb-hud-arc", cx: 16, cy: 16, r: 12, fill: "none" };
+  const { circ } = P;
+  const a0 = { id: "wb-hud-arc", class: "wb-hud-arc", cx: 12, cy: 12, r: 9.5, fill: "none" };
   const a1 = {
-    "stroke-width": 2.8,
+    "stroke-width": 2.4,
     "stroke-linecap": "round",
     "stroke-dasharray": hudCirc.toFixed(2)
   };
   const a2 = {
     "stroke-dashoffset": (hudCirc * (1 - 0.42)).toFixed(2),
-    transform: "rotate(-90 16 16)"
+    transform: "rotate(-90 12 12)"
   };
   const hudArcEl = s("circle", { ...a0, ...a1, ...a2 });
-  const rBg = circ({ x: 16, y: 16 }, 12, "none", "#ffffff2e", 2.6);
-  const rMk = line({ x: 6.8, y: 7.8 }, { x: 9.1, y: 9.8 }, "#fff", 1.8);
-  const rA = { width: 28, height: 28, viewBox: "0 0 32 32", "aria-hidden": "true" };
-  const ringSvg = s("svg", rA, rBg, hudArcEl, rMk);
-  const hudPctEl = h("span#wb-hud-pct.wb-tr-num.tabnum", { s: "min-width:34px" }, "42%");
-  const sSt = { s: "padding-left:6px;border-left:1px solid var(--tr);color:#f8fafc" };
-  const hudStateEl = h("span#wb-hud-state.wb-tr-sm", sSt, "Наводим");
-  const hAt = { l: "Уровень совпадения", hide: true };
+  const rBg = circ({ x: 12, y: 12 }, 9.5, "none", "rgba(255,255,255,0.22)", 2.4);
+  const rA = { width: 18, height: 18, viewBox: "0 0 24 24", "aria-hidden": "true" };
+  const ringSvg = s("svg", rA, rBg, hudArcEl);
+  const hudPctEl = h("span#wb-hud-pct.wb-tr-num.tabnum", "42%");
+  const hudStateEl = h("span#wb-hud-state.wb-tr-sm", { s: "color:#f8fafc" }, "Наводим");
+  const hAt = {
+    l: "Уровень совпадения",
+    title: "Нажми для быстрого переключения 42% / 68% / 88%",
+    hide: true
+  };
   const hudPillEl = hb("#wb-hud-pill.wb-hud-pill!IPEKO", onHud, hAt, ringSvg, hudPctEl, hudStateEl);
   return { hudPillEl, hudArcEl, hudPctEl, hudStateEl };
+}
+
+/**
+ * Собирает ползунок выравнивания позы Шага 2 с риской `85%` и шкалой (`42% / 68% / 85% автозатвор`).
+ * @param {() => void} onPointerDown
+ * @param {(rawVal: number) => void} onInput
+ */
+export function createStep2SliderDom(onPointerDown, onInput) {
+  const { h } = W;
+  const trainerValEl = h("span#wb-trainer-val.wb-tr-num.tabnum", "42%");
+  const rangeFillEl = h("div.wb-range-fill!A");
+  const slA = { type: "range", min: 35, max: 96, step: 1, value: 42, l: "Выравнивание позы" };
+  const sliderEl = /** @type {HTMLInputElement} */ (
+    h("input#wb-match-slider.wb-range-input!SK", slA)
+  );
+  sliderEl.value = "42";
+  sliderEl.addEventListener("pointerdown", onPointerDown);
+  sliderEl.addEventListener("input", () => onInput(Number(sliderEl.value)));
+  const notch = h("span.wb-range-notch!AP", { title: "Порог автозатвора 85%" });
+  const trk = h("div.wb-range-track!RSP", rangeFillEl, notch);
+  const rangeWrap = h("div#wb-gyro-meter.wb-range-wrap!RWS", trk, sliderEl);
+  const lbl = h(
+    "label",
+    { for: "wb-match-slider", s: "font:600 12px/1 var(--wb-f);color:var(--ink-2)" },
+    "Выровняй позу"
+  );
+  const scale = h(
+    "div.wb-tr-sm.wb-range-scale.tabnum!WB",
+    { a: 1 },
+    h("span", "42%"),
+    h("span.wb-range-scale-hint", "68%"),
+    h("span.wb-range-scale-lock", "85% автозатвор")
+  );
+  const boxEl = h(
+    "div!C",
+    { s: "padding:2px 4px 0;gap:2px" },
+    h("div!WBE", lbl, trainerValEl),
+    rangeWrap,
+    scale
+  );
+  return { boxEl, sliderEl, rangeFillEl, trainerValEl };
+}
+
+/**
+ * @param {Record<number, { x: number, y: number }>} pts
+ * @param {{ cx: number, cy: number, rx: number, ry: number, rollDeg: number }} hd
+ * @param {number} wt
+ * @param {number} ht
+ */
+function buildSilhouetteGroup(pts, hd, wt, ht) {
+  const { s } = W;
+  if (!pts[11] || !pts[12]) return null;
+  const shSpan = Math.hypot(pts[12].x - pts[11].x, pts[12].y - pts[11].y);
+  const unit = Math.max(6, Math.min(Math.min(wt, ht) * 0.06, shSpan * 0.14));
+  const tPts = Array.from({ length: 29 }, (_, id) =>
+    pts[id] ? { ...pts[id], active: true } : { x: 0, y: 0, active: false }
+  );
+  const { torso, capsules } = buildSilhouetteDrawOps(tPts, unit, undefined, false);
+  const f = (/** @type {number} */ n) => n.toFixed(1);
+  const fp = (/** @type {number[]} */ a) => a.map(f).join(" ");
+  const g = s("g", {
+    class: "wb-skel-ref-bone",
+    fill: "rgba(199,210,254,0.14)",
+    stroke: "var(--coat-c1)",
+    "stroke-width": 1.8,
+    opacity: 0.78
+  });
+  if (torso) {
+    const qStr = torso.quads.map((q) => `Q${fp(q)}`).join(" ");
+    g.appendChild(s("path", { d: `M${fp(torso.move)} ${qStr}Z` }));
+  }
+  capsules.forEach((op) => {
+    if ("circle" in op) {
+      const [cx, cy, r] = op.circle;
+      g.appendChild(s("circle", { cx, cy, r }));
+      return;
+    }
+    const p1 = `M${fp(op.move)}L${fp(op.line1)}Q${fp(op.q1)}Q${fp(op.q2)}`;
+    g.appendChild(s("path", { d: `${p1}L${fp(op.line2)}Q${fp(op.q3)}Q${fp(op.q4)}Z` }));
+  });
+  g.appendChild(
+    P.ell({ x: hd.cx, y: hd.cy }, hd.rx, hd.ry, hd.rollDeg, "var(--coat-c1)", 2, {
+      fill: "rgba(199,210,254,0.14)"
+    })
+  );
+  return g;
 }
 
 /**
@@ -154,10 +241,11 @@ export function createStep5HudDom(hudCirc, onHud) {
  *   wt: number,
  *   ht: number,
  *   tf: import("../core/welcomeLogic.js").WelcomeStep5FrameTransform,
- *   cal: import("./welcomeExploreViews.js").CalData
+ *   cal: import("./welcomeExploreViews.js").CalData,
+ *   styleMode?: "contour" | "silhouette"
  * }} opts
  */
-export function renderStep5TrainerSvg(skelSvgEl, { wt, ht, tf, cal }) {
+export function renderStep5TrainerSvg(skelSvgEl, { wt, ht, tf, cal, styleMode = "contour" }) {
   const { s } = W;
   const { line, circ, ell } = P;
   skelSvgEl.setAttribute("viewBox", `0 0 ${wt} ${ht}`);
@@ -172,8 +260,17 @@ export function renderStep5TrainerSvg(skelSvgEl, { wt, ht, tf, cal }) {
     : new Set(htTier ? ["12-14", "14-16"] : ["11-12", "11-13", "13-15", "12-14", "14-16"]);
   const ambJ = lk ? null : new Set(htTier ? [14, 16] : [11, 12, 13, 14, 15, 16]);
   /** @type {Record<string, string | number>} */
-  const dash = lk ? {} : { "stroke-dasharray": "7 5" };
-  const refG = s("g", { opacity: lk ? 0.5 : 0.94 });
+  const dash = lk ? {} : { "stroke-dasharray": "6 5" };
+  const refG = s("g", { opacity: lk ? 0.56 : 0.94 });
+  if (styleMode === "silhouette") {
+    const silG = buildSilhouetteGroup(
+      pts,
+      { cx: hp.x, cy: hp.y, rx: hrx, ry: hry, rollDeg: hs.rollDeg },
+      wt,
+      ht
+    );
+    if (silG) refG.appendChild(silG);
+  }
   const tx = (tf.pivX + tf.dx).toFixed(1);
   const ty = (tf.pivY + tf.dy).toFixed(1);
   const nx = (-tf.pivX).toFixed(1);
@@ -185,42 +282,42 @@ export function renderStep5TrainerSvg(skelSvgEl, { wt, ht, tf, cal }) {
         transform: `translate(${tx} ${ty}) rotate(${tf.rollDeg}) scale(${tf.camScale}) translate(${nx} ${ny})`
       };
   const liveG = s("g", lTr);
-  const baseCol = htTier ? "#f8fafce8" : "#e2e8f0d8";
-  const refStroke = lk ? "#f8fafc9e" : "#f8fafcd6";
+  const baseCol = htTier ? "#f8fafce8" : "var(--coat-c1)";
+  const refStroke = lk ? "#f8fafc9e" : htTier ? "#FBBF24" : "#f8fafcd6";
   const refEx = { class: "wb-skel-ref-bone", ...dash };
 
   P.bones(pts, (pa, pb, a, b) => {
     refG.append(
-      line(pa, pb, "rgba(8,10,15,0.5)", lk ? 5.8 : 5, dash),
-      line(pa, pb, refStroke, lk ? 3.2 : 2.4, refEx)
+      line(pa, pb, "rgba(8,10,15,0.5)", lk ? 5.6 : 4.8, dash),
+      line(pa, pb, refStroke, lk ? 3 : 2.4, refEx)
     );
     const amb = Boolean(ambB?.has(`${a}-${b}`));
-    const glA = { opacity: amb ? 0.34 : 0.22, class: "wb-skel-live-glow" };
+    const glA = { opacity: amb ? 0.34 : 0.2, class: "wb-skel-live-glow" };
     liveG.append(
-      line(pa, pb, "rgba(8,10,15,0.48)", 6.2),
-      line(pa, pb, amb ? "#fde68acc" : "#e2e8f059", amb ? 9 : 7.5, glA),
-      line(pa, pb, amb ? "#F59E0B" : baseCol, 2.8, "wb-skel-live-bone")
+      line(pa, pb, "rgba(8,10,15,0.48)", 6),
+      line(pa, pb, amb ? "#fde68acc" : "var(--coat-glow-soft)", amb ? 8.5 : 7, glA),
+      line(pa, pb, amb ? "#F59E0B" : baseCol, 2.7, "wb-skel-live-bone")
     );
   });
 
   refG.append(
-    ell(hp, hrx, hry, hs.rollDeg, "rgba(8,10,15,0.5)", lk ? 5.6 : 4.8, dash),
-    ell(hp, hrx, hry, hs.rollDeg, refStroke, lk ? 3.2 : 2.4, refEx)
+    ell(hp, hrx, hry, hs.rollDeg, "rgba(8,10,15,0.5)", lk ? 5.4 : 4.6, dash),
+    ell(hp, hrx, hry, hs.rollDeg, refStroke, lk ? 3 : 2.4, refEx)
   );
   liveG.append(
-    ell(hp, hrx, hry, hs.rollDeg, "rgba(8,10,15,0.48)", 6),
-    ell(hp, hrx, hry, hs.rollDeg, baseCol, 2.8, { opacity: 0.94, class: "wb-skel-live-head" })
+    ell(hp, hrx, hry, hs.rollDeg, "rgba(8,10,15,0.48)", 5.8),
+    ell(hp, hrx, hry, hs.rollDeg, baseCol, 2.6, { opacity: 0.92, class: "wb-skel-live-head" })
   );
 
   P.joints(pts, (p, id) => {
     if (!lk) {
-      refG.appendChild(circ(p, 3.6, "rgba(8,10,15,0.55)", "#f8fafcc8", 1.4));
+      refG.appendChild(circ(p, 3.5, "rgba(8,10,15,0.55)", "#f8fafcc8", 1.4));
     }
     const amb = Boolean(ambJ?.has(id));
     const [jf, js] = [amb ? "#FEF3C7" : "#ffffff", amb ? "#F59E0B" : baseCol];
     liveG.append(
-      circ(p, lk ? 6.2 : 5.4, "rgba(8,10,15,0.45)", "none", 0),
-      circ(p, lk ? 4.6 : 4, jf, js, 2, "wb-skel-live-joint")
+      circ(p, lk ? 6 : 5.2, "rgba(8,10,15,0.45)", "none", 0),
+      circ(p, lk ? 4.5 : 4, jf, js, 2, "wb-skel-live-joint")
     );
   });
 

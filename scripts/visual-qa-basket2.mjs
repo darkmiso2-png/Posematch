@@ -87,7 +87,7 @@ export async function runCameraBasket2Steps({ page, snap }) {
   await markDynamicsStep(page);
   await snap("v13-camera-portrait-dock", "v1.3 Camera portrait View->Style");
 
-  // 3) Карточка «Поза не выбрана» (AI CTA «✦ Подкинь идею» + 1.22fr 1fr)
+  // 3) Открытый видоискатель без позы: Clear Glass панель 3 действий над затвором (0 .cam-nopose-card)
   await page.locator("#btn-morph-view-close").click();
   await sleep(260);
   await page.evaluate(async () => {
@@ -95,13 +95,17 @@ export async function runCameraBasket2Steps({ page, snap }) {
     store.clearActivePose();
   });
   await page
-    .locator(".cam-nopose-stage:not([hidden])")
+    .locator("#cam-freepose-wrap:not([hidden])")
     .waitFor({ state: "visible", timeout: 5_000 });
+  const legacyNoPoseCount = await page.locator(".cam-nopose-card").count();
+  if (legacyNoPoseCount !== 0) {
+    throw new Error(`Expected 0 .cam-nopose-card in camera-first mode, found ${legacyNoPoseCount}`);
+  }
   await sleep(300);
   await waitUiSettled(page);
   await resetImageObserver(page);
   await markDynamicsStep(page);
-  await snap("v13-camera-nopose-ideas", "v1.3 Camera NoPose AI CTA");
+  await snap("v13-camera-nopose-ideas", "v1.3 Camera-First open viewfinder 3-action bar");
 }
 
 /**

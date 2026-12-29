@@ -1,5 +1,6 @@
 /**
- * Общие скелетные примитивы (`P`) + Шаг 6 («Совет Пози» 2x2 без blur) и Шаг 8 («Сканер Разбор», амбер 81%, `--coat-c2`).
+ * Общие скелетные примитивы (`P`) + шаги добровольного тура из Настроек (`[WELCOME-V13-COMPACT]`):
+ * `v13-tour-tips` («Совет Пози» 2×2 без blur) и `v13-tour-xray` («Сканер Разбор», янтарь 81%, `--coat-c2`).
  */
 import { BONE_CONNECTIONS, EDITABLE_JOINTS } from "../core/constants.js";
 import { PACK_PHOTO_CALIBRATIONS } from "../core/packPhotoCalibrations.js";
@@ -106,6 +107,7 @@ const corners = (p) => {
   for (const k of ["tl", "tr", "bl", "br"]) p.appendChild(W.h(`span.wb-corner.wb-corner--${k}`));
   return p;
 };
+
 /** @param {Pt} pt @param {Pt} o @param {number} deg */
 const rotPt = (pt, o, deg) => {
   const r = (deg * Math.PI) / 180;
@@ -126,8 +128,13 @@ const joints = (pts, fn) => {
 const P0 = { cal, mapJoints, projectCal, grad, line, circ, ell, box, corners, rotPt };
 export const P = { ...P0, bones, joints };
 
-/** @param {{ go: (stepId: import("../core/welcomeLogic.js").WelcomeStepId, dir: -1 | 1) => void }} deps */
-export function createWelcomeExploreViews({ go }) {
+/**
+ * @param {{
+ *   go: (stepId: import("../core/welcomeLogic.js").WelcomeAnyStepId, dir: -1 | 1) => void,
+ *   onFinishTour: () => void
+ * }} deps
+ */
+export function createWelcomeExploreViews({ go, onFinishTour }) {
   const { h, hb, hi, s, ic } = W;
   const A1 = { a: 1 };
   let activeTipId = /** @type {string} */ (TIPS[0].id);
@@ -135,7 +142,7 @@ export function createWelcomeExploreViews({ go }) {
   /** @type {Record<string, number>} */
   const timers = {};
 
-  // ===== STEP 6 =====
+  // ===== TOUR STEP 1: v13-tour-tips =====
   const setupBtns = TIPS.map((tip) => {
     const onP = () => {
       activeTipId = tip.id;
@@ -152,47 +159,49 @@ export function createWelcomeExploreViews({ go }) {
     const at = { "data-setup-tip": tip.id, "aria-pressed": String(on) };
     return hb(`.wb-setup-card${on ? ".is-active" : ""}!CKN`, onP, at, icBox, cp);
   });
-  const m6 = W.mentor("wb-setup-mentor-text", ".wb-setup-mentor");
-  const k6 = h("span.wb-s1-kicker", C.s6Kicker);
-  const s6Hero = h(
+  const mTips = W.mentor("wb-setup-mentor-text", ".wb-setup-mentor");
+  const tipsHero = h(
     "div.wb-setup-hero!C",
-    k6,
-    h("h2.wb-title", C.s6Title),
-    h("p.wb-setup-sub", C.s6Sub)
+    h("span.wb-s1-kicker", C.tourTipsKicker),
+    h("h2.wb-title", C.tourTipsTitle),
+    h("p.wb-setup-sub", C.tourTipsSub)
   );
-  const s6Grid = h("div.wb-setup-grid", { role: "group", l: "Советы" }, ...setupBtns);
-  const s6A = W.acts(go, "v13-welcome-step5", "v13-welcome-step7", "wb-s7-setup-next", C.s6Cta);
-  const s6Bot = h("div!CE", m6.el, s6A);
-  const s6At = { "data-panel": "v13-welcome-step6" };
-  const step6Panel = h(
-    "section#panel-step7.wb-step-panel.wb-setup-panel!CB",
-    s6At,
-    s6Hero,
-    s6Grid,
-    s6Bot
+  const tipsGrid = h("div.wb-setup-grid", { role: "group", l: "Советы" }, ...setupBtns);
+  const tipsActs = W.acts(go, null, "v13-tour-audio", "wb-s7-setup-next", C.tourTipsCta);
+  const tipsBot = h("div!CE", mTips.el, tipsActs);
+  const tipsPanel = h(
+    "section#panel-tour-tips.wb-step-panel.wb-setup-panel!CB",
+    { "data-panel": "v13-tour-tips", l: "Тур 1: Советы съёмки" },
+    tipsHero,
+    tipsGrid,
+    tipsBot
   );
 
   /** @param {boolean} anim */
   function syncSetup(anim) {
     W.syncPressed(setupBtns, "setupTip", activeTipId);
     const tip = TIPS.find((t) => t.id === activeTipId) || TIPS[0];
-    W.setMentor(m6.textEl, tip.topic, tip.text);
+    W.setMentor(mTips.textEl, tip.topic, tip.text);
     if (anim) {
-      W.retrigger(m6.textEl, "is-swapping");
-      W.wink(timers, "s6", m6);
+      W.retrigger(mTips.textEl, "is-swapping");
+      W.wink(timers, "tips", mTips);
     }
   }
   syncSetup(false);
 
-  // ===== STEP 8 =====
+  // ===== TOUR STEP 3: v13-tour-xray =====
   const scanF = h("span.wb-audio-toggle-face!IPO", ic("scan", 14), h("span", "Сканировать ↻"));
   const onRes = () => {
     AudioFX.toggleSwitch(true);
     triggerScan();
-    W.wink(timers, "s8", m8);
+    W.wink(timers, "xray", mXray);
   };
-  const rAt = { l: "Сканировать", hide: true };
-  const xrayRescanBtn = hb("#wb-xray-rescan-btn.wb-audio-toggle-btn.is-on!HI", onRes, rAt, scanF);
+  const xrayRescanBtn = hb(
+    "#wb-xray-rescan-btn.wb-audio-toggle-btn.is-on!HI",
+    onRes,
+    { l: "Сканировать", hide: true },
+    scanF
+  );
   const xrayPhoto = hi("#wb-xray-photo.wb-xray-photo", XRAY.photoUrl, "Пример Разбора");
   const xSvgA = { id: "wb-xray-svg", class: "wb-xray-svg wb-abs", role: "group" };
   const xraySvg = s("svg", { ...xSvgA, "aria-label": "Точки разбора" });
@@ -210,27 +219,26 @@ export function createWelcomeExploreViews({ go }) {
     const onP = () => {
       activeXrayId = pt.id;
       playMentorTip(true);
-      renderStep8(true);
+      renderXray(true);
     };
     const face = h("span.wb-cond-face!IXPV", ic("target", 13), h("span", pt.chip));
     const on = pt.id === activeXrayId;
     const at = { "data-xray-pt": pt.id, "aria-pressed": String(on) };
     return hb(`.wb-cond-btn${on ? ".is-active" : ""}!HI`, onP, at, face);
   });
-  const m8 = W.mentor("wb-xray-mentor-text");
+  const mXray = W.mentor("wb-xray-mentor-text");
   const cRow = h(
     "div#wb-xray-chips.wb-cond-row!W",
     { role: "group", l: "Точки разбора" },
     ...xrayChips
   );
-  const s8A = W.acts(go, "v13-welcome-step7", "v13-welcome-step9", "wb-s6-xray-next", C.s8Cta);
-  const s8Dock = W.dock(W.copy(h("h2.wb-title", C.s8Title)), cRow, m8.el, s8A);
-  const s8At = { "data-panel": "v13-welcome-step8" };
-  const step8Panel = h(
-    "section#panel-step6.wb-step-panel.wb-xray-panel!CB",
-    s8At,
+  const xrayActs = W.acts(go, null, onFinishTour, "wb-s6-xray-next", C.tourXrayCta);
+  const xrayDock = W.dock(W.copy(h("h2.wb-title", C.tourXrayTitle)), cRow, mXray.el, xrayActs);
+  const xrayPanel = h(
+    "section#panel-tour-xray.wb-step-panel.wb-xray-panel!CB",
+    { "data-panel": "v13-tour-xray", l: "Тур 3: Разбор кадра" },
     xrayStage,
-    s8Dock
+    xrayDock
   );
   const triggerScan = () => {
     const red = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
@@ -238,13 +246,13 @@ export function createWelcomeExploreViews({ go }) {
   };
 
   /** @param {boolean} anim */
-  function renderStep8(anim) {
+  function renderXray(anim) {
     const pt0 = XRAY.points.find((p) => p.id === activeXrayId) || XRAY.points[0];
-    W.setMentor(m8.textEl, pt0.topic, pt0.text);
+    W.setMentor(mXray.textEl, pt0.topic, pt0.text);
     W.syncPressed(xrayChips, "xrayPt", activeXrayId);
     if (anim) {
-      W.retrigger(m8.textEl, "is-swapping");
-      W.wink(timers, "s8", m8);
+      W.retrigger(mXray.textEl, "is-swapping");
+      W.wink(timers, "xray", mXray);
     }
     const [wt, ht] = W.sz(xrayStage, 260, 180, 358, 340);
     const cd = cal(XRAY.photoUrl);
@@ -278,7 +286,7 @@ export function createWelcomeExploreViews({ go }) {
         ev.stopPropagation();
         activeXrayId = pt.id;
         playMentorTip(true);
-        renderStep8(true);
+        renderXray(true);
       };
       g.addEventListener("click", onP);
       g.addEventListener("keydown", (ev) => {
@@ -296,23 +304,24 @@ export function createWelcomeExploreViews({ go }) {
     W.clr(timers);
     scanline.classList.remove("is-scanning");
   }
-  renderStep8(false);
-  const activateStep8 = () => {
-    renderStep8(false);
+
+  renderXray(false);
+  const activateXray = () => {
+    renderXray(false);
     triggerScan();
   };
   const destroy = () => {
     pauseTransient();
-    m6.mascot.destroy();
-    m8.mascot.destroy();
+    mTips.mascot.destroy();
+    mXray.mascot.destroy();
   };
   return {
-    step6Panel,
-    step8Panel,
+    tipsPanel,
+    xrayPanel,
     xrayRescanBtn,
     pauseTransient,
-    activateStep8,
-    renderStep8Svg: () => renderStep8(false),
+    activateXray,
+    renderXraySvg: () => renderXray(false),
     destroy
   };
 }

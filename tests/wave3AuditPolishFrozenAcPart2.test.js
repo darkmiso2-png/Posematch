@@ -414,8 +414,8 @@ describe("Wave 3 Audit Polish — Frozen Acceptance Cases (AC-310..AC-318)", () 
     sheet.destroy();
   });
 
-  it("AC-318: isolates 9-step Welcome and keeps sacred #34D399 out of all non-lock Wave 3 CSS", () => {
-    expect(WELCOME_STEP_IDS).toHaveLength(9);
+  it("AC-318: isolates compact 4-step Welcome and keeps sacred #34D399 out of all non-lock Wave 3 CSS", () => {
+    expect(WELCOME_STEP_IDS).toHaveLength(4);
     const forbidden = [
       "styles/ideas.css",
       "styles/ideasSubscreen.css",

@@ -1,25 +1,21 @@
-import {
-  resolveCameraNoPoseUiState,
-  shouldResetNoPoseDismissed
-} from "../../core/cameraFreeShotLogic.js";
+import { resolveCameraNoPoseUiState } from "../../core/cameraFreeShotLogic.js";
 import { AudioFX } from "../../services/audioFx.js";
 import { setSpeechUnavailableHandler } from "../../services/audioVoiceService.js";
 import { clearActivePose, getState } from "../../state/store.js";
 
 /**
- * Координатор noPose/свободной съёмки, очистки позы и речевых уведомлений экрана Камеры (`pre-extract` Wave 2).
+ * Координатор свободной съёмки (Camera-First FT-15/FT-21), очистки позы и речевых уведомлений экрана Камеры.
  * @param {{
  *   overlayCanvas: HTMLCanvasElement,
  *   photoOverlay: ReturnType<import("../cameraPhotoOverlay.js").createCameraPhotoOverlay>,
  *   showNotice: (text: string, tone?: "info" | "error" | "success") => void,
- *   getNoPoseCard: () => ReturnType<import("./cameraNoPoseCard.js").mountCameraNoPoseCard> | null,
  *   getFreePoseView: () => ReturnType<import("./cameraFreeShotView.js").mountCameraFreeShotView> | null,
  *   onPoseCleared: () => void
  * }} deps
  */
 export function createCameraScreenActions(deps) {
-  let noPoseDismissed = false;
   let isTimerRunning = false;
+  let countdownTicked = false;
   let missingRuVoiceNotified = false;
 
   function clearCanvasNow() {
@@ -36,33 +32,40 @@ export function createCameraScreenActions(deps) {
       hasPose: Boolean(state.activeReference),
       hasCameraError: Boolean(r.cameraError),
       isTimerRunning,
-      noPoseDismissed,
       isCameraScreen
     });
-    deps.getNoPoseCard()?.sync({ show: ui.showNoPoseCard, isCameraScreen });
     deps.getFreePoseView()?.sync(ui.showFreePosePill);
     return ui;
   }
 
-  /** @param {import("../../core/types.js").AppState} state */
-  function maybeResetNoPose(state) {
+  /**
+   * Синхронно скрывает `#cam-freepose-wrap` строго ДО 1-го тика таймера (`FT-21` / `AC-413`).
+   * @param {import("../../core/types.js").AppState} state
+   * @returns {boolean}
+   */
+  function armTimerHide(state) {
+    if (isTimerRunning) return false;
     if (
-      shouldResetNoPoseDismissed({
-        hasPose: Boolean(state.activeReference),
-        isCameraScreen: state.currentScreen === "camera"
-      })
+      state.settings.timer > 0 &&
+      state.runtime.cameraReady &&
+      !state.runtime.cameraError &&
+      !state.activeReference
     ) {
-      noPoseDismissed = false;
+      isTimerRunning = true;
+      countdownTicked = false;
+      syncNoPoseUi(state);
+      return true;
     }
+    return false;
   }
 
-  function dismissNoPose() {
-    noPoseDismissed = true;
+  function disarmTimerHide() {
+    isTimerRunning = false;
+    countdownTicked = false;
     syncNoPoseUi(getState());
   }
 
   function handleClearPose() {
-    noPoseDismissed = true;
     AudioFX.resetProximityGate();
     deps.photoOverlay.hide();
     clearCanvasNow();
@@ -80,23 +83,28 @@ export function createCameraScreenActions(deps) {
   }
 
   setSpeechUnavailableHandler(() => {
-    if (getState().settings.voice) notifyMissingRuVoice();
+    const st = getState();
+    if (st.currentScreen === "camera" && st.settings.voice) notifyMissingRuVoice();
   });
 
   return {
     clearCanvasNow,
     syncNoPoseUi,
-    maybeResetNoPose,
-    dismissNoPose,
+    armTimerHide,
+    disarmTimerHide,
+    isTimerRunning: () => isTimerRunning,
+    hasTimerCountdownStarted: () => countdownTicked,
     handleClearPose,
     notifyMissingRuVoice,
     /** @param {boolean} active */
     setTimerRunning(active) {
-      isTimerRunning = active;
+      const next = Boolean(active);
+      countdownTicked = next;
+      isTimerRunning = next;
     },
     reset() {
-      noPoseDismissed = false;
       isTimerRunning = false;
+      countdownTicked = false;
     }
   };
 }

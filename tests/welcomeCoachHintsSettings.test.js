@@ -8,14 +8,15 @@ import { WELCOME_COACH_HINT_COPY } from "../src/core/welcomeContentData.js";
 import { COACH_HINT_KEYS } from "../src/core/welcomeLogic.js";
 import { AudioFX } from "../src/services/audioFx.js";
 import { Haptics } from "../src/services/hapticsService.js";
-import { getState } from "../src/state/store.js";
+import { getState, navigateTo, updateSettings } from "../src/state/store.js";
+import { createAppWelcomeWiring } from "../src/ui/appWelcomeWiring.js";
 import { renderIdeaPoseDetailSheet } from "../src/ui/ideasPoseDetailView.js";
 import { renderIdeaSurpriseSheet } from "../src/ui/ideasSurpriseSheetView.js";
-import { mountCameraNoPoseCard } from "../src/ui/screens/cameraNoPoseCard.js";
 import { createGalleryScreen } from "../src/ui/screens/galleryScreen.js";
 import { createAboutPozyCard } from "../src/ui/screens/settingsAboutCard.js";
 import { createSettingsScreen } from "../src/ui/screens/settingsScreen.js";
 import {
+  createCameraSoloTipsCoachHint,
   createGalleryXrayCoachHint,
   mountPosePillsCoachHint,
   mountSurpriseSwipeCoachHint
@@ -79,7 +80,7 @@ function setupTestDom() {
   /** @type {any} */ (document).body = baseCreateEl("body");
 }
 
-describe("WELCOME-V13 Layer 2 — Coach Hints (posePills, surpriseSwipe, galleryXray)", () => {
+describe("WELCOME-V13-COMPACT Layer 2 — 4 Coach Hints (posePills, surpriseSwipe, galleryXray, cameraSoloTips)", () => {
   beforeEach(() => setupTestDom());
   afterEach(() => {
     vi.useRealTimers();
@@ -111,6 +112,39 @@ describe("WELCOME-V13 Layer 2 — Coach Hints (posePills, surpriseSwipe, gallery
     h2?.el.click();
     expect(localStorage.getItem(COACH_HINT_KEYS.surpriseSwipe)).toBe("1");
     expect(mountSurpriseSwipeCoachHint(host, "EN")).toBeNull();
+  });
+
+  it("controls cameraSoloTips hint slot with RU/EN sync, 0 emerald, 0 blur, and pozy_hint_camera_solo_v1 persistence", () => {
+    const slot = document.createElement("div");
+    const hint = createCameraSoloTipsCoachHint(slot, "RU");
+    expect(slot.hidden).toBe(true);
+
+    hint.sync({ show: false, lang: "RU" });
+    expect(slot.hidden).toBe(true);
+
+    hint.sync({ show: true, lang: "RU" });
+    expect(slot.hidden).toBe(false);
+    const btn = /** @type {HTMLButtonElement | null} */ (
+      slot.querySelector('[data-coach-hint="cameraSoloTips"]')
+    );
+    expect(btn).toBeTruthy();
+    expect(btn?.querySelector(".pozy-squircle--chip")).toBeTruthy();
+    expect(btn?.textContent).toContain(WELCOME_COACH_HINT_COPY.cameraSoloTips.ru);
+    expect(slot.innerHTML).not.toMatch(EMERALD_RE);
+
+    hint.sync({ show: true, lang: "EN" });
+    expect(btn?.textContent).toContain(WELCOME_COACH_HINT_COPY.cameraSoloTips.en);
+
+    btn?.click();
+    expect(localStorage.getItem(COACH_HINT_KEYS.cameraSoloTips)).toBe("1");
+    expect(slot.hidden).toBe(true);
+    hint.sync({ show: true, lang: "RU" });
+    expect(slot.hidden).toBe(true);
+
+    const hintsCss = readRel("styles/welcomeFinishAndHints.css");
+    expect(hintsCss).not.toMatch(/backdrop-filter:\s*blur/i);
+    expect(hintsCss).not.toMatch(EMERALD_RE);
+    hint.destroy();
   });
 
   it("integrates posePills hint in ideasPoseDetailView with delegated chip click & cleanup", () => {
@@ -213,7 +247,6 @@ describe("WELCOME-V13 Layer 2 — Coach Hints (posePills, surpriseSwipe, gallery
     const xrayShot = makeShot("s-ok", { score: 73 });
     const st = getState();
 
-    // Path 1: canXray=false never shows or dismisses; cleanup preserves unseen; Разбор dismisses
     const root1 = document.createElement("section");
     const g1 = createGalleryScreen(root1);
     const renderShots = (g, shots, selectedShotId) =>
@@ -237,11 +270,8 @@ describe("WELCOME-V13 Layer 2 — Coach Hints (posePills, surpriseSwipe, gallery
     /** @type {HTMLButtonElement} */ (root1.querySelector("#gal-btn-skeleton")).click();
     expect(localStorage.getItem(COACH_HINT_KEYS.galleryXray)).toBe("1");
     expect(slot1.hidden).toBe(true);
-    /** @type {HTMLButtonElement} */ (root1.querySelector("#gal-btn-skeleton")).click();
-    expect(slot1.hidden).toBe(true);
     g1.cleanup();
 
-    // Path 2: % click (#gal-meta-score) when canXray=true dismisses & persists
     localStorage.removeItem(COACH_HINT_KEYS.galleryXray);
     const root2 = document.createElement("section");
     const g2 = createGalleryScreen(root2);
@@ -253,7 +283,6 @@ describe("WELCOME-V13 Layer 2 — Coach Hints (posePills, surpriseSwipe, gallery
     );
     g2.cleanup();
 
-    // Path 3: Hold-to-X-Ray on #gal-stage dismisses & persists
     localStorage.removeItem(COACH_HINT_KEYS.galleryXray);
     const root3 = document.createElement("section");
     const g3 = createGalleryScreen(root3);
@@ -278,7 +307,7 @@ describe("WELCOME-V13 Layer 2 — Coach Hints (posePills, surpriseSwipe, gallery
   });
 });
 
-describe("WELCOME-V13 Settings Replay & cameraNoPoseCard (AC-13)", () => {
+describe("WELCOME-V13-COMPACT Settings Replay, Voluntary Tour & appWelcomeWiring.openTour", () => {
   beforeEach(() => setupTestDom());
   afterEach(() => {
     vi.useRealTimers();
@@ -286,9 +315,10 @@ describe("WELCOME-V13 Settings Replay & cameraNoPoseCard (AC-13)", () => {
     vi.unstubAllGlobals();
   });
 
-  it("renders sibling replay-welcome button (>= 44px), preserves 5-tap Diagnostics & 0 toasts", () => {
+  it("renders sibling replay-welcome and open-pozy-tour buttons (>= 44px), preserves 5-tap Diagnostics & 0 toasts", () => {
     vi.useFakeTimers();
     const onReplayWelcome = vi.fn();
+    const onOpenTour = vi.fn();
     const onToast = vi.fn();
     const root = document.createElement("section");
     const screen = createSettingsScreen(root, {
@@ -297,7 +327,8 @@ describe("WELCOME-V13 Settings Replay & cameraNoPoseCard (AC-13)", () => {
       onExportPoses: vi.fn(),
       onImportPoses: vi.fn(),
       onToast,
-      onReplayWelcome
+      onReplayWelcome,
+      onOpenTour
     });
     screen.render({ ...getState(), currentScreen: "settings" });
 
@@ -308,17 +339,24 @@ describe("WELCOME-V13 Settings Replay & cameraNoPoseCard (AC-13)", () => {
     const replayBtn = /** @type {HTMLButtonElement | null} */ (
       root.querySelector('[data-action="replay-welcome"]')
     );
+    const tourBtn = /** @type {HTMLButtonElement | null} */ (
+      root.querySelector('[data-action="open-pozy-tour"]')
+    );
     expect(wrap).toBeTruthy();
     expect(replayBtn?.textContent).toBe("Повторить знакомство с Пози");
+    expect(tourBtn?.textContent).toBe("Советы, голос и X-Ray (тур)");
     expect(aboutCard?.querySelector("button")).toBeNull();
     expect(replayBtn?.parentElement).toBe(wrap);
+    expect(tourBtn?.parentElement).toBe(wrap);
 
     const dropletSpy = vi.spyOn(AudioFX, "opticalDroplet").mockImplementation(() => {});
     const tapSpy = vi.spyOn(Haptics, "tap").mockImplementation(() => {});
     replayBtn?.click();
     expect(onReplayWelcome).toHaveBeenCalledTimes(1);
-    expect(dropletSpy).toHaveBeenCalledWith(true);
-    expect(tapSpy).toHaveBeenCalledTimes(1);
+    tourBtn?.click();
+    expect(onOpenTour).toHaveBeenCalledTimes(1);
+    expect(dropletSpy).toHaveBeenCalledTimes(2);
+    expect(tapSpy).toHaveBeenCalledTimes(2);
 
     const diagWrap = /** @type {HTMLElement} */ (root.querySelector(".set-diagnostics-wrap"));
     expect(diagWrap.hidden).toBe(true);
@@ -331,43 +369,39 @@ describe("WELCOME-V13 Settings Replay & cameraNoPoseCard (AC-13)", () => {
     expect(cardsCss).not.toMatch(EMERALD_RE);
     expect(cardsCss).not.toMatch(/transition\s*:[^;]*\ball\b/i);
 
-    const standalone = createAboutPozyCard({ onReplayWelcome });
+    const standalone = createAboutPozyCard({ onReplayWelcome, onOpenTour });
     expect(standalone.el.classList.contains("pozy-about-wrap")).toBe(true);
     standalone.destroy();
     screen.destroy();
   });
 
-  it("verifies cameraNoPoseCard AC-13 copy, upload icon, >= 44px heights & all 4 callbacks", () => {
-    const cbs = {
-      onOpenIdeas: vi.fn(),
-      onChoosePose: vi.fn(),
-      onUploadPhoto: vi.fn(),
-      onDismissNoPose: vi.fn()
-    };
-    const view = mountCameraNoPoseCard(cbs);
-    expect(view.card.getAttribute("aria-label")).toBe("Выбери позу для кадра");
-    expect(view.card.querySelector(".cam-nopose-title")?.textContent).toBe("Выбери позу для кадра");
-    view.sync({ show: true, isCameraScreen: true });
-    expect(view.stage.hidden).toBe(false);
-
-    view.btnIdeas.click();
-    view.btnChoose.click();
-    view.btnUpload.click();
-    view.btnDismiss.click();
-    expect(cbs.onOpenIdeas).toHaveBeenCalledTimes(1);
-    expect(cbs.onChoosePose).toHaveBeenCalledTimes(1);
-    expect(cbs.onUploadPhoto).toHaveBeenCalledTimes(1);
-    expect(cbs.onDismissNoPose).toHaveBeenCalledTimes(1);
-
-    const src = readRel("src/ui/screens/cameraNoPoseCard.js");
-    expect(src).toMatch(/btnUpload\.append\(createUiIcon\("upload"/);
-    expect(src).not.toMatch(/btnUpload\.append\(createUiIcon\("gallery"/);
-    expect(
-      readPropPx(readRel("styles/cameraNoPose.css"), ".cam-nopose-btn-mid,")
-    ).toBeGreaterThanOrEqual(44);
-    expect(
-      readPropPx(readRel("styles/cameraParity.css"), ".cam-nopose-dismiss")
-    ).toBeGreaterThanOrEqual(44);
-    view.cleanup();
+  it("opens 3-step voluntary tour via appWelcomeWiring.openTour and resumes Settings without camera or seen persistence", () => {
+    localStorage.removeItem("pozy_welcome_seen_v1");
+    const [welcomeRoot, appShell] = [document.createElement("div"), document.createElement("main")];
+    const onActivateCamera = vi.fn();
+    const onResumeSettings = vi.fn();
+    const wiring = createAppWelcomeWiring({
+      welcomeRoot,
+      appShell,
+      tabBarWrap: null,
+      screens: /** @type {any} */ ({}),
+      mistLoader: null,
+      bottomSheet: null,
+      getState,
+      navigateTo,
+      updateSettings,
+      onActivateCamera,
+      onResumeSettings
+    });
+    expect(wiring.openTour()).toBe(true);
+    expect(welcomeRoot.querySelector("#wb-overlay")?.getAttribute("data-active-step")).toBe(
+      "v13-tour-tips"
+    );
+    /** @type {HTMLButtonElement | null} */ (welcomeRoot.querySelector("#wb-skip-btn"))?.click();
+    expect(wiring.isOpen()).toBe(false);
+    expect(localStorage.getItem("pozy_welcome_seen_v1")).toBeNull();
+    expect(onActivateCamera).not.toHaveBeenCalled();
+    expect(onResumeSettings).toHaveBeenCalledTimes(1);
+    wiring.destroy();
   });
 });

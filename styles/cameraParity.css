@@ -1,30 +1,4 @@
-/* Стили паритета Камеры (FT-15, FT-13, FT-17): свободная съёмка, Подгонка и stream-ready */
-.cam-nopose-dismiss {
-  margin-top: 2px;
-  height: 44px;
-  padding: 0 12px;
-  border-radius: var(--r-full);
-  background: transparent;
-  border: none;
-  color: rgba(255, 255, 255, 0.54);
-  font-size: 12.5px;
-  font-weight: 500;
-  letter-spacing: -0.005em;
-  cursor: pointer;
-  transition:
-    color 0.18s ease,
-    transform 0.18s var(--spring);
-}
-@media (hover: hover) {
-  .cam-nopose-dismiss:hover {
-    color: rgba(255, 255, 255, 0.86);
-  }
-}
-.cam-nopose-dismiss:active {
-  transform: scale(0.96);
-  color: #ffffff;
-}
-
+/* Стили паритета Камеры (FT-15, FT-21, FT-13, FT-17): открытый видоискатель, Подгонка и stream-ready */
 .cam-freepose-wrap {
   display: flex;
   justify-content: center;
@@ -34,37 +8,85 @@
 .cam-freepose-wrap[hidden] {
   display: none;
 }
-.cam-freepose-pill {
+.cam-freepose-bar {
   pointer-events: auto;
-  height: 38px;
-  padding: 0 16px 0 13px;
-  border-radius: var(--r-full);
-  background: rgba(14, 16, 20, 0.56);
-  border: var(--clear-border);
-  box-shadow: var(--clear-shadow);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px;
+  border-radius: var(--r-full, 999px);
+  background: rgba(14, 16, 20, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.44);
+  max-width: 100%;
+}
+.cam-freepose-btn {
+  pointer-events: auto;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--r-full, 999px);
+  border: 1px solid transparent;
+  background: transparent;
+  color: rgba(248, 250, 252, 0.94);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.01em;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  color: rgba(255, 255, 255, 0.92);
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  gap: 6px;
   white-space: nowrap;
   cursor: pointer;
   transition:
-    transform 0.18s var(--spring),
-    background 0.18s ease,
-    border-color 0.18s ease;
+    transform 0.15s var(--spring),
+    background 0.16s ease,
+    border-color 0.16s ease;
+}
+.cam-freepose-btn--ideas {
+  background: linear-gradient(135deg, var(--coat-ambient-1), rgba(255, 255, 255, 0.08));
+  border-color: var(--coat-rim-1);
+  color: #ffffff;
+}
+.cam-freepose-btn:focus-visible {
+  outline: 2px solid var(--coat-c1);
+  outline-offset: 2px;
 }
 @media (hover: hover) {
-  .cam-freepose-pill:hover {
-    background: rgba(14, 16, 20, 0.72);
-    border-color: rgba(255, 255, 255, 0.22);
+  .cam-freepose-btn:hover {
+    background: rgba(255, 255, 255, 0.08);
+  }
+  .cam-freepose-btn--ideas:hover {
+    background: linear-gradient(135deg, var(--coat-ambient-1), rgba(255, 255, 255, 0.14));
+    border-color: var(--coat-c1);
   }
 }
-.cam-freepose-pill:active {
+.cam-freepose-btn:active {
   transform: scale(0.96);
+}
+.cam-freepose-pozy {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.cam-freepose-pozy .pozy-squircle--chip {
+  width: 22px;
+  height: 22px;
+}
+@media (max-width: 380px) {
+  .cam-freepose-bar {
+    gap: 3px;
+    padding: 3px;
+  }
+  .cam-freepose-btn {
+    padding: 0 9px;
+    font-size: 12px;
+    gap: 5px;
+  }
 }
 
 #screen-camera .viewport-box.is-adjust-active {
@@ -90,8 +112,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cam-nopose-dismiss,
-  .cam-freepose-pill,
+  .cam-freepose-btn,
   #screen-camera .viewport-box.is-stream-ready #webcam {
     transition: none;
   }

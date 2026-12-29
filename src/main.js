@@ -154,7 +154,8 @@ const settingsView = createSettingsScreen(screens.settings, {
   onToast: (text, opts) => toast?.show(text, opts),
   onApplyCoating: (coating) => applyCoatingTheme(appShell, coating),
   onExportPoses: exportPosesToClipboard,
-  onReplayWelcome: () => welcomeWiring?.openReplay()
+  onReplayWelcome: () => welcomeWiring?.openReplay(),
+  onOpenTour: () => welcomeWiring?.openTour()
 });
 
 const tabBar = tabBarWrap

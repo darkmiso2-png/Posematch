@@ -1,6 +1,6 @@
 /**
- * DOM-free контент, метаданные поз, анатомические якоря головы и тексты 9 шагов Арки А
- * + 3 одноразовых микро-подсказок Слоя 2 (`[WELCOME-V13]`).
+ * DOM-free контент, метаданные поз, анатомические якоря головы и тексты 4 шагов старта
+ * (`[WELCOME-V13-COMPACT]`), 3 шагов добровольного тура и 4 одноразовых подсказок Слоя 2.
  */
 
 import { IDEA_PACKS } from "./ideaPacksData.js";
@@ -10,11 +10,9 @@ const TOTAL_IDEA_POSES = IDEA_PACKS.reduce((sum, pack) => sum + pack.poses.lengt
 export const WELCOME_CATALOG_COUNT_LABEL = formatWelcomeCatalogCount(TOTAL_IDEA_POSES);
 
 export const WELCOME_SCENES = /** @type {const} */ ({
-  "hero-fan": ["0.24", "blur(22px) brightness(0.62)", "scale(1.1)", "1", ""],
-  "pozy-intro": ["0.08", "grayscale(1) blur(16px) brightness(0.5)", "none", "0", ""],
-  obsidian: ["0.08", "grayscale(1) blur(16px) brightness(0.5)", "none", "0", ""],
-  silhouette: ["1", "brightness(0.36) contrast(1.22) saturate(0.2)", "none", "1", ""],
-  photo: ["1", "none", "none", "1", ""],
+  "hero-fan": ["0.22", "blur(22px) brightness(0.55)", "scale(1.1)", "1", ""],
+  obsidian: ["0.22", "blur(22px) brightness(0.55)", "scale(1.1)", "1", ""],
+  silhouette: ["1", "brightness(0.45) contrast(1.2) saturate(0.25)", "none", "1", ""],
   viewfinder: ["1", "brightness(0.86) contrast(1.06)", "none", "1", ""],
   "audio-radar": ["0", "none", "none", "1", ""],
   offline: ["0", "none", "none", "1", ""]
@@ -23,17 +21,8 @@ export const WELCOME_SCENES = /** @type {const} */ ({
 export const WELCOME_FAN_COVERS = /** @type {const} */ ([
   "./assets/images/pack-b01-silhouette.webp",
   "./assets/images/pack-s06-runway90s.webp",
-  "./assets/images/pack-s02-hands.webp",
-  "./assets/images/pack-s12-chair.webp",
-  "./assets/images/pack-s09-boldduos.webp",
-  "./assets/images/pack-s01-contrapposto.webp"
+  "./assets/images/pack-s12-chair.webp"
 ]);
-
-export const WELCOME_IDEAS_POSE = /** @type {const} */ ({
-  photoUrl: "./assets/packs/b02-city-angles/01-hero-arch.webp",
-  head: { cx: 0.495, cy: 0.191, rxN: 0.056, ryN: 0.056, rollDeg: -20 },
-  conditionIds: /** @type {const} */ (["low_angle", "bare_wall", "street"])
-});
 
 export const WELCOME_TRAINER_POSE = /** @type {const} */ ({
   photoUrl: "./assets/packs/s07-streetcinema/05-flash-diagonal-tilt.webp",
@@ -128,10 +117,15 @@ export const WELCOME_STYLE_META = /** @type {const} */ ({
     champagne: "Шампань",
     mint: "Лёд"
   }),
+  profileLabels: /** @type {const} */ ({
+    kalimba: "Калимба",
+    studio: "Студия",
+    mute: "Тихо"
+  }),
   profileMetas: /** @type {const} */ ({
-    kalimba: "Тёплая пентатоника",
-    studio: "Чистый студийный отклик",
-    mute: "Без звуков интерфейса"
+    kalimba: "Калимба",
+    studio: "Студия",
+    mute: "Тихо"
   }),
   shutterNames: /** @type {const} */ ({
     crystal: "Кристалл",
@@ -140,71 +134,61 @@ export const WELCOME_STYLE_META = /** @type {const} */ ({
     drop: "Капля"
   }),
   shutterMetas: /** @type {const} */ ({
-    crystal: "Чистый кристальный щелчок",
-    leica: "Механика дальномерной камеры",
-    silk: "Мягкий плёночный спуск",
-    drop: "Лёгкая оптическая капля"
+    crystal: "Кристалл",
+    leica: "Leica M",
+    silk: "Шёлк",
+    drop: "Капля"
   })
 });
 
-export const WELCOME_FINISH_FAN = /** @type {const} */ ([
-  "./assets/images/pack-s06-runway90s.webp",
-  "./assets/images/pack-b01-silhouette.webp",
-  "./assets/images/pack-b02-city-angles.webp"
-]);
-
 export const WELCOME_HELLO_QUOTES = /** @type {const} */ ([
-  { title: "Привет! Я Пози", sub: "Твой личный наставник по кадру" },
+  { title: "Привет! Я Пози", sub: "Подскажу руки, угол камеры и сниму сам" },
   { title: "Позировать — не стыдно", sub: "Даже в одиночку на обычный телефон" },
-  { title: "Я объясню всё простым языком", sub: "Жми на любой термин — сразу подскажу" }
-]);
-
-export const WELCOME_SENDOFF_QUOTES = /** @type {const} */ ([
-  { title: "Не знаешь, с чего начать?", sub: "Сам подкину идею под твоё место" },
-  { title: "Сниматься в одиночку — легко", sub: "Подскажу угол, руки и сам нажму затвор" },
-  {
-    title: "Начнём с любой позы",
-    sub: `В «Идеях» уже ${WELCOME_CATALOG_COUNT_LABEL} образов и список растёт — или загрузи своё фото`
-  }
+  { title: "Всё работает локально", sub: "Фото никуда не отправляются" }
 ]);
 
 export const WELCOME_STEP_COPY = /** @type {const} */ ({
-  s1Kicker: "AI-помощник для фото на твой телефон",
-  s1Title: "Добро пожаловать в Pozy",
-  s1Sub: `В коллекции «Идеи» уже ${WELCOME_CATALOG_COUNT_LABEL} поз, и она постоянно растёт — или загрузи своё фото. Pozy наложит контур поверх камеры и поможет снять журнальный кадр даже в одиночку`,
-  s1Cta: "Познакомиться с Пози →",
-  s2Title: "Я буду помогать тебе в каждой позе",
-  s2Sub:
-    "Подскажу, куда деть руки и как повернуть плечи, простыми словами объясню приёмы съёмки и помогу сниматься в одиночку без стеснения",
-  s2Cta: "Настроить Пози →",
-  s3Kicker: "Твой Pozy",
-  s3Title: "Настрой цвет и звук под себя",
-  s3Cta: "Что я умею →",
-  s4Kicker: `Коллекция «Идеи» — уже ${WELCOME_CATALOG_COUNT_LABEL} поз и растёт`,
-  s4Title: "Готовые позы и подсказки Пози в 1 тап",
-  s4Cta: "Дальше →",
-  s5Title: "Поймай 85% — Пози снимет сам",
-  s5Cta: "Понятно, дальше →",
-  s5Search: "Подвинь ползунок — введи человека в контур и выровняй горизонт 0°",
-  s5Aim: "Стало жёлтым — уже близко! Доведи кадр до 85% для автозатвора",
-  s5Hold: "Поймал 88%! Держи 0.8с — включаю автозатвор без кнопки",
-  s5Lock: "Снято 88%! Так Пози сам ловит кадр — детали покажу в «Разборе»",
-  s5Offline: "Фото без сети не открылось, но контур и ползунок работают!",
-  s6Kicker: "Совет Пози — как опция",
-  s6Title: "Не настаиваем, но так кадры выйдут ещё круче",
-  s6Sub: "Можно снимать и просто с рук — но эти мелочи делают сольную съёмку в разы проще:",
-  s6Cta: "Попробовать по голосу →",
-  s7Title: "Снимай без экрана — по звуку и голосу",
-  s7Cta: "Понятно, дальше →",
-  s8Title: "Сканер в Галерее подскажет, что улучшить",
-  s8Cta: "Готово, к старту →",
-  s9Title: "Погнали снимать!",
-  s9Privacy: "Всё остаётся на твоём телефоне",
-  s9IdeasTitle: "Открыть коллекцию «Идеи»",
-  s9IdeasSub: `Уже ${WELCOME_CATALOG_COUNT_LABEL} поз — коллекция пополняется`,
-  s9ReplayTitle: "Куда вернёмся?",
-  s9ReplaySub: "Камера не запустится без твоего выбора",
-  s9ReplayIdeasPill: `Идеи (${WELCOME_CATALOG_COUNT_LABEL})`
+  s1Kicker: "Твой фото-наставник на телефоне",
+  s1Title: "Позируй легко — даже в одиночку",
+  s1Sub: `Выбери позу из ${WELCOME_CATALOG_COUNT_LABEL} идей или загрузи своё фото. Пози наложит контур поверх камеры и поможет снять кадр.`,
+  s1Cta: "Попробовать в деле →",
+  s2Title: "Поймай 85% — Пози снимет сам",
+  s2Cta: "Дальше →",
+  s2CtaLock: "Круто, дальше →",
+  s2Search: "Подвинь ползунок — совмести силуэт с контуром без запуска камеры",
+  s2Aim: "Уже близко! Доведи ползунок до метки 85%",
+  s2Hold: "Есть 85%! Держи 0.8с — включаю автозатвор",
+  s2Lock: "Снято! При 85% Пози сам нажимает затвор — даже без кнопок",
+  s2Offline: "Фото без сети не открылось, но контур и ползунок работают!",
+  s3Kicker: "Твой стиль",
+  s3Title: "Оттенок и звук под себя",
+  s3Hint: "Можно поменять позже в Настройках",
+  s3Cta: "Продолжить →",
+  s4Title: "Погнали снимать!",
+  s4Sub: "Выбери, с чего удобно начать прямо сейчас",
+  s4Privacy: "Всё остаётся на твоём телефоне",
+  s4SurpriseTitle: "Подобрать позу для меня",
+  s4SurpriseSub: "Быстрые свайпы идей под твоё место",
+  s4IdeasTitle: "Открыть «Идеи»",
+  s4IdeasSub: `${WELCOME_CATALOG_COUNT_LABEL} готовых поз и подборок`,
+  s4UploadTitle: "Загрузить своё фото",
+  s4UploadSub: "Сделаем контур из любого референса",
+  s4CameraTitle: "Сразу в камеру",
+  s4CameraSub: "Съёмка без выбора позы",
+  s4ReplayTitle: "Куда вернёмся?",
+  s4ReplaySub: "Камера не запустится без твоего выбора",
+  s4ReplayPrimaryTitle: "Вернуться в Настройки",
+  s4ReplayPrimarySub: "Закрыть знакомство и остаться здесь",
+  s4TourNote:
+    "Советы по свету, разбор X-Ray и тренировка по голосу появятся по делу в приложении — и всегда доступны в Настройках.",
+  tourTipsKicker: "Совет Пози — как опция",
+  tourTipsTitle: "Не настаиваем, но так кадры выйдут ещё круче",
+  tourTipsSub: "Можно снимать и просто с рук — но эти мелочи делают сольную съёмку в разы проще:",
+  tourTipsCta: "Попробовать по голосу →",
+  tourAudioTitle: "Снимай без экрана — по звуку и голосу",
+  tourAudioCta: "Дальше: Разбор кадра →",
+  tourXrayTitle: "Сканер в Галерее подскажет, что улучшить",
+  tourXrayCta: "Готово, в Настройки"
 });
 
 export const WELCOME_COACH_HINT_COPY = /** @type {const} */ ({
@@ -219,5 +203,9 @@ export const WELCOME_COACH_HINT_COPY = /** @type {const} */ ({
   galleryXray: {
     ru: "Нажми «Разбор» — Пози подскажет, что поправить в следующем дубле",
     en: "Tap Breakdown — Pozy will show what to tweak on your next take"
+  },
+  cameraSoloTips: {
+    ru: "Совет Пози: упри телефон, встань лицом к свету и включи голос на задней камере",
+    en: "Pozy tip: prop your phone, face soft light, and use voice cues on the rear camera"
   }
 });

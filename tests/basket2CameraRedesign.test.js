@@ -32,26 +32,15 @@ const ROOT = process.cwd();
 const rd = (/** @type {string} */ rel) => fs.readFileSync(path.join(ROOT, rel), "utf8");
 const q = (/** @type {any} */ el, /** @type {string} */ sel) => el.querySelector(sel);
 
-/** @param {Partial<import("../src/core/types.js").PoseReference>} [ov] */
+/** @param {Record<string, any>} [ov] */
 function makePose(ov = {}) {
   const skel = createDefaultSkeleton();
-  return /** @type {import("../src/core/types.js").PoseReference} */ ({
-    id: "b2-pose-1",
-    name: "Тест Камеры v1.3",
-    source: "preset",
-    category: "fullbody",
-    framing: "full",
-    trackingMode: "skeleton",
-    targetPitchDeg: -15,
-    imageDataUrl: "",
-    photoUrl: "./assets/images/pose-stand-straight.webp",
-    aspect: 538 / 720,
-    landmarks: skel,
-    autoLandmarks: skel,
-    autoDetected: true,
-    createdAt: 1000,
-    ...ov
-  });
+  const p = { id: "b2-pose-1", name: "Тест Камеры v1.3", source: "preset" };
+  Object.assign(p, { category: "fullbody", framing: "full", trackingMode: "skeleton" });
+  Object.assign(p, { targetPitchDeg: -15, imageDataUrl: "", aspect: 538 / 720 });
+  Object.assign(p, { photoUrl: "./assets/images/pose-stand-straight.webp" });
+  Object.assign(p, { landmarks: skel, autoLandmarks: skel, autoDetected: true });
+  return /** @type {any} */ ({ ...p, createdAt: 1000, ...ov });
 }
 
 function makeCanvasCtx() {
@@ -164,22 +153,23 @@ describe("Basket 2 Track 4 (@camera-redesign): Optical HUD, Arbitration, Symmetr
       "#cam-pitch-tag",
       ".cam-playlist-mid"
     ].map((s) => q(root, s));
+    expect([hudPill.tabIndex, parkMuted.tabIndex]).toEqual([0, 0]);
     expect([
-      hudPill.tabIndex,
       hudPill.getAttribute("aria-hidden"),
-      parkMuted.tabIndex,
       q(root, "#cam-pitch-wrap").getAttribute("aria-hidden"),
       q(root, "#cam-pitch-gauge").getAttribute("aria-hidden")
-    ]).toEqual([0, "false", 0, null, "true"]);
+    ]).toEqual(["false", null, "true"]);
+    expect([hudPill.tagName, parkMuted.tagName, pitchTag.tagName, plMid.tagName]).toEqual([
+      "BUTTON",
+      "BUTTON",
+      "BUTTON",
+      "BUTTON"
+    ]);
     expect([
-      hudPill.tagName,
       hudPill.classList.contains("is-optical"),
       hudPill.classList.contains("clear-glass"),
-      parkMuted.tagName,
-      pitchTag.tagName,
-      plMid.tagName,
       isCameraControlTarget(whisper)
-    ]).toEqual(["BUTTON", true, true, "BUTTON", "BUTTON", "BUTTON", true]);
+    ]).toEqual([true, true, true]);
 
     hudPill.click();
     expect([whisper.hidden, whisperTxt.textContent.includes("74%")]).toEqual([false, true]);
@@ -244,15 +234,15 @@ describe("Basket 2 Track 4 (@camera-redesign): Optical HUD, Arbitration, Symmetr
     const view = mount();
 
     const [seriesBar, spotAnchorEl, whisper] = [
-      q(root, "#cam-series-bar"),
-      q(root, "#cam-spot-anchor"),
-      q(root, "#cam-hud-whisper")
-    ];
+      "#cam-series-bar",
+      "#cam-spot-anchor",
+      "#cam-hud-whisper"
+    ].map((s) => q(root, s));
     const [hudPill, btnView, btnCloseView] = [
-      q(root, "#hud-pill"),
-      q(root, "#btn-morph-view"),
-      q(root, "#btn-morph-view-close")
-    ];
+      "#hud-pill",
+      "#btn-morph-view",
+      "#btn-morph-view-close"
+    ].map((s) => q(root, s));
 
     view.updateHud(72, "Выровняй плечи", 0, "in_frame");
     hudPill.click();
@@ -260,19 +250,12 @@ describe("Basket 2 Track 4 (@camera-redesign): Optical HUD, Arbitration, Symmetr
     expect([whisper.hidden, spotAnchorEl.hidden, seriesBar.hidden]).toEqual([false, false, false]);
 
     btnView.click();
-    expect([
-      root.classList.contains("has-morph-open"),
-      seriesBar.hidden,
-      spotAnchorEl.hidden,
-      whisper.hidden
-    ]).toEqual([true, true, true, true]);
+    expect([root.classList.contains("has-morph-open"), seriesBar.hidden]).toEqual([true, true]);
+    expect([spotAnchorEl.hidden, whisper.hidden]).toEqual([true, true]);
 
     btnCloseView.click();
-    expect([
-      root.classList.contains("has-morph-open"),
-      seriesBar.hidden,
-      spotAnchorEl.hidden
-    ]).toEqual([false, false, false]);
+    expect(root.classList.contains("has-morph-open")).toBe(false);
+    expect([seriesBar.hidden, spotAnchorEl.hidden]).toEqual([false, false]);
 
     expect(view.toggleSpotAnchor()).toBe(false);
     setActiveReference(makePose({ id: "solo-full", framing: "full", trackingMode: "skeleton" }));
@@ -325,60 +308,36 @@ describe("Basket 2 Track 4 (@camera-redesign): Optical HUD, Arbitration, Symmetr
       "skeleton"
     ]);
 
-    const cAxes = makeCanvasCtx();
-    const fakeCanvas = /** @type {any} */ ({
-      width: 390,
-      height: 844,
-      clientWidth: 390,
-      clientHeight: 844
-    });
-    renderCameraFrameOverlay({
-      ctx: cAxes,
-      canvas: fakeCanvas,
-      cameraView: view,
-      ref: facePose,
-      userLandmarks: null,
-      refLms: null,
-      evaluation: null,
-      decisionMode: "detected",
-      isFaceFrame: true,
-      trackingMode: "face",
-      faceEvaluation: null,
-      effectiveMirrorRef: false,
-      mirrorCamera: false,
-      smoothing: createSmoothingState(),
+    const [cAxes, sm] = [makeCanvasCtx(), createSmoothingState()];
+    const fakeCanvas = /** @type {any} */ ({ width: 390, height: 844 });
+    Object.assign(fakeCanvas, { clientWidth: 390, clientHeight: 844 });
+    const fOpts = /** @type {any} */ ({ ctx: cAxes, canvas: fakeCanvas, ref: facePose });
+    Object.assign(fOpts, { cameraView: view, userLandmarks: null, refLms: null });
+    Object.assign(fOpts, { evaluation: null, faceEvaluation: null, isFaceFrame: true });
+    Object.assign(fOpts, { decisionMode: "detected", trackingMode: "face", smoothing: sm });
+    Object.assign(fOpts, { effectiveMirrorRef: false, mirrorCamera: false });
+    Object.assign(fOpts, {
       settings: getState().settings,
-      overlayTransform: getState().overlayTransform,
-      palette: { c1: "#C7D2FE", c2: "#F9A8D4" }
+      overlayTransform: getState().overlayTransform
     });
+    fOpts.palette = { c1: "#C7D2FE", c2: "#F9A8D4" };
+    renderCameraFrameOverlay(fOpts);
     expect(cAxes.stroke).toHaveBeenCalled();
 
     q(root, '[data-overlay-style="photo"]').click();
     expect(getState().settings.overlayStyle).toBe("photo");
     const cPhoto = makeCanvasCtx();
-    drawStageOverlay(
-      cPhoto,
-      390,
-      844,
-      null,
-      null,
-      538 / 720,
-      false,
-      createSmoothingState(),
-      null,
-      80,
-      {
-        trackingMode: "face",
-        overlayStyle: "photo",
-        faceData,
-        faceGuideStyle: "axes"
-      }
+    const photoOpts = /** @type {const} */ ({
+      trackingMode: "face",
+      overlayStyle: "photo",
+      faceData,
+      faceGuideStyle: "axes"
+    });
+    drawStageOverlay(cPhoto, 390, 844, null, null, 538 / 720, false, sm, null, 80, photoOpts);
+    const [nClear, nEll, nStr] = [cPhoto.clearRect, cPhoto.ellipse, cPhoto.stroke].map(
+      (fn) => fn.mock.calls.length
     );
-    expect([
-      cPhoto.clearRect.mock.calls.length,
-      cPhoto.ellipse.mock.calls.length,
-      cPhoto.stroke.mock.calls.length
-    ]).toEqual([1, 0, 0]);
+    expect([nClear, nEll, nStr]).toEqual([1, 0, 0]);
 
     setCameraFaceGuideStyle(null);
     setActiveReference(makePose({ id: "sil-b2", trackingMode: "silhouette" }));
@@ -402,42 +361,39 @@ describe("Basket 2 Track 4 (@camera-redesign): Optical HUD, Arbitration, Symmetr
     view.cleanup();
   });
 
-  it("rebuilds NoPose card with AI CTA, propagates stock targetPitchDeg, wires nav audio & enforces static invariants", () => {
+  it("renders open Camera-First 3-action bar, propagates stock targetPitchDeg, wires nav audio & enforces static invariants", () => {
     const tabSpy = vi.spyOn(AudioFX, "tabClick").mockImplementation(() => {});
     const dismissSpy = vi.spyOn(AudioFX, "softDismiss").mockImplementation(() => {});
     const dropletSpy = vi.spyOn(AudioFX, "opticalDroplet").mockImplementation(() => {});
 
     getState().activeReference = null;
     const view = mount();
-    expect(q(root, ".cam-nopose-card").querySelectorAll(".pozy-squircle")).toHaveLength(1);
-    q(root, "#btn-nopose-ideas").click();
+    expect(q(root, ".cam-nopose-card")).toBeNull();
+    const freeWrap = q(root, "#cam-freepose-wrap");
+    expect(freeWrap.querySelectorAll(".pozy-squircle")).toHaveLength(1);
+    expect(isCameraControlTarget(q(root, ".cam-freepose-bar"))).toBe(true);
+    q(root, "#btn-cam-freepose-ideas").click();
     expect([dropletSpy.mock.calls[0]?.[0], getState().currentScreen]).toEqual([true, "ideas"]);
 
     navigateTo("camera");
     const onOpenIdeas = vi.fn();
     view.cleanup();
     const view2 = mount({ onOpenIdeas });
-    q(root, "#btn-nopose-ideas").click();
+    q(root, "#btn-cam-freepose-ideas").click();
     expect(onOpenIdeas).toHaveBeenCalledTimes(1);
 
     setActiveReference(makePose());
     view2.render(getState());
-    view2.setCameraList(
-      [
-        /** @type {MediaDeviceInfo} */ ({ deviceId: "c1", label: "Передняя" }),
-        /** @type {MediaDeviceInfo} */ ({ deviceId: "c2", label: "Задняя" })
-      ],
-      "c1",
-      "user"
-    );
+    const cams = /** @type {MediaDeviceInfo[]} */ ([
+      { deviceId: "c1", label: "Передняя" },
+      { deviceId: "c2", label: "Задняя" }
+    ]);
+    view2.setCameraList(cams, "c1", "user");
     tabSpy.mockClear();
     dismissSpy.mockClear();
-    for (const id of [
-      "#cam-btn-hub",
-      "#btn-cam-settings",
-      "#cam-btn-gallery",
-      "#btn-switch-camera"
-    ]) {
+    for (const id of "#cam-btn-hub #btn-cam-settings #cam-btn-gallery #btn-switch-camera".split(
+      " "
+    )) {
       navigateTo("camera");
       q(root, id).click();
     }
@@ -469,23 +425,18 @@ describe("Basket 2 Track 4 (@camera-redesign): Optical HUD, Arbitration, Symmetr
     expect(IDEA_PACKS.flatMap((pack) => pack.poses).every(ideaPitchOk)).toBe(true);
     expect(DEMO_REFERENCE_POSES.every(validPitch)).toBe(true);
 
-    const cssFiles =
-      "camera cameraHeader cameraDock cameraStyleOverlay cameraNoPose cameraPitchGauge cameraWaveBBurstPlaylist".split(
-        " "
-      );
-    for (const f of cssFiles) expect(findUnguardedHovers(rd(`styles/${f}.css`)), f).toEqual([]);
+    for (const f of "camera cameraHeader cameraDock cameraStyleOverlay cameraParity cameraPitchGauge cameraWaveBBurstPlaylist".split(
+      " "
+    )) {
+      expect(findUnguardedHovers(rd(`styles/${f}.css`)), f).toEqual([]);
+    }
 
-    for (const rel of "src/ui/screens/cameraHudMentor.js src/ui/screens/cameraDockMentor.js src/ui/screens/cameraNoPoseCard.js styles/cameraDock.css styles/cameraStyleOverlay.css styles/cameraNoPose.css".split(
+    for (const rel of "src/ui/screens/cameraHudMentor.js src/ui/screens/cameraDockMentor.js src/ui/screens/cameraFreeShotView.js styles/cameraDock.css styles/cameraStyleOverlay.css styles/cameraParity.css".split(
       " "
     )) {
       expect(rd(rel), rel).not.toMatch(/#34d399|52,\s*211,\s*153/i);
     }
-
-    const noPoseCss = rd("styles/cameraNoPose.css");
-    const ctaStart = noPoseCss.indexOf(".cam-ai-idea-cta {");
-    expect(noPoseCss.slice(ctaStart, noPoseCss.indexOf("}", ctaStart))).not.toMatch(
-      /drop-shadow|rgba\(0,\s*0,\s*0/
-    );
+    expect(rd("styles/cameraParity.css")).not.toMatch(/backdrop-filter/i);
 
     for (const f of "presetData ideaCatalogHelpers ideaPacksCatalogA ideaPacksCatalogB ideaPacksCatalogC ideaPacksCatalogD ideaPacksData".split(
       " "

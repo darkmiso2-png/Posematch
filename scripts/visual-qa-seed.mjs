@@ -11,7 +11,8 @@ const EXISTING_SCREEN_WELCOME_SEED = /** @type {const} */ ({
   [WELCOME_SEEN_KEY]: "1",
   [COACH_HINT_KEYS.posePills]: "1",
   [COACH_HINT_KEYS.surpriseSwipe]: "1",
-  [COACH_HINT_KEYS.galleryXray]: "1"
+  [COACH_HINT_KEYS.galleryXray]: "1",
+  [COACH_HINT_KEYS.cameraSoloTips]: "1"
 });
 
 /**

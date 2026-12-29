@@ -6,9 +6,39 @@ import { createUiIcon } from "../uiIcons.js";
 import { POZY_EXPRESSIONS, POZY_SETTINGS_SUBTITLES } from "./settingsViewHelpers.js";
 
 /**
- * Карточка «О приложении» — Pozy v1.3 («Здесь живёт Пози.») со сквирклом Pozy
- * и соседней кнопкой повтора знакомства (`>= 44px`, 0 вложенных `<button>`).
- * @param {{ onTap?: () => boolean | void, onReplayWelcome?: () => void }} [opts]
+ * @param {string} action
+ * @param {string} labelText
+ * @param {(() => void) | undefined} onClick
+ */
+function createAboutActionBtn(action, labelText, onClick) {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "pozy-replay-btn";
+  btn.dataset.action = action;
+  btn.setAttribute("data-action", action);
+
+  const label = document.createElement("span");
+  label.className = "pozy-replay-btn-label";
+  label.textContent = labelText;
+
+  const ic = document.createElement("span");
+  ic.className = "pozy-replay-btn-ic";
+  ic.setAttribute("aria-hidden", "true");
+  ic.appendChild(createUiIcon("arrowRight", 15, 2));
+
+  btn.append(label, ic);
+  btn.addEventListener("click", () => {
+    AudioFX.opticalDroplet(true);
+    Haptics.tap();
+    onClick?.();
+  });
+  return btn;
+}
+
+/**
+ * Карточка «О приложении» — Pozy v1.3 («Здесь живёт Пози.») со сквирклом Pozy,
+ * кнопкой повтора 4-шагового знакомства и кнопкой добровольного 3-шагового тура (`>= 44px`, 0 вложенных `<button>`).
+ * @param {{ onTap?: () => boolean | void, onReplayWelcome?: () => void, onOpenTour?: () => void }} [opts]
  */
 export function createAboutPozyCard(opts = {}) {
   let emotionIdx = 0;
@@ -63,29 +93,18 @@ export function createAboutPozyCard(opts = {}) {
 
   syncCard();
 
-  const replayBtn = document.createElement("button");
-  replayBtn.type = "button";
-  replayBtn.className = "pozy-replay-btn";
-  replayBtn.dataset.action = "replay-welcome";
-  replayBtn.setAttribute("data-action", "replay-welcome");
+  const replayBtn = createAboutActionBtn(
+    "replay-welcome",
+    "Повторить знакомство с Пози",
+    opts.onReplayWelcome
+  );
+  const tourBtn = createAboutActionBtn(
+    "open-pozy-tour",
+    "Советы, голос и X-Ray (тур)",
+    opts.onOpenTour
+  );
 
-  const replayLabel = document.createElement("span");
-  replayLabel.className = "pozy-replay-btn-label";
-  replayLabel.textContent = "Повторить знакомство с Пози";
-
-  const replayIc = document.createElement("span");
-  replayIc.className = "pozy-replay-btn-ic";
-  replayIc.setAttribute("aria-hidden", "true");
-  replayIc.appendChild(createUiIcon("arrowRight", 15, 2));
-
-  replayBtn.append(replayLabel, replayIc);
-  replayBtn.addEventListener("click", () => {
-    AudioFX.opticalDroplet(true);
-    Haptics.tap();
-    opts.onReplayWelcome?.();
-  });
-
-  wrap.append(card, replayBtn);
+  wrap.append(card, replayBtn, tourBtn);
 
   return {
     el: wrap,

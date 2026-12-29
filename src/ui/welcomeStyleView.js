@@ -1,18 +1,19 @@
 /**
- * Шаг 3 («Твой Pozy»): интерактивный Пози (`lg`) в студийных наушниках внутри `.pozy-squircle-body`,
- * шторка вспышки, 11-полосная волна и 3-секционная консоль (`getSettings` / `onUpdateSettings`).
+ * Шаг 3 (`03 Цвет и звук`, `[WELCOME-V13-COMPACT]`): интерактивный Пози (`lg`) в студийных наушниках
+ * внутри `.pozy-squircle-body`, шторка вспышки, 11-полосная волна, 4 линзы тем в 1 ряд и звук.
  */
 import { WELCOME_STEP_COPY as C, WELCOME_STYLE_META as M } from "../core/welcomeContentData.js";
 import { AudioFX } from "../services/audioFx.js";
 import { previewSoundProfile } from "../services/audioProfiles.js";
+import { cancelSpeech } from "../services/audioVoiceService.js";
 import { W } from "./welcomeFinishView.js";
 import { buildHeadphonesSvg } from "./welcomeHeadphonesSvg.js";
 
-const WAVE_H = [10, 16, 22, 14, 26, 28, 24, 18, 22, 14, 10];
+const WAVE_H = [10, 16, 22, 14, 24, 24, 22, 18, 22, 14, 10];
 
 /** @typedef {{ getSettings?: () => import("../core/welcomeLogic.js").WelcomeSettingsSnapshot, onUpdateSettings?: (patch: import("../core/welcomeLogic.js").WelcomeSettingsPatch) => { ok?: boolean, quotaExceeded?: boolean, error?: string } | void, getCoating?: () => import("../core/types.js").CoatingTheme, isAudioEnabled?: () => boolean }} StyleCallbacks */
 
-/** @param {{ go: (stepId: import("../core/welcomeLogic.js").WelcomeStepId, dir: -1 | 1) => void, callbacks: StyleCallbacks }} deps */
+/** @param {{ go: (stepId: import("../core/welcomeLogic.js").WelcomeAnyStepId, dir: -1 | 1) => void, callbacks: StyleCallbacks }} deps */
 export function createWelcomeStyleView({ go, callbacks }) {
   const { h, hb, s, ic } = W;
   const A1 = { a: 1 };
@@ -62,8 +63,8 @@ export function createWelcomeStyleView({ go, callbacks }) {
   const stage = h("div#wb-s8b-stage.wb-s8b-stage.opal!RCF", flashCurtain, topRow, center, waveEl);
 
   const coatMeta = h("span.wb-style-card-meta", "Опал");
-  const profMeta = h("span.wb-style-card-meta", M.profileMetas.kalimba);
-  const shutMeta = h("span.wb-style-card-meta", M.shutterMetas.crystal);
+  const profMeta = h("span.wb-style-card-meta", M.profileLabels.kalimba);
+  const shutMeta = h("span.wb-style-card-meta", M.shutterNames.crystal);
   const rA = (/** @type {string} */ k, /** @type {string} */ v) => ({
     [k]: v,
     role: "radio",
@@ -73,17 +74,17 @@ export function createWelcomeStyleView({ go, callbacks }) {
     const lens = h(`span.wb-s8-lens-mini.wb-style-lens--${id}!G`, h("span.wb-style-lens-core"));
     const at = rA("data-style-coat", id);
     return hb(
-      ".wb-s8-coat-pill!IXK",
+      ".wb-s8-coat-pill!CK",
       () => selectCoating(id),
       at,
       lens,
-      h("span", M.coatShort[id])
+      h("span", M.coatLabels[id])
     );
   });
   const profs = /** @type {const} */ ([
     ["kalimba", "Калимба"],
     ["studio", "Студия"],
-    ["mute", "Без звука"]
+    ["mute", "Тихо"]
   ]);
   const profBtns = profs.map(([id, lbl]) => {
     const at = rA("data-style-profile", id);
@@ -99,40 +100,62 @@ export function createWelcomeStyleView({ go, callbacks }) {
     );
     const at = rA("data-style-shutter", id);
     return hb(
-      ".wb-style-pill!IXK",
+      ".wb-style-pill.wb-style-shutter-pill!WBK",
       () => selectShutter(id),
       at,
-      tri,
-      h("span", M.shutterNames[id])
+      h("span", M.shutterNames[id]),
+      tri
     );
   });
-  /** @param {string} t @param {HTMLElement} m @param {SVGElement | null} icEl @param {HTMLElement} body @param {string} [sp] */
-  const mkSec = (t, m, icEl, body, sp = "") => {
-    const hdr = h("div!WBE", h("span.wb-style-card-title!I", icEl, h("span", t)), m);
+  /** @param {string} t @param {HTMLElement} m @param {HTMLElement} body @param {string} [sp] */
+  const mkSec = (t, m, body, sp = "") => {
+    const hdr = h("div!WBE", h("span.wb-style-card-title", t), m);
     return h(`div${sp}.wb-s8-console-sec!C`, hdr, body);
   };
-  const cRow = h("div.wb-s8-coat-pills", { role: "radiogroup", l: "Оттенок" }, ...coatBtns);
-  const pRow = h("div.wb-style-profile-row", { role: "radiogroup", l: "Отклик" }, ...profBtns);
-  const sRow = h("div.wb-style-shutter-grid", { role: "radiogroup", l: "Затвор" }, ...shutBtns);
-  const coatSec = mkSec("Оттенок", coatMeta, null, cRow);
-  const profSec = mkSec("Отклик и сигналы", profMeta, ic("note", 13, "wb-style-sec-ic"), pRow);
-  const sId = "#wb-s8bc-shutter-sec.wb-style-shutter-sec";
-  const shutSec = mkSec(
-    "Щелчок затвора",
-    shutMeta,
-    ic("aperture", 13, "wb-style-sec-ic"),
-    sRow,
-    sId
+  const cRow = h(
+    "div.wb-s8-coat-pills",
+    { role: "radiogroup", l: "Оттенок интерфейса" },
+    ...coatBtns
   );
-  const k3 = h("span.wb-s1-kicker", C.s3Kicker);
-  const head = h("div.wb-s8bc-head!C", k3, h("h2#wb-s8bc-style-title.wb-style-title", C.s3Title));
+  const pRow = h(
+    "div.wb-style-profile-row",
+    { role: "radiogroup", l: "Профиль звука" },
+    ...profBtns
+  );
+  const sRow = h(
+    "div.wb-style-shutter-grid",
+    { role: "radiogroup", l: "Звук затвора" },
+    ...shutBtns
+  );
+  const coatSec = mkSec("Оттенок интерфейса", coatMeta, cRow);
+  const shutSec = mkSec(
+    "Звук затвора",
+    shutMeta,
+    sRow,
+    "#wb-s8bc-shutter-sec.wb-style-shutter-sec"
+  );
+  const soundCard = h("div.wb-s8-console!CN", mkSec("Звуки интерфейса", profMeta, pRow), shutSec);
+  const coatCard = h("div.wb-s8-console!CN", coatSec);
+
+  const head = h(
+    "div.wb-s8bc-head!C",
+    h("span.wb-s1-kicker", C.s3Kicker),
+    h("h2#wb-s8bc-style-title.wb-style-title", C.s3Title)
+  );
   const errBanner = h("p#wb-style-err.wb-style-err", { role: "alert" });
   errBanner.hidden = true;
-  const cons = h("div.wb-s8-console!CN", coatSec, profSec, shutSec, errBanner);
-  const layout = h("div.wb-s8bc-layout!CF", head, stage, cons);
-  const acts = W.acts(go, "v13-welcome-step2", "v13-welcome-step4", "wb-s8-style-next", C.s3Cta);
-  const pA = { "data-panel": "v13-welcome-step3" };
-  const panel = h("section#panel-step8.wb-step-panel.wb-style-panel!C", pA, layout, acts);
+  const layout = h("div.wb-s8bc-layout!CF", head, stage, coatCard, soundCard, errBanner);
+  const bottom = h(
+    "div.wb-s3-bottom!C",
+    h("div.wb-s3-hint", C.s3Hint),
+    W.acts(go, null, "v13-welcome-step4", "wb-s8-style-next", C.s3Cta)
+  );
+  const panel = h(
+    "section#panel-step3.wb-step-panel.wb-style-panel!C",
+    { "data-panel": "v13-welcome-step3", l: "Шаг 3: Настрой цвет и звук" },
+    layout,
+    bottom
+  );
 
   /** @param {string} k @param {HTMLElement} el @param {string} cls @param {number} ms */
   function pulse(k, el, cls, ms) {
@@ -165,9 +188,9 @@ export function createWelcomeStyleView({ go, callbacks }) {
   function syncUi() {
     const muted = soundMode === "mute";
     coatMeta.textContent = coatChipLbl.textContent = M.coatLabels[coating] || "Опал";
-    profMeta.textContent = M.profileMetas[soundMode];
-    shutMeta.textContent = muted ? "Выключено" : M.shutterMetas[shutterSoundId];
-    soundChipLbl.textContent = muted ? "Тихий режим" : M.shutterNames[shutterSoundId] || "Кристалл";
+    profMeta.textContent = M.profileLabels[soundMode];
+    shutMeta.textContent = muted ? "Без звука" : M.shutterNames[shutterSoundId];
+    soundChipLbl.textContent = muted ? "Без звука" : M.shutterNames[shutterSoundId] || "Кристалл";
     shutChipBtn.disabled = muted;
     [stage, waveEl, shutSec].forEach((el) => el.classList.toggle("is-muted", muted));
     syncR(coatBtns, "styleCoat", coating, false);
@@ -207,11 +230,7 @@ export function createWelcomeStyleView({ go, callbacks }) {
   /** @param {"kalimba" | "studio" | "mute"} next */
   function selectProfile(next) {
     if (next === "mute") {
-      try {
-        window.speechSynthesis?.cancel?.();
-      } catch {
-        /* noop */
-      }
+      cancelSpeech();
       AudioFX.setEnabled(false);
       const res = callbacks.onUpdateSettings?.({ audioFxEnabled: false });
       if (res && res.ok === false && res.quotaExceeded) return rollbackFromSettings(res.error);
@@ -261,6 +280,7 @@ export function createWelcomeStyleView({ go, callbacks }) {
     waveEl.classList.remove("is-burst");
     flashCurtain.classList.remove("is-flashing");
   }
+
   hydrate();
   const destroy = () => {
     pauseTransient();
