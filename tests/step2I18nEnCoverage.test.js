@@ -36,8 +36,8 @@ function collectAllTextAndAria(node) {
   /** @type {string[]} */
   const out = [];
   if (typeof node._text === "string" && node._text.trim()) out.push(node._text.trim());
-  for (const attr of ["aria-label", "title", "placeholder"]) {
-    const val = node.getAttribute?.(attr);
+  for (const attr of ["aria-label", "title", "placeholder", "alt"]) {
+    const val = node.getAttribute?.(attr) || (attr === "alt" ? node.alt : "");
     if (typeof val === "string" && val.trim()) out.push(val.trim());
   }
   for (const child of node.children || []) out.push(...collectAllTextAndAria(child));
@@ -140,6 +140,9 @@ describe("Step 2 [4.5] — Cross-screen EN coverage (0 Cyrillic across all 6 scr
     expectZeroCyrillic(screens.settings, "Settings");
 
     navigateTo("hub");
+    updateSettings({ lang: "RU" });
+    posesView.render(getState());
+    updateSettings({ lang: "EN" });
     posesView.render(getState());
     expectZeroCyrillic(screens.hub, "Poses");
 

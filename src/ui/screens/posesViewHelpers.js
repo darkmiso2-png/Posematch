@@ -298,6 +298,8 @@ export function updatePoseCard(card, pose, handlers, burstTimers) {
       stageAria(poseName, seriesMode, orderNum, isPicked, isActivePose, lang)
     );
     stageBtn.setAttribute("aria-pressed", String(seriesMode ? isPicked : isActivePose));
+    const imgEl = /** @type {HTMLImageElement | null} */ (stageBtn.querySelector("img"));
+    if (imgEl && imgEl.alt !== poseName) imgEl.alt = poseName;
   }
 
   const titleEl = card.querySelector(".pose-title");
