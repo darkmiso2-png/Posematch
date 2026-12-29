@@ -24,6 +24,47 @@ function makeTempWorkspace() {
   return dir;
 }
 
+/**
+ * Returns undefined when real ffmpeg is available locally, or creates a portable
+ * Node executable stub (POSIX shebang) so CI runners without ffmpeg still verify
+ * real spawnSync invocation, `-f mp3` muxer args, WAV temp input, and atomic rename/cleanup.
+ * @param {string} tmpRoot
+ * @returns {string | undefined}
+ */
+function resolveTestFfmpegBin(tmpRoot) {
+  const probe = spawnSync("ffmpeg", ["-version"], { encoding: "utf8", timeout: 5_000 });
+  if (!probe.error && probe.status === 0) return undefined;
+  if (process.platform === "win32") {
+    const winHit = [
+      "C:\\Program Files\\ShareX\\ffmpeg.exe",
+      path.join(os.homedir(), "Documents", "ShareX", "Tools", "ffmpeg.exe")
+    ].find((p) => fs.existsSync(p));
+    if (winHit) return undefined;
+  }
+  const stubPath = path.join(tmpRoot, "stub-ffmpeg.mjs");
+  const script = [
+    "#!/usr/bin/env node",
+    'import fs from "node:fs";',
+    "const args = process.argv.slice(2);",
+    'const iIdx = args.indexOf("-i");',
+    'const fIdx = args.indexOf("-f");',
+    'const afIdx = args.indexOf("-af");',
+    "const outPath = args[args.length - 1] || '';",
+    "if (iIdx < 0 || !fs.existsSync(args[iIdx + 1])) process.exit(2);",
+    'if (fs.readFileSync(args[iIdx + 1]).subarray(0, 4).toString("ascii") !== "RIFF") process.exit(3);',
+    'if (fIdx < 0 || args[fIdx + 1] !== "mp3") process.exit(4);',
+    'if (afIdx < 0 || !String(args[afIdx + 1]).includes("loudnorm=I=-16")) process.exit(5);',
+    'if (!outPath.endsWith(".tmp")) process.exit(6);',
+    "const buf = Buffer.alloc(256);",
+    'buf.write("ID3", 0, "ascii");',
+    "fs.writeFileSync(outPath, buf);",
+    ""
+  ].join("\n");
+  fs.writeFileSync(stubPath, script, { encoding: "utf8", mode: 0o755 });
+  fs.chmodSync(stubPath, 0o755);
+  return stubPath;
+}
+
 describe("[1.6] voice-pack-passport & generate-voice-pack CLI (SaluteSpeech Nec_24000)", () => {
   afterEach(() => {
     while (tempDirs.length > 0) {
@@ -264,9 +305,14 @@ describe("[1.6] voice-pack-passport & generate-voice-pack CLI (SaluteSpeech Nec_
       return new Response(wav, { status: 200 });
     });
 
+    const stubFfmpeg = resolveTestFfmpegBin(tmpRoot);
+    const env = /** @type {Record<string, string>} */ ({
+      SALUTESPEECH_AUTH_KEY: "VALID_TEST_BASIC_KEY_12345"
+    });
+    if (stubFfmpeg) env.FFMPEG_BIN = stubFfmpeg;
     const res = await genMod.runVoicePackCli(["--pilot"], {
       rootDir: tmpRoot,
-      env: { SALUTESPEECH_AUTH_KEY: "VALID_TEST_BASIC_KEY_12345" },
+      env,
       fetchFn: fetchMock,
       log: () => {}
     });
