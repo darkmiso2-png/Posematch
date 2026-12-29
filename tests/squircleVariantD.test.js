@@ -319,7 +319,7 @@ describe("Variant D («Кнопка-Чиби») — Frozen Acceptance Cases", ()
       "styles/tabBar.css",
       "styles/tabBarArmed.css",
       "styles/glass.css",
-      "styles/cameraNoPose.css",
+      "styles/cameraParity.css",
       "styles/mistLoader.css",
       "styles/ideasCoach.css",
       "styles/ideasSurprise.css"
@@ -361,9 +361,9 @@ describe("Variant D («Кнопка-Чиби») — Frozen Acceptance Cases", ()
     expect(armedCss).toMatch(/\.tab-cam-btn\.is-armed::after\s*\{[^}]*border-radius:\s*50%;/s);
     expect(armedCss).toMatch(/\.tab-cam-label\s*\{[^}]*position:\s*absolute;[^}]*bottom:\s*5px;/s);
 
-    expect(readRepo("styles/cameraNoPose.css")).not.toContain(".pozy-squircle-body::before");
-    expect(readRepo("styles/cameraNoPose.css")).not.toMatch(
-      /\.cam-nopose-squircle-wrap\s+svg\s*\{[^}]*width:\s*34px/s
+    expect(readRepo("styles/cameraParity.css")).not.toContain(".pozy-squircle-body::before");
+    expect(readRepo("styles/cameraParity.css")).not.toMatch(
+      /\.cam-freepose-pozy\s+svg\s*\{[^}]*width:\s*34px/s
     );
     expect(readRepo("styles/mistLoader.css")).not.toContain(".pozy-squircle-body::before");
     expect(readRepo("styles/ideasCoach.css")).toMatch(

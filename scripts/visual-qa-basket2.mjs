@@ -87,7 +87,7 @@ export async function runCameraBasket2Steps({ page, snap }) {
   await markDynamicsStep(page);
   await snap("v13-camera-portrait-dock", "v1.3 Camera portrait View->Style");
 
-  // 3) Карточка «Поза не выбрана» (AI CTA «✦ Подкинь идею» + 1.22fr 1fr)
+  // 3) Открытый видоискатель без позы: Clear Glass панель 3 действий над затвором (0 .cam-nopose-card)
   await page.locator("#btn-morph-view-close").click();
   await sleep(260);
   await page.evaluate(async () => {
@@ -95,13 +95,47 @@ export async function runCameraBasket2Steps({ page, snap }) {
     store.clearActivePose();
   });
   await page
-    .locator(".cam-nopose-stage:not([hidden])")
+    .locator("#cam-freepose-wrap:not([hidden])")
     .waitFor({ state: "visible", timeout: 5_000 });
+  const legacyNoPoseCount = await page.locator(".cam-nopose-card").count();
+  if (legacyNoPoseCount !== 0) {
+    throw new Error(`Expected 0 .cam-nopose-card in camera-first mode, found ${legacyNoPoseCount}`);
+  }
   await sleep(300);
   await waitUiSettled(page);
   await resetImageObserver(page);
   await markDynamicsStep(page);
-  await snap("v13-camera-nopose-ideas", "v1.3 Camera NoPose AI CTA");
+  await snap("v13-camera-nopose-ideas", "v1.3 Camera-First open viewfinder 3-action bar");
+
+  // 4) Одноразовая подсказка Слоя 2 cameraSoloTips (0 #34D399, 0 backdrop-filter, закрытие в 1 тап)
+  await page.evaluate(async () => {
+    localStorage.removeItem("pozy_hint_camera_solo_v1");
+    await /** @type {any} */ (window).__pozyQaSetCameraPhoto("./assets/images/pose-wall-lean.webp");
+    const store = await import(new URL("./src/state/store.js", window.location.href).href);
+    const wall = store.getState().presets.find((p) => p.id === "wall-lean");
+    if (wall) store.setActiveReference(wall);
+    store.updateSettings({
+      shootingRole: "solo",
+      voice: false,
+      captureMode: "auto",
+      threshold: 85
+    });
+  });
+  const soloHintBtn = page
+    .locator('#cam-solo-tips-slot:not([hidden]) [data-coach-hint="cameraSoloTips"]')
+    .first();
+  await soloHintBtn.waitFor({ state: "visible", timeout: 5_000 });
+  await sleep(260);
+  await waitUiSettled(page);
+  await resetImageObserver(page);
+  await markDynamicsStep(page);
+  await snap("v13-camera-solo-tips", "v1.3 Camera Layer-2 solo tips coach hint");
+  await soloHintBtn.click();
+  await page.locator("#cam-solo-tips-slot").waitFor({ state: "hidden", timeout: 4_000 });
+  const soloSeen = await page.evaluate(() => localStorage.getItem("pozy_hint_camera_solo_v1"));
+  if (soloSeen !== "1") {
+    throw new Error(`Expected pozy_hint_camera_solo_v1 === "1" after dismiss, got ${soloSeen}`);
+  }
 }
 
 /**

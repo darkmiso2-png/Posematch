@@ -48,8 +48,6 @@ export function createCameraScreen(root, actions) {
   let waveB = null;
   /** @type {ReturnType<typeof import("./cameraHudMentor.js").createCameraHudMentor> | null} */
   let hudMentor = null;
-  /** @type {ReturnType<typeof import("./cameraNoPoseCard.js").mountCameraNoPoseCard> | null} */
-  let noPoseCardRef = null;
   /** @type {ReturnType<typeof import("./cameraFreeShotView.js").mountCameraFreeShotView> | null} */
   let freePoseViewRef = null;
   /** @type {ReturnType<typeof import("./cameraHeaderRoleAndPip.js").createCameraRefPipCard> | null} */
@@ -68,7 +66,6 @@ export function createCameraScreen(root, actions) {
     overlayCanvas: viewport.overlayCanvas,
     photoOverlay,
     showNotice,
-    getNoPoseCard: () => noPoseCardRef,
     getFreePoseView: () => freePoseViewRef,
     onPoseCleared: () => {
       lastHudScore = 0;
@@ -93,6 +90,7 @@ export function createCameraScreen(root, actions) {
       waveB?.syncFromState(st);
       waveB?.syncGuidesPitch(st);
       waveB?.seriesBar.syncSwipeable(st);
+      syncSoloTips(st);
       actions.onDockOpenChange?.(open);
     },
     onAdjustTabChange: () => gestures?.syncHint(),
@@ -105,6 +103,7 @@ export function createCameraScreen(root, actions) {
       lastHoldMs = 0;
       actions.onResetSmoothing?.();
       applyHudState();
+      syncSoloTips();
     }
   });
   const bottom = mountShutterRow(dock.el);
@@ -136,10 +135,6 @@ export function createCameraScreen(root, actions) {
       if (typeof actions.onOpenUploadPhoto === "function") actions.onOpenUploadPhoto();
       else navigateTo("hub");
     },
-    onDismissNoPose: () => {
-      clearNotice();
-      screenActions.dismissNoPose();
-    },
     onSeriesPoseStep: actions.onSeriesPoseStep,
     onFlashModeChange: actions.onFlashModeChange,
     onMirrorChange: () => {
@@ -150,9 +145,8 @@ export function createCameraScreen(root, actions) {
     },
     onSpotAnchorActiveChange: (active) => dock.syncSpotAnchor?.(active)
   });
-  const { denied, topControls, moreMenu, refPip } = sub;
+  const { denied, topControls, moreMenu, refPip, soloTipsHint } = sub;
   refPipRef = refPip;
-  noPoseCardRef = sub.noPoseCard;
   freePoseViewRef = sub.freePoseView;
   waveB = sub.waveB;
   hudMentor = sub.hudMentor;
@@ -160,6 +154,20 @@ export function createCameraScreen(root, actions) {
   const { guides, seriesBar, captureFx } = waveB;
   resetFocusMode = () => captureFx.setFocusMode(false);
   closeMoreMenu = () => moreMenu.close();
+
+  /** @param {import("../../core/types.js").AppState} [st] */
+  function syncSoloTips(st = getState()) {
+    const show =
+      st.currentScreen === "camera" &&
+      Boolean(st.activeReference) &&
+      st.settings.shootingRole === "solo" &&
+      !st.runtime.cameraError &&
+      !cameraErrorInfo &&
+      !dock.isOpen() &&
+      !captureFx.isFocusMode() &&
+      !screenActions.isTimerRunning();
+    soloTipsHint.sync({ show, lang: st.settings.lang });
+  }
 
   function applyHudState() {
     applyCameraScreenHud({
@@ -185,7 +193,9 @@ export function createCameraScreen(root, actions) {
     moreMenu,
     actions,
     clearNotice,
-    onBeforeShutterNoPose: screenActions.dismissNoPose
+    onBeforeShutterTimer: screenActions.armTimerHide,
+    hasTimerCountdownStarted: screenActions.hasTimerCountdownStarted,
+    onDisarmTimerHide: screenActions.disarmTimerHide
   });
 
   /**
@@ -242,8 +252,8 @@ export function createCameraScreen(root, actions) {
   /** @param {import("../../core/types.js").AppState} state */
   function render(state) {
     isActiveView = state.currentScreen === "camera";
-    screenActions.maybeResetNoPose(state);
     renderCameraScreenState(renderDeps, state);
+    syncSoloTips(state);
   }
 
   return {
@@ -281,6 +291,7 @@ export function createCameraScreen(root, actions) {
       bottom.btnShutter.setAttribute("aria-busy", String(active));
       guides.setTimerCountdown(secondsLeft);
       screenActions.syncNoPoseUi(getState());
+      syncSoloTips();
     },
     /** @param {boolean} active */
     setScreenFlash(active) {
@@ -300,6 +311,7 @@ export function createCameraScreen(root, actions) {
     /** @param {boolean} next */
     setFocusMode(next) {
       captureFx.setFocusMode(next);
+      syncSoloTips();
     },
     cleanup() {
       isActiveView = false;
@@ -307,12 +319,13 @@ export function createCameraScreen(root, actions) {
       dock.cleanup();
       moreMenu.destroy();
       refPip.cleanup();
+      soloTipsHint.destroy();
       root.classList.remove("has-morph-open");
       photoOverlay.hide();
       gestures?.cleanup();
       hudMentor?.cleanup();
       waveB.cleanup();
-      noPoseCardRef?.cleanup();
+      freePoseViewRef?.setActive(false);
       denied.mascot.update({ active: false });
     }
   };

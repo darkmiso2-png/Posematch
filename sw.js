@@ -4,6 +4,7 @@ import {
   PRECACHE_URLS,
   SHARE_TARGET_CACHE_NAME,
   SHELL_CACHE_NAME,
+  VOICE_CACHE_NAME,
   classifyFetchRequest,
   getObsoleteCacheNames,
   isCacheableResponse,
@@ -15,6 +16,7 @@ import {
   SHARE_TARGET_MAX_FILES,
   buildShareTargetRedirectPath
 } from "./src/core/shareTargetLogic.js";
+import { parseByteRangeHeader } from "./src/core/voicePackLogic.js";
 
 /**
  * Безопасно сохраняет ответ в кэш без проброса ошибок квоты.
@@ -106,6 +108,62 @@ async function handleCacheFirst(request, cacheName) {
     }
   }
   return networkResponse;
+}
+
+/**
+ * Стратегия Cache-First для `/assets/voice/`: кэширует полный `200 OK` по `request.url`
+ * и синтезирует `206 Partial Content` / `416 Range Not Satisfiable` при заголовке `Range`.
+ * @param {Request} request
+ * @param {string} cacheName
+ * @returns {Promise<Response>}
+ */
+export async function handleVoiceCacheFirst(request, cacheName) {
+  const rangeHeader =
+    typeof request.headers?.get === "function" ? request.headers.get("range") : null;
+  /** @type {Response | undefined} */
+  let baseResponse;
+  try {
+    const cache = await caches.open(cacheName);
+    baseResponse = await cache.match(request.url);
+  } catch (err) {
+    console.warn("SW voice cache read skipped:", err);
+  }
+  if (!baseResponse) {
+    const cleanResponse = await fetch(new Request(request.url, { method: "GET" }));
+    if (isCacheableResponse(cleanResponse)) {
+      await safeCachePut(cacheName, request.url, cleanResponse.clone());
+    }
+    if (cleanResponse.status !== 200 || cleanResponse.redirected) {
+      return cleanResponse;
+    }
+    baseResponse = cleanResponse;
+  }
+  const working = typeof baseResponse.clone === "function" ? baseResponse.clone() : baseResponse;
+  if (!rangeHeader) return working;
+  const buf = await working.arrayBuffer();
+  const total = buf.byteLength;
+  const range = parseByteRangeHeader(rangeHeader, total);
+  if (!range) {
+    return new Response(null, {
+      status: 416,
+      statusText: "Range Not Satisfiable",
+      headers: { "Accept-Ranges": "bytes", "Content-Range": `bytes */${total}` }
+    });
+  }
+  const slice = buf.slice(range.start, range.end + 1);
+  const contentType =
+    working.headers?.get?.("content-type") ||
+    (request.url.toLowerCase().endsWith(".ogg") ? "audio/ogg" : "audio/mpeg");
+  return new Response(slice, {
+    status: 206,
+    statusText: "Partial Content",
+    headers: {
+      "Accept-Ranges": "bytes",
+      "Content-Range": `bytes ${range.start}-${range.end}/${total}`,
+      "Content-Length": String(slice.byteLength),
+      "Content-Type": contentType
+    }
+  });
 }
 
 /**
@@ -261,6 +319,10 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   if (strategy === "cache-first") {
-    ev.respondWith(handleCacheFirst(ev.request, cacheName));
+    ev.respondWith(
+      cacheName === VOICE_CACHE_NAME
+        ? handleVoiceCacheFirst(ev.request, cacheName)
+        : handleCacheFirst(ev.request, cacheName)
+    );
   }
 });

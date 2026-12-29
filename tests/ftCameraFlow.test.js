@@ -12,6 +12,7 @@ import {
 } from "../src/core/overlayTransformLogic.js";
 import { createDefaultSkeleton } from "../src/core/poseMath.js";
 import { AudioFX } from "../src/services/audioFx.js";
+import * as audioVoiceService from "../src/services/audioVoiceService.js";
 import { Haptics } from "../src/services/hapticsService.js";
 import {
   getState,
@@ -78,88 +79,115 @@ describe("Wave 2 Camera Parity (FT-15, FT-21, FT-13, FT-17)", () => {
     return view;
   }
 
-  it("FT-15: pure state logic & full free-shot lifecycle (dismiss, clear pose, dock hidden, reset)", () => {
-    expect(
-      resolveCameraNoPoseUiState({
-        hasPose: false,
-        hasCameraError: false,
-        isTimerRunning: false,
-        noPoseDismissed: false,
-        isCameraScreen: true
-      })
-    ).toEqual({ showDock: false, showNoPoseCard: true, showFreePosePill: false });
-
-    expect(
-      resolveCameraNoPoseUiState({
-        hasPose: false,
-        hasCameraError: false,
-        isTimerRunning: false,
-        noPoseDismissed: true,
-        isCameraScreen: true
-      })
-    ).toEqual({ showDock: false, showNoPoseCard: false, showFreePosePill: true });
-
+  it("FT-15: pure state logic & open viewfinder 3-action bar lifecycle (re-enter, clear pose, voice guard)", () => {
+    const baseInput = {
+      hasPose: false,
+      hasCameraError: false,
+      isTimerRunning: false,
+      noPoseDismissed: false,
+      isCameraScreen: true
+    };
+    expect(resolveCameraNoPoseUiState(baseInput)).toEqual({
+      showDock: false,
+      showNoPoseCard: false,
+      showFreePosePill: true
+    });
+    expect(resolveCameraNoPoseUiState({ ...baseInput, isTimerRunning: true })).toEqual({
+      showDock: false,
+      showNoPoseCard: false,
+      showFreePosePill: false
+    });
     expect(shouldResetNoPoseDismissed({ hasPose: true, isCameraScreen: true })).toBe(true);
     expect(shouldResetNoPoseDismissed({ hasPose: false, isCameraScreen: false })).toBe(true);
     expect(shouldResetNoPoseDismissed({ hasPose: false, isCameraScreen: true })).toBe(false);
 
-    const dismissSpy = vi.spyOn(AudioFX, "softDismiss").mockImplementation(() => {});
+    const dropletSpy = vi.spyOn(AudioFX, "opticalDroplet").mockImplementation(() => {});
+    const tabSpy = vi.spyOn(AudioFX, "tabClick").mockImplementation(() => {});
+    const tapSpy = vi.spyOn(Haptics, "tap").mockImplementation(() => {});
     const tickSpy = vi.spyOn(Haptics, "tick").mockImplementation(() => {});
-    const view = mountCamera();
+    const onOpenUploadPhoto = vi.fn();
+    const view = mountCamera({ onOpenUploadPhoto });
+
+    expect(root.querySelector("#cam-nopose-stage")).toBeNull();
+    expect(root.querySelector(".cam-nopose-card")).toBeNull();
 
     const dockWrap = /** @type {HTMLElement} */ (root.querySelector(".morph-dock-wrap"));
     const dockEl = /** @type {HTMLElement} */ (root.querySelector("#morph-dock"));
     const modeBtn = /** @type {HTMLButtonElement} */ (root.querySelector("#btn-morph-mode"));
-    const noPoseStage = /** @type {HTMLElement} */ (root.querySelector("#cam-nopose-stage"));
-    const dismissBtn = /** @type {HTMLButtonElement} */ (root.querySelector("#btn-nopose-dismiss"));
     const freeWrap = /** @type {HTMLElement} */ (root.querySelector("#cam-freepose-wrap"));
+    const ideasBtn = /** @type {HTMLButtonElement} */ (
+      root.querySelector("#btn-cam-freepose-ideas")
+    );
     const freeBtn = /** @type {HTMLButtonElement} */ (
       root.querySelector("#btn-cam-freepose-choose")
+    );
+    const uploadBtn = /** @type {HTMLButtonElement} */ (
+      root.querySelector("#btn-cam-freepose-upload")
     );
     const camBottom = /** @type {HTMLElement} */ (root.querySelector(".cam-bottom"));
 
     expect(dockWrap.hidden).toBe(true);
     modeBtn.click();
     expect(dockEl.classList.contains("is-expanded")).toBe(false);
-    expect(noPoseStage.hidden).toBe(false);
-    expect(freeWrap.hidden).toBe(true);
+    expect(freeWrap.hidden).toBe(false);
     const bottomChildren = Array.from(camBottom.children);
     expect(bottomChildren.indexOf(freeWrap)).toBeLessThan(
       bottomChildren.indexOf(/** @type {Element} */ (root.querySelector(".shutter-row")))
     );
 
-    expect(dismissBtn.textContent).toBe("Снимать без позы");
-    dismissBtn.click();
-    expect(dismissSpy).toHaveBeenCalledTimes(1);
-    expect(tickSpy).toHaveBeenCalledTimes(1);
-    expect(noPoseStage.hidden).toBe(true);
-    expect(freeWrap.hidden).toBe(false);
-    expect(freeBtn.querySelector("span")?.textContent).toBe("Выбрать позу");
+    expect(ideasBtn.querySelector(".pozy-squircle")).toBeTruthy();
+    expect(ideasBtn.textContent).toBe("Подкинь идею");
+    expect(freeBtn.querySelector("span")?.textContent).toBe("Позы");
+    expect(uploadBtn.querySelector("span")?.textContent).toBe("Из фото");
+
+    ideasBtn.click();
+    expect(dropletSpy).toHaveBeenCalledWith(true);
+    expect(tapSpy).toHaveBeenCalledTimes(1);
+    expect(getState().currentScreen).toBe("ideas");
+
+    navigateTo("camera");
+    view.render(getState());
+    uploadBtn.click();
+    expect(onOpenUploadPhoto).toHaveBeenCalledTimes(1);
+    expect(tabSpy).toHaveBeenCalled();
+    expect(tickSpy).toHaveBeenCalled();
 
     freeBtn.click();
     expect(getState().currentScreen).toBe("hub");
-    view.render(getState());
+    view.cleanup();
+
+    // Guard notifyMissingRuVoice strictly to currentScreen === "camera" && settings.voice
+    const camNotice = /** @type {HTMLElement} */ (root.querySelector("#cam-notice"));
+    updateSettings({ voice: true });
+    navigateTo("settings");
+    audioVoiceService.primeSpeechSynthesis({ speakTest: true });
+    expect(camNotice.hidden).toBe(true);
+
+    // Re-enter camera preserves mascot DOM after view.cleanup() -> setActive(false)
     navigateTo("camera");
     view.render(getState());
-    expect(noPoseStage.hidden).toBe(false);
+    audioVoiceService.primeSpeechSynthesis({ speakTest: true });
+    expect(camNotice.hidden).toBe(false);
+    expect(freeWrap.hidden).toBe(false);
+    expect(ideasBtn.querySelector(".pozy-squircle")).toBeTruthy();
 
     setActiveReference(makeRef("pose-dock-on"));
     view.render(getState());
     expect(dockWrap.hidden).toBe(false);
-    expect(noPoseStage.hidden).toBe(true);
     expect(freeWrap.hidden).toBe(true);
 
-    root.querySelector("#btn-morph-mode")?.dispatchEvent(new Event("click"));
+    root.querySelector("#btn-morph-view")?.dispatchEvent(new Event("click"));
     root.querySelector("#btn-clear-pose")?.dispatchEvent(new Event("click"));
-    expect(noPoseStage.hidden).toBe(true);
+    expect(dockWrap.hidden).toBe(true);
     expect(freeWrap.hidden).toBe(false);
     view.cleanup();
   });
 
-  it("FT-21: hides #cam-nopose-stage synchronously before 1st timer tick on shutter click", () => {
+  it("FT-21: hides #cam-freepose-wrap synchronously before 1st timer tick and disarms on early exit", () => {
     updateSettings({ timer: 3 });
     /** @type {string[]} */
     const timeline = [];
+    let allowTrigger = true;
     const timer = createCameraTimerRunner({
       getTimerSeconds: () => getState().settings.timer,
       isVoiceEnabled: () => false,
@@ -173,26 +201,32 @@ describe("Wave 2 Camera Parity (FT-15, FT-21, FT-13, FT-17)", () => {
 
     const view = mountCamera({
       onManualShutter: () => {
-        const stage = /** @type {HTMLElement} */ (root.querySelector("#cam-nopose-stage"));
+        const free = /** @type {HTMLElement} */ (root.querySelector("#cam-freepose-wrap"));
         timeline.push(
-          `beforeTick:hidden=${stage.hidden}:cls=${stage.classList.contains("is-hidden")}:aria=${stage.getAttribute("aria-hidden")}`
+          `beforeTick:hidden=${free.hidden}:cls=${free.classList.contains("is-hidden")}:aria=${free.getAttribute("aria-hidden")}`
         );
-        timer.trigger();
+        if (allowTrigger) timer.trigger();
       }
     });
 
-    const stage = /** @type {HTMLElement} */ (root.querySelector("#cam-nopose-stage"));
     const freeWrap = /** @type {HTMLElement} */ (root.querySelector("#cam-freepose-wrap"));
-    expect(stage.hidden).toBe(false);
+    expect(freeWrap.hidden).toBe(false);
 
     root.querySelector("#btn-manual-shutter")?.dispatchEvent(new Event("click"));
     expect(timeline[0]).toBe("beforeTick:hidden=true:cls=true:aria=true");
     expect(timeline[1]).toBe("tick:3");
-    expect(stage.hidden).toBe(true);
-    expect(freeWrap.hidden).toBe(false);
+    expect(freeWrap.hidden).toBe(true);
+
+    // Ignored shutter tap mid-countdown must keep bar hidden
+    allowTrigger = false;
+    root.querySelector("#btn-manual-shutter")?.dispatchEvent(new Event("click"));
+    expect(freeWrap.hidden).toBe(true);
 
     view.setTimerCountdown(null);
-    expect(stage.hidden).toBe(true);
+    expect(freeWrap.hidden).toBe(false);
+
+    // Early exit without timer start must immediately disarm
+    root.querySelector("#btn-manual-shutter")?.dispatchEvent(new Event("click"));
     expect(freeWrap.hidden).toBe(false);
     timer.cancel();
     view.cleanup();
@@ -331,9 +365,13 @@ describe("Wave 2 Camera Parity (FT-15, FT-21, FT-13, FT-17)", () => {
     expect(viewport.classList.contains("is-stream-ready")).toBe(false);
 
     const parityCss = readFileSync(resolve(process.cwd(), "styles/cameraParity.css"), "utf8");
-    expect(parityCss).toContain(".cam-nopose-dismiss");
+    expect(parityCss).not.toContain(".cam-nopose-dismiss");
     expect(parityCss).toContain(".cam-freepose-wrap");
-    expect(parityCss).toContain(".cam-freepose-pill");
+    expect(parityCss).toContain(".cam-freepose-bar");
+    expect(parityCss).toContain(".cam-freepose-btn");
+    expect(parityCss).toContain(".cam-freepose-btn--ideas");
+    expect(parityCss).toMatch(/min-height:\s*44px/);
+    expect(parityCss).toMatch(/@media\s*\(max-width:\s*380px\)/);
     expect(parityCss).toContain("#screen-camera .viewport-box.is-adjust-active");
     expect(parityCss).toContain("#screen-camera .viewport-box:not(.is-stream-ready) #webcam");
     expect(parityCss).toContain("::-webkit-media-controls");

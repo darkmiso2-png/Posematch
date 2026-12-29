@@ -24,7 +24,7 @@ import { createWelcomeOverlay } from "./welcomeOverlay.js";
  */
 
 /**
- * Изолированная обвязка 9-шагового приветственного онбординга Pozy (`[WELCOME-V13]`).
+ * Изолированная обвязка 4-шагового приветственного онбординга и 3-шагового тура Pozy (`[WELCOME-V13-COMPACT]`).
  * Управляет cold-start гейтом до первого `syncUI`, `inert`/`aria-hidden` фоновых слоёв,
  * живой синхронизацией настроек Шага 3 и безопасной маршрутизацией выхода без старта камеры.
  * @param {AppWelcomeWiringDeps} deps
@@ -149,6 +149,7 @@ export function createAppWelcomeWiring(deps) {
   return {
     maybeOpenOnColdStart,
     openReplay: () => openWelcome({ mode: "replay" }),
+    openTour: () => openWelcome({ mode: "tour" }),
     isOpen: () => Boolean(overlay?.isOpen()),
     pauseTransient: () => overlay?.pauseTransient(),
     close: () => {

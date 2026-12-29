@@ -130,7 +130,7 @@ describe("Basket 1 (@camera-calib): Camera & Calibration", () => {
     const pRest = pitch.replace(/\.cam-pitch-wrap\.is-locked[\s\S]*?\.cam-pitch-perm-wrap/g, "");
     expect(pRest).not.toMatch(/#34d399|52,\s*211,\s*153/i);
     const s0 = "camera cameraViewportChrome cameraDock cameraFx cameraHeader";
-    const s1 = "cameraNoPose cameraParity cameraPitchGauge cameraStyleOverlay";
+    const s1 = "cameraParity cameraPitchGauge cameraStyleOverlay";
     for (const f of `${s0} ${s1}`.split(" ")) expect(badHovers(rd(`styles/${f}.css`))).toEqual([]);
     expect(rd("src/ui/screens/cameraScreenBindings.js")).not.toContain("ensureAudioContext");
   });

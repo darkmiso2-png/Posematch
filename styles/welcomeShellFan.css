@@ -1,70 +1,184 @@
-/* Welcome Step 1 Fan Cards & Compact Viewport Media (pre-extract Wave 2, 0 emerald) */
-.wb-fan-card {
+/* Welcome Step 1: 3-Photo Editorial Fan + Interactive Pozy Row + Compact SE Media (0 emerald) */
+.wb-step1-panel {
+  --pt: 94px;
+  padding-left: 20px;
+  padding-right: 20px;
+  padding-bottom: calc(22px + var(--safe-bottom));
+  gap: 14px;
+}
+.wb-s1-visual {
+  align-items: center;
+  gap: 14px;
+}
+.wb-s1-fan {
+  position: relative;
+  width: 280px;
+  height: 274px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.wb-s1-card {
   position: absolute;
-  left: 50%;
-  bottom: 8px;
-  width: var(--fan-w);
-  height: var(--fan-h);
+  width: 156px;
+  height: 220px;
   border-radius: 22px;
   overflow: hidden;
-  background: #131720;
-  border: 1px solid #ffffff38;
-  box-shadow: 0 20px 42px #0009;
-  transition: 720ms var(--spring);
+  background: #171b26;
+  border: 1.5px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.62);
+  transition: transform 320ms var(--spring);
 }
-.wb-fan-card:is([data-slot="left"], [data-slot="right"]) {
-  transform: translate3d(calc(-50% + var(--fan-dx) * var(--fd, 1)), 14px, 0)
-    rotate(calc(8.5deg * var(--fd, 1))) scale(0.82);
-  opacity: 0.88;
-  z-index: 2;
-}
-.wb-fan-card[data-slot="left"] {
-  --fd: -1;
-}
-.wb-fan-card[data-slot="center"] {
-  transform: translate3d(-50%, 0, 0);
-  z-index: 3;
-  border-color: var(--coat-rim-1);
-  box-shadow:
-    0 22px 44px #000c,
-    0 0 28px var(--coat-glow-soft);
-}
-.wb-fan-card[data-slot="back"] {
-  transform: translate3d(-50%, 26px, 0) scale(0.62);
-  opacity: 0;
+.wb-s1-card--left {
+  transform: translate3d(-66px, 14px, 0) rotate(-11deg) scale(0.9);
+  opacity: 0.78;
   z-index: 1;
 }
-.wb-step1-panel.is-animating .wb-fan-card {
-  transition: none;
-  animation: wbIn 0.8s var(--spring) 0.52s both;
-  --fx: -50%;
-  --fy: 18px;
-  --fs: 0.72;
+.wb-s1-card--right {
+  transform: translate3d(66px, 14px, 0) rotate(11deg) scale(0.9);
+  opacity: 0.78;
+  z-index: 1;
 }
-.wb-step1-panel.is-animating .wb-fan-card[data-slot="center"] {
-  --fo: 0.14;
-  --fy: 36px;
-  --fs: 1.36;
-  animation: wbIn 1.25s var(--spring) both;
+.wb-s1-card--center {
+  z-index: 3;
+  transform: translate3d(0, -4px, 0);
+  border-color: var(--coat-rim-1);
+  box-shadow:
+    0 24px 54px rgba(0, 0, 0, 0.74),
+    0 0 28px var(--coat-glow-soft);
 }
-.wb-step1-panel.is-animating .wb-step1-dock {
-  animation: wbIn 0.48s var(--spring) 0.82s both;
+
+.wb-s1-pozy-row {
+  min-height: 56px;
+  padding: 9px 14px 9px 10px;
+  border-radius: 20px;
+  gap: 11px;
+  max-width: 100%;
+  text-align: left;
+  color: var(--ink);
+  transition: transform 180ms var(--spring);
 }
+.wb-s1-pozy-row:active {
+  transform: scale(0.97);
+}
+.wb-s1-pozy-host,
+.wb-s1-pozy-host .pozy-squircle {
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  margin: 0;
+}
+.wb-s1-pozy-copy {
+  gap: 2px;
+  min-width: 0;
+}
+.wb-s1-pozy-title {
+  font: 700 13px/1.25 var(--wb-f);
+  color: #fff;
+}
+.wb-s1-pozy-sub {
+  font: 400 11.5px/1.3 var(--wb-f);
+  color: var(--ink-2);
+}
+
+.wb-s1-footer {
+  align-items: center;
+  text-align: center;
+  gap: 9px;
+}
+.wb-s1-title {
+  color: #fff;
+}
+.wb-s1-sub {
+  max-width: 320px;
+  margin-bottom: 4px;
+}
+
+/* Step 2 Non-Lock Dock Wrap & Contour | Silhouette Toggle (0 emerald) */
+.wb-s2-dock-wrap {
+  gap: 8px;
+}
+.wb-s2-style-toggle {
+  align-self: center;
+  padding: 3px;
+  gap: 3px;
+  background: rgba(14, 16, 20, 0.64);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+.wb-s2-style-btn {
+  min-height: 32px;
+  padding: 0 13px;
+  border-radius: var(--r-full);
+  border: 1px solid transparent;
+  background: none;
+  font: 600 11.5px/1 var(--wb-f);
+  color: var(--ink-2);
+  transition: 180ms ease;
+}
+.wb-s2-style-btn::after {
+  content: "";
+  position: absolute;
+  inset: -6px 0;
+}
+.wb-s2-style-btn.is-active {
+  color: #fff;
+  background: linear-gradient(135deg, var(--coat-ambient-1), rgba(255, 255, 255, 0.12));
+  border-color: var(--coat-rim-1);
+}
+.wb-s2-dock-title {
+  text-align: center;
+}
+
 @keyframes wbIn {
   from {
     opacity: var(--fo, 0);
-    transform: translate3d(var(--fx, 0), var(--fy, 20px), 0) scale(var(--fs, 1));
+    transform: translate3d(var(--fx, 0), var(--fy, 16px), 0) scale(var(--fs, 1));
   }
 }
 
 @media (max-height: 700px) {
   .welcome-cinema-overlay {
-    --fan-w: 204px;
-    --fan-h: 284px;
-    --fan-dx: 98px;
-    --halo-sz: 112px;
-    --pozy-s2: 70px;
-    --title-sz: 19px;
-    --title-sm: 17.5px;
+    --title-sz: 21.5px;
+    --title-sm: 16.5px;
+  }
+  .wb-step1-panel {
+    --pt: 82px;
+    padding-left: 16px;
+    padding-right: 16px;
+    padding-bottom: calc(14px + var(--safe-bottom));
+    gap: 10px;
+  }
+  .wb-s1-visual {
+    gap: 10px;
+  }
+  .wb-s1-fan {
+    width: 244px;
+    height: 196px;
+  }
+  .wb-s1-card {
+    width: 120px;
+    height: 164px;
+    border-radius: 18px;
+  }
+  .wb-s1-card--left {
+    transform: translate3d(-54px, 10px, 0) rotate(-10deg) scale(0.9);
+  }
+  .wb-s1-card--right {
+    transform: translate3d(54px, 10px, 0) rotate(10deg) scale(0.9);
+  }
+  .wb-s1-pozy-row {
+    min-height: 48px;
+    padding: 7px 12px 7px 9px;
+  }
+  .wb-s1-pozy-host,
+  .wb-s1-pozy-host .pozy-squircle {
+    width: 36px;
+    height: 36px;
+  }
+  .wb-s1-sub {
+    font-size: 12.5px;
+    margin-bottom: 2px;
   }
 }

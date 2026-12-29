@@ -179,7 +179,7 @@ describe("WELCOME-V13 Step 5 — Frozen Acceptance Cases (AC-16..AC-22)", () => 
     vi.stubGlobal("DeviceOrientationEvent", class MockDoe {});
     const root = document.createElement("div");
     const overlay = createWelcomeOverlay(root, { onExit: vi.fn() });
-    overlay.open({ mode: "firstRun", initialStep: "v13-welcome-step5" });
+    overlay.open({ mode: "firstRun", initialStep: "v13-welcome-step2" });
 
     const stage = root.querySelector("#wb-step3-wrapper");
     const slider = /** @type {HTMLInputElement | null} */ (root.querySelector("#wb-match-slider"));
@@ -207,7 +207,7 @@ describe("WELCOME-V13 Step 5 — Frozen Acceptance Cases (AC-16..AC-22)", () => 
 
     const root = document.createElement("div");
     const overlay = createWelcomeOverlay(root, { onExit: vi.fn() });
-    overlay.open({ mode: "firstRun", initialStep: "v13-welcome-step5" });
+    overlay.open({ mode: "firstRun", initialStep: "v13-welcome-step2" });
     flushRaf(0);
 
     const stage = root.querySelector("#wb-step3-wrapper");
@@ -262,7 +262,7 @@ describe("WELCOME-V13 Step 5 — Frozen Acceptance Cases (AC-16..AC-22)", () => 
   it("AC-22: Step 5 -> Step 4, offline ph.onerror, and pauseTransient/destroy clean photo inline styles and cancel holdRaf", () => {
     const root = document.createElement("div");
     const overlay = createWelcomeOverlay(root, { onExit: vi.fn() });
-    overlay.open({ mode: "firstRun", initialStep: "v13-welcome-step5" });
+    overlay.open({ mode: "firstRun", initialStep: "v13-welcome-step2" });
     flushRaf(0);
 
     const photoLayer = /** @type {HTMLElement | null} */ (
@@ -273,7 +273,7 @@ describe("WELCOME-V13 Step 5 — Frozen Acceptance Cases (AC-16..AC-22)", () => 
     expect(photoImg?.classList.contains("is-cam-framed")).toBe(true);
     expect(photoLayer?.style.transform).toContain("translate3d");
 
-    overlay.goToStep("v13-welcome-step4", -1);
+    overlay.goToStep("v13-welcome-step1", -1);
     expect(photoImg?.classList.contains("is-cam-framed")).toBe(false);
     expect(photoLayer?.style.transform).toBe("");
     expect(photoLayer?.style.transformOrigin).toBe("");
@@ -282,7 +282,7 @@ describe("WELCOME-V13 Step 5 — Frozen Acceptance Cases (AC-16..AC-22)", () => 
     expect(photoImg?.style.width).toBe("");
     expect(photoImg?.style.height).toBe("");
 
-    overlay.goToStep("v13-welcome-step5", 1);
+    overlay.goToStep("v13-welcome-step2", 1);
     expect(photoImg?.classList.contains("is-cam-framed")).toBe(true);
     /** @type {any} */ (photoImg)?.onerror?.();
     expect(root.querySelector("#wb-hud-state")?.textContent).toBe("Офлайн");
@@ -305,7 +305,7 @@ describe("WELCOME-V13 Step 5 — Frozen Acceptance Cases (AC-16..AC-22)", () => 
     expect(photoImg?.style.width).toBe("");
     expect(photoImg?.style.height).toBe("");
 
-    overlay.goToStep("v13-welcome-step5", 1);
+    overlay.goToStep("v13-welcome-step2", 1);
     cancelRafSpy.mockClear();
     dispatchSliderInput(slider, 88);
     overlay.destroy();

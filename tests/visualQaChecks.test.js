@@ -396,7 +396,7 @@ describe("visual-qa probes & seed landmarks", () => {
     expect(buildScreenStorageSeed("calibration").posematch_calibrations_v1).toBeTruthy();
   });
 
-  it("collectDomSnapshot tags .welcome-cinema-overlay as welcome-lock ONLY on step5/step7 .is-locked", async () => {
+  it("collectDomSnapshot tags .welcome-cinema-overlay as welcome-lock ONLY on step2/tour-audio .is-locked", async () => {
     const runZone = (/** @type {string} */ step, /** @type {boolean} */ locked) => {
       /** @type {any} */
       let ov = null;
@@ -428,18 +428,19 @@ describe("visual-qa probes & seed landmarks", () => {
       return runProbe(doc, st, "welcome");
     };
 
-    for (const step of ["v13-welcome-step5", "v13-welcome-step7"]) {
+    for (const step of ["v13-welcome-step2", "v13-tour-audio"]) {
       const snap = await runZone(step, true);
       expect(snap.styleNodes[0]?.zone).toBe("welcome-lock");
       expect(analyzeSacredEmeraldLeak(snap.styleNodes, "welcome")).toEqual([]);
     }
     for (const [step, locked] of /** @type {const} */ ([
       ["v13-welcome-step1", false],
+      ["v13-welcome-step2", false],
       ["v13-welcome-step3", true],
-      ["v13-welcome-step5", false],
-      ["v13-welcome-step7", false],
-      ["v13-welcome-step8", true],
-      ["v13-welcome-step9", true]
+      ["v13-welcome-step4", true],
+      ["v13-tour-tips", true],
+      ["v13-tour-audio", false],
+      ["v13-tour-xray", true]
     ])) {
       const snap = await runZone(step, locked);
       expect(snap.styleNodes[0]?.zone).toBe("welcome");

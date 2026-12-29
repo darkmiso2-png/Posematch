@@ -1,88 +1,19 @@
 /**
- * Шаг 3 («Твой Pozy»): интерактивный Пози (`lg`) в студийных наушниках внутри `.pozy-squircle-body`,
- * шторка вспышки, 11-полосная волна и 3-секционная консоль (`getSettings` / `onUpdateSettings`).
+ * Шаг 3 (`03 Цвет и звук`, `[WELCOME-V13-COMPACT]`): интерактивный Пози (`lg`) в студийных наушниках
+ * внутри `.pozy-squircle-body`, шторка вспышки, 11-полосная волна, 4 линзы тем в 1 ряд и звук.
  */
 import { WELCOME_STEP_COPY as C, WELCOME_STYLE_META as M } from "../core/welcomeContentData.js";
 import { AudioFX } from "../services/audioFx.js";
 import { previewSoundProfile } from "../services/audioProfiles.js";
+import { cancelSpeech } from "../services/audioVoiceService.js";
 import { W } from "./welcomeFinishView.js";
+import { buildHeadphonesSvg } from "./welcomeHeadphonesSvg.js";
 
-const WAVE_H = [10, 16, 22, 14, 26, 28, 24, 18, 22, 14, 10];
-const GU = "userSpaceOnUse";
-/** @type {Array<[string, Record<string, string | number>, string]>} */
-const HP_GRADS = [
-  [
-    "linearGradient",
-    { x1: 4, y1: -8, x2: 60, y2: 30, gradientUnits: GU },
-    "0%:#354059|48%:#191f2e|100%:#0e121c"
-  ],
-  [
-    "linearGradient",
-    { x1: 4, y1: -8, x2: 60, y2: 42, gradientUnits: GU },
-    "0%:#fff:0.9|28%:var(--coat-c1,#c7d2fe)|68%:var(--coat-c2,#f9a8d4)|100%:var(--coat-c4,#99f6e4)"
-  ],
-  ["radialGradient", { cx: "35%", cy: "28%", r: "74%" }, "0%:#34405a|56%:#171c29|100%:#0b0e16"],
-  [
-    "linearGradient",
-    { x1: 0, y1: 28, x2: 0, y2: 42, gradientUnits: GU },
-    "0%:var(--coat-c1,#c7d2fe)|100%:var(--coat-c2,#f9a8d4)"
-  ]
-];
-
-/** @returns {SVGElement} */
-function buildHeadphonesSvg() {
-  const { s } = W;
-  const u = W.uid("wb-hp");
-  const ids = ["b", "r", "c", "l"];
-  const [gb, gr, gc, gl] = ids.map((k) => `url(#${u}-${k})`);
-  const mkStop = (/** @type {string} */ it) => {
-    const [offset, col, op] = it.split(":");
-    const st = s("stop", op ? { offset, "stop-opacity": op } : { offset });
-    if (col.startsWith("var(")) st.style.stopColor = col;
-    else st.setAttribute("stop-color", col);
-    return st;
-  };
-  const gNodes = HP_GRADS.map(([t, a, sp], i) => {
-    const stops = sp.split("|").map(mkStop);
-    return s(t, { id: `${u}-${ids[i]}`, ...a }, ...stops);
-  });
-  /** @param {string} d @param {string} stroke @param {number} w @param {Record<string, string | number>} [ex] */
-  const p = (d, stroke, w, ex) => {
-    const at = { d, fill: "none", stroke, "stroke-width": w, "stroke-linecap": "round" };
-    return s("path", { ...at, ...ex });
-  };
-  /** @param {number[]} xs @param {number} y @param {number} width @param {number} height @param {number} rx @param {Record<string, string | number>} ex */
-  const pr = (xs, y, width, height, rx, ex) =>
-    xs.map((x) => s("rect", { x, y, width, height, rx, ...ex }));
-  const arcD = [
-    ["M-5.8 31.2c-1.6 2.4-1.6 6 0 8.4", 1.35, 1],
-    ["M-9.2 28.4c-2.4 3.8-2.4 10.2 0 14", 1.1, 0.58],
-    ["M69.8 31.2c1.6 2.4 1.6 6 0 8.4", 1.35, 1],
-    ["M73.2 28.4c2.4 3.8 2.4 10.2 0 14", 1.1, 0.58]
-  ];
-  const arcs = arcD.map(([d, w, op]) => {
-    /** @type {Record<string, string | number>} */
-    const ex = op === 1 ? { class: "wb-hp-arc" } : { class: "wb-hp-arc", opacity: Number(op) };
-    return p(String(d), gl, Number(w), ex);
-  });
-  const e1 = { fill: "#181e2d", stroke: "#ffffff24", "stroke-width": 0.6 };
-  const r1 = pr([4.6, 55], 26.4, 4.4, 18.2, 2.2, e1);
-  const r2 = pr([-2.2, 57.6], 25.2, 8.6, 20.4, 4.3, { fill: gc, stroke: gr, "stroke-width": 1.15 });
-  const r3 = pr([-0.2, 61.8], 29.4, 2.4, 12, 1.2, { class: "wb-hp-led", fill: gl });
-  const rootA = { id: "wb-pozy-headphones", class: "wb-pozy-headphones", viewBox: "-16 -12 96 80" };
-  const bands = [
-    p("M3.2 31C2.2 4 14.5-7.5 32-7.5S61.8 4 60.8 31", gb, 5.2),
-    p("M19-5.1C24-6.6 40-6.6 45-5.1", "#1c2335", 3.2),
-    p("M5.6 19C7.5 1.5 18-8.2 32-8.2S56.5 1.5 58.4 19", gr, 1.35, { opacity: 0.92 }),
-    p("M3.2 22.5v4.7M60.8 22.5v4.7", gr, 1.6)
-  ];
-  const kids = [s("defs", {}, ...gNodes), ...bands, ...r1, ...r2, ...r3, ...arcs];
-  return s("svg", { ...rootA, "aria-hidden": "true" }, ...kids);
-}
+const WAVE_H = [10, 16, 22, 14, 24, 24, 22, 18, 22, 14, 10];
 
 /** @typedef {{ getSettings?: () => import("../core/welcomeLogic.js").WelcomeSettingsSnapshot, onUpdateSettings?: (patch: import("../core/welcomeLogic.js").WelcomeSettingsPatch) => { ok?: boolean, quotaExceeded?: boolean, error?: string } | void, getCoating?: () => import("../core/types.js").CoatingTheme, isAudioEnabled?: () => boolean }} StyleCallbacks */
 
-/** @param {{ go: (stepId: import("../core/welcomeLogic.js").WelcomeStepId, dir: -1 | 1) => void, callbacks: StyleCallbacks }} deps */
+/** @param {{ go: (stepId: import("../core/welcomeLogic.js").WelcomeAnyStepId, dir: -1 | 1) => void, callbacks: StyleCallbacks }} deps */
 export function createWelcomeStyleView({ go, callbacks }) {
   const { h, hb, s, ic } = W;
   const A1 = { a: 1 };
@@ -132,8 +63,8 @@ export function createWelcomeStyleView({ go, callbacks }) {
   const stage = h("div#wb-s8b-stage.wb-s8b-stage.opal!RCF", flashCurtain, topRow, center, waveEl);
 
   const coatMeta = h("span.wb-style-card-meta", "Опал");
-  const profMeta = h("span.wb-style-card-meta", M.profileMetas.kalimba);
-  const shutMeta = h("span.wb-style-card-meta", M.shutterMetas.crystal);
+  const profMeta = h("span.wb-style-card-meta", M.profileLabels.kalimba);
+  const shutMeta = h("span.wb-style-card-meta", M.shutterNames.crystal);
   const rA = (/** @type {string} */ k, /** @type {string} */ v) => ({
     [k]: v,
     role: "radio",
@@ -143,17 +74,17 @@ export function createWelcomeStyleView({ go, callbacks }) {
     const lens = h(`span.wb-s8-lens-mini.wb-style-lens--${id}!G`, h("span.wb-style-lens-core"));
     const at = rA("data-style-coat", id);
     return hb(
-      ".wb-s8-coat-pill!IXK",
+      ".wb-s8-coat-pill!CK",
       () => selectCoating(id),
       at,
       lens,
-      h("span", M.coatShort[id])
+      h("span", M.coatLabels[id])
     );
   });
   const profs = /** @type {const} */ ([
     ["kalimba", "Калимба"],
     ["studio", "Студия"],
-    ["mute", "Без звука"]
+    ["mute", "Тихо"]
   ]);
   const profBtns = profs.map(([id, lbl]) => {
     const at = rA("data-style-profile", id);
@@ -169,40 +100,62 @@ export function createWelcomeStyleView({ go, callbacks }) {
     );
     const at = rA("data-style-shutter", id);
     return hb(
-      ".wb-style-pill!IXK",
+      ".wb-style-pill.wb-style-shutter-pill!WBK",
       () => selectShutter(id),
       at,
-      tri,
-      h("span", M.shutterNames[id])
+      h("span", M.shutterNames[id]),
+      tri
     );
   });
-  /** @param {string} t @param {HTMLElement} m @param {SVGElement | null} icEl @param {HTMLElement} body @param {string} [sp] */
-  const mkSec = (t, m, icEl, body, sp = "") => {
-    const hdr = h("div!WBE", h("span.wb-style-card-title!I", icEl, h("span", t)), m);
+  /** @param {string} t @param {HTMLElement} m @param {HTMLElement} body @param {string} [sp] */
+  const mkSec = (t, m, body, sp = "") => {
+    const hdr = h("div!WBE", h("span.wb-style-card-title", t), m);
     return h(`div${sp}.wb-s8-console-sec!C`, hdr, body);
   };
-  const cRow = h("div.wb-s8-coat-pills", { role: "radiogroup", l: "Оттенок" }, ...coatBtns);
-  const pRow = h("div.wb-style-profile-row", { role: "radiogroup", l: "Отклик" }, ...profBtns);
-  const sRow = h("div.wb-style-shutter-grid", { role: "radiogroup", l: "Затвор" }, ...shutBtns);
-  const coatSec = mkSec("Оттенок", coatMeta, null, cRow);
-  const profSec = mkSec("Отклик и сигналы", profMeta, ic("note", 13, "wb-style-sec-ic"), pRow);
-  const sId = "#wb-s8bc-shutter-sec.wb-style-shutter-sec";
-  const shutSec = mkSec(
-    "Щелчок затвора",
-    shutMeta,
-    ic("aperture", 13, "wb-style-sec-ic"),
-    sRow,
-    sId
+  const cRow = h(
+    "div.wb-s8-coat-pills",
+    { role: "radiogroup", l: "Оттенок интерфейса" },
+    ...coatBtns
   );
-  const k3 = h("span.wb-s1-kicker", C.s3Kicker);
-  const head = h("div.wb-s8bc-head!C", k3, h("h2#wb-s8bc-style-title.wb-style-title", C.s3Title));
+  const pRow = h(
+    "div.wb-style-profile-row",
+    { role: "radiogroup", l: "Профиль звука" },
+    ...profBtns
+  );
+  const sRow = h(
+    "div.wb-style-shutter-grid",
+    { role: "radiogroup", l: "Звук затвора" },
+    ...shutBtns
+  );
+  const coatSec = mkSec("Оттенок интерфейса", coatMeta, cRow);
+  const shutSec = mkSec(
+    "Звук затвора",
+    shutMeta,
+    sRow,
+    "#wb-s8bc-shutter-sec.wb-style-shutter-sec"
+  );
+  const soundCard = h("div.wb-s8-console!CN", mkSec("Звуки интерфейса", profMeta, pRow), shutSec);
+  const coatCard = h("div.wb-s8-console!CN", coatSec);
+
+  const head = h(
+    "div.wb-s8bc-head!C",
+    h("span.wb-s1-kicker", C.s3Kicker),
+    h("h2#wb-s8bc-style-title.wb-style-title", C.s3Title)
+  );
   const errBanner = h("p#wb-style-err.wb-style-err", { role: "alert" });
   errBanner.hidden = true;
-  const cons = h("div.wb-s8-console!CN", coatSec, profSec, shutSec, errBanner);
-  const layout = h("div.wb-s8bc-layout!CF", head, stage, cons);
-  const acts = W.acts(go, "v13-welcome-step2", "v13-welcome-step4", "wb-s8-style-next", C.s3Cta);
-  const pA = { "data-panel": "v13-welcome-step3" };
-  const panel = h("section#panel-step8.wb-step-panel.wb-style-panel!C", pA, layout, acts);
+  const layout = h("div.wb-s8bc-layout!CF", head, stage, coatCard, soundCard, errBanner);
+  const bottom = h(
+    "div.wb-s3-bottom!C",
+    h("div.wb-s3-hint", C.s3Hint),
+    W.acts(go, null, "v13-welcome-step4", "wb-s8-style-next", C.s3Cta)
+  );
+  const panel = h(
+    "section#panel-step3.wb-step-panel.wb-style-panel!C",
+    { "data-panel": "v13-welcome-step3", l: "Шаг 3: Настрой цвет и звук" },
+    layout,
+    bottom
+  );
 
   /** @param {string} k @param {HTMLElement} el @param {string} cls @param {number} ms */
   function pulse(k, el, cls, ms) {
@@ -235,9 +188,9 @@ export function createWelcomeStyleView({ go, callbacks }) {
   function syncUi() {
     const muted = soundMode === "mute";
     coatMeta.textContent = coatChipLbl.textContent = M.coatLabels[coating] || "Опал";
-    profMeta.textContent = M.profileMetas[soundMode];
-    shutMeta.textContent = muted ? "Выключено" : M.shutterMetas[shutterSoundId];
-    soundChipLbl.textContent = muted ? "Тихий режим" : M.shutterNames[shutterSoundId] || "Кристалл";
+    profMeta.textContent = M.profileLabels[soundMode];
+    shutMeta.textContent = muted ? "Без звука" : M.shutterNames[shutterSoundId];
+    soundChipLbl.textContent = muted ? "Без звука" : M.shutterNames[shutterSoundId] || "Кристалл";
     shutChipBtn.disabled = muted;
     [stage, waveEl, shutSec].forEach((el) => el.classList.toggle("is-muted", muted));
     syncR(coatBtns, "styleCoat", coating, false);
@@ -277,11 +230,7 @@ export function createWelcomeStyleView({ go, callbacks }) {
   /** @param {"kalimba" | "studio" | "mute"} next */
   function selectProfile(next) {
     if (next === "mute") {
-      try {
-        window.speechSynthesis?.cancel?.();
-      } catch {
-        /* noop */
-      }
+      cancelSpeech();
       AudioFX.setEnabled(false);
       const res = callbacks.onUpdateSettings?.({ audioFxEnabled: false });
       if (res && res.ok === false && res.quotaExceeded) return rollbackFromSettings(res.error);
@@ -331,6 +280,7 @@ export function createWelcomeStyleView({ go, callbacks }) {
     waveEl.classList.remove("is-burst");
     flashCurtain.classList.remove("is-flashing");
   }
+
   hydrate();
   const destroy = () => {
     pauseTransient();

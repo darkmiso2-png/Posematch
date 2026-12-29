@@ -62,6 +62,10 @@ export function createCameraTimerRunner(deps) {
 
     const voiceEntry = COUNTDOWN_VOICE[sec];
     if (voiceEntry) {
+      const now =
+        typeof performance !== "undefined" && typeof performance.now === "function"
+          ? performance.now()
+          : Date.now();
       const rawLang = deps.getVoiceLang
         ? deps.getVoiceLang()
         : resolveEffectiveVoiceLang(getState().settings);
@@ -69,9 +73,9 @@ export function createCameraTimerRunner(deps) {
         typeof rawLang === "string" && rawLang.trim().toUpperCase() === "EN" ? "EN" : "RU";
       if (voiceLang === "EN") {
         const enText = resolveVoiceHintText(voiceEntry.hintId, "", "EN") || voiceEntry.text;
-        speakHint(enText, deps.isVoiceEnabled(), Date.now(), 0, voiceEntry.hintId, true, "EN");
+        speakHint(enText, deps.isVoiceEnabled(), now, 0, voiceEntry.hintId, true, "EN");
       } else {
-        speakHint(voiceEntry.text, deps.isVoiceEnabled(), Date.now(), 0, voiceEntry.hintId, true);
+        speakHint(voiceEntry.text, deps.isVoiceEnabled(), now, 0, voiceEntry.hintId, true);
       }
     }
   }

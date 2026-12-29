@@ -11,7 +11,7 @@ const THRESH_TICKS = [70, 75, 80, 85, 90, 95];
 
 /** Классы интерактивных контролов Камеры, исключённые из Focus Mode, свайпа и подгонки оверлея. */
 const CAMERA_CONTROL_CLASSES = Object.freeze(
-  "cam-top cam-bottom morph-dock-wrap cam-queue-pill-wrap cam-denied-overlay cam-nopose-stage cam-nopose-card cam-spot-anchor cam-spot-whisper cam-anchor-btn cam-series-row cam-burst-pill cam-pozy-pill cam-pitch-perm-wrap cam-hud-whisper cam-pitch-tag cam-park-muted hud-pill dock-mentor-bar cam-pip-card cam-more-wrap cam-more-menu cam-active-flags".split(
+  "cam-top cam-bottom morph-dock-wrap cam-queue-pill-wrap cam-denied-overlay cam-freepose-wrap cam-freepose-bar cam-spot-anchor cam-spot-whisper cam-anchor-btn cam-series-row cam-burst-pill cam-pozy-pill cam-pitch-perm-wrap cam-hud-whisper cam-pitch-tag cam-park-muted hud-pill dock-mentor-bar cam-pip-card cam-more-wrap cam-more-menu cam-active-flags".split(
     " "
   )
 );

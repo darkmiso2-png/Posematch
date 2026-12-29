@@ -303,11 +303,11 @@ describe("Wave 2 Audit Polish — Frozen Acceptance Cases (AC-210..AC-219)", () 
     cam.cleanup();
   });
 
-  it("AC-219: Welcome keeps 9 steps while applying 4 coatings on Step 3, 85% title on Step 5, 0 парктроник, 0 ✦ on Step 9", () => {
+  it("AC-219: Welcome uses 4 compact steps while applying 4 coatings on Step 3, 85% title on Step 2, 0 парктроник, 0 ✦ on Step 4", () => {
     setupWave2Dom();
     expect(WELCOME_STYLE_META.coatOrder).toEqual(["opal", "sakura", "champagne", "mint"]);
-    expect(WELCOME_STEP_COPY.s5Title).toContain("85%");
-    expect(WELCOME_STEP_COPY.s5Title).not.toContain("88%");
+    expect(WELCOME_STEP_COPY.s2Title).toContain("85%");
+    expect(WELCOME_STEP_COPY.s2Title).not.toContain("88%");
 
     const root = document.createElement("div");
     const overlay = createWelcomeOverlay(root, { onExit: vi.fn() });
@@ -319,7 +319,7 @@ describe("Wave 2 Audit Polish — Frozen Acceptance Cases (AC-210..AC-219)", () 
       "mint"
     ]);
 
-    overlay.goToStep("v13-welcome-step9", 1);
+    overlay.goToStep("v13-welcome-step4", 1);
     const surpriseBtn = qEl(root, "#wb-s8-bubble-surprise");
     expect(surpriseBtn).toBeTruthy();
     expect(surpriseBtn?.textContent || "").not.toContain("✦");

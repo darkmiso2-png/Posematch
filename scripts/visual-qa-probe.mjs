@@ -59,7 +59,7 @@ export async function collectDomSnapshot(page, screen) {
       const welcomeOv = el.closest(".welcome-cinema-overlay");
       if (welcomeOv) {
         const step = welcomeOv.getAttribute("data-active-step") || "";
-        return (step === "v13-welcome-step5" || step === "v13-welcome-step7") &&
+        return (step === "v13-welcome-step2" || step === "v13-tour-audio") &&
           Boolean(el.closest(".is-locked"))
           ? "welcome-lock"
           : "welcome";
@@ -102,7 +102,7 @@ export async function collectDomSnapshot(page, screen) {
     const scopeRoot = openSheet || openWelcome || document.body;
 
     const textSel =
-      ".pose-title,.pose-sub,.my-pack-title,.my-pack-sub,.btn-pearl,.filter-chip,.ideas-filter-chip,.pose-opt-row b,.pose-opt-row span,.hub-count,.series-trigger-btn,.tab-lbl,.set-title,.seg-item,.calib-layer-btn,.calib-framing-btn,.calib-tool-btn,.ideas-hero-cta,.ideas-hero-title,.idea-pack-title,.idea-pack-sub,.gal-meta-title,.gal-stage-chip,.wb-style-card-meta,.wb-style-card-title,.wb-title,.wb-entry-title,.wb-xray-tap-hint";
+      ".pose-title,.pose-sub,.my-pack-title,.my-pack-sub,.btn-pearl,.filter-chip,.ideas-filter-chip,.pose-opt-row b,.pose-opt-row span,.hub-count,.series-trigger-btn,.tab-lbl,.set-title,.seg-item,.calib-layer-btn,.calib-framing-btn,.calib-tool-btn,.ideas-hero-cta,.ideas-hero-title,.idea-pack-title,.idea-pack-sub,.gal-meta-title,.gal-stage-chip,.wb-style-card-meta,.wb-style-card-title,.wb-title,.wb-entry-title,.wb-s4-entry-title,.wb-xray-tap-hint";
     const textNodes = [];
     for (const el of Array.from(scopeRoot.querySelectorAll(textSel))) {
       if (!isVisible(el)) continue;

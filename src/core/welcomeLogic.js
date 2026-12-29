@@ -1,4 +1,4 @@
-/** DOM-free логика 9-шагового приветственного онбординга Pozy (`[WELCOME-V13]`, Арка А) и Слоя 2. */
+/** DOM-free логика 4-шагового старта Pozy (`[WELCOME-V13-COMPACT]`), 3-шагового тура и 4 подсказок Слоя 2. */
 import { clamp } from "./poseMath.js";
 
 export const WELCOME_SEEN_KEY = "pozy_welcome_seen_v1";
@@ -6,23 +6,26 @@ export const WELCOME_AUDIO_LOCK_TOLERANCE_DEG = 14;
 export const COACH_HINT_KEYS = /** @type {const} */ ({
   posePills: "pozy_hint_pose_pills_v1",
   surpriseSwipe: "pozy_hint_surprise_swipe_v1",
-  galleryXray: "pozy_hint_gallery_xray_v1"
+  galleryXray: "pozy_hint_gallery_xray_v1",
+  cameraSoloTips: "pozy_hint_camera_solo_v1"
 });
 export const WELCOME_STEP_IDS = /** @type {const} */ ([
   "v13-welcome-step1",
   "v13-welcome-step2",
   "v13-welcome-step3",
-  "v13-welcome-step4",
-  "v13-welcome-step5",
-  "v13-welcome-step6",
-  "v13-welcome-step7",
-  "v13-welcome-step8",
-  "v13-welcome-step9"
+  "v13-welcome-step4"
+]);
+export const WELCOME_TOUR_STEP_IDS = /** @type {const} */ ([
+  "v13-tour-tips",
+  "v13-tour-audio",
+  "v13-tour-xray"
 ]);
 export const WELCOME_AUDIO_LIMB_ORDER = /** @type {const} */ (["armR", "armL", "legL", "legR"]);
 
 /** @typedef {(typeof WELCOME_STEP_IDS)[number]} WelcomeStepId */
-/** @typedef {"firstRun" | "replay"} WelcomeOpenMode */
+/** @typedef {(typeof WELCOME_TOUR_STEP_IDS)[number]} WelcomeTourStepId */
+/** @typedef {WelcomeStepId | WelcomeTourStepId} WelcomeAnyStepId */
+/** @typedef {"firstRun" | "replay" | "tour"} WelcomeOpenMode */
 /** @typedef {"surprise" | "ideas" | "upload" | "camera" | "skip" | "closeReplay"} WelcomeExitAction */
 /** @typedef {keyof typeof COACH_HINT_KEYS} CoachHintId */
 /** @typedef {(typeof WELCOME_AUDIO_LIMB_ORDER)[number]} WelcomeAudioLimbId */
@@ -72,6 +75,11 @@ const LIMB_CUES = /** @type {const} */ ({
   }
 });
 
+/** @param {string} stepId @returns {boolean} */
+function isTourStep(stepId) {
+  return WELCOME_TOUR_STEP_IDS.includes(/** @type {WelcomeTourStepId} */ (stepId));
+}
+
 /** @param {{ seenValue: string | null | undefined, hasStartupImport: boolean }} opts @returns {boolean} */
 export function shouldAutoShowWelcome(opts) {
   return Boolean(opts && !opts.hasStartupImport && opts.seenValue !== "1");
@@ -82,22 +90,32 @@ export function shouldShowCoachHint(hintId, seenValue) {
   return Object.prototype.hasOwnProperty.call(COACH_HINT_KEYS, hintId) && seenValue !== "1";
 }
 
-/** @param {string} stepId @returns {number} */
-export function resolveWelcomeStepIndex(stepId) {
+/** @param {string} stepId @param {WelcomeOpenMode} [mode] @returns {number} */
+export function resolveWelcomeStepIndex(stepId, mode = "firstRun") {
+  if (mode === "tour" || isTourStep(stepId)) {
+    return WELCOME_TOUR_STEP_IDS.indexOf(/** @type {WelcomeTourStepId} */ (stepId));
+  }
   return WELCOME_STEP_IDS.indexOf(/** @type {WelcomeStepId} */ (stepId));
 }
 
-/** @param {WelcomeStepId} stepId @param {-1 | 1} delta @returns {WelcomeStepId | null} */
-export function getNextWelcomeStep(stepId, delta) {
-  const idx = resolveWelcomeStepIndex(stepId);
+/**
+ * @param {WelcomeAnyStepId} stepId
+ * @param {-1 | 1} delta
+ * @param {WelcomeOpenMode} [mode]
+ * @returns {WelcomeAnyStepId | null}
+ */
+export function getNextWelcomeStep(stepId, delta, mode = "firstRun") {
+  const useTour = mode === "tour" || isTourStep(stepId);
+  const list = useTour ? WELCOME_TOUR_STEP_IDS : WELCOME_STEP_IDS;
+  const idx = resolveWelcomeStepIndex(stepId, useTour ? "tour" : mode);
   if (idx < 0) return null;
   const next = idx + (delta >= 0 ? 1 : -1);
-  return next >= 0 && next < WELCOME_STEP_IDS.length ? WELCOME_STEP_IDS[next] : null;
+  return next >= 0 && next < list.length ? list[next] : null;
 }
 
 /** @param {WelcomeExitAction} action @param {WelcomeOpenMode} mode @returns {WelcomeExitRoute} */
 export function resolveWelcomeExitRoute(action, mode) {
-  const persistSeen = mode !== "replay";
+  const persistSeen = mode === "firstRun";
   if (!persistSeen && (action === "closeReplay" || action === "skip")) {
     return { targetScreen: null, openSheet: null, activateCamera: false, persistSeen: false };
   }
@@ -117,7 +135,7 @@ export function resolveWelcomeExitRoute(action, mode) {
 }
 
 /**
- * Вычисляет 1:1 матрицу смещения, наклона и масштаба живого кадра и живого скелета Шага 5
+ * Вычисляет 1:1 матрицу смещения, наклона и масштаба живого кадра и живого скелета тренажёра `85%`
  * относительно неподвижного эталонного контура (DOM-free).
  * @param {{ score?: number | null, stageW?: number | null, stageH?: number | null, imgW?: number | null, imgH?: number | null, anchorY?: number | null }} [input]
  * @returns {WelcomeStep5FrameTransform}
@@ -269,7 +287,7 @@ export function formatWelcomeCatalogCount(totalPoses) {
 }
 
 /**
- * Вычисляет 1:1 `cover`-кроп фото для сцены X-Ray (Шаг 8) с сохранением headroom (`anchorY`).
+ * Вычисляет 1:1 `cover`-кроп фото для сцены X-Ray и тренажёра с сохранением headroom (`anchorY`).
  * @param {{ stageW: number, stageH: number, imgW: number, imgH: number, anchorY?: number }} opts
  */
 export function computeWelcomeCoverTransform(opts) {

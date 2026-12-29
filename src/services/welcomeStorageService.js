@@ -1,6 +1,6 @@
 /**
- * Безопасное хранилище флагов приветственного онбординга и Слоя 2 (`localStorage`)
- * + детектор входящих deep-link (`#pose=`, `?pose=`, `?share-target=1`, `?share-error=`).
+ * Безопасное хранилище флагов 4-шагового приветственного онбординга и 4 подсказок Слоя 2 (`localStorage`)
+ * + детектор входящих deep-link (`#pose=`, `?pose=`, `#idea=`, `?share-target=1`, `?share-error=`).
  */
 
 import { extractIdeaPoseIdFromUrl, extractPosePayloadFromUrl } from "../core/poseQrCodec.js";

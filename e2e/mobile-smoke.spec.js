@@ -145,11 +145,39 @@ test.describe("Pozy mobile smoke (390x844)", () => {
       expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.innerWidth);
     }
 
+    const tourBtn = page.locator('#screen-settings [data-action="open-pozy-tour"]').first();
+    await tourBtn.scrollIntoViewIfNeeded();
+    await tourBtn.click();
+
+    const tourOverlay = page.locator(".welcome-cinema-overlay");
+    await expect(tourOverlay).toBeVisible({ timeout: 5_000 });
+    await expect(tourOverlay).toHaveAttribute("data-mode", "tour");
+    await expect(tourOverlay).toHaveAttribute("data-active-step", "v13-tour-tips");
+    await expect(tourOverlay.locator("#wb-stories")).toHaveAttribute("aria-valuemax", "3");
+    await expect(tourOverlay.locator("#wb-top-back")).toBeHidden();
+
+    const tourNext = () => tourOverlay.locator(".wb-step-panel.is-active button.btn-pearl").first();
+    await tourNext().click();
+    await expect(tourOverlay).toHaveAttribute("data-active-step", "v13-tour-audio");
+    await expect(tourOverlay.locator("#wb-top-back")).toBeVisible();
+    await tourOverlay.locator("#wb-voice-pill").click();
+
+    await tourNext().click();
+    await expect(tourOverlay).toHaveAttribute("data-active-step", "v13-tour-xray");
+    await tourNext().click();
+    await expect(tourOverlay).toBeHidden({ timeout: 5_000 });
+    await expect(page.locator("#screen-settings")).toBeVisible();
+
+    const postTourOverflow = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      innerWidth: window.innerWidth
+    }));
+    expect(postTourOverflow.scrollWidth).toBeLessThanOrEqual(postTourOverflow.innerWidth);
     expect(consoleErrors, `Unexpected console.error: ${consoleErrors.join(" | ")}`).toEqual([]);
     expect(pageErrors, `Unexpected pageerror: ${pageErrors.join(" | ")}`).toEqual([]);
   });
 
-  test("cold-start Welcome opens automatically with 0 getUserMedia calls, skips to Ideas, and persists seen flag", async ({
+  test("cold-start 4-step Welcome opens automatically with 0 getUserMedia calls, toggles #wb-top-back, and skips to Ideas", async ({
     page
   }) => {
     /** @type {string[]} */
@@ -180,12 +208,19 @@ test.describe("Pozy mobile smoke (390x844)", () => {
     const overlay = page.locator(".welcome-cinema-overlay");
     await expect(overlay).toBeVisible({ timeout: 10_000 });
     await expect(overlay).toHaveAttribute("data-active-step", "v13-welcome-step1");
-    expect(await page.evaluate(() => /** @type {any} */ (window).__pozyE2eGetUserMediaCalls)).toBe(0);
+    await expect(overlay.locator("#wb-stories")).toHaveAttribute("aria-valuemax", "4");
+    await expect(overlay.locator("#wb-top-back")).toBeHidden();
+    expect(await page.evaluate(() => /** @type {any} */ (window).__pozyE2eGetUserMediaCalls)).toBe(
+      0
+    );
 
-    const nextBtn = overlay.locator("button.btn-pearl").locator("visible=true").first();
-    await nextBtn.click();
+    const nextBtn = () => overlay.locator(".wb-step-panel.is-active button.btn-pearl").first();
+    await nextBtn().click();
     await expect(overlay).toHaveAttribute("data-active-step", "v13-welcome-step2");
-    expect(await page.evaluate(() => /** @type {any} */ (window).__pozyE2eGetUserMediaCalls)).toBe(0);
+    await expect(overlay.locator("#wb-top-back")).toBeVisible();
+    expect(await page.evaluate(() => /** @type {any} */ (window).__pozyE2eGetUserMediaCalls)).toBe(
+      0
+    );
 
     const overflow = await page.evaluate(() => ({
       scrollWidth: document.documentElement.scrollWidth,
@@ -199,7 +234,9 @@ test.describe("Pozy mobile smoke (390x844)", () => {
     await expect(overlay).toBeHidden({ timeout: 5_000 });
     await expect(page.locator("#screen-ideas")).toBeVisible({ timeout: 5_000 });
     expect(await page.evaluate(() => localStorage.getItem("pozy_welcome_seen_v1"))).toBe("1");
-    expect(await page.evaluate(() => /** @type {any} */ (window).__pozyE2eGetUserMediaCalls)).toBe(0);
+    expect(await page.evaluate(() => /** @type {any} */ (window).__pozyE2eGetUserMediaCalls)).toBe(
+      0
+    );
     expect(consoleErrors, `Unexpected console.error: ${consoleErrors.join(" | ")}`).toEqual([]);
     expect(pageErrors, `Unexpected pageerror: ${pageErrors.join(" | ")}`).toEqual([]);
   });

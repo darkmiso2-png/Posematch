@@ -1,6 +1,6 @@
 /**
- * Шаг 7 («Голос и звук»): 4-точечная слепая мини-игра Вариант А (`armR -> armL -> legL -> legR`, <= 14°),
- * сигналы наведения (`AudioFX.proximityPing` + `resetProximityGate`), прямой `speechSynthesis` (`ru-RU`) и 0 emerald в JS.
+ * Тур Шаг 2 (`v13-tour-audio`, «Голос и звук»): 4-точечная слепая мини-игра (`armR -> armL -> legL -> legR`, <= 14°),
+ * сигналы наведения (`AudioFX.proximityPing` + `resetProximityGate`), единый `audioVoiceService` и 0 emerald в JS.
  */
 import { WELCOME_AUDIO_POSE as POSE, WELCOME_STEP_COPY as C } from "../core/welcomeContentData.js";
 import {
@@ -10,6 +10,7 @@ import {
   createWelcomeAudioGameState as initGame
 } from "../core/welcomeLogic.js";
 import { AudioFX } from "../services/audioFx.js";
+import { cancelSpeech, speakRussianHint } from "../services/audioVoiceService.js";
 import { Haptics } from "../services/hapticsService.js";
 import { P } from "./welcomeExploreViews.js";
 import { W } from "./welcomeFinishView.js";
@@ -29,7 +30,7 @@ const tryRun = (fn) => {
   }
 };
 
-/** @param {{ overlayEl: HTMLElement, go: (stepId: import("../core/welcomeLogic.js").WelcomeStepId, dir: -1 | 1) => void }} deps */
+/** @param {{ overlayEl: HTMLElement, go: (stepId: import("../core/welcomeLogic.js").WelcomeAnyStepId, dir: -1 | 1) => void }} deps */
 export function createWelcomeAudioGameView({ overlayEl, go }) {
   const { h, hb, hi, s, ic } = W;
   const { line, circ, ell } = P;
@@ -103,28 +104,33 @@ export function createWelcomeAudioGameView({ overlayEl, go }) {
   const rBtn = hb("#wb-audio-reroll-2d!HI", onReroll, rerollFace);
   const bWrap = h("div!I", { a: 1, s: "align-items:flex-end;gap:5px;height:20px" }, ...barEls);
   const rRow = h("div!WBE", h("div!WE", bWrap, h("div!C", scoreEl, tempoEl)), rBtn);
-  const s7A = W.acts(go, "v13-welcome-step6", "v13-welcome-step8", "wb-s5-audio-next", C.s7Cta);
-  const dock = W.dock(h("div!WBE", h("h2.wb-title", C.s7Title), stagePillEl), m7.el, rRow, s7A);
+  const acts = W.acts(go, null, "v13-tour-xray", "wb-s5-audio-next", C.tourAudioCta);
+  const dock = W.dock(
+    h("div!WBE", h("h2.wb-title", C.tourAudioTitle), stagePillEl),
+    m7.el,
+    rRow,
+    acts
+  );
   dock.setAttribute("style", "position:relative;z-index:3");
   const vSt = { s: "position:relative;z-index:3;pointer-events:none;margin-top:auto" };
   const vWrap = h("div!WX", vSt, voicePill);
-  const pA = { "data-panel": "v13-welcome-step7", "data-game-mode": "a", s: "--pt:78px;--pg:10px" };
+  const pA = {
+    "data-panel": "v13-tour-audio",
+    "data-game-mode": "a",
+    l: "Тур 2: Тренировка по голосу",
+    s: "--pt:78px;--pg:10px"
+  };
   const panel = h("section#panel-step5.wb-step-panel.wb-audio-panel!C", pA, posePad, vWrap, dock);
 
-  const cancelSpeech = () => tryRun(() => window.speechSynthesis?.cancel?.());
   /** @param {string} text */
   function speakCue(text) {
-    const ss = window.speechSynthesis;
-    const ok = g0.voice && AudioFX.audioFxEnabled && typeof ss?.speak === "function";
-    if (!ok || typeof SpeechSynthesisUtterance === "undefined") return;
-    tryRun(() => {
-      ss.cancel?.();
-      const u = new SpeechSynthesisUtterance(text);
-      Object.assign(u, { lang: "ru-RU", rate: 1.08, pitch: 1.02 });
-      const ru = (ss.getVoices?.() || []).find((v) => /^ru/i.test(String(v.lang || "")));
-      if (ru) u.voice = ru;
-      ss.speak(u);
-    });
+    if (!g0.voice || !AudioFX.audioFxEnabled || !text) return;
+    const now =
+      typeof performance !== "undefined" && typeof performance.now === "function"
+        ? performance.now()
+        : Date.now();
+    cancelSpeech();
+    speakRussianHint(text, true, now, 0, "", true, "RU");
   }
 
   /** @param {number} score @param {number} gapMs @param {boolean} force */
@@ -158,6 +164,7 @@ export function createWelcomeAudioGameView({ overlayEl, go }) {
     }
     return { wt, ht, x0, y0, iw, ih, live, baseAngles };
   }
+
   /** @param {ReturnType<typeof gameView>} view */
   function renderPoseSvg(view) {
     const { wt, ht, x0, y0, iw, ih, live } = computeRig();
@@ -218,6 +225,7 @@ export function createWelcomeAudioGameView({ overlayEl, go }) {
     const hA = { "data-limb-handle": view.activePart, s: hS };
     handlesLayer.appendChild(h("div.wb-s5-handle!G", hA, r1, r2, core, tag));
   }
+
   function render() {
     const v = gameView(g0.st);
     panel.classList.toggle("is-locked", g0.on && v.allLocked);
@@ -242,12 +250,14 @@ export function createWelcomeAudioGameView({ overlayEl, go }) {
     m7.mascot.update({ fixedExpression: ex });
     if (g0.on) renderPoseSvg(v);
   }
+
   function releaseDrag() {
     if (dragId === null) return;
     const id = dragId;
     dragId = null;
     tryRun(() => posePad.releasePointerCapture?.(id));
   }
+
   /** @param {PointerEvent} ev */
   function handleDrag(ev) {
     const prev = gameView(g0.st);
@@ -286,12 +296,14 @@ export function createWelcomeAudioGameView({ overlayEl, go }) {
   });
   posePad.addEventListener("pointermove", (ev) => dragId !== null && handleDrag(ev));
   for (const t of ["pointerup", "pointercancel"]) posePad.addEventListener(t, releaseDrag);
+
   const pauseTransient = () => {
     releaseDrag();
     cancelSpeech();
     AudioFX.resetProximityGate();
     flashEl.classList.remove("is-flashing");
   };
+
   /** @param {"fresh" | "aim" | "locked"} [preset] */
   function resetGame(preset = "fresh") {
     pauseTransient();
@@ -301,6 +313,7 @@ export function createWelcomeAudioGameView({ overlayEl, go }) {
     g0.st = initGame(o);
     render();
   }
+
   /** @param {boolean} on */
   const setActive = (on) => {
     g0.on = on;
@@ -309,10 +322,12 @@ export function createWelcomeAudioGameView({ overlayEl, go }) {
     pauseTransient();
     panel.classList.remove("is-locked", "is-hint");
   };
+
   const destroy = () => {
     pauseTransient();
     m7.mascot.destroy();
   };
+
   render();
   const renderSvg = () => g0.on && renderPoseSvg(gameView(g0.st));
   return { panel, togglesEl, resetGame, setActive, renderSvg, pauseTransient, destroy };

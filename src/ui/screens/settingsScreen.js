@@ -18,6 +18,7 @@ import { createSectionLabel } from "./settingsViewHelpers.js";
  * @property {(text: string, opts?: { star?: boolean, tone?: "default" | "error" }) => void} [onToast]
  * @property {() => void} [onReload]
  * @property {() => void} [onReplayWelcome]
+ * @property {() => void} [onOpenTour]
  */
 
 /**
@@ -112,7 +113,8 @@ export function createSettingsScreen(root, actions) {
   scroll.appendChild(createSectionLabel("О приложении"));
   const aboutCard = createAboutPozyCard({
     onTap: handleAboutTap,
-    onReplayWelcome: actions.onReplayWelcome
+    onReplayWelcome: actions.onReplayWelcome,
+    onOpenTour: actions.onOpenTour
   });
   scroll.appendChild(aboutCard.el);
 

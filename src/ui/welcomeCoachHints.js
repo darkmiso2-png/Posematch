@@ -1,6 +1,6 @@
 /**
- * Одноразовые микро-подсказки первого касания Слоя 2 (`[WELCOME-V13]`):
- * `posePills`, `surpriseSwipe` и `galleryXray` (0 тостов, 0 emerald).
+ * Одноразовые микро-подсказки первого касания Слоя 2 (`[WELCOME-V13-COMPACT]`):
+ * `posePills`, `surpriseSwipe`, `galleryXray` и `cameraSoloTips` (0 тостов, 0 emerald, 0 backdrop-filter).
  */
 
 import { WELCOME_COACH_HINT_COPY } from "../core/welcomeContentData.js";
@@ -12,6 +12,7 @@ import { createSquircleMascot } from "./squircleMascot.js";
 /** @typedef {import("../core/welcomeLogic.js").CoachHintId} CoachHintId */
 /** @typedef {{ el: HTMLButtonElement, dismiss: () => void, destroy: () => void }} OneShotCoachHintHandle */
 /** @typedef {{ sync: (opts: { canXray: boolean, xrayActive: boolean }) => void, dismiss: () => void, destroy: () => void }} GalleryXrayCoachHintHandle */
+/** @typedef {{ sync: (opts: { show: boolean, lang?: string } | boolean) => void, dismiss: () => void, destroy: () => void }} CameraSoloTipsCoachHintHandle */
 
 /** @param {string | undefined} lang @returns {"ru" | "en"} */
 const resolveHintLang = (lang) =>
@@ -39,13 +40,12 @@ function detachNodeSafe(node) {
  * @param {() => void} onPress
  */
 function buildHintButton(hintId, lang, extraClass, onPress) {
-  const langKey = resolveHintLang(lang);
+  let langKey = resolveHintLang(lang);
   const btn = document.createElement("button");
   btn.type = "button";
   btn.className = `wb-coach-hint ${extraClass}`;
   btn.dataset.coachHint = hintId;
   btn.setAttribute("data-coach-hint", hintId);
-  btn.setAttribute("aria-label", langKey === "en" ? "Dismiss Pozy hint" : "Скрыть подсказку Пози");
 
   const mascotWrap = document.createElement("span");
   mascotWrap.className = "wb-coach-hint-mascot";
@@ -60,8 +60,18 @@ function buildHintButton(hintId, lang, extraClass, onPress) {
 
   const textEl = document.createElement("span");
   textEl.className = "wb-coach-hint-text";
-  textEl.textContent = WELCOME_COACH_HINT_COPY[hintId][langKey];
   btn.append(mascotWrap, textEl);
+
+  /** @param {string | undefined} nextLang */
+  const setLang = (nextLang) => {
+    langKey = resolveHintLang(nextLang);
+    btn.setAttribute(
+      "aria-label",
+      langKey === "en" ? "Dismiss Pozy hint" : "Скрыть подсказку Пози"
+    );
+    textEl.textContent = WELCOME_COACH_HINT_COPY[hintId][langKey];
+  };
+  setLang(lang);
 
   /** @param {Event} e */
   const handleClick = (e) => {
@@ -74,6 +84,7 @@ function buildHintButton(hintId, lang, extraClass, onPress) {
 
   return {
     el: btn,
+    setLang,
     destroy() {
       btn.removeEventListener("click", handleClick);
       mascot.destroy();
@@ -120,6 +131,7 @@ export function mountSurpriseSwipeCoachHint(container, lang = "RU") {
 export function createGalleryXrayCoachHint(slotEl, lang = "RU") {
   /** @type {ReturnType<typeof buildHintButton> | null} */
   let mounted = null;
+  let dismissedInSession = false;
   const hideSlot = () => {
     if (!slotEl) return;
     slotEl.hidden = true;
@@ -132,6 +144,7 @@ export function createGalleryXrayCoachHint(slotEl, lang = "RU") {
     hideSlot();
   };
   const dismiss = () => {
+    dismissedInSession = true;
     markCoachHintSeen("galleryXray");
     destroy();
   };
@@ -140,13 +153,64 @@ export function createGalleryXrayCoachHint(slotEl, lang = "RU") {
   return {
     sync({ canXray, xrayActive }) {
       if (!slotEl) return;
-      if (!canXray || xrayActive || isCoachHintSeen("galleryXray")) {
+      if (!canXray || xrayActive || dismissedInSession || isCoachHintSeen("galleryXray")) {
         destroy();
         return;
       }
       if (!mounted) {
         mounted = buildHintButton("galleryXray", lang, "wb-coach-hint--gallery-xray", dismiss);
         slotEl.replaceChildren(mounted.el);
+      }
+      slotEl.hidden = false;
+      slotEl.setAttribute("aria-hidden", "false");
+    },
+    dismiss,
+    destroy
+  };
+}
+
+/** @param {HTMLElement | null | undefined} slotEl @param {string} [lang] @returns {CameraSoloTipsCoachHintHandle} */
+export function createCameraSoloTipsCoachHint(slotEl, lang = "RU") {
+  /** @type {ReturnType<typeof buildHintButton> | null} */
+  let mounted = null;
+  let dismissedInSession = false;
+  const hideSlot = () => {
+    if (!slotEl) return;
+    slotEl.hidden = true;
+    slotEl.setAttribute("aria-hidden", "true");
+  };
+  const destroy = () => {
+    mounted?.destroy();
+    mounted = null;
+    if (slotEl) slotEl.replaceChildren();
+    hideSlot();
+  };
+  const dismiss = () => {
+    dismissedInSession = true;
+    markCoachHintSeen("cameraSoloTips");
+    destroy();
+  };
+  hideSlot();
+
+  return {
+    sync(opts) {
+      if (!slotEl) return;
+      const show = typeof opts === "boolean" ? opts : Boolean(opts?.show);
+      const nextLang = typeof opts === "object" && opts?.lang ? opts.lang : lang;
+      if (!show || dismissedInSession || isCoachHintSeen("cameraSoloTips")) {
+        destroy();
+        return;
+      }
+      if (!mounted) {
+        mounted = buildHintButton(
+          "cameraSoloTips",
+          nextLang,
+          "wb-coach-hint--camera-solo",
+          dismiss
+        );
+        slotEl.replaceChildren(mounted.el);
+      } else {
+        mounted.setLang(nextLang);
       }
       slotEl.hidden = false;
       slotEl.setAttribute("aria-hidden", "false");

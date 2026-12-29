@@ -154,27 +154,29 @@ describe("QA Wave 4 Regression: Camera Flow (BUG-48, BUG-58, BUG-63, BUG-03, BUG
     view.cleanup();
   });
 
-  it("BUG-63: shows .cam-nopose-card when activeReference is null, wires actions & hides Авто mode", () => {
+  it("BUG-63: shows open #cam-freepose-wrap when activeReference is null, wires 3 actions & hides Авто mode", () => {
     getState().activeReference = null;
     const onOpenUploadPhoto = vi.fn();
     const view = mountCamera({ onOpenUploadPhoto });
 
-    const card = /** @type {HTMLElement | null} */ (root.querySelector(".cam-nopose-card"));
-    expect(card).not.toBeNull();
-    expect(card?.querySelector(".pozy-squircle")).not.toBeNull();
+    expect(root.querySelector(".cam-nopose-card")).toBeNull();
+    const freeWrap = /** @type {HTMLElement | null} */ (root.querySelector("#cam-freepose-wrap"));
+    expect(freeWrap).not.toBeNull();
+    expect(freeWrap?.hidden).toBe(false);
+    expect(freeWrap?.querySelector(".pozy-squircle")).not.toBeNull();
 
     const btnIdeas = /** @type {HTMLButtonElement | null} */ (
-      root.querySelector("#btn-nopose-ideas")
+      root.querySelector("#btn-cam-freepose-ideas")
     );
     const btnChoose = /** @type {HTMLButtonElement | null} */ (
-      root.querySelector("#btn-nopose-choose")
+      root.querySelector("#btn-cam-freepose-choose")
     );
     const btnUpload = /** @type {HTMLButtonElement | null} */ (
-      root.querySelector("#btn-nopose-upload")
+      root.querySelector("#btn-cam-freepose-upload")
     );
-    expect(btnIdeas?.querySelector(".cam-ai-title")?.textContent).toContain("Подкинь идею");
-    expect(btnChoose?.querySelector("span")?.textContent).toContain("Выбрать позу");
-    expect(btnUpload?.querySelector("span")?.textContent).toContain("Из фото");
+    expect(btnIdeas?.textContent).toBe("Подкинь идею");
+    expect(btnChoose?.querySelector("span")?.textContent).toBe("Позы");
+    expect(btnUpload?.querySelector("span")?.textContent).toBe("Из фото");
 
     const autoBtn = /** @type {HTMLButtonElement | null} */ (
       root.querySelector('button[data-mode="auto"]')
@@ -191,24 +193,24 @@ describe("QA Wave 4 Regression: Camera Flow (BUG-48, BUG-58, BUG-63, BUG-03, BUG
     btnChoose?.click();
     expect(getState().currentScreen).toBe("hub");
 
-    // Убрать позу в «Режим» переводит в свободную съёмку (+ Выбрать позу) без возврата карточки
+    // Убрать позу в «Вид» переводит обратно в открытый видоискатель с панелью 3 действий
     navigateTo("camera");
     setActiveReference(makeRef("pose-clear-test"));
     view.render(getState());
-    expect(root.querySelector("#cam-nopose-stage")?.hasAttribute("hidden")).toBe(true);
+    expect(freeWrap?.hidden).toBe(true);
 
-    root.querySelector("#btn-morph-mode")?.dispatchEvent(/** @type {any} */ ({ type: "click" }));
+    root.querySelector("#btn-morph-view")?.dispatchEvent(/** @type {any} */ ({ type: "click" }));
     root.querySelector("#btn-clear-pose")?.dispatchEvent(/** @type {any} */ ({ type: "click" }));
     expect(getState().activeReference).toBeNull();
-    expect(root.querySelector("#cam-nopose-stage")?.hasAttribute("hidden")).toBe(true);
-    expect(
-      root.querySelector("#btn-cam-freepose-choose")?.parentElement?.hasAttribute("hidden")
-    ).toBe(false);
+    expect(root.querySelector(".cam-nopose-card")).toBeNull();
+    expect(freeWrap?.hidden).toBe(false);
     view.cleanup();
 
-    // Без onOpenUploadPhoto кнопка «Загрузить фото» переводит в «hub»
+    // Без onOpenUploadPhoto кнопка «Из фото» переводит в «hub»
     const fallbackView = mountCamera();
-    root.querySelector("#btn-nopose-upload")?.dispatchEvent(/** @type {any} */ ({ type: "click" }));
+    root
+      .querySelector("#btn-cam-freepose-upload")
+      ?.dispatchEvent(/** @type {any} */ ({ type: "click" }));
     expect(getState().currentScreen).toBe("hub");
     fallbackView.cleanup();
   });

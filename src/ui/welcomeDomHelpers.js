@@ -1,5 +1,5 @@
 /**
- * Общие DOM/SVG-хелперы (`W`) для экранов Welcome (`pre-extract` из `welcomeFinishView.js`, Wave 2).
+ * Общие DOM/SVG-хелперы (`W`) для экранов 4-шагового старта и 3-шагового тура Welcome (`[WELCOME-V13-COMPACT]`).
  */
 import { createSquircleMascot } from "./squircleMascot.js";
 
@@ -16,18 +16,20 @@ const CLS = Object.fromEntries(
 /** @type {Record<string, string>} */
 const ICONS = {
   back: "M15 18l-6-6 6-6",
+  next: "M9 18l6-6-6-6",
+  shield: "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z",
+  deck: "M6 4h11a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z|M9 2h9a2 2 0 0 1 2 2v13",
+  compass:
+    "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z|M16.24 7.76l-2.12 6.36-6.36 2.12 2.12-6.36 6.36-2.12z",
+  photo:
+    "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z|M8.5 7a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3z|M21 15l-5-5L5 21",
+  camFill:
+    "M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z|M12 9a4 4 0 1 0 0 8a4 4 0 1 0 0-8z",
   lock: "M7 11h10a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2z|M8 11V7a4 4 0 0 1 8 0v4",
   upload: "M12 16V4|M7 9l5-5 5 5|M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2",
   camera:
     "M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2|M12 8.5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7z",
   ideas: "M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2L12 3z",
-  low_angle: "M12 19V5|M6 11l6-6 6 6",
-  bare_wall:
-    "M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z|M3 10h18M9 4v6M15 10v10",
-  street:
-    "M6 3h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z|M9 9h.01M15 9h.01M9 13h.01M15 13h.01M10 21v-4h4v4",
-  spark: "m12 3 1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2z",
-  check: "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z|m9 12 2 2 4-4",
   aperture:
     "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z|M12 8.5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7z|M12 3l2.5 5.8M20.6 9.2l-5.5 1.2M17.3 19.3l-3.5-4.2M6.7 19.3l3.5-4.2M3.4 9.2l5.5 1.2",
   note: "M9 18V5l12-2v13|M6 15a3 3 0 1 0 0 6a3 3 0 1 0 0-6z|M18 13a3 3 0 1 0 0 6a3 3 0 1 0 0-6z",
@@ -120,12 +122,20 @@ function ic(name, sz = 16, cls = "", sw = 2) {
   return s("svg", a, ...(ICONS[name] || ICONS.ideas).split("|").map((d) => s("path", { d })));
 }
 
-/** @param {(id: import("../core/welcomeLogic.js").WelcomeStepId, dir: -1 | 1) => void} go @param {import("../core/welcomeLogic.js").WelcomeStepId | null} prev @param {import("../core/welcomeLogic.js").WelcomeStepId} next @param {string} id @param {string} txt @param {HTMLElement | null} [mid] */
+/**
+ * @param {(id: import("../core/welcomeLogic.js").WelcomeAnyStepId, dir: -1 | 1) => void} go
+ * @param {import("../core/welcomeLogic.js").WelcomeAnyStepId | null} prev
+ * @param {import("../core/welcomeLogic.js").WelcomeAnyStepId | (() => void)} next
+ * @param {string} id
+ * @param {string} txt
+ * @param {HTMLElement | null} [mid]
+ */
 function acts(go, prev, next, id, txt, mid = null) {
   const bk = prev
     ? hb(".wb-back-btn!GK", () => go(prev, -1), { l: "Назад" }, ic("back", 20, "", 2.2))
     : null;
-  const nx = hb(`#${id}.btn-pearl.wb-cta-pearl!F`, () => go(next, 1), txt);
+  const onNx = typeof next === "function" ? next : () => go(next, 1);
+  const nx = hb(`#${id}.btn-pearl.wb-cta-pearl!F`, onNx, txt);
   return h("div!WE", { s: "margin-top:2px" }, bk, mid, nx);
 }
 
@@ -205,7 +215,62 @@ function heroMascot(size, onTap) {
   return m;
 }
 
+/** @param {HTMLElement} el @param {boolean} on */
+function vis(el, on) {
+  el.hidden = !on;
+  el.style.display = on ? "inline-flex" : "none";
+}
+
+/** @param {number} count @param {(idx: number) => void} onJump */
+function stories(count, onJump) {
+  const segs = Array.from({ length: count }, () =>
+    h("span.wb-story-seg", h("span.wb-story-track!RP", h("span.wb-story-fill!AP")))
+  );
+  const st = h(
+    "div#wb-stories.wb-stories!K",
+    {
+      role: "progressbar",
+      l: "Шаги знакомства",
+      "aria-valuemin": 1,
+      "aria-valuemax": count,
+      "aria-valuenow": 1,
+      s: `--wb-seg-count:${count}`
+    },
+    ...segs
+  );
+  st.addEventListener("click", (ev) => {
+    const r = st.getBoundingClientRect?.();
+    if (!r?.width) return;
+    const n = Number(st.getAttribute("aria-valuemax")) || count;
+    onJump(Math.max(0, Math.min(n - 1, Math.floor(((ev.clientX - r.left) / r.width) * n))));
+  });
+  return { st, segs };
+}
+
+/** @param {HTMLElement} ov @param {(dir: -1 | 1) => void} onSwipe */
+function swipe(ov, onSwipe) {
+  const st = { on: false, x: 0, y: 0 };
+  ov.addEventListener("pointerdown", (ev) => {
+    const el = /** @type {HTMLElement | null} */ (ev.target);
+    if (!el?.closest?.("input[type='range'], #wb-s5-pose-pad")) {
+      Object.assign(st, { on: true, x: ev.clientX, y: ev.clientY });
+    }
+  });
+  ov.addEventListener("pointercancel", () => {
+    st.on = false;
+  });
+  ov.addEventListener("pointerup", (ev) => {
+    if (!st.on) return;
+    st.on = false;
+    const [dx, dy] = [ev.clientX - st.x, ev.clientY - st.y];
+    if (Math.abs(dx) >= 48 && Math.abs(dx) >= Math.abs(dy) * 1.2) onSwipe(dx < 0 ? 1 : -1);
+  });
+  return () => {
+    st.on = false;
+  };
+}
+
 /** @param {string} p */
 const uid = (p) => `${p}-${(svgUidSeq += 1)}`;
 const W0 = { uid, data, h, hb, hi, s, ic, acts, mentor, dock, copy, heroMascot };
-export const W = { ...W0, retrigger, syncPressed, clr, wink, sz, setMentor };
+export const W = { ...W0, retrigger, syncPressed, clr, wink, sz, setMentor, vis, stories, swipe };
