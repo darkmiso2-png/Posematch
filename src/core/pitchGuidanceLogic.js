@@ -1,6 +1,7 @@
 /** DOM-free логика целевого ракурса и вертикального наклона камеры (`[2.7]`, Target Camera Pitch). */
+import { normalizeUiLang, t } from "./i18n.js";
 import { clamp } from "./poseMath.js";
-import { PITCH_HINT_DICTIONARY } from "./voiceHintsCatalog.js";
+import { PITCH_HINT_DICTIONARY, resolveVoiceHintText } from "./voiceHintsCatalog.js";
 import { sanitizeTargetPitchDeg } from "./waveBSanitizerHelpers.js";
 
 export { sanitizeTargetPitchDeg };
@@ -9,7 +10,7 @@ export { sanitizeTargetPitchDeg };
  * @typedef {"idle" | "lower" | "raise" | "locked"} PitchDirection
  * @typedef {import("./voiceHintsCatalog.js").PitchHintId} PitchHintId
  * @typedef {{ active: boolean, hasData: boolean, targetPitchDeg: number | null, currentPitchDeg: number | null, deltaDeg: number | null, isLocked: boolean, direction: PitchDirection, label: string, hintId: PitchHintId | null, hint: string, targetPct: number, currentPct: number }} PitchGuidanceSnapshot
- * @typedef {{ targetPitchDeg?: number | null, facingMode?: "user" | "environment" | "" | null, rawPitchDeg?: number | null, hasData?: boolean }} PitchGuidanceUpdateInput
+ * @typedef {{ targetPitchDeg?: number | null, facingMode?: "user" | "environment" | "" | null, rawPitchDeg?: number | null, hasData?: boolean, lang?: unknown }} PitchGuidanceUpdateInput
  */
 
 /** @type {readonly (number | null)[]} */
@@ -18,8 +19,6 @@ export const PITCH_LOCK_ENTER_DEG = 3;
 export const PITCH_LOCK_EXIT_DEG = 4.2;
 export const PITCH_BREAKDOWN_THRESHOLD_DEG = 5;
 export const PITCH_TAG_FADE_MS = 1500;
-
-const LOCKED_BADGE_LABEL = "Ракурс пойман";
 
 /** Переключает пресет целевого ракурса по кругу (`null -> -15 -> 0 -> 15 -> null`). @param {number | null | undefined} cur @returns {number | null} */
 export function nextTargetPitchPreset(cur) {
@@ -33,31 +32,31 @@ export function nextTargetPitchPreset(cur) {
   return null;
 }
 
-/** Короткая подпись ракурса для Калибровки (строго без средних точек). @param {number | null | undefined} deg @returns {string} */
-export function formatTargetPitchShortLabel(deg) {
+/** Короткая подпись ракурса для Калибровки (строго без средних точек). @param {number | null | undefined} deg @param {unknown} [lang] @returns {string} */
+export function formatTargetPitchShortLabel(deg, lang = "RU") {
   const clean = sanitizeTargetPitchDeg(deg);
-  if (clean === null) return "Любой";
-  if (clean < 0) return `Нижний −${Math.abs(clean)}°`;
-  if (clean > 0) return `Верхний +${clean}°`;
-  return "Уровень глаз 0°";
+  if (clean === null) return t("pitch.any", lang);
+  if (clean < 0) return t("pitch.lowShort", lang, { deg: Math.abs(clean) });
+  if (clean > 0) return t("pitch.highShort", lang, { deg: clean });
+  return t("pitch.zeroShort", lang);
 }
 
-/** Ультра-компактная подпись плавающей Clear Glass пилюли Ракурс в Калибровке. @param {number | null | undefined} deg @returns {string} */
-export function formatTargetPitchPillLabel(deg) {
+/** Ультра-компактная подпись плавающей Clear Glass пилюли Ракурс в Калибровке. @param {number | null | undefined} deg @param {unknown} [lang] @returns {string} */
+export function formatTargetPitchPillLabel(deg, lang = "RU") {
   const clean = sanitizeTargetPitchDeg(deg);
-  if (clean === null) return "Ракурс";
+  if (clean === null) return t("pitch.pill", lang);
   if (clean < 0) return `−${Math.abs(clean)}°`;
   if (clean > 0) return `+${clean}°`;
   return "0°";
 }
 
-/** Компактная подпись бейджа рядом со шкалой в Камере (строго без средних точек). @param {number | null | undefined} deg @returns {string} */
-export function formatTargetPitchCameraBadge(deg) {
+/** Компактная подпись бейджа рядом со шкалой в Камере (строго без средних точек). @param {number | null | undefined} deg @param {unknown} [lang] @returns {string} */
+export function formatTargetPitchCameraBadge(deg, lang = "RU") {
   const clean = sanitizeTargetPitchDeg(deg);
   if (clean === null) return "";
-  if (clean < 0) return "Нижний ракурс";
-  if (clean > 0) return "Верхний ракурс";
-  return "Уровень глаз";
+  if (clean < 0) return t("pitch.lowBadge", lang);
+  if (clean > 0) return t("pitch.highBadge", lang);
+  return t("pitch.zeroBadge", lang);
 }
 
 /** Приводит сырой угол наклона корпуса к знаку активного объектива (`+raw` Задняя, `-raw` Передняя). @param {number} rawPitchDeg @param {"user" | "environment" | "" | null | undefined} [facingMode] @returns {number} */
@@ -83,6 +82,8 @@ export function createPitchGuidanceState() {
   let rawPitchDeg = null;
   let hasData = false;
   let isLocked = false;
+  /** @type {import("./types.js").UiLang} */
+  let lang = "RU";
 
   /** @returns {PitchGuidanceSnapshot} */
   function buildSnapshot() {
@@ -112,7 +113,7 @@ export function createPitchGuidanceState() {
         deltaDeg: null,
         isLocked: false,
         direction: "idle",
-        label: formatTargetPitchCameraBadge(targetPitchDeg),
+        label: formatTargetPitchCameraBadge(targetPitchDeg, lang),
         hintId: null,
         hint: "",
         targetPct,
@@ -139,9 +140,11 @@ export function createPitchGuidanceState() {
       deltaDeg,
       isLocked,
       direction,
-      label: isLocked ? LOCKED_BADGE_LABEL : formatTargetPitchCameraBadge(targetPitchDeg),
+      label: isLocked
+        ? t("pitch.locked", lang)
+        : formatTargetPitchCameraBadge(targetPitchDeg, lang),
       hintId,
-      hint: hintId ? PITCH_HINT_DICTIONARY[hintId] : "",
+      hint: hintId ? resolveVoiceHintText(hintId, PITCH_HINT_DICTIONARY[hintId], lang) : "",
       targetPct,
       currentPct: mapPitchToTrackPct(currentPitchDeg)
     };
@@ -152,6 +155,9 @@ export function createPitchGuidanceState() {
 
   /** @param {PitchGuidanceUpdateInput} input @returns {PitchGuidanceSnapshot} */
   function update(input) {
+    if (input && Object.prototype.hasOwnProperty.call(input, "lang")) {
+      lang = normalizeUiLang(input.lang);
+    }
     if (input && Object.prototype.hasOwnProperty.call(input, "targetPitchDeg")) {
       const nextTarget = sanitizeTargetPitchDeg(input.targetPitchDeg);
       if (nextTarget !== targetPitchDeg) [targetPitchDeg, isLocked] = [nextTarget, false];

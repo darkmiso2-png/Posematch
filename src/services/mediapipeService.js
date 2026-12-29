@@ -1,5 +1,6 @@
 import { MODEL_URL, WASM_URL } from "../core/constants.js";
 import { getVideoNumPoses } from "../core/engineProfileLogic.js";
+import { t } from "../core/i18n.js";
 import { cloneLandmarks } from "../core/poseMath.js";
 import { createMediapipeImageService } from "./mediapipeImageService.js";
 import { createMediapipeVideoState } from "./mediapipeOpQueue.js";
@@ -143,13 +144,27 @@ export function getVideoEngineNumPoses() {
 }
 
 /**
+ * Возвращает локализованный текст статуса MediaPipe (`loading | gpu | cpu | error`).
+ * @param {"loading" | "gpu" | "cpu" | "error"} status
+ * @param {unknown} [lang]
+ * @returns {string}
+ */
+export function getMediaPipeStatusText(status, lang = "RU") {
+  if (status === "gpu") return t("mp.gpu", lang);
+  if (status === "cpu") return t("mp.cpu", lang);
+  if (status === "error") return t("mp.error", lang);
+  return t("mp.loading", lang);
+}
+
+/**
  * Инициализация MediaPipe PoseLandmarker (VIDEO) с GPU -> CPU fallback.
  * Живой VIDEO-детектор всегда работает с outputSegmentationMasks: false.
  * @param {(status: "loading" | "gpu" | "cpu" | "error", msg: string) => void} onStatus
+ * @param {unknown} [lang]
  * @returns {Promise<PoseLandmarker | null>}
  */
-export async function initPoseLandmarker(onStatus) {
-  onStatus("loading", "Загрузка ИИ...");
+export async function initPoseLandmarker(onStatus, lang = "RU") {
+  onStatus("loading", getMediaPipeStatusText("loading", lang));
   try {
     const vision = await getVisionFileset();
     const initNumPoses = videoState.getDesiredNumPoses();
@@ -164,13 +179,13 @@ export async function initPoseLandmarker(onStatus) {
     );
     videoState.setAppliedNumPoses(applied);
     landmarker = created;
-    onStatus(delegate, delegate === "gpu" ? "GPU активен • Lite f16" : "CPU режим • Lite f16");
+    onStatus(delegate, getMediaPipeStatusText(delegate, lang));
     return landmarker;
   } catch (err) {
     console.error("MediaPipe init error:", err);
     landmarker = null;
     videoState.setAppliedNumPoses(null);
-    onStatus("error", "Ошибка загрузки модели");
+    onStatus("error", getMediaPipeStatusText("error", lang));
     return null;
   }
 }

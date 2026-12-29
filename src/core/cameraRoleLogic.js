@@ -1,6 +1,7 @@
 /**
  * DOM-free логика ролей съёмки `[ Соло | Друг ]`, подсказок для модели и подписей статуса HUD.
  */
+import { t } from "./i18n.js";
 
 /**
  * Lossless-нормализация роли съёмки: любые неизвестные значения -> `"solo"`.
@@ -50,33 +51,45 @@ export function resolveRoleSwitchPatch(input) {
 
 /**
  * Адаптирует текстовую подсказку Камеры под роль `"friend"`:
- * на непустых подсказках в `in_frame` / `waiting` оборачивает в `'Скажи модели: «…»'`.
+ * на непустых подсказках в `in_frame` / `waiting` оборачивает в `'Скажи модели: «…»'` / `'Tell model: “…”'`.
  * На `locked`, `free` и системном `"Снимок сохранён!"` не оборачивает.
  * @param {string} hint
  * @param {import("./types.js").ShootingRole | unknown} role
  * @param {import("./types.js").CameraTrackingState | unknown} trackingState
+ * @param {unknown} [lang]
  * @returns {string}
  */
-export function formatRoleCameraHint(hint, role, trackingState) {
+export function formatRoleCameraHint(hint, role, trackingState, lang = "RU") {
   const clean = typeof hint === "string" ? hint.trim() : "";
   if (!clean) return "";
   if (normalizeShootingRole(role) !== "friend") return clean;
   if (trackingState === "locked" || trackingState === "free") return clean;
-  if (clean === "Снимок сохранён!" || clean.startsWith("Скажи модели:")) return clean;
-  if (trackingState === "waiting" && clean === "Встань в кадр") {
-    return "Попроси модель встать в кадр";
+  if (
+    clean === "Снимок сохранён!" ||
+    clean === "Shot saved!" ||
+    clean.startsWith("Скажи модели:") ||
+    clean.startsWith("Tell model:")
+  ) {
+    return clean;
   }
-  return `Скажи модели: «${clean}»`;
+  if (
+    trackingState === "waiting" &&
+    (clean === "Встань в кадр" || clean === "Step into the frame")
+  ) {
+    return t("cam.hud.askModelEnter", lang);
+  }
+  return t("cam.hud.tellModel", lang, { hint: clean });
 }
 
 /**
  * Короткая подпись статуса для Clear Glass HUD-кольца `#hud-pill`.
  * @param {import("./cameraHudLogic.js").HudVisualTier | unknown} tier
+ * @param {unknown} [lang]
  * @returns {string}
  */
-export function resolveHudStatusLabel(tier) {
-  if (tier === "lock") return "Готово!";
-  if (tier === "hint") return "Почти!";
-  if (tier === "search") return "Наводим";
+export function resolveHudStatusLabel(tier, lang = "RU") {
+  if (tier === "lock") return t("cam.hud.lock", lang);
+  if (tier === "hint") return t("cam.hud.hint", lang);
+  if (tier === "search") return t("cam.hud.search", lang);
   return "";
 }

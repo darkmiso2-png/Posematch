@@ -2,6 +2,7 @@
  * Сервис чтения, валидации и кропа растровых фото + захвата кадра видео.
  * Реэкспортируется через `cameraService.js` для сохранения `vi.spyOn`.
  */
+import { t } from "../core/i18n.js";
 import {
   PHOTO_DECODE_TIMEOUT_MS,
   computeCropPixelRect,
@@ -90,12 +91,13 @@ export function captureVideoFrame(
 /**
  * Декодирует `HTMLImageElement` из URL с таймаутом `10s`, очисткой `onload/onerror` и `revokeObjectURL`.
  * @param {string} url
- * @param {{ timeoutMs?: number, revokeOnSettle?: boolean }} [options]
+ * @param {{ timeoutMs?: number, revokeOnSettle?: boolean, lang?: unknown }} [options]
  * @returns {Promise<HTMLImageElement>}
  */
 function decodeImageFromUrl(url, options = {}) {
   const timeoutMs = options.timeoutMs ?? PHOTO_DECODE_TIMEOUT_MS;
   const revokeOnSettle = Boolean(options.revokeOnSettle);
+  const lang = options.lang ?? "RU";
   return new Promise((resolve, reject) => {
     const img = new Image();
     let done = false;
@@ -114,10 +116,10 @@ function decodeImageFromUrl(url, options = {}) {
             img.src = "";
             reject(
               makePhotoError(
-                "Фото открывалось слишком долго — попробуй выбрать другой кадр.",
+                t("photo.timeoutErr", lang),
                 "timeout",
-                "Не удалось открыть фото",
-                "Попробуй выбрать другой снимок из галереи"
+                t("photo.openFailGeneric", lang),
+                t("photo.timeoutDesc", lang)
               )
             );
           }, timeoutMs)
@@ -134,10 +136,10 @@ function decodeImageFromUrl(url, options = {}) {
       settleCleanup();
       reject(
         makePhotoError(
-          "Не удалось прочитать изображение",
+          t("photo.decodeErr", lang),
           "decode",
-          "Этот файл не получится открыть",
-          "Подойдёт обычное фото из галереи (до 20 МБ)"
+          t("photo.openFailTitle", lang),
+          t("photo.galleryHint", lang)
         )
       );
     };
@@ -148,30 +150,32 @@ function decodeImageFromUrl(url, options = {}) {
 /**
  * Загрузка `HTMLImageElement` с проверками MIME, `<= 20 МБ`, `<= 24 Мп`, таймаутом `10s` и `0×0` в `finally`.
  * @param {Blob | File} fileOrBlob
- * @param {{ timeoutMs?: number }} [options]
+ * @param {{ timeoutMs?: number, lang?: unknown }} [options]
  * @returns {Promise<LoadedImageResult>}
  */
 export async function loadImageFile(fileOrBlob, options = {}) {
-  const check = validatePhotoUploadEntry(fileOrBlob);
+  const lang = options.lang ?? "RU";
+  const check = validatePhotoUploadEntry(fileOrBlob, lang);
   if (!check.ok) throw makePhotoError(check.error, check.reason, check.title, check.desc);
   const url = URL.createObjectURL(fileOrBlob);
   const img = await decodeImageFromUrl(url, {
     timeoutMs: options.timeoutMs ?? PHOTO_DECODE_TIMEOUT_MS,
-    revokeOnSettle: true
+    revokeOnSettle: true,
+    lang
   });
   const iw = img.naturalWidth || img.width || 480;
   const ih = img.naturalHeight || img.height || 640;
-  const dim = validatePhotoDimensions(iw, ih);
+  const dim = validatePhotoDimensions(iw, ih, lang);
   if (!dim.ok) throw makePhotoError(dim.error, dim.reason, dim.title, dim.desc);
   const scale = Math.min(1, STORED_MAX_SIDE / Math.max(iw, ih));
   const [tw, th] = [Math.max(1, Math.round(iw * scale)), Math.max(1, Math.round(ih * scale))];
   const dataUrl = encodeTempCanvas(tw, th, (ctx) => ctx.drawImage(img, 0, 0, tw, th));
   if (dataUrl === null) {
     throw makePhotoError(
-      "Не удалось подготовить изображение для анализа.",
+      t("photo.encodeErr", lang),
       "encode",
-      "Этот файл не получится открыть",
-      "Подойдёт обычное фото из галереи (до 20 МБ)"
+      t("photo.openFailTitle", lang),
+      t("photo.galleryHint", lang)
     );
   }
   return { img, dataUrl, aspect: iw / ih, width: iw, height: ih };
@@ -181,10 +185,11 @@ export async function loadImageFile(fileOrBlob, options = {}) {
  * Вырезает нормализованный фрагмент `0..1` из фото в Data URL + `HTMLImageElement` (`0×0` в `finally`).
  * @param {HTMLImageElement} img
  * @param {import("../core/preCropLogic.js").NormCropRect} rect
- * @param {{ maxSide?: number, timeoutMs?: number }} [options]
+ * @param {{ maxSide?: number, timeoutMs?: number, lang?: unknown }} [options]
  * @returns {Promise<LoadedImageResult>}
  */
 export async function cropImageToLoadedResult(img, rect, options = {}) {
+  const lang = options.lang ?? "RU";
   const [nw, nh] = [img.naturalWidth || img.width || 480, img.naturalHeight || img.height || 640];
   const px = computeCropPixelRect(rect, nw, nh);
   const scale = Math.min(1, (options.maxSide ?? STORED_MAX_SIDE) / Math.max(px.sw, px.sh));
@@ -192,10 +197,11 @@ export async function cropImageToLoadedResult(img, rect, options = {}) {
   const dataUrl = encodeTempCanvas(tw, th, (ctx) =>
     ctx.drawImage(img, px.sx, px.sy, px.sw, px.sh, 0, 0, tw, th)
   );
-  if (!dataUrl) throw makePhotoError("Не удалось обрезать изображение", "encode");
+  if (!dataUrl) throw makePhotoError(t("photo.cropErr", lang), "encode");
   const croppedImg = await decodeImageFromUrl(dataUrl, {
     timeoutMs: options.timeoutMs ?? PHOTO_DECODE_TIMEOUT_MS,
-    revokeOnSettle: false
+    revokeOnSettle: false,
+    lang
   });
   return { img: croppedImg, dataUrl, aspect: px.sw / px.sh, width: px.sw, height: px.sh };
 }

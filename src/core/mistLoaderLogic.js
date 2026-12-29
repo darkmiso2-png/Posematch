@@ -2,6 +2,7 @@
  * Чистая DOM-free логика, тайминги, копирайт и хореография глаз
  * для 0.10 Deep Evening Ambient Mist Loader.
  */
+import { t } from "./i18n.js";
 
 /** @type {Readonly<{ READY_HOLD_MS: number, READY_HOLD_REDUCED_MS: number, DISSOLVE_MS: number, DISSOLVE_REDUCED_MS: number, CHOREOGRAPHY_CYCLE_MS: number }>} */
 export const MIST_TIMINGS = Object.freeze({
@@ -39,27 +40,39 @@ export const MIST_COPY = Object.freeze({
 });
 
 /**
- * Возвращает подпись загрузки камеры с соблюдением копирайта «Передняя» / «Задняя».
- * @param {boolean} isSwitch
- * @param {"user" | "environment" | ""} [targetFacing]
+ * Возвращает локализованную строку Mist Loader по ключу `MIST_COPY` (`RU | EN`).
+ * @param {keyof typeof MIST_COPY} key
+ * @param {unknown} [lang]
  * @returns {string}
  */
-export function resolveCameraMistText(isSwitch, targetFacing = "") {
-  if (!isSwitch) return MIST_COPY.cameraConnect;
-  if (targetFacing === "user") return MIST_COPY.cameraSwitchFront;
-  if (targetFacing === "environment") return MIST_COPY.cameraSwitchRear;
-  return MIST_COPY.cameraSwitchGeneric;
+export function getMistCopy(key, lang = "RU") {
+  return t(`mist.${key}`, lang);
+}
+
+/**
+ * Возвращает подпись загрузки камеры с соблюдением копирайта «Передняя» / «Задняя» (`RU | EN`).
+ * @param {boolean} isSwitch
+ * @param {"user" | "environment" | ""} [targetFacing]
+ * @param {unknown} [lang]
+ * @returns {string}
+ */
+export function resolveCameraMistText(isSwitch, targetFacing = "", lang = "RU") {
+  if (!isSwitch) return t("mist.cameraConnect", lang);
+  if (targetFacing === "user") return t("mist.cameraSwitchFront", lang);
+  if (targetFacing === "environment") return t("mist.cameraSwitchRear", lang);
+  return t("mist.cameraSwitchGeneric", lang);
 }
 
 /**
  * Возвращает честную подпись для загруженного фото (скелет / портрет / проверка кадра без ложного «Готово»).
  * @param {boolean} autoDetected
  * @param {"pose" | "face" | "none"} [kind]
+ * @param {unknown} [lang]
  * @returns {string}
  */
-export function resolvePhotoReadyText(autoDetected, kind = "pose") {
-  if (!autoDetected || kind === "none") return MIST_COPY.photoReadyFallback;
-  return kind === "face" ? MIST_COPY.photoReadyFace : MIST_COPY.photoReadyDetected;
+export function resolvePhotoReadyText(autoDetected, kind = "pose", lang = "RU") {
+  if (!autoDetected || kind === "none") return t("mist.photoReadyFallback", lang);
+  return t(kind === "face" ? "mist.photoReadyFace" : "mist.photoReadyDetected", lang);
 }
 
 /**
@@ -82,14 +95,15 @@ export function resolveMistDurations(reducedMotion) {
 
 /**
  * Создаёт начальное состояние Mist Loader.
+ * @param {unknown} [lang]
  * @returns {import("./types.js").MistLoaderState}
  */
-export function createMistLoaderState() {
+export function createMistLoaderState(lang = "RU") {
   return {
     active: false,
     phase: "idle",
     mode: "camera",
-    text: MIST_COPY.cameraConnect,
+    text: t("mist.cameraConnect", lang),
     sessionId: 0
   };
 }
@@ -101,14 +115,18 @@ export function createMistLoaderState() {
  *   type: "start" | "ready" | "dissolve" | "hide",
  *   mode?: import("./types.js").MistLoaderMode,
  *   text?: string,
- *   token?: number
+ *   token?: number,
+ *   lang?: unknown
  * }} action
  * @returns {import("./types.js").MistLoaderState}
  */
 export function reduceMistLoaderState(state, action) {
   if (action.type === "start") {
     const mode = action.mode === "photo" ? "photo" : "camera";
-    const fallbackText = mode === "photo" ? MIST_COPY.photoAnalyze : MIST_COPY.cameraConnect;
+    const fallbackText = t(
+      mode === "photo" ? "mist.photoAnalyze" : "mist.cameraConnect",
+      action.lang
+    );
     const text =
       typeof action.text === "string" && action.text.trim() ? action.text.trim() : fallbackText;
     return {
@@ -124,8 +142,10 @@ export function reduceMistLoaderState(state, action) {
     if (!state.active || state.phase !== "scanning" || action.token !== state.sessionId) {
       return state;
     }
-    const fallbackReady =
-      state.mode === "photo" ? MIST_COPY.photoReadyDetected : MIST_COPY.cameraReady;
+    const fallbackReady = t(
+      state.mode === "photo" ? "mist.photoReadyDetected" : "mist.cameraReady",
+      action.lang
+    );
     const text =
       typeof action.text === "string" && action.text.trim() ? action.text.trim() : fallbackReady;
     return {

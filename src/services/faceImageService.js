@@ -11,6 +11,7 @@ import {
   IMAGE_PREPROCESS_PAD_RATIO
 } from "../core/constants.js";
 import { extractFacePoseFromDetection } from "../core/facePoseLogic.js";
+import { t } from "../core/i18n.js";
 import { remapCroppedLandmarks } from "../core/imageBorderCropLogic.js";
 import { cloneLandmarks, remapPaddedLandmarks } from "../core/poseMath.js";
 import {
@@ -157,11 +158,17 @@ export function createFaceImageService(options = {}) {
   /**
    * Детектирует лицо на статичном фото (`#9E9E9E` альфа + 15% padded fallback).
    * @param {HTMLImageElement | HTMLCanvasElement} img
+   * @param {unknown} [lang]
    * @returns {Promise<{ found: boolean, faceData: import("../core/faceTypes.js").FaceReferencePose | null, blendshapes: import("../core/faceTypes.js").FaceBlendshapeCategory[] | null, error?: string }>}
    */
-  async function detectFaceOnImage(img) {
+  async function detectFaceOnImage(img, lang = "RU") {
     if (!hasImageDimensions(img)) {
-      return { found: false, faceData: null, blendshapes: null, error: "Изображение не готово." };
+      return {
+        found: false,
+        faceData: null,
+        blendshapes: null,
+        error: t("face.err.notReady", lang)
+      };
     }
     const gen = sessionGen;
     const landmarker = await ensureInit();
@@ -170,7 +177,7 @@ export function createFaceImageService(options = {}) {
         found: false,
         faceData: null,
         blendshapes: null,
-        error: "Не удалось загрузить модель лица."
+        error: t("face.err.modelLoad", lang)
       };
     }
     const prepared = prepareBorderCroppedSource(img);
@@ -202,7 +209,7 @@ export function createFaceImageService(options = {}) {
         found: false,
         faceData: null,
         blendshapes: null,
-        error: "Не удалось распознать лицо на фото."
+        error: t("face.err.detect", lang)
       };
     } finally {
       prepared.cleanup();
@@ -223,7 +230,8 @@ export function createFaceImageService(options = {}) {
 
 const defaultFaceImageService = createFaceImageService();
 
-/** @param {HTMLImageElement | HTMLCanvasElement} img */
-export const detectFaceOnImage = (img) => defaultFaceImageService.detectFaceOnImage(img);
+/** @param {HTMLImageElement | HTMLCanvasElement} img @param {unknown} [lang] */
+export const detectFaceOnImage = (img, lang = "RU") =>
+  defaultFaceImageService.detectFaceOnImage(img, lang);
 export const disposeFaceImageLandmarker = () =>
   defaultFaceImageService.disposeFaceImageLandmarker();

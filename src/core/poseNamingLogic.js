@@ -1,6 +1,11 @@
-import { CUSTOM_POSE_DEFAULT_PREFIX, CUSTOM_POSE_TITLE_MAX_LENGTH } from "./constants.js";
+import {
+  CUSTOM_POSE_DEFAULT_PREFIX,
+  CUSTOM_POSE_DEFAULT_PREFIX_EN,
+  CUSTOM_POSE_TITLE_MAX_LENGTH
+} from "./constants.js";
+import { normalizeUiLang } from "./i18n.js";
 
-const CUSTOM_POSE_INDEX_RX = /^моя\s+поза\s+(\d+)$/i;
+const CUSTOM_POSE_INDEX_RX = /^(?:моя\s+поза|my\s+pose)\s+(\d+)$/i;
 const FILE_EXTENSION_RX = /\.[a-z0-9]{1,8}$/i;
 const CAMERA_PREFIX_RX = /^(?:IMG|PXL|DSC|DCIM|MVIMG|Screenshot|Photo|VID)[_-]/i;
 const UUID_LIKE_RX =
@@ -31,12 +36,13 @@ export function normalizePoseTitleText(rawTitle) {
 }
 
 /**
- * Вычисляет следующее уникальное имя вида «Моя поза N» на основе существующих поз.
+ * Вычисляет следующее уникальное имя вида «Моя поза N» / «My Pose N» на основе существующих поз.
  * Безопасно игнорирует невалидные элементы, дубли и устаревшие числовые имена (напр. `1000022405`).
  * @param {readonly (Pick<import("./types.js").PoseReference, "name"> | null | undefined)[] | null | undefined} existingPoses
+ * @param {unknown} [lang]
  * @returns {string}
  */
-export function generateNextCustomPoseName(existingPoses) {
+export function generateNextCustomPoseName(existingPoses, lang = "RU") {
   let maxNum = 0;
   if (Array.isArray(existingPoses)) {
     for (const pose of existingPoses) {
@@ -51,7 +57,9 @@ export function generateNextCustomPoseName(existingPoses) {
       }
     }
   }
-  return `${CUSTOM_POSE_DEFAULT_PREFIX} ${maxNum + 1}`;
+  const prefix =
+    normalizeUiLang(lang) === "EN" ? CUSTOM_POSE_DEFAULT_PREFIX_EN : CUSTOM_POSE_DEFAULT_PREFIX;
+  return `${prefix} ${maxNum + 1}`;
 }
 
 /**
@@ -69,16 +77,17 @@ export function isRawCameraFilename(rawName) {
 }
 
 /**
- * Разрешает итоговое название загружаемой позы: сырые имена файлов заменяет на «Моя поза N»,
+ * Разрешает итоговое название загружаемой позы: сырые имена файлов заменяет на «Моя поза N» / «My Pose N»,
  * а явные пользовательские названия нормализует и ограничивает по длине.
  * @param {string | null | undefined} rawName
  * @param {readonly (Pick<import("./types.js").PoseReference, "name"> | null | undefined)[] | null | undefined} existingPoses
+ * @param {unknown} [lang]
  * @returns {string}
  */
-export function resolveUploadedPoseName(rawName, existingPoses) {
+export function resolveUploadedPoseName(rawName, existingPoses, lang = "RU") {
   if (isRawCameraFilename(rawName)) {
-    return generateNextCustomPoseName(existingPoses);
+    return generateNextCustomPoseName(existingPoses, lang);
   }
   const normalized = normalizePoseTitleText(stripFileExtension(rawName));
-  return normalized || generateNextCustomPoseName(existingPoses);
+  return normalized || generateNextCustomPoseName(existingPoses, lang);
 }

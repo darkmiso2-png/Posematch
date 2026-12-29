@@ -1,6 +1,7 @@
 /**
  * Сообщения об ошибках и чистые URL-хелперы для QR-кодека поз (`src/core/poseQrCodec.js`).
  */
+import { t } from "./i18n.js";
 
 export const POSE_QR_ERRORS = Object.freeze({
   skeletonOnly: "QR-код доступен только для поз в режиме «Скелет».",
@@ -18,6 +19,17 @@ export const POSE_QR_ERRORS = Object.freeze({
   invalidIdeaId: "Некорректный идентификатор позы каталога.",
   defaultPoseName: "Поза из QR"
 });
+
+/**
+ * Возвращает локализованный текст ошибки QR-кодека по ключу (`RU | EN`).
+ * @param {keyof typeof POSE_QR_ERRORS} key
+ * @param {unknown} [lang]
+ * @returns {string}
+ */
+export function getPoseQrError(key, lang = "RU") {
+  if (key === "defaultPoseName") return t("qr.defaultName", lang);
+  return t(`qr.err.${key}`, lang);
+}
 
 /**
  * Извлекает значение параметра `paramName` из URL, `#hash` или `?search`.

@@ -219,15 +219,30 @@ export function pickCardConditionBadge(condIds, opts = { insideHomeShelf: false 
 }
 
 /**
+ * Возвращает локализованную подпись условия (полную или короткую для карточки).
+ * @param {string | null | undefined} id
+ * @param {unknown} [lang]
+ * @param {boolean} [short]
+ * @returns {string}
+ */
+export function getConditionLabel(id, lang = "RU", short = false) {
+  if (!isValidConditionId(id)) return "";
+  const meta = IDEA_CONDITIONS[id];
+  const isEn = typeof lang === "string" && lang.trim().toUpperCase() === "EN";
+  if (short) return isEn ? meta.shortEn || meta.en : meta.shortRu || meta.ru;
+  return isEn ? meta.en : meta.ru;
+}
+
+/**
  * Возвращает текст наставника Пози для выбранного условия в нужном языке.
  * @param {string | null | undefined} id
- * @param {"RU" | "EN"} [lang]
+ * @param {"RU" | "EN" | unknown} [lang]
  * @returns {{ topic: string, text: string, warn: boolean } | null}
  */
 export function getConditionCoachCopy(id, lang = "RU") {
   if (!isValidConditionId(id)) return null;
   const meta = IDEA_CONDITIONS[id];
-  if (lang === "EN") {
+  if (typeof lang === "string" && lang.trim().toUpperCase() === "EN") {
     return { topic: meta.en, text: meta.coachEn, warn: meta.warn };
   }
   return { topic: meta.ru, text: meta.coachRu, warn: meta.warn };

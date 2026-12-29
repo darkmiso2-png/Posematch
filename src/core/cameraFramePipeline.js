@@ -8,6 +8,7 @@ import {
   getEngineProfileCapabilities,
   mask3dAnalysisForProfile
 } from "./engineProfileLogic.js";
+import { normalizeUiLang, t } from "./i18n.js";
 import { resolveEffectiveMirrorRef, transformReferenceLandmarks } from "./overlayTransformLogic.js";
 import { createPose3dAnalyzer } from "./pose3dAnalyzer.js";
 import { adaptLandmarksToAspect } from "./poseAutoTagger.js";
@@ -20,6 +21,7 @@ import {
 import { createSubjectLock } from "./subjectLock.js";
 import { buildSilhouetteFrameDecision, isSilhouetteTrackingMode } from "./trackingModeLogic.js";
 import { computeVisibilityMask } from "./visibilityMasking.js";
+import { resolveVoiceHintText } from "./voiceHintsCatalog.js";
 
 export { buildCapturedShotRecord } from "./shotRecordLogic.js";
 
@@ -146,6 +148,7 @@ export function createCameraFramePipeline() {
       return buildSilhouetteFrameDecision(runtime.shutterCooldownMs, dtMs, refLms);
     }
 
+    const uiLang = normalizeUiLang(settings?.lang);
     if (!userLandmarks) {
       const hadStablePresence = presence.wasStable();
       presence.reset();
@@ -162,7 +165,7 @@ export function createCameraFramePipeline() {
         }
       );
       return buildWaitingFrameDecision({
-        hint: POSE_HINT_DICTIONARY.enter_frame.text,
+        hint: resolveVoiceHintText("enter_frame", POSE_HINT_DICTIONARY.enter_frame.text, uiLang),
         holdMs: resetStep.holdMs,
         cooldownMs: resetStep.cooldownMs,
         shouldResetProximity: hadStablePresence,
@@ -190,7 +193,8 @@ export function createCameraFramePipeline() {
       ref.aspect,
       framing,
       settings.threshold,
-      visibilityMask
+      visibilityMask,
+      uiLang
     );
     const analysis3d = pose3dAnalyzer.analyze({
       userLandmarks,
@@ -234,11 +238,15 @@ export function createCameraFramePipeline() {
       threshold: settings.threshold
     });
     const locked = trackingState === "locked";
+    const resolvedWorst =
+      uiLang === "EN" && ev.hintId && POSE_HINT_DICTIONARY[ev.hintId]?.text === ev.worstHint
+        ? resolveVoiceHintText(ev.hintId, ev.worstHint, "EN")
+        : ev.worstHint;
     const hint = locked
       ? cooldownMs > 0
-        ? "Снимок сохранён!"
-        : POSE_HINT_DICTIONARY.hold.text
-      : ev.worstHint;
+        ? t("cam.shotSaved", uiLang)
+        : resolveVoiceHintText("hold", POSE_HINT_DICTIONARY.hold.text, uiLang)
+      : resolvedWorst;
     const shouldSpeak = hasVoicePresence && !locked && !isTimerRunning && cooldownMs <= 0;
 
     return {

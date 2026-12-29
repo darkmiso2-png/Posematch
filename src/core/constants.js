@@ -28,6 +28,7 @@ export const TOTAL_LANDMARKS = 33;
 export const GALLERY_MAX_SHOTS = 30;
 export const CUSTOM_POSE_TITLE_MAX_LENGTH = 32;
 export const CUSTOM_POSE_DEFAULT_PREFIX = "Моя поза";
+export const CUSTOM_POSE_DEFAULT_PREFIX_EN = "My Pose";
 
 /** @type {Readonly<Record<import("./types.js").PoseFraming, string>>} */
 export const FRAMING_LABELS = {
@@ -55,6 +56,23 @@ export const JOINT_NAMES = {
   27: "Л. щиколотка",
   28: "П. щиколотка"
 };
+
+/** @type {Readonly<Record<number, string>>} */
+export const JOINT_NAMES_EN = Object.freeze({
+  0: "Head",
+  11: "L. shoulder",
+  12: "R. shoulder",
+  13: "L. elbow",
+  14: "R. elbow",
+  15: "L. wrist",
+  16: "R. wrist",
+  23: "L. hip",
+  24: "R. hip",
+  25: "L. knee",
+  26: "R. knee",
+  27: "L. ankle",
+  28: "R. ankle"
+});
 
 /** @type {readonly (readonly [number, number])[]} */
 export const LR_SWAP_PAIRS = [

@@ -1,3 +1,4 @@
+import { t } from "./i18n.js";
 import { getIdeaPackMeta, getIdeaPoseMetaEntry } from "./ideaPacksMeta.js";
 
 const SURPRISE_SWIPE_THRESHOLD_PX = 74;
@@ -23,6 +24,34 @@ export const SURPRISE_HOME_PROP_CHIPS = Object.freeze([
   ["mirror", "Зеркало"],
   ["bare_wall", "Стена"]
 ]);
+
+/**
+ * Локализованные чипы контекста «Подкинь идею» (`RU | EN`).
+ * @param {unknown} [lang]
+ * @returns {Array<[import("./ideasTypes.js").SurpriseContext, string]>}
+ */
+export function getSurpriseContextChips(lang = "RU") {
+  return [
+    ["anywhere", t("ideas.ctxAnywhere", lang)],
+    ["home", t("ideas.ctxHome", lang)],
+    ["street", t("ideas.ctxStreet", lang)],
+    ["duo", t("ideas.ctxDuo", lang)]
+  ];
+}
+
+/**
+ * Локализованные чипы домашнего реквизита «Подкинь идею» (`RU | EN`).
+ * @param {unknown} [lang]
+ * @returns {Array<[import("./ideasTypes.js").SurpriseHomeProp, string]>}
+ */
+export function getSurpriseHomePropChips(lang = "RU") {
+  return [
+    ["no_props", t("ideas.propNone", lang)],
+    ["chair", t("ideas.propChair", lang)],
+    ["mirror", t("ideas.propMirror", lang)],
+    ["bare_wall", t("ideas.propWall", lang)]
+  ];
+}
 
 /**
  * Вычисляет контексты пака из тегов, если явные метаданные не заданы.

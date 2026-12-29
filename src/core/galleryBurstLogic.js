@@ -1,4 +1,5 @@
 import { computeBestTakeShotIds } from "./galleryV2Logic.js";
+import { t } from "./i18n.js";
 import { clamp } from "./poseMath.js";
 
 /**
@@ -135,15 +136,16 @@ export function flattenGalleryStripShots(shots) {
  * Возвращает серийные метаданные выбранного кадра (для `.gal-meta-subrow` и `#gal-best-inline`).
  * @param {import("./types.js").CapturedShot | null | undefined} shot
  * @param {readonly import("./types.js").CapturedShot[]} allShots
+ * @param {unknown} [lang]
  * @returns {ShotBurstMeta}
  */
-export function resolveShotBurstMeta(shot, allShots) {
+export function resolveShotBurstMeta(shot, allShots, lang = "RU") {
   const gid = getGroupId(shot);
   const empty = { inGroup: false, isBest: false, displayIndex: 1, displayCount: 1 };
   if (!shot || !gid) return { ...empty, labelText: "", wasCollapsedSingle: false };
   const siblings = sortBurstSiblings(allShots.filter((s) => getGroupId(s) === gid));
   if (siblings.length < 2) {
-    return { ...empty, labelText: "Одиночный кадр", wasCollapsedSingle: true };
+    return { ...empty, labelText: t("gal.singleShot", lang), wasCollapsedSingle: true };
   }
   const pos = siblings.findIndex((s) => s.id === shot.id);
   const displayIndex = pos >= 0 ? pos + 1 : 1;
@@ -152,7 +154,7 @@ export function resolveShotBurstMeta(shot, allShots) {
     isBest: pickBurstWinnerId(siblings) === shot.id,
     displayIndex,
     displayCount: siblings.length,
-    labelText: `Дубль ${displayIndex} из ${siblings.length}`,
+    labelText: t("gal.takeLabel", lang, { n: displayIndex, total: siblings.length }),
     wasCollapsedSingle: false
   };
 }

@@ -1,3 +1,4 @@
+import { t } from "../core/i18n.js";
 import { createDefaultOverlayTransform } from "../core/overlayTransformLogic.js";
 import {
   findPoseById,
@@ -39,13 +40,14 @@ export function createPoseCatalogActions(state, notify) {
    * @returns {{ ok: true, favorite: boolean } | { ok: false, error: string }}
    */
   function togglePoseFavorite(poseId) {
+    const lang = state.settings.lang;
     const customIdx = state.savedCalibrations.findIndex((p) => p.id === poseId);
     if (customIdx >= 0) {
       const nextFav = !state.savedCalibrations[customIdx].favorite;
       const nextSaved = state.savedCalibrations.map((p, i) =>
         i === customIdx ? { ...p, favorite: nextFav } : p
       );
-      const res = saveCalibrationsList(nextSaved);
+      const res = saveCalibrationsList(nextSaved, lang);
       if (!res.ok) return { ok: false, error: res.error };
       state.savedCalibrations = nextSaved;
       if (state.activeReference?.id === poseId) {
@@ -63,7 +65,7 @@ export function createPoseCatalogActions(state, notify) {
       );
       const overrides = loadPresetFavoriteOverrides();
       overrides[poseId] = nextFav;
-      savePresetFavoriteOverrides(overrides);
+      savePresetFavoriteOverrides(overrides, lang);
       if (state.activeReference?.id === poseId) {
         state.activeReference = { ...state.activeReference, favorite: nextFav };
       }
@@ -71,7 +73,7 @@ export function createPoseCatalogActions(state, notify) {
       return { ok: true, favorite: nextFav };
     }
 
-    return { ok: false, error: "Поза не найдена." };
+    return { ok: false, error: t("poses.errNotFound", lang) };
   }
 
   /** @param {boolean} enabled */
@@ -158,21 +160,22 @@ export function createPoseCatalogActions(state, notify) {
    * @returns {{ ok: true, name: string } | { ok: false, error: string }}
    */
   function renameCustomPose(poseId, newTitle) {
+    const lang = state.settings.lang;
     if (state.presets.some((p) => p.id === poseId && !p.isCustom)) {
-      return { ok: false, error: "Встроенные позы нельзя переименовать." };
+      return { ok: false, error: t("poses.errBuiltinRename", lang) };
     }
     const existing = state.savedCalibrations.find((p) => p.id === poseId);
     if (!existing || existing.isCustom === false) {
-      return { ok: false, error: "Пользовательская поза не найдена." };
+      return { ok: false, error: t("poses.errCustomNotFound", lang) };
     }
-    const check = normalizeCustomPoseTitle(newTitle);
+    const check = normalizeCustomPoseTitle(newTitle, lang);
     if (!check.ok) return { ok: false, error: check.error };
     if (existing.name === check.title) return { ok: true, name: check.title };
 
     const nextSaved = state.savedCalibrations.map((p) =>
       p.id === poseId ? { ...p, name: check.title } : p
     );
-    const res = saveCalibrationsList(nextSaved);
+    const res = saveCalibrationsList(nextSaved, lang);
     if (!res.ok) return { ok: false, error: res.error };
     state.savedCalibrations = nextSaved;
     if (state.activeReference?.id === poseId) {
@@ -188,15 +191,16 @@ export function createPoseCatalogActions(state, notify) {
    * @returns {{ ok: true } | { ok: false, error: string }}
    */
   function deleteCustomPose(poseId) {
+    const lang = state.settings.lang;
     if (state.presets.some((p) => p.id === poseId && !p.isCustom)) {
-      return { ok: false, error: "Встроенные позы нельзя удалить." };
+      return { ok: false, error: t("poses.errBuiltinDelete", lang) };
     }
     const existing = state.savedCalibrations.find((p) => p.id === poseId);
     if (!existing || existing.isCustom === false) {
-      return { ok: false, error: "Пользовательская поза не найдена." };
+      return { ok: false, error: t("poses.errCustomNotFound", lang) };
     }
     const nextSaved = state.savedCalibrations.filter((p) => p.id !== poseId);
-    const res = saveCalibrationsList(nextSaved);
+    const res = saveCalibrationsList(nextSaved, lang);
     if (!res.ok) return { ok: false, error: res.error };
 
     state.savedCalibrations = nextSaved;
@@ -219,7 +223,7 @@ export function createPoseCatalogActions(state, notify) {
       state.activeReference = cloneReference(fallback);
       state.cameraFaceGuideStyle = null;
       state.runtime.holdMs = 0;
-      saveLastActiveReferenceId(state.activeReference?.id || null);
+      saveLastActiveReferenceId(state.activeReference?.id || null, lang);
     }
     notify();
     return { ok: true };
@@ -231,11 +235,12 @@ export function createPoseCatalogActions(state, notify) {
    * @returns {{ ok: true, pose: import("../core/types.js").PoseReference } | { ok: false, error: string }}
    */
   function importSharedPose(pose) {
+    const lang = state.settings.lang;
     const rawCloned = cloneReference(pose);
-    if (!rawCloned) return { ok: false, error: "Некорректные данные позы." };
+    if (!rawCloned) return { ok: false, error: t("poses.errInvalidData", lang) };
     const cloned = enrichPoseWithAutoTags(rawCloned);
     const nextSaved = [cloned, ...state.savedCalibrations.filter((p) => p.id !== cloned.id)];
-    const res = saveCalibrationsList(nextSaved);
+    const res = saveCalibrationsList(nextSaved, lang);
     if (!res.ok) return { ok: false, error: res.error };
 
     state.savedCalibrations = nextSaved;
@@ -246,7 +251,7 @@ export function createPoseCatalogActions(state, notify) {
     state.cameraFaceGuideStyle = null;
     state.runtime.holdMs = 0;
     state.currentScreen = "hub";
-    saveLastActiveReferenceId(cloned.id);
+    saveLastActiveReferenceId(cloned.id, lang);
     notify();
     return { ok: true, pose: cloned };
   }

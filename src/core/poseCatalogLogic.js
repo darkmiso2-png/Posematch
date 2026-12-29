@@ -1,4 +1,5 @@
-import { FRAMING_LABELS } from "./constants.js";
+import { formatCount, t } from "./i18n.js";
+import { getLocalizedFramingLabel } from "./i18nCatalogEn.js";
 import { DEMO_REFERENCE_POSES, IDEA_PACKS } from "./ideaPacksData.js";
 import {
   generateNextCustomPoseName,
@@ -20,12 +21,13 @@ export function resolvePoseFraming(pose) {
 }
 
 /**
- * Возвращает человекочитаемую подпись крупности плана.
+ * Возвращает человекочитаемую подпись крупности плана (`RU | EN`).
  * @param {import("./types.js").PoseFraming} framing
+ * @param {unknown} [lang]
  * @returns {string}
  */
-export function getFramingLabel(framing) {
-  return FRAMING_LABELS[framing] || FRAMING_LABELS.full;
+export function getFramingLabel(framing, lang = "RU") {
+  return getLocalizedFramingLabel(framing, lang);
 }
 
 /**
@@ -69,18 +71,13 @@ export function getSeriesOrderNumber(seriesIds, poseId) {
 }
 
 /**
- * Склонение количества поз («1 поза», «2 позы», «5 поз»).
+ * Склонение количества поз («1 поза», «2 позы», «5 поз» / «1 pose», «5 poses»).
  * @param {number} n
+ * @param {unknown} [lang]
  * @returns {string}
  */
-export function pluralPoses(n) {
-  const safe = Math.trunc(n);
-  const abs = Math.abs(safe);
-  const m10 = abs % 10;
-  const m100 = abs % 100;
-  if (m10 === 1 && m100 !== 11) return `${safe} поза`;
-  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return `${safe} позы`;
-  return `${safe} поз`;
+export function pluralPoses(n, lang = "RU") {
+  return formatCount(n, "поза", "позы", "поз", "pose", "poses", lang);
 }
 
 /**
@@ -143,28 +140,29 @@ export function resolvePoseDeletionState(input) {
 }
 
 /**
- * Генерирует уникальное название «Моя поза N» без коллизий при удалении предыдущих.
- * Если «Моя поза 1» удалена, а «Моя поза 2» есть — вернёт «Моя поза 3».
+ * Генерирует уникальное название «Моя поза N» / «My Pose N» без коллизий при удалении предыдущих.
  * @param {readonly import("./types.js").PoseReference[]} poses
+ * @param {unknown} [lang]
  * @returns {string}
  */
-export function buildNextCustomPoseTitle(poses) {
-  return generateNextCustomPoseName(poses);
+export function buildNextCustomPoseTitle(poses, lang = "RU") {
+  return generateNextCustomPoseName(poses, lang);
 }
 
 /**
  * Валидация и нормализация названия пользовательской позы (лимит 32 символа).
  * @param {string} rawTitle
+ * @param {unknown} [lang]
  * @returns {{ ok: true, title: string } | { ok: false, title: string, error: string }}
  */
-export function normalizeCustomPoseTitle(rawTitle) {
+export function normalizeCustomPoseTitle(rawTitle, lang = "RU") {
   const normalized = normalizePoseTitleText(rawTitle);
 
   if (!normalized) {
     return {
       ok: false,
       title: "",
-      error: "Введи название позы."
+      error: t("poses.optEnterName", lang)
     };
   }
 
@@ -173,13 +171,14 @@ export function normalizeCustomPoseTitle(rawTitle) {
 
 /**
  * Разрешает имя импортируемой позы: при пустом значении или сыром имени файла
- * (например MediaStore ID `1000022405` / `1000022405.jpg`, `IMG_...`) возвращает инкрементальное `Моя поза N`.
+ * возвращает инкрементальное `Моя поза N` / `My Pose N`.
  * @param {string | null | undefined} rawName
  * @param {readonly import("./types.js").PoseReference[]} poses
+ * @param {unknown} [lang]
  * @returns {string}
  */
-export function resolveImportedPoseTitle(rawName, poses) {
-  return resolveUploadedPoseName(rawName, poses);
+export function resolveImportedPoseTitle(rawName, poses, lang = "RU") {
+  return resolveUploadedPoseName(rawName, poses, lang);
 }
 
 /**

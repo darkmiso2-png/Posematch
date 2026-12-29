@@ -3,14 +3,14 @@
  */
 
 /** @type {ReadonlySet<import("./types.js").UiLang>} */
-export const AVAILABLE_UI_LANGS = new Set(["RU"]);
+export const AVAILABLE_UI_LANGS = new Set(["RU", "EN"]);
 
 const SKIP_LEGACY_URL_RE = /^(?:blob:|data:|https?:\/\/|\/\/)/i;
 const LEGACY_ASSET_IMAGE_RE = /^((?:\.?\/)?assets\/images\/[^?#]+?)\.jpe?g([?#].*)?$/i;
 
 /**
- * Разрешает язык интерфейса из сырого значения с фоллбэком на доступные языки (`"RU"`).
- * Любые недоступные или пустые значения (`"EN"`, `"en"`, `"DE"`, `""`) приводятся к `"RU"`.
+ * Разрешает язык интерфейса из сырого значения с фоллбэком на `"RU"`.
+ * Поддерживает `"RU"` и `"EN"`; любые неизвестные или пустые значения приводятся к `"RU"`.
  * @param {unknown} rawLang
  * @returns {import("./types.js").UiLang}
  */

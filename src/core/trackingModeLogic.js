@@ -1,4 +1,5 @@
 import { countActiveSegments, validateCalibrationSkeleton } from "./calibrationLogic.js";
+import { t } from "./i18n.js";
 
 /** @type {import("./types.js").TrackingMode} */
 export const DEFAULT_TRACKING_MODE = "skeleton";
@@ -10,8 +11,6 @@ export const ALLOWED_PHOTO_MIME_TYPES = Object.freeze(["image/jpeg", "image/png"
 export const ALLOWED_PHOTO_ACCEPT = "image/jpeg,image/png,image/webp";
 
 export const PHOTO_FILE_INPUT_ACCEPT = "image/*";
-
-const INVALID_PHOTO_MIME_ERROR = "Этот файл не получится открыть — нужен JPG, PNG или WebP.";
 
 const ALLOWED_MIME_SET = new Set(ALLOWED_PHOTO_MIME_TYPES);
 const SVG_EXT_RE = /\.svgz?(?:$|[?#])/i;
@@ -110,36 +109,28 @@ export function resolveInitialCalibrationTrackingMode(draft) {
  * @param {unknown} trackingMode
  * @param {import("./faceTypes.js").FaceReferencePose | null} [faceData]
  * @param {boolean} [noHumanDetected]
+ * @param {unknown} [lang]
  * @returns {{ ok: true, activeSegments: number } | { ok: false, activeSegments: number, error: string }}
  */
 export function validateCalibrationForMode(
   landmarks,
   trackingMode,
   faceData = null,
-  noHumanDetected = false
+  noHumanDetected = false,
+  lang = "RU"
 ) {
   if (noHumanDetected) {
-    return {
-      ok: false,
-      activeSegments: 0,
-      error: "Не нашёл человека на фото — выбери другой кадр или нажми «Расставить вручную»."
-    };
+    return { ok: false, activeSegments: 0, error: t("calib.err.noHuman", lang) };
   }
   const mode = normalizeTrackingMode(trackingMode);
   if (mode === "silhouette") {
     return { ok: true, activeSegments: countActiveSegments(landmarks) };
   }
   if (mode === "face") {
-    if (faceData && faceData.autoDetected !== false) {
-      return { ok: true, activeSegments: 1 };
-    }
-    return {
-      ok: false,
-      activeSegments: 0,
-      error: "Лицо не видно в кадре — выбери другой режим или другое фото."
-    };
+    if (faceData && faceData.autoDetected !== false) return { ok: true, activeSegments: 1 };
+    return { ok: false, activeSegments: 0, error: t("calib.err.noFace", lang) };
   }
-  return validateCalibrationSkeleton(landmarks);
+  return validateCalibrationSkeleton(landmarks, lang);
 }
 
 /**
@@ -147,24 +138,22 @@ export function validateCalibrationForMode(
  * Явно отклоняет `image/svg+xml` и расширения `.svg`/`.svgz` (включая пустой или поддельный MIME),
  * а также файлы/Blob с пустым типом без допустимого растрового расширения.
  * @param {{ type?: unknown, name?: unknown } | null | undefined} file
+ * @param {unknown} [lang]
  * @returns {{ ok: true, mime: "image/jpeg" | "image/png" | "image/webp" } | { ok: false, error: string }}
  */
-export function validateUploadPhotoMime(file) {
-  if (!file || typeof file !== "object") {
-    return { ok: false, error: INVALID_PHOTO_MIME_ERROR };
-  }
+export function validateUploadPhotoMime(file, lang = "RU") {
+  const err = t("photo.invalidMime", lang);
+  if (!file || typeof file !== "object") return { ok: false, error: err };
 
   const rawName = typeof file.name === "string" ? file.name.trim() : "";
   const rawType = typeof file.type === "string" ? file.type.split(";")[0].trim().toLowerCase() : "";
 
   if (SVG_EXT_RE.test(rawName) || rawType === "image/svg+xml" || rawType.includes("svg")) {
-    return { ok: false, error: INVALID_PHOTO_MIME_ERROR };
+    return { ok: false, error: err };
   }
 
   if (rawType) {
-    if (!ALLOWED_MIME_SET.has(rawType)) {
-      return { ok: false, error: INVALID_PHOTO_MIME_ERROR };
-    }
+    if (!ALLOWED_MIME_SET.has(rawType)) return { ok: false, error: err };
     return {
       ok: true,
       mime: /** @type {"image/jpeg" | "image/png" | "image/webp"} */ (rawType)
@@ -178,9 +167,7 @@ export function validateUploadPhotoMime(file) {
     ? RASTER_EXT_TO_MIME[/** @type {keyof typeof RASTER_EXT_TO_MIME} */ (ext)]
     : null;
 
-  if (!inferred) {
-    return { ok: false, error: INVALID_PHOTO_MIME_ERROR };
-  }
+  if (!inferred) return { ok: false, error: err };
   return { ok: true, mime: inferred };
 }
 

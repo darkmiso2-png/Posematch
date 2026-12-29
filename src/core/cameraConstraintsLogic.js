@@ -5,6 +5,7 @@ import {
   isStoredDeviceOppositeDefault,
   resolveCameraFacingFromDefault
 } from "./engineProfileLogic.js";
+import { t } from "./i18n.js";
 
 export const CAMERA_HAL_RELEASE_DELAY_MS = CAMERA_RELEASE_DELAY_MS;
 export const CAMERA_START_TIMEOUT_MS = 6000;
@@ -131,16 +132,10 @@ function isRearStreamForFrontRequest(trackSettings, trackLabel = "") {
   return false;
 }
 
-/** @param {string} targetFacing @param {boolean} isTimeout @returns {string} */
-export function formatCameraSwitchFallbackToast(targetFacing, isTimeout) {
-  if (targetFacing === "environment") {
-    return isTimeout
-      ? "Задняя камера не отвечает — вернул переднюю"
-      : "Задняя камера недоступна — вернул переднюю";
-  }
-  return isTimeout
-    ? "Передняя камера не отвечает — вернул заднюю"
-    : "Передняя камера недоступна — вернул заднюю";
+/** @param {string} targetFacing @param {boolean} isTimeout @param {unknown} [lang] @returns {string} */
+export function formatCameraSwitchFallbackToast(targetFacing, isTimeout, lang = "RU") {
+  const prefix = targetFacing === "environment" ? "rear" : "front";
+  return t(`cam.fb.${prefix}${isTimeout ? "Timeout" : "Unavail"}`, lang);
 }
 
 /**

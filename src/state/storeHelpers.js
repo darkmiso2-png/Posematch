@@ -1,4 +1,5 @@
 import { FRAMING_LABELS } from "../core/constants.js";
+import { t } from "../core/i18n.js";
 import { createDefaultOverlayTransform } from "../core/overlayTransformLogic.js";
 import {
   TARGET_PORTRAIT_ASPECT,
@@ -49,6 +50,7 @@ export function createInitialState() {
   const presets = applyFavoriteOverrides(buildInitialPresets(), loadPresetFavoriteOverrides());
   const savedCalibrations = loadSavedCalibrations();
   const myPacks = loadMyPacks();
+  const settings = loadSettings();
 
   return {
     currentScreen: "camera",
@@ -68,12 +70,12 @@ export function createInitialState() {
     shots: [],
     selectedShotId: null,
     showSkeletonOverlay: true,
-    settings: loadSettings(),
+    settings,
     overlayTransform: createDefaultOverlayTransform(),
     cameraFaceGuideStyle: null,
     runtime: {
       mpStatus: "loading",
-      mpMessage: "Загрузка ИИ...",
+      mpMessage: t("mp.loading", settings.lang),
       cameraReady: false,
       cameraError: null,
       holdMs: 0,

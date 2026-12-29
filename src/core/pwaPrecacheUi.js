@@ -29,6 +29,7 @@ export const PRECACHE_UI_URLS = [
   "./src/ui/floatingTabBar.js",
   "./src/ui/floatingTabBarArmed.js",
   "./src/ui/ghostSilhouetteRenderer.js",
+  "./src/ui/i18nDom.js",
   "./src/ui/ideasCoachView.js",
   "./src/ui/ideasConditionIcons.js",
   "./src/ui/ideasPackSheetView.js",

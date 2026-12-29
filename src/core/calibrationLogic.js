@@ -1,4 +1,5 @@
-import { BONE_CONNECTIONS, EDITABLE_JOINTS, JOINT_NAMES } from "./constants.js";
+import { BONE_CONNECTIONS, EDITABLE_JOINTS, JOINT_NAMES, JOINT_NAMES_EN } from "./constants.js";
+import { normalizeUiLang, t } from "./i18n.js";
 import { clamp, cloneLandmarks, getMirroredCopy, isJointActive } from "./poseMath.js";
 
 const CALIBRATION_HIT_RADIUS_PX = 26;
@@ -178,11 +179,13 @@ export function restoreAllJoints(landmarks) {
 }
 
 /**
- * Возвращает список выключенных редактируемых суставов с русскими названиями.
+ * Возвращает список выключенных редактируемых суставов с локализованными названиями (`RU | EN`).
  * @param {import("./types.js").JointPoint[]} landmarks
+ * @param {unknown} [lang]
  * @returns {HiddenJointInfo[]}
  */
-export function getHiddenJoints(landmarks) {
+export function getHiddenJoints(landmarks, lang = "RU") {
+  const names = normalizeUiLang(lang) === "EN" ? JOINT_NAMES_EN : JOINT_NAMES;
   /** @type {HiddenJointInfo[]} */
   const hidden = [];
   for (const idx of EDITABLE_JOINTS) {
@@ -190,7 +193,7 @@ export function getHiddenJoints(landmarks) {
     if (!isJointActive(p)) {
       hidden.push({
         index: idx,
-        name: JOINT_NAMES[idx] || `Точка ${idx}`
+        name: names[idx] || t("calib.pointN", lang, { idx })
       });
     }
   }
@@ -245,15 +248,16 @@ export function countActiveSegments(landmarks) {
 /**
  * Проверка, что в позе достаточно активных сегментов для оценки на камере.
  * @param {import("./types.js").JointPoint[]} landmarks
+ * @param {unknown} [lang]
  * @returns {{ ok: true, activeSegments: number } | { ok: false, activeSegments: number, error: string }}
  */
-export function validateCalibrationSkeleton(landmarks) {
+export function validateCalibrationSkeleton(landmarks, lang = "RU") {
   const activeSegments = countActiveSegments(landmarks);
   if (activeSegments < MIN_ACTIVE_CALIBRATION_SEGMENTS) {
     return {
       ok: false,
       activeSegments,
-      error: `Слишком мало активных точек: для оценки позы нужно минимум ${MIN_ACTIVE_CALIBRATION_SEGMENTS} активных сегмента.`
+      error: t("calib.err.tooFewSeg", lang, { min: MIN_ACTIVE_CALIBRATION_SEGMENTS })
     };
   }
   return { ok: true, activeSegments };

@@ -1,3 +1,4 @@
+import { formatCount, t } from "./i18n.js";
 import { IDEA_PACKS } from "./ideaPacksData.js";
 
 export const FEED_BATCH_SIZE = 4;
@@ -37,17 +38,14 @@ const ALL_COLLECTION_PACK_ORDER = [
 ];
 
 /**
- * Склонение слова «подборка» для счётчиков на экране «Идеи».
+ * Склонение слова «подборка» / «collection» для счётчиков на экране «Идеи».
  * @param {number} count
+ * @param {unknown} [lang]
  * @returns {string}
  */
-export function pluralCollections(count) {
+export function pluralCollections(count, lang = "RU") {
   const n = Math.max(0, Math.floor(count));
-  const m10 = n % 10;
-  const m100 = n % 100;
-  if (m10 === 1 && m100 !== 11) return `${n} подборка`;
-  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return `${n} подборки`;
-  return `${n} подборок`;
+  return formatCount(n, "подборка", "подборки", "подборок", "collection", "collections", lang);
 }
 
 /**
@@ -117,24 +115,26 @@ export function getDuoShelfPacks(packs = IDEA_PACKS) {
  * Заголовок и подзаголовок полки / подэкрана (`signature` | `home` | `duo`).
  * @param {import("./ideasTypes.js").IdeaShelfId} shelf
  * @param {number} count
+ * @param {unknown} [lang]
  * @returns {{ title: string, subtitle: string }}
  */
-export function getShelfMeta(shelf, count) {
+export function getShelfMeta(shelf, count, lang = "RU") {
+  const countLabel = pluralCollections(count, lang);
   if (shelf === "signature") {
     return {
-      title: "Золотой стандарт",
-      subtitle: `Редакционные подборки Pozy, ${pluralCollections(count)}`
+      title: t("ideas.shelfSigTitle", lang),
+      subtitle: t("ideas.shelfSigSub", lang, { count: countLabel })
     };
   }
   if (shelf === "home") {
     return {
-      title: "Дома без студии",
-      subtitle: `Для съёмки у окна и дома, ${pluralCollections(count)}`
+      title: t("ideas.shelfHomeTitle", lang),
+      subtitle: t("ideas.shelfHomeSub", lang, { count: countLabel })
     };
   }
   return {
-    title: "Снимаем вдвоём",
-    subtitle: `Парные кадры без скованности, ${pluralCollections(count)}`
+    title: t("ideas.shelfDuoTitle", lang),
+    subtitle: t("ideas.shelfDuoSub", lang, { count: countLabel })
   };
 }
 
@@ -161,6 +161,7 @@ function moveIdsToEnd(packs, deprioritizeIds) {
  * Собирает непустые полки витрины в порядке ["signature", "home", "duo"] с дедупликацией
  * превью-лент (`previewPacks`) при сохранении полного списка `packs` для подэкранов.
  * @param {readonly import("./ideasTypes.js").IdeaPack[]} [packs]
+ * @param {unknown} [lang]
  * @returns {Array<{
  *   id: import("./ideasTypes.js").IdeaShelfId,
  *   title: string,
@@ -168,7 +169,7 @@ function moveIdsToEnd(packs, deprioritizeIds) {
  *   previewPacks: import("./ideasTypes.js").IdeaPack[]
  * }>}
  */
-export function buildIdeasShelves(packs = IDEA_PACKS) {
+export function buildIdeasShelves(packs = IDEA_PACKS, lang = "RU") {
   if (!Array.isArray(packs) || packs.length === 0) return [];
   const heroId = getHeroPack(packs)?.id || "";
   const sigPacks = getSignaturePacks(packs);
@@ -201,7 +202,7 @@ export function buildIdeasShelves(packs = IDEA_PACKS) {
     if (entry.packs.length === 0) continue;
     shelves.push({
       id,
-      title: getShelfMeta(id, entry.packs.length).title,
+      title: getShelfMeta(id, entry.packs.length, lang).title,
       packs: entry.packs,
       previewPacks: entry.previewPacks
     });

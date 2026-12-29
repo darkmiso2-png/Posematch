@@ -1,3 +1,4 @@
+import { t } from "./i18n.js";
 import {
   ALIGNMENT_CENTERS,
   buildInterleavedCodewords,
@@ -245,12 +246,12 @@ function computePenaltyScore(grid) {
 /**
  * Генерирует офлайн QR-матрицу (byte-mode, EC `L` или `M`, версии 1..18, quietZone = 4).
  * @param {string} text
- * @param {{ ecLevel?: import("./qrReedSolomon.js").QrErrorCorrectionLevel }} [options]
+ * @param {{ ecLevel?: import("./qrReedSolomon.js").QrErrorCorrectionLevel, lang?: unknown }} [options]
  * @returns {QrMatrixResult}
  */
 export function generateQrMatrix(text, options = {}) {
   if (typeof text !== "string" || text.length === 0) {
-    throw new Error("Текст для QR-кода не может быть пустым.");
+    throw new Error(t("qr.err.emptyText", options.lang));
   }
   const ecLevel = options.ecLevel === "M" ? "M" : "L";
   const bytes = utf8Encoder.encode(text);

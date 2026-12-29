@@ -1,4 +1,6 @@
 import { FRAMING_LABELS } from "./constants.js";
+import { normalizeUiLang, t } from "./i18n.js";
+import { getLocalizedFramingLabel } from "./i18nCatalogEn.js";
 import { IDEA_PACKS } from "./ideaPacksData.js";
 import { resolveLegacyIdeaPackId } from "./legacyMigrationLogic.js";
 import { pluralPoses } from "./poseCatalogLogic.js";
@@ -30,21 +32,21 @@ export const MY_PACKS_STORAGE_KEY = "pozy_my_packs_v1";
 export const CUSTOM_PACK_ACCENT_BG =
   "radial-gradient(circle at 76% 24%, var(--coat-ambient-1), transparent 54%), radial-gradient(circle at 22% 80%, var(--coat-ambient-2), transparent 56%), linear-gradient(156deg, #1E2330 0%, #10131B 100%)";
 
-/**
- * Единая подпись крупности для пользовательской подборки.
- * @param {readonly import("./types.js").PoseReference[]} poses
- * @returns {string}
- */
-export function summarizePackFraming(poses) {
-  const uniqueLabels = Array.from(
+/** @param {readonly import("./types.js").PoseReference[]} poses @param {unknown} [lang] @returns {string} */
+export function summarizePackFraming(poses, lang = "RU") {
+  const isEn = normalizeUiLang(lang) === "EN";
+  const unique = Array.from(
     new Set(
       poses
-        .map((p) => p.framingLabel || (p.framing ? FRAMING_LABELS[p.framing] : ""))
+        .map((p) =>
+          isEn && p.framing
+            ? getLocalizedFramingLabel(p.framing, "EN")
+            : p.framingLabel || (p.framing ? getLocalizedFramingLabel(p.framing, lang) : "")
+        )
         .filter(Boolean)
     )
   );
-  if (uniqueLabels.length === 1) return uniqueLabels[0];
-  return "Своя подборка";
+  return unique.length === 1 ? unique[0] : t("packs.customSummary", lang);
 }
 
 /**
@@ -89,12 +91,14 @@ export function createUserPackFromIdea(pack, now = Date.now()) {
  * @param {string} title
  * @param {readonly import("./types.js").PoseReference[]} poses
  * @param {number} [now]
+ * @param {unknown} [lang]
  * @returns {import("./ideasTypes.js").UserPack}
  */
-export function createCustomUserPack(title, poses, now = Date.now()) {
+export function createCustomUserPack(title, poses, now = Date.now(), lang = "RU") {
   const safeNow = sanitizeTimestampMs(now, Date.now());
   const cleanTitle = sanitizeUserText(title, MAX_POSE_LABEL_LENGTH);
-  const safeTitle = cleanTitle || `Подборка (${pluralPoses(poses.length)})`;
+  const safeTitle =
+    cleanTitle || t("packs.defaultTitle", lang, { count: pluralPoses(poses.length, lang) });
   const first = poses[0];
   const coverUrl = sanitizePhotoUrl(first?.photoUrl) || sanitizePhotoUrl(first?.imageDataUrl);
   const photoPosition = sanitizeCssPhotoPosition(first?.photoPosition);
@@ -102,7 +106,7 @@ export function createCustomUserPack(title, poses, now = Date.now()) {
     id: `custom-pack-${safeNow}`,
     source: "custom",
     title: safeTitle,
-    framingSummary: summarizePackFraming(poses),
+    framingSummary: summarizePackFraming(poses, lang),
     accentBg: CUSTOM_PACK_ACCENT_BG,
     ...(coverUrl ? { coverPhotoUrl: coverUrl } : {}),
     ...(photoPosition ? { photoPosition } : {}),

@@ -1,4 +1,5 @@
 import { transformShotLandmarksForCapture } from "./cameraMirrorLogic.js";
+import { t } from "./i18n.js";
 import { resolveEffectiveMirrorRef, transformReferenceLandmarks } from "./overlayTransformLogic.js";
 import { cloneLandmarks } from "./poseMath.js";
 import { computeShotBreakdown } from "./shotBreakdownLogic.js";
@@ -17,6 +18,7 @@ import { resolvePoseTrackingMode } from "./trackingModeLogic.js";
  * @property {import("./runtimeTypes.js").ShotBreakdownContext | null} [breakdownContext]
  * @property {number} [now]
  * @property {string} [randomSuffix]
+ * @property {unknown} [lang]
  */
 
 /**
@@ -76,7 +78,7 @@ export function buildCapturedShotRecord(input) {
   return {
     id: `shot-${now}-${randomSuffix}`,
     referenceId: activeRef ? activeRef.id : "",
-    referenceName: activeRef ? activeRef.name : "Свободный кадр",
+    referenceName: activeRef ? activeRef.name : t("gal.freeShot", input.lang),
     referenceImageDataUrl: activeRef ? activeRef.imageDataUrl : "",
     refMirrored: mirrorRef,
     cameraMirrored: mirrorCamera,

@@ -2,6 +2,7 @@
  * DOM-free логика `[0.15]`: лимиты JSON (`5 МБ` UTF-8 / `200` поз),
  * константы/URL Web Share Target и извлечение фото из буфера `paste`.
  */
+import { t } from "./i18n.js";
 
 export const IMPORT_JSON_MAX_BYTES = 5 * 1024 * 1024;
 export const IMPORT_JSON_MAX_POSES = 200;
@@ -15,17 +16,19 @@ export const SHARE_FILE_CACHE_PREFIX = "/__pozy_share_target__/file-";
 
 /**
  * @typedef {"mime" | "size" | "quota" | "empty"} ShareTargetErrorCode
- * @typedef {{ ok: true, importedCount: number } | { ok: false, error: string, quotaExceeded?: boolean }} ImportPosesJsonResult
+ * @typedef {{ ok: true, importedCount: number } | { ok: false, error: string, reason?: string, quotaExceeded?: boolean }} ImportPosesJsonResult
  */
 
 const VALID_SHARE_ERRORS = new Set(["mime", "size", "quota", "empty"]);
-const JSON_LIMIT_ERR = {
+
+/** @param {unknown} lang */
+const makeJsonLimitErr = (lang = "RU") => ({
   ok: /** @type {const} */ (false),
   reason: /** @type {const} */ ("size"),
-  title: "Коллекция слишком большая",
-  desc: "За раз поместится до 200 поз (файл до 5 МБ)",
-  error: "Коллекция слишком большая — за раз поместится до 200 поз (файл до 5 МБ)."
-};
+  title: t("imp.limitTitle", lang),
+  desc: t("imp.limitDesc", lang),
+  error: t("imp.limitErr", lang)
+});
 
 /**
  * Точный расчёт размера строки в байтах UTF-8 (DOM-free).
@@ -49,36 +52,38 @@ export function getUtf8ByteLength(text) {
 /**
  * Проверяет размер текстового JSON по лимиту `5 МБ` UTF-8.
  * @param {string} rawText
+ * @param {unknown} [lang]
  * @returns {{ ok: true, bytes: number } | { ok: false, reason: "empty" | "size", bytes: number, title: string, desc: string, error: string }}
  */
-export function validateImportJsonText(rawText) {
+export function validateImportJsonText(rawText, lang = "RU") {
   if (typeof rawText !== "string" || !rawText.trim()) {
     return {
       ok: false,
       reason: "empty",
       bytes: 0,
-      title: "Пустой текст коллекции",
-      desc: "Вставь код из «Экспорта поз» или выбери файл .json",
-      error: "Выбранный файл пуст. Выбери файл экспорта Pozy или вставь JSON вручную."
+      title: t("imp.emptyTitle", lang),
+      desc: t("imp.emptyDesc", lang),
+      error: t("imp.emptyErr", lang)
     };
   }
   const bytes = getUtf8ByteLength(rawText);
-  return bytes > IMPORT_JSON_MAX_BYTES ? { ...JSON_LIMIT_ERR, bytes } : { ok: true, bytes };
+  return bytes > IMPORT_JSON_MAX_BYTES ? { ...makeJsonLimitErr(lang), bytes } : { ok: true, bytes };
 }
 
 /**
  * Проверяет размер `.json` файла ДО `FileReader.readAsText` (поддерживает `MockFile` без `.size`).
  * @param {{ size?: unknown } | null | undefined} file
+ * @param {unknown} [lang]
  * @returns {{ ok: true } | { ok: false, reason: "empty" | "size", title: string, desc: string, error: string }}
  */
-export function validateImportJsonFile(file) {
+export function validateImportJsonFile(file, lang = "RU") {
   if (!file || typeof file !== "object") {
     return {
       ok: false,
       reason: "empty",
-      title: "Файл не выбран",
-      desc: "Выбери файл экспорта Pozy или вставь JSON вручную",
-      error: "Файл не выбран."
+      title: t("imp.noFileTitle", lang),
+      desc: t("imp.noFileDesc", lang),
+      error: t("imp.noFileErr", lang)
     };
   }
   if (typeof file.size === "number" && Number.isFinite(file.size)) {
@@ -86,12 +91,12 @@ export function validateImportJsonFile(file) {
       return {
         ok: false,
         reason: "empty",
-        title: "Выбранный файл пуст",
-        desc: "Выбери файл экспорта Pozy или вставь JSON вручную",
-        error: "Выбранный файл пуст. Выбери файл экспорта Pozy или вставь JSON вручную."
+        title: t("imp.emptyFileTitle", lang),
+        desc: t("imp.noFileDesc", lang),
+        error: t("imp.emptyErr", lang)
       };
     }
-    if (file.size > IMPORT_JSON_MAX_BYTES) return { ...JSON_LIMIT_ERR };
+    if (file.size > IMPORT_JSON_MAX_BYTES) return makeJsonLimitErr(lang);
   }
   return { ok: true };
 }
@@ -152,34 +157,35 @@ export function buildShareTargetRedirectPath(errorCode = null) {
 /**
  * Возвращает копирайт ошибки или пустого состояния для шторки Web Share Target.
  * @param {ShareTargetErrorCode | null | undefined} errorCode
+ * @param {unknown} [lang]
  * @returns {{ tone: "warn" | "danger", title: string, desc: string }}
  */
-export function resolveShareTargetErrorCopy(errorCode) {
+export function resolveShareTargetErrorCopy(errorCode, lang = "RU") {
   if (errorCode === "size") {
     return {
       tone: "danger",
-      title: "Фото слишком тяжёлое",
-      desc: "Подойдёт снимок до 20 МБ — выбери другой кадр"
+      title: t("share.errSizeTitle", lang),
+      desc: t("share.errSizeDesc", lang)
     };
   }
   if (errorCode === "quota") {
     return {
       tone: "danger",
-      title: "Не удалось принять фото",
-      desc: "На устройстве мало памяти — освободи немного места и попробуй снова"
+      title: t("share.errQuotaTitle", lang),
+      desc: t("share.errQuotaDesc", lang)
     };
   }
   if (errorCode === "empty") {
     return {
       tone: "warn",
-      title: "Нет выбранных фото",
-      desc: "Поделись кадром ещё раз или выбери из галереи"
+      title: t("share.errEmptyTitle", lang),
+      desc: t("share.errEmptyDesc", lang)
     };
   }
   return {
     tone: "danger",
-    title: "Это не похоже на фото",
-    desc: "Отправь обычный снимок из галереи или Pinterest"
+    title: t("share.errMimeTitle", lang),
+    desc: t("share.errMimeDesc", lang)
   };
 }
 

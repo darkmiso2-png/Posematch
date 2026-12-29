@@ -1,4 +1,5 @@
 /** DOM-free логика 4-шагового старта Pozy (`[WELCOME-V13-COMPACT]`), 3-шагового тура и 4 подсказок Слоя 2. */
+import { t } from "./i18n.js";
 import { clamp } from "./poseMath.js";
 
 export const WELCOME_SEEN_KEY = "pozy_welcome_seen_v1";
@@ -56,24 +57,6 @@ export const WELCOME_AUDIO_LIMB_ORDER = /** @type {const} */ (["armR", "armL", "
  */
 
 const INITIAL_LIMB_ANGLES = /** @type {const} */ ({ armR: -46, armL: 44, legL: -28, legR: -24 });
-const LIMB_CUES = /** @type {const} */ ({
-  armR: {
-    cue: "Поверни правую руку чуть выше — слушай ускорение сигнала",
-    speak: "Подними правую руку чуть выше"
-  },
-  armL: {
-    cue: "Теперь выровняй левую руку до мягкого щелчка",
-    speak: "Теперь левую руку чуть шире"
-  },
-  legL: {
-    cue: "Выставь левую ногу в линию контура",
-    speak: "Сдвинь левую ногу ближе"
-  },
-  legR: {
-    cue: "Последний штрих — дотяни правую ногу до «Замри!»",
-    speak: "Последний шаг, выровняй правую ногу"
-  }
-});
 
 /** @param {string} stepId @returns {boolean} */
 function isTourStep(stepId) {
@@ -244,8 +227,8 @@ export function applyWelcomeLimbDrag(state, limbId, angleDeg) {
   };
 }
 
-/** @param {WelcomeAudioGameState} state */
-export function computeWelcomeAudioGameView(state) {
+/** @param {WelcomeAudioGameState} state @param {unknown} [lang] */
+export function computeWelcomeAudioGameView(state, lang = "RU") {
   const activePart = findActiveLimb(state);
   const doneCount = WELCOME_AUDIO_LIMB_ORDER.filter((id) => state.done[id]).length;
   if (doneCount === WELCOME_AUDIO_LIMB_ORDER.length || !activePart) {
@@ -257,8 +240,8 @@ export function computeWelcomeAudioGameView(state) {
       tier: /** @type {WelcomeMatchTier} */ ("lock"),
       radarBars: 5,
       pingIntervalMs: 240,
-      cueText: "Все 4 точки на месте — кадр снят без экрана",
-      speakText: "Замри! Отличный кадр, снято"
+      cueText: t("wb.au.doneCue", lang),
+      speakText: t("wb.au.doneSpeak", lang)
     };
   }
   const proximity = clamp(1 - Math.abs(state.parts[activePart] ?? 45) / 60, 0, 1);
@@ -275,8 +258,8 @@ export function computeWelcomeAudioGameView(state) {
     tier,
     radarBars,
     pingIntervalMs,
-    cueText: LIMB_CUES[activePart].cue,
-    speakText: LIMB_CUES[activePart].speak
+    cueText: t(`wb.au.${activePart}.cue`, lang),
+    speakText: t(`wb.au.${activePart}.speak`, lang)
   };
 }
 

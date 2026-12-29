@@ -1,3 +1,5 @@
+import { t } from "./i18n.js";
+import { getLocalizedPoseName } from "./i18nCatalogEn.js";
 import { findPoseById } from "./poseCatalogLogic.js";
 import { clamp } from "./poseMath.js";
 import { isFaceTrackingMode, isSilhouetteTrackingMode } from "./trackingModeLogic.js";
@@ -70,9 +72,16 @@ function findShotPose(shot, presets, savedCalibrations, myPacks = []) {
  * @param {readonly import("./types.js").PoseReference[]} presets
  * @param {readonly import("./types.js").PoseReference[]} savedCalibrations
  * @param {readonly import("./ideasTypes.js").UserPack[]} [myPacks]
+ * @param {unknown} [lang]
  * @returns {GalleryShotView}
  */
-export function resolveGalleryShotView(shot, presets, savedCalibrations, myPacks = []) {
+export function resolveGalleryShotView(
+  shot,
+  presets,
+  savedCalibrations,
+  myPacks = [],
+  lang = "RU"
+) {
   const score = Number.isFinite(shot.score) ? clamp(Math.round(shot.score), 0, 100) : 0;
   const tier = resolveAccuracyTier(score);
   const hasRefId = typeof shot.referenceId === "string" && shot.referenceId.trim().length > 0;
@@ -88,7 +97,7 @@ export function resolveGalleryShotView(shot, presets, savedCalibrations, myPacks
   if (!hasRefId) {
     return {
       status: "free",
-      title: "Свободный кадр",
+      title: t("gal.freeShot", lang),
       pose: null,
       score,
       tier,
@@ -103,7 +112,7 @@ export function resolveGalleryShotView(shot, presets, savedCalibrations, myPacks
   if (!pose) {
     return {
       status: "deleted",
-      title: "Поза удалена",
+      title: t("gal.poseDeleted", lang),
       pose: null,
       score,
       tier,
@@ -115,10 +124,11 @@ export function resolveGalleryShotView(shot, presets, savedCalibrations, myPacks
     };
   }
 
+  const poseTitle = getLocalizedPoseName(pose, lang);
   if (isSilhouetteTrackingMode(shot) || isSilhouetteTrackingMode(pose)) {
     return {
       status: "silhouette",
-      title: pose.name,
+      title: poseTitle,
       pose,
       score: 0,
       tier: "neutral",
@@ -133,7 +143,7 @@ export function resolveGalleryShotView(shot, presets, savedCalibrations, myPacks
   if (score <= 0) {
     return {
       status: "unrecognized",
-      title: pose.name,
+      title: poseTitle,
       pose,
       score: 0,
       tier: "neutral",
@@ -151,7 +161,7 @@ export function resolveGalleryShotView(shot, presets, savedCalibrations, myPacks
     const canFaceXray = Boolean(score > 0 && (score >= 96 || shot.breakdown?.reasons?.length));
     return {
       status: "detected",
-      title: pose.name,
+      title: poseTitle,
       pose,
       score,
       tier,
@@ -165,7 +175,7 @@ export function resolveGalleryShotView(shot, presets, savedCalibrations, myPacks
 
   return {
     status: "detected",
-    title: pose.name,
+    title: poseTitle,
     pose,
     score,
     tier,
@@ -178,39 +188,31 @@ export function resolveGalleryShotView(shot, presets, savedCalibrations, myPacks
 }
 
 /**
- * Контекстный подзаголовок в шапке Галереи v1.3.
+ * Контекстный подзаголовок в шапке Галереи v1.3 (`RU | EN`).
  * @param {GalleryShotView | null} view
  * @param {GalleryCompareMode} compareMode
+ * @param {unknown} [lang]
  * @returns {string}
  */
-export function getGallerySubhint(view, compareMode) {
+export function getGallerySubhint(view, compareMode, lang = "RU") {
   if (!view) return "";
-  if (view.status === "free") {
-    return "Свободный кадр — свайп для листания";
-  }
-  if (view.status === "deleted") {
-    return "Поза удалена — свайп для листания";
-  }
-  if (view.status === "silhouette") {
-    return "Съёмка по силуэту — сравни с эталоном";
-  }
+  if (view.status === "free") return t("gal.sub.free", lang);
+  if (view.status === "deleted") return t("gal.sub.deleted", lang);
+  if (view.status === "silhouette") return t("gal.sub.sil", lang);
   if (!view.canCompareRef) return "";
-  if (view.isUnrecognized) {
-    return "Поза в кадре не распознана — сравни с эталоном";
-  }
-  if (compareMode === "split") {
-    return "Сравнение 50/50 — нажми «50/50», чтобы свернуть";
-  }
-  return "Зажми кадр или открой «Разбор» кнопкой ниже";
+  if (view.isUnrecognized) return t("gal.sub.unrec", lang);
+  if (compareMode === "split") return t("gal.sub.split", lang);
+  return t("gal.sub.default", lang);
 }
 
 /**
  * Подпись кнопки сравнения «Эталон» для текущего режима (`off | pip | split`).
  * @param {GalleryCompareMode} compareMode
+ * @param {unknown} [lang]
  * @returns {string}
  */
-export function getCompareButtonLabel(compareMode) {
-  if (compareMode === "pip") return "Эталон: PiP";
+export function getCompareButtonLabel(compareMode, lang = "RU") {
+  if (compareMode === "pip") return t("gal.comparePip", lang);
   return "50/50";
 }
 
@@ -288,11 +290,12 @@ export function computeBestTakeShotIds(shots) {
 }
 
 /**
- * Форматирует компактную подпись времени съёмки для строки метаданных.
+ * Форматирует компактную подпись времени съёмки для строки метаданных (`RU | EN`).
  * @param {number} timestampMs
+ * @param {unknown} [lang]
  * @returns {string}
  */
-export function formatGalleryMetaTime(timestampMs) {
+export function formatGalleryMetaTime(timestampMs, lang = "RU") {
   if (!Number.isFinite(timestampMs) || timestampMs <= 0) return "--:--";
   const d = new Date(timestampMs);
   if (Number.isNaN(d.getTime())) return "--:--";
@@ -303,7 +306,7 @@ export function formatGalleryMetaTime(timestampMs) {
     d.getFullYear() === now.getFullYear() &&
     d.getMonth() === now.getMonth() &&
     d.getDate() === now.getDate();
-  if (isToday) return `Сегодня, ${hh}:${mm}`;
+  if (isToday) return t("gal.todayTime", lang, { hh, mm });
   const dd = String(d.getDate()).padStart(2, "0");
   const mo = String(d.getMonth() + 1).padStart(2, "0");
   return `${dd}.${mo}, ${hh}:${mm}`;

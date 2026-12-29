@@ -1,4 +1,5 @@
 import { BONE_CONNECTIONS } from "./constants.js";
+import { normalizeUiLang, t } from "./i18n.js";
 import {
   isAlmostMatch,
   isHintAllowedForMask,
@@ -7,6 +8,7 @@ import {
 } from "./poseHints.js";
 import { clamp, isJointActive, midpoint, wrapAngle } from "./poseMath.js";
 import { computeVisibilityMask } from "./visibilityMasking.js";
+import { resolveVoiceHintText } from "./voiceHintsCatalog.js";
 
 /**
  * Подбор ID подсказки для рук (на «ты» из словаря 24 подсказок).
@@ -79,6 +81,7 @@ function resolveFramingHintId(userLms) {
  * @param {import("./types.js").PoseFraming} [framing]
  * @param {number} [threshold]
  * @param {import("./engineTypes.js").VisibilityMask | null} [visibilityMask] - Маска видимости эталона (по умолчанию вычисляется из refLms)
+ * @param {unknown} [lang]
  * @returns {import("./types.js").PoseEvaluation}
  */
 export function evaluatePose(
@@ -88,8 +91,12 @@ export function evaluatePose(
   refAspect,
   framing = "full",
   threshold = 85,
-  visibilityMask = null
+  visibilityMask = null,
+  lang = "RU"
 ) {
+  const uiLang = normalizeUiLang(lang);
+  /** @param {import("./types.js").PoseHintId} id */
+  const hintText = (id) => resolveVoiceHintText(id, POSE_HINT_DICTIONARY[id].text, uiLang);
   const mask = visibilityMask || computeVisibilityMask(refLms, { framing });
   /** @type {Map<string, import("./types.js").SegmentResult>} */
   const segResults = new Map();
@@ -117,13 +124,7 @@ export function evaluatePose(
 
     if (!isJointActive(uA) || !isJointActive(uB) || !uA || !uB) {
       const missingId = "step_back";
-      const e = {
-        id,
-        group,
-        score: 0,
-        match: false,
-        hint: POSE_HINT_DICTIONARY[missingId].text
-      };
+      const e = { id, group, score: 0, match: false, hint: hintText(missingId) };
       segResults.set(id, e);
       buckets[group].push(0);
       weightSum += weight;
@@ -144,7 +145,7 @@ export function evaluatePose(
     const score = clamp(100 * (1 - Math.max(0, diffDeg - 8) / 57), 0, 100);
     const match = score >= 75;
     const candidateId = match ? null : hintIdFn(udx / uLen, udy / uLen, rdx / rLen, rdy / rLen);
-    const hint = candidateId ? POSE_HINT_DICTIONARY[candidateId].text : "";
+    const hint = candidateId ? hintText(candidateId) : "";
     const e = { id, group, score, match, hint };
     segResults.set(id, e);
     buckets[group].push(score);
@@ -207,7 +208,7 @@ export function evaluatePose(
       totalScore: 0,
       groupScores,
       segResults,
-      worstHint: "Включи минимум 2 сегмента в калибровке",
+      worstHint: t("cam.minSegments", uiLang),
       hintId: "enter_frame",
       amberZone: null
     };
@@ -220,7 +221,7 @@ export function evaluatePose(
       totalScore,
       groupScores,
       segResults,
-      worstHint: hold.text,
+      worstHint: hintText(hold.id),
       hintId: hold.id,
       amberZone: hold.amberZone
     };
@@ -232,7 +233,7 @@ export function evaluatePose(
       totalScore,
       groupScores,
       segResults,
-      worstHint: almost.text,
+      worstHint: hintText(almost.id),
       hintId: almost.id,
       amberZone: almost.amberZone
     };
@@ -252,7 +253,7 @@ export function evaluatePose(
     totalScore,
     groupScores,
     segResults,
-    worstHint: selected.text,
+    worstHint: hintText(selected.id),
     hintId: selected.id,
     amberZone: selected.amberZone
   };

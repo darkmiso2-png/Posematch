@@ -1,3 +1,4 @@
+import { t } from "../core/i18n.js";
 import { IDEA_PACKS } from "../core/ideaPacksData.js";
 import { normalizeLegacyAssetPhotoUrl } from "../core/legacyMigrationLogic.js";
 import { MY_PACKS_STORAGE_KEY, parseMyPacksJson } from "../core/myPacksLogic.js";
@@ -87,15 +88,16 @@ export function loadMyPacks(ideaPacks = IDEA_PACKS) {
 /**
  * Сохраняет подборки в `pozy_my_packs_v1` с перехватом QuotaExceededError.
  * @param {readonly import("../core/ideasTypes.js").UserPack[]} packs
+ * @param {unknown} [lang]
  * @returns {{ ok: true } | { ok: false, quotaExceeded: boolean, error: string }}
  */
-export function saveMyPacks(packs) {
+export function saveMyPacks(packs, lang = "RU") {
   const storage = getStorage();
   if (!storage) {
     return {
       ok: false,
       quotaExceeded: false,
-      error: "Хранилище браузера недоступно."
+      error: t("storage.unavailable", lang)
     };
   }
   try {
@@ -112,9 +114,7 @@ export function saveMyPacks(packs) {
     return {
       ok: false,
       quotaExceeded,
-      error: quotaExceeded
-        ? "Память браузера переполнена — удали старые подборки или позы."
-        : "Не удалось сохранить подборки в памяти устройства."
+      error: t(quotaExceeded ? "storage.quotaPacks" : "storage.failPacks", lang)
     };
   }
 }

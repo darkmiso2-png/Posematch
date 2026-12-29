@@ -1,18 +1,21 @@
 import { inferFacingModeFromDevice } from "./cameraHudLogic.js";
 import { VIDEO_MAX_POSES } from "./constants.js";
+import { t } from "./i18n.js";
 import { normalizeTrackingMode } from "./trackingModeLogic.js";
 
 export const ENGINE_PROFILE_SUBTITLE = "Продвинутый: контроль прохожих, света и мимики";
 
 /**
- * Возвращает динамический подзаголовок точности распознавания для Настроек (`0` middot).
+ * Возвращает динамический подзаголовок точности распознавания для Настроек (`0` middot, `RU | EN`).
  * @param {unknown} profile
+ * @param {unknown} [lang]
  * @returns {string}
  */
-export function getEngineProfileSubtitle(profile) {
-  return normalizeEngineProfile(profile) === "advanced"
-    ? "Продвинутый: контроль прохожих, света и мимики"
-    : "Базовый: лёгкий и быстрый — бережёт заряд телефона";
+export function getEngineProfileSubtitle(profile, lang = "RU") {
+  return t(
+    normalizeEngineProfile(profile) === "advanced" ? "set.engineAdvSub" : "set.engineBasicSub",
+    lang
+  );
 }
 
 /** @type {Readonly<Record<import("./types.js").EngineProfile, import("./engineTypes.js").EngineProfileCapabilities>>} */
