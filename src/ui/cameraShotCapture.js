@@ -29,6 +29,7 @@ import { addCapturedShot, getState } from "../state/store.js";
  * @property {() => import("../core/runtimeTypes.js").ShotBreakdownContext | null} [getBreakdownContext]
  * @property {number} [delayMs]
  * @property {() => boolean} [isStreamReady]
+ * @property {() => number} [getSessionToken]
  */
 
 /**
@@ -83,6 +84,10 @@ export function createCameraShotCapture(cameraView, getUserLandmarks, options = 
         : (options.getLightAnalysis?.() ?? null);
     const delayMs = flashCtx?.delayMs ?? options.delayMs;
     const isStreamReady = flashCtx?.isStreamReady ?? options.isStreamReady;
+    const startSessionToken = options.getSessionToken?.();
+    const isCaptureStillValid = () =>
+      (isStreamReady ? isStreamReady() : true) &&
+      (startSessionToken === undefined || options.getSessionToken?.() === startSessionToken);
 
     const adapter = options.cameraAdapter || null;
     isCapturing = true;
@@ -100,7 +105,7 @@ export function createCameraShotCapture(cameraView, getUserLandmarks, options = 
             setScreenFlash: (active) => cameraView.setScreenFlash?.(active),
             delayMs,
             skipFlash: Boolean(flashCtx?.skipFlash),
-            isStreamReady
+            isStreamReady: isCaptureStillValid
           })
         : await withCaptureFlash(
             {
@@ -114,7 +119,7 @@ export function createCameraShotCapture(cameraView, getUserLandmarks, options = 
               skipFlash: Boolean(flashCtx?.skipFlash)
             },
             async () => {
-              if (isStreamReady && !isStreamReady()) return null;
+              if (!isCaptureStillValid()) return null;
               return captureVideoFrameBlob(
                 cameraView.video,
                 mirrorCamera,
@@ -125,7 +130,7 @@ export function createCameraShotCapture(cameraView, getUserLandmarks, options = 
             }
           );
       if (!frame) return false;
-      if (isStreamReady && !isStreamReady()) {
+      if (!isCaptureStillValid()) {
         revokeShotObjectUrl(frame);
         return false;
       }

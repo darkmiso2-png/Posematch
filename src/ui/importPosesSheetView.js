@@ -116,12 +116,7 @@ export function renderImportPosesSheetView(panel, ctx, createSheetHeader) {
     }
     const reason = "reason" in res && typeof res.reason === "string" ? res.reason : "";
     const errText = "error" in res && typeof res.error === "string" ? res.error : "";
-    if (
-      reason === "limit" ||
-      reason === "size" ||
-      errText.includes("200 поз") ||
-      errText.includes("5 МБ")
-    ) {
+    if (reason === "limit" || reason === "size") {
       return showAlertError({
         tone: "danger",
         title: t("imp.limitTitle", lang),

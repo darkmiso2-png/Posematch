@@ -19,6 +19,7 @@ import { createCameraTimerRunner } from "./cameraTimerRunner.js";
  *   lightSampler?: import("../core/engineTypes.js").FrameLightSamplerService | null,
  *   isCameraViewActive: () => boolean,
  *   isVideoStreamReady: () => boolean,
+ *   getSessionToken?: () => number,
  *   getActiveFacingMode: () => "user" | "environment" | "",
  *   getEffectiveMirrorCamera: () => boolean,
  *   getLastScore: () => number,
@@ -42,8 +43,8 @@ export function createCameraCaptureCoordinator(deps) {
     else void turnOffTorchSafe(getActiveVideoTrack(), true);
   }
 
-  /** @param {boolean} [skipFlash] */
-  function buildFlashContext(skipFlash = false) {
+  /** @param {boolean} [skipFlash] @param {number | undefined} [capturedToken] */
+  function buildFlashContext(skipFlash = false, capturedToken = deps.getSessionToken?.()) {
     return {
       flashMode,
       facingMode: deps.getActiveFacingMode(),
@@ -51,7 +52,9 @@ export function createCameraCaptureCoordinator(deps) {
       lightAnalysis: adapter
         ? adapter.getLastLightAnalysis()
         : (lightSampler?.getLastAnalysis() ?? null),
-      isStreamReady: deps.isVideoStreamReady,
+      isStreamReady: () =>
+        deps.isVideoStreamReady() &&
+        (capturedToken === undefined || deps.getSessionToken?.() === capturedToken),
       skipFlash
     };
   }
@@ -107,13 +110,19 @@ export function createCameraCaptureCoordinator(deps) {
   /** @param {number} score @param {boolean} mirrorCamera @param {boolean} fromGesture @returns {Promise<boolean>} */
   async function triggerCapture(score, mirrorCamera, fromGesture) {
     if (!deps.isVideoStreamReady() || burstRunner.isBursting()) return false;
+    const capturedToken = deps.getSessionToken?.();
     const st = getState();
     st.runtime.holdMs = 0;
     st.runtime.shutterCooldownMs = SHUTTER_COOLDOWN_MS;
 
     if (st.settings.captureMode !== "burst" || !st.activeReference) {
-      const saved = await deps.takeShot(score, mirrorCamera, fromGesture, buildFlashContext(false));
-      if (saved) {
+      const saved = await deps.takeShot(
+        score,
+        mirrorCamera,
+        fromGesture,
+        buildFlashContext(false, capturedToken)
+      );
+      if (saved && (capturedToken === undefined || deps.getSessionToken?.() === capturedToken)) {
         if (st.activeReference)
           cameraView.updateHud(score, t("cam.shotSaved", st.settings.lang), 0);
         if (!cameraView.isDockOpen?.()) {

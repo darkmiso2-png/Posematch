@@ -46,6 +46,7 @@ export function createCameraStreamActions(deps) {
   /** @type {Promise<void> | null} */
   let connectPromise = null;
   let connectingDeviceId = "";
+  let openSeq = 0;
 
   const uiLang = () => getState().settings.lang;
   const getDefaultFacing = () => resolveCameraFacingFromDefault(getState().settings.defaultCamera);
@@ -163,6 +164,7 @@ export function createCameraStreamActions(deps) {
 
     const task = (async () => {
       cameraView.setCameraErrorInfo(null);
+      const myOpenSeq = ++openSeq;
       /** @type {import("../core/cameraConstraintsLogic.js").StartCameraResult} */
       let res;
       try {
@@ -176,7 +178,7 @@ export function createCameraStreamActions(deps) {
       if (res.aborted) return void deps.mistLoader?.hideImmediate(mist);
       if (!isSessionValid(mySession)) {
         deps.mistLoader?.hideImmediate(mist);
-        return void stopActiveStream();
+        return void (myOpenSeq === openSeq && stopActiveStream());
       }
       if (res.ok) return void (await applyConnected(res, pref, mySession, mist, !isSw));
 
@@ -185,8 +187,11 @@ export function createCameraStreamActions(deps) {
       deps.mistLoader?.hideImmediate(mist);
       const switchTarget = target || pref || getDefaultFacing();
       if (prevCam) {
+        const rbOpenSeq = ++openSeq;
         const rb = await openStream(prevCam.deviceId, prevCam.facingMode).catch(() => null);
-        if (!isSessionValid(mySession)) return void (rb?.ok && stopActiveStream());
+        if (!isSessionValid(mySession)) {
+          return void (rb?.ok && rbOpenSeq === openSeq && stopActiveStream());
+        }
         if (rb?.ok) {
           await applyConnected(rb, prevCam.facingMode, mySession, undefined, false);
           return void emitErr(

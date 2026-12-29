@@ -56,6 +56,15 @@ export function createCameraFrameGates(options = {}) {
   /** @type {import("../core/faceTypes.js").FaceLandmarkerDetectResult | null} */
   let lastPreFaceRef = null;
   let lastPreFaceTs = -1;
+  let qualityGateDirty = false;
+
+  const resetQualityGate = () => {
+    qualityGate?.reset();
+    if (qualityGateDirty) {
+      qualityGateDirty = false;
+      adapter?.resetDetection(false);
+    }
+  };
 
   /** @param {number} [now] */
   function getLastFaceBlendshapes(now) {
@@ -76,13 +85,14 @@ export function createCameraFrameGates(options = {}) {
   };
   const resetTransient = (/** @type {boolean} */ resetPb) => {
     if (resetPb) photobomberGate.reset();
-    qualityGate?.reset();
+    resetQualityGate();
     faceAnalyzer.resetHysteresis();
     gazeAnalyzer.resetHysteresis();
     clearEphemeral();
   };
   const disposeResources = (/** @type {boolean} */ resetPb) => {
     if (resetPb) photobomberGate.reset();
+    qualityGateDirty = false;
     qualityGate?.dispose();
     faceAnalyzer.reset();
     gazeAnalyzer.reset();
@@ -237,26 +247,30 @@ export function createCameraFrameGates(options = {}) {
         : (gazeAnalyzer.resetHysteresis(), INVALID_GAZE_RESULT);
     }
 
-    const qGate = caps.useBlinkBlurGate
-      ? adapter
-        ? adapter.evaluateQualityGate({
-            ...gateCtx,
-            userLandmarks: p.userLandmarks,
-            blendshapes: faceBlendshapes,
-            isBlockedByState: faceBlocked,
-            now: p.now
-          })
-        : qualityGate
-          ? qualityGate.evaluate({
-              ...gateCtx,
-              video: p.video,
-              userLandmarks: p.userLandmarks,
-              blendshapes: faceBlendshapes,
-              isBlockedByState: faceBlocked,
-              now: p.now
-            })
-          : IDLE_BLINK_BLUR_RESULT
-      : IDLE_BLINK_BLUR_RESULT;
+    let qGate = IDLE_BLINK_BLUR_RESULT;
+    if (caps.useBlinkBlurGate) {
+      if (adapter) {
+        qualityGateDirty = true;
+        qGate = adapter.evaluateQualityGate({
+          ...gateCtx,
+          userLandmarks: p.userLandmarks,
+          blendshapes: faceBlendshapes,
+          isBlockedByState: faceBlocked,
+          now: p.now
+        });
+      } else if (qualityGate) {
+        qGate = qualityGate.evaluate({
+          ...gateCtx,
+          video: p.video,
+          userLandmarks: p.userLandmarks,
+          blendshapes: faceBlendshapes,
+          isBlockedByState: faceBlocked,
+          now: p.now
+        });
+      }
+    } else if (qualityGateDirty) {
+      resetQualityGate();
+    }
     lastGazeResult = gazeResult;
     return {
       gate,

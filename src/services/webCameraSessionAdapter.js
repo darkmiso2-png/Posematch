@@ -61,6 +61,7 @@ export function createWebCameraSessionAdapter(options = {}) {
   let lastVideoTime = -1;
   let lastTimestamp = 0;
   let wasFaceMode = false;
+  let startSeq = 0;
 
   /** @param {import("../core/cameraAdapterTypes.js").CameraActiveVideoModel} activeModel @returns {import("../core/cameraAdapterTypes.js").CameraTelemetryFrame} */
   const createIdleFrame = (activeModel) => ({
@@ -90,6 +91,7 @@ export function createWebCameraSessionAdapter(options = {}) {
     setEngineProfile: (profile) => mediapipeService.setVideoEngineProfile(profile),
 
     async start(startOpts = {}) {
+      const mySeq = ++startSeq;
       const deviceId = startOpts.deviceId || "";
       const preferredFacing = startOpts.preferredFacingMode || "";
       const hdQuality = Boolean(startOpts.hdQuality);
@@ -99,6 +101,9 @@ export function createWebCameraSessionAdapter(options = {}) {
         : cameraService.startCameraStream(vid, deviceId, startOpts.onTrackEnded, preferredFacing, {
             hdQuality
           }));
+      if (mySeq !== startSeq) {
+        return { ...res, ok: false, aborted: true };
+      }
       if (res?.ok) {
         activeFacingMode =
           normalizeFacingMode(res.facingMode) || normalizeFacingMode(preferredFacing);

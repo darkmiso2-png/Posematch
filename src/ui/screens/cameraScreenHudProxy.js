@@ -130,6 +130,7 @@ export function buildCameraScreenApi(d) {
       d.syncSoloTips();
     },
     cleanup() {
+      boundAdapter = null;
       d.onCleanupStart();
       d.screenActions.reset();
       d.dock.cleanup();

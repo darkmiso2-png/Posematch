@@ -262,6 +262,7 @@ export function createCameraGuidesOverlay({
   /** @type {ResizeObserver | null} */
   let resizeObserver = null;
   let observersAttached = false;
+  let hasExternalAdapter = false;
 
   const detachFrameDims = () => {
     unsubFrameDims?.();
@@ -272,7 +273,7 @@ export function createCameraGuidesOverlay({
     if (adapter) {
       const unsub = adapter.subscribeFrameDimsChange(handleResize);
       unsubFrameDims = typeof unsub === "function" ? unsub : null;
-    } else if (typeof video?.addEventListener === "function") {
+    } else if (!hasExternalAdapter && typeof video?.addEventListener === "function") {
       video.addEventListener("loadedmetadata", handleResize);
       unsubFrameDims = () => video.removeEventListener?.("loadedmetadata", handleResize);
     }
@@ -283,7 +284,7 @@ export function createCameraGuidesOverlay({
     if (typeof window !== "undefined") {
       window.addEventListener?.("resize", handleResize, { passive: true });
     }
-    attachFrameDims();
+    if (!unsubFrameDims) attachFrameDims();
     if (typeof ResizeObserver !== "undefined") {
       resizeObserver = new ResizeObserver(handleResize);
       resizeObserver.observe(viewportBox);
@@ -300,9 +301,12 @@ export function createCameraGuidesOverlay({
   /** @param {import("../../core/cameraAdapterTypes.js").CameraGuidesAdapterBinding | null} next */
   function setAdapter(next) {
     adapter = next || null;
-    if (observersAttached) {
+    if (adapter) {
+      hasExternalAdapter = true;
       attachFrameDims();
       updateGeometry();
+    } else {
+      detachFrameDims();
     }
   }
 

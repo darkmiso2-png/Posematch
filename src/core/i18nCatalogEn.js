@@ -107,7 +107,7 @@ const IDEA_FILTERS_RU = Object.freeze({
 const lookupPackEn = (id) =>
   typeof id === "string" && Object.prototype.hasOwnProperty.call(PACK_EN, id) ? PACK_EN[id] : null;
 
-/** @param {{ id?: string, name?: string, title?: string, titleEn?: string } | null | undefined} pose @param {unknown} [lang] @returns {string} */
+/** @param {{ id?: string, name?: string, title?: string, titleEn?: string, isCustom?: boolean } | null | undefined} pose @param {unknown} [lang] @returns {string} */
 export function getLocalizedPoseName(pose, lang = "RU") {
   if (!pose) return "";
   const fallback =
@@ -117,6 +117,7 @@ export function getLocalizedPoseName(pose, lang = "RU") {
         ? pose.title
         : "";
   if (normalizeUiLang(lang) !== "EN") return fallback;
+  if (pose.isCustom) return fallback;
   if (typeof pose.titleEn === "string" && pose.titleEn.trim()) return pose.titleEn.trim();
   const id = typeof pose.id === "string" ? pose.id : "";
   const metaEn = id ? getIdeaPoseMetaEntry(id)?.titleEn : "";
@@ -126,11 +127,12 @@ export function getLocalizedPoseName(pose, lang = "RU") {
   return fallback;
 }
 
-/** @param {{ id?: string, ideaPackId?: string, title?: string } | null | undefined} pack @param {unknown} [lang] @returns {string} */
+/** @param {{ id?: string, ideaPackId?: string, title?: string, source?: string } | null | undefined} pack @param {unknown} [lang] @returns {string} */
 export function getLocalizedPackTitle(pack, lang = "RU") {
   if (!pack) return "";
   const fallback = typeof pack.title === "string" ? pack.title : "";
   if (normalizeUiLang(lang) !== "EN") return fallback;
+  if (pack.source === "custom") return fallback;
   return lookupPackEn(pack.id)?.title || lookupPackEn(pack.ideaPackId)?.title || fallback;
 }
 

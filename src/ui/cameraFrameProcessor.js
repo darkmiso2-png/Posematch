@@ -37,6 +37,7 @@ export { isCameraPanelOpen, watchCameraPanels };
  *   cameraAdapter?: import("../core/cameraAdapterTypes.js").CameraSessionAdapter | null,
  *   onAutoShutterTriggered?: (score: number, mirrorCamera: boolean) => void,
  *   isTimerRunning?: () => boolean,
+ *   getSessionToken?: () => number,
  *   getFacingMode?: () => "user" | "environment" | "",
  *   preRotateService?: import("../core/engineTypes.js").VideoPreRotateService,
  *   lightSamplerService?: import("../core/engineTypes.js").FrameLightSamplerService,
@@ -74,6 +75,7 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
 
   const shotCapture = createCameraShotCapture(cameraView, () => detector.getUserLandmarks(), {
     cameraAdapter: adapter,
+    getSessionToken: options.getSessionToken,
     getBreakdownContext: () =>
       buildShotBreakdownContext({
         evaluation: lastPoseEval,

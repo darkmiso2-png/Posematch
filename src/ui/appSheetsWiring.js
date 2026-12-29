@@ -64,13 +64,12 @@ export function createAppSheetsWiring(deps) {
           AudioFX.playTick();
           Haptics.tick();
           const res = updateSettings({ lang });
+          bottomSheet?.close(false);
           if (!res.ok && res.quotaExceeded) {
             deps.onToast(res.error || t("set.saveErr", getState().settings.lang), {
               tone: "error"
             });
-            return;
           }
-          bottomSheet?.close(false);
         },
         onImportPosesJson: (rawJson) =>
           importFlow?.handleImportPosesJson(rawJson) ?? {

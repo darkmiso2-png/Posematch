@@ -62,7 +62,7 @@ export function bindCalibrationSaveBindings(ctx, helpers) {
   dom.confirmBtn.addEventListener("click", () => {
     const draft = ctx.getDraft();
     if (!draft || nameCtrl.hasPendingError()) return;
-    if (!nameCtrl.commitEdit().ok) return;
+    if (!nameCtrl.commitEdit({ allowEmptyRestore: false }).ok) return;
     const trackingMode = ctx.getTrackingMode();
     const faceData = ctx.getFaceData();
     const skelCheck = validateCalibrationForMode(
@@ -104,7 +104,7 @@ export function bindCalibrationSaveBindings(ctx, helpers) {
       playErrorThud(true);
       Haptics.tick();
       ctx.showNotice(res.error, "error");
-      if (res.code === "empty_name") nameCtrl.openEdit();
+      if (res.code === "empty_name") nameCtrl.openEdit({ preserveValue: true });
       return;
     }
     if (trackingMode === "silhouette") {

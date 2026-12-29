@@ -56,6 +56,7 @@ export function createCameraController(cameraView, deps = {}) {
     onAutoShutterTriggered: (score, mirrorCamera) =>
       void capture.triggerCapture(score, mirrorCamera, false),
     isTimerRunning: () => capture.isTimerRunning(),
+    getSessionToken: () => sessionToken,
     getFacingMode: () => streamActions.getActiveFacingMode()
   });
 
@@ -90,6 +91,7 @@ export function createCameraController(cameraView, deps = {}) {
     cameraAdapter: adapter,
     isCameraViewActive,
     isVideoStreamReady,
+    getSessionToken: () => sessionToken,
     getActiveFacingMode: () => streamActions.getActiveFacingMode(),
     getEffectiveMirrorCamera: () => streamActions.getEffectiveMirrorCamera(),
     getLastScore: frameProcessor.getLastScore,
@@ -152,6 +154,7 @@ export function createCameraController(cameraView, deps = {}) {
     if (rafId) cancelAnimationFrame(rafId);
     rafId = 0;
     setSpeechPaused(true);
+    cameraView.setCameraAdapter?.(null);
     adapter.stop();
     frameProcessor.resetForSession();
     frameProcessor.clearOverlay();
