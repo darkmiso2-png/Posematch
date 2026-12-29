@@ -53,7 +53,8 @@ export function createCameraDeviceListSync(deps) {
         if (deps.isSessionValid(t)) void refresh(t, false);
       };
       if (deps.subscribeDeviceChange) {
-        cleanupDeviceChange = deps.subscribeDeviceChange(onChange);
+        const unsub = deps.subscribeDeviceChange(onChange);
+        cleanupDeviceChange = typeof unsub === "function" ? unsub : null;
       } else {
         const media = typeof navigator !== "undefined" ? navigator.mediaDevices : null;
         if (media?.addEventListener) {

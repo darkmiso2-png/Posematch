@@ -34,6 +34,7 @@ export { isCameraPanelOpen, watchCameraPanels };
  * Процессор покадрового анализа позы/лица, автозатвора (800 ms) и захвата снимка.
  * @param {ReturnType<import("./screens/cameraScreen.js").createCameraScreen>} cameraView
  * @param {{
+ *   cameraAdapter?: import("../core/cameraAdapterTypes.js").CameraSessionAdapter | null,
  *   onAutoShutterTriggered?: (score: number, mirrorCamera: boolean) => void,
  *   isTimerRunning?: () => boolean,
  *   getFacingMode?: () => "user" | "environment" | "",
@@ -46,18 +47,21 @@ export { isCameraPanelOpen, watchCameraPanels };
  * }} [options]
  */
 export function createCameraFrameProcessor(cameraView, options = {}) {
+  const adapter = options.cameraAdapter || null;
   const smoothing = createSmoothingState();
   const pipeline = createCameraFramePipeline();
-  const preRotator = options.preRotateService || createVideoPreRotateService();
+  const preRotator = options.preRotateService || (adapter ? null : createVideoPreRotateService());
   const detector = createCameraFrameDetector({
     pipeline,
     preRotator,
+    cameraAdapter: adapter,
     getFacingMode: options.getFacingMode,
     faceLandmarkerService: options.faceLandmarkerService
   });
   const gates = createCameraFrameGates({
     ...options,
-    faceLandmarkerService: detector.getFaceLandmarkerService()
+    cameraAdapter: adapter,
+    faceLandmarkerService: detector.getFaceLandmarkerService() || undefined
   });
 
   let lastScore = 0;
@@ -69,6 +73,7 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
   const paletteCache = createCoatingPaletteCache();
 
   const shotCapture = createCameraShotCapture(cameraView, () => detector.getUserLandmarks(), {
+    cameraAdapter: adapter,
     getBreakdownContext: () =>
       buildShotBreakdownContext({
         evaluation: lastPoseEval,
@@ -88,7 +93,8 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
     detector.reset();
     pipeline.resetDetection(resetLock);
     gates.clearDetection(resetLock);
-    if (resetLock) preRotator.reset();
+    if (resetLock) preRotator?.reset();
+    adapter?.resetDetection(resetLock);
     clearOverlay();
   }
 
@@ -101,7 +107,8 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
     smoothing.initialized = false;
     pipeline.resetAll();
     gates.resetForSession();
-    preRotator.dispose();
+    preRotator?.dispose();
+    adapter?.resetDetection(true);
     clearGhostSilhouetteCache();
   }
 
@@ -113,13 +120,20 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
       activeEngineProfile = nextProfile;
       pipeline.resetDetection(true);
       gates.resetForSession();
-      void setVideoEngineProfile(nextProfile);
+      if (adapter) {
+        adapter.resetDetection(true);
+        void adapter.setEngineProfile(nextProfile);
+      } else void setVideoEngineProfile(nextProfile);
     }
     const [v, c] = [cameraView.video, cameraView.overlayCanvas];
-    syncOverlayCanvasSize(v, c);
+    const dims = adapter
+      ? adapter.getFrameDims()
+      : { width: v.videoWidth, height: v.videoHeight, aspect: 0 };
+    syncOverlayCanvasSize(dims, c);
 
     const ref = st.activeReference;
-    const videoAspect = v.videoHeight > 0 ? v.videoWidth / v.videoHeight : 1;
+    const videoAspect =
+      dims.aspect > 0 ? dims.aspect : dims.height > 0 ? dims.width / dims.height : 1;
     lastVideoAspect = videoAspect;
     const det = detector.detectFrame({
       video: v,
@@ -302,7 +316,7 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
       paletteCache.reset();
       detector.dispose();
       gates.dispose();
-      preRotator.dispose();
+      preRotator?.dispose();
       clearGhostSilhouetteCache();
     }
   };

@@ -14,7 +14,8 @@ import { createCameraTimerRunner } from "./cameraTimerRunner.js";
  * Выделено из `cameraController.js` для соблюдения бюджета строк.
  * @param {{
  *   cameraView: ReturnType<import("./screens/cameraScreen.js").createCameraScreen>,
- *   lightSampler: import("../core/engineTypes.js").FrameLightSamplerService,
+ *   cameraAdapter?: import("../core/cameraAdapterTypes.js").CameraSessionAdapter | null,
+ *   lightSampler?: import("../core/engineTypes.js").FrameLightSamplerService | null,
  *   isCameraViewActive: () => boolean,
  *   isVideoStreamReady: () => boolean,
  *   getActiveFacingMode: () => "user" | "environment" | "",
@@ -30,12 +31,14 @@ import { createCameraTimerRunner } from "./cameraTimerRunner.js";
  */
 export function createCameraCaptureCoordinator(deps) {
   const { cameraView, lightSampler } = deps;
+  const adapter = deps.cameraAdapter || null;
   /** @type {import("../core/types.js").FlashMode} */
   let flashMode = "off";
 
   function resetFlashHardware() {
     cameraView.setScreenFlash?.(false);
-    void turnOffTorchSafe(getActiveVideoTrack(), true);
+    if (adapter) void adapter.turnOffTorch(true);
+    else void turnOffTorchSafe(getActiveVideoTrack(), true);
   }
 
   /** @param {boolean} [skipFlash] */
@@ -43,8 +46,10 @@ export function createCameraCaptureCoordinator(deps) {
     return {
       flashMode,
       facingMode: deps.getActiveFacingMode(),
-      track: getActiveVideoTrack(),
-      lightAnalysis: lightSampler.getLastAnalysis(),
+      ...(adapter ? {} : { track: getActiveVideoTrack() }),
+      lightAnalysis: adapter
+        ? adapter.getLastLightAnalysis()
+        : (lightSampler?.getLastAnalysis() ?? null),
       isStreamReady: deps.isVideoStreamReady,
       skipFlash
     };
@@ -62,6 +67,7 @@ export function createCameraCaptureCoordinator(deps) {
   const burstRunner = createCameraBurstRunner({
     capture: createBurstFrameCapture({
       video: cameraView.video,
+      cameraAdapter: adapter,
       getUserLandmarks: deps.getUserLandmarks,
       getLastFaceBlendshapes: deps.getLastFaceBlendshapes,
       takeShot: deps.takeShot,
@@ -129,12 +135,14 @@ export function createCameraCaptureCoordinator(deps) {
   /** @param {import("../core/types.js").FlashMode} nextMode */
   function setFlashMode(nextMode) {
     flashMode = nextMode;
-    syncFlashDiagnostics(getActiveVideoTrack(), deps.getActiveFacingMode(), flashMode);
+    if (adapter) adapter.syncFlashDiagnostics(deps.getActiveFacingMode(), flashMode);
+    else syncFlashDiagnostics(getActiveVideoTrack(), deps.getActiveFacingMode(), flashMode);
   }
 
   /** @param {"user" | "environment" | ""} facingMode */
   function syncFlashForFacing(facingMode) {
-    syncFlashDiagnostics(getActiveVideoTrack(), facingMode, flashMode);
+    if (adapter) adapter.syncFlashDiagnostics(facingMode, flashMode);
+    else syncFlashDiagnostics(getActiveVideoTrack(), facingMode, flashMode);
   }
 
   async function takeManualShot() {

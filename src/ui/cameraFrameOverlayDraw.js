@@ -43,18 +43,17 @@ export function clearCameraOverlayCanvas(overlayCanvas) {
 }
 
 /**
- * Синхронизирует физический размер overlay-canvas с текущим видеопотоком.
- * @param {HTMLVideoElement} video
+ * Синхронизирует физический размер overlay-canvas с текущим видеопотоком или адаптером.
+ * @param {HTMLVideoElement | import("../core/cameraAdapterTypes.js").CameraFrameDims | null | undefined} source
  * @param {HTMLCanvasElement} overlayCanvas
  * @returns {void}
  */
-export function syncOverlayCanvasSize(video, overlayCanvas) {
-  if (
-    video.videoWidth &&
-    video.videoHeight &&
-    (overlayCanvas.width !== video.videoWidth || overlayCanvas.height !== video.videoHeight)
-  ) {
-    [overlayCanvas.width, overlayCanvas.height] = [video.videoWidth, video.videoHeight];
+export function syncOverlayCanvasSize(source, overlayCanvas) {
+  if (!source) return;
+  const width = "videoWidth" in source ? source.videoWidth : source.width;
+  const height = "videoHeight" in source ? source.videoHeight : source.height;
+  if (width && height && (overlayCanvas.width !== width || overlayCanvas.height !== height)) {
+    [overlayCanvas.width, overlayCanvas.height] = [width, height];
   }
 }
 

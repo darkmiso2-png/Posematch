@@ -206,6 +206,8 @@ describe("Hardening #2a: mediapipeService serialized op queue & init race", () =
       })
     });
 
+    const loader = await import("../src/services/mediapipeTasksLoader.js");
+    await loader.loadMediapipeTasksVision();
     const mp = await import("../src/services/mediapipeService.js");
     await mp.initPoseLandmarker(() => {});
     const video = makeReadyVideo();
@@ -260,6 +262,8 @@ describe("Hardening #2a: mediapipeService serialized op queue & init race", () =
       };
     });
 
+    const loader = await import("../src/services/mediapipeTasksLoader.js");
+    await loader.loadMediapipeTasksVision();
     const mp = await import("../src/services/mediapipeService.js");
     await mp.initPoseLandmarker(() => {});
 
@@ -298,6 +302,8 @@ describe("Hardening #2a: mediapipeService serialized op queue & init race", () =
     };
     mockCreateFromOptions.mockImplementation(() => initGate.promise);
 
+    const loader = await import("../src/services/mediapipeTasksLoader.js");
+    await loader.loadMediapipeTasksVision();
     const mp = await import("../src/services/mediapipeService.js");
     const statuses = /** @type {string[]} */ ([]);
     const pInit = mp.initPoseLandmarker((s) => statuses.push(s));
@@ -332,6 +338,8 @@ describe("Hardening #2a: mediapipeService serialized op queue & init race", () =
     const detectForVideo = vi.fn(() => ({ landmarks: [createDefaultSkeleton()] }));
     mockCreateFromOptions.mockResolvedValue({ setOptions, detectForVideo });
 
+    const loader = await import("../src/services/mediapipeTasksLoader.js");
+    await loader.loadMediapipeTasksVision();
     const mp = await import("../src/services/mediapipeService.js");
     await mp.initPoseLandmarker(() => {});
 

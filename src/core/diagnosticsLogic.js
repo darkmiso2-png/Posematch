@@ -28,6 +28,7 @@ export const SUPPORT_ISSUE_URL = "https://github.com/darkmiso2-png/Posematch/iss
  * @property {string} platform
  * @property {WebGlStatus} webgl
  * @property {string} camera
+ * @property {import("./cameraAdapterTypes.js").CameraAdapterKind} [backend]
  * @property {FlashDiagnosticsInfo | null} [flash]
  * @property {string} serviceWorker
  * @property {readonly DiagnosticErrorEntry[]} errors
@@ -126,8 +127,10 @@ export function formatDiagnosticsReport(snapshot) {
   const camera = snapshot.camera || "unknown";
   const serviceWorker = snapshot.serviceWorker || "unavailable";
   const f = snapshot.flash;
+  const flashMode = f?.lastFlashMode ?? "off";
+  const flashMethod = f?.lastFlashMethod ?? "none";
   const flashLine = f
-    ? `Вспышка: torch=${f.torchSupported ? "да" : "нет"}, камера=${formatFlashFacingLabel(f.facingMode)}, режим=${f.lastFlashMode}, метод=${f.lastFlashMethod}`
+    ? `Вспышка: torch=${f.torchSupported ? "да" : "нет"}, камера=${formatFlashFacingLabel(f.facingMode)}, режим=${flashMode}, метод=${flashMethod}`
     : "Вспышка: нет данных";
   const errors = Array.isArray(snapshot.errors)
     ? snapshot.errors.slice(-DIAGNOSTICS_MAX_ERRORS)
@@ -140,6 +143,7 @@ export function formatDiagnosticsReport(snapshot) {
     `User-Agent: ${userAgent}`,
     `WebGL: ${webgl}`,
     `Камера: ${camera}`,
+    ...(snapshot.backend ? [`Бэкенд камеры: ${snapshot.backend}`] : []),
     flashLine,
     `Service Worker: ${serviceWorker}`,
     "Последние ошибки:"

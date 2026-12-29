@@ -20,9 +20,10 @@ import { createCameraDeviceListSync } from "./cameraDeviceListSync.js";
  * Фабрика управления видеопотоком и переключением камер.
  * @param {{
  *   cameraView: ReturnType<import("./screens/cameraScreen.js").createCameraScreen>,
- *   listDevices: typeof import("../services/cameraService.js").listVideoDevices,
- *   startStream: typeof import("../services/cameraService.js").startCameraStream,
- *   stopStream: typeof import("../services/cameraService.js").stopCameraStream,
+ *   cameraAdapter?: import("../core/cameraAdapterTypes.js").CameraSessionAdapter | null,
+ *   listDevices?: typeof import("../services/cameraService.js").listVideoDevices,
+ *   startStream?: typeof import("../services/cameraService.js").startCameraStream,
+ *   stopStream?: typeof import("../services/cameraService.js").stopCameraStream,
  *   isActive: () => boolean, getSessionToken: () => number, deactivate: () => void,
  *   clearDetectionState: () => void,
  *   onCancelBurst?: () => void, onCancelTimer?: () => void,
@@ -33,6 +34,7 @@ import { createCameraDeviceListSync } from "./cameraDeviceListSync.js";
  */
 export function createCameraStreamActions(deps) {
   const { cameraView, listDevices, startStream, stopStream } = deps;
+  const adapter = deps.cameraAdapter || null;
   /** @type {"user" | "environment" | ""} */
   let activeFacingMode = "";
   let [activeDeviceLabel, liveDeviceId] = ["", ""];
@@ -55,18 +57,40 @@ export function createCameraStreamActions(deps) {
   const openStream = (
     /** @type {string} */ id,
     /** @type {"user" | "environment" | ""} */ facing
-  ) =>
-    startStream(cameraView.video, id, handleTrackEnded, facing, {
-      hdQuality: getState().settings.hdQuality
-    });
+  ) => {
+    const hdQuality = getState().settings.hdQuality;
+    if (adapter) {
+      return adapter.start({
+        deviceId: id,
+        preferredFacingMode: facing,
+        hdQuality,
+        onTrackEnded: handleTrackEnded
+      });
+    }
+    return startStream
+      ? startStream(cameraView.video, id, handleTrackEnded, facing, { hdQuality })
+      : Promise.resolve({
+          ok: false,
+          deviceId: "",
+          facingMode: "",
+          deviceLabel: "",
+          error: "Камера недоступна",
+          errorInfo: null
+        });
+  };
+  const stopActiveStream = () => (adapter ? adapter.stop() : stopStream?.(cameraView.video));
+  const listAllDevices = () =>
+    adapter ? adapter.listDevices() : listDevices ? listDevices() : Promise.resolve([]);
+  const getFacingMode = () => activeFacingMode || adapter?.getFacingMode?.() || "";
 
   const deviceSync = createCameraDeviceListSync({
     cameraView,
-    listDevices,
+    listDevices: listAllDevices,
+    subscribeDeviceChange: adapter ? (cb) => adapter.subscribeDeviceChange(cb) : undefined,
     getSessionToken: deps.getSessionToken,
     isSessionValid,
     getCurDeviceId: curDeviceId,
-    getActiveFacingMode: () => activeFacingMode,
+    getActiveFacingMode: getFacingMode,
     getDefaultFacing,
     isSwitching: () => isSwitchingCamera
   });
@@ -150,7 +174,7 @@ export function createCameraStreamActions(deps) {
       if (res.aborted) return void deps.mistLoader?.hideImmediate(mist);
       if (!isSessionValid(mySession)) {
         deps.mistLoader?.hideImmediate(mist);
-        return void stopStream(cameraView.video);
+        return void stopActiveStream();
       }
       if (res.ok) return void (await applyConnected(res, pref, mySession, mist, !isSw));
 
@@ -160,7 +184,7 @@ export function createCameraStreamActions(deps) {
       const switchTarget = target || pref || getDefaultFacing();
       if (prevCam) {
         const rb = await openStream(prevCam.deviceId, prevCam.facingMode).catch(() => null);
-        if (!isSessionValid(mySession)) return void (rb?.ok && stopStream(cameraView.video));
+        if (!isSessionValid(mySession)) return void (rb?.ok && stopActiveStream());
         if (rb?.ok) {
           await applyConnected(rb, prevCam.facingMode, mySession, undefined, false);
           return void emitErr(formatCameraSwitchFallbackToast(switchTarget, Boolean(res.timedOut)));
@@ -298,7 +322,7 @@ export function createCameraStreamActions(deps) {
     syncDefaultCamera,
     resetSession,
     getEffectiveMirrorCamera,
-    getActiveFacingMode: () => activeFacingMode,
+    getActiveFacingMode: getFacingMode,
     isSwitching: () => isSwitchingCamera,
     hasPendingConnect: () => Boolean(connectPromise)
   };

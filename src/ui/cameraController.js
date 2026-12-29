@@ -1,12 +1,10 @@
 import { POSE_HINT_DICTIONARY } from "../core/poseHints.js";
 import { setSpeechPaused } from "../services/audioVoiceService.js";
 import {
-  listVideoDevices,
-  startCameraStream,
-  stopCameraStream
-} from "../services/cameraService.js";
-import { createFrameLightSamplerService } from "../services/frameLightSamplerService.js";
-import { setVideoEngineProfile } from "../services/mediapipeService.js";
+  createCameraSessionAdapter,
+  getActiveCameraAdapter,
+  setActiveCameraAdapter
+} from "../services/cameraSessionAdapter.js";
 import { getState, resetCameraRuntime } from "../state/store.js";
 import { createCameraCaptureCoordinator } from "./cameraCaptureCoordinator.js";
 import {
@@ -20,9 +18,10 @@ import { createCameraStreamActions } from "./cameraStreamActions.js";
  * Контроллер видеопотока, жизненного цикла камеры и серии burst (3 кадра).
  * @param {ReturnType<import("./screens/cameraScreen.js").createCameraScreen>} cameraView
  * @param {{
- *   listDevices?: typeof listVideoDevices,
- *   startStream?: typeof startCameraStream,
- *   stopStream?: typeof stopCameraStream,
+ *   cameraAdapter?: import("../core/cameraAdapterTypes.js").CameraSessionAdapter,
+ *   listDevices?: typeof import("../services/cameraService.js").listVideoDevices,
+ *   startStream?: typeof import("../services/cameraService.js").startCameraStream,
+ *   stopStream?: typeof import("../services/cameraService.js").stopCameraStream,
  *   onShotSaved?: (info: { mode: import("../core/types.js").CaptureMode, score: number, burstCount?: number }) => void,
  *   onCancelToasts?: () => void,
  *   onToast?: (text: string, opts?: { tone?: "default" | "error", durationMs?: number }) => void,
@@ -30,18 +29,22 @@ import { createCameraStreamActions } from "./cameraStreamActions.js";
  * }} [deps]
  */
 export function createCameraController(cameraView, deps = {}) {
-  const {
-    listDevices = listVideoDevices,
-    startStream = startCameraStream,
-    stopStream = stopCameraStream
-  } = deps;
+  const adapter =
+    deps.cameraAdapter ||
+    createCameraSessionAdapter({
+      video: cameraView.video,
+      listDevices: deps.listDevices,
+      startStream: deps.startStream,
+      stopStream: deps.stopStream
+    });
+  cameraView.setCameraAdapter?.(adapter);
+
   let [lastFrameTime, isActive, rafId, sessionToken] = [performance.now(), false, 0, 0];
   let lastEngineProfile = getState().settings.engineProfile;
   let lastDefaultCamera = getState().settings.defaultCamera;
   let lastShootingRole = getState().settings.shootingRole;
   /** @type {(() => void) | null} */
   let cleanupPanelWatch = null;
-  const lightSampler = createFrameLightSamplerService();
 
   const isCameraViewActive = () => isActive && getState().currentScreen === "camera";
 
@@ -49,18 +52,16 @@ export function createCameraController(cameraView, deps = {}) {
     setSpeechPaused(!isCameraViewActive() || isCameraPanelOpen(cameraView));
 
   const frameProcessor = createCameraFrameProcessor(cameraView, {
+    cameraAdapter: adapter,
     onAutoShutterTriggered: (score, mirrorCamera) =>
       void capture.triggerCapture(score, mirrorCamera, false),
     isTimerRunning: () => capture.isTimerRunning(),
-    getFacingMode: () => streamActions.getActiveFacingMode(),
-    lightSamplerService: lightSampler
+    getFacingMode: () => streamActions.getActiveFacingMode()
   });
 
   const streamActions = createCameraStreamActions({
     cameraView,
-    listDevices,
-    startStream,
-    stopStream,
+    cameraAdapter: adapter,
     isActive: () => isActive,
     getSessionToken: () => sessionToken,
     deactivate,
@@ -73,7 +74,6 @@ export function createCameraController(cameraView, deps = {}) {
   });
 
   function isVideoStreamReady() {
-    const v = cameraView.video;
     const st = getState();
     return Boolean(
       isActive &&
@@ -81,14 +81,13 @@ export function createCameraController(cameraView, deps = {}) {
       st.currentScreen === "camera" &&
       st.runtime.cameraReady &&
       !st.runtime.cameraError &&
-      v.videoWidth > 0 &&
-      v.videoHeight > 0
+      adapter.isStreamReady()
     );
   }
 
   const capture = createCameraCaptureCoordinator({
     cameraView,
-    lightSampler,
+    cameraAdapter: adapter,
     isCameraViewActive,
     isVideoStreamReady,
     getActiveFacingMode: () => streamActions.getActiveFacingMode(),
@@ -123,6 +122,8 @@ export function createCameraController(cameraView, deps = {}) {
     if (isActive) return;
     isActive = true;
     sessionToken += 1;
+    setActiveCameraAdapter(adapter);
+    cameraView.setCameraAdapter?.(adapter);
     capture.cancelBurst();
     streamActions.resetSession();
     frameProcessor.resetForSession();
@@ -130,7 +131,7 @@ export function createCameraController(cameraView, deps = {}) {
     lastEngineProfile = st.settings.engineProfile;
     lastDefaultCamera = st.settings.defaultCamera;
     lastShootingRole = st.settings.shootingRole;
-    void setVideoEngineProfile(lastEngineProfile);
+    void adapter.setEngineProfile(lastEngineProfile);
     cleanupPanelWatch?.();
     cleanupPanelWatch = watchCameraPanels(cameraView, syncSpeechPanelState);
     syncSpeechPanelState();
@@ -151,9 +152,10 @@ export function createCameraController(cameraView, deps = {}) {
     if (rafId) cancelAnimationFrame(rafId);
     rafId = 0;
     setSpeechPaused(true);
-    stopStream(cameraView.video);
+    adapter.stop();
     frameProcessor.resetForSession();
     frameProcessor.clearOverlay();
+    if (getActiveCameraAdapter() === adapter) setActiveCameraAdapter(null);
     if (!(
       getState().currentScreen === "calibration" &&
       deps.mistLoader?.isActive?.() &&
@@ -188,7 +190,7 @@ export function createCameraController(cameraView, deps = {}) {
     }
     if (settings.engineProfile !== lastEngineProfile) {
       lastEngineProfile = settings.engineProfile;
-      void setVideoEngineProfile(settings.engineProfile);
+      void adapter.setEngineProfile(settings.engineProfile);
       frameProcessor.clearDetectionState(true);
     }
     if (settings.defaultCamera !== lastDefaultCamera) {
@@ -209,6 +211,10 @@ export function createCameraController(cameraView, deps = {}) {
       capture.setFlashMode(nextMode),
     syncSettings,
     onSeriesPoseStep,
-    resetSmoothing: frameProcessor.resetSmoothing
+    resetSmoothing: frameProcessor.resetSmoothing,
+    initPoseEngine: (
+      /** @type {import("../core/cameraAdapterTypes.js").CameraPoseEngineStatusCallback} */ onStatus
+    ) => adapter.initPoseEngine(onStatus),
+    getCameraAdapter: () => adapter
   };
 }

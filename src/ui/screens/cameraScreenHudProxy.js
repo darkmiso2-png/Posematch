@@ -31,6 +31,8 @@ import { getState } from "../../state/store.js";
  */
 export function buildCameraScreenApi(d) {
   const { guides, seriesBar, captureFx } = d.waveB;
+  /** @type {import("../../core/cameraAdapterTypes.js").CameraSessionAdapter | import("../../core/cameraAdapterTypes.js").CameraGuidesAdapterBinding | null} */
+  let boundAdapter = null;
 
   /**
    * @param {number} score
@@ -63,6 +65,20 @@ export function buildCameraScreenApi(d) {
     video: d.viewport.video,
     overlayCanvas: d.viewport.overlayCanvas,
     render: d.render,
+    /** @param {import("../../core/cameraAdapterTypes.js").CameraSessionAdapter | import("../../core/cameraAdapterTypes.js").CameraGuidesAdapterBinding | null} adapter */
+    setCameraAdapter(adapter) {
+      const next = adapter || null;
+      if (next === boundAdapter) return;
+      boundAdapter = next;
+      guides.setAdapter(
+        next
+          ? {
+              getFrameDims: () => next.getFrameDims(),
+              subscribeFrameDimsChange: (cb) => next.subscribeFrameDimsChange(cb)
+            }
+          : null
+      );
+    },
     setCameraList: d.topControls.setCameraList,
     setCameraSwitchState: d.topControls.setCameraSwitchState,
     setCameraMirrored: d.topControls.setCameraMirrored,

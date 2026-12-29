@@ -1,7 +1,12 @@
-import { FaceLandmarker } from "@mediapipe/tasks-vision";
 import { FACE_LANDMARKER_MODEL_URL } from "../core/constants.js";
 import { enqueueSharedWasmOp, isSharedWasmQueueBusy } from "./mediapipeOpQueue.js";
 import { getVisionFileset as getSharedVisionFileset } from "./mediapipeService.js";
+import { loadMediapipeTasksVision } from "./mediapipeTasksLoader.js";
+
+/**
+ * @typedef {import("@mediapipe/tasks-vision").FaceLandmarker} FaceLandmarker
+ * @typedef {typeof import("@mediapipe/tasks-vision").FaceLandmarker.createFromOptions} CreateFaceLandmarkerFn
+ */
 
 /** @param {HTMLVideoElement | HTMLCanvasElement | null | undefined} source */
 function isSourceReady(source) {
@@ -35,14 +40,14 @@ function closeRespectingWasmQueue(inst) {
  * @param {{
  *   getVisionFileset?: typeof getSharedVisionFileset,
  *   loadVision?: typeof getSharedVisionFileset,
- *   createFromOptions?: typeof FaceLandmarker.createFromOptions,
+ *   createFromOptions?: CreateFaceLandmarkerFn,
  *   modelAssetPath?: string
  * }} [options]
  * @returns {import("../core/engineTypes.js").FaceLandmarkerService}
  */
 export function createFaceLandmarkerService(options = {}) {
   const loadVision = options.getVisionFileset || options.loadVision || getSharedVisionFileset;
-  const createFromOptions = options.createFromOptions || FaceLandmarker.createFromOptions;
+  const customCreate = options.createFromOptions || null;
   const modelAssetPath = options.modelAssetPath || FACE_LANDMARKER_MODEL_URL;
 
   /** @type {import("../core/engineTypes.js").FaceLandmarkerStatus} */
@@ -55,9 +60,9 @@ export function createFaceLandmarkerService(options = {}) {
   let sessionGen = 0;
   let lastTimestampMs = 0;
 
-  /** @param {Awaited<ReturnType<typeof getSharedVisionFileset>>} vision @param {"GPU" | "CPU"} delegate */
-  const buildLandmarker = (vision, delegate) =>
-    createFromOptions(vision, {
+  /** @param {CreateFaceLandmarkerFn} createFn @param {Awaited<ReturnType<typeof getSharedVisionFileset>>} vision @param {"GPU" | "CPU"} delegate */
+  const buildLandmarker = (createFn, vision, delegate) =>
+    createFn(vision, {
       baseOptions: { modelAssetPath, delegate },
       runningMode: "VIDEO",
       numFaces: 1,
@@ -79,16 +84,19 @@ export function createFaceLandmarkerService(options = {}) {
       try {
         const vision = await loadVision();
         if (gen !== sessionGen) return null;
+        const createFn =
+          customCreate || (await loadMediapipeTasksVision()).FaceLandmarker.createFromOptions;
+        if (gen !== sessionGen) return null;
         /** @type {"gpu" | "cpu"} */
         let mode = "gpu";
         /** @type {FaceLandmarker} */
         let created;
         try {
-          created = await buildLandmarker(vision, "GPU");
+          created = await buildLandmarker(createFn, vision, "GPU");
         } catch {
           if (gen !== sessionGen) return null;
           mode = "cpu";
-          created = await buildLandmarker(vision, "CPU");
+          created = await buildLandmarker(createFn, vision, "CPU");
         }
         if (gen !== sessionGen) {
           closeRespectingWasmQueue(created);

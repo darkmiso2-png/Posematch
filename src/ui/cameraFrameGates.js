@@ -29,17 +29,21 @@ const IDLE_PHOTOBOMBER_RESULT = Object.freeze({
 
 /**
  * @typedef {ReturnType<ReturnType<typeof import("../core/cameraFramePipeline.js").createCameraFramePipeline>["evaluateFrame"]>} FrameDecision
- * @typedef {{ lightSamplerService?: import("../core/engineTypes.js").FrameLightSamplerService, faceLandmarkerService?: import("../core/engineTypes.js").FaceLandmarkerService, faceExpressionOptions?: import("../core/engineTypes.js").FaceExpressionOptions, gazeLockOptions?: import("../core/gazeLockAnalyzer.js").GazeLockOptions, photobomberGateOptions?: import("../core/engineTypes.js").PhotobomberGateOptions, shutterQualityGateService?: ReturnType<typeof createShutterQualityGateService> }} CameraFrameGatesOptions
+ * @typedef {{ cameraAdapter?: import("../core/cameraAdapterTypes.js").CameraSessionAdapter | null, lightSamplerService?: import("../core/engineTypes.js").FrameLightSamplerService, faceLandmarkerService?: import("../core/engineTypes.js").FaceLandmarkerService, faceExpressionOptions?: import("../core/engineTypes.js").FaceExpressionOptions, gazeLockOptions?: import("../core/gazeLockAnalyzer.js").GazeLockOptions, photobomberGateOptions?: import("../core/engineTypes.js").PhotobomberGateOptions, shutterQualityGateService?: ReturnType<typeof createShutterQualityGateService> }} CameraFrameGatesOptions
  * @typedef {{ decision: FrameDecision, ref: import("../core/types.js").PoseReference, video: HTMLVideoElement, preparedSource: HTMLVideoElement | HTMLCanvasElement | null, candidates: import("../core/types.js").JointPoint[][], userLandmarks: import("../core/types.js").JointPoint[] | null, threshold: number, captureMode: import("../core/types.js").CaptureMode, shootingRole?: import("../core/types.js").ShootingRole, isTimerRunning: boolean, dtMs: number, now: number, lastTimestamp: number, engineProfile?: import("../core/types.js").EngineProfile, facingMode?: "user" | "environment" | "", trackingMode?: import("../core/types.js").TrackingMode, preDetectedFace?: import("../core/faceTypes.js").FaceLandmarkerDetectResult | null, preDetectedFaceTimestampMs?: number | null, headYawDeg?: number | null, pitchSnapshot?: import("../core/pitchGuidanceLogic.js").PitchGuidanceSnapshot | null }} EvaluateGatesInput
  * @typedef {{ decision: FrameDecision, gate: ReturnType<ReturnType<typeof createPhotobomberGate>["evaluate"]>, qGate: ReturnType<ReturnType<typeof createShutterQualityGateService>["evaluate"]>, faceResult: ReturnType<ReturnType<typeof createFaceExpressionAnalyzer>["analyze"]>, video: HTMLVideoElement, userLandmarks: import("../core/types.js").JointPoint[] | null, now: number, cooldownMs: number, isTimerRunning: boolean, engineProfile?: import("../core/types.js").EngineProfile, gazeResult?: import("../core/gazeLockAnalyzer.js").GazeLockResult | null, pitchSnapshot?: import("../core/pitchGuidanceLogic.js").PitchGuidanceSnapshot | null }} ResolveHintInput
  */
 
 /** Координатор гейтов автозатвора, взгляда в задний объектив `[AI-29]` и наклона `[2.7]`. @param {CameraFrameGatesOptions} [options] */
 export function createCameraFrameGates(options = {}) {
+  const adapter = options.cameraAdapter || null;
   const photobomberGate = createPhotobomberGate(options.photobomberGateOptions);
-  const qualityGate = options.shutterQualityGateService || createShutterQualityGateService();
-  const lightSampler = options.lightSamplerService || createFrameLightSamplerService();
-  const faceLandmarker = options.faceLandmarkerService || createFaceLandmarkerService();
+  const qualityGate =
+    options.shutterQualityGateService || (adapter ? null : createShutterQualityGateService());
+  const lightSampler =
+    options.lightSamplerService || (adapter ? null : createFrameLightSamplerService());
+  const faceLandmarker =
+    options.faceLandmarkerService || (adapter ? null : createFaceLandmarkerService());
   const faceAnalyzer = createFaceExpressionAnalyzer(options.faceExpressionOptions);
   const gazeAnalyzer = createGazeLockAnalyzer(options.gazeLockOptions);
 
@@ -72,26 +76,26 @@ export function createCameraFrameGates(options = {}) {
   };
   const resetTransient = (/** @type {boolean} */ resetPb) => {
     if (resetPb) photobomberGate.reset();
-    qualityGate.reset();
+    qualityGate?.reset();
     faceAnalyzer.resetHysteresis();
     gazeAnalyzer.resetHysteresis();
     clearEphemeral();
   };
   const disposeResources = (/** @type {boolean} */ resetPb) => {
     if (resetPb) photobomberGate.reset();
-    qualityGate.dispose();
+    qualityGate?.dispose();
     faceAnalyzer.reset();
     gazeAnalyzer.reset();
     clearEphemeral();
-    faceLandmarker.dispose();
-    lightSampler.dispose();
+    faceLandmarker?.dispose();
+    lightSampler?.dispose();
   };
   /** @param {boolean} resetLock */
   const clearDetection = (resetLock) => {
     resetTransient(true);
     faceAnalyzer.reset();
     gazeAnalyzer.reset();
-    if (resetLock) lightSampler.reset();
+    if (resetLock) lightSampler?.reset();
   };
 
   /** @param {EvaluateGatesInput} p */
@@ -212,7 +216,17 @@ export function createCameraFrameGates(options = {}) {
       faceAnalyzer.resetHysteresis();
       gazeAnalyzer.resetHysteresis();
     } else if (shouldInfer) {
-      const detected = faceLandmarker.detectForVideo(p.preparedSource || p.video, p.lastTimestamp);
+      const detected = adapter
+        ? adapter.detectFaceForVideo(p.lastTimestamp, p.preparedSource)
+        : faceLandmarker
+          ? faceLandmarker.detectForVideo(p.preparedSource || p.video, p.lastTimestamp)
+          : {
+              blendshapes: null,
+              faceLandmarks: null,
+              transformationMatrix: null,
+              attempted: false,
+              status: /** @type {const} */ ("idle")
+            };
       faceAnalyzer.markInferenceRun(p.now);
       faceBlendshapes = detected.blendshapes;
       evalFaceAndGaze(detected, true);
@@ -224,14 +238,24 @@ export function createCameraFrameGates(options = {}) {
     }
 
     const qGate = caps.useBlinkBlurGate
-      ? qualityGate.evaluate({
-          ...gateCtx,
-          video: p.video,
-          userLandmarks: p.userLandmarks,
-          blendshapes: faceBlendshapes,
-          isBlockedByState: faceBlocked,
-          now: p.now
-        })
+      ? adapter
+        ? adapter.evaluateQualityGate({
+            ...gateCtx,
+            userLandmarks: p.userLandmarks,
+            blendshapes: faceBlendshapes,
+            isBlockedByState: faceBlocked,
+            now: p.now
+          })
+        : qualityGate
+          ? qualityGate.evaluate({
+              ...gateCtx,
+              video: p.video,
+              userLandmarks: p.userLandmarks,
+              blendshapes: faceBlendshapes,
+              isBlockedByState: faceBlocked,
+              now: p.now
+            })
+          : IDLE_BLINK_BLUR_RESULT
       : IDLE_BLINK_BLUR_RESULT;
     lastGazeResult = gazeResult;
     return {
@@ -247,6 +271,7 @@ export function createCameraFrameGates(options = {}) {
   /** @param {ResolveHintInput} p */
   function resolveHintAndSpeech(p) {
     return resolveCameraFrameHintAndSpeech(p, {
+      cameraAdapter: adapter,
       lightSampler,
       lastPitchSnapshot,
       lastGazeResult

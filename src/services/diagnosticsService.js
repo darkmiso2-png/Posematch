@@ -2,6 +2,7 @@ import { APP_VERSION, appendDiagnosticError } from "../core/diagnosticsLogic.js"
 import { SHELL_CACHE_NAME } from "../core/pwaLogic.js";
 import { getFlashDiagnosticsSnapshot } from "./cameraFlashService.js";
 import { getActiveVideoTrack } from "./cameraService.js";
+import { getActiveCameraAdapter } from "./cameraSessionAdapter.js";
 
 /** @type {import("../core/diagnosticsLogic.js").DiagnosticErrorEntry[]} */
 let errorBuffer = [];
@@ -108,14 +109,32 @@ function detectServiceWorkerStatus() {
 export async function collectDiagnosticsSnapshot() {
   const nav = typeof navigator !== "undefined" ? navigator : null;
   const uaData = /** @type {{ userAgentData?: { platform?: string } } | null} */ (nav);
+  const activeAdapter = getActiveCameraAdapter();
+  let camera = "unavailable";
+  /** @type {import("../core/diagnosticsLogic.js").FlashDiagnosticsInfo | null} */
+  let flash = null;
+  /** @type {import("../core/cameraAdapterTypes.js").CameraAdapterKind} */
+  let backend = "web";
+
+  if (activeAdapter && typeof activeAdapter.getDiagnosticsStatus === "function") {
+    const status = await activeAdapter.getDiagnosticsStatus();
+    camera = status?.camera || "unknown";
+    flash = status?.flash ?? null;
+    backend = status?.backend || activeAdapter.kind || "web";
+  } else {
+    camera = await detectCameraStatus();
+    flash = getFlashDiagnosticsSnapshot(getActiveVideoTrack());
+  }
+
   return {
     appVersion: APP_VERSION,
     cacheName: SHELL_CACHE_NAME,
     userAgent: nav?.userAgent || "unknown",
     platform: uaData?.userAgentData?.platform || nav?.platform || "unknown",
     webgl: detectWebGlStatus(),
-    camera: await detectCameraStatus(),
-    flash: getFlashDiagnosticsSnapshot(getActiveVideoTrack()),
+    camera,
+    backend,
+    flash,
     serviceWorker: detectServiceWorkerStatus(),
     errors: [...errorBuffer],
     collectedAt: Date.now()

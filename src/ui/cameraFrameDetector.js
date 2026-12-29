@@ -21,16 +21,20 @@ import { detectPosesOnVideo, getWorldLandmarksForPose } from "../services/mediap
  * Создаёт контроллер видеодетекции для одного инстанса `cameraFrameProcessor`.
  * @param {{
  *   pipeline: ReturnType<import("../core/cameraFramePipeline.js").createCameraFramePipeline>,
- *   preRotator: import("../core/engineTypes.js").VideoPreRotateService,
+ *   preRotator?: import("../core/engineTypes.js").VideoPreRotateService | null,
+ *   cameraAdapter?: import("../core/cameraAdapterTypes.js").CameraSessionAdapter | null,
  *   getFacingMode?: () => "user" | "environment" | "",
  *   faceLandmarkerService?: import("../core/engineTypes.js").FaceLandmarkerService,
  *   facePoseEvaluator?: ReturnType<typeof createFacePoseEvaluator>
  * }} deps
  */
 export function createCameraFrameDetector(deps) {
-  const { pipeline, preRotator, getFacingMode } = deps;
-  const ownsFaceLandmarker = !deps.faceLandmarkerService;
-  const faceLandmarker = deps.faceLandmarkerService || createFaceLandmarkerService();
+  const { pipeline, getFacingMode } = deps;
+  const preRotator = deps.preRotator || null;
+  const adapter = deps.cameraAdapter || null;
+  const ownsFaceLandmarker = !adapter && !deps.faceLandmarkerService;
+  const faceLandmarker =
+    deps.faceLandmarkerService || (adapter ? null : createFaceLandmarkerService());
   const faceEvaluator = deps.facePoseEvaluator || createFacePoseEvaluator();
 
   /** @type {HTMLVideoElement | HTMLCanvasElement | null} */
@@ -82,8 +86,8 @@ export function createCameraFrameDetector(deps) {
 
     if (wasFaceMode && activeModel !== "face") {
       clearFaceCache();
-      if (!getEngineProfileCapabilities(engineProfile).useFaceLandmarker) {
-        faceLandmarker.dispose();
+      if (!adapter && !getEngineProfileCapabilities(engineProfile).useFaceLandmarker) {
+        faceLandmarker?.dispose();
       }
       wasFaceMode = false;
     }
@@ -94,21 +98,86 @@ export function createCameraFrameDetector(deps) {
       clearPoseCache();
       clearFaceCache();
       lastPreparedSource = null;
+      adapter?.readTelemetryFrame({
+        ref,
+        now,
+        activeModel,
+        engineProfile,
+        facingMode: getFacingMode?.() || "",
+        videoAspect
+      });
       return getSnapshot(activeModel);
     }
 
     wasSkippingDetection = false;
+
+    if (adapter) {
+      const frame = adapter.readTelemetryFrame({
+        ref,
+        now,
+        activeModel,
+        engineProfile,
+        facingMode: getFacingMode?.() || "",
+        videoAspect
+      });
+      if (activeModel === "face") {
+        wasFaceMode = true;
+        clearPoseCache();
+        if (frame.fresh) {
+          lastTimestamp = frame.timestampMs || Math.max(lastTimestamp + 1, Math.round(now));
+          lastPreparedSource = frame.preparedSource ?? null;
+          const faceDet =
+            frame.faceDetection ??
+            (adapter.detectFaceForVideo
+              ? {
+                  result: adapter.detectFaceForVideo(lastTimestamp, lastPreparedSource),
+                  timestampMs: lastTimestamp
+                }
+              : null);
+          lastFaceDetection = faceDet;
+          lastFaceRoi = computeFaceBoundingBox(faceDet?.result?.faceLandmarks ?? null);
+        }
+        return getSnapshot(activeModel);
+      }
+      if (frame.fresh) {
+        lastTimestamp = frame.timestampMs || Math.max(lastTimestamp + 1, Math.round(now));
+        lastPreparedSource = frame.preparedSource ?? null;
+        const cands =
+          Array.isArray(frame.candidates) && frame.candidates.length > 0
+            ? frame.candidates
+            : frame.userLandmarks
+              ? [frame.userLandmarks]
+              : [];
+        /** @type {(pose: import("../core/types.js").JointPoint[] | null) => import("../core/types.js").JointPoint[] | null} */
+        const resolveWorld =
+          frame.resolveWorldLandmarks ||
+          ((pose) =>
+            pose && pose === frame.userLandmarks ? (frame.userWorldLandmarks ?? null) : null);
+        const selected = pipeline.selectValidatedPose(
+          cands,
+          lastTimestamp,
+          videoAspect,
+          resolveWorld,
+          engineProfile
+        );
+        lastCandidates = cands;
+        userLandmarks = selected.userLandmarks;
+        userWorldLandmarks = selected.userWorldLandmarks;
+      }
+      return getSnapshot(activeModel);
+    }
+
     const isFreshFrame = v.videoWidth > 0 && v.readyState >= 2 && v.currentTime !== lastVideoTime;
 
     if (activeModel === "face") {
       wasFaceMode = true;
       clearPoseCache();
-      if (isFreshFrame) {
+      if (isFreshFrame && faceLandmarker) {
         lastVideoTime = v.currentTime;
         lastTimestamp = Math.max(lastTimestamp + 1, Math.round(now));
-        const prepared = preRotator.prepareFrame(v, {
-          facingMode: getFacingMode?.() || ""
-        });
+        const prepared = preRotator
+          ? preRotator.prepareFrame(v, { facingMode: getFacingMode?.() || "" })
+          : { source: v, angleDeg: /** @type {const} */ (0), rotated: false };
         lastPreparedSource = prepared.source;
         const result = faceLandmarker.detectForVideo(prepared.source, lastTimestamp);
         lastFaceDetection = { result, timestampMs: lastTimestamp };
@@ -120,9 +189,9 @@ export function createCameraFrameDetector(deps) {
     if (isFreshFrame) {
       lastVideoTime = v.currentTime;
       lastTimestamp = Math.max(lastTimestamp + 1, Math.round(now));
-      const prepared = preRotator.prepareFrame(v, {
-        facingMode: getFacingMode?.() || ""
-      });
+      const prepared = preRotator
+        ? preRotator.prepareFrame(v, { facingMode: getFacingMode?.() || "" })
+        : { source: v, angleDeg: /** @type {const} */ (0), rotated: false };
       lastPreparedSource = prepared.source;
       const rawCandidates = detectPosesOnVideo(
         /** @type {HTMLVideoElement} */ (prepared.source),
@@ -207,7 +276,7 @@ export function createCameraFrameDetector(deps) {
       clearFaceCache();
       lastPreparedSource = null;
       wasFaceMode = false;
-      if (ownsFaceLandmarker) faceLandmarker.dispose();
+      if (ownsFaceLandmarker) faceLandmarker?.dispose();
     }
   };
 }

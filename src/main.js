@@ -4,7 +4,6 @@ import { clearCutoutMemoryCache } from "./services/cutoutCacheService.js";
 import { installGlobalErrorCapture, recordDiagnosticError } from "./services/diagnosticsService.js";
 import { disposeFaceImageLandmarker } from "./services/faceImageService.js";
 import { Haptics } from "./services/hapticsService.js";
-import { initPoseLandmarker } from "./services/mediapipeService.js";
 import { registerPwaServiceWorker } from "./services/pwaService.js";
 import {
   clearShots,
@@ -293,7 +292,7 @@ installAppLifecycleListeners({
   clearGhostSilhouetteCache
 });
 
-initPoseLandmarker((mpStatus, mpMessage) => {
+void camController.initPoseEngine((mpStatus, mpMessage) => {
   if (mpStatus === "error") recordDiagnosticError("mediapipe", mpMessage);
   updateRuntime({ mpStatus, mpMessage });
 });

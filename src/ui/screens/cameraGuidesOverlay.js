@@ -99,19 +99,23 @@ export function createCameraGuidesOverlay({
     }
   };
 
+  /** @type {import("../../core/cameraAdapterTypes.js").CameraGuidesAdapterBinding | null} */
+  let adapter = null;
+  /** @type {(() => void) | null} */
+  let unsubFrameDims = null;
+
   function readBoxSize() {
     const rect =
       typeof viewportBox.getBoundingClientRect === "function"
         ? viewportBox.getBoundingClientRect()
         : { width: 0, height: 0 };
+    const dims = adapter?.getFrameDims?.();
+    const frameW = dims && dims.width > 0 ? dims.width : adapter ? 0 : video?.videoWidth || 0;
+    const frameH = dims && dims.height > 0 ? dims.height : adapter ? 0 : video?.videoHeight || 0;
     const w =
-      rect.width > 0
-        ? rect.width
-        : viewportBox.clientWidth || video.videoWidth || FALLBACK_VIEWPORT_W;
+      rect.width > 0 ? rect.width : viewportBox.clientWidth || frameW || FALLBACK_VIEWPORT_W;
     const h =
-      rect.height > 0
-        ? rect.height
-        : viewportBox.clientHeight || video.videoHeight || FALLBACK_VIEWPORT_H;
+      rect.height > 0 ? rect.height : viewportBox.clientHeight || frameH || FALLBACK_VIEWPORT_H;
     return { w, h };
   }
 
@@ -257,31 +261,46 @@ export function createCameraGuidesOverlay({
   let resizeObserver = null;
   let observersAttached = false;
 
+  const detachFrameDims = () => {
+    unsubFrameDims?.();
+    unsubFrameDims = null;
+  };
+  const attachFrameDims = () => {
+    detachFrameDims();
+    if (adapter) {
+      const unsub = adapter.subscribeFrameDimsChange(handleResize);
+      unsubFrameDims = typeof unsub === "function" ? unsub : null;
+    } else if (typeof video?.addEventListener === "function") {
+      video.addEventListener("loadedmetadata", handleResize);
+      unsubFrameDims = () => video.removeEventListener?.("loadedmetadata", handleResize);
+    }
+  };
   function attachObservers() {
     if (observersAttached) return;
     observersAttached = true;
-    if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
-      window.addEventListener("resize", handleResize, { passive: true });
+    if (typeof window !== "undefined") {
+      window.addEventListener?.("resize", handleResize, { passive: true });
     }
-    if (typeof video.addEventListener === "function") {
-      video.addEventListener("loadedmetadata", handleResize);
-    }
+    attachFrameDims();
     if (typeof ResizeObserver !== "undefined") {
       resizeObserver = new ResizeObserver(handleResize);
       resizeObserver.observe(viewportBox);
     }
   }
-
   function detachObservers() {
     if (!observersAttached) return;
     observersAttached = false;
     resizeObserver?.disconnect();
     resizeObserver = null;
-    if (typeof window !== "undefined" && typeof window.removeEventListener === "function") {
-      window.removeEventListener("resize", handleResize);
-    }
-    if (typeof video.removeEventListener === "function") {
-      video.removeEventListener("loadedmetadata", handleResize);
+    if (typeof window !== "undefined") window.removeEventListener?.("resize", handleResize);
+    detachFrameDims();
+  }
+  /** @param {import("../../core/cameraAdapterTypes.js").CameraGuidesAdapterBinding | null} next */
+  function setAdapter(next) {
+    adapter = next || null;
+    if (observersAttached) {
+      attachFrameDims();
+      updateGeometry();
     }
   }
 
@@ -298,6 +317,7 @@ export function createCameraGuidesOverlay({
 
   return {
     sync,
+    setAdapter,
     updateGeometry,
     setTimerCountdown,
     setScreenFlash,

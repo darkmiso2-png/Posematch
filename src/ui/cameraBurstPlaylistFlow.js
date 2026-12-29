@@ -241,7 +241,8 @@ export function createCameraBurstPlaylistFlow(deps) {
  * Выполняет один кадр серии `burst`: синхронно замеряет резкость (`96×96`),
  * читает кэш blendshapes, вызывает `takeShot` и возвращает `BurstCapturedFrameInfo` или `boolean`.
  * @param {{
- *   video: HTMLVideoElement,
+ *   video?: HTMLVideoElement | null,
+ *   cameraAdapter?: import("../core/cameraAdapterTypes.js").CameraSessionAdapter | null,
  *   getUserLandmarks: () => import("../core/types.js").JointPoint[] | null,
  *   getLastFaceBlendshapes: (now?: number) => { blendshapes: import("../core/faceTypes.js").FaceBlendshapeCategory[] | null, timestampMs: number } | null,
  *   takeShot: ReturnType<import("./cameraShotCapture.js").createCameraShotCapture>["takeShot"],
@@ -251,7 +252,9 @@ export function createCameraBurstPlaylistFlow(deps) {
  */
 export function createBurstFrameCapture(deps) {
   return async (s, m, g, skip, burstMeta) => {
-    const sharpness = sampleVideoBurstSharpness(deps.video, deps.getUserLandmarks());
+    const sharpness = deps.cameraAdapter
+      ? deps.cameraAdapter.sampleBurstSharpness(deps.getUserLandmarks())
+      : sampleVideoBurstSharpness(deps.video, deps.getUserLandmarks());
     const now = typeof performance !== "undefined" ? performance.now() : Date.now();
     const blendshapes = deps.getLastFaceBlendshapes(now)?.blendshapes ?? null;
     let capturedShotId = "";

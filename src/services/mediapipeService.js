@@ -1,9 +1,15 @@
-import { FilesetResolver, PoseLandmarker } from "@mediapipe/tasks-vision";
 import { MODEL_URL, WASM_URL } from "../core/constants.js";
 import { getVideoNumPoses } from "../core/engineProfileLogic.js";
 import { cloneLandmarks } from "../core/poseMath.js";
 import { createMediapipeImageService } from "./mediapipeImageService.js";
 import { createMediapipeVideoState } from "./mediapipeOpQueue.js";
+import { getLoadedMediapipeTasksVision, loadMediapipeTasksVision } from "./mediapipeTasksLoader.js";
+
+/**
+ * @typedef {import("@mediapipe/tasks-vision").PoseLandmarker} PoseLandmarker
+ * @typedef {Awaited<ReturnType<typeof import("@mediapipe/tasks-vision").FilesetResolver.forVisionTasks>>} VisionFileset
+ * @typedef {Omit<Parameters<typeof import("@mediapipe/tasks-vision").PoseLandmarker.createFromOptions>[1], "baseOptions">} PoseLandmarkerCreateOpts
+ */
 
 const VIDEO_POSE_DETECTION_CONFIDENCE = 0.68;
 const VIDEO_POSE_PRESENCE_CONFIDENCE = 0.68;
@@ -15,7 +21,7 @@ const videoState = createMediapipeVideoState({
 
 /** @type {PoseLandmarker | null} */
 let landmarker = null;
-/** @type {Promise<Awaited<ReturnType<typeof FilesetResolver.forVisionTasks>>> | null} */
+/** @type {Promise<VisionFileset> | null} */
 let visionFilesetPromise = null;
 /** @type {WeakMap<import("../core/types.js").JointPoint[], import("../core/types.js").JointPoint[]>} */
 const poseWorldMap = new WeakMap();
@@ -44,7 +50,7 @@ export function getWorldLandmarksForPose(pose) {
 
 /**
  * Сбрасывает кэш WASM-окружения, если в нём всё ещё хранится указанная попытка.
- * @param {Promise<Awaited<ReturnType<typeof FilesetResolver.forVisionTasks>>> | null} expected
+ * @param {Promise<VisionFileset> | null} expected
  */
 export function resetVisionFilesetCache(expected) {
   if (visionFilesetPromise === expected) {
@@ -54,11 +60,16 @@ export function resetVisionFilesetCache(expected) {
 
 /**
  * Переиспользует единый инициализированный FilesetResolver для всех детекторов (Pose и Face).
- * @returns {Promise<Awaited<ReturnType<typeof FilesetResolver.forVisionTasks>>>}
+ * @returns {Promise<VisionFileset>}
  */
 export function getVisionFileset() {
   if (!visionFilesetPromise) {
-    const attempt = FilesetResolver.forVisionTasks(WASM_URL);
+    const loaded = getLoadedMediapipeTasksVision();
+    const attempt = loaded
+      ? loaded.FilesetResolver.forVisionTasks(WASM_URL)
+      : loadMediapipeTasksVision().then(({ FilesetResolver }) =>
+          FilesetResolver.forVisionTasks(WASM_URL)
+        );
     visionFilesetPromise = attempt;
     void attempt.catch(() => resetVisionFilesetCache(attempt));
   }
@@ -67,8 +78,8 @@ export function getVisionFileset() {
 
 /**
  * Создаёт PoseLandmarker с GPU -> CPU fallback.
- * @param {Awaited<ReturnType<typeof FilesetResolver.forVisionTasks>>} vision
- * @param {Omit<Parameters<typeof PoseLandmarker.createFromOptions>[1], "baseOptions">} options
+ * @param {VisionFileset} vision
+ * @param {PoseLandmarkerCreateOpts} options
  * @param {string} modelAssetPath
  * @param {string} warnPrefix
  * @param {() => boolean} [shouldContinue]
@@ -81,8 +92,9 @@ async function createLandmarkerWithDelegateFallback(
   warnPrefix,
   shouldContinue = () => true
 ) {
+  const mp = getLoadedMediapipeTasksVision() || (await loadMediapipeTasksVision());
   const create = (/** @type {"GPU" | "CPU"} */ delegate) =>
-    PoseLandmarker.createFromOptions(vision, {
+    mp.PoseLandmarker.createFromOptions(vision, {
       ...options,
       baseOptions: { modelAssetPath, delegate }
     });
