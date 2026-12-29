@@ -1,3 +1,4 @@
+import { t } from "./i18n.js";
 import { SHELL_CACHE_NAME } from "./pwaLogic.js";
 
 export const DIAGNOSTICS_MAX_ERRORS = 5;
@@ -28,6 +29,7 @@ export const SUPPORT_ISSUE_URL = "https://github.com/darkmiso2-png/Posematch/iss
  * @property {string} platform
  * @property {WebGlStatus} webgl
  * @property {string} camera
+ * @property {import("./cameraAdapterTypes.js").CameraAdapterKind} [backend]
  * @property {FlashDiagnosticsInfo | null} [flash]
  * @property {string} serviceWorker
  * @property {readonly DiagnosticErrorEntry[]} errors
@@ -48,16 +50,17 @@ function truncateText(text, maxLen) {
 /**
  * Преобразует произвольное значение ошибки в компактную непустую строку.
  * @param {unknown} error
+ * @param {unknown} [lang]
  * @returns {string}
  */
-function normalizeErrorMessage(error) {
+function normalizeErrorMessage(error, lang = "RU") {
   if (error instanceof Error) {
     const raw = error.message ? `${error.name}: ${error.message}` : error.name;
     return truncateText(raw || "Unknown Error", DIAGNOSTICS_MAX_MESSAGE_LEN);
   }
   if (typeof error === "string") {
     const clean = truncateText(error, DIAGNOSTICS_MAX_MESSAGE_LEN);
-    return clean || "Пустая ошибка";
+    return clean || t("diag.emptyErr", lang);
   }
   if (error && typeof error === "object") {
     const rec = /** @type {Record<string, unknown>} */ (error);
@@ -74,9 +77,9 @@ function normalizeErrorMessage(error) {
     }
   }
   if (error === null || error === undefined) {
-    return "Неизвестная ошибка";
+    return t("diag.unknownErr", lang);
   }
-  return truncateText(String(error), DIAGNOSTICS_MAX_MESSAGE_LEN) || "Неизвестная ошибка";
+  return truncateText(String(error), DIAGNOSTICS_MAX_MESSAGE_LEN) || t("diag.unknownErr", lang);
 }
 
 /**
@@ -85,15 +88,16 @@ function normalizeErrorMessage(error) {
  * @param {string} source
  * @param {unknown} error
  * @param {number} [timestamp]
+ * @param {unknown} [lang]
  * @returns {DiagnosticErrorEntry[]}
  */
-export function appendDiagnosticError(entries, source, error, timestamp = Date.now()) {
+export function appendDiagnosticError(entries, source, error, timestamp = Date.now(), lang = "RU") {
   const safeEntries = Array.isArray(entries) ? entries : [];
   const cleanSource = truncateText(String(source || "runtime"), 40) || "runtime";
   const nextEntry = {
     timestamp: Number.isFinite(timestamp) ? timestamp : Date.now(),
     source: cleanSource,
-    message: normalizeErrorMessage(error)
+    message: normalizeErrorMessage(error, lang)
   };
   const combined = [...safeEntries, nextEntry];
   if (combined.length <= DIAGNOSTICS_MAX_ERRORS) {
@@ -104,20 +108,22 @@ export function appendDiagnosticError(entries, source, error, timestamp = Date.n
 
 /**
  * @param {"user" | "environment" | "" | undefined} facing
+ * @param {unknown} [lang]
  * @returns {string}
  */
-function formatFlashFacingLabel(facing) {
-  if (facing === "environment") return "Задняя";
-  if (facing === "user") return "Передняя";
-  return "не определена";
+function formatFlashFacingLabel(facing, lang = "RU") {
+  if (facing === "environment") return t("common.rear", lang);
+  if (facing === "user") return t("common.front", lang);
+  return t("diag.facingUnknown", lang);
 }
 
 /**
- * Форматирует компактный читаемый отчёт диагностики для копирования в буфер обмена.
+ * Форматирует компактный читаемый отчёт диагностики для копирования в буфер обмена (`RU | EN`).
  * @param {DiagnosticsSnapshot} snapshot
+ * @param {unknown} [lang]
  * @returns {string}
  */
-export function formatDiagnosticsReport(snapshot) {
+export function formatDiagnosticsReport(snapshot, lang = "RU") {
   const appVersion = snapshot.appVersion || APP_VERSION;
   const cacheName = snapshot.cacheName || SHELL_CACHE_NAME;
   const userAgent = snapshot.userAgent || "unknown";
@@ -126,27 +132,35 @@ export function formatDiagnosticsReport(snapshot) {
   const camera = snapshot.camera || "unknown";
   const serviceWorker = snapshot.serviceWorker || "unavailable";
   const f = snapshot.flash;
+  const flashMode = f?.lastFlashMode ?? "off";
+  const flashMethod = f?.lastFlashMethod ?? "none";
   const flashLine = f
-    ? `Вспышка: torch=${f.torchSupported ? "да" : "нет"}, камера=${formatFlashFacingLabel(f.facingMode)}, режим=${f.lastFlashMode}, метод=${f.lastFlashMethod}`
-    : "Вспышка: нет данных";
+    ? t("diag.flash", lang, {
+        torch: t(f.torchSupported ? "diag.yes" : "diag.no", lang),
+        facing: formatFlashFacingLabel(f.facingMode, lang),
+        mode: flashMode,
+        method: flashMethod
+      })
+    : t("diag.flashNone", lang);
   const errors = Array.isArray(snapshot.errors)
     ? snapshot.errors.slice(-DIAGNOSTICS_MAX_ERRORS)
     : [];
 
   const lines = [
-    `${appVersion} — Диагностический отчёт`,
-    `Сборка / кэш: ${appVersion} (${cacheName})`,
-    `Платформа: ${platform}`,
+    t("diag.header", lang, { app: appVersion }),
+    t("diag.build", lang, { app: appVersion, cache: cacheName }),
+    t("diag.platform", lang, { val: platform }),
     `User-Agent: ${userAgent}`,
     `WebGL: ${webgl}`,
-    `Камера: ${camera}`,
+    t("diag.camera", lang, { val: camera }),
+    ...(snapshot.backend ? [t("diag.backend", lang, { val: snapshot.backend })] : []),
     flashLine,
     `Service Worker: ${serviceWorker}`,
-    "Последние ошибки:"
+    t("diag.lastErrors", lang)
   ];
 
   if (errors.length === 0) {
-    lines.push("— Ошибок не зафиксировано");
+    lines.push(t("diag.noErrors", lang));
   } else {
     errors.forEach((entry, index) => {
       const iso = new Date(entry.timestamp).toISOString();

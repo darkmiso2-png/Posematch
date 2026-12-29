@@ -1,3 +1,4 @@
+import { t } from "../../core/i18n.js";
 import { AudioFX } from "../../services/audioFx.js";
 import { playMentorTip } from "../../services/audioFxBasket2.js";
 import { Haptics } from "../../services/hapticsService.js";
@@ -125,29 +126,26 @@ export function createCameraHudMentor(deps) {
     e?.stopPropagation?.();
     if (hudPill.hidden || hudPill.classList.contains("is-hidden") || deps.isDockOpen()) return;
     const st = deps.getState();
+    const lang = st.settings.lang;
     const { score, trackingState } = deps.getHudSnapshot();
     const safeScore = Math.max(0, Math.min(100, Math.round(score || 0)));
     const thr = st.settings.threshold;
     if (trackingState === "locked") {
       const prefix = safeScore >= 100 ? "100%" : `${safeScore}%`;
-      show(`${prefix} — поза поймана! Изумрудный сигнал горит только при точном совпадении.`, {
+      show(t("cam.hm.locked", lang, { prefix }), {
         expression: "happy"
       });
       return;
     }
     if (st.settings.shootingRole === "friend") {
-      show(
-        `Сейчас ${safeScore}% совпадения. В режиме «Друг» автоспуск выключен — жми затвор сам, когда модель готова.`
-      );
+      show(t("cam.hm.friend", lang, { score: safeScore }));
       return;
     }
     if (st.settings.captureMode === "manual") {
-      show(`Сейчас ${safeScore}% совпадения. В режиме «Авто» кадр снимется сам на пороге ${thr}%.`);
+      show(t("cam.hm.manual", lang, { score: safeScore, thr }));
       return;
     }
-    show(
-      `Сейчас ${safeScore}% совпадения. Белая риска на кольце — порог ${thr}%, на нём кадр снимется сам.`
-    );
+    show(t("cam.hm.auto", lang, { score: safeScore, thr }));
   }
 
   /** @param {Event} [e] */
@@ -160,13 +158,13 @@ export function createCameraHudMentor(deps) {
       hide();
       return;
     }
-    const hasTimer5 = deps.getState().settings.timer === 5;
-    const text = hasTimer5
-      ? "Таймер 5с уже включён! Для этой позы я накладываю контур без голоса и автозатвора — жми затвор и встань в силуэт."
-      : "Для этой позы я накладываю контур без голоса и автозатвора — включи таймер 5с и встань в силуэт.";
+    const st = deps.getState();
+    const lang = st.settings.lang;
+    const hasTimer5 = st.settings.timer === 5;
+    const text = t(hasTimer5 ? "cam.hm.silTimerOn" : "cam.hm.silTimerOff", lang);
     show(text, {
       source: "silhouette",
-      actionLabel: hasTimer5 ? undefined : "Таймер 5с",
+      actionLabel: hasTimer5 ? undefined : t("cam.hm.timer5s", lang),
       onAction: hasTimer5
         ? undefined
         : () => {
@@ -182,8 +180,9 @@ export function createCameraHudMentor(deps) {
   function handleParkMutedClick(e) {
     e?.stopPropagation?.();
     if (!parkMuted.classList.contains("is-show") || deps.isDockOpen()) return;
-    show("Сигналы наведения подсказывают звуком, когда поза близко — удобно сниматься одному.", {
-      actionLabel: "Включить",
+    const lang = deps.getState().settings.lang;
+    show(t("cam.hm.soundOff", lang), {
+      actionLabel: t("common.enable", lang),
       onAction: () => {
         AudioFX.toggleSwitch(true);
         Haptics.tick();
@@ -199,19 +198,25 @@ export function createCameraHudMentor(deps) {
     if (deps.isDockOpen() || boundPitchTag?.classList.contains("is-faded")) return;
     const snap = deps.getPitchSnapshot();
     if (!snap.active) return;
+    const lang = deps.getState().settings.lang;
     if ((snap.targetPitchDeg ?? 0) < 0) {
-      show("Наклони телефон чуть вверх — ноги в кадре будут длиннее, попади точкой в рамку.");
+      show(t("cam.hm.pitchLow", lang));
     } else if ((snap.targetPitchDeg ?? 0) > 0) {
-      show("Держи телефон чуть сверху вниз — овал лица мягче и акцент на глаза, попади в рамку.");
+      show(t("cam.hm.pitchHigh", lang));
     } else {
-      show("Уровень глаз 0° — держи телефон ровно для естественных пропорций без искажений.");
+      show(t("cam.hm.pitchZero", lang));
     }
   }
 
   /** @param {{ poseName?: string }} [snapshot] */
   function showPlaylistTip(snapshot) {
-    const name = snapshot?.poseName ? ` «${snapshot.poseName}»` : "";
-    show(`Поза${name}: свайпай влево или вправо по экрану, чтобы листать подборку.`);
+    const lang = deps.getState().settings.lang;
+    const name = snapshot?.poseName
+      ? lang === "EN"
+        ? ` “${snapshot.poseName}”`
+        : ` «${snapshot.poseName}»`
+      : "";
+    show(t("cam.hm.playlist", lang, { name }));
   }
 
   /** @param {Event} e */

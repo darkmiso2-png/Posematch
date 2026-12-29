@@ -4,7 +4,7 @@ import { clearCutoutMemoryCache } from "./services/cutoutCacheService.js";
 import { installGlobalErrorCapture, recordDiagnosticError } from "./services/diagnosticsService.js";
 import { disposeFaceImageLandmarker } from "./services/faceImageService.js";
 import { Haptics } from "./services/hapticsService.js";
-import { initPoseLandmarker } from "./services/mediapipeService.js";
+import { getMediaPipeStatusText } from "./services/mediapipeService.js";
 import { registerPwaServiceWorker } from "./services/pwaService.js";
 import {
   clearShots,
@@ -20,6 +20,7 @@ import { createAppWelcomeWiring } from "./ui/appWelcomeWiring.js";
 import { createCameraController } from "./ui/cameraController.js";
 import { createFloatingTabBar } from "./ui/floatingTabBar.js";
 import { clearGhostSilhouetteCache } from "./ui/ghostSilhouetteRenderer.js";
+import { syncDocumentLang } from "./ui/i18nDom.js";
 import { createDeepEveningMistLoader } from "./ui/mistLoader.js";
 import { installOpalGlint } from "./ui/opalGlint.js";
 import { createScreenRouter } from "./ui/router.js";
@@ -217,13 +218,15 @@ function syncUI(state) {
       mistLoader?.hideImmediate?.();
     }
   }
+  syncDocumentLang(state.settings.lang, screens);
   mpDot.className = "dot";
   if (state.runtime.mpStatus === "gpu" || state.runtime.mpStatus === "cpu") {
     mpDot.classList.add("ready");
   } else if (state.runtime.mpStatus === "error") {
     mpDot.classList.add("error");
   }
-  mpText.textContent = state.runtime.mpMessage;
+  mpText.textContent =
+    getMediaPipeStatusText(state.runtime.mpStatus, state.settings.lang) || state.runtime.mpMessage;
 
   applyCoatingTheme(appShell, state.settings.coating);
   if (appShell) {
@@ -293,7 +296,7 @@ installAppLifecycleListeners({
   clearGhostSilhouetteCache
 });
 
-initPoseLandmarker((mpStatus, mpMessage) => {
+void camController.initPoseEngine((mpStatus, mpMessage) => {
   if (mpStatus === "error") recordDiagnosticError("mediapipe", mpMessage);
   updateRuntime({ mpStatus, mpMessage });
 });

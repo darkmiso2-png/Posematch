@@ -3,12 +3,8 @@
  * (`[WELCOME-V13-COMPACT]`). Жизненный цикл `open -> goToStep -> pauseTransient -> close -> destroy`,
  * динамический `progressbar` (4 или 3 сегмента), единая кнопка `‹ Назад` и сохранение паузы речи в туре.
  */
-import {
-  WELCOME_FAN_COVERS,
-  WELCOME_SCENES as SCENES,
-  WELCOME_TRAINER_POSE,
-  WELCOME_XRAY_DATA
-} from "../core/welcomeContentData.js";
+import { normalizeUiLang } from "../core/i18n.js";
+import { WELCOME_TRAINER_POSE, WELCOME_XRAY_DATA } from "../core/welcomeContentData.js";
 import {
   WELCOME_STEP_IDS as STEPS,
   WELCOME_TOUR_STEP_IDS as TOUR_STEPS,
@@ -23,6 +19,7 @@ import { createWelcomeAudioGameView } from "./welcomeAudioGameView.js";
 import { createWelcomeExploreViews } from "./welcomeExploreViews.js";
 import { createWelcomeFinishView, W } from "./welcomeFinishView.js";
 import { createWelcomeIntroViews } from "./welcomeIntroViews.js";
+import { applyWelcomeSceneAndChrome, createWelcomeShellScaffold } from "./welcomeShellChrome.js";
 import { createImagePreloader } from "./welcomeStageHelpers.js";
 import { createWelcomeStyleView } from "./welcomeStyleView.js";
 import { createWelcomeTrainerView } from "./welcomeTrainerView.js";
@@ -30,11 +27,12 @@ import { createWelcomeTrainerView } from "./welcomeTrainerView.js";
 /** @typedef {import("../core/welcomeLogic.js").WelcomeAnyStepId} WelcomeAnyStepId */
 /** @typedef {import("../core/welcomeLogic.js").WelcomeOpenMode} WelcomeOpenMode */
 /** @typedef {import("../core/welcomeLogic.js").WelcomeExitAction} WelcomeExitAction */
-/** @typedef {{ onExit: (action: WelcomeExitAction, mode: WelcomeOpenMode) => void, getSettings?: () => import("../core/welcomeLogic.js").WelcomeSettingsSnapshot, onUpdateSettings?: (patch: import("../core/welcomeLogic.js").WelcomeSettingsPatch) => { ok?: boolean, quotaExceeded?: boolean } | void, getCoating?: () => import("../core/types.js").CoatingTheme, isAudioEnabled?: () => boolean }} OverlayCallbacks */
+/** @typedef {{ onExit: (action: WelcomeExitAction, mode: WelcomeOpenMode) => void, getSettings?: () => import("../core/welcomeLogic.js").WelcomeSettingsSnapshot, onUpdateSettings?: (patch: import("../core/welcomeLogic.js").WelcomeSettingsPatch) => { ok?: boolean, quotaExceeded?: boolean } | void, getCoating?: () => import("../core/types.js").CoatingTheme, isAudioEnabled?: () => boolean, getLang?: () => import("../core/types.js").UiLang }} OverlayCallbacks */
 
 /** @param {HTMLElement} container @param {OverlayCallbacks} callbacks */
 export function createWelcomeOverlay(container, callbacks) {
-  const { h, hb, hi, s, ic, vis, stories, swipe } = W;
+  const { h, swipe } = W;
+  const getLang = () => normalizeUiLang(callbacks.getLang?.());
   let openState = false;
   /** @type {WelcomeOpenMode} */
   let mode = "firstRun";
@@ -84,55 +82,7 @@ export function createWelcomeOverlay(container, callbacks) {
 
   function syncSceneAndChrome() {
     if (!ui) return;
-    const steps = getActiveSteps();
-    const idx = Math.max(0, resolveWelcomeStepIndex(activeStep, mode));
-    W.data(ui.ov, "activeStep", activeStep);
-    W.data(ui.ov, "mode", mode);
-    let scene = "obsidian";
-    /** @type {string} */
-    let phSrc = WELCOME_FAN_COVERS[0];
-    if (activeStep === "v13-welcome-step1") {
-      scene = "hero-fan";
-    } else if (activeStep === "v13-welcome-step2") {
-      if (ui.trainer.isOffline()) {
-        scene = "offline";
-        phSrc = "";
-      } else {
-        scene = ui.trainer.getTrainerStyle() === "silhouette" ? "silhouette" : "viewfinder";
-        phSrc = WELCOME_TRAINER_POSE.photoUrl;
-      }
-    } else if (activeStep === "v13-tour-audio") {
-      scene = "audio-radar";
-      phSrc = "";
-    }
-    if (phSrc) {
-      ui.ph.style.opacity = "";
-      ui.ph.src = phSrc;
-    } else ui.ph.style.opacity = "0";
-    W.data(ui.ov, "scene", scene);
-    /** @type {Record<string, readonly [string, string, string, string, string]>} */
-    const sceneMap = SCENES;
-    const sv = sceneMap[scene] || SCENES.obsidian;
-    ["--ph-op", "--ph-flt", "--ph-tr", "--scr-op"].forEach((k, i) =>
-      ui?.ov.style.setProperty(k, sv[i])
-    );
-    ui.hl.style.opacity = sv[4];
-    ui.st.setAttribute("aria-valuemax", String(steps.length));
-    ui.st.setAttribute("aria-valuenow", String(idx + 1));
-    ui.segs.forEach((seg, i) => {
-      seg.classList.toggle("is-done", i < idx);
-      seg.classList.toggle("is-active", i === idx);
-    });
-    ui.panels.forEach((p, i) => p.classList.toggle("is-active", i === idx));
-
-    ui.trainer.setActive(activeStep === "v13-welcome-step2");
-    ui.audio.setActive(activeStep === "v13-tour-audio");
-    ui.explore.xrayRescanBtn.style.display =
-      activeStep === "v13-tour-xray" ? "inline-flex" : "none";
-    vis(ui.bk, idx > 0);
-    vis(ui.cx, mode === "replay");
-    vis(ui.sk, !(mode === "firstRun" && activeStep === "v13-welcome-step4"));
-    ui.sl.textContent = mode === "firstRun" ? "Пропустить" : "Закрыть";
+    applyWelcomeSceneAndChrome(ui, { activeStep, mode, steps: getActiveSteps(), lang: getLang() });
     renderCurrentSvg();
   }
 
@@ -170,111 +120,102 @@ export function createWelcomeOverlay(container, callbacks) {
 
   function mountDom() {
     const steps = getActiveSteps();
-    const l = mode === "tour" ? "Тур по подсказкам Pozy" : "Добро пожаловать в Pozy";
-    const ovA = { role: "dialog", "aria-modal": "true", l };
-    const ov = h("section#wb-overlay.welcome-cinema-overlay.wb-overlay", ovA);
-    const ph = hi("#wb-hero-photo.wb-photo.wb-cover-img", WELCOME_FAN_COVERS[0]);
-    ph.onerror = () => {
-      ph.style.opacity = "0";
-      if (activeStep === "v13-welcome-step2" && ui) {
-        ui.trainer.setOffline(true);
-        syncSceneAndChrome();
+    const lang = getLang();
+    const sc = createWelcomeShellScaffold({
+      mode,
+      stepsCount: steps.length,
+      lang,
+      onSelectSeg: (i) => {
+        const cur = getActiveSteps();
+        if (cur[i] && cur[i] !== activeStep) {
+          goToStep(cur[i], i > resolveWelcomeStepIndex(activeStep, mode) ? 1 : -1);
+        }
+      },
+      onBack: () => {
+        const prev = getNextWelcomeStep(activeStep, -1, mode);
+        if (prev) goToStep(prev, -1);
+      },
+      onSkip: () => {
+        AudioFX.softDismiss(true);
+        triggerExit(mode === "firstRun" ? "skip" : "closeReplay");
+      },
+      onPhotoError: () => {
+        if (activeStep === "v13-welcome-step2" && ui) {
+          ui.trainer.setOffline(true);
+          syncSceneAndChrome();
+        }
+      },
+      onPhotoLoad: (ph) => {
+        const step2Asset = WELCOME_TRAINER_POSE.photoUrl.replace(/^\.\//, "");
+        if (
+          activeStep === "v13-welcome-step2" &&
+          ui?.trainer.isOffline() &&
+          ph.src.includes(step2Asset)
+        ) {
+          ui.trainer.setOffline(false);
+          syncSceneAndChrome();
+        }
       }
-    };
-    ph.onload = () => {
-      ph.style.opacity = "";
-      const step2Asset = WELCOME_TRAINER_POSE.photoUrl.replace(/^\.\//, "");
-      if (
-        activeStep === "v13-welcome-step2" &&
-        ui?.trainer.isOffline() &&
-        ph.src.includes(step2Asset)
-      ) {
-        ui.trainer.setOffline(false);
-        syncSceneAndChrome();
-      }
-    };
-    const hl = h("div.wb-lens-halo!A", { a: 1, s: "z-index:2" });
-    const wrap = h("div#wb-step3-wrapper.wb-step3-stage!R", {
-      s: "width:100%;height:100%;z-index:3"
     });
-    const skSt = "width:100%;height:100%;z-index:3;overflow:visible";
-    const skA = { id: "wb-skeleton-svg", class: "wb-abs wb-svg-layer", style: skSt };
-    const skelSvg = s("svg", { ...skA, "aria-hidden": "true" });
 
-    const { st, segs } = stories(steps.length, (i) => {
-      const cur = getActiveSteps();
-      if (cur[i] && cur[i] !== activeStep) {
-        goToStep(cur[i], i > resolveWelcomeStepIndex(activeStep, mode) ? 1 : -1);
-      }
-    });
-    const onBk = () => {
-      const prev = getNextWelcomeStep(activeStep, -1, mode);
-      if (prev) goToStep(prev, -1);
-    };
-    const bkA = { l: "Назад", hide: true };
-    const bk = hb("#wb-top-back.wb-top-back-btn!GPK", onBk, bkA, ic("back", 18, "", 2.2));
-    const cx = h("span.wb-context-pill!IP", { hide: true }, "Повтор");
-    bk.hidden = cx.hidden = true;
-    const sl = h("span.wb-skip-face!IPO", "Пропустить");
-    const onSkip = () => {
-      AudioFX.softDismiss(true);
-      triggerExit(mode === "firstRun" ? "skip" : "closeReplay");
-    };
-    const sk = hb("#wb-skip-btn.wb-skip-btn!HI", onSkip, sl);
-
-    const intro = createWelcomeIntroViews({ go: goToStep });
-    const style = createWelcomeStyleView({ go: goToStep, callbacks });
-    const photoCamLayer = h("div#wb-photo-cam-layer.wb-photo-cam-layer", ph);
+    const intro = createWelcomeIntroViews({ go: goToStep, lang });
+    const style = createWelcomeStyleView({ go: goToStep, callbacks, lang });
     const trainer = createWelcomeTrainerView({
-      stageWrapEl: wrap,
-      overlayEl: ov,
-      skelSvgEl: skelSvg,
-      photoLayerEl: photoCamLayer,
-      photoImgEl: ph,
+      stageWrapEl: sc.wrap,
+      overlayEl: sc.ov,
+      skelSvgEl: sc.skelSvg,
+      photoLayerEl: sc.photoCamLayer,
+      photoImgEl: sc.ph,
       go: goToStep,
+      lang,
       onStyleChange: syncSceneAndChrome,
       onRetry: () => {
-        ph.style.opacity = "";
-        ph.src = WELCOME_TRAINER_POSE.photoUrl;
+        sc.ph.style.opacity = "";
+        sc.ph.src = WELCOME_TRAINER_POSE.photoUrl;
         syncSceneAndChrome();
       }
     });
     const explore = createWelcomeExploreViews({
       go: goToStep,
+      lang,
       onFinishTour: () => {
         AudioFX.opticalDroplet(true);
         triggerExit("closeReplay");
       }
     });
-    const audio = createWelcomeAudioGameView({ overlayEl: ov, go: goToStep });
-    const finish = createWelcomeFinishView({ onExit: triggerExit });
+    const audio = createWelcomeAudioGameView({ overlayEl: sc.ov, go: goToStep, lang });
+    const finish = createWelcomeFinishView({ onExit: triggerExit, lang });
 
     const uC = h("div.wb-util-center!I", trainer.hudPillEl, audio.togglesEl, explore.xrayRescanBtn);
     const hdr = h(
       "header.wb-top",
-      st,
-      h("div.wb-util-row", h("div.wb-util-left!WE", bk, cx), uC, h("div.wb-util-right!I", sk))
+      sc.st,
+      h(
+        "div.wb-util-row",
+        h("div.wb-util-left!WE", sc.bk, sc.cx),
+        uC,
+        h("div.wb-util-right!I", sc.sk)
+      )
     );
     const panels =
       mode === "tour"
         ? [explore.tipsPanel, audio.panel, explore.xrayPanel]
         : [intro.step1Panel, trainer.panel, style.panel, finish.panel];
-    wrap.append(skelSvg, trainer.vfFrameEl, hdr, h("div!A", { s: "z-index:5" }, ...panels));
-    ov.append(
-      h("div.wb-photo-bg!A", { s: "z-index:1;background:#0c0f16" }, photoCamLayer),
+    sc.wrap.append(sc.skelSvg, trainer.vfFrameEl, hdr, h("div!A", { s: "z-index:5" }, ...panels));
+    sc.ov.append(
+      h("div.wb-photo-bg!A", { s: "z-index:1;background:#0c0f16" }, sc.photoCamLayer),
       h("div.wb-scrim-top!A", { a: 1, s: "z-index:2" }),
-      hl,
-      wrap
+      sc.hl,
+      sc.wrap
     );
-    resetSwipe = swipe(ov, (dir) => {
+    resetSwipe = swipe(sc.ov, (dir) => {
       const next = getNextWelcomeStep(activeStep, dir, mode);
       if (next) goToStep(next, dir);
     });
 
-    container.replaceChildren(ov);
+    container.replaceChildren(sc.ov);
     const views = [intro, style, trainer, explore, audio, finish];
-    const m0 = { ov, ph, hl, skelSvg, st, segs, bk, cx, sk, sl, panels, views };
-    return { ...m0, intro, style, trainer, explore, audio, finish };
+    return { ...sc, panels, views, intro, style, trainer, explore, audio, finish };
   }
 
   /** @param {{ mode?: WelcomeOpenMode, initialStep?: WelcomeAnyStepId, overlayMode?: "contour" | "photo" | "silhouette", matchScore?: number, audioAim?: boolean, audioFresh?: boolean }} [opts] */

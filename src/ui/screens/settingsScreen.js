@@ -1,11 +1,13 @@
+import { t } from "../../core/i18n.js";
 import { AudioFX } from "../../services/audioFx.js";
 import { Haptics } from "../../services/hapticsService.js";
 import { getState, updateSettings } from "../../state/store.js";
+import { applyI18nTree, markI18n } from "../i18nDom.js";
+import { createCoatingCard, createPrivacyBadge } from "./settingsCoatingCard.js";
 import { createSettingsCoreSections } from "./settingsCoreSections.js";
 import { createDiagnosticsTapToggle, downloadPosesJsonFile } from "./settingsDataHelpers.js";
 import { createDiagnosticsSection } from "./settingsDiagnosticsSection.js";
 import { createAboutPozyCard, createAppDataSection } from "./settingsExtraSections.js";
-import { createCoatingCard, createPrivacyBadge } from "./settingsCoatingCard.js";
 import { createSectionLabel } from "./settingsViewHelpers.js";
 
 /**
@@ -33,7 +35,7 @@ export function createSettingsScreen(root, actions) {
   const secHead = document.createElement("div");
   secHead.className = "sec-head";
   const h1 = document.createElement("h1");
-  h1.textContent = "Настройки";
+  markI18n(h1, "tab.settings");
   secHead.append(
     h1,
     createPrivacyBadge(() => {
@@ -51,7 +53,7 @@ export function createSettingsScreen(root, actions) {
     const res = updateSettings({ coating });
     if (!res.ok && res.quotaExceeded) {
       actions.onApplyCoating?.(prev);
-      actions.onToast?.(res.error || "Не удалось сохранить настройку", { tone: "error" });
+      actions.onToast?.(res.error || t("set.saveErr", getState().settings.lang), { tone: "error" });
       return;
     }
     actions.onApplyCoating?.(coating);
@@ -65,7 +67,7 @@ export function createSettingsScreen(root, actions) {
   scroll.append(...coreSections.elements);
 
   // 4. Приложение и данные
-  scroll.appendChild(createSectionLabel("Приложение и данные"));
+  scroll.appendChild(createSectionLabel("set.appData"));
   const appData = createAppDataSection({
     onOpenLangSheet: () => {
       AudioFX.playTick();
@@ -99,7 +101,7 @@ export function createSettingsScreen(root, actions) {
       scroll.setAttribute("aria-hidden", String(open));
     }
   });
-  diagnosticsWrap.append(createSectionLabel("Диагностика"), diag.el);
+  diagnosticsWrap.append(createSectionLabel("set.diagnostics"), diag.el);
   scroll.appendChild(diagnosticsWrap);
 
   const handleAboutTap = createDiagnosticsTapToggle((revealed) => {
@@ -110,7 +112,7 @@ export function createSettingsScreen(root, actions) {
   });
 
   // 6. О приложении
-  scroll.appendChild(createSectionLabel("О приложении"));
+  scroll.appendChild(createSectionLabel("set.about"));
   const aboutCard = createAboutPozyCard({
     onTap: handleAboutTap,
     onReplayWelcome: actions.onReplayWelcome,
@@ -123,9 +125,11 @@ export function createSettingsScreen(root, actions) {
   /** @param {import("../../core/types.js").AppState} state */
   function render(state) {
     const s = state.settings;
+    applyI18nTree(root, s.lang);
     coreSections.update(s);
     appData.update(s.lang);
     coatingCard.update(s.coating);
+    aboutCard.setLang(s.lang);
     aboutCard.setActive(state.currentScreen === "settings");
   }
 

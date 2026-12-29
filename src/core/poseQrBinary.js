@@ -1,4 +1,5 @@
 import { CUSTOM_POSE_TITLE_MAX_LENGTH, TOTAL_LANDMARKS } from "./constants.js";
+import { t } from "./i18n.js";
 import { clamp } from "./poseMath.js";
 import { sanitizeUserText } from "./poseSanitizer.js";
 
@@ -87,10 +88,12 @@ export function base64UrlToBytes(raw) {
 /**
  * Очищает и обрезает имя позы по символам, гарантируя UTF-8 длину <= 255 байт.
  * @param {string} name
+ * @param {unknown} [lang]
  * @returns {Uint8Array}
  */
-export function encodeBoundedPoseName(name) {
-  const safeName = sanitizeUserText(name, CUSTOM_POSE_TITLE_MAX_LENGTH) || "Поза";
+export function encodeBoundedPoseName(name, lang = "RU") {
+  const safeName =
+    sanitizeUserText(name, CUSTOM_POSE_TITLE_MAX_LENGTH) || t("qr.fallbackName", lang);
   let bytes = utf8Encoder.encode(safeName);
   if (bytes.length <= MAX_NAME_BYTES) return bytes;
 

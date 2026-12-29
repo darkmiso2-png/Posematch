@@ -6,6 +6,8 @@ import {
 } from "../../core/cameraHudLogic.js";
 import { resolveHudStatusLabel } from "../../core/cameraRoleLogic.js";
 import { AUTO_SHUTTER_HOLD_MS } from "../../core/constants.js";
+import { t } from "../../core/i18n.js";
+import { markI18n } from "../i18nDom.js";
 import { createUiIcon } from "../uiIcons.js";
 
 export { mountCameraHeader } from "./cameraHeaderHud.js";
@@ -96,7 +98,7 @@ export function mountShutterRow(dockEl) {
   btnShutter.type = "button";
   btnShutter.id = "btn-manual-shutter";
   btnShutter.className = "shutter";
-  btnShutter.setAttribute("aria-label", "Сделать снимок");
+  markI18n(btnShutter, "cam.takeShot", "aria");
 
   const svg = svgEl("svg", { viewBox: "0 0 72 72", "aria-hidden": "true" });
   const defs = svgEl("defs");
@@ -135,7 +137,7 @@ export function mountShutterRow(dockEl) {
   btnGallery.type = "button";
   btnGallery.id = "cam-btn-gallery";
   btnGallery.className = "thumb-btn cam-dimmable";
-  btnGallery.setAttribute("aria-label", "Открыть галерею");
+  btnGallery.setAttribute("aria-label", t("cam.openGallery", "RU"));
   btnGallery.appendChild(createUiIcon("gallery", 18, 1.9));
 
   shutterRow.append(btnSwitchCam, btnShutter, btnGallery);
@@ -166,7 +168,8 @@ export function mountShutterRow(dockEl) {
  *   captureMode: import("../../core/types.js").CaptureMode,
  *   shootingRole?: import("../../core/types.js").ShootingRole,
  *   hasCameraError: boolean,
- *   ringRadius: number
+ *   ringRadius: number,
+ *   lang?: unknown
  * }} p
  */
 export function updateShutterAndHeaderHud(els, p) {
@@ -207,7 +210,9 @@ export function updateShutterAndHeaderHud(els, p) {
   els.hudScore.textContent = visual.showPill ? `${safeScore}%` : "";
   els.hudScore.style.color = isLocked ? "#34D399" : isAmberHint ? "#FCD34D" : "#F8FAFC";
   if (els.hudStatusLabel) {
-    els.hudStatusLabel.textContent = visual.showPill ? resolveHudStatusLabel(visual.tier) : "";
+    els.hudStatusLabel.textContent = visual.showPill
+      ? resolveHudStatusLabel(visual.tier, p.lang)
+      : "";
   }
 
   els.hudHint.textContent = visual.showHint ? visual.resolvedHint : "";

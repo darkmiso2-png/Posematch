@@ -1,4 +1,5 @@
 import { FRAMING_LABELS } from "../core/constants.js";
+import { t } from "../core/i18n.js";
 import { createDefaultOverlayTransform } from "../core/overlayTransformLogic.js";
 import { resolvePoseTrackingMode, validateCalibrationForMode } from "../core/trackingModeLogic.js";
 import {
@@ -68,18 +69,16 @@ export function createCalibrationActions(state, notify) {
    * делает activeReference и переводит на экран camera).
    * @param {import("../core/types.js").PoseReference} confirmedRef
    * @param {boolean} [saveToLibrary]
-   * @returns {{ ok: true, ref: import("../core/types.js").PoseReference } | { ok: false, error: string, quotaExceeded?: boolean }}
+   * @returns {{ ok: true, ref: import("../core/types.js").PoseReference } | { ok: false, error: string, code?: string, quotaExceeded?: boolean }}
    */
   function commitCalibrationDraft(confirmedRef, saveToLibrary = true) {
+    const lang = state.settings.lang;
     if (confirmedRef.noHumanDetected) {
-      return {
-        ok: false,
-        error: "Не нашёл человека на фото — выбери другой кадр или нажми «Расставить вручную»."
-      };
+      return { ok: false, error: t("calib.err.noHuman", lang) };
     }
-    const nameCheck = validateCalibrationName(confirmedRef.name);
+    const nameCheck = validateCalibrationName(confirmedRef.name, lang);
     if (!nameCheck.ok) {
-      return { ok: false, error: nameCheck.error };
+      return { ok: false, code: nameCheck.code, error: nameCheck.error };
     }
 
     const trackingMode = resolvePoseTrackingMode(confirmedRef);
@@ -90,7 +89,13 @@ export function createCalibrationActions(state, notify) {
         : undefined;
     const targetPitchDeg = sanitizeTargetPitchDeg(confirmedRef.targetPitchDeg);
 
-    const skelCheck = validateCalibrationForMode(confirmedRef.landmarks, trackingMode, faceData);
+    const skelCheck = validateCalibrationForMode(
+      confirmedRef.landmarks,
+      trackingMode,
+      faceData,
+      false,
+      lang
+    );
     if (!skelCheck.ok) {
       return { ok: false, error: skelCheck.error };
     }
@@ -114,7 +119,7 @@ export function createCalibrationActions(state, notify) {
         idx >= 0
           ? state.savedCalibrations.map((c, i) => (i === idx ? clean : c))
           : [clean, ...state.savedCalibrations];
-      const res = saveCalibrationsList(nextSaved);
+      const res = saveCalibrationsList(nextSaved, lang);
       if (!res.ok) {
         return { ok: false, error: res.error, quotaExceeded: res.quotaExceeded };
       }
@@ -128,7 +133,7 @@ export function createCalibrationActions(state, notify) {
     state.draftCalibration = null;
     state.runtime.holdMs = 0;
     state.currentScreen = "camera";
-    saveLastActiveReferenceId(clean.id);
+    saveLastActiveReferenceId(clean.id, lang);
     notify();
     return { ok: true, ref: clean };
   }
@@ -140,12 +145,13 @@ export function createCalibrationActions(state, notify) {
    * @returns {{ ok: true } | { ok: false, error: string }}
    */
   function deleteSavedCalibration(id) {
+    const lang = state.settings.lang;
     const nextSaved = state.savedCalibrations.filter((c) => c.id !== id);
     if (nextSaved.length === state.savedCalibrations.length) {
       return { ok: true };
     }
 
-    const res = saveCalibrationsList(nextSaved);
+    const res = saveCalibrationsList(nextSaved, lang);
     if (!res.ok) {
       return { ok: false, error: res.error };
     }
@@ -157,7 +163,7 @@ export function createCalibrationActions(state, notify) {
       state.activeReference = cloneReference(state.presets[0] || null);
       state.cameraFaceGuideStyle = null;
       state.runtime.holdMs = 0;
-      saveLastActiveReferenceId(state.activeReference?.id || null);
+      saveLastActiveReferenceId(state.activeReference?.id || null, lang);
     }
 
     notify();
@@ -168,17 +174,18 @@ export function createCalibrationActions(state, notify) {
    * Переименование сохраненной калибровки с валидацией и синхронизацией в localStorage.
    * @param {string} id
    * @param {string} rawName
-   * @returns {{ ok: true, name: string } | { ok: false, error: string }}
+   * @returns {{ ok: true, name: string } | { ok: false, error: string, code?: string }}
    */
   function renameSavedCalibration(id, rawName) {
-    const validation = validateCalibrationName(rawName);
+    const lang = state.settings.lang;
+    const validation = validateCalibrationName(rawName, lang);
     if (!validation.ok) {
-      return { ok: false, error: validation.error };
+      return { ok: false, code: validation.code, error: validation.error };
     }
 
     const existing = state.savedCalibrations.find((c) => c.id === id);
     if (!existing) {
-      return { ok: false, error: "Калибровка не найдена." };
+      return { ok: false, error: t("calib.err.notFound", lang) };
     }
 
     if (existing.name === validation.name) {
@@ -188,7 +195,7 @@ export function createCalibrationActions(state, notify) {
     const nextSaved = state.savedCalibrations.map((c) =>
       c.id === id ? { ...c, name: validation.name } : c
     );
-    const res = saveCalibrationsList(nextSaved);
+    const res = saveCalibrationsList(nextSaved, lang);
     if (!res.ok) {
       return { ok: false, error: res.error };
     }

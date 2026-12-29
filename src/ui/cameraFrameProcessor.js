@@ -1,12 +1,11 @@
 import { createCameraFramePipeline } from "../core/cameraFramePipeline.js";
-import { formatRoleCameraHint } from "../core/cameraRoleLogic.js";
 import { AUTO_SHUTTER_HOLD_MS, VOICE_COOLDOWN_MS } from "../core/constants.js";
 import { normalizeEngineProfile } from "../core/engineProfileLogic.js";
 import { resolveEffectiveVoiceLang } from "../core/legacyMigrationLogic.js";
 import { resolveEffectiveMirrorRef } from "../core/overlayTransformLogic.js";
 import { createSmoothingState } from "../core/poseAlignment.js";
 import { resolvePoseTrackingMode } from "../core/trackingModeLogic.js";
-import { cancelSpeech, speakRussianHint } from "../services/audioVoiceService.js";
+import { speakRussianHint } from "../services/audioVoiceService.js";
 import { setVideoEngineProfile } from "../services/mediapipeService.js";
 import { createVideoPreRotateService } from "../services/videoPreRotateService.js";
 import { getState } from "../state/store.js";
@@ -14,12 +13,15 @@ import { createCameraFrameDetector } from "./cameraFrameDetector.js";
 import { createCameraFrameFeedback } from "./cameraFrameFeedback.js";
 import { createCameraFrameGates } from "./cameraFrameGates.js";
 import {
+  applyCameraFrameHudAndFeedback,
+  applyNonTrackingCameraFrame
+} from "./cameraFrameHudRunner.js";
+import {
   buildShotBreakdownContext,
   clearCameraOverlayCanvas,
   createCoatingPaletteCache,
   evaluateCameraFrameDecision,
   renderCameraFrameOverlay,
-  resolveFrameHudAndSpeech,
   syncOverlayCanvasSize
 } from "./cameraFrameOverlayDraw.js";
 import { isCameraPanelOpen, watchCameraPanels } from "./cameraPanelWatch.js";
@@ -32,8 +34,10 @@ export { isCameraPanelOpen, watchCameraPanels };
  * Процессор покадрового анализа позы/лица, автозатвора (800 ms) и захвата снимка.
  * @param {ReturnType<import("./screens/cameraScreen.js").createCameraScreen>} cameraView
  * @param {{
+ *   cameraAdapter?: import("../core/cameraAdapterTypes.js").CameraSessionAdapter | null,
  *   onAutoShutterTriggered?: (score: number, mirrorCamera: boolean) => void,
  *   isTimerRunning?: () => boolean,
+ *   getSessionToken?: () => number,
  *   getFacingMode?: () => "user" | "environment" | "",
  *   preRotateService?: import("../core/engineTypes.js").VideoPreRotateService,
  *   lightSamplerService?: import("../core/engineTypes.js").FrameLightSamplerService,
@@ -44,18 +48,21 @@ export { isCameraPanelOpen, watchCameraPanels };
  * }} [options]
  */
 export function createCameraFrameProcessor(cameraView, options = {}) {
+  const adapter = options.cameraAdapter || null;
   const smoothing = createSmoothingState();
   const pipeline = createCameraFramePipeline();
-  const preRotator = options.preRotateService || createVideoPreRotateService();
+  const preRotator = options.preRotateService || (adapter ? null : createVideoPreRotateService());
   const detector = createCameraFrameDetector({
     pipeline,
     preRotator,
+    cameraAdapter: adapter,
     getFacingMode: options.getFacingMode,
     faceLandmarkerService: options.faceLandmarkerService
   });
   const gates = createCameraFrameGates({
     ...options,
-    faceLandmarkerService: detector.getFaceLandmarkerService()
+    cameraAdapter: adapter,
+    faceLandmarkerService: detector.getFaceLandmarkerService() || undefined
   });
 
   let lastScore = 0;
@@ -67,6 +74,8 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
   const paletteCache = createCoatingPaletteCache();
 
   const shotCapture = createCameraShotCapture(cameraView, () => detector.getUserLandmarks(), {
+    cameraAdapter: adapter,
+    getSessionToken: options.getSessionToken,
     getBreakdownContext: () =>
       buildShotBreakdownContext({
         evaluation: lastPoseEval,
@@ -86,7 +95,8 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
     detector.reset();
     pipeline.resetDetection(resetLock);
     gates.clearDetection(resetLock);
-    if (resetLock) preRotator.reset();
+    if (resetLock) preRotator?.reset();
+    adapter?.resetDetection(resetLock);
     clearOverlay();
   }
 
@@ -99,7 +109,8 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
     smoothing.initialized = false;
     pipeline.resetAll();
     gates.resetForSession();
-    preRotator.dispose();
+    preRotator?.dispose();
+    adapter?.resetDetection(true);
     clearGhostSilhouetteCache();
   }
 
@@ -111,13 +122,20 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
       activeEngineProfile = nextProfile;
       pipeline.resetDetection(true);
       gates.resetForSession();
-      void setVideoEngineProfile(nextProfile);
+      if (adapter) {
+        adapter.resetDetection(true);
+        void adapter.setEngineProfile(nextProfile);
+      } else void setVideoEngineProfile(nextProfile);
     }
     const [v, c] = [cameraView.video, cameraView.overlayCanvas];
-    syncOverlayCanvasSize(v, c);
+    const dims = adapter
+      ? adapter.getFrameDims()
+      : { width: v.videoWidth, height: v.videoHeight, aspect: 0 };
+    syncOverlayCanvasSize(dims, c);
 
     const ref = st.activeReference;
-    const videoAspect = v.videoHeight > 0 ? v.videoWidth / v.videoHeight : 1;
+    const videoAspect =
+      dims.aspect > 0 ? dims.aspect : dims.height > 0 ? dims.width / dims.height : 1;
     lastVideoAspect = videoAspect;
     const det = detector.detectFrame({
       video: v,
@@ -189,17 +207,14 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
     });
 
     if (decision.mode === "silhouette" || decision.mode === "waiting") {
-      feedback.reset(Boolean(decision.shouldResetProximity));
-      if (decision.mode === "silhouette") gates.resetForFree();
-      else {
-        gates.resetForWaiting();
-        cameraView.evaluateSpotAnchorFrame?.({ userLandmarks: null, mirrorCamera });
-      }
-      const waitingHint =
-        decision.mode === "waiting"
-          ? formatRoleCameraHint(decision.hint, st.settings.shootingRole, "waiting")
-          : "";
-      cameraView.updateHud(0, waitingHint, 0, decision.mode === "waiting" ? "waiting" : "free");
+      applyNonTrackingCameraFrame({
+        cameraView,
+        feedback,
+        gates,
+        state: st,
+        decision,
+        mirrorCamera
+      });
       return;
     }
 
@@ -256,29 +271,18 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
       pitchSnapshot
     });
     const suppressFeedback = st.runtime.shutterCooldownMs > 0 || isTimerRunning;
-    const { displayHint, activeSpeech } = resolveFrameHudAndSpeech({
-      anchorDrift,
-      gateBlocked,
+    const { speechBlocked, activeSpeech } = applyCameraFrameHudAndFeedback({
+      cameraView,
+      feedback,
+      state: st,
+      decision,
       resolvedHint,
       shouldSpeakHint,
       gazeVoiceHint,
-      hasVoicePresence: Boolean(decision.hasVoicePresence),
+      anchorDrift,
+      gateBlocked,
       suppressFeedback
     });
-
-    const roleHint = resolvedHint.isPitchHint
-      ? displayHint
-      : formatRoleCameraHint(displayHint, st.settings.shootingRole, decision.trackingState);
-    cameraView.updateHud(decision.score, roleHint, st.runtime.holdMs, decision.trackingState);
-    feedback.applyFrameFeedback({
-      suppressFeedback,
-      score: decision.score,
-      threshold: st.settings.threshold,
-      parktronic: st.settings.parktronic,
-      shouldPingProximity: decision.shouldPingProximity
-    });
-    const speechBlocked = st.currentScreen !== "camera" || isCameraPanelOpen(cameraView);
-    if (speechBlocked) cancelSpeech();
     const voiceRes =
       !speechBlocked && activeSpeech
         ? speakRussianHint(
@@ -314,7 +318,7 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
       paletteCache.reset();
       detector.dispose();
       gates.dispose();
-      preRotator.dispose();
+      preRotator?.dispose();
       clearGhostSilhouetteCache();
     }
   };

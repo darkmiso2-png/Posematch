@@ -1,6 +1,7 @@
 import { toggleJointVisibility } from "../../core/calibrationLogic.js";
 import { resolveCalibrationFraming } from "../../core/calibrationLoupeLogic.js";
 import { FRAMING_LABELS } from "../../core/constants.js";
+import { t } from "../../core/i18n.js";
 import { clamp } from "../../core/poseMath.js";
 import { DEFAULT_SILHOUETTE_OPACITY, isDraftNoHumanBlocked } from "../../core/trackingModeLogic.js";
 import {
@@ -11,6 +12,7 @@ import { AudioFX } from "../../services/audioFx.js";
 import { Haptics } from "../../services/hapticsService.js";
 import { getCalibrationReturnScreen, getState } from "../../state/store.js";
 import { clearGhostSilhouetteCache } from "../ghostSilhouetteRenderer.js";
+import { applyI18nTree } from "../i18nDom.js";
 import { createScreenNotice } from "../screenNotice.js";
 import { mountCalibrationScreenDom } from "./calibrationDomBuilder.js";
 import {
@@ -138,7 +140,8 @@ export function createCalibrationScreen(root, callbacks = {}) {
       draft: getState().draftCalibration,
       currentFraming: s.currentFraming,
       resolvedFraming: getEffectiveFraming(),
-      trackingMode: s.trackingMode
+      trackingMode: s.trackingMode,
+      lang: getState().settings.lang
     });
   const hideLoupe = () => {
     dom.loupeEl.hidden = true;
@@ -164,6 +167,7 @@ export function createCalibrationScreen(root, callbacks = {}) {
       draft,
       effectiveFraming,
       activeJointIdx,
+      lang: getState().settings.lang,
       ...loaders.getRenderAssets()
     });
   }
@@ -242,9 +246,14 @@ export function createCalibrationScreen(root, callbacks = {}) {
   function render(state) {
     const draft = state.draftCalibration;
     if (!draft) return;
+    const lang = state.settings.lang;
     root.scrollTop = 0;
     ensureHudObserver();
-    dom.backLabelEl.textContent = getCalibrationReturnScreen() === "camera" ? "Камера" : "Позы";
+    const langChanged = applyI18nTree(root, lang);
+    dom.backLabelEl.textContent = t(
+      getCalibrationReturnScreen() === "camera" ? "screen.camera" : "tab.poses",
+      lang
+    );
     if (draft !== activeDraftObj) {
       activeDraftObj = draft;
       clearGhostSilhouetteCache();
@@ -271,6 +280,8 @@ export function createCalibrationScreen(root, callbacks = {}) {
       clearNotice();
       gestures.reset(draft);
       hideLoupe();
+      updateFramingUi();
+    } else if (langChanged) {
       updateFramingUi();
     }
     syncCalibrationHudPosition(dom);

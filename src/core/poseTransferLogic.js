@@ -1,4 +1,5 @@
 import { FRAMING_LABELS } from "./constants.js";
+import { normalizeUiLang, t } from "./i18n.js";
 import { autoTagPose } from "./poseAutoTagger.js";
 import { clamp, cloneLandmarks, createDefaultSkeleton } from "./poseMath.js";
 import {
@@ -35,14 +36,22 @@ const FRAMING_CAT = /** @type {const} */ ({
 });
 
 /**
- * Текст тоста экспорта («Коллекция из N поз(ы) скопирована»).
+ * Текст тоста экспорта («Коллекция из N поз(ы) скопирована» / «Collection of N pose(s) copied»).
  * @param {number} count
+ * @param {unknown} [lang]
  * @returns {string}
  */
-export function formatExportToastText(count) {
+export function formatExportToastText(count, lang = "RU") {
   const safe = Math.max(0, Math.floor(count));
-  const word = safe % 10 === 1 && safe % 100 !== 11 ? "позы" : "поз";
-  return `Коллекция из ${safe} ${word} скопирована`;
+  const word =
+    normalizeUiLang(lang) === "EN"
+      ? safe === 1
+        ? "pose"
+        : "poses"
+      : safe % 10 === 1 && safe % 100 !== 11
+        ? "позы"
+        : "поз";
+  return t("imp.exportToast", lang, { count: `${safe} ${word}` });
 }
 
 /**
@@ -138,31 +147,23 @@ function resolveCategory(item, existing) {
  * и возвращает структурированную причину отказа при нарушении формата или лимитов.
  * @param {string} raw
  * @param {readonly import("./types.js").PoseReference[]} catalog
+ * @param {unknown} [lang]
  * @returns {
  *   | { ok: true, poses: import("./types.js").PoseReference[], importedCount: number }
  *   | { ok: false, reason: "empty" | "size" | "limit" | "invalid", error: string }
  * }
  */
-export function parseImportedPosesJsonWithReason(raw, catalog) {
-  if (typeof raw !== "string" || !raw.trim()) {
-    return {
-      ok: false,
-      reason: "empty",
-      error: "Не удалось прочитать коллекцию."
-    };
-  }
+export function parseImportedPosesJsonWithReason(raw, catalog, lang = "RU") {
+  const readErr = t("imp.readErr", lang);
+  const limitErr = t("imp.limitErr", lang);
+  if (typeof raw !== "string" || !raw.trim()) return { ok: false, reason: "empty", error: readErr };
   if (getUtf8ByteLength(raw) > IMPORT_JSON_MAX_BYTES) {
-    return {
-      ok: false,
-      reason: "size",
-      error: "Коллекция слишком большая — за раз поместится до 200 поз (файл до 5 МБ)."
-    };
+    return { ok: false, reason: "size", error: limitErr };
   }
   try {
     const parsed = /** @type {unknown} */ (JSON.parse(raw));
-    if (!parsed || typeof parsed !== "object") {
-      return { ok: false, reason: "invalid", error: "Не удалось прочитать коллекцию." };
-    }
+    if (!parsed || typeof parsed !== "object")
+      return { ok: false, reason: "invalid", error: readErr };
 
     /** @type {unknown[] | null} */
     let list = null;
@@ -171,20 +172,12 @@ export function parseImportedPosesJsonWithReason(raw, catalog) {
     } else {
       const obj = /** @type {Record<string, unknown>} */ (parsed);
       if (obj.app !== undefined && (typeof obj.app !== "string" || !VALID_APPS.has(obj.app))) {
-        return { ok: false, reason: "invalid", error: "Не удалось прочитать коллекцию." };
+        return { ok: false, reason: "invalid", error: readErr };
       }
       if (Array.isArray(obj.poses)) list = obj.poses;
     }
-    if (!list || list.length === 0) {
-      return { ok: false, reason: "invalid", error: "Не удалось прочитать коллекцию." };
-    }
-    if (list.length > IMPORT_JSON_MAX_POSES) {
-      return {
-        ok: false,
-        reason: "limit",
-        error: "Коллекция слишком большая — за раз поместится до 200 поз (файл до 5 МБ)."
-      };
-    }
+    if (!list || list.length === 0) return { ok: false, reason: "invalid", error: readErr };
+    if (list.length > IMPORT_JSON_MAX_POSES) return { ok: false, reason: "limit", error: limitErr };
 
     /** @type {import("./types.js").PoseReference[]} */
     const hydrated = [];
@@ -292,9 +285,9 @@ export function parseImportedPosesJsonWithReason(raw, catalog) {
 
     return hydrated.length > 0
       ? { ok: true, poses: hydrated, importedCount: hydrated.length }
-      : { ok: false, reason: "invalid", error: "Не удалось прочитать коллекцию." };
+      : { ok: false, reason: "invalid", error: readErr };
   } catch {
-    return { ok: false, reason: "invalid", error: "Не удалось прочитать коллекцию." };
+    return { ok: false, reason: "invalid", error: readErr };
   }
 }
 
@@ -302,9 +295,10 @@ export function parseImportedPosesJsonWithReason(raw, catalog) {
  * Совместимая обёртка для парсинга JSON коллекции поз ("Pozy" / "PoseMatch").
  * @param {string} raw
  * @param {readonly import("./types.js").PoseReference[]} catalog
+ * @param {unknown} [lang]
  * @returns {{ poses: import("./types.js").PoseReference[], importedCount: number } | null}
  */
-export function parseImportedPosesJson(raw, catalog) {
-  const res = parseImportedPosesJsonWithReason(raw, catalog);
+export function parseImportedPosesJson(raw, catalog, lang = "RU") {
+  const res = parseImportedPosesJsonWithReason(raw, catalog, lang);
   return res.ok ? { poses: res.poses, importedCount: res.importedCount } : null;
 }

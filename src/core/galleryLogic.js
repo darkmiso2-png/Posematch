@@ -1,5 +1,7 @@
 import { GALLERY_MAX_SHOTS } from "./constants.js";
 import { flattenGalleryStripShots } from "./galleryBurstLogic.js";
+import { normalizeUiLang, t } from "./i18n.js";
+import { getLocalizedPoseName } from "./i18nCatalogEn.js";
 import { findPoseById } from "./poseCatalogLogic.js";
 import { clamp } from "./poseMath.js";
 
@@ -141,6 +143,7 @@ export function removeShotAndResolveSelection(shots, targetId, currentSelectedId
  * @param {import("./types.js").PoseReference | null} activeReference
  * @param {boolean} currentMirrorRef
  * @param {readonly import("./ideasTypes.js").UserPack[]} [myPacks]
+ * @param {unknown} [lang]
  * @returns {ResolvedShotReference}
  */
 export function resolveShotReference(
@@ -149,16 +152,20 @@ export function resolveShotReference(
   savedCalibrations,
   activeReference,
   currentMirrorRef,
-  myPacks = []
+  myPacks = [],
+  lang = "RU"
 ) {
   const matched =
     findPoseById(shot.referenceId, { savedCalibrations, presets, myPacks }) ||
     (activeReference && activeReference.id === shot.referenceId ? activeReference : null);
-
+  const uiLang = normalizeUiLang(lang);
+  const matchedName = matched ? getLocalizedPoseName(matched, uiLang) : "";
+  const activeName = activeReference ? getLocalizedPoseName(activeReference, uiLang) : "";
+  const rawName = typeof shot.referenceName === "string" ? shot.referenceName.trim() : "";
   const name =
-    typeof shot.referenceName === "string" && shot.referenceName.trim()
-      ? shot.referenceName.trim()
-      : matched?.name || activeReference?.name || "Эталон";
+    uiLang === "EN" && matchedName
+      ? matchedName
+      : rawName || matchedName || activeName || t("gal.refFallback", uiLang);
 
   const imageDataUrl =
     typeof shot.referenceImageDataUrl === "string" && shot.referenceImageDataUrl
@@ -180,39 +187,40 @@ export function resolveShotReference(
  * Определяет отображаемый формат кадра для строки метаданных Галереи.
  * @param {ShotWithOptionalMeta | null | undefined} shot
  * @param {Partial<import("./types.js").AppSettings> | null | undefined} [settings]
+ * @param {unknown} [lang]
  * @returns {string}
  */
-export function resolveShotAspectLabel(shot, settings) {
+export function resolveShotAspectLabel(shot, settings, lang = settings?.lang) {
   const raw =
     typeof shot?.aspectRatio === "string" && shot.aspectRatio.trim()
       ? shot.aspectRatio.trim()
       : typeof settings?.aspectRatio === "string" && settings.aspectRatio.trim()
         ? settings.aspectRatio.trim()
         : "4:3";
-  if (raw === "full") return "Полный";
+  if (raw === "full") return t("common.full", lang);
   return raw;
 }
 
 /**
- * Определяет подпись камеры строго в терминах «Передняя» / «Задняя».
+ * Определяет подпись камеры строго в терминах «Передняя» / «Задняя» (`Front` / `Rear` в EN).
  * @param {ShotWithOptionalMeta | null | undefined} shot
  * @param {Partial<import("./types.js").AppSettings> | null | undefined} [settings]
- * @returns {"Передняя" | "Задняя"}
+ * @param {unknown} [lang]
+ * @returns {string}
  */
-export function resolveShotCameraLabel(shot, settings) {
-  if (shot?.camera === "Передняя" || shot?.camera === "Задняя") {
-    return shot.camera;
-  }
-  if (shot?.cameraFacing === "front" || shot?.cameraFacing === "user") return "Передняя";
-  if (shot?.cameraFacing === "rear" || shot?.cameraFacing === "environment") return "Задняя";
-  if (shot?.cameraMirrored === true) return "Передняя";
+export function resolveShotCameraLabel(shot, settings, lang = settings?.lang) {
+  const front = t("common.front", lang);
+  const rear = t("common.rear", lang);
+  if (shot?.camera === "Передняя" || shot?.camera === "Front") return front;
+  if (shot?.camera === "Задняя" || shot?.camera === "Rear") return rear;
+  if (shot?.cameraFacing === "front" || shot?.cameraFacing === "user") return front;
+  if (shot?.cameraFacing === "rear" || shot?.cameraFacing === "environment") return rear;
+  if (shot?.cameraMirrored === true) return front;
   if (shot?.cameraMirrored === false) {
-    if (settings?.defaultCamera === "front" && settings?.mirrorFrontCamera === false) {
-      return "Передняя";
-    }
-    return "Задняя";
+    if (settings?.defaultCamera === "front" && settings?.mirrorFrontCamera === false) return front;
+    return rear;
   }
-  return settings?.defaultCamera === "front" ? "Передняя" : "Задняя";
+  return settings?.defaultCamera === "front" ? front : rear;
 }
 
 /**
@@ -220,12 +228,13 @@ export function resolveShotCameraLabel(shot, settings) {
  * @param {string} timeLabel
  * @param {ShotWithOptionalMeta | null | undefined} shot
  * @param {Partial<import("./types.js").AppSettings> | null | undefined} [settings]
+ * @param {unknown} [lang]
  * @returns {string}
  */
-export function formatGalleryMetaDetails(timeLabel, shot, settings) {
+export function formatGalleryMetaDetails(timeLabel, shot, settings, lang = settings?.lang) {
   const safeTime = typeof timeLabel === "string" && timeLabel.trim() ? timeLabel.trim() : "--:--";
-  const aspectLabel = resolveShotAspectLabel(shot, settings);
-  const cameraLabel = resolveShotCameraLabel(shot, settings);
+  const aspectLabel = resolveShotAspectLabel(shot, settings, lang);
+  const cameraLabel = resolveShotCameraLabel(shot, settings, lang);
   return `${safeTime} — ${aspectLabel}, ${cameraLabel}`;
 }
 
@@ -250,9 +259,10 @@ function formatShotTime(timestampMs) {
  * @param {import("./types.js").CapturedShot[]} allShots
  * @param {string} referenceName
  * @param {Partial<import("./types.js").AppSettings> | null | undefined} [settings]
+ * @param {unknown} [lang]
  * @returns {ShotMetadataView}
  */
-export function formatShotMetadata(shot, allShots, referenceName, settings) {
+export function formatShotMetadata(shot, allShots, referenceName, settings, lang = settings?.lang) {
   const total = allShots.length;
   const idx = allShots.findIndex((item) => item.id === shot.id);
   const takeNumber = idx >= 0 ? Math.max(1, total - idx) : 1;
@@ -260,14 +270,14 @@ export function formatShotMetadata(shot, allShots, referenceName, settings) {
   const score = clamp(rawScore, 0, 100);
   const hasUserSkeleton = Array.isArray(shot.userLandmarks) && shot.userLandmarks.length > 0;
   const timeLabel = formatShotTime(shot.createdAt);
-  const aspectLabel = resolveShotAspectLabel(shot, settings);
-  const cameraLabel = resolveShotCameraLabel(shot, settings);
+  const aspectLabel = resolveShotAspectLabel(shot, settings, lang);
+  const cameraLabel = resolveShotCameraLabel(shot, settings, lang);
 
   return {
-    referenceName: referenceName.trim() || "Эталон",
+    referenceName: referenceName.trim() || t("gal.refFallback", lang),
     score,
-    scoreLabel: `Совпадение: ${score}%`,
-    takeLabel: `Дубль ${takeNumber} из ${Math.max(1, total)}`,
+    scoreLabel: t("gal.scoreLabel", lang, { score }),
+    takeLabel: t("gal.takeLabel", lang, { n: takeNumber, total: Math.max(1, total) }),
     timeLabel,
     aspectLabel,
     cameraLabel,

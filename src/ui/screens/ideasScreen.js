@@ -1,3 +1,5 @@
+import { normalizeUiLang } from "../../core/i18n.js";
+import { getLocalizedIdeaFilterLabel } from "../../core/i18nCatalogEn.js";
 import { IDEA_FILTERS, IDEA_PACKS } from "../../core/ideaPacksData.js";
 import {
   FEED_BATCH_SIZE,
@@ -10,6 +12,7 @@ import {
 } from "../../core/ideasScreenLogic.js";
 import { AudioFX } from "../../services/audioFx.js";
 import { Haptics } from "../../services/hapticsService.js";
+import { applyI18nTree, markI18n } from "../i18nDom.js";
 import { createPozyMiniChip } from "../ideasCoachView.js";
 import { buildIdeasAllFlow, buildIdeasFilteredView } from "./ideasDomBuilder.js";
 import { preloadIdeaCoverImages } from "./ideasMediaHelper.js";
@@ -48,7 +51,9 @@ export function createIdeasScreen(root, actions) {
   let viewMascotCleanup = null;
 
   const heroPack = getHeroPack(IDEA_PACKS);
-  const shelves = buildIdeasShelves(IDEA_PACKS);
+  /** @type {import("../../core/types.js").UiLang} */
+  let cachedShelvesLang = "RU";
+  let shelves = buildIdeasShelves(IDEA_PACKS, cachedShelvesLang);
   const allCollectionPacks = getAllCollectionPacks(IDEA_PACKS);
   preloadIdeaCoverImages(
     IDEA_PACKS.map((pack) => pack.coverPhotoUrl || pack.poses[0]?.photoUrl || "").filter(Boolean)
@@ -67,7 +72,7 @@ export function createIdeasScreen(root, actions) {
   headerBlock.className = "ideas-header-block";
   const titleEl = document.createElement("h1");
   titleEl.className = "hub-title";
-  titleEl.textContent = "Идеи";
+  markI18n(titleEl, "tab.ideas");
 
   const surpriseBtn = document.createElement("button");
   surpriseBtn.type = "button";
@@ -81,7 +86,7 @@ export function createIdeasScreen(root, actions) {
   );
   const surpriseLabel = document.createElement("span");
   surpriseLabel.className = "ideas-surprise-label";
-  surpriseLabel.textContent = "Подкинь идею";
+  markI18n(surpriseLabel, "ideas.surprise");
   surpriseBtn.append(surpriseSheen, surprisePozy, surpriseLabel);
   surpriseBtn.addEventListener("click", openSurprise);
   headerBlock.append(titleEl, surpriseBtn);
@@ -89,7 +94,7 @@ export function createIdeasScreen(root, actions) {
   const filterRow = document.createElement("div");
   filterRow.className = "ideas-filter-row";
   filterRow.setAttribute("role", "group");
-  filterRow.setAttribute("aria-label", "Сценарий съёмки");
+  markI18n(filterRow, "ideas.filterAria", "aria");
 
   const filterTrack = document.createElement("div");
   filterTrack.className = "ideas-filter-track";
@@ -214,11 +219,19 @@ export function createIdeasScreen(root, actions) {
     lastState = state;
     destroyViewMascots();
     clearObserver();
+    const lang = normalizeUiLang(state.settings?.lang);
+    applyI18nTree(root, lang);
+    if (lang !== cachedShelvesLang) {
+      cachedShelvesLang = lang;
+      shelves = buildIdeasShelves(IDEA_PACKS, lang);
+    }
 
     for (const [key, btn] of chipBtns.entries()) {
       const isSelected = activeFilter === key;
       btn.classList.toggle("is-active", isSelected);
       btn.setAttribute("aria-pressed", String(isSelected));
+      const span = btn.querySelector("span");
+      if (span) span.textContent = getLocalizedIdeaFilterLabel(key, lang);
     }
 
     const addedIds = getAddedIdeaPackIds(state.myPacks);
@@ -232,6 +245,7 @@ export function createIdeasScreen(root, actions) {
         supportsObserver: typeof IntersectionObserver !== "undefined",
         subscreenClosed: activeShelf === null,
         addedIds,
+        lang,
         onOpenPack: actions.onOpenPack,
         onQuickAddPack: actions.onQuickAddPack,
         onShootPack: actions.onShootPack,
@@ -246,6 +260,7 @@ export function createIdeasScreen(root, actions) {
         activeFilter,
         filteredPacks: getFilteredIdeaPacks(activeFilter, IDEA_PACKS),
         addedIds,
+        lang,
         onOpenPack: actions.onOpenPack,
         onOpenSurprise: openSurprise,
         onResetFilter: () => {
@@ -269,6 +284,7 @@ export function createIdeasScreen(root, actions) {
       renderedShelf,
       shelves,
       addedIds,
+      lang,
       onClose: () => closeShelf(false),
       onOpenPack: actions.onOpenPack
     });

@@ -1,25 +1,27 @@
 import { getExcludedJointsForFraming } from "./calibrationLoupeLogic.js";
 import { EDITABLE_JOINTS } from "./constants.js";
+import { t } from "./i18n.js";
 import { clamp, isJointActive } from "./poseMath.js";
 
 const DEFAULT_PORTRAIT_ZOOM_ORIGIN = Object.freeze({ xPct: 50, yPct: 24 });
 
 /** @type {Readonly<Record<import("./types.js").PoseFraming, string>>} */
-const HEADER_FRAMING_SUBTITLES = {
-  full: "Полный рост",
-  waist: "По пояс",
-  closeup: "Крупно"
+const HEADER_FRAMING_KEYS = {
+  full: "calib.fr.subFull",
+  waist: "calib.fr.subWaist",
+  closeup: "calib.fr.subCloseup"
 };
 
 /**
  * Форматирует чистый подзаголовок шапки калибровки без лишних префиксов.
  * @param {import("./calibrationLoupeLogic.js").CalibrationFramingSelection} selection
  * @param {import("./types.js").PoseFraming} resolvedFraming
+ * @param {unknown} [lang]
  * @returns {string}
  */
-export function formatCalibrationHeaderSubtitle(selection, resolvedFraming) {
-  if (selection === "auto") return "Авто";
-  return HEADER_FRAMING_SUBTITLES[resolvedFraming] || HEADER_FRAMING_SUBTITLES.full;
+export function formatCalibrationHeaderSubtitle(selection, resolvedFraming, lang = "RU") {
+  if (selection === "auto") return t("common.auto", lang);
+  return t(HEADER_FRAMING_KEYS[resolvedFraming] || HEADER_FRAMING_KEYS.full, lang);
 }
 
 /**

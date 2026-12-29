@@ -22,7 +22,7 @@ import {
 } from "../src/services/audioVoiceService.js";
 import { loadMyPacks } from "../src/services/myPacksService.js";
 import { loadSavedCalibrations, loadSettings } from "../src/services/storageService.js";
-import { getState, updateSettings } from "../src/state/store.js";
+import { updateSettings } from "../src/state/store.js";
 import { createBottomSheetController } from "../src/ui/bottomSheet.js";
 import { createCameraTimerRunner } from "../src/ui/cameraTimerRunner.js";
 import { installPosesMinimalDom } from "./posesDomMock.js";
@@ -109,18 +109,18 @@ describe("FT-16, FT-20 & Rule 7: Settings Lang Fallback, Timer Voice & .jpg -> .
 
   it("legacyMigrationLogic: resolves available UI/voice langs and migrates local asset paths", () => {
     expect(AVAILABLE_UI_LANGS.has("RU")).toBe(true);
-    expect(AVAILABLE_UI_LANGS.has(/** @type {any} */ ("EN"))).toBe(false);
+    expect(AVAILABLE_UI_LANGS.has("EN")).toBe(true);
     expect(reexportedVoiceLang).toBe(resolveEffectiveVoiceLang);
 
     expect(resolveAvailableUiLang("RU")).toBe("RU");
     expect(resolveAvailableUiLang(" ru ")).toBe("RU");
-    expect(resolveAvailableUiLang("EN")).toBe("RU");
-    expect(resolveAvailableUiLang("en")).toBe("RU");
+    expect(resolveAvailableUiLang("EN")).toBe("EN");
+    expect(resolveAvailableUiLang("en")).toBe("EN");
     expect(resolveAvailableUiLang("FR")).toBe("RU");
     expect(resolveAvailableUiLang("")).toBe("RU");
     expect(resolveAvailableUiLang(null)).toBe("RU");
 
-    expect(resolveEffectiveVoiceLang({ lang: "EN", hintLang: "auto" })).toBe("RU");
+    expect(resolveEffectiveVoiceLang({ lang: "EN", hintLang: "auto" })).toBe("EN");
     expect(resolveEffectiveVoiceLang({ lang: "RU", hintLang: "en" })).toBe("EN");
     expect(resolveEffectiveVoiceLang({ lang: "RU", hintLang: "EN" })).toBe("EN");
     expect(resolveEffectiveVoiceLang({ lang: "EN", hintLang: "ru" })).toBe("RU");
@@ -155,19 +155,23 @@ describe("FT-16, FT-20 & Rule 7: Settings Lang Fallback, Timer Voice & .jpg -> .
     expect(normalizeLegacyAssetPhotoUrl(null)).toBeNull();
   });
 
-  it("FT-16: hydrates legacy EN/en/uiLang localStorage to RU consistently and survives broken JSON", () => {
+  it("FT-16: hydrates EN/en/uiLang localStorage consistently, falls back unsupported langs to RU, and survives broken JSON", () => {
     for (const payload of [{ lang: "EN" }, { lang: "en" }, { uiLang: "en", hintLang: "en" }]) {
       localStorage.setItem(SETTINGS_KEY, JSON.stringify(payload));
       const first = loadSettings();
-      expect(first.lang).toBe("RU");
+      expect(first.lang).toBe("EN");
       if ("hintLang" in payload) expect(first.hintLang).toBe("EN");
       const persisted = JSON.parse(/** @type {string} */ (localStorage.getItem(SETTINGS_KEY)));
-      expect(persisted.lang).toBe("RU");
+      expect(persisted.lang).toBe("EN");
       expect(persisted.uiLang).toBeUndefined();
-      expect(loadSettings().lang).toBe("RU");
+      expect(loadSettings().lang).toBe("EN");
     }
 
     expect(normalizeSettings({ uiLang: "en", hintLang: "AUTO" })).toMatchObject({
+      lang: "EN",
+      hintLang: "auto"
+    });
+    expect(normalizeSettings({ lang: "DE", hintLang: "AUTO" })).toMatchObject({
       lang: "RU",
       hintLang: "auto"
     });
@@ -190,13 +194,13 @@ describe("FT-16, FT-20 & Rule 7: Settings Lang Fallback, Timer Voice & .jpg -> .
     sheet.open("uiLang");
     const ruBtn = findAll(sheetEl, (n) => n.dataset?.lang === "RU")[0];
     const enBtn = findAll(sheetEl, (n) => n.dataset?.lang === "EN")[0];
-    expect(ruBtn.getAttribute("aria-checked")).toBe("true");
-    expect(enBtn.getAttribute("aria-disabled")).toBe("true");
-    expect(enBtn.disabled).toBe(true);
+    expect(ruBtn.getAttribute("aria-checked")).toBe("false");
+    expect(enBtn.getAttribute("aria-checked")).toBe("true");
+    expect(enBtn.disabled).toBe(false);
     sheet.destroy();
   });
 
-  it("FT-20: speaks Russian 3-2-1 with ru-RU on legacy lang=EN + hintLang=auto, and EN when hintLang=EN", () => {
+  it("FT-20: speaks 3-2-1 following effective voiceLang (EN when lang=EN + hintLang=auto, RU when hintLang=RU)", () => {
     vi.useFakeTimers();
     expect(normalizeVoiceLang("en")).toBe("EN");
     expect(normalizeVoiceLang("EN")).toBe("EN");
@@ -209,8 +213,7 @@ describe("FT-16, FT-20 & Rule 7: Settings Lang Fallback, Timer Voice & .jpg -> .
     expect(resolveVoiceHintText("enter_frame", "Свой текст", "RU")).toBe("Свой текст");
 
     const { speak } = installFakeSpeechEnv();
-    /** @type {any} */ (getState().settings).lang = "EN";
-    updateSettings({ hintLang: "auto", voice: true, voiceHints: true, timer: 3 });
+    updateSettings({ lang: "EN", hintLang: "RU", voice: true, voiceHints: true, timer: 3 });
 
     const runnerRu = createCameraTimerRunner({
       getTimerSeconds: () => 3,

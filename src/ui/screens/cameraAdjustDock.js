@@ -3,6 +3,7 @@ import { supportsSpotAnchor } from "../../core/spotAnchorLogic.js";
 import { AudioFX } from "../../services/audioFx.js";
 import { Haptics } from "../../services/hapticsService.js";
 import { getState, resetOverlayTransform, setOverlayTransform } from "../../state/store.js";
+import { markI18n } from "../i18nDom.js";
 import { createUiIcon } from "../uiIcons.js";
 
 /**
@@ -31,8 +32,7 @@ export function createCameraAdjustDock(callbacks = {}) {
   flipBtn.id = "btn-adjust-flip";
   flipBtn.className = "adj-chip";
   flipBtn.setAttribute("aria-pressed", "false");
-  const flipLbl = document.createElement("span");
-  flipLbl.textContent = "Отразить";
+  const flipLbl = markI18n(document.createElement("span"), "cam.dock.flip");
   flipBtn.append(createUiIcon("flip", 13, 1.9), flipLbl);
 
   const anchorBtn = document.createElement("button");
@@ -41,8 +41,7 @@ export function createCameraAdjustDock(callbacks = {}) {
   anchorBtn.className = "adj-chip adj-chip--wide";
   anchorBtn.setAttribute("aria-pressed", "false");
   anchorBtn.hidden = true;
-  const anchorLbl = document.createElement("span");
-  anchorLbl.textContent = "Метка на полу";
+  const anchorLbl = markI18n(document.createElement("span"), "cam.dock.spotAnchor");
   anchorBtn.append(createUiIcon("mapPin", 13, 1.9), anchorLbl);
 
   const resetBtn = document.createElement("button");
@@ -50,8 +49,7 @@ export function createCameraAdjustDock(callbacks = {}) {
   resetBtn.id = "btn-adjust-reset";
   resetBtn.className = "adj-chip";
   resetBtn.disabled = true;
-  const resetLbl = document.createElement("span");
-  resetLbl.textContent = "Сброс";
+  const resetLbl = markI18n(document.createElement("span"), "common.reset");
   resetBtn.append(createUiIcon("reset", 13, 1.9), resetLbl);
 
   btnRow.append(flipBtn, anchorBtn, resetBtn);
@@ -61,7 +59,7 @@ export function createCameraAdjustDock(callbacks = {}) {
 
   const label = document.createElement("span");
   label.className = "dock-slider-label";
-  label.textContent = "Масштаб";
+  markI18n(label, "cam.dock.scale");
 
   const rangeWrap = document.createElement("div");
   rangeWrap.className = "set-range-wrap adj-scale-track-wrap";
@@ -82,7 +80,7 @@ export function createCameraAdjustDock(callbacks = {}) {
   slider.min = "60";
   slider.max = "150";
   slider.step = "1";
-  slider.setAttribute("aria-label", "Масштаб силуэта");
+  markI18n(slider, "cam.dock.scaleAria", "aria");
   rangeWrap.append(rangeTrack, scaleTick, slider);
 
   const valEl = document.createElement("span");

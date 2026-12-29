@@ -1,4 +1,6 @@
+import { t } from "../../core/i18n.js";
 import { getOrCreateCutoutUrl } from "../../services/cutoutCacheService.js";
+import { getState } from "../../state/store.js";
 
 const DEFAULT_MIST_DEFER_MS = 120;
 
@@ -66,7 +68,10 @@ export function createCalibrationCutoutLoader(deps = {}) {
     const tok = mistToken;
     mistToken = null;
     if (isReady) {
-      mistLoader.complete(tok, { readyText: "Силуэт готов", playReadySound: false });
+      mistLoader.complete(tok, {
+        readyText: t("calib.cutoutReady", getState().settings.lang),
+        playReadySound: false
+      });
     } else {
       mistLoader.hideImmediate(tok);
     }
@@ -82,7 +87,7 @@ export function createCalibrationCutoutLoader(deps = {}) {
       if (mistLoader.isActive()) return;
       mistToken = mistLoader.start({
         mode: "photo",
-        text: "Готовлю мягкий силуэт...",
+        text: t("calib.cutoutLoad", getState().settings.lang),
         playAppearSound: false
       });
     };

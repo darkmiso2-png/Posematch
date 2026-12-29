@@ -10,18 +10,15 @@ import { Haptics } from "../services/hapticsService.js";
 import { createPozyMiniChip, createSheetInlineError, mkEl } from "./ideasCoachView.js";
 import {
   buildSurpriseDeckStage,
-  buildSurpriseSaveBar,
   buildSurpriseWhisper,
   resolveInitialSurpriseIndex
 } from "./ideasSurpriseActions.js";
-import {
-  buildSurpriseActions,
-  buildSurpriseEmptyView,
-  buildSurpriseFilters,
-  buildSurpriseHeader,
-  buildSurpriseMeta
-} from "./ideasSurpriseChrome.js";
+import { buildSurpriseEmptyView, buildSurpriseMeta } from "./ideasSurpriseChrome.js";
 import { createSurpriseDeckController } from "./ideasSurpriseDeck.js";
+import {
+  buildSurpriseSheetActions,
+  buildSurpriseSheetTopControls
+} from "./ideasSurpriseSheetMeta.js";
 import { mountSurpriseSwipeCoachHint } from "./welcomeCoachHints.js";
 
 const VALID_CTX = new Set(["anywhere", "home", "street", "duo"]);
@@ -37,8 +34,6 @@ const VALID_PROPS = new Set(["no_props", "chair", "mirror", "bare_wall"]);
  */
 export function renderIdeaSurpriseSheet(panel, payload, ctx, deps, navigateSheet) {
   const isEn = ctx.uiLang === "EN";
-  /** @param {string} ru @param {string} en */
-  const t = (ru, en) => (isEn ? en : ru);
   const reduced = Boolean(window?.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
 
   /** @type {import("../core/ideasTypes.js").SurpriseContext} */
@@ -140,65 +135,30 @@ export function renderIdeaSurpriseSheet(panel, payload, ctx, deps, navigateSheet
     setBumped = false;
 
     const curIdx = pool.length > 0 ? ((index % pool.length) + pool.length) % pool.length : 0;
-    const head = buildSurpriseHeader({
+    const { head, saveBar, filters } = buildSurpriseSheetTopControls({
       headSq,
       isEn,
-      deckIndex: curIdx,
-      deckTotal: pool.length,
-      hasHistory: history.length > 0,
-      onClose: () => ctx.close(true),
-      onUndo: () => {
-        const last = history.pop();
-        if (!last) return;
-        deckCtrl?.cancelPendingThrow();
-        AudioFX.softDismiss();
-        Haptics.tick();
-        if (last.didAddToSet) deps.onRemoveIdeaSetPose?.(last.poseId);
-        const foundIdx = pool.findIndex((it) => it.pose.id === last.poseId);
-        index = foundIdx >= 0 ? foundIdx : 0;
-        enterDir = last.direction === "right" ? "from-right" : "from-left";
-        render();
-      }
-    });
-
-    const saveBar = buildSurpriseSaveBar({
-      count: ideaSetIds.length,
-      isEn,
-      setBumped: showSetBumped,
-      noticeText: statusNotice,
-      onShootSet: () => {
-        statusError = "";
-        statusNotice = "";
-        deckCtrl?.flushPendingThrow?.();
-        const freshIds = deps.getState().ideaSetIds ?? [];
-        const res = deps.onShootIdeaSet?.(freshIds);
-        if (res && !res.ok) {
-          statusError =
-            res.error || t("Не удалось запустить твою подборку.", "Could not start your set.");
-          render();
-        }
-      },
-      onSaveSet: () => {
-        statusError = "";
-        statusNotice = "";
-        deckCtrl?.flushPendingThrow?.();
-        const freshIds = deps.getState().ideaSetIds ?? [];
-        const res = deps.onSaveIdeaSet?.(freshIds);
-        if (res && !res.ok) {
-          statusError =
-            res.error || t("Не удалось сохранить подборку.", "Could not save your set.");
-          render();
-          return;
-        }
-        statusNotice = t("Сохранено в «Мои подборки»", "Saved to My Packs");
-        render();
-      }
-    });
-
-    const filters = buildSurpriseFilters({
+      curIdx,
+      pool,
+      history,
+      ideaSetIds,
+      showSetBumped,
+      statusNotice,
       context,
       homeProp,
-      isEn,
+      ctx,
+      deps,
+      getDeckCtrl: () => deckCtrl,
+      onApplyUndo: (nextIndex, nextDir) => {
+        index = nextIndex;
+        enterDir = nextDir;
+        render();
+      },
+      onStatusChange: (err, notice) => {
+        statusError = err;
+        statusNotice = notice;
+        if (err || notice) render();
+      },
       onSelectContext: (nextCtx) => {
         context = nextCtx;
         if (nextCtx !== "home") homeProp = null;
@@ -312,25 +272,14 @@ export function renderIdeaSurpriseSheet(panel, payload, ctx, deps, navigateSheet
     swipeHint = mountSurpriseSwipeCoachHint(topGroup, isEn ? "EN" : "RU");
     topGroup.append(meta, whisper);
     stageBody.appendChild(topGroup);
-    const { rerollBtn, addBtn, shootBtn } = buildSurpriseActions({
+    const { rerollBtn, addBtn, shootBtn } = buildSurpriseSheetActions({
       isEn,
       inSet,
-      onReroll: () => deckCtrl?.triggerSwipeLeft(),
-      onAdd: () => deckCtrl?.triggerSwipeRight(),
-      onShoot: () => {
-        errBox.hidden = true;
-        const res = deps.onShootSinglePose?.(item.pose);
-        if (res && !res.ok) {
-          errBox.textContent =
-            res.error || t("Не удалось открыть камеру.", "Could not open the camera.");
-          errBox.hidden = false;
-        } else if (!deps.onShootSinglePose) {
-          AudioFX.poseSelect(true);
-          Haptics.tap();
-          ctx.close(false);
-          deps.onSetActiveReference?.(item.pose);
-        }
-      }
+      pose: item.pose,
+      errBox,
+      ctx,
+      deps,
+      getDeckCtrl: () => deckCtrl
     });
     actions.append(rerollBtn, addBtn, shootBtn);
     wrap.replaceChildren(

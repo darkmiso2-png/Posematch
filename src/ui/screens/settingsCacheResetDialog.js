@@ -1,5 +1,6 @@
 import { AudioFX } from "../../services/audioFx.js";
 import { Haptics } from "../../services/hapticsService.js";
+import { markI18n } from "../i18nDom.js";
 import { createUiIcon } from "../uiIcons.js";
 
 /**
@@ -38,14 +39,13 @@ export function createSettingsCacheResetDialog(callbacks) {
   const title = document.createElement("h2");
   title.id = "cache-reset-title";
   title.className = "cache-reset-title";
-  title.textContent = "Сбросить кэш приложения?";
+  markI18n(title, "set.cacheDlgTitle");
   head.append(iconWrap, title);
 
   const desc = document.createElement("p");
   desc.id = "cache-reset-desc";
   desc.className = "cache-reset-desc";
-  desc.textContent =
-    "Кэш Service Worker очистится, а страница перезагрузится. Нескачанные снимки текущей сессии в Галерее пропадут — сохрани нужные кадры заранее.";
+  markI18n(desc, "set.cacheDlgDesc");
 
   const actionsRow = document.createElement("div");
   actionsRow.className = "cache-reset-actions";
@@ -54,13 +54,13 @@ export function createSettingsCacheResetDialog(callbacks) {
   cancelBtn.type = "button";
   cancelBtn.className = "cache-reset-btn cache-reset-btn--cancel";
   cancelBtn.dataset.action = "cache-reset-cancel";
-  cancelBtn.textContent = "Отмена";
+  markI18n(cancelBtn, "common.cancel");
 
   const confirmBtn = document.createElement("button");
   confirmBtn.type = "button";
   confirmBtn.className = "cache-reset-btn cache-reset-btn--danger";
   confirmBtn.dataset.action = "cache-reset-confirm";
-  confirmBtn.textContent = "Сбросить и обновить";
+  markI18n(confirmBtn, "set.cacheDlgConfirm");
 
   actionsRow.append(cancelBtn, confirmBtn);
   dialog.append(head, desc, actionsRow);

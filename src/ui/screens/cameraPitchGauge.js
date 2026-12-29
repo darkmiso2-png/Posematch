@@ -5,6 +5,7 @@ import {
   needsOrientationPermission,
   requestOrientationPermission
 } from "../../services/orientationService.js";
+import { markI18n } from "../i18nDom.js";
 import { createSquircleMascot } from "../squircleMascot.js";
 
 /** @param {number | null} deg */
@@ -49,7 +50,7 @@ export function createCameraPitchGauge({
     makeNode("button", "cam-pitch-tag clear-glass", "cam-pitch-tag")
   );
   tagEl.type = "button";
-  tagEl.setAttribute("aria-label", "Подсказка по ракурсу камеры");
+  markI18n(tagEl, "pitch.gaugeAria", "aria");
   const gaugeEl = makeNode("div", "cam-pitch-gauge", "cam-pitch-gauge");
   gaugeEl.setAttribute("aria-hidden", "true");
   const trackEl = makeNode("span", "cam-pitch-track");
@@ -76,19 +77,17 @@ export function createCameraPitchGauge({
     fixedExpression: "puzzled"
   });
   chipHostEl.appendChild(permMascot.el);
-  const permTextEl = makeNode("span", "cam-pozy-pill-text");
-  permTextEl.textContent = "Нет доступа к датчику наклона";
+  const permTextEl = markI18n(makeNode("span", "cam-pozy-pill-text"), "pitch.noSensor");
   const btnGrant = /** @type {HTMLButtonElement} */ (
-    makeNode("button", "cam-pozy-pill-cta", "cam-pitch-grant")
+    markI18n(makeNode("button", "cam-pozy-pill-cta", "cam-pitch-grant"), "common.allow")
   );
   btnGrant.type = "button";
-  btnGrant.textContent = "Разрешить";
   const btnDismiss = /** @type {HTMLButtonElement} */ (
     makeNode("button", "cam-pozy-pill-close", "cam-pitch-dismiss")
   );
   btnDismiss.type = "button";
   btnDismiss.textContent = "×";
-  btnDismiss.setAttribute("aria-label", "Скрыть");
+  markI18n(btnDismiss, "common.hide", "aria");
   permPillEl.append(chipHostEl, permTextEl, btnGrant, btnDismiss);
   permWrapEl.appendChild(permPillEl);
 
@@ -216,7 +215,7 @@ export function createCameraPitchGauge({
 
   attachGrantListener();
 
-  /** @param {{ targetPitchDeg?: number | null, facingMode?: "user" | "environment" | "", suppressed: boolean, hidePermissionPill?: boolean }} next */
+  /** @param {{ targetPitchDeg?: number | null, facingMode?: "user" | "environment" | "", suppressed: boolean, hidePermissionPill?: boolean, lang?: unknown }} next */
   function sync(next) {
     suppressed = Boolean(next.suppressed);
     hidePermissionPill = Boolean(next.hidePermissionPill);
@@ -227,7 +226,8 @@ export function createCameraPitchGauge({
     }
     const snap = pitchState.update({
       targetPitchDeg: next.targetPitchDeg ?? null,
-      facingMode: next.facingMode ?? ""
+      facingMode: next.facingMode ?? "",
+      ...(next.lang !== undefined ? { lang: next.lang } : {})
     });
     if (snap.targetPitchDeg !== lastTargetPitchDeg) {
       lastTargetPitchDeg = snap.targetPitchDeg;

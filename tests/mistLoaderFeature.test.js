@@ -287,6 +287,8 @@ describe("0.10 mistLoader UI: eye choreography, morph, reduced-motion & cleanup"
       PoseLandmarker: { createFromOptions }
     }));
     try {
+      const loader = await import("../src/services/mediapipeTasksLoader.js");
+      await loader.loadMediapipeTasksVision();
       const mp = await import("../src/services/mediapipeService.js");
       const onTimeout = vi.fn();
       const img = /** @type {any} */ ({ naturalWidth: 480, naturalHeight: 640 });

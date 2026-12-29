@@ -1,8 +1,10 @@
 import { getEngineProfileSubtitle } from "../../core/engineProfileLogic.js";
+import { t } from "../../core/i18n.js";
 import { AudioFX } from "../../services/audioFx.js";
 import { previewShutterCombo, previewSoundProfile } from "../../services/audioProfiles.js";
 import { Haptics } from "../../services/hapticsService.js";
 import { getState, updateSettings } from "../../state/store.js";
+import { markI18n } from "../i18nDom.js";
 import { createUiIcon } from "../uiIcons.js";
 import { createAboutPozyCard } from "./settingsAboutCard.js";
 import {
@@ -14,22 +16,25 @@ import {
 export { createAboutPozyCard };
 
 const SOUND_PROFILE_OPTIONS = /** @type {const} */ ([
-  ["kalimba", "Калимба"],
-  ["studio", "Студия"]
+  ["kalimba", "sound.kalimba"],
+  ["studio", "sound.studio"]
 ]);
 const SHUTTER_OPTIONS = /** @type {const} */ ([
-  ["crystal", "Кристалл"],
-  ["leica", "Leica M"],
-  ["silk", "Шёлк"],
-  ["drop", "Капля"]
+  ["crystal", "sound.crystal"],
+  ["leica", "sound.leica"],
+  ["silk", "sound.silk"],
+  ["drop", "sound.drop"]
 ]);
 
-/** @param {import("../../core/types.js").ShutterSoundId} id */
-function getShutterMeta(id) {
-  if (id === "crystal") return "Чистый кристальный щелчок";
-  if (id === "leica") return "Механика дальномерной камеры";
-  if (id === "silk") return "Мягкий плёночный спуск";
-  return "Лёгкая оптическая капля";
+/**
+ * @param {import("../../core/types.js").ShutterSoundId} id
+ * @param {unknown} lang
+ */
+function getShutterMeta(id, lang) {
+  if (id === "crystal") return t("sound.crystalDesc", lang);
+  if (id === "leica") return t("sound.leicaDesc", lang);
+  if (id === "silk") return t("sound.silkDesc", lang);
+  return t("sound.dropDesc", lang);
 }
 
 /**
@@ -44,15 +49,15 @@ export function createAudioSettingsGroup(options = {}) {
   function commitAudioSetting(patch) {
     const res = updateSettings(patch);
     if (!res.ok && res.quotaExceeded) {
-      options.onQuotaError?.(res.error || "Не удалось сохранить настройку");
+      options.onQuotaError?.(res.error || t("set.saveErr", getState().settings.lang));
     }
     return res;
   }
 
   const rowAudio = createToggleRow(
     "audioFxEnabled",
-    "Звук затвора и отклика",
-    "Затвор, сигналы наведения и отклик интерфейса",
+    "set.soundTitle",
+    "set.soundSub",
     () => {
       const prev = getState().settings.audioFxEnabled;
       const next = !prev;
@@ -71,13 +76,13 @@ export function createAudioSettingsGroup(options = {}) {
   profileCopy.className = "set-voice-subcopy";
   const profileTitle = document.createElement("div");
   profileTitle.className = "set-subrow-title";
-  profileTitle.textContent = "Профиль звука";
+  markI18n(profileTitle, "sound.profile");
   const profileMeta = document.createElement("div");
   profileMeta.className = "set-subrow-meta";
   profileCopy.append(profileTitle, profileMeta);
 
   const profileSeg = createSegmentedControl({
-    ariaLabel: "Профиль звука",
+    ariaLabel: "sound.profile",
     options: SOUND_PROFILE_OPTIONS,
     extraClass: "seg-track--timbre",
     onSelect: (soundProfile) => {
@@ -98,7 +103,7 @@ export function createAudioSettingsGroup(options = {}) {
   shutterCopy.className = "set-voice-subcopy";
   const shutterTitle = document.createElement("div");
   shutterTitle.className = "set-subrow-title";
-  shutterTitle.textContent = "Звук затвора";
+  markI18n(shutterTitle, "sound.shutter");
   const shutterMeta = document.createElement("div");
   shutterMeta.className = "set-subrow-meta";
   shutterCopy.append(shutterTitle, shutterMeta);
@@ -110,7 +115,7 @@ export function createAudioSettingsGroup(options = {}) {
   playGlyph.setAttribute("aria-hidden", "true");
   playGlyph.textContent = "▶";
   const playText = document.createElement("span");
-  playText.textContent = "Пример";
+  markI18n(playText, "sound.preview");
   previewBtn.append(playGlyph, playText);
   previewBtn.addEventListener("click", () => {
     const s = getState().settings;
@@ -120,7 +125,7 @@ export function createAudioSettingsGroup(options = {}) {
   shutterHead.append(shutterCopy, previewBtn);
 
   const shutterSeg = createSegmentedControl({
-    ariaLabel: "Звук затвора",
+    ariaLabel: "sound.shutter",
     options: SHUTTER_OPTIONS,
     extraClass: "seg-track--shutter",
     onSelect: (shutterSoundId) => {
@@ -139,12 +144,9 @@ export function createAudioSettingsGroup(options = {}) {
     /** @param {import("../../core/types.js").AppSettings} s */
     update(s) {
       const enabled = s.audioFxEnabled;
+      const lang = s.lang;
       rowAudio.setChecked(enabled);
-      rowAudio.setSubtitle(
-        enabled
-          ? "Затвор, сигналы наведения и отклик интерфейса"
-          : "Выключено — профиль и затвор скрыты"
-      );
+      rowAudio.setSubtitle(t(enabled ? "set.soundSub" : "set.soundHidden", lang));
       profileSubrow.hidden = !enabled;
       profileSubrow.classList.toggle("is-collapsed", !enabled);
       profileSubrow.classList.toggle("is-disabled", !enabled);
@@ -154,9 +156,11 @@ export function createAudioSettingsGroup(options = {}) {
       shutterSubrow.classList.toggle("is-disabled", !enabled);
       shutterSubrow.setAttribute("aria-disabled", String(!enabled));
       previewBtn.disabled = !enabled;
-      profileMeta.textContent =
-        s.soundProfile === "kalimba" ? "Тёплая пентатоника" : "Чистый студийный отклик";
-      shutterMeta.textContent = getShutterMeta(s.shutterSoundId);
+      profileMeta.textContent = t(
+        s.soundProfile === "kalimba" ? "sound.kalimbaDesc" : "sound.studioDesc",
+        lang
+      );
+      shutterMeta.textContent = getShutterMeta(s.shutterSoundId, lang);
       profileSeg.update(s.soundProfile, !enabled);
       shutterSeg.update(s.shutterSoundId, !enabled);
     },
@@ -185,10 +189,10 @@ export function createAppDataSection(actions) {
   const langCopy = document.createElement("div");
   const langTitle = document.createElement("div");
   langTitle.className = "set-title";
-  langTitle.textContent = "Язык интерфейса";
+  markI18n(langTitle, "set.uiLang");
   const langSub = document.createElement("div");
   langSub.className = "set-sub";
-  langSub.textContent = "Язык меню и подписей приложения";
+  markI18n(langSub, "set.uiLangSub");
   langCopy.append(langTitle, langSub);
 
   const langVal = document.createElement("span");
@@ -210,7 +214,7 @@ export function createAppDataSection(actions) {
   exportBtn.dataset.action = "export-poses";
   exportBtn.appendChild(createUiIcon("download", 16, 1.9));
   const exportSpan = document.createElement("span");
-  exportSpan.textContent = "Экспорт поз";
+  markI18n(exportSpan, "set.exportPoses");
   exportBtn.appendChild(exportSpan);
   exportBtn.addEventListener("click", actions.onExportPoses);
 
@@ -220,7 +224,7 @@ export function createAppDataSection(actions) {
   importBtn.dataset.action = "import-poses";
   importBtn.appendChild(createUiIcon("upload", 16, 1.9));
   const importSpan = document.createElement("span");
-  importSpan.textContent = "Импорт поз";
+  markI18n(importSpan, "set.importPoses");
   importBtn.appendChild(importSpan);
   importBtn.addEventListener("click", actions.onImportPoses);
 
@@ -238,8 +242,8 @@ export function createAppDataSection(actions) {
 }
 
 const ENGINE_PROFILE_OPTIONS = /** @type {const} */ ([
-  ["basic", "Базовый"],
-  ["advanced", "Продвинутый"]
+  ["basic", "set.engineBasic"],
+  ["advanced", "set.engineAdv"]
 ]);
 
 /**
@@ -254,14 +258,14 @@ export function createEngineProfileRow(onSelect) {
   const copy = document.createElement("div");
   const title = document.createElement("div");
   title.className = "set-title";
-  title.textContent = "Точность распознавания";
+  markI18n(title, "set.engineTitle");
   const sub = document.createElement("div");
   sub.className = "set-sub";
-  sub.textContent = getEngineProfileSubtitle("basic");
+  sub.textContent = getEngineProfileSubtitle("basic", "RU");
   copy.append(title, sub);
 
   const seg = createSegmentedControl({
-    ariaLabel: "Точность распознавания",
+    ariaLabel: "set.engineTitle",
     options: ENGINE_PROFILE_OPTIONS,
     onSelect
   });
@@ -269,9 +273,12 @@ export function createEngineProfileRow(onSelect) {
 
   return {
     el: row,
-    /** @param {import("../../core/types.js").EngineProfile} profile */
-    update(profile) {
-      sub.textContent = getEngineProfileSubtitle(profile);
+    /**
+     * @param {import("../../core/types.js").EngineProfile} profile
+     * @param {unknown} [lang]
+     */
+    update(profile, lang = "RU") {
+      sub.textContent = getEngineProfileSubtitle(profile, lang);
       seg.update(profile);
     }
   };

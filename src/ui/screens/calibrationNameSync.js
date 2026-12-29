@@ -1,3 +1,4 @@
+import { t } from "../../core/i18n.js";
 import { getState, renameSavedCalibration } from "../../state/store.js";
 
 /**
@@ -29,7 +30,8 @@ export function createCalibrationNameSync(opts) {
     clearNotice
   } = opts;
 
-  let committedName = "Моя поза";
+  const uiLang = () => getState().settings.lang;
+  let committedName = t("calib.defaultName", uiLang());
   let editing = false;
   let backPointerActive = false;
   let docListenersBound = false;
@@ -57,14 +59,15 @@ export function createCalibrationNameSync(opts) {
     backPointerActive = false;
     pendingError = null;
     hasRenameNotice = false;
-    committedName = draft?.name?.trim() || "Моя поза";
+    committedName = draft?.name?.trim() || t("calib.defaultName", uiLang());
     nameInput.hidden = true;
     titleBtn.hidden = false;
     titleEl.textContent = committedName;
     nameInput.value = committedName;
   }
 
-  function openEdit() {
+  /** @param {{ preserveValue?: boolean }} [cfg] */
+  function openEdit(cfg = {}) {
     const draft = getDraft();
     if (!draft || nameInput.disabled || titleBtn.disabled) return;
     editing = true;
@@ -72,9 +75,9 @@ export function createCalibrationNameSync(opts) {
     pendingError = null;
     titleBtn.hidden = true;
     nameInput.hidden = false;
-    nameInput.value = committedName;
+    if (!cfg.preserveValue) nameInput.value = committedName;
     nameInput.focus?.();
-    nameInput.select?.();
+    if (!cfg.preserveValue) nameInput.select?.();
   }
 
   /** @param {{ restoreFocus?: boolean }} [cfg] */
@@ -90,12 +93,17 @@ export function createCalibrationNameSync(opts) {
     }
   }
 
-  /** @returns {{ ok: boolean, error?: string }} */
-  function commitEdit() {
+  /** @param {{ allowEmptyRestore?: boolean }} [cfg] @returns {{ ok: boolean, error?: string }} */
+  function commitEdit(cfg = {}) {
+    const allowEmptyRestore = cfg.allowEmptyRestore !== false;
     if (!editing) {
       if (pendingError) return { ok: false, error: pendingError };
       const draft = getDraft();
       const raw = nameInput.value.trim();
+      if (!allowEmptyRestore && draft && !raw) {
+        draft.name = "";
+        return { ok: true };
+      }
       if (draft && raw && raw !== committedName) {
         return persistNameChange(draft, raw);
       }
@@ -109,7 +117,16 @@ export function createCalibrationNameSync(opts) {
     const draft = getDraft();
     if (!draft) return { ok: true };
     const trimmed = nameInput.value.trim();
-    if (!trimmed || trimmed === committedName) {
+    if (!trimmed) {
+      pendingError = null;
+      if (allowEmptyRestore) {
+        syncDisplayedName(committedName);
+      } else {
+        draft.name = "";
+      }
+      return { ok: true };
+    }
+    if (trimmed === committedName) {
       pendingError = null;
       syncDisplayedName(committedName);
       return { ok: true };
@@ -127,7 +144,7 @@ export function createCalibrationNameSync(opts) {
     if (isSaved) {
       const res = renameSavedCalibration(draft.id, nextName);
       if (!res.ok) {
-        pendingError = res.error || "Не удалось сохранить название позы.";
+        pendingError = res.error || t("calib.nameSaveErr", uiLang());
         hasRenameNotice = true;
         syncDisplayedName(committedName);
         showNotice(pendingError, "error");
@@ -146,7 +163,7 @@ export function createCalibrationNameSync(opts) {
     return { ok: true };
   }
 
-  titleBtn.addEventListener("click", openEdit);
+  titleBtn.addEventListener("click", () => openEdit());
 
   /** @param {Event} e */
   const onBackPointerDown = (e) => {

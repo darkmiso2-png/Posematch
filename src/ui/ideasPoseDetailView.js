@@ -1,5 +1,10 @@
+import { normalizeUiLang, t } from "../core/i18n.js";
+import {
+  getLocalizedPackCoachTip,
+  getLocalizedPackTitle,
+  getLocalizedPoseName
+} from "../core/i18nCatalogEn.js";
 import { findIdeaPoseLocation, getIdeaPackById, getIdeaPoseMeta } from "../core/ideaPacksData.js";
-import { resolvePoseTrackingBadge } from "../core/trackingModeLogic.js";
 import { AudioFX } from "../services/audioFx.js";
 import { Haptics } from "../services/hapticsService.js";
 import {
@@ -7,31 +12,15 @@ import {
   createSheetCloseBtn,
   createSheetEmptyState,
   createSheetInlineError,
-  createSheetPoseCover,
   mkEl
 } from "./ideasCoachView.js";
-import { createPoseDetailSwipeController } from "./poseDetailSwipe.js";
+import {
+  buildPoseDetailNav,
+  buildPoseDetailStageAndBadges,
+  isConditionChipTarget
+} from "./ideasPoseDetailHeader.js";
 import { createUiIcon } from "./uiIcons.js";
 import { mountPosePillsCoachHint } from "./welcomeCoachHints.js";
-
-/**
- * Проверяет, пришёл ли клик по чипу условия `.idea-cond-chip` внутри `boundary`.
- * @param {EventTarget | null} target
- * @param {HTMLElement} boundary
- * @returns {boolean}
- */
-function isConditionChipTarget(target, boundary) {
-  if (!target || typeof target !== "object") return false;
-  const el = /** @type {Element} */ (target);
-  if (typeof el.closest === "function") return Boolean(el.closest(".idea-cond-chip"));
-  /** @type {Element | null} */
-  let cur = el;
-  while (cur && cur !== boundary) {
-    if (cur.classList?.contains?.("idea-cond-chip")) return true;
-    cur = cur.parentElement;
-  }
-  return false;
-}
 
 /**
  * @param {string} poseId
@@ -72,7 +61,7 @@ export function renderIdeaPoseDetailSheet(panel, payload, ctx, deps, navigateShe
       ? /** @type {Record<string, unknown>} */ (payload.returnTo)
       : null;
 
-  const lang = ctx.uiLang === "EN" ? "EN" : "RU";
+  const lang = normalizeUiLang(ctx.uiLang);
   const isEn = lang === "EN";
   const located = initPoseId ? findIdeaPoseLocation(initPoseId) : null;
   const pack = (initPackId ? getIdeaPackById(initPackId) : null) || located?.pack || null;
@@ -81,13 +70,7 @@ export function renderIdeaPoseDetailSheet(panel, payload, ctx, deps, navigateShe
   panel.classList.add("sheet--v13");
   const wrap = mkEl("div", "pose-detail-wrap");
   const backToSurprise = returnTo?.kind === "ideaSurprise";
-  const backLabel = backToSurprise
-    ? isEn
-      ? "Back to idea"
-      : "К идее"
-    : isEn
-      ? "Back to pack"
-      : "К подборке";
+  const backLabel = t(backToSurprise ? "ideas.toIdea" : "ideas.toPack", lang);
 
   const handleBack = () => {
     AudioFX.softDismiss();
@@ -132,13 +115,11 @@ export function renderIdeaPoseDetailSheet(panel, payload, ctx, deps, navigateShe
     backBtn.addEventListener("click", handleBack);
     nav.append(
       backBtn,
-      createSheetCloseBtn(isEn ? "Close pose view" : "Закрыть просмотр позы", () => ctx.close(true))
+      createSheetCloseBtn(t("ideas.closePose", lang), () => ctx.close(true))
     );
     const empty = createSheetEmptyState(
-      isEn ? "Could not find this pose" : "Эту позу не удалось найти",
-      isEn
-        ? "The pack may have been updated. Head back to the list"
-        : "Возможно, подборка обновилась. Вернись к списку поз",
+      t("ideas.poseMissTitle", lang),
+      t("ideas.poseMissDesc", lang),
       backLabel,
       handleBack
     );
@@ -177,70 +158,34 @@ export function renderIdeaPoseDetailSheet(panel, payload, ctx, deps, navigateShe
     const pose = poses[currentIdx] || initialPose;
     if (!pack || !pose) return;
 
-    const nav = mkEl("div", "pose-detail-nav");
-    const backBtn = mkEl("button", "pose-detail-back");
-    backBtn.append(createUiIcon("back", 14, 2.2), mkEl("span", "", backLabel));
-    backBtn.addEventListener("click", handleBack);
+    const poseName = getLocalizedPoseName(pose, lang) || pose.name;
+    const packTitle = getLocalizedPackTitle(pack, lang);
 
-    const counterEl = mkEl(
-      "span",
-      "pose-detail-counter tabnum",
-      `${currentIdx + 1} / ${poses.length}`
-    );
-
-    const navRight = mkEl("div", "pose-detail-nav-right");
-    const shareBtn = mkEl("button", "pose-detail-share-btn");
-    shareBtn.setAttribute("aria-label", isEn ? "Share pose" : "Поделиться позой");
-    shareBtn.appendChild(createUiIcon("share", 15, 2));
-    shareBtn.addEventListener("click", () => {
-      AudioFX.playTick(1.08);
-      Haptics.tick();
-      navigateSheet("poseQr", { poseId: pose.id, packId: pack.id, source: "ideas" });
+    const nav = buildPoseDetailNav({
+      backLabel,
+      currentIdx,
+      total: poses.length,
+      isEn,
+      onBack: handleBack,
+      onShare: () => navigateSheet("poseQr", { poseId: pose.id, packId: pack.id, source: "ideas" }),
+      onClose: () => ctx.close(true)
     });
-    navRight.append(
-      shareBtn,
-      createSheetCloseBtn(isEn ? "Close pose view" : "Закрыть просмотр позы", () => ctx.close(true))
-    );
-    nav.append(backBtn, counterEl, navRight);
-
-    const stage = mkEl("div", "pose-detail-stage");
-    stage.appendChild(createSheetPoseCover(pose, pose.name));
-    if (poses.length > 1) {
-      const prevBtn = mkEl("button", "pose-detail-nav-arrow pose-detail-prev-btn");
-      prevBtn.setAttribute("aria-label", isEn ? "Previous pose" : "Предыдущая поза");
-      prevBtn.appendChild(createUiIcon("back", 15, 2.2));
-      prevBtn.addEventListener("click", () => stepTo(currentIdx - 1));
-
-      const nextBtn = mkEl("button", "pose-detail-nav-arrow pose-detail-next-btn");
-      nextBtn.setAttribute("aria-label", isEn ? "Next pose" : "Следующая поза");
-      nextBtn.appendChild(createUiIcon("next", 15, 2.2));
-      nextBtn.addEventListener("click", () => stepTo(currentIdx + 1));
-
-      stage.append(prevBtn, nextBtn);
-      const swipe = createPoseDetailSwipeController({
-        stageEl: stage,
-        onPrev: () => stepTo(currentIdx - 1),
-        onNext: () => stepTo(currentIdx + 1)
-      });
-      viewCleanups.push(() => swipe.dispose());
-    }
-
-    const dots = mkEl("div", "pose-detail-dots");
-    dots.setAttribute("aria-hidden", "true");
-    if (poses.length > 1) {
-      for (let i = 0; i < poses.length; i += 1) {
-        dots.appendChild(mkEl("span", `pose-detail-dot${i === currentIdx ? " is-active" : ""}`));
-      }
-    }
+    const { stage, dots, trackPill } = buildPoseDetailStageAndBadges({
+      pose,
+      poseLabel: poseName,
+      currentIdx,
+      total: poses.length,
+      lang,
+      onStep: (delta) => stepTo(currentIdx + delta),
+      registerCleanup: (fn) => viewCleanups.push(fn)
+    });
 
     const meta = getIdeaPoseMeta(pose.id);
     const condIds =
       meta && Array.isArray(meta.conditions) && meta.conditions.length > 0
         ? meta.conditions
         : pack.conditions || [];
-    const defaultTip = isEn
-      ? meta?.coachTipEn || meta?.coachTip || pack.coachTipEn || pack.coachTip || pack.description
-      : meta?.coachTip || pack.coachTip || pack.description;
+    const defaultTip = getLocalizedPackCoachTip(pose, lang) || getLocalizedPackCoachTip(pack, lang);
     const coach = createInteractiveConditionCoach({
       conditionIds: condIds,
       defaultText: defaultTip,
@@ -248,22 +193,11 @@ export function renderIdeaPoseDetailSheet(panel, payload, ctx, deps, navigateShe
       isWarmupDefault: condIds.includes("acrobatics")
     });
 
-    const trackBadge = resolvePoseTrackingBadge(pose, lang);
-    const isSil = !trackBadge.supportsVoiceAuto;
-    const trackPill = mkEl(
-      "div",
-      `pose-detail-track-pill${isSil ? " pose-detail-track-pill--sil" : ""}`
-    );
-    trackPill.append(
-      createUiIcon(isSil ? "timer" : "skeletonNodes", 13, 2.1),
-      mkEl("span", "", trackBadge.detailLabel)
-    );
-
     const errBox = createSheetInlineError();
     const nodes = [
       nav,
-      mkEl("h3", "pose-detail-title", pose.name),
-      mkEl("span", "pose-detail-pack-sub", pack.title),
+      mkEl("h3", "pose-detail-title", poseName),
+      mkEl("span", "pose-detail-pack-sub", packTitle),
       stage
     ];
     if (poses.length > 1) nodes.push(dots);
@@ -294,16 +228,9 @@ export function renderIdeaPoseDetailSheet(panel, payload, ctx, deps, navigateShe
     const renderSetBtn = () => {
       setBtn.classList.toggle("is-in-set", inSet);
       setBtn.setAttribute("aria-pressed", String(inSet));
-      const lbl = inSet
-        ? isEn
-          ? "In collection"
-          : "В подборке"
-        : isEn
-          ? "Add to collection"
-          : "В подборку";
       setBtn.replaceChildren(
         createUiIcon(inSet ? "check" : "plus", 15, 2.3),
-        mkEl("span", "", lbl)
+        mkEl("span", "", t(inSet ? "ideas.inPack" : "ideas.addToPack", lang))
       );
     };
     renderSetBtn();
@@ -318,16 +245,12 @@ export function renderIdeaPoseDetailSheet(panel, payload, ctx, deps, navigateShe
     });
 
     const shootBtn = mkEl("button", "btn-pearl pose-detail-shoot-btn");
-    shootBtn.append(
-      createUiIcon("camera", 16, 2),
-      mkEl("span", "", isEn ? "Shoot now" : "Снять сейчас")
-    );
+    shootBtn.append(createUiIcon("camera", 16, 2), mkEl("span", "", t("ideas.shootNow", lang)));
     shootBtn.addEventListener("click", () => {
       errBox.hidden = true;
       const res = deps.onShootSinglePose?.(pose);
       if (res && !res.ok) {
-        errBox.textContent =
-          res.error || (isEn ? "Could not open the camera." : "Не удалось открыть камеру.");
+        errBox.textContent = res.error || t("ideas.openCamErr", lang);
         errBox.hidden = false;
         return;
       }

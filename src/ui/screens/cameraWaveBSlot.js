@@ -106,7 +106,8 @@ export function createCameraWaveBSlot(deps) {
       pose: state.activeReference,
       completed: isPlaylistCompleted,
       hasCameraError,
-      hideWhenDockOpen: isDockOpen()
+      hideWhenDockOpen: isDockOpen(),
+      lang: state.settings.lang
     });
     seriesBar.setAnchorActive(spotAnchor.isActive());
     seriesBar.render(state);
@@ -134,7 +135,8 @@ export function createCameraWaveBSlot(deps) {
       isCameraScreen: state.currentScreen === "camera",
       targetPitchDeg: state.activeReference?.targetPitchDeg ?? null,
       facingMode: getActiveFacingMode(),
-      hidePermissionPill: isDockOpen() || seriesBar.hasBurstStatus()
+      hidePermissionPill: isDockOpen() || seriesBar.hasBurstStatus(),
+      lang: state.settings.lang
     });
     if (guides.isPitchPermissionPillVisible() !== prevPermVisible) {
       seriesBar.render(state);

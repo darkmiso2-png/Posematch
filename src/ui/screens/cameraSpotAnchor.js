@@ -1,16 +1,16 @@
 /** Перетаскиваемая метка на полу «Стой здесь» (`[AI-24]` Spot Anchor, `z-index: 9`). */
 import {
   DEFAULT_SPOT_ANCHOR_POS,
-  SPOT_TAG_DEFAULT,
-  SPOT_TAG_DRAGGING,
   clampSpotAnchorPos,
   computeAnkleMidpoint,
   createSpotAnchorDriftTracker,
+  getSpotAnchorTagText,
   supportsSpotAnchor
 } from "../../core/spotAnchorLogic.js";
 import { AudioFX } from "../../services/audioFx.js";
 import { playAnchorPinTick } from "../../services/audioFxV13.js";
 import { Haptics } from "../../services/hapticsService.js";
+import { markI18n } from "../i18nDom.js";
 import { createSquircleMascot } from "../squircleMascot.js";
 import { createViewportPointerBinder } from "./cameraPointerBinder.js";
 
@@ -28,7 +28,7 @@ export function createCameraSpotAnchor(options) {
   anchorEl.className = "cam-spot-anchor";
   anchorEl.setAttribute("role", "button");
   anchorEl.setAttribute("tabindex", "0");
-  anchorEl.setAttribute("aria-label", "Метка «Стой здесь»");
+  markI18n(anchorEl, "spot.aria", "aria");
   anchorEl.hidden = true;
 
   const ringEl = document.createElement("div");
@@ -38,7 +38,7 @@ export function createCameraSpotAnchor(options) {
   const tagEl = document.createElement("span");
   tagEl.id = "cam-spot-tag";
   tagEl.className = "cam-spot-tag clear-glass";
-  tagEl.textContent = SPOT_TAG_DEFAULT;
+  tagEl.textContent = getSpotAnchorTagText("default", "RU");
 
   anchorEl.append(ringEl, tagEl);
   viewportBox.appendChild(anchorEl);
@@ -61,12 +61,13 @@ export function createCameraSpotAnchor(options) {
   });
   whisperChip.appendChild(whisperMascot.el);
 
-  const whisperText = document.createElement("span");
-  whisperText.textContent = "Стой здесь — метка на полу закреплена";
+  const whisperText = markI18n(document.createElement("span"), "spot.pinned");
   whisperEl.append(whisperChip, whisperText);
   viewportBox.appendChild(whisperEl);
 
   let [active, supported, visible, drifted, hiddenByDock] = [false, false, false, false, false];
+  /** @type {unknown} */
+  let currentLang = "RU";
   let pos = { ...DEFAULT_SPOT_ANCHOR_POS };
   /** @type {{ pid: number | null, sx: number, sy: number, startX: number, startY: number, captured: boolean } | null} */
   let drag = null;
@@ -106,7 +107,7 @@ export function createCameraSpotAnchor(options) {
     pointerBinder.setBound(visible);
     if (visible) return void applyDomPosition();
     driftTracker.reset();
-    applyVisualState(SPOT_TAG_DEFAULT, false);
+    applyVisualState(getSpotAnchorTagText("default", currentLang), false);
   };
 
   /** @param {PointerEvent} e */
@@ -135,7 +136,7 @@ export function createCameraSpotAnchor(options) {
     };
     driftTracker.reset();
     anchorEl.classList.add("is-dragging");
-    applyVisualState(SPOT_TAG_DRAGGING, false);
+    applyVisualState(getSpotAnchorTagText("dragging", currentLang), false);
   }
 
   /** @param {PointerEvent} e */
@@ -163,7 +164,7 @@ export function createCameraSpotAnchor(options) {
     e.stopPropagation?.();
     abortDrag();
     driftTracker.reset();
-    applyVisualState(SPOT_TAG_DEFAULT, false);
+    applyVisualState(getSpotAnchorTagText("default", currentLang), false);
     if (withHaptic) Haptics.tick();
   }
 
@@ -174,8 +175,15 @@ export function createCameraSpotAnchor(options) {
     ["pointercancel", (e) => finishDrag(e, false)]
   ]);
 
-  /** @param {{ activePlaylist?: boolean, pose: Pick<import("../../core/types.js").PoseReference, "framing" | "category" | "trackingMode"> | null | undefined, completed?: boolean, hasCameraError?: boolean, hideWhenDockOpen?: boolean }} ctx */
+  /** @param {{ activePlaylist?: boolean, pose: Pick<import("../../core/types.js").PoseReference, "framing" | "category" | "trackingMode"> | null | undefined, completed?: boolean, hasCameraError?: boolean, hideWhenDockOpen?: boolean, lang?: unknown }} ctx */
   function syncContext(ctx) {
+    if (ctx.lang !== undefined) {
+      const prevLang = currentLang;
+      currentLang = ctx.lang;
+      if (prevLang !== currentLang && !drag) {
+        tagEl.textContent = getSpotAnchorTagText(drifted ? "drifted" : "default", currentLang);
+      }
+    }
     const canKeep = Boolean(!ctx.completed && !ctx.hasCameraError && ctx.pose);
     if (!canKeep && active) {
       active = false;
@@ -200,7 +208,7 @@ export function createCameraSpotAnchor(options) {
     pos = clampSpotAnchorPos(computeAnkleMidpoint(userLandmarks, mirrorCamera));
     active = true;
     driftTracker.reset();
-    applyVisualState(SPOT_TAG_DEFAULT, false);
+    applyVisualState(getSpotAnchorTagText("default", currentLang), false);
     syncVisibility();
     playAnchorPinTick(true);
     Haptics.tick();
@@ -215,7 +223,8 @@ export function createCameraSpotAnchor(options) {
       userLandmarks: frame.userLandmarks,
       mirrorCamera: frame.mirrorCamera,
       active: visible,
-      dragging: Boolean(drag)
+      dragging: Boolean(drag),
+      lang: currentLang
     });
     if (visible) applyVisualState(res.tagText, res.drifted);
     return res;
@@ -246,7 +255,7 @@ export function createCameraSpotAnchor(options) {
       abortDrag();
       [active, supported, visible, hiddenByDock] = [false, false, false, false];
       driftTracker.reset();
-      applyVisualState(SPOT_TAG_DEFAULT, false);
+      applyVisualState(getSpotAnchorTagText("default", currentLang), false);
       anchorEl.hidden = true;
       whisperEl.hidden = true;
       whisperMascot.update({ active: false });

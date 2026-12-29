@@ -1,3 +1,5 @@
+import { t } from "../../core/i18n.js";
+import { markI18n } from "../i18nDom.js";
 import { createSquircleMascot } from "../squircleMascot.js";
 
 /**
@@ -20,23 +22,20 @@ export function mountCameraDeniedOverlay() {
   const title = document.createElement("h2");
   title.id = "camera-error-title";
   title.className = "cam-denied-title";
-  title.textContent = "Нет доступа к камере";
+  title.textContent = t("cam.deniedTitle", "RU");
 
   const msg = document.createElement("p");
   msg.id = "camera-error-msg";
   msg.className = "cam-denied-sub";
-  msg.textContent = "Дай заглянуть в камеру — без неё не поймаю позу";
+  msg.textContent = t("cam.deniedSub", "RU");
 
   const steps = document.createElement("ol");
   steps.id = "camera-error-steps";
   steps.className = "cam-denied-steps";
   steps.hidden = true;
-  for (const stepText of [
-    "Нажми на значок замка или «АА» в адресной строке браузера",
-    "Разреши доступ к камере для Pozy и нажми «Включить камеру»"
-  ]) {
+  for (const stepKey of ["cam.deniedStep1", "cam.deniedStep2"]) {
     const li = document.createElement("li");
-    li.textContent = stepText;
+    markI18n(li, stepKey);
     steps.appendChild(li);
   }
 
@@ -47,13 +46,13 @@ export function mountCameraDeniedOverlay() {
   btnRetryCam.id = "btn-retry-cam";
   btnRetryCam.type = "button";
   btnRetryCam.className = "btn-pearl cam-denied-cta";
-  btnRetryCam.textContent = "Включить камеру";
+  markI18n(btnRetryCam, "cam.enableBtn");
 
   const btnFallbackHub = document.createElement("button");
   btnFallbackHub.id = "btn-fallback-hub";
   btnFallbackHub.type = "button";
   btnFallbackHub.className = "cam-denied-secondary";
-  btnFallbackHub.textContent = "Позы";
+  markI18n(btnFallbackHub, "tab.poses");
 
   actionsWrap.append(btnRetryCam, btnFallbackHub);
   overlay.append(mascot.el, title, msg, steps, actionsWrap);

@@ -1,4 +1,5 @@
 import { inferFacingModeFromDevice } from "./cameraHudLogic.js";
+import { t } from "./i18n.js";
 
 /**
  * @typedef {"user" | "environment"} CameraFacing
@@ -125,32 +126,34 @@ export function resolveNextCameraTarget(devices, currentDeviceId, currentFacing 
 
 /**
  * Тексты доступности (aria-label / title) для кнопки переключения камер
- * строго с формулировками «Передняя» / «Задняя».
+ * строго с формулировками «Передняя» / «Задняя» (`RU | EN`).
  * @param {string} currentFacing
  * @param {boolean} canSwitch
  * @param {boolean} isSwitching
+ * @param {unknown} [lang]
  * @returns {CameraSwitchCopy}
  */
-export function getSwitchCameraCopy(currentFacing, canSwitch, isSwitching) {
+export function getSwitchCameraCopy(currentFacing, canSwitch, isSwitching, lang = "RU") {
   if (!canSwitch) {
     return {
-      ariaLabel: "Переключение передней и задней камеры недоступно",
-      title: "Доступна только одна камера"
+      ariaLabel: t("cam.switch.unavailAria", lang),
+      title: t("cam.switch.unavailTitle", lang)
     };
   }
   if (isSwitching) {
-    return {
-      ariaLabel: "Переключение камеры...",
-      title: "Переключение камеры..."
-    };
+    const busy = t("cam.switching", lang);
+    return { ariaLabel: busy, title: busy };
   }
   const normalized = currentFacing === "environment" ? "environment" : "user";
   const targetFacing = getOppositeFacing(normalized);
-  const targetLabel = targetFacing === "environment" ? "Задняя камера" : "Передняя камера";
-  const currentLabel = normalized === "environment" ? "Задняя" : "Передняя";
+  const target = t(
+    targetFacing === "environment" ? "common.rearCamera" : "common.frontCamera",
+    lang
+  );
+  const current = t(normalized === "environment" ? "common.rear" : "common.front", lang);
   return {
-    ariaLabel: `Переключить камеру (${targetLabel}, сейчас: ${currentLabel})`,
-    title: targetLabel
+    ariaLabel: t("cam.switch.aria", lang, { target, current }),
+    title: target
   };
 }
 
@@ -158,26 +161,38 @@ export function getSwitchCameraCopy(currentFacing, canSwitch, isSwitching) {
  * Подпись камеры для выпадающего списка <select> без «Фронт / Тыл».
  * @param {{ deviceId: string, label?: string }} device
  * @param {number} index
- * @param {string} activeDeviceId
- * @param {string} activeFacingMode
+ * @param {string} [activeDeviceId]
+ * @param {string} [activeFacingMode]
+ * @param {unknown} [lang]
  * @returns {string}
  */
-export function formatCameraOptionLabel(device, index, activeDeviceId = "", activeFacingMode = "") {
+export function formatCameraOptionLabel(
+  device,
+  index,
+  activeDeviceId = "",
+  activeFacingMode = "",
+  lang = "RU"
+) {
   if (device.label && device.label.trim()) return device.label.trim();
   const facing = resolveDeviceFacing(device, activeDeviceId, activeFacingMode);
-  if (facing === "environment") return `Задняя камера (${index + 1})`;
-  if (facing === "user") return `Передняя камера (${index + 1})`;
-  return `Камера ${index + 1}`;
+  const n = index + 1;
+  if (facing === "environment") return t("common.rearCameraN", lang, { n });
+  if (facing === "user") return t("common.frontCameraN", lang, { n });
+  return t("common.cameraN", lang, { n });
 }
 
 /**
  * Сообщение об ошибке переключения камеры для .app-notice--error.
  * @param {string} targetFacing
  * @param {string | null | undefined} reason
+ * @param {unknown} [lang]
  * @returns {string}
  */
-export function formatCameraSwitchError(targetFacing, reason) {
-  const targetLabel = targetFacing === "environment" ? "Задняя камера" : "Передняя камера";
+export function formatCameraSwitchError(targetFacing, reason, lang = "RU") {
+  const target = t(
+    targetFacing === "environment" ? "common.rearCamera" : "common.frontCamera",
+    lang
+  );
   const suffix = reason ? `: ${reason}` : ".";
-  return `Не удалось переключить камеру (${targetLabel})${suffix}`;
+  return t("cam.err.switch", lang, { target, suffix });
 }

@@ -7,6 +7,7 @@ import { Haptics } from "../../services/hapticsService.js";
 import {
   cancelCalibrationDraft,
   commitCalibrationDraft,
+  getState,
   updateSettings
 } from "../../state/store.js";
 import { bakeMirroredImageDataUrl } from "./calibrationViewHelpers.js";
@@ -61,14 +62,15 @@ export function bindCalibrationSaveBindings(ctx, helpers) {
   dom.confirmBtn.addEventListener("click", () => {
     const draft = ctx.getDraft();
     if (!draft || nameCtrl.hasPendingError()) return;
-    if (!nameCtrl.commitEdit().ok) return;
+    if (!nameCtrl.commitEdit({ allowEmptyRestore: false }).ok) return;
     const trackingMode = ctx.getTrackingMode();
     const faceData = ctx.getFaceData();
     const skelCheck = validateCalibrationForMode(
       draft.landmarks,
       trackingMode,
       faceData,
-      isDraftNoHumanBlocked(draft)
+      isDraftNoHumanBlocked(draft),
+      getState().settings.lang
     );
     if (!skelCheck.ok) {
       playErrorThud(true);
@@ -102,7 +104,7 @@ export function bindCalibrationSaveBindings(ctx, helpers) {
       playErrorThud(true);
       Haptics.tick();
       ctx.showNotice(res.error, "error");
-      if (res.error.toLowerCase().includes("название")) nameCtrl.openEdit();
+      if (res.code === "empty_name") nameCtrl.openEdit({ preserveValue: true });
       return;
     }
     if (trackingMode === "silhouette") {

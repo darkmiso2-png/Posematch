@@ -1,3 +1,4 @@
+import { t } from "../core/i18n.js";
 import {
   createDefaultOverlayTransform,
   normalizeOverlayTransform
@@ -131,7 +132,7 @@ export const {
  */
 export function updateSettings(patch) {
   const nextSettings = mergeSettingsPatch(state.settings, patch);
-  const res = saveSettings(nextSettings);
+  const res = saveSettings(nextSettings, state.settings.lang);
   if (!res.ok && res.quotaExceeded) {
     notify();
     return res;
@@ -144,13 +145,14 @@ export function updateSettings(patch) {
 /**
  * Импорт коллекции поз из JSON ("Pozy" / "PoseMatch") с сохранением пользовательских поз.
  * @param {string} rawJson
+ * @param {unknown} [lang]
  * @returns {import("../core/shareTargetLogic.js").ImportPosesJsonResult}
  */
-export function importPosesCollection(rawJson) {
+export function importPosesCollection(rawJson, lang = state.settings.lang) {
   const catalog = [...state.presets, ...state.savedCalibrations];
-  const parsed = parseImportedPosesJsonWithReason(rawJson, catalog);
+  const parsed = parseImportedPosesJsonWithReason(rawJson, catalog, lang);
   if (!parsed.ok) {
-    return { ok: false, error: parsed.error };
+    return { ok: false, reason: parsed.reason, error: parsed.error };
   }
   const { nextPresets, nextSaved } = mergeImportedPoses(
     state.presets,
@@ -158,7 +160,7 @@ export function importPosesCollection(rawJson) {
     parsed.poses
   );
   if (nextSaved.length > 0) {
-    const res = saveCalibrationsList(nextSaved);
+    const res = saveCalibrationsList(nextSaved, lang);
     if (!res.ok) {
       return { ok: false, error: res.error, quotaExceeded: res.quotaExceeded };
     }
@@ -172,14 +174,15 @@ export function importPosesCollection(rawJson) {
 /**
  * Атомарно сохраняет пачку (`2..4`) поз из коллажа / Web Share Target в «Мои» (`0` частичных записей при `quotaExceeded`).
  * @param {readonly import("../core/types.js").PoseReference[]} poses
+ * @param {unknown} [lang]
  * @returns {
  *   | { ok: true, savedCount: number, poses: import("../core/types.js").PoseReference[] }
  *   | { ok: false, error: string, quotaExceeded?: boolean }
  * }
  */
-export function saveImportedPoseBatch(poses) {
+export function saveImportedPoseBatch(poses, lang = state.settings.lang) {
   if (!Array.isArray(poses) || poses.length === 0) {
-    return { ok: false, error: "Нет поз для сохранения." };
+    return { ok: false, error: t("poses.errNoPosesSave", lang) };
   }
   /** @type {import("../core/types.js").PoseReference[]} */
   const prepared = [];
@@ -195,14 +198,14 @@ export function saveImportedPoseBatch(poses) {
     });
   }
   if (prepared.length === 0) {
-    return { ok: false, error: "Нет поз для сохранения." };
+    return { ok: false, error: t("poses.errNoPosesSave", lang) };
   }
   const incomingIds = new Set(prepared.map((p) => p.id));
   const nextSaved = [
     ...prepared,
     ...state.savedCalibrations.filter((item) => !incomingIds.has(item.id))
   ];
-  const res = saveCalibrationsList(nextSaved);
+  const res = saveCalibrationsList(nextSaved, lang);
   if (!res.ok) {
     return { ok: false, error: res.error, quotaExceeded: res.quotaExceeded };
   }

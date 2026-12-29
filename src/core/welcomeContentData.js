@@ -3,6 +3,7 @@
  * (`[WELCOME-V13-COMPACT]`), 3 шагов добровольного тура и 4 одноразовых подсказок Слоя 2.
  */
 
+import { normalizeUiLang, t } from "./i18n.js";
 import { IDEA_PACKS } from "./ideaPacksData.js";
 import { formatWelcomeCatalogCount } from "./welcomeLogic.js";
 
@@ -209,3 +210,91 @@ export const WELCOME_COACH_HINT_COPY = /** @type {const} */ ({
     en: "Pozy tip: prop your phone, face soft light, and use voice cues on the rear camera"
   }
 });
+
+/** @param {unknown} [lang] */
+export function getWelcomeAudioLimbs(lang = "RU") {
+  if (normalizeUiLang(lang) !== "EN") return WELCOME_AUDIO_POSE.limbs;
+  /** @param {"armR" | "armL" | "legL" | "legR"} id */
+  const limb = (id) => ({
+    ...WELCOME_AUDIO_POSE.limbs[id],
+    tag: t(`wb.au.${id}.tag`, "EN"),
+    stepLabel: t(`wb.au.${id}.step`, "EN")
+  });
+  return { armR: limb("armR"), armL: limb("armL"), legL: limb("legL"), legR: limb("legR") };
+}
+
+/** @param {unknown} [lang] */
+export function getWelcomeXrayData(lang = "RU") {
+  if (normalizeUiLang(lang) !== "EN") return WELCOME_XRAY_DATA;
+  const keys = /** @type {const} */ (["sh", "el", "kn"]);
+  return {
+    ...WELCOME_XRAY_DATA,
+    badgeLabel: t("gal.breakdown", "EN"),
+    points: WELCOME_XRAY_DATA.points.map((pt, i) => ({
+      ...pt,
+      chip: t(`wb.xr.${keys[i]}.c`, "EN"),
+      topic: t(`wb.xr.${keys[i]}.k`, "EN"),
+      text: t(`wb.xr.${keys[i]}.x`, "EN")
+    }))
+  };
+}
+
+/** @param {unknown} [lang] */
+export function getWelcomeSetupTips(lang = "RU") {
+  if (normalizeUiLang(lang) !== "EN") return WELCOME_SETUP_TIPS;
+  const keys = /** @type {const} */ (["tripod", "light", "rear", "bg"]);
+  return WELCOME_SETUP_TIPS.map((item, i) => ({
+    id: item.id,
+    title: t(`wb.tip.${keys[i]}.t`, "EN"),
+    sub: t(`wb.tip.${keys[i]}.s`, "EN"),
+    topic: t(`wb.tip.${keys[i]}.k`, "EN"),
+    text: t(`wb.tip.${keys[i]}.x`, "EN")
+  }));
+}
+
+/** @param {unknown} [lang] */
+export function getWelcomeStyleMeta(lang = "RU") {
+  if (normalizeUiLang(lang) !== "EN") return WELCOME_STYLE_META;
+  const coats = {
+    opal: t("coating.opal", "EN"),
+    sakura: t("coating.sakura", "EN"),
+    champagne: t("coating.champagne", "EN"),
+    mint: t("coating.mint", "EN")
+  };
+  const profiles = {
+    kalimba: t("sound.kalimba", "EN"),
+    studio: t("sound.studio", "EN"),
+    mute: t("sound.mute", "EN")
+  };
+  const shutters = {
+    crystal: t("sound.crystal", "EN"),
+    leica: t("sound.leica", "EN"),
+    silk: t("sound.silk", "EN"),
+    drop: t("sound.drop", "EN")
+  };
+  return {
+    coatOrder: WELCOME_STYLE_META.coatOrder,
+    coatLabels: coats,
+    coatShort: { ...coats, mint: t("coating.mintShort", "EN") },
+    profileLabels: profiles,
+    profileMetas: profiles,
+    shutterNames: shutters,
+    shutterMetas: shutters
+  };
+}
+
+/** @param {unknown} [lang] */
+export function getWelcomeHelloQuotes(lang = "RU") {
+  if (normalizeUiLang(lang) !== "EN") return WELCOME_HELLO_QUOTES;
+  return [0, 1, 2].map((i) => ({ title: t(`wb.hq.${i}.t`, "EN"), sub: t(`wb.hq.${i}.s`, "EN") }));
+}
+
+/** @param {unknown} [lang] @returns {Record<keyof typeof WELCOME_STEP_COPY, string>} */
+export function getWelcomeStepCopy(lang = "RU") {
+  if (normalizeUiLang(lang) !== "EN") return WELCOME_STEP_COPY;
+  const params = { count: WELCOME_CATALOG_COUNT_LABEL };
+  /** @type {Record<string, string>} */
+  const out = {};
+  for (const prop of Object.keys(WELCOME_STEP_COPY)) out[prop] = t(`wb.${prop}`, "EN", params);
+  return /** @type {Record<keyof typeof WELCOME_STEP_COPY, string>} */ (out);
+}

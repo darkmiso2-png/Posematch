@@ -1,5 +1,15 @@
-import { CALIBRATION_FRAMING_SELECTOR_OPTIONS } from "../../core/calibrationLoupeLogic.js";
+import { getCalibrationFramingSelectorOptions } from "../../core/calibrationLoupeLogic.js";
+import { t } from "../../core/i18n.js";
+import { markI18n } from "../i18nDom.js";
 import { createUiIcon } from "../uiIcons.js";
+
+/** @type {Readonly<Record<import("../../core/calibrationLoupeLogic.js").CalibrationFramingSelection, string>>} */
+const FRAMING_I18N_KEYS = Object.freeze({
+  auto: "common.auto",
+  full: "calib.fr.full",
+  waist: "calib.fr.waist",
+  closeup: "calib.fr.closeup"
+});
 import { createCalibrationMentorView } from "./calibrationMentorView.js";
 import { createCalibrationModeDom } from "./calibrationModeDom.js";
 import {
@@ -66,7 +76,7 @@ export function mountCalibrationScreenDom(root) {
   backBtn.type = "button";
   backBtn.className = "calib-pill-nav glass opal";
   const backLabel = document.createElement("span");
-  backLabel.textContent = "Позы";
+  backLabel.textContent = t("tab.poses", "RU");
   backBtn.append(createUiIcon("back", 15, 2), backLabel);
 
   const titles = document.createElement("div");
@@ -76,11 +86,11 @@ export function mountCalibrationScreenDom(root) {
   titleBtn.id = "calib-title-btn";
   titleBtn.type = "button";
   titleBtn.className = "calib-title-btn";
-  titleBtn.setAttribute("aria-label", "Изменить название позы");
+  markI18n(titleBtn, "calib.editName", "aria");
 
   const titleEl = document.createElement("b");
   titleEl.id = "calib-title";
-  titleEl.textContent = "Калибровка";
+  titleEl.textContent = t("screen.calibration", "RU");
   const editIcon = document.createElement("span");
   editIcon.className = "calib-title-edit-ic";
   editIcon.setAttribute("aria-hidden", "true");
@@ -92,21 +102,19 @@ export function mountCalibrationScreenDom(root) {
   nameInput.className = "calib-name-input";
   nameInput.type = "text";
   nameInput.maxLength = 40;
-  nameInput.placeholder = "Название позы";
-  nameInput.setAttribute("aria-label", "Название позы");
+  markI18n(markI18n(nameInput, "calib.namePh", "placeholder"), "calib.namePh", "aria");
   nameInput.hidden = true;
 
   const subtitleEl = document.createElement("span");
   subtitleEl.id = "calib-subtitle";
-  subtitleEl.textContent = "Полный рост";
+  subtitleEl.textContent = t("calib.fr.subFull", "RU");
   titles.append(titleBtn, nameInput, subtitleEl);
 
   const qrBtn = document.createElement("button");
   qrBtn.id = "calib-btn-qr";
   qrBtn.type = "button";
   qrBtn.className = "calib-pill-nav calib-qr-btn glass opal";
-  const qrLabel = document.createElement("span");
-  qrLabel.textContent = "QR-поза";
+  const qrLabel = markI18n(document.createElement("span"), "calib.qrPose");
   qrBtn.append(createUiIcon("qr", 14, 1.9), qrLabel);
 
   head.append(backBtn, titles, qrBtn);
@@ -118,7 +126,7 @@ export function mountCalibrationScreenDom(root) {
   const framingBarEl = document.createElement("div");
   framingBarEl.className = "calib-framing-bar";
   framingBarEl.setAttribute("role", "tablist");
-  framingBarEl.setAttribute("aria-label", "Кадрирование позы");
+  markI18n(framingBarEl, "calib.framingAria", "aria");
 
   const framingThumbEl = document.createElement("span");
   framingThumbEl.className = "calib-framing-thumb";
@@ -127,14 +135,14 @@ export function mountCalibrationScreenDom(root) {
 
   /** @type {Record<string, HTMLButtonElement>} */
   const framingButtonsMap = {};
-  for (const opt of CALIBRATION_FRAMING_SELECTOR_OPTIONS) {
+  for (const opt of getCalibrationFramingSelectorOptions("RU")) {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "calib-framing-btn";
     btn.setAttribute("role", "tab");
     btn.setAttribute("aria-selected", "false");
     btn.dataset.framing = opt.key;
-    btn.textContent = opt.label;
+    markI18n(btn, FRAMING_I18N_KEYS[opt.key]);
     framingButtonsMap[opt.key] = btn;
     framingBarEl.appendChild(btn);
   }
@@ -157,8 +165,7 @@ export function mountCalibrationScreenDom(root) {
   hiddenHead.className = "calib-hidden-head";
   const hiddenTitle = document.createElement("span");
   hiddenTitle.className = "calib-hidden-title";
-  const hiddenPrefix = document.createElement("span");
-  hiddenPrefix.textContent = "Скрытые точки: ";
+  const hiddenPrefix = markI18n(document.createElement("span"), "calib.hiddenPrefix");
   const hiddenCountEl = document.createElement("span");
   hiddenCountEl.id = "calib-hidden-count";
   hiddenCountEl.textContent = "0";
@@ -168,7 +175,7 @@ export function mountCalibrationScreenDom(root) {
   restoreAllBtn.type = "button";
   restoreAllBtn.className = "calib-restore-all";
   restoreAllBtn.hidden = true;
-  restoreAllBtn.textContent = "Вернуть все";
+  markI18n(restoreAllBtn, "calib.restoreAll");
   hiddenHead.append(hiddenTitle, restoreAllBtn);
 
   const hiddenChipsEl = document.createElement("div");
@@ -202,8 +209,7 @@ export function mountCalibrationScreenDom(root) {
   confirmBtn.id = "calib-btn-confirm";
   confirmBtn.type = "button";
   confirmBtn.className = "btn-pearl btn-pearl--pill calib-save-btn";
-  const confirmLabel = document.createElement("span");
-  confirmLabel.textContent = "Снимать эту позу";
+  const confirmLabel = markI18n(document.createElement("span"), "calib.shootPose");
   confirmBtn.append(createUiIcon("camera", 16, 1.9), confirmLabel);
   actions.append(confirmBtn);
 

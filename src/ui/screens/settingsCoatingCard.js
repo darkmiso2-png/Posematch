@@ -1,3 +1,4 @@
+import { markI18n } from "../i18nDom.js";
 import { createUiIcon } from "../uiIcons.js";
 
 /**
@@ -9,23 +10,23 @@ export function createPrivacyBadge(onClick) {
   const btn = document.createElement("button");
   btn.type = "button";
   btn.className = "privacy-badge";
-  btn.setAttribute("aria-label", "100% локально на устройстве — подробнее");
+  markI18n(btn, "set.localBadgeAria", "aria");
   const ic = document.createElement("span");
   ic.className = "privacy-badge-ic";
   ic.setAttribute("aria-hidden", "true");
   ic.appendChild(createUiIcon("shield", 14, 2));
   const text = document.createElement("span");
-  text.textContent = "100% локально";
+  markI18n(text, "set.localBadge");
   btn.append(ic, text);
   btn.addEventListener("click", onClick);
   return btn;
 }
 
 const COATING_OPTIONS = /** @type {const} */ ([
-  { key: "opal", label: "Опал" },
-  { key: "sakura", label: "Сакура" },
-  { key: "champagne", label: "Шампань" },
-  { key: "mint", label: "Лунный лёд" }
+  { key: "opal", labelKey: "coating.opal" },
+  { key: "sakura", labelKey: "coating.sakura" },
+  { key: "champagne", labelKey: "coating.champagne" },
+  { key: "mint", labelKey: "coating.mint" }
 ]);
 
 /**
@@ -39,13 +40,13 @@ export function createCoatingCard(onSelect) {
   const head = document.createElement("div");
   const title = document.createElement("span");
   title.className = "coating-card-title";
-  title.textContent = "Оттенок интерфейса";
+  markI18n(title, "coating.title");
   head.appendChild(title);
 
   const row = document.createElement("div");
   row.className = "coating-row";
   row.setAttribute("role", "radiogroup");
-  row.setAttribute("aria-label", "Оттенок интерфейса");
+  markI18n(row, "coating.title", "aria");
 
   const buttons = COATING_OPTIONS.map((opt) => {
     const btn = document.createElement("button");
@@ -64,7 +65,7 @@ export function createCoatingCard(onSelect) {
 
     const lbl = document.createElement("span");
     lbl.className = "coating-lens-label";
-    lbl.textContent = opt.label;
+    markI18n(lbl, opt.labelKey);
 
     btn.append(lens, lbl);
     btn.addEventListener("click", () => onSelect(opt.key));

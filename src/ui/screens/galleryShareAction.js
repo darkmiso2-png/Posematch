@@ -3,6 +3,7 @@
  * с тихим `AbortError`, fallback на скачивание и пост-await проверкой активности экрана.
  */
 import { buildShotDownloadFilename } from "../../core/galleryLogic.js";
+import { t } from "../../core/i18n.js";
 import { AudioFX } from "../../services/audioFx.js";
 import { playErrorThud } from "../../services/audioFxV13.js";
 import { Haptics } from "../../services/hapticsService.js";
@@ -16,6 +17,7 @@ import { resolveShotBlob } from "../../services/shotMediaService.js";
  * @property {() => boolean} isActive
  * @property {{ share?: (data: ShareData) => Promise<void>, canShare?: (data?: ShareData) => boolean } | null} [navigatorObj]
  * @property {string} [title]
+ * @property {import("../../core/types.js").UiLang} [lang]
  */
 
 /**
@@ -70,12 +72,13 @@ export async function shareGalleryShot(shot, deps) {
   }
 
   if (!deps.isActive()) return { ok: false, method: "aborted" };
+  const lang = deps.lang || "RU";
   const downloaded = Boolean(deps.onDownloadFallback());
   if (downloaded) {
-    deps.onToast?.("Снимок сохранён", { star: true });
+    deps.onToast?.(t("gal.saved", lang), { star: true });
     return { ok: true, method: "download" };
   }
-  deps.onToast?.("Не удалось поделиться снимком", { tone: "error" });
+  deps.onToast?.(t("gal.shareErr", lang), { tone: "error" });
   return { ok: false, method: "error" };
 }
 
@@ -88,6 +91,7 @@ export async function shareGalleryShot(shot, deps) {
  *   isScreenActive: () => boolean,
  *   saveShot: (shot: import("../../core/types.js").CapturedShot | null, title: string) => boolean,
  *   requestDelete: (shotId: string) => void,
+ *   getLang?: () => import("../../core/types.js").UiLang,
  *   onToast?: (text: string, opts?: import("../toastController.js").ToastShowOptions) => boolean | void
  * }} deps
  * @returns {{ reset: () => void }}
@@ -95,17 +99,18 @@ export async function shareGalleryShot(shot, deps) {
 export function bindGalleryActionButtons(dom, deps) {
   let isSharing = false;
   let shareEpoch = 0;
+  const lang = () => deps.getLang?.() || "RU";
 
   dom.btnDownload.addEventListener("click", () => {
     if (!deps.saveShot(deps.getCurrentShot(), deps.getCurrentTitle())) {
       playErrorThud(true);
       Haptics.tick();
-      deps.onToast?.("Нет корректного изображения для скачивания", { tone: "error" });
+      deps.onToast?.(t("gal.noImgErr", lang()), { tone: "error" });
       return;
     }
     AudioFX.opticalDroplet(true);
     Haptics.tick();
-    deps.onToast?.("Снимок сохранён", { star: true });
+    deps.onToast?.(t("gal.saved", lang()), { star: true });
   });
 
   dom.btnShare.addEventListener("click", () => {
@@ -118,6 +123,7 @@ export function bindGalleryActionButtons(dom, deps) {
     void shareGalleryShot(shot, {
       resolveBlob: resolveShotBlob,
       title: deps.getCurrentTitle(),
+      lang: lang(),
       onDownloadFallback: () => deps.saveShot(shot, deps.getCurrentTitle()),
       onToast: deps.onToast ? (text, opts) => deps.onToast?.(text, opts) : undefined,
       isActive: () =>

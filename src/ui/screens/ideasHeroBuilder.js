@@ -1,4 +1,15 @@
-import { IDEA_CONDITIONS, pickCardConditionBadge } from "../../core/ideasConditions.js";
+import { normalizeUiLang, t } from "../../core/i18n.js";
+import {
+  getLocalizedHeroBadge,
+  getLocalizedPackFramingSummary,
+  getLocalizedPackTeaser,
+  getLocalizedPackTitle
+} from "../../core/i18nCatalogEn.js";
+import {
+  IDEA_CONDITIONS,
+  getConditionLabel,
+  pickCardConditionBadge
+} from "../../core/ideasConditions.js";
 import { pluralPoses } from "../../core/poseCatalogLogic.js";
 import { createConditionIcon } from "../ideasConditionIcons.js";
 import { createPoseRefMedia } from "../poseRefMedia.js";
@@ -23,6 +34,7 @@ function buildHeroFallback(landmarks) {
  * @param {import("../../core/ideasTypes.js").IdeaPack} heroPack
  * @param {boolean} isAdded
  * @param {{
+ *   lang?: unknown,
  *   onOpenPack: (packId: string) => void,
  *   onQuickAddPack: (pack: import("../../core/ideasTypes.js").IdeaPack) => { ok?: boolean } | void,
  *   onShootPack: (pack: import("../../core/ideasTypes.js").IdeaPack) => void
@@ -30,12 +42,14 @@ function buildHeroFallback(landmarks) {
  * @returns {HTMLElement}
  */
 export function buildHeroCard(heroPack, isAdded, handlers) {
+  const lang = normalizeUiLang(handlers.lang);
+  const packTitle = getLocalizedPackTitle(heroPack, lang);
   const coverUrl = heroPack.coverPhotoUrl || heroPack.poses[0]?.photoUrl || "";
   const article = document.createElement("article");
   article.className = `ideas-hero opal${coverUrl ? " has-photo" : ""}`;
   article.setAttribute("role", "button");
   article.tabIndex = 0;
-  article.setAttribute("aria-label", `Открыть подборку «${heroPack.title}»`);
+  article.setAttribute("aria-label", t("ideas.openPack", lang, { title: packTitle }));
 
   const openHero = () => handlers.onOpenPack(heroPack.id);
   /** @param {EventTarget | null} target */
@@ -63,17 +77,17 @@ export function buildHeroCard(heroPack, isAdded, handlers) {
 
   const kicker = document.createElement("span");
   kicker.className = "ideas-hero-kicker";
-  kicker.textContent = heroPack.heroBadge || "Выбор Pozy";
+  kicker.textContent = getLocalizedHeroBadge(heroPack, lang) || t("ideas.heroBadge", lang);
   badges.appendChild(kicker);
 
   const title = document.createElement("h2");
   title.className = "ideas-hero-title";
-  title.textContent = heroPack.title;
+  title.textContent = packTitle;
 
   const meta = document.createElement("p");
   meta.className = "ideas-hero-meta tabnum";
   const countSpan = document.createElement("span");
-  countSpan.textContent = pluralPoses(heroPack.poseCount);
+  countSpan.textContent = pluralPoses(heroPack.poseCount, lang);
   meta.appendChild(countSpan);
 
   const badgeId = pickCardConditionBadge(heroPack.conditions || [], { insideHomeShelf: false });
@@ -82,17 +96,17 @@ export function buildHeroCard(heroPack, isAdded, handlers) {
     const condInline = document.createElement("span");
     condInline.className = "ideas-hero-cond";
     const condText = document.createElement("span");
-    condText.textContent = condMeta.shortRu || condMeta.ru;
+    condText.textContent = getConditionLabel(badgeId, lang, true);
     condInline.append(createConditionIcon(condMeta.icon, 12), condText);
     meta.appendChild(condInline);
   } else if (heroPack.framingSummary) {
     const framingInline = document.createElement("span");
     framingInline.className = "ideas-hero-cond";
-    framingInline.textContent = heroPack.framingSummary;
+    framingInline.textContent = getLocalizedPackFramingSummary(heroPack, lang);
     meta.appendChild(framingInline);
   }
 
-  const teaserText = heroPack.teaser || heroPack.description || "";
+  const teaserText = getLocalizedPackTeaser(heroPack, lang);
   /** @type {HTMLParagraphElement | null} */
   let teaser = null;
   if (teaserText) {
@@ -108,8 +122,8 @@ export function buildHeroCard(heroPack, isAdded, handlers) {
   const shootCta = document.createElement("button");
   shootCta.type = "button";
   shootCta.className = "ideas-hero-shoot-cta";
-  shootCta.textContent = "Снимать";
-  shootCta.setAttribute("aria-label", `Снимать подборку «${heroPack.title}»`);
+  shootCta.textContent = t("ideas.shoot", lang);
+  shootCta.setAttribute("aria-label", t("ideas.shootPackAria", lang, { title: packTitle }));
   shootCta.addEventListener("pointerdown", (e) => e.stopPropagation());
   shootCta.addEventListener("keydown", (e) => e.stopPropagation());
   shootCta.addEventListener("click", (e) => {
@@ -124,7 +138,7 @@ export function buildHeroCard(heroPack, isAdded, handlers) {
   const syncCta = () => {
     cta.className = `ideas-hero-cta${added ? " is-added" : ""}`;
     cta.setAttribute("aria-pressed", String(added));
-    ctaLabel.textContent = added ? "✓ В Позах" : "+ В Позы";
+    ctaLabel.textContent = t(added ? "ideas.inPosesCheck" : "ideas.addPosesPlus", lang);
   };
   syncCta();
 
@@ -156,7 +170,7 @@ export function buildHeroCard(heroPack, isAdded, handlers) {
     const img = document.createElement("img");
     img.className = "ideas-hero-photo";
     img.src = coverUrl;
-    img.alt = heroPack.title;
+    img.alt = packTitle;
     img.loading = "eager";
     img.decoding = "async";
     img.referrerPolicy = "no-referrer";

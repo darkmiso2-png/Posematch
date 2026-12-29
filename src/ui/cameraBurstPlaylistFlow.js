@@ -1,15 +1,15 @@
 /** Оркестратор пост-скоринга серии (`[2.2]`) и автоперехода плейлиста (`[3.1]`). */
 import { selectBestBurstShot } from "../core/burstPostScoreLogic.js";
 import { BURST_SHOT_COUNT } from "../core/constants.js";
+import { t } from "../core/i18n.js";
 import {
   buildPlaylistUiSnapshot,
   PLAYLIST_AUTO_ADVANCE_MS,
-  PLAYLIST_COMPLETE_TEXT,
   resolvePlaylistPostShotAction
 } from "../core/playlistSessionLogic.js";
 import { resolveEffectiveVoiceLang } from "../core/settingsLogic.js";
 import { isSilhouetteTrackingMode } from "../core/trackingModeLogic.js";
-import { PLAYLIST_HINT_DICTIONARY } from "../core/voiceHintsCatalog.js";
+import { PLAYLIST_HINT_DICTIONARY, resolveVoiceHintText } from "../core/voiceHintsCatalog.js";
 import {
   playBurstBestChime,
   playPlaylistAdvanceStep,
@@ -90,7 +90,8 @@ export function createCameraBurstPlaylistFlow(deps) {
     if (!st.settings.voiceHints && !st.settings.voice) return;
     const lang = resolveEffectiveVoiceLang(st.settings);
     const now = typeof performance !== "undefined" ? performance.now() : Date.now();
-    speakRussianHint(text, true, now, 0, hintId, true, lang);
+    const spoken = lang === "RU" ? "" : resolveVoiceHintText(hintId, text, lang);
+    speakRussianHint(spoken, true, now, 0, hintId, true, lang);
   };
 
   /** @param {string} text @param {import("../core/voiceHintsCatalog.js").PlaylistBurstHintId} hintId @param {number} token @param {number} delayMs */
@@ -123,7 +124,7 @@ export function createCameraBurstPlaylistFlow(deps) {
     const voiceDelayMs = isBurst ? PLAYLIST_VOICE_DELAY_BURST_MS : PLAYLIST_VOICE_DELAY_SINGLE_MS;
     if (act.action === "complete") {
       playlistPhase = "completed";
-      deps.setPlaylistBanner?.({ phase: "completed", text: PLAYLIST_COMPLETE_TEXT });
+      deps.setPlaylistBanner?.({ phase: "completed", text: t("pl.complete", st.settings.lang) });
       playPlaylistCompleteChord(false);
       schedulePlaylistVoice(
         PLAYLIST_HINT_DICTIONARY.playlist_complete,
@@ -139,7 +140,8 @@ export function createCameraBurstPlaylistFlow(deps) {
       poses: [...(st.savedCalibrations || []), ...(st.presets || [])],
       myPacks: st.myPacks,
       phase: "advancing",
-      activeRef: st.activeReference
+      activeRef: st.activeReference,
+      lang: st.settings.lang
     });
     playlistPhase = "advancing";
     deps.setPlaylistBanner?.({
@@ -241,7 +243,8 @@ export function createCameraBurstPlaylistFlow(deps) {
  * Выполняет один кадр серии `burst`: синхронно замеряет резкость (`96×96`),
  * читает кэш blendshapes, вызывает `takeShot` и возвращает `BurstCapturedFrameInfo` или `boolean`.
  * @param {{
- *   video: HTMLVideoElement,
+ *   video?: HTMLVideoElement | null,
+ *   cameraAdapter?: import("../core/cameraAdapterTypes.js").CameraSessionAdapter | null,
  *   getUserLandmarks: () => import("../core/types.js").JointPoint[] | null,
  *   getLastFaceBlendshapes: (now?: number) => { blendshapes: import("../core/faceTypes.js").FaceBlendshapeCategory[] | null, timestampMs: number } | null,
  *   takeShot: ReturnType<import("./cameraShotCapture.js").createCameraShotCapture>["takeShot"],
@@ -251,7 +254,9 @@ export function createCameraBurstPlaylistFlow(deps) {
  */
 export function createBurstFrameCapture(deps) {
   return async (s, m, g, skip, burstMeta) => {
-    const sharpness = sampleVideoBurstSharpness(deps.video, deps.getUserLandmarks());
+    const sharpness = deps.cameraAdapter
+      ? deps.cameraAdapter.sampleBurstSharpness(deps.getUserLandmarks())
+      : sampleVideoBurstSharpness(deps.video, deps.getUserLandmarks());
     const now = typeof performance !== "undefined" ? performance.now() : Date.now();
     const blendshapes = deps.getLastFaceBlendshapes(now)?.blendshapes ?? null;
     let capturedShotId = "";

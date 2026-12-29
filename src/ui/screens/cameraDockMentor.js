@@ -1,24 +1,50 @@
+import { t } from "../../core/i18n.js";
 import { playMentorTip } from "../../services/audioFxBasket2.js";
 import { Haptics } from "../../services/hapticsService.js";
+import { markI18n } from "../i18nDom.js";
 import { createSquircleMascot } from "../squircleMascot.js";
 
 /** @type {Readonly<Record<string, string>>} */
-export const STYLE_MENTOR_TIPS = Object.freeze({
-  skeleton: "Скелет — точные линии плеч, рук и ног для максимального процента.",
-  ghost: "Призрак — мягкий силуэт позы, с ним проще всего совместить фигуру.",
-  photo: "Фото — полупрозрачный референс поверх кадра, виден взгляд и осанка.",
-  outline: "Контур — лёгкий обрис силуэта без лишних линий внутри кадра.",
-  oval: "Овал — ловит поворот головы, наклон и направление взгляда.",
-  axes: "Оси — точные линии глаз и подбородка для журнальных портретов."
+const STYLE_MENTOR_KEYS = Object.freeze({
+  skeleton: "cam.m.skeleton",
+  ghost: "cam.m.ghost",
+  photo: "cam.m.photo",
+  outline: "cam.m.outline",
+  oval: "cam.m.oval",
+  axes: "cam.m.axes"
 });
 
-export const ADJUST_MENTOR_PRIMARY =
-  "Силуэт можно двигать и сжимать прямо на экране — а здесь точнее настроить или отразить.";
-export const ADJUST_MENTOR_ALT =
-  "«Отразить» развернёт саму позу, а «Метка на полу» запомнит, где стоять в кадре.";
+/**
+ * Локализованная подсказка Пози по стилю контура (`RU | EN`).
+ * @param {string} styleKey
+ * @param {unknown} [lang]
+ * @returns {string}
+ */
+export function getStyleMentorTip(styleKey, lang = "RU") {
+  const key = Object.prototype.hasOwnProperty.call(STYLE_MENTOR_KEYS, styleKey)
+    ? STYLE_MENTOR_KEYS[styleKey]
+    : STYLE_MENTOR_KEYS.ghost;
+  return t(key, lang);
+}
 
-export const THRESHOLD_MENTOR_TIP =
-  "85% — золотая середина. Сделай 75%, если хочется проще, или 90% для точного повтора.";
+/**
+ * Локализованная подсказка Пози для вкладки «Подгонка» (`RU | EN`).
+ * @param {boolean} alt
+ * @param {unknown} [lang]
+ * @returns {string}
+ */
+export function getAdjustMentorTip(alt, lang = "RU") {
+  return t(alt ? "cam.m.adjustSpot" : "cam.m.adjust", lang);
+}
+
+/**
+ * Локализованная подсказка Пози по порогу автозатвора (`RU | EN`).
+ * @param {unknown} [lang]
+ * @returns {string}
+ */
+export function getThresholdMentorTip(lang = "RU") {
+  return t("cam.m.threshold", lang);
+}
 
 /**
  * Возвращает тёплую реплику Пози для панели «Режим съёмки» (без средних точек).
@@ -26,25 +52,21 @@ export const THRESHOLD_MENTOR_TIP =
  * @param {number} autoThreshold
  * @param {boolean} isSilhouette
  * @param {boolean} [isFriend]
+ * @param {unknown} [lang]
  * @returns {string}
  */
-export function resolveModeMentorTip(mode, autoThreshold, isSilhouette, isFriend = false) {
-  if (isFriend) {
-    return "Режим «Друг»: автозатвор выключен — направляй модель и снимай вручную или серией из 3 кадров.";
-  }
-  if (isSilhouette) {
-    if (mode === "burst") {
-      return "Силуэт работает по контуру без голоса и автозатвора — 3 кадра снимутся по кнопке или таймеру 5с.";
-    }
-    return "Силуэт работает по контуру без голоса и автозатвора — нажми затвор или включи таймер 5с.";
-  }
-  if (mode === "burst") {
-    return "3 кадра подряд — Пози сам выберет самый чёткий, без моргания.";
-  }
-  if (mode === "auto") {
-    return `Автозатвор снимет сам через 0,8 с, когда попадёшь в ${autoThreshold}%.`;
-  }
-  return "Ручной режим: нажимай затвор или используй таймер в удобный момент.";
+export function resolveModeMentorTip(
+  mode,
+  autoThreshold,
+  isSilhouette,
+  isFriend = false,
+  lang = "RU"
+) {
+  if (isFriend) return t("cam.m.friend", lang);
+  if (isSilhouette) return t(mode === "burst" ? "cam.m.silBurst" : "cam.m.silManual", lang);
+  if (mode === "burst") return t("cam.m.burst", lang);
+  if (mode === "auto") return t("cam.m.auto", lang, { thr: autoThreshold });
+  return t("cam.m.manual", lang);
 }
 
 /**
@@ -53,6 +75,7 @@ export function resolveModeMentorTip(mode, autoThreshold, isSilhouette, isFriend
  * @param {{
  *   initialText?: string,
  *   ariaLabel?: string,
+ *   ariaKey?: string,
  *   onTap?: () => void
  * }} [options]
  */
@@ -60,7 +83,9 @@ export function createCameraDockMentor(options = {}) {
   const bar = document.createElement("button");
   bar.type = "button";
   bar.className = "dock-mentor-bar";
-  bar.setAttribute("aria-label", options.ariaLabel || "Совет Пози");
+  if (options.ariaKey) markI18n(bar, options.ariaKey, "aria");
+  else if (options.ariaLabel) bar.setAttribute("aria-label", options.ariaLabel);
+  else markI18n(bar, "cam.m.title", "aria");
   bar.setAttribute("aria-live", "polite");
 
   const chipWrap = document.createElement("span");

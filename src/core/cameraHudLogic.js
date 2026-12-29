@@ -1,4 +1,5 @@
 import { AUTO_SHUTTER_HOLD_MS, SHUTTER_COOLDOWN_MS } from "./constants.js";
+import { t } from "./i18n.js";
 import { findPoseById } from "./poseCatalogLogic.js";
 import { clamp } from "./poseMath.js";
 
@@ -52,41 +53,41 @@ export function resolveInitialReference(presets, savedCalibrations, lastActiveId
  * @param {unknown} err
  * @param {boolean} [hasMediaDevices]
  * @param {boolean} [isSecureContext]
+ * @param {unknown} [lang]
  * @returns {CameraErrorInfo}
  */
-export function classifyCameraError(err, hasMediaDevices = true, isSecureContext = true) {
+export function classifyCameraError(
+  err,
+  hasMediaDevices = true,
+  isSecureContext = true,
+  lang = "RU"
+) {
   if (!isSecureContext) {
     return {
       code: "insecure",
-      title: "Нужен HTTPS или localhost",
-      message:
-        "Доступ к камере заблокирован в небезопасном контексте. Открой через HTTPS или localhost.",
+      title: t("cam.err.insecureTitle", lang),
+      message: t("cam.err.insecureMsg", lang),
       canRetry: false
     };
   }
-
   if (!hasMediaDevices) {
     return {
       code: "unsupported",
-      title: "Камера недоступна в браузере",
-      message:
-        "Браузер не поддерживает съёмку с камеры. Попробуй другой браузер или загрузи фото в библиотеке.",
+      title: t("cam.err.unsupTitle", lang),
+      message: t("cam.err.unsupMsg", lang),
       canRetry: false
     };
   }
-
   const e = /** @type {{ name?: string, message?: string } | null} */ (err);
   const name = e?.name || "";
-
   if (name === "NotAllowedError" || name === "PermissionDeniedError" || name === "SecurityError") {
     return {
       code: "permission",
-      title: "Нет разрешения на камеру",
-      message: "Разреши доступ к камере в настройках браузера и нажми «Включить камеру».",
+      title: t("cam.err.permTitle", lang),
+      message: t("cam.err.permMsg", lang),
       canRetry: true
     };
   }
-
   if (
     name === "NotFoundError" ||
     name === "DevicesNotFoundError" ||
@@ -95,37 +96,32 @@ export function classifyCameraError(err, hasMediaDevices = true, isSecureContext
   ) {
     return {
       code: "not_found",
-      title: "Камера не найдена",
-      message:
-        "Подключённая камера не обнаружена или недоступна. Проверь устройство и попробуй ещё раз.",
+      title: t("cam.err.notFoundTitle", lang),
+      message: t("cam.err.notFoundMsg", lang),
       canRetry: true
     };
   }
-
   if (name === "CameraStartTimeoutError") {
     return {
       code: "busy",
-      title: "Камера не отвечает",
-      message: "Камера не успела запуститься. Попробуй ещё раз.",
+      title: t("cam.err.timeoutTitle", lang),
+      message: t("cam.err.timeoutMsg", lang),
       canRetry: true
     };
   }
-
   if (name === "NotReadableError" || name === "TrackStartError" || name === "AbortError") {
     return {
       code: "busy",
-      title: "Камера занята",
-      message:
-        "Камера используется другим приложением или вкладкой. Освободи её и попробуй ещё раз.",
+      title: t("cam.err.busyTitle", lang),
+      message: t("cam.err.busyMsg", lang),
       canRetry: true
     };
   }
-
   const detail = e?.message ? ` (${e.message})` : "";
   return {
     code: "unknown",
-    title: "Не удалось запустить камеру",
-    message: `Проверь подключение и права доступа к камере${detail}.`,
+    title: t("cam.err.unknownTitle", lang),
+    message: t("cam.err.unknownMsg", lang, { detail }),
     canRetry: true
   };
 }
@@ -246,7 +242,8 @@ export function inferFacingModeFromDevice(deviceId = "", deviceLabel = "") {
  *   score: number,
  *   threshold: number,
  *   hint: string,
- *   hasCameraError: boolean
+ *   hasCameraError: boolean,
+ *   lang?: unknown
  * }} input
  * @returns {{ tier: HudVisualTier, showPill: boolean, showHint: boolean, resolvedHint: string }}
  */
@@ -260,7 +257,7 @@ export function resolveHudMatchVisual(input) {
       tier: "waiting",
       showPill: false,
       showHint: true,
-      resolvedHint: input.hint || "Встань в кадр"
+      resolvedHint: input.hint || t("cam.hud.enterFrame", input.lang)
     };
   }
   const safeThreshold = Math.max(1, Math.min(100, Math.round(Number(input.threshold) || 85)));

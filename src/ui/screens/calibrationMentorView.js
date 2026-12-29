@@ -1,49 +1,63 @@
+import { t } from "../../core/i18n.js";
 import { sanitizeTargetPitchDeg } from "../../core/pitchGuidanceLogic.js";
 import { playMentorTip } from "../../services/audioFxBasket2.js";
+import { markI18n } from "../i18nDom.js";
 import { createSquircleMascot } from "../squircleMascot.js";
 
-/** @type {Readonly<Record<string, string>>} */
-export const CALIBRATION_MENTOR_TIPS = Object.freeze({
-  default_skeleton: "Потяни точку для точности или тапни по любой кнопке — объясню, зачем она",
-  default_silhouette:
-    "Наложу мягкую тень позы поверх камеры — удобно вдвоём, сидя или в объёмной одежде",
-  default_face: "Слежу за поворотом и наклоном головы — идеально для крупных портретов и селфи",
-  default_nohuman:
-    "На этом фото не нашёл человека — выбери другой кадр или нажми «Расставить вручную»",
-  mode_skeleton:
-    "Скелет: слежу за точками суставов и сам сделаю кадр, когда встанешь точно по позе",
-  mode_silhouette:
-    "Силуэт: наложу мягкий контур поверх камеры — отлично для арт-поз и съёмки вдвоём",
-  mode_face: "Портрет: ловлю линию глаз и поворот головы — идеально для крупных кадров и селфи",
-  framing_auto: "Авто: сам подберу план по точкам — полный рост, по пояс или крупно",
-  framing_full: "Полный: оцениваю всю фигуру целиком, от головы до стоп",
-  framing_waist: "По пояс: оцениваю верх тела и руки, ноги в кадре не обязательны",
-  framing_closeup: "Крупно: оцениваю голову и плечи — удобно для крупных планов с руками",
-  face_oval: "Овал показывает границы лица, линию глаз и поворот головы в Камере",
-  face_axes: "Оси показывают только линию глаз и поворот носа, чтобы не загораживать лицо",
-  face_missing: "Лицо не видно на этом фото — выбери другой режим или другой кадр",
-  sparse: "Мало точек для скелета — верни скрытые точки или перейди в режим «Силуэт»",
-  sil_hidden: "Силуэт скрыт — сдвинь ползунок видимости вправо, чтобы увидеть контур",
-  sil_fallback: "Фон слился с фигурой — оставил мягкий контур позы поверх кадра",
-  pitch_any: "Ракурс: нажми, чтобы задать угол телефона — в Камере появится уровень наклона",
-  "pitch_-15": "Нижний ракурс −15°: в Камере подскажу снять чуть снизу вверх — ноги длиннее",
-  pitch_0: "Уровень глаз 0°: подскажу держать телефон ровно — естественные пропорции кадра",
-  "pitch_+15":
-    "Верхний ракурс +15°: подскажу снять чуть сверху — мягче овал лица и акцент на глаза",
-  swap: "Л ↔ П меняет стороны, если модель стоит спиной — без разворота самого фото",
-  mirror: "Отразить: зеркалит фото и позу целиком — удобно повернуться к окну другой стороной",
-  unclump: "Я слегка раздвинул слипшиеся точки, чтобы их удобно было тянуть. Откат — «Отменить»",
-  qr_locked_mode: "QR-поза передаёт только линии скелета без твоего фото — переключись на «Скелет»",
-  qr_locked_sparse: "QR-позе нужно минимум 2 активных сегмента — верни скрытые точки",
-  qr_locked_nohuman:
-    "Сначала выбери фото с человеком или нажми «Расставить вручную», чтобы создать QR-позу",
-  manual_unlocked:
-    "Поставил базовые точки по твоей команде — перетяни их по своей задумке и жми «Снимать»"
+const CALIBRATION_MENTOR_TIP_KEYS = Object.freeze({
+  default_skeleton: "calib.m.default",
+  default_silhouette: "calib.m.sil",
+  default_face: "calib.m.face",
+  default_nohuman: "calib.m.noHuman",
+  mode_skeleton: "calib.m.modeSkel",
+  mode_silhouette: "calib.m.modeSil",
+  mode_face: "calib.m.modeFace",
+  framing_auto: "calib.m.frAuto",
+  framing_full: "calib.m.frFull",
+  framing_waist: "calib.m.frWaist",
+  framing_closeup: "calib.m.frCloseup",
+  face_oval: "calib.m.oval",
+  face_axes: "calib.m.axes",
+  face_missing: "calib.m.noFace",
+  sparse: "calib.m.lowPts",
+  sil_hidden: "calib.m.silHid",
+  sil_fallback: "calib.m.bgMerge",
+  pitch_any: "calib.m.pAny",
+  "pitch_-15": "calib.m.pLow",
+  pitch_0: "calib.m.pZero",
+  "pitch_+15": "calib.m.pHigh",
+  swap: "calib.m.swapLr",
+  mirror: "calib.m.flip",
+  unclump: "calib.m.unclump",
+  qr_locked_mode: "calib.m.qrSkel",
+  qr_locked_sparse: "calib.m.qrMin",
+  qr_locked_nohuman: "calib.m.qrNoHum",
+  manual_unlocked: "calib.m.manual"
 });
 
-/** @typedef {keyof typeof CALIBRATION_MENTOR_TIPS} CalibrationMentorTipKey */
+/** @typedef {keyof typeof CALIBRATION_MENTOR_TIP_KEYS} CalibrationMentorTipKey */
 
-/** @type {Readonly<Record<import("../../core/types.js").TrackingMode, readonly string[]>>} */
+/** @type {Readonly<Record<string, string>>} */
+export const CALIBRATION_MENTOR_TIPS = Object.freeze(
+  Object.fromEntries(
+    Object.entries(CALIBRATION_MENTOR_TIP_KEYS).map(([k, i18nKey]) => [k, t(i18nKey, "RU")])
+  )
+);
+
+/**
+ * Возвращает локализованную подсказку Пози-наставника в Калибровке (`RU | EN`, в т.ч. `Л ↔ П`).
+ * @param {string} key
+ * @param {unknown} [lang]
+ * @returns {string}
+ */
+export function getCalibrationMentorTip(key, lang = "RU") {
+  const i18nKey = Object.prototype.hasOwnProperty.call(CALIBRATION_MENTOR_TIP_KEYS, key)
+    ? CALIBRATION_MENTOR_TIP_KEYS[/** @type {CalibrationMentorTipKey} */ (key)]
+    : "";
+  return i18nKey ? t(i18nKey, lang) : "";
+}
+
+/** @type {Readonly<Record<import("../../core/types.js").TrackingMode, readonly CalibrationMentorTipKey[]>>} */
 const CYCLE_TIPS_BY_MODE = Object.freeze({
   skeleton: ["mode_skeleton", "pitch_-15", "swap", "mirror"],
   silhouette: ["mode_silhouette", "pitch_0", "mirror", "qr_locked_mode"],
@@ -74,7 +88,7 @@ export function getPitchMentorTipKey(deg) {
  * @property {HTMLButtonElement} pozyStripEl
  * @property {HTMLElement} pozySlotEl
  * @property {HTMLElement} pozyTextEl
- * @property {(p: { defaultText: string, mode: import("../../core/types.js").TrackingMode, noHumanBlocked: boolean, puzzled: boolean }) => void} syncStrip
+ * @property {(p: { defaultText: string, mode: import("../../core/types.js").TrackingMode, noHumanBlocked: boolean, puzzled: boolean, lang?: unknown }) => void} syncStrip
  * @property {(key: CalibrationMentorTipKey, opts?: { wink?: boolean, playSound?: boolean }) => void} explain
  * @property {() => void} cycleTip
  * @property {() => void} clearExplanation
@@ -99,29 +113,24 @@ export function createCalibrationMentorView() {
   noHumanMascotWrap.className = "calib-no-human-mascot";
   noHumanMascotWrap.setAttribute("aria-hidden", "true");
 
-  const noHumanTitle = document.createElement("h3");
+  const noHumanTitle = markI18n(document.createElement("h3"), "calib.m.noHumTitle");
   noHumanTitle.className = "calib-no-human-title";
-  noHumanTitle.textContent = "Не нашёл человека на фото";
 
-  const noHumanSub = document.createElement("p");
+  const noHumanSub = markI18n(document.createElement("p"), "calib.m.noHumDesc");
   noHumanSub.className = "calib-no-human-sub";
-  noHumanSub.textContent =
-    "Выбери другой кадр или обрежь ближе. Для сложных силуэтов точки можно расставить вручную";
 
   const noHumanBtns = document.createElement("div");
   noHumanBtns.className = "calib-no-human-btns";
 
-  const pickOtherBtn = document.createElement("button");
+  const pickOtherBtn = markI18n(document.createElement("button"), "calib.m.pickOther");
   pickOtherBtn.id = "calib-btn-pick-other";
   pickOtherBtn.type = "button";
   pickOtherBtn.className = "btn-pearl btn-pearl--pill calib-no-human-primary";
-  pickOtherBtn.textContent = "Выбрать другое фото";
 
-  const manualPlaceBtn = document.createElement("button");
+  const manualPlaceBtn = markI18n(document.createElement("button"), "calib.m.placeMan");
   manualPlaceBtn.id = "calib-btn-manual-place";
   manualPlaceBtn.type = "button";
   manualPlaceBtn.className = "calib-no-human-secondary";
-  manualPlaceBtn.textContent = "Расставить вручную";
 
   noHumanBtns.append(pickOtherBtn, manualPlaceBtn);
   noHumanCardEl.append(noHumanMascotWrap, noHumanTitle, noHumanSub, noHumanBtns);
@@ -148,7 +157,7 @@ export function createCalibrationMentorView() {
   pozyStripEl.type = "button";
   pozyStripEl.className = "calib-pozy-strip";
   pozyStripEl.setAttribute("aria-live", "polite");
-  pozyStripEl.setAttribute("aria-label", "Подсказка Пози — нажми для объяснения");
+  markI18n(pozyStripEl, "calib.mentorAria", "aria");
 
   const pozySlotEl = document.createElement("span");
   pozySlotEl.id = "calib-hint-pozy";
@@ -179,12 +188,14 @@ export function createCalibrationMentorView() {
   pozyTextEl.textContent = CALIBRATION_MENTOR_TIPS.default_skeleton;
   pozyStripEl.append(pozySlotEl, pozyTextEl);
 
-  /** @type {string | null} */
+  /** @type {CalibrationMentorTipKey | null} */
   let overrideKey = null;
   /** @type {import("../../core/types.js").TrackingMode} */
   let activeMode = "skeleton";
   let isNoHumanBlocked = false;
   let defaultText = CALIBRATION_MENTOR_TIPS.default_skeleton;
+  /** @type {unknown} */
+  let currentLang = "RU";
   /** @type {"happy" | "puzzled"} */
   let defaultExpr = "happy";
   let isWinking = false;
@@ -199,7 +210,7 @@ export function createCalibrationMentorView() {
 
   function renderStrip() {
     pozyTextEl.textContent =
-      overrideKey !== null ? CALIBRATION_MENTOR_TIPS[overrideKey] : defaultText;
+      overrideKey !== null ? getCalibrationMentorTip(overrideKey, currentLang) : defaultText;
     pozyStripEl.classList.toggle("is-explaining", overrideKey !== null);
     const expr = isWinking ? "wink" : defaultExpr;
     const mascot = ensureStripMascot();
@@ -209,9 +220,10 @@ export function createCalibrationMentorView() {
     }
   }
 
-  /** @param {{ defaultText: string, mode: import("../../core/types.js").TrackingMode, noHumanBlocked: boolean, puzzled: boolean }} p */
+  /** @param {{ defaultText: string, mode: import("../../core/types.js").TrackingMode, noHumanBlocked: boolean, puzzled: boolean, lang?: unknown }} p */
   function syncStrip(p) {
     const prevPuzzled = defaultExpr === "puzzled";
+    if (p.lang !== undefined) currentLang = p.lang;
     activeMode = p.mode;
     isNoHumanBlocked = p.noHumanBlocked;
     defaultText = p.defaultText;
@@ -234,7 +246,7 @@ export function createCalibrationMentorView() {
 
   /** @param {CalibrationMentorTipKey} key @param {{ wink?: boolean, playSound?: boolean }} [opts] */
   function explain(key, opts = {}) {
-    if (!CALIBRATION_MENTOR_TIPS[key]) return;
+    if (!Object.prototype.hasOwnProperty.call(CALIBRATION_MENTOR_TIP_KEYS, key)) return;
     overrideKey = key;
     clearWinkTimer();
     if (opts.wink) {
@@ -269,7 +281,7 @@ export function createCalibrationMentorView() {
     overrideKey = null;
     isNoHumanBlocked = false;
     defaultExpr = "happy";
-    defaultText = CALIBRATION_MENTOR_TIPS.default_skeleton;
+    defaultText = getCalibrationMentorTip("default_skeleton", currentLang);
     clearWinkTimer();
     setNoHumanVisible(false);
     renderStrip();

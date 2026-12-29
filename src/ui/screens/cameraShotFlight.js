@@ -1,5 +1,6 @@
 /** Анимация полёта снимка в миниатюру Галереи, прыжок миниатюры и бейдж серии (`> 1`). */
 import { getShotImageSrc } from "../../core/galleryLogic.js";
+import { t } from "../../core/i18n.js";
 import { AudioFX } from "../../services/audioFx.js";
 import { Haptics } from "../../services/hapticsService.js";
 import { getState } from "../../state/store.js";
@@ -47,19 +48,19 @@ export function createCameraShotFlight(options) {
   /** @type {ReturnType<typeof setTimeout> | null} */
   let popClearTimer = null;
 
-  /** @param {import("../../core/types.js").CapturedShot[]} shots */
-  function syncGalleryThumb(shots) {
+  /** @param {import("../../core/types.js").CapturedShot[]} shots @param {unknown} [lang] */
+  function syncGalleryThumb(shots, lang = getState().settings.lang) {
     const count = Array.isArray(shots) ? shots.length : 0;
     const latest = count > 0 ? shots[0] : null;
     const src = latest ? getShotImageSrc(latest) : "";
     const badgeNum = latest && src && burstBadgeCount > 1 ? burstBadgeCount : 0;
-    const key = `${count}:${latest?.id || ""}:${src}:${badgeNum}`;
+    const key = `${lang}:${count}:${latest?.id || ""}:${src}:${badgeNum}`;
     if (key === renderedThumbKey) return;
     renderedThumbKey = key;
 
     if (!latest || !src) {
       btnGallery.replaceChildren(createUiIcon("gallery", 18, 1.9));
-      btnGallery.setAttribute("aria-label", "Открыть галерею");
+      btnGallery.setAttribute("aria-label", t("cam.openGallery", lang));
       return;
     }
 
@@ -102,7 +103,7 @@ export function createCameraShotFlight(options) {
     } else if (img) {
       btnGallery.replaceChildren(img);
     }
-    btnGallery.setAttribute("aria-label", `Открыть галерею (${count})`);
+    btnGallery.setAttribute("aria-label", t("cam.openGalleryN", lang, { n: count }));
   }
 
   /** @param {number} count @param {import("../../core/types.js").CapturedShot[]} [shots] */

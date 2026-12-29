@@ -1,5 +1,7 @@
 import { getShotImageSrc } from "../../core/galleryLogic.js";
 import { DEFAULT_XRAY_ASPECT } from "../../core/galleryXrayGeometryLogic.js";
+import { t } from "../../core/i18n.js";
+import { getLocalizedPoseName } from "../../core/i18nCatalogEn.js";
 import { shouldShowShotBreakdown } from "../../core/shotBreakdownLogic.js";
 import { createPoseRefMedia, resolvePosePhotoSrc } from "../poseRefMedia.js";
 import { buildXraySkeletonHost, refreshXraySkeletonAspect } from "./galleryXrayView.js";
@@ -16,7 +18,7 @@ const MAX_ASPECT_CACHE_SIZE = 64;
 
 /** @type {Map<string, number>} */
 const shotAspectCache = new Map();
-/** @type {WeakMap<HTMLElement, { shotId: string, src: string, view: import("../../core/galleryV2Logic.js").GalleryShotView, reasons: readonly import("../../core/runtimeTypes.js").ShotBreakdownReason[] | null, focusedReasonIdx: number, onSelectJoint: ((jointIndex: number) => void) | null }>} */
+/** @type {WeakMap<HTMLElement, { shotId: string, src: string, view: import("../../core/galleryV2Logic.js").GalleryShotView, reasons: readonly import("../../core/runtimeTypes.js").ShotBreakdownReason[] | null, focusedReasonIdx: number, onSelectJoint: ((jointIndex: number) => void) | null, lang: import("../../core/types.js").UiLang }>} */
 const stageXraySnapshots = new WeakMap();
 
 /** @param {string} shotId @param {string} src */
@@ -94,15 +96,16 @@ function buildShotPhotoLayer(shot, title, syncCtx) {
 /**
  * @param {import("../../core/types.js").PoseReference} pose
  * @param {string} className
+ * @param {import("../../core/types.js").UiLang} [lang]
  */
-function buildPoseRefMediaBox(pose, className) {
+function buildPoseRefMediaBox(pose, className, lang = "RU") {
   const box = document.createElement("div");
   box.className = className;
   if (pose.bg) box.style.background = pose.bg;
   box.appendChild(
     createPoseRefMedia({
       src: resolvePosePhotoSrc(pose),
-      alt: pose.name,
+      alt: getLocalizedPoseName(pose, lang),
       framing: pose.framing || "full",
       photoPosition: pose.photoPosition,
       landmarks: pose.landmarks,
@@ -116,7 +119,7 @@ function buildPoseRefMediaBox(pose, className) {
 /**
  * Рендерит содержимое сцены Галереи (полный кадр + X-Ray или интерактивный сплит 50/50 со шторкой).
  * @param {HTMLElement} container
- * @param {{ shot: import("../../core/types.js").CapturedShot, view: import("../../core/galleryV2Logic.js").GalleryShotView, compareMode: import("../../core/galleryV2Logic.js").GalleryCompareMode, splitRatio?: number, xrayActive: boolean, xrayScanSeq: number, showBreakdown?: boolean, focusedReasonIdx?: number, onSelectJoint?: ((jointIndex: number) => void) | null, onCycleCompareLayout: () => void }} params
+ * @param {{ shot: import("../../core/types.js").CapturedShot, view: import("../../core/galleryV2Logic.js").GalleryShotView, compareMode: import("../../core/galleryV2Logic.js").GalleryCompareMode, splitRatio?: number, xrayActive: boolean, xrayScanSeq: number, showBreakdown?: boolean, focusedReasonIdx?: number, onSelectJoint?: ((jointIndex: number) => void) | null, onCycleCompareLayout: () => void, lang?: import("../../core/types.js").UiLang }} params
  */
 export function renderGalleryStageMedia(container, params) {
   const {
@@ -129,7 +132,8 @@ export function renderGalleryStageMedia(container, params) {
     showBreakdown = false,
     focusedReasonIdx = -1,
     onSelectJoint = null,
-    onCycleCompareLayout
+    onCycleCompareLayout,
+    lang = "RU"
   } = params;
   const pose = view.pose;
   const src = getShotImageSrc(shot);
@@ -144,7 +148,8 @@ export function renderGalleryStageMedia(container, params) {
     view,
     reasons,
     focusedReasonIdx,
-    onSelectJoint
+    onSelectJoint,
+    lang
   });
 
   if (compareMode === "split" && pose) {
@@ -172,14 +177,15 @@ export function renderGalleryStageMedia(container, params) {
           reasons,
           focusedReasonIdx,
           photoAspect,
-          onSelectJoint
+          onSelectJoint,
+          lang
         )
       );
     }
 
     const refPane = document.createElement("div");
     refPane.className = "gal-split-pane gal-split-pane--ref";
-    refPane.appendChild(buildPoseRefMediaBox(pose, "gal-split-media"));
+    refPane.appendChild(buildPoseRefMediaBox(pose, "gal-split-media", lang));
 
     const divider = document.createElement("div");
     divider.className = "gal-split-divider";
@@ -187,11 +193,11 @@ export function renderGalleryStageMedia(container, params) {
 
     const refTag = document.createElement("span");
     refTag.className = "gal-split-tag gal-split-tag--ref clear-glass";
-    refTag.textContent = "Эталон";
+    refTag.textContent = t("gal.refFallback", lang);
 
     const shotTag = document.createElement("span");
     shotTag.className = `gal-split-tag gal-split-tag--shot${view.isUnrecognized ? " gal-split-tag--unrecognized" : ""} clear-glass`;
-    shotTag.textContent = view.isUnrecognized ? "Нет позы" : "Твой кадр";
+    shotTag.textContent = t(view.isUnrecognized ? "gal.noPose" : "gal.yourShot", lang);
 
     split.append(shotPane, refPane, divider, refTag, shotTag);
     container.replaceChildren(split);
@@ -211,6 +217,7 @@ export function renderGalleryStageMedia(container, params) {
   const existingImg = canKeepPhoto
     ? /** @type {HTMLImageElement | null} */ (firstChild?.children?.[0] || null)
     : null;
+  if (existingImg && existingImg.alt !== view.title) existingImg.alt = view.title;
   if (!canKeepPhoto) {
     freshPhoto = buildShotPhotoLayer(shot, view.title, {
       container,
@@ -233,7 +240,15 @@ export function renderGalleryStageMedia(container, params) {
     vignette.setAttribute("aria-hidden", "true");
     overlays.push(
       vignette,
-      buildXraySkeletonHost(view, xrayActive, reasons, focusedReasonIdx, photoAspect, onSelectJoint)
+      buildXraySkeletonHost(
+        view,
+        xrayActive,
+        reasons,
+        focusedReasonIdx,
+        photoAspect,
+        onSelectJoint,
+        lang
+      )
     );
     if (xrayActive) {
       const scanner = document.createElement("div");
@@ -249,7 +264,7 @@ export function renderGalleryStageMedia(container, params) {
     pip.id = "gal-ref-pip";
     pip.type = "button";
     pip.className = "gal-ref-pip";
-    pip.setAttribute("aria-label", "Развернуть сравнение 50/50 с эталоном");
+    pip.setAttribute("aria-label", t("gal.expandSplit", lang));
     pip.addEventListener("pointerdown", (e) => e.stopPropagation());
     pip.addEventListener("click", (e) => {
       e.stopPropagation();
@@ -261,8 +276,8 @@ export function renderGalleryStageMedia(container, params) {
     pipExpand.textContent = "⤢ 50/50";
     const pipLabel = document.createElement("span");
     pipLabel.className = "gal-ref-pip-label";
-    pipLabel.textContent = "Эталон";
-    pip.append(buildPoseRefMediaBox(pose, "gal-ref-pip-media"), pipExpand, pipLabel);
+    pipLabel.textContent = t("gal.refFallback", lang);
+    pip.append(buildPoseRefMediaBox(pose, "gal-ref-pip-media", lang), pipExpand, pipLabel);
     overlays.push(pip);
   }
 

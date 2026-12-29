@@ -53,6 +53,7 @@ function buildMetaMaps(specs) {
     for (const pose of pack.poses) {
       poseMap[pose.id] = Object.freeze({
         packId: pack.id,
+        titleEn: pose.titleEn || pose.title,
         conditions: pose.conditions?.length ? [...pose.conditions] : [...conds],
         contexts: pose.contexts?.length ? [...pose.contexts] : [...ctxs],
         homeProp: pose.homeProp !== undefined ? pose.homeProp : homeProp,

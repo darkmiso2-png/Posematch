@@ -1,4 +1,6 @@
-import { MIST_COPY, resolvePhotoReadyText } from "../core/mistLoaderLogic.js";
+import { normalizeUiLang, t } from "../core/i18n.js";
+import { getMistCopy, resolvePhotoReadyText } from "../core/mistLoaderLogic.js";
+import { resolveUploadedPoseName } from "../core/poseNamingLogic.js";
 import { validatePhotoUploadEntry } from "../core/preCropLogic.js";
 import { extractImageFilesFromClipboard } from "../core/shareTargetLogic.js";
 import { PHOTO_FILE_INPUT_ACCEPT } from "../core/trackingModeLogic.js";
@@ -15,14 +17,6 @@ import { createImportAlertCard } from "./importAlertCard.js";
 import { buildPoseSheetHead } from "./poseQrSheetView.js";
 import { createSquircleMascot } from "./squircleMascot.js";
 import { createUiIcon } from "./uiIcons.js";
-
-const [TITLE_IDLE, SUB_IDLE] = ["Выбрать фото из галереи", "В полный рост или крупный портрет"];
-const [TITLE_DRAG, SUB_DRAG] = ["Отпусти фото, чтобы продолжить", "Сразу откроется обрезка"];
-/** @type {readonly string[]} */
-const UPLOAD_MENTOR_TIPS = [
-  "Фото остаётся только у тебя на телефоне — подойдёт даже скриншот из Pinterest",
-  "Никуда не загружаю кадр — нейросеть разбирает позу прямо на твоём устройстве"
-];
 
 /** @param {unknown} target */
 function isEditableTarget(target) {
@@ -41,8 +35,17 @@ function isEditableTarget(target) {
  * @param {Record<string, unknown>} [payload]
  */
 export function renderUploadPhotoSheet(panel, ctx, deps, payload = {}) {
+  const lang = normalizeUiLang(ctx.uiLang || deps.getState().settings.lang);
+  const [titleIdle, subIdle] = [t("poses.upPickTitle", lang), t("poses.upPickSub", lang)];
+  const [titleDrag, subDrag] = [t("poses.upDropTitle", lang), t("poses.upDropSub", lang)];
+  const mentorTips = [t("poses.upPrivNote", lang), t("poses.upPrivSub", lang)];
   let [processing, disposed, tipIdx] = [false, false, 0];
-  const head = buildPoseSheetHead("Новая поза из фото", "", () => ctx.close(true), "Закрыть");
+  const head = buildPoseSheetHead(
+    t("poses.upTitle", lang),
+    "",
+    () => ctx.close(true),
+    t("common.close", lang)
+  );
   head.classList.add("upload-sheet-head");
   const titleNode = head.querySelector("b");
   if (titleNode) {
@@ -67,8 +70,8 @@ export function renderUploadPhotoSheet(panel, ctx, deps, payload = {}) {
   const ic = Object.assign(document.createElement("span"), { className: "upload-dropzone-ic" });
   ic.setAttribute("aria-hidden", "true");
   ic.appendChild(createUiIcon("gallery", 23, 1.8));
-  const dropTitle = Object.assign(document.createElement("b"), { textContent: TITLE_IDLE });
-  const dropSub = Object.assign(document.createElement("span"), { textContent: SUB_IDLE });
+  const dropTitle = Object.assign(document.createElement("b"), { textContent: titleIdle });
+  const dropSub = Object.assign(document.createElement("span"), { textContent: subIdle });
   dropzone.append(ic, dropTitle, dropSub);
 
   const whisperBtn = Object.assign(document.createElement("button"), {
@@ -89,13 +92,13 @@ export function renderUploadPhotoSheet(panel, ctx, deps, payload = {}) {
   mascotSlot.appendChild(mascot.el);
   const whisperText = Object.assign(document.createElement("span"), {
     className: "upload-pozy-text",
-    textContent: UPLOAD_MENTOR_TIPS[0]
+    textContent: mentorTips[0]
   });
   whisperBtn.append(mascotSlot, whisperText);
   whisperBtn.addEventListener("click", () => {
-    tipIdx = (tipIdx + 1) % UPLOAD_MENTOR_TIPS.length;
+    tipIdx = (tipIdx + 1) % mentorTips.length;
     const isExplaining = tipIdx === 1;
-    whisperText.textContent = UPLOAD_MENTOR_TIPS[tipIdx];
+    whisperText.textContent = mentorTips[tipIdx];
     whisperBtn.classList.toggle("is-explaining", isExplaining);
     whisperBtn.setAttribute("aria-pressed", String(isExplaining));
     mascot.update({ fixedExpression: isExplaining ? "wink" : "happy" });
@@ -116,9 +119,9 @@ export function renderUploadPhotoSheet(panel, ctx, deps, payload = {}) {
     showAlert(
       {
         tone: e?.code === "empty" ? "warn" : "danger",
-        title: e?.title || "Этот файл не получится открыть",
-        desc: e?.desc || "Подойдёт обычное фото из галереи (до 20 МБ)",
-        actionLabel: "Выбрать другое фото",
+        title: e?.title || t("photo.openFailTitle", lang),
+        desc: e?.desc || t("photo.galleryHint", lang),
+        actionLabel: t("poses.upPickOther", lang),
         onAction: () => {
           if (processing) return;
           AudioFX.unlock(true);
@@ -134,8 +137,8 @@ export function renderUploadPhotoSheet(panel, ctx, deps, payload = {}) {
     processing = false;
     fileInput.value = "";
     dropzone.disabled = false;
-    dropTitle.textContent = TITLE_IDLE;
-    dropSub.textContent = SUB_IDLE;
+    dropTitle.textContent = titleIdle;
+    dropSub.textContent = subIdle;
   };
   /** @param {number | undefined} token */
   const isStale = (token) =>
@@ -145,7 +148,7 @@ export function renderUploadPhotoSheet(panel, ctx, deps, payload = {}) {
   /** @param {File | Blob | null | undefined} file */
   async function processFile(file) {
     if (!file || processing || disposed) return;
-    const check = validatePhotoUploadEntry(file);
+    const check = validatePhotoUploadEntry(file, lang);
     if (!check.ok) {
       showPhotoErr({ code: check.reason, title: check.title, desc: check.desc });
       fileInput.value = "";
@@ -157,10 +160,11 @@ export function renderUploadPhotoSheet(panel, ctx, deps, payload = {}) {
     dropzone.disabled = true;
 
     if (typeof deps.openPreCrop === "function") {
-      dropTitle.textContent = "Открываю фото...";
-      const token = deps.mistLoader?.start({ mode: "photo", text: "Открываю фото..." });
+      const openingText = t("poses.upOpening", lang);
+      dropTitle.textContent = openingText;
+      const token = deps.mistLoader?.start({ mode: "photo", text: openingText });
       try {
-        const loaded = await loadImageFile(file);
+        const loaded = await loadImageFile(file, { lang });
         if (isStale(token)) return;
         deps.mistLoader?.hideImmediate(token);
         AudioFX.opticalDroplet(true);
@@ -176,10 +180,11 @@ export function renderUploadPhotoSheet(panel, ctx, deps, payload = {}) {
       return;
     }
 
-    dropTitle.textContent = "Ищу позу на фото...";
-    const token = deps.mistLoader?.start({ mode: "photo", text: MIST_COPY.photoAnalyze });
+    const analyzeText = getMistCopy("photoAnalyze", lang);
+    dropTitle.textContent = analyzeText;
+    const token = deps.mistLoader?.start({ mode: "photo", text: analyzeText });
     try {
-      const loaded = await loadImageFile(file);
+      const loaded = await loadImageFile(file, { lang });
       if (isStale(token)) return;
       const cascade = await runImportPoseCascade(loaded.img, {
         aspect: loaded.aspect,
@@ -191,8 +196,8 @@ export function renderUploadPhotoSheet(panel, ctx, deps, payload = {}) {
         deps.mistLoader?.hideImmediate(token);
         showAlert({
           tone: "warn",
-          title: "Нейросеть ещё загружается",
-          desc: "Попробуй ещё раз через пару секунд"
+          title: t("poses.upAiWait", lang),
+          desc: t("poses.upAiWaitSub", lang)
         });
         return;
       }
@@ -203,6 +208,9 @@ export function renderUploadPhotoSheet(panel, ctx, deps, payload = {}) {
         s.savedCalibrations,
         `upload-${Date.now()}`
       );
+      if (lang === "EN") {
+        ref.name = resolveUploadedPoseName("", s.savedCalibrations, "EN");
+      }
       if (cascade.kind === "no_human_detected") {
         deps.mistLoader?.hideImmediate(token);
         AudioFX.softDismiss();
@@ -215,7 +223,7 @@ export function renderUploadPhotoSheet(panel, ctx, deps, payload = {}) {
       deps.openCalibrationDraft(ref);
       if (token !== undefined) {
         deps.mistLoader?.complete(token, {
-          readyText: resolvePhotoReadyText(true, cascade.kind)
+          readyText: resolvePhotoReadyText(true, cascade.kind, lang)
         });
       }
     } catch (err) {
@@ -261,18 +269,18 @@ export function renderUploadPhotoSheet(panel, ctx, deps, payload = {}) {
     e.preventDefault();
     if (processing) return;
     dropzone.classList.add("is-dragover");
-    dropTitle.textContent = TITLE_DRAG;
-    dropSub.textContent = SUB_DRAG;
+    dropTitle.textContent = titleDrag;
+    dropSub.textContent = subDrag;
   });
   dropzone.addEventListener("dragleave", () => {
     dropzone.classList.remove("is-dragover");
-    if (!processing) ((dropTitle.textContent = TITLE_IDLE), (dropSub.textContent = SUB_IDLE));
+    if (!processing) ((dropTitle.textContent = titleIdle), (dropSub.textContent = subIdle));
   });
   dropzone.addEventListener("drop", (e) => {
     e.preventDefault();
     dropzone.classList.remove("is-dragover");
-    dropTitle.textContent = TITLE_IDLE;
-    dropSub.textContent = SUB_IDLE;
+    dropTitle.textContent = titleIdle;
+    dropSub.textContent = subIdle;
     const file = e.dataTransfer?.files?.[0];
     if (file) void processFile(file);
   });
@@ -281,10 +289,13 @@ export function renderUploadPhotoSheet(panel, ctx, deps, payload = {}) {
     showAlert(
       {
         tone: "danger",
-        title: "Мало места для новых поз",
-        desc: "Удали пару старых в «Моих», чтобы освободить место",
+        title: t("imp.quotaTitle", lang),
+        desc: t("imp.quotaDesc", lang),
         ...(openMyPoses
-          ? { actionLabel: "Открыть «Мои»", onAction: () => (ctx.close(false), openMyPoses()) }
+          ? {
+              actionLabel: t("imp.quotaOpenMine", lang),
+              onAction: () => (ctx.close(false), openMyPoses())
+            }
           : {})
       },
       false

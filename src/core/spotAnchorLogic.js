@@ -1,8 +1,9 @@
 /** DOM-free геометрия, видимость и трекер дрейфа метки «Стой здесь» (`[AI-24]` Spot Anchor). */
 import { JOINT_VISIBILITY_THRESHOLD } from "./constants.js";
+import { normalizeUiLang, t } from "./i18n.js";
 import { resolvePoseFraming } from "./poseCatalogLogic.js";
 import { resolvePoseTrackingMode } from "./trackingModeLogic.js";
-import { PLAYLIST_HINT_DICTIONARY } from "./voiceHintsCatalog.js";
+import { PLAYLIST_HINT_DICTIONARY, resolveVoiceHintText } from "./voiceHintsCatalog.js";
 
 /**
  * @typedef {{ x: number, y: number }} SpotAnchorPos
@@ -13,7 +14,8 @@ import { PLAYLIST_HINT_DICTIONARY } from "./voiceHintsCatalog.js";
  *   userLandmarks: readonly import("./types.js").JointPoint[] | null | undefined,
  *   mirrorCamera?: boolean,
  *   active?: boolean,
- *   dragging?: boolean
+ *   dragging?: boolean,
+ *   lang?: unknown
  * }} SpotAnchorDriftInput
  * @typedef {{
  *   drifted: boolean,
@@ -33,9 +35,18 @@ const SPOT_DRIFT_ENTER_RADIUS = 0.14;
 const SPOT_DRIFT_EXIT_RADIUS = 0.1;
 const SPOT_DRIFT_ENTER_FRAMES = 3;
 const SPOT_DRIFT_EXIT_FRAMES = 2;
-export const SPOT_TAG_DEFAULT = "Стой здесь";
-export const SPOT_TAG_DRAGGING = "Перетяни, где стоять";
-const SPOT_TAG_DRIFTED = "Вернись сюда";
+
+/**
+ * Возвращает локализованную подпись метки «Стой здесь» (`RU | EN`).
+ * @param {"default" | "dragging" | "drifted"} kind
+ * @param {unknown} [lang]
+ * @returns {string}
+ */
+export function getSpotAnchorTagText(kind, lang = "RU") {
+  if (kind === "dragging") return t("spot.dragging", lang);
+  if (kind === "drifted") return t("spot.drifted", lang);
+  return t("spot.default", lang);
+}
 
 /** @type {Readonly<SpotAnchorPos>} */
 export const DEFAULT_SPOT_ANCHOR_POS = Object.freeze({ x: 0.5, y: 0.68 });
@@ -117,8 +128,9 @@ export function createSpotAnchorDriftTracker(options = {}) {
 
   /** @param {SpotAnchorDriftInput} input @returns {SpotAnchorDriftState} */
   function update(input) {
+    const lang = normalizeUiLang(input?.lang);
     const dragging = Boolean(input?.dragging);
-    const suppressed = (tagText) => ({
+    const suppressed = (/** @type {string} */ tagText) => ({
       drifted: false,
       distance: 0,
       anklesVisible: false,
@@ -128,12 +140,12 @@ export function createSpotAnchorDriftTracker(options = {}) {
     });
     if (!input?.active || !input?.anchorPos || dragging) {
       reset();
-      return suppressed(dragging ? SPOT_TAG_DRAGGING : SPOT_TAG_DEFAULT);
+      return suppressed(getSpotAnchorTagText(dragging ? "dragging" : "default", lang));
     }
     const ankles = computeAnkleMidpoint(input.userLandmarks, Boolean(input.mirrorCamera));
     if (!ankles.detected) {
       reset();
-      return suppressed(SPOT_TAG_DEFAULT);
+      return suppressed(getSpotAnchorTagText("default", lang));
     }
     const anchor = clampSpotAnchorPos(input.anchorPos);
     const distance = Math.hypot(ankles.x - anchor.x, ankles.y - anchor.y);
@@ -148,9 +160,15 @@ export function createSpotAnchorDriftTracker(options = {}) {
       drifted,
       distance,
       anklesVisible: true,
-      tagText: drifted ? SPOT_TAG_DRIFTED : SPOT_TAG_DEFAULT,
+      tagText: getSpotAnchorTagText(drifted ? "drifted" : "default", lang),
       hintId: drifted ? "spot_return_anchor" : null,
-      hint: drifted ? PLAYLIST_HINT_DICTIONARY.spot_return_anchor : ""
+      hint: drifted
+        ? resolveVoiceHintText(
+            "spot_return_anchor",
+            PLAYLIST_HINT_DICTIONARY.spot_return_anchor,
+            lang
+          )
+        : ""
     };
   }
 

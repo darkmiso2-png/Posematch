@@ -98,19 +98,3 @@ export function createImportAlertCard(opts) {
   }
   return card;
 }
-
-/**
- * Единая карточка нехватки памяти `localStorage` (`quotaExceeded`) с опциональной кнопкой «Открыть «Мои»».
- * @param {(() => void) | null | undefined} [onOpenMyPoses]
- * @returns {HTMLDivElement}
- */
-export function createQuotaAlertCard(onOpenMyPoses) {
-  return createImportAlertCard({
-    tone: "danger",
-    title: "Мало места для новых поз",
-    desc: "Удали пару старых в «Моих», чтобы освободить место",
-    ...(typeof onOpenMyPoses === "function"
-      ? { actionLabel: "Открыть «Мои»", onAction: onOpenMyPoses }
-      : {})
-  });
-}

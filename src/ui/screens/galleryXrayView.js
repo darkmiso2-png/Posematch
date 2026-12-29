@@ -1,4 +1,5 @@
 import { BONE_CONNECTIONS, JOINT_VISIBILITY_THRESHOLD } from "../../core/constants.js";
+import { t } from "../../core/i18n.js";
 import {
   DEFAULT_XRAY_ASPECT,
   mapNormalizedPointToXray,
@@ -12,22 +13,11 @@ import {
   shouldShowShotBreakdown
 } from "../../core/shotBreakdownLogic.js";
 import { syncGalleryXrayWhisper } from "./galleryMetaMentorView.js";
+import { applyHaloStyle, buildLagJointHit, mkXrayCircle, svgEl } from "./galleryXrayMarkers.js";
 
 export { resolveXrayViewBoxSize, syncGalleryXrayWhisper };
 
-const SVG_NS = "http://www.w3.org/2000/svg";
 const XRAY_KEYPOINTS = [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28];
-
-/** @param {string} tag @param {Record<string, string>} attrs */
-function svgEl(tag, attrs) {
-  const node = document.createElementNS(SVG_NS, tag);
-  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
-  return node;
-}
-
-/** @param {string} cx @param {string} cy @param {string} jIdx @param {Record<string, string>} extra */
-const mkCircle = (cx, cy, jIdx, extra) =>
-  svgEl("circle", { cx, cy, "data-joint-idx": jIdx, ...extra });
 
 /** @param {import("../../core/galleryV2Logic.js").AccuracyTier | string} t */
 const resolveColorArg = (t) =>
@@ -37,78 +27,6 @@ const resolveColorArg = (t) =>
       ? t
       : resolveXrayTierColor("neutral");
 
-/** @param {Element} el @param {boolean} focused @param {boolean} isRing */
-function applyHaloStyle(el, focused, isRing) {
-  el.classList.toggle("is-focused", focused);
-  el.setAttribute("r", isRing ? (focused ? "11.5" : "8.5") : focused ? "18" : "12.5");
-  el.setAttribute(
-    isRing ? "stroke-opacity" : "fill-opacity",
-    isRing ? (focused ? "0.95" : "0.72") : focused ? "0.32" : "0.2"
-  );
-  el.setAttribute("stroke-width", isRing ? (focused ? "2" : "1.3") : focused ? "2.6" : "1.8");
-}
-
-/**
- * @param {string} cx @param {string} cy @param {number} idx
- * @param {{ reasonIdx: number, text: string }} lagMeta @param {boolean} isFocused
- * @param {((jointIndex: number) => void) | null} onSelectJoint
- */
-function buildLagJointHit(cx, cy, idx, lagMeta, isFocused, onSelectJoint) {
-  const jStr = String(idx);
-  const g = svgEl("g", {
-    class: `gal-xray-joint-hit${isFocused ? " is-focused" : ""}`,
-    "data-joint-idx": jStr,
-    "data-reason-idx": String(lagMeta.reasonIdx),
-    role: "button",
-    tabindex: "0",
-    "aria-label": lagMeta.text || "Точка разбора позы"
-  });
-  const halo = mkCircle(cx, cy, jStr, {
-    fill: "var(--coat-c2)",
-    stroke: "var(--coat-c2)",
-    class: "gal-xray-halo"
-  });
-  const ring = mkCircle(cx, cy, jStr, {
-    fill: "none",
-    stroke: "var(--coat-c2)",
-    class: "gal-xray-halo-ring"
-  });
-  applyHaloStyle(halo, isFocused, false);
-  applyHaloStyle(ring, isFocused, true);
-  g.append(
-    halo,
-    ring,
-    mkCircle(cx, cy, jStr, {
-      r: "5.2",
-      fill: "#FFFFFF",
-      stroke: "var(--coat-c2)",
-      "stroke-width": "2",
-      class: "gal-xray-joint"
-    }),
-    mkCircle(cx, cy, jStr, {
-      r: "28",
-      fill: "transparent",
-      stroke: "none",
-      class: "gal-xray-joint-touch"
-    })
-  );
-  if (onSelectJoint) {
-    g.addEventListener("pointerdown", (e) => e.stopPropagation());
-    g.addEventListener("click", (e) => {
-      e.stopPropagation();
-      onSelectJoint(idx);
-    });
-    g.addEventListener("keydown", (e) => {
-      const ke = /** @type {KeyboardEvent} */ (e);
-      if (ke.key !== "Enter" && ke.key !== " ") return;
-      ke.preventDefault();
-      ke.stopPropagation();
-      onSelectJoint(idx);
-    });
-  }
-  return g;
-}
-
 /**
  * Строит SVG-скелет (`preserveAspectRatio="xMidYMid meet"`) с кликабельными `--coat-c2` суставами (1–3 причины).
  * @param {readonly import("../../core/types.js").JointPoint[] | null} landmarks
@@ -117,6 +35,7 @@ function buildLagJointHit(cx, cy, idx, lagMeta, isFocused, onSelectJoint) {
  * @param {number} [focusedIdx]
  * @param {number} [photoAspect]
  * @param {((jointIndex: number) => void) | null} [onSelectJoint]
+ * @param {import("../../core/types.js").UiLang} [lang]
  * @returns {SVGSVGElement}
  */
 export function buildXraySkeletonSvg(
@@ -125,7 +44,8 @@ export function buildXraySkeletonSvg(
   breakdownReasons = null,
   focusedIdx = -1,
   photoAspect = DEFAULT_XRAY_ASPECT,
-  onSelectJoint = null
+  onSelectJoint = null,
+  lang = "RU"
 ) {
   const { vw, vh } = resolveXrayViewBoxSize(photoAspect);
   const reasons = Array.isArray(breakdownReasons)
@@ -136,7 +56,10 @@ export function buildXraySkeletonSvg(
   reasons.forEach((reason, rIdx) => {
     const jIdx = resolveBreakdownJointAnchor(reason);
     if (jIdx !== null && !lagByJoint.has(jIdx)) {
-      lagByJoint.set(jIdx, { reasonIdx: rIdx, text: getBreakdownReasonText(reason.reasonId) });
+      lagByJoint.set(jIdx, {
+        reasonIdx: rIdx,
+        text: getBreakdownReasonText(reason.reasonId, lang)
+      });
     }
   });
 
@@ -145,7 +68,7 @@ export function buildXraySkeletonSvg(
       viewBox: `0 0 ${vw} ${vh}`,
       preserveAspectRatio: "xMidYMid meet",
       ...(lagByJoint.size > 0 && onSelectJoint
-        ? { role: "group", "aria-label": "Интерактивные точки разбора позы" }
+        ? { role: "group", "aria-label": t("gal.xrayGroupAria", lang) }
         : { "aria-hidden": "true" })
     })
   );
@@ -190,8 +113,8 @@ export function buildXraySkeletonSvg(
     const lagMeta = lagByJoint.get(idx);
     svg.appendChild(
       lagMeta
-        ? buildLagJointHit(cx, cy, idx, lagMeta, idx === focusedJoint, onSelectJoint)
-        : mkCircle(cx, cy, String(idx), {
+        ? buildLagJointHit(cx, cy, idx, lagMeta, idx === focusedJoint, onSelectJoint, lang)
+        : mkXrayCircle(cx, cy, String(idx), {
             r: "4.2",
             fill: "#FFFFFF",
             stroke: color,
@@ -256,6 +179,7 @@ export function updateGalleryXrayFocus(stageEl, dom, shot, focusedIdx, mascot = 
  * @param {number} focusedReasonIdx
  * @param {number} photoAspect
  * @param {((jointIndex: number) => void) | null} [onSelectJoint]
+ * @param {import("../../core/types.js").UiLang} [lang]
  * @returns {HTMLDivElement}
  */
 export function buildXraySkeletonHost(
@@ -264,7 +188,8 @@ export function buildXraySkeletonHost(
   reasons,
   focusedReasonIdx,
   photoAspect,
-  onSelectJoint = null
+  onSelectJoint = null,
+  lang = "RU"
 ) {
   const skel = document.createElement("div");
   skel.className = "gal-xray-skeleton";
@@ -277,7 +202,8 @@ export function buildXraySkeletonHost(
       reasons,
       focusedReasonIdx,
       photoAspect,
-      onSelectJoint
+      onSelectJoint,
+      lang
     )
   );
   return skel;
@@ -286,7 +212,7 @@ export function buildXraySkeletonHost(
 /**
  * Перестраивает `<svg>` внутри `.gal-xray-skeleton` после загрузки `<img>` с сохранением фокуса и кликов.
  * @param {HTMLElement} skel
- * @param {{ view: import("../../core/galleryV2Logic.js").GalleryShotView, reasons: readonly import("../../core/runtimeTypes.js").ShotBreakdownReason[] | null, focusedReasonIdx: number, onSelectJoint?: ((jointIndex: number) => void) | null }} snap
+ * @param {{ view: import("../../core/galleryV2Logic.js").GalleryShotView, reasons: readonly import("../../core/runtimeTypes.js").ShotBreakdownReason[] | null, focusedReasonIdx: number, onSelectJoint?: ((jointIndex: number) => void) | null, lang?: import("../../core/types.js").UiLang }} snap
  * @param {number} loadedAspect
  */
 export function refreshXraySkeletonAspect(skel, snap, loadedAspect) {
@@ -312,7 +238,8 @@ export function refreshXraySkeletonAspect(skel, snap, loadedAspect) {
       snap.reasons,
       focusIdx,
       loadedAspect,
-      snap.onSelectJoint ?? null
+      snap.onSelectJoint ?? null,
+      snap.lang ?? "RU"
     )
   );
 }

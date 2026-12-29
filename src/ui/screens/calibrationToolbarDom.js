@@ -1,20 +1,20 @@
 import { CALIBRATION_LOUPE_SIZE } from "../../core/calibrationLoupeLogic.js";
+import { markI18n } from "../i18nDom.js";
 import { createUiIcon } from "../uiIcons.js";
 
 /**
  * Создаёт стандартную кнопку тулбара Калибровки (иконка 13px + подпись в 1 строку).
  * @param {string} id
  * @param {import("../uiIcons.js").UiIconName} iconName
- * @param {string} label
+ * @param {string} i18nKey
  * @returns {HTMLButtonElement}
  */
-function createToolButton(id, iconName, label) {
+function createToolButton(id, iconName, i18nKey) {
   const btn = document.createElement("button");
   btn.id = id;
   btn.type = "button";
   btn.className = "calib-tool-btn";
-  const span = document.createElement("span");
-  span.textContent = label;
+  const span = markI18n(document.createElement("span"), i18nKey);
   btn.append(createUiIcon(iconName, 13, 1.9), span);
   return btn;
 }
@@ -30,20 +30,17 @@ function createSwapLrButton() {
   btn.className = "calib-tool-btn calib-tool-btn--swap";
   btn.setAttribute("aria-pressed", "false");
   btn.setAttribute("aria-disabled", "false");
-  btn.setAttribute("aria-label", "Поменять левую и правую стороны скелета");
-  btn.title = "Поменять левую и правую стороны скелета";
+  markI18n(markI18n(btn, "calib.swapLrAria", "aria"), "calib.swapLrAria", "title");
 
   const glyph = document.createElement("span");
   glyph.className = "calib-lr-glyph";
-  const leftSpan = document.createElement("span");
+  const leftSpan = markI18n(document.createElement("span"), "calib.leftShort");
   leftSpan.className = "calib-lr-l";
-  leftSpan.textContent = "Л";
   const arrowSpan = document.createElement("span");
   arrowSpan.className = "calib-lr-arrow";
   arrowSpan.textContent = "↔";
-  const rightSpan = document.createElement("span");
+  const rightSpan = markI18n(document.createElement("span"), "calib.rightShort");
   rightSpan.className = "calib-lr-r";
-  rightSpan.textContent = "П";
 
   glyph.append(leftSpan, arrowSpan, rightSpan);
   btn.appendChild(glyph);
@@ -98,11 +95,11 @@ export function createCalibrationToolbarDock() {
   const dockEl = document.createElement("div");
   dockEl.className = "calib-dock calib-dock--4 glass opal";
 
-  const undoBtn = createToolButton("calib-btn-undo", "undo", "Отменить");
+  const undoBtn = createToolButton("calib-btn-undo", "undo", "calib.undo");
   undoBtn.disabled = true;
   const swapLrBtn = createSwapLrButton();
-  const mirrorBtn = createToolButton("calib-btn-mirror", "flip", "Отразить");
-  const resetBtn = createToolButton("calib-btn-reset", "reset", "Сброс");
+  const mirrorBtn = createToolButton("calib-btn-mirror", "flip", "cam.dock.flip");
+  const resetBtn = createToolButton("calib-btn-reset", "reset", "common.reset");
   resetBtn.disabled = true;
 
   dockEl.append(undoBtn, swapLrBtn, mirrorBtn, resetBtn);

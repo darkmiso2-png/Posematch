@@ -1,4 +1,5 @@
 import { inferFacingModeFromDevice } from "./cameraHudLogic.js";
+import { t } from "./i18n.js";
 import { cloneLandmarks, getMirroredCopy } from "./poseMath.js";
 
 /**
@@ -85,38 +86,35 @@ export function resolveCameraMirrorState(input = {}) {
 
 /**
  * Тексты и состояние доступности кнопки «Честная передняя камера»
- * строго в терминологии «Передняя / Задняя».
+ * строго в терминологии «Передняя / Задняя» (`RU | EN`).
  * @param {CameraMirrorState} mirrorState
  * @param {boolean} [isBusy]
+ * @param {unknown} [lang]
  * @returns {FrontMirrorToggleCopy}
  */
-export function getFrontMirrorToggleCopy(mirrorState, isBusy = false) {
+export function getFrontMirrorToggleCopy(mirrorState, isBusy = false, lang = "RU") {
   if (mirrorState.isRearCamera) {
     return {
-      label: "Задняя камера: прямой кадр",
-      ariaLabel: "Зеркалирование отключено для задней камеры (прямой кадр)",
-      title: "На задней камере кадр всегда прямой",
+      label: t("cam.mirror.rearLabel", lang),
+      ariaLabel: t("cam.mirror.rearAria", lang),
+      title: t("cam.mirror.rearTitle", lang),
       disabled: true,
       pressed: false
     };
   }
-
   if (mirrorState.effectiveMirror) {
     return {
-      label: "Передняя: как в зеркале",
-      ariaLabel:
-        "Передняя камера: режим «как в зеркале». Нажми, чтобы включить честный неотзеркаленный кадр",
-      title: "Переключить на честный (неотзеркаленный) кадр",
+      label: t("cam.mirror.onLabel", lang),
+      ariaLabel: t("cam.mirror.onAria", lang),
+      title: t("cam.mirror.onTitle", lang),
       disabled: Boolean(isBusy),
       pressed: true
     };
   }
-
   return {
-    label: "Передняя: честный кадр",
-    ariaLabel:
-      "Передняя камера: честный неотзеркаленный кадр. Нажми, чтобы включить режим «как в зеркале»",
-    title: "Переключить на режим «как в зеркале»",
+    label: t("cam.mirror.offLabel", lang),
+    ariaLabel: t("cam.mirror.offAria", lang),
+    title: t("cam.mirror.offTitle", lang),
     disabled: Boolean(isBusy),
     pressed: false
   };

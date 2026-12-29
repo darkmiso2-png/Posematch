@@ -1,6 +1,8 @@
+import { t } from "../../core/i18n.js";
 import {
   isSilhouetteTrackingMode,
-  resolveEffectiveCameraOverlayStyle
+  resolveEffectiveCameraOverlayStyle,
+  resolvePoseTrackingBadge
 } from "../../core/trackingModeLogic.js";
 import { AudioFX } from "../../services/audioFx.js";
 import { Haptics } from "../../services/hapticsService.js";
@@ -130,7 +132,8 @@ export function applyCameraScreenHud(p) {
       captureMode: p.state.settings.captureMode,
       shootingRole: p.state.settings.shootingRole,
       hasCameraError,
-      ringRadius: p.ringRadius
+      ringRadius: p.ringRadius,
+      lang: p.state.settings.lang
     }
   );
   p.captureFx?.updateHoldArc({
@@ -171,7 +174,8 @@ export function syncCameraMirrorOverlays(deps, state) {
     hasCameraError,
     mirrorRef: state.settings.mirrorRef,
     effectiveCameraMirror,
-    flipX: Boolean(state.overlayTransform?.flipX)
+    flipX: Boolean(state.overlayTransform?.flipX),
+    lang: state.settings.lang
   });
 }
 
@@ -223,6 +227,7 @@ export function renderCameraScreenState(deps, state) {
     applyHudState
   } = deps;
   const r = state.runtime;
+  const lang = state.settings.lang;
   const hasCameraError = Boolean(r.cameraError);
   const streamReady = r.cameraReady && !hasCameraError;
   const cameraErrorInfo = getCameraErrorInfo();
@@ -231,15 +236,15 @@ export function renderCameraScreenState(deps, state) {
   topControls.syncMirrorControl(state, false);
   syncCameraMirrorOverlays({ viewport, photoOverlay, refPip }, state);
   if (hasCameraError || !state.activeReference) clearCanvasNow();
-  topControls.syncTimerCapsule(state.settings.timer);
-  topControls.syncFlashCapsule();
+  topControls.syncTimerCapsule(state.settings.timer, lang);
+  topControls.syncFlashCapsule(lang);
   dock.render(state);
   const noPoseUi = syncNoPoseUi(state);
   dock.setHidden(!noPoseUi.showDock);
   getGestures()?.syncHint();
   seriesBar.render(state);
   waveB?.syncFromState(state);
-  captureFx.syncGalleryThumb(state.shots);
+  captureFx.syncGalleryThumb(state.shots, lang);
   if (state.currentScreen === "camera") {
     captureFx.ensureListeners?.();
     hudMentor?.attach();
@@ -254,7 +259,7 @@ export function renderCameraScreenState(deps, state) {
   if (hasCameraError || state.currentScreen !== "camera") captureFx.setFocusMode(false);
 
   bottom.btnShutter.disabled = !streamReady;
-  topControls.syncSwitchControl();
+  topControls.syncSwitchControl(lang);
   if (waveB) {
     waveB.syncGuidesPitch(state);
   } else {
@@ -266,7 +271,8 @@ export function renderCameraScreenState(deps, state) {
       isCameraScreen: state.currentScreen === "camera",
       targetPitchDeg: state.activeReference?.targetPitchDeg ?? null,
       facingMode: topControls.getActiveFacingMode?.() || "",
-      hidePermissionPill: dock.isOpen() || seriesBar.hasBurstStatus()
+      hidePermissionPill: dock.isOpen() || seriesBar.hasBurstStatus(),
+      lang
     });
   }
 
@@ -279,10 +285,10 @@ export function renderCameraScreenState(deps, state) {
     denied.title.textContent =
       cameraErrorInfo && cameraErrorInfo.code !== "permission" && cameraErrorInfo.title
         ? cameraErrorInfo.title
-        : "Нет доступа к камере";
+        : t("cam.deniedTitle", lang);
     denied.msg.textContent = isPermErr
-      ? "Дай заглянуть в камеру — без неё не поймаю позу"
-      : r.cameraError || "Дай заглянуть в камеру — без неё не поймаю позу";
+      ? t("cam.deniedSub", lang)
+      : r.cameraError || t("cam.deniedSub", lang);
     if (denied.steps) denied.steps.hidden = !isPermErr;
     denied.btnRetryCam.hidden = cameraErrorInfo ? !cameraErrorInfo.canRetry : false;
   } else if (denied.steps) {
@@ -291,6 +297,12 @@ export function renderCameraScreenState(deps, state) {
 
   const showSilhouettePill = Boolean(state.activeReference) && isSilhouette && !hasCameraError;
   if (header.silhouettePill) {
+    const silLabel = resolvePoseTrackingBadge({ trackingMode: "silhouette" }, lang).cameraPillLabel;
+    if (header.silText) header.silText.textContent = silLabel;
+    header.silhouettePill.setAttribute?.(
+      "aria-label",
+      t("cam.silPillAria", lang, { label: silLabel })
+    );
     const wasPressed = header.silhouettePill.getAttribute?.("aria-pressed") === "true";
     header.silhouettePill.hidden = !showSilhouettePill;
     header.silhouettePill.classList?.toggle("is-show", showSilhouettePill);

@@ -1,9 +1,11 @@
+import { t } from "../../core/i18n.js";
 import {
   BREAKDOWN_HIDE_SCORE_THRESHOLD,
   getBreakdownReasonText,
   MAX_BREAKDOWN_REASONS,
   shouldShowShotBreakdown
 } from "../../core/shotBreakdownLogic.js";
+import { markI18n } from "../i18nDom.js";
 import { createSquircleMascot } from "../squircleMascot.js";
 
 /** @typedef {"score" | "best" | "unrecognized"} GalleryMentorTipKind */
@@ -68,9 +70,10 @@ export function createGalleryMiniMascot(slotEl, baseExpr = "happy") {
  * и возвращает `destroy()` для гарантированной очистки таймеров при уходе с экрана.
  * @param {HTMLElement} emptyBox
  * @param {() => void} onOpenCamera
+ * @param {import("../../core/types.js").UiLang} [lang]
  * @returns {{ destroy: () => void }}
  */
-export function mountGalleryEmptyState(emptyBox, onOpenCamera) {
+export function mountGalleryEmptyState(emptyBox, onOpenCamera, lang = "RU") {
   const mascot = createSquircleMascot({
     size: "sm",
     active: true,
@@ -79,16 +82,15 @@ export function mountGalleryEmptyState(emptyBox, onOpenCamera) {
   });
   const text = document.createElement("p");
   text.className = "gal-empty-text";
-  text.textContent = "Здесь появятся твои снимки";
+  markI18n(text, "gal.emptyTitle", "text", lang);
   const sub = document.createElement("p");
   sub.className = "gal-empty-sub";
-  sub.textContent =
-    "Снимки хранятся в памяти этой сессии — скачай или отправь нужные кадры до перезагрузки";
+  markI18n(sub, "gal.emptyDesc", "text", lang);
   const btnCamera = document.createElement("button");
   btnCamera.id = "gal-empty-camera";
   btnCamera.className = "btn-pearl btn-pearl--pill gal-empty-btn";
   btnCamera.type = "button";
-  btnCamera.textContent = "Перейти в камеру";
+  markI18n(btnCamera, "gal.goCamera", "text", lang);
   btnCamera.addEventListener("click", onOpenCamera);
   emptyBox.replaceChildren(mascot.el, text, sub, btnCamera);
   return { destroy: () => mascot.destroy() };
@@ -100,8 +102,9 @@ export function mountGalleryEmptyState(emptyBox, onOpenCamera) {
  * @param {import("../../core/galleryV2Logic.js").GalleryShotView} view
  * @param {string} detailsLabel
  * @param {import("../../core/galleryBurstLogic.js").ShotBurstMeta | null} [burstMeta]
+ * @param {import("../../core/types.js").UiLang} [lang]
  */
-export function syncGalleryMetaRow(dom, view, detailsLabel, burstMeta = null) {
+export function syncGalleryMetaRow(dom, view, detailsLabel, burstMeta = null, lang = "RU") {
   dom.metaTitle.textContent = view.title;
   if (view.showScore) {
     dom.metaScore.hidden = false;
@@ -113,9 +116,7 @@ export function syncGalleryMetaRow(dom, view, detailsLabel, burstMeta = null) {
     dom.metaScore.classList.remove("is-muted");
     dom.metaScore.setAttribute(
       "aria-label",
-      view.canXray
-        ? `Точность ${view.score}% — нажми для разбора Пози`
-        : `Точность ${view.score}% — пояснение Пози`
+      t(view.canXray ? "gal.scoreBreakAria" : "gal.scoreExpAria", lang, { score: view.score })
     );
   } else if (view.isUnrecognized) {
     dom.metaScore.hidden = false;
@@ -124,10 +125,11 @@ export function syncGalleryMetaRow(dom, view, detailsLabel, burstMeta = null) {
     delete dom.metaScore.dataset.tier;
     delete dom.metaScore.dataset.xrayTier;
     dom.metaScore.classList.add("is-muted");
-    dom.metaScore.setAttribute("aria-label", "0% — почему поза не распознана");
+    dom.metaScore.setAttribute("aria-label", t("gal.zeroAria", lang));
   } else {
     dom.metaScore.hidden = true;
     dom.metaScore.textContent = "";
+    dom.metaScore.removeAttribute("aria-label");
     delete dom.metaScore.dataset.tier;
     delete dom.metaScore.dataset.xrayTier;
     dom.metaScore.classList.remove("is-muted");
@@ -136,12 +138,15 @@ export function syncGalleryMetaRow(dom, view, detailsLabel, burstMeta = null) {
   if (burstMeta?.inGroup) {
     if (dom.metaBestInline) {
       dom.metaBestInline.hidden = !(burstMeta.isBest && !view.isUnrecognized);
-      dom.metaBestInline.setAttribute("aria-label", "Лучший кадр серии — почему Пози выбрал его");
+      dom.metaBestInline.setAttribute("aria-label", t("gal.bestAria", lang));
     }
     dom.metaDetails.textContent = burstMeta.labelText;
     return;
   }
-  if (dom.metaBestInline) dom.metaBestInline.hidden = true;
+  if (dom.metaBestInline) {
+    dom.metaBestInline.hidden = true;
+    dom.metaBestInline.removeAttribute("aria-label");
+  }
   dom.metaDetails.textContent = burstMeta?.wasCollapsedSingle
     ? detailsLabel
       ? `${burstMeta.labelText}, ${detailsLabel}`
@@ -154,52 +159,25 @@ export function syncGalleryMetaRow(dom, view, detailsLabel, burstMeta = null) {
  * @param {GalleryMentorTipKind} kind
  * @param {import("../../core/galleryV2Logic.js").GalleryShotView} view
  * @param {import("../../core/types.js").CapturedShot | null} shot
+ * @param {import("../../core/types.js").UiLang} [lang]
  * @returns {{ text: string, expression: import("../squircleMascot.js").PozyExpression }}
  */
-function buildGalleryMentorTipCopy(kind, view, shot) {
+function buildGalleryMentorTipCopy(kind, view, shot, lang = "RU") {
+  const p = { score: view.score };
   if (kind === "best") {
     return {
-      text:
-        view.score > 0
-          ? `Выбрал этот кадр: глаза открыты, лучшая резкость и ${view.score}% совпадения с позой`
-          : "Выбрал этот кадр: лучшая резкость и самый чистый момент в серии",
+      text: t(view.score > 0 ? "gal.bestScore" : "gal.bestSharp", lang, p),
       expression: "wink"
     };
   }
-  if (kind === "unrecognized") {
-    return {
-      text: "Не смог разглядеть фигуру — мало света или часть тела вышла за край. Сравни с эталоном или сделай ещё дубль",
-      expression: "puzzled"
-    };
-  }
-  if (view.status === "deleted") {
-    return {
-      text: `Поза удалена из каталога, но точность кадра ${view.score}% сохранилась — можешь переснять свободно`,
-      expression: "wink"
-    };
-  }
+  if (kind === "unrecognized") return { text: t("gal.unrecExp", lang), expression: "puzzled" };
+  if (view.status === "deleted") return { text: t("gal.delExp", lang, p), expression: "wink" };
   if (view.score >= BREAKDOWN_HIDE_SCORE_THRESHOLD) {
-    return {
-      text: `Почти 100% (${view.score}%) — поза поймана идеально, даже править ничего не нужно`,
-      expression: "wink"
-    };
+    return { text: t("gal.perfExp", lang, p), expression: "wink" };
   }
-  if (shouldShowShotBreakdown(shot)) {
-    return {
-      text: `Совпадение ${view.score}% — нажимай на светящиеся точки или советы внизу, покажу, что подправить`,
-      expression: "wink"
-    };
-  }
-  if (view.score >= 85) {
-    return {
-      text: `Отличное попадание (${view.score}%) — силуэт и пропорции почти один в один с эталоном`,
-      expression: "wink"
-    };
-  }
-  return {
-    text: `Точность ${view.score}% — сравни кадр с эталоном 50/50 или попробуй сделать ещё дубль`,
-    expression: "wink"
-  };
+  if (shouldShowShotBreakdown(shot)) return { text: t("gal.xrayExp", lang, p), expression: "wink" };
+  if (view.score >= 85) return { text: t("gal.greatExp", lang, p), expression: "wink" };
+  return { text: t("gal.compExp", lang, p), expression: "wink" };
 }
 
 /**
@@ -217,6 +195,7 @@ export function syncGalleryXrayWhisper(dom, params) {
   if (reasons.length === 0) {
     dom.xrayWhisper.hidden = true;
     dom.xrayWhisperText.textContent = "";
+    dom.xrayWhisper.removeAttribute("aria-label");
     dom.xrayWhisperStep.hidden = true;
     dom.xrayWhisperStepCount.textContent = "";
     delete dom.xrayWhisper.dataset.reasonIdx;
@@ -238,8 +217,8 @@ export function syncGalleryXrayWhisper(dom, params) {
   dom.xrayWhisper.setAttribute(
     "aria-label",
     reasons.length > 1
-      ? `Совет Пози ${safeIdx + 1} из ${reasons.length}: ${tipText}`
-      : `Совет Пози: ${tipText}`
+      ? t("gal.whisperStep", lang, { idx: safeIdx + 1, total: reasons.length, tip: tipText })
+      : t("gal.whisperOne", lang, { tip: tipText })
   );
   return true;
 }
@@ -264,9 +243,10 @@ export function createGalleryMentorController(dom) {
    * @param {GalleryMentorTipKind} kind
    * @param {import("../../core/galleryV2Logic.js").GalleryShotView} view
    * @param {import("../../core/types.js").CapturedShot | null} shot
+   * @param {import("../../core/types.js").UiLang} [lang]
    */
-  function open(kind, view, shot) {
-    const copy = buildGalleryMentorTipCopy(kind, view, shot);
+  function open(kind, view, shot, lang = "RU") {
+    const copy = buildGalleryMentorTipCopy(kind, view, shot, lang);
     activeKind = kind;
     miniMascot.show(copy.expression);
     dom.mentorTipText.textContent = copy.text;
@@ -288,19 +268,30 @@ export function createGalleryMentorController(dom) {
    * @param {GalleryMentorTipKind} kind
    * @param {import("../../core/galleryV2Logic.js").GalleryShotView} view
    * @param {import("../../core/types.js").CapturedShot | null} shot
+   * @param {import("../../core/types.js").UiLang} [lang]
    */
-  function toggle(kind, view, shot) {
+  function toggle(kind, view, shot, lang = "RU") {
     if (activeKind === kind && !dom.mentorTip.hidden) {
       hide();
       return false;
     }
-    open(kind, view, shot);
+    open(kind, view, shot, lang);
     return true;
+  }
+
+  /**
+   * @param {import("../../core/galleryV2Logic.js").GalleryShotView} view
+   * @param {import("../../core/types.js").CapturedShot | null} shot
+   * @param {import("../../core/types.js").UiLang} [lang]
+   */
+  function refresh(view, shot, lang = "RU") {
+    if (activeKind && !dom.mentorTip.hidden) open(activeKind, view, shot, lang);
   }
 
   return {
     open,
     toggle,
+    refresh,
     hide,
     destroy: () => {
       hide();

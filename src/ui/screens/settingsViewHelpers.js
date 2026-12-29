@@ -1,22 +1,23 @@
+import { markI18n } from "../i18nDom.js";
+
 const THRESHOLD_STOPS = /** @type {const} */ ([70, 75, 80, 85, 90, 95]);
 
-export const POZY_SETTINGS_SUBTITLES = /** @type {const} */ ([
-  "Твой тихий напарник по кадру",
-  "Привет! Готовы снимать",
-  "Удачный ракурс уже близко",
-  "Притомился и спит"
+export const POZY_SETTINGS_SUBTITLE_KEYS = /** @type {const} */ ([
+  "set.heroSub",
+  "set.heroGreet",
+  "set.heroHint",
+  "set.heroSleep"
 ]);
 
 export const POZY_EXPRESSIONS = /** @type {const} */ (["idle", "happy", "wink", "squint"]);
 
 /**
- * @param {string} text
+ * @param {string} key
  */
-export function createSectionLabel(text) {
+export function createSectionLabel(key) {
   const el = document.createElement("div");
   el.className = "set-label";
-  el.textContent = text;
-  return el;
+  return markI18n(el, key);
 }
 
 export function createSettingsCard() {
@@ -44,14 +45,14 @@ export function createToggleRow(key, title, sub, onToggle, btnClass = "set-row")
   const copy = document.createElement("div");
   const titleEl = document.createElement("div");
   titleEl.className = "set-title";
-  titleEl.textContent = title;
+  markI18n(titleEl, title);
   copy.appendChild(titleEl);
   /** @type {HTMLDivElement | null} */
   let subEl = null;
   if (sub) {
     subEl = document.createElement("div");
     subEl.className = "set-sub";
-    subEl.textContent = sub;
+    markI18n(subEl, sub);
     copy.appendChild(subEl);
   }
 
@@ -96,7 +97,9 @@ export function createToggleRow(key, title, sub, onToggle, btnClass = "set-row")
  * @template {string | number} T
  * @param {{
  *   ariaLabel: string,
- *   options: ReadonlyArray<readonly [T, string]>,
+ *   options: ReadonlyArray<
+ *     readonly [T, string] | readonly [T, string, Readonly<Record<string, string | number>>]
+ *   >,
  *   extraClass?: string,
  *   tabnum?: boolean,
  *   onSelect: (val: T) => void
@@ -110,7 +113,7 @@ export function createSegmentedControl(cfg) {
   track.style.setProperty("--seg-count", String(options.length));
   track.style.setProperty("--seg-index", "0");
   track.setAttribute("role", "radiogroup");
-  track.setAttribute("aria-label", ariaLabel);
+  markI18n(track, ariaLabel, "aria");
 
   const thumb = document.createElement("span");
   thumb.className = "seg-sliding-thumb";
@@ -144,14 +147,14 @@ export function createSegmentedControl(cfg) {
   }
 
   /** @type {Array<{ value: T, btn: HTMLButtonElement }>} */
-  const items = options.map(([value, label]) => {
+  const items = options.map(([value, label, params]) => {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = `seg-item${tabnum ? " tabnum" : ""}`;
     btn.setAttribute("role", "radio");
     btn.setAttribute("aria-checked", "false");
     btn.dataset.value = String(value);
-    btn.textContent = label;
+    markI18n(btn, label, "text", "RU", params || null);
     btn.addEventListener("click", () => {
       if (btn.disabled) return;
       track.classList.remove("is-initializing");
@@ -192,7 +195,7 @@ export function createThresholdRow(onChange) {
   const label = document.createElement("label");
   label.className = "set-title";
   label.htmlFor = "set-threshold-range";
-  label.textContent = "Порог автозатвора";
+  markI18n(label, "set.threshold");
   const valEl = document.createElement("span");
   valEl.className = "set-slider-val tabnum";
   valEl.textContent = "85%";
@@ -222,7 +225,7 @@ export function createThresholdRow(onChange) {
   input.max = "95";
   input.step = "5";
   input.value = "85";
-  input.setAttribute("aria-label", "Порог автозатвора");
+  markI18n(input, "set.threshold", "aria");
 
   /** @param {number} rawVal @returns {number} */
   function syncVisual(rawVal) {

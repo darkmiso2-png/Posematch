@@ -1,3 +1,4 @@
+import { t } from "./i18n.js";
 import { autoTagPose } from "./poseAutoTagger.js";
 import { clamp, cloneLandmarks, isJointActive } from "./poseMath.js";
 
@@ -58,6 +59,20 @@ export const CALIBRATION_FRAMING_SELECTOR_OPTIONS = [
   },
   ...CALIBRATION_FRAMING_OPTIONS
 ];
+
+/**
+ * Локализованные варианты селектора кадрирования Калибровки (`RU | EN`).
+ * @param {unknown} [lang]
+ * @returns {CalibrationFramingSelectorOption[]}
+ */
+export function getCalibrationFramingSelectorOptions(lang = "RU") {
+  return [
+    { key: "auto", label: t("common.auto", lang), hint: t("calib.fr.hintAuto", lang) },
+    { key: "full", label: t("calib.fr.full", lang), hint: t("calib.fr.hintAuto", lang) },
+    { key: "waist", label: t("calib.fr.waist", lang), hint: t("calib.fr.hintWaist", lang) },
+    { key: "closeup", label: t("calib.fr.closeup", lang), hint: t("calib.fr.hintCloseup", lang) }
+  ];
+}
 
 /**
  * @typedef {Object} LoupePlacement

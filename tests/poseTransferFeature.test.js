@@ -71,7 +71,7 @@ describe("settingsLogic (AppSettings contract)", () => {
     expect(res.coating).toBe("mint");
     expect(res.soundProfile).toBe("studio");
     expect(res.shutterSoundId).toBe("leica");
-    expect(res.lang).toBe("RU");
+    expect(res.lang).toBe("EN");
     expect(res.hintLang).toBe("EN");
   });
 

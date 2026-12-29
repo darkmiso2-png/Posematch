@@ -8,7 +8,8 @@ import { POSE_HINT_DICTIONARY } from "../core/voiceHintsCatalog.js";
  * Выделено из `cameraFrameGates.js` для соблюдения бюджета строк.
  * @param {import("./cameraFrameGates.js").ResolveHintInput} p
  * @param {{
- *   lightSampler: import("../core/engineTypes.js").FrameLightSamplerService,
+ *   cameraAdapter?: import("../core/cameraAdapterTypes.js").CameraSessionAdapter | null,
+ *   lightSampler?: import("../core/engineTypes.js").FrameLightSamplerService | null,
  *   lastPitchSnapshot: import("../core/pitchGuidanceLogic.js").PitchGuidanceSnapshot | null,
  *   lastGazeResult: import("../core/gazeLockAnalyzer.js").GazeLockResult
  * }} deps
@@ -16,7 +17,11 @@ import { POSE_HINT_DICTIONARY } from "../core/voiceHintsCatalog.js";
 export function resolveCameraFrameHintAndSpeech(p, deps) {
   const caps = getEngineProfileCapabilities(p.engineProfile);
   const lightAnalysis = caps.useLightAnalyzer
-    ? deps.lightSampler.sample(p.video, p.userLandmarks, p.now).analysis
+    ? deps.cameraAdapter
+      ? deps.cameraAdapter.sampleLight(p.userLandmarks, p.now).analysis
+      : deps.lightSampler
+        ? deps.lightSampler.sample(p.video, p.userLandmarks, p.now).analysis
+        : INVALID_LIGHT_RESULT
     : INVALID_LIGHT_RESULT;
   const activeGate = p.gate.blocked ? p.gate : p.qGate.blocked && p.qGate.hintId ? p.qGate : null;
   const pitch = p.pitchSnapshot !== undefined ? p.pitchSnapshot : deps.lastPitchSnapshot;

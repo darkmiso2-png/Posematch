@@ -1,10 +1,12 @@
+import { t } from "../../core/i18n.js";
+import { markI18n } from "../i18nDom.js";
 import { createSquircleMascot } from "../squircleMascot.js";
 import { createUiIcon } from "../uiIcons.js";
 
 /** @type {readonly [import("../../core/faceTypes.js").FaceGuideStyle, string][]} */
 export const CALIBRATION_FACE_STYLES = [
-  ["oval", "Овал"],
-  ["axes", "Оси"]
+  ["oval", t("cam.dock.oval", "RU")],
+  ["axes", t("cam.dock.axes", "RU")]
 ];
 
 /**
@@ -29,7 +31,7 @@ export function createCalibrationPortraitDom() {
   faceStyleTrackEl.id = "calib-face-style-track";
   faceStyleTrackEl.className = "calib-face-style seg-track seg-track--2 glass opal";
   faceStyleTrackEl.setAttribute("role", "tablist");
-  faceStyleTrackEl.setAttribute("aria-label", "Стиль портретной направляющей");
+  markI18n(faceStyleTrackEl, "calib.guideAria", "aria");
   faceStyleTrackEl.style.setProperty("--seg-count", "2");
   faceStyleTrackEl.style.setProperty("--seg-index", "0");
   faceStyleTrackEl.hidden = true;
@@ -41,7 +43,7 @@ export function createCalibrationPortraitDom() {
 
   /** @type {Record<string, HTMLButtonElement>} */
   const styleButtonsMap = {};
-  for (const [styleKey, label] of CALIBRATION_FACE_STYLES) {
+  for (const [styleKey] of CALIBRATION_FACE_STYLES) {
     const btn = document.createElement("button");
     btn.id = styleKey === "oval" ? "calib-face-style-oval" : "calib-face-style-axes";
     btn.type = "button";
@@ -53,7 +55,7 @@ export function createCalibrationPortraitDom() {
     btn.setAttribute("aria-selected", styleKey === "oval" ? "true" : "false");
     btn.dataset.faceStyle = styleKey;
     btn.setAttribute("data-face-style", styleKey);
-    btn.textContent = label;
+    markI18n(btn, styleKey === "oval" ? "cam.dock.oval" : "cam.dock.axes");
     styleButtonsMap[styleKey] = btn;
     faceStyleTrackEl.appendChild(btn);
   }
@@ -74,13 +76,13 @@ export function createCalibrationPortraitDom() {
 
   const errorTextEl = document.createElement("span");
   errorTextEl.className = "calib-face-error-text";
-  errorTextEl.textContent = "Лицо не видно в кадре";
+  markI18n(errorTextEl, "calib.noFaceShort");
 
   const faceSwitchSkeletonBtn = document.createElement("button");
   faceSwitchSkeletonBtn.id = "calib-btn-switch-skeleton";
   faceSwitchSkeletonBtn.type = "button";
   faceSwitchSkeletonBtn.className = "calib-sparse-btn calib-face-switch-btn";
-  faceSwitchSkeletonBtn.textContent = "В «Скелет»";
+  markI18n(faceSwitchSkeletonBtn, "calib.toSkel");
 
   faceErrorCardEl.append(mascotWrap, errorTextEl, faceSwitchSkeletonBtn);
 
@@ -103,12 +105,12 @@ export function createCalibrationPortraitDom() {
   pitchBtn.type = "button";
   pitchBtn.className = "calib-pitch-btn clear-glass";
   pitchBtn.setAttribute("aria-pressed", "false");
-  pitchBtn.setAttribute("aria-label", "Целевой ракурс камеры: любой");
+  pitchBtn.setAttribute("aria-label", t("pitch.calAny", "RU"));
 
   const pitchLabelEl = document.createElement("span");
   pitchLabelEl.id = "calib-pitch-label";
   pitchLabelEl.className = "calib-pitch-label tabnum";
-  pitchLabelEl.textContent = "Ракурс";
+  pitchLabelEl.textContent = t("pitch.pill", "RU");
 
   pitchBtn.append(createUiIcon("tiltAngle", 13, 1.8), pitchLabelEl);
 

@@ -1,6 +1,7 @@
 import { buildGalleryStripItems } from "../../core/galleryBurstLogic.js";
 import { getShotImageSrc } from "../../core/galleryLogic.js";
 import { resolveGalleryShotView } from "../../core/galleryV2Logic.js";
+import { t } from "../../core/i18n.js";
 import { AudioFX } from "../../services/audioFx.js";
 import { Haptics } from "../../services/hapticsService.js";
 import { createUiIcon } from "../uiIcons.js";
@@ -147,6 +148,7 @@ function createThumbEntry(shotId, cache) {
  *   savedCalibrations: readonly import("../../core/types.js").PoseReference[],
  *   myPacks?: readonly import("../../core/ideasTypes.js").UserPack[],
  *   bestShotIds: ReadonlySet<string>,
+ *   lang?: import("../../core/types.js").UiLang,
  *   onSelect: (shotId: string, meta?: { isBurstSiblingSwitch: boolean }) => void
  * }} params
  */
@@ -158,6 +160,7 @@ export function renderGalleryFilmstrip(stripEl, params) {
     savedCalibrations,
     myPacks = [],
     bestShotIds,
+    lang = "RU",
     onSelect
   } = params;
 
@@ -177,13 +180,13 @@ export function renderGalleryFilmstrip(stripEl, params) {
   const activeGroupId =
     typeof activeShot?.burstGroupId === "string" ? activeShot.burstGroupId.trim() : "";
   const items = buildGalleryStripItems(shots);
-  const structureKey = items
+  const structureKey = `${lang}|${items
     .map((item) =>
       item.kind === "burstGroup"
         ? `G:${item.groupId}[${item.shots.map((s) => s.id).join(",")}]`
         : `S:${item.shot.id}`
     )
-    .join("|");
+    .join("|")}`;
   const needsRebuild = structureKey !== cache.structureKey || stripEl.children.length === 0;
 
   let flatIdx = 0;
@@ -202,7 +205,7 @@ export function renderGalleryFilmstrip(stripEl, params) {
       cache.entries.set(shot.id, entry);
     }
 
-    const view = resolveGalleryShotView(shot, presets, savedCalibrations, myPacks);
+    const view = resolveGalleryShotView(shot, presets, savedCalibrations, myPacks, lang);
     const isActive = activeId === shot.id;
     const isBest = bestShotIds.has(shot.id);
     const shotGroupId = typeof shot.burstGroupId === "string" ? shot.burstGroupId.trim() : "";
@@ -214,7 +217,12 @@ export function renderGalleryFilmstrip(stripEl, params) {
     entry.btn.setAttribute("aria-selected", String(isActive));
     entry.btn.setAttribute(
       "aria-label",
-      `${view.title}${isBest ? ", лучший кадр" : ""}, кадр ${flatIdx} из ${shots.length}`
+      t("gal.filmItem", lang, {
+        title: view.title,
+        best: isBest ? t("gal.filmBest", lang) : "",
+        n: flatIdx,
+        total: shots.length
+      })
     );
 
     const nextSrc = getShotImageSrc(shot);
@@ -233,7 +241,7 @@ export function renderGalleryFilmstrip(stripEl, params) {
         entry.btn.appendChild(bestEl);
         entry.bestEl = bestEl;
       }
-      entry.bestEl.title = inBurstGroup ? "Лучший кадр серии" : "Лучший дубль";
+      entry.bestEl.title = t(inBurstGroup ? "gal.bestShot" : "gal.bestTake", lang);
     } else if (entry.bestEl) {
       removeChildSafe(entry.btn, entry.bestEl);
       entry.bestEl = null;
@@ -251,7 +259,7 @@ export function renderGalleryFilmstrip(stripEl, params) {
         groupEl.className = "gal-burst-group";
         groupEl.dataset.burstGroupId = item.groupId;
         groupEl.setAttribute("role", "group");
-        groupEl.setAttribute("aria-label", `Серия из ${item.shots.length} кадров`);
+        groupEl.setAttribute("aria-label", t("gal.burstN", lang, { n: item.shots.length }));
         for (const sibling of item.shots) {
           groupEl.appendChild(syncThumb(sibling, true));
         }

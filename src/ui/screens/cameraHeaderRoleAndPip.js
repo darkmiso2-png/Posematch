@@ -1,7 +1,11 @@
 import { shouldMirrorReferencePreview } from "../../core/cameraMirrorLogic.js";
+import { t } from "../../core/i18n.js";
+import { getLocalizedPoseName } from "../../core/i18nCatalogEn.js";
 import { resolveEffectiveMirrorRef } from "../../core/overlayTransformLogic.js";
 import { AudioFX } from "../../services/audioFx.js";
 import { Haptics } from "../../services/hapticsService.js";
+import { getState } from "../../state/store.js";
+import { markI18n } from "../i18nDom.js";
 import { resolvePosePhotoSrc } from "../poseRefMedia.js";
 import { createUiIcon } from "../uiIcons.js";
 
@@ -70,13 +74,13 @@ export function createCameraMoreMenuController(deps) {
   });
 
   /**
-   * @param {{ timerSec: number, flashMode: import("../../core/types.js").FlashMode }} flags
+   * @param {{ timerSec: number, flashMode: import("../../core/types.js").FlashMode, lang?: unknown }} flags
    */
-  function syncActiveFlags({ timerSec, flashMode }) {
+  function syncActiveFlags({ timerSec, flashMode, lang = getState().settings.lang }) {
     /** @type {string[]} */
     const parts = [];
-    if (timerSec > 0) parts.push(`${timerSec}с`);
-    if (flashMode === "auto") parts.push("⚡ А");
+    if (timerSec > 0) parts.push(t("common.secShort", lang, { n: timerSec }));
+    if (flashMode === "auto") parts.push(t("cam.flashAutoShort", lang));
     else if (flashMode === "on") parts.push("⚡");
     const hasAny = parts.length > 0;
     moreDot.classList.toggle("is-show", hasAny);
@@ -114,11 +118,11 @@ export function createCameraRefPipCard(viewportBox) {
   card.className = "cam-pip-card clear-glass cam-dimmable";
   card.hidden = true;
   card.setAttribute("aria-expanded", "false");
-  card.setAttribute("aria-label", "Образец позы — нажми, чтобы увеличить");
+  markI18n(card, "cam.refPipAria", "aria");
 
   const img = document.createElement("img");
   img.className = "cam-pip-img";
-  img.alt = "Образец позы";
+  img.alt = t("cam.refPipTitle", getState().settings.lang);
   img.decoding = "async";
 
   const fallback = document.createElement("span");
@@ -129,7 +133,7 @@ export function createCameraRefPipCard(viewportBox) {
 
   const tag = document.createElement("span");
   tag.className = "cam-pip-tag";
-  tag.textContent = "Образец";
+  tag.textContent = t("cam.refPip", getState().settings.lang);
 
   card.append(img, fallback, tag);
   viewportBox.appendChild(card);
@@ -169,10 +173,13 @@ export function createCameraRefPipCard(viewportBox) {
    *   hasCameraError: boolean,
    *   mirrorRef?: boolean,
    *   effectiveCameraMirror?: boolean,
-   *   flipX?: boolean
+   *   flipX?: boolean,
+   *   lang?: unknown
    * }} p
    */
   function sync(p) {
+    const lang = p.lang ?? getState().settings.lang;
+    img.alt = t("cam.refPipTitle", lang);
     const refId = p.ref?.id || "";
     if (refId !== lastRefId) {
       lastRefId = refId;
@@ -212,7 +219,7 @@ export function createCameraRefPipCard(viewportBox) {
       fallback.hidden = true;
       img.src = src;
     }
-    tag.textContent = p.ref?.name || "Образец";
+    tag.textContent = getLocalizedPoseName(p.ref, lang) || t("cam.refPip", lang);
   }
 
   return {

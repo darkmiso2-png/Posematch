@@ -1,5 +1,6 @@
 import { AudioFX } from "../../services/audioFx.js";
 import { Haptics } from "../../services/hapticsService.js";
+import { markI18n } from "../i18nDom.js";
 import { createSquircleMascot } from "../squircleMascot.js";
 import { createUiIcon } from "../uiIcons.js";
 
@@ -23,7 +24,7 @@ export function mountCameraFreeShotView(options = {}) {
   const bar = document.createElement("div");
   bar.className = "cam-freepose-bar";
   bar.setAttribute("role", "group");
-  bar.setAttribute("aria-label", "Быстрый выбор позы");
+  markI18n(bar, "cam.freeQuickAria", "aria");
 
   const btnIdeas = document.createElement("button");
   btnIdeas.type = "button";
@@ -33,7 +34,7 @@ export function mountCameraFreeShotView(options = {}) {
   mascotSlot.className = "cam-freepose-pozy";
   mascotSlot.setAttribute("aria-hidden", "true");
   const ideasLbl = document.createElement("span");
-  ideasLbl.textContent = "Подкинь идею";
+  markI18n(ideasLbl, "ideas.surprise");
   btnIdeas.append(mascotSlot, ideasLbl);
   btnIdeas.addEventListener("click", () => {
     AudioFX.opticalDroplet(true);
@@ -46,7 +47,7 @@ export function mountCameraFreeShotView(options = {}) {
   btnChoose.id = "btn-cam-freepose-choose";
   btnChoose.className = "cam-freepose-btn";
   const chooseLbl = document.createElement("span");
-  chooseLbl.textContent = "Позы";
+  markI18n(chooseLbl, "tab.poses");
   btnChoose.append(createUiIcon("gridCatalog", 14, 2), chooseLbl);
   btnChoose.addEventListener("click", () => {
     AudioFX.tabClick();
@@ -59,7 +60,7 @@ export function mountCameraFreeShotView(options = {}) {
   btnUpload.id = "btn-cam-freepose-upload";
   btnUpload.className = "cam-freepose-btn";
   const uploadLbl = document.createElement("span");
-  uploadLbl.textContent = "Из фото";
+  markI18n(uploadLbl, "poses.fromPhoto");
   btnUpload.append(createUiIcon("upload", 14, 2), uploadLbl);
   btnUpload.addEventListener("click", () => {
     AudioFX.tabClick();

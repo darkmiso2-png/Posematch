@@ -1,3 +1,5 @@
+import { normalizeUiLang, t } from "../core/i18n.js";
+import { getLocalizedPackTitle } from "../core/i18nCatalogEn.js";
 import { findIdeaPoseLocation } from "../core/ideaPacksData.js";
 import { pluralPoses } from "../core/poseCatalogLogic.js";
 import { AudioFX } from "../services/audioFx.js";
@@ -20,6 +22,8 @@ import { Haptics } from "../services/hapticsService.js";
  * }} deps
  */
 export function createIdeasSheetHandlers(deps) {
+  const getLang = () => normalizeUiLang(deps.getState().settings?.lang);
+
   /**
    * @param {import("../core/ideasTypes.js").IdeaPack} pack
    * @param {boolean} [showToastOnSuccess]
@@ -35,7 +39,7 @@ export function createIdeasSheetHandlers(deps) {
     AudioFX.opticalDroplet(true);
     Haptics.tap();
     if (showToastOnSuccess) {
-      deps.onToast?.(res.added ? "Подборка добавлена в «Позы»" : "Подборка уже в «Позах»", {
+      deps.onToast?.(t(res.added ? "ideas.addedToast" : "ideas.alreadyToast", getLang()), {
         star: true
       });
     }
@@ -48,7 +52,7 @@ export function createIdeasSheetHandlers(deps) {
    * @returns {{ ok: true } | { ok: false, error: string }}
    */
   function handleShootIdeaPack(pack) {
-    if (!pack.poses.length) return { ok: false, error: "В подборке пока нет поз." };
+    if (!pack.poses.length) return { ok: false, error: t("ideas.packNoPoses", getLang()) };
     AudioFX.poseSelect(true);
     Haptics.tap();
     deps.closeSheet();
@@ -91,7 +95,9 @@ export function createIdeasSheetHandlers(deps) {
     AudioFX.softDismiss();
     Haptics.tick();
     if (res.removed) {
-      deps.onToast?.(`Подборка «${res.removed.title}» удалена из «Моих подборок»`);
+      const lang = getLang();
+      const title = getLocalizedPackTitle(res.removed, lang);
+      deps.onToast?.(t("ideas.packRemoved", lang, { title }));
     }
     return { ok: true, removed: res.removed };
   }
@@ -105,7 +111,7 @@ export function createIdeasSheetHandlers(deps) {
     if (!pose || !pose.id) {
       playErrorThud(true);
       Haptics.tick();
-      return { ok: false, error: "Не удалось открыть эту позу." };
+      return { ok: false, error: t("ideas.openPoseErr", getLang()) };
     }
     AudioFX.poseSelect(true);
     Haptics.tap();
@@ -131,7 +137,7 @@ export function createIdeasSheetHandlers(deps) {
     if (cleanIds.length === 0) {
       playErrorThud(true);
       Haptics.tick();
-      return { ok: false, error: "В твоей подборке пока нет поз." };
+      return { ok: false, error: t("ideas.setNoPoses", getLang()) };
     }
     AudioFX.poseSelect(true);
     Haptics.tap();
@@ -148,6 +154,7 @@ export function createIdeasSheetHandlers(deps) {
    * @returns {{ ok: true, pack: import("../core/ideasTypes.js").UserPack } | { ok: false, error: string }}
    */
   function handleSaveIdeaSet(poseIds) {
+    const lang = getLang();
     const uniqueIds = Array.isArray(poseIds)
       ? [...new Set(poseIds.filter((id) => typeof id === "string" && id.trim().length > 0))]
       : [];
@@ -157,22 +164,22 @@ export function createIdeasSheetHandlers(deps) {
     if (poses.length === 0) {
       playErrorThud(true);
       Haptics.tick();
-      return { ok: false, error: "В твоей подборке пока нет поз." };
+      return { ok: false, error: t("ideas.setNoPoses", lang) };
     }
     if (!deps.addCustomUserPack) {
-      return { ok: false, error: "Сохранение подборки сейчас недоступно." };
+      return { ok: false, error: t("ideas.saveUnavail", lang) };
     }
-    const title = `Из «Идей» (${pluralPoses(poses.length)})`;
+    const title = t("ideas.fromIdeas", lang, { count: pluralPoses(poses.length, lang) });
     const res = deps.addCustomUserPack(title, poses);
     if (!res.ok) {
       playErrorThud(true);
       Haptics.tick();
-      return { ok: false, error: res.error || "Не удалось сохранить подборку." };
+      return { ok: false, error: res.error || t("ideas.savePackErr", lang) };
     }
     deps.clearIdeaSet?.();
     AudioFX.opticalDroplet(true);
     Haptics.tap();
-    deps.onToast?.(`Сохранено в «Мои подборки»: «${res.pack.title}»`, { star: true });
+    deps.onToast?.(t("poses.savedPack", lang, { title: res.pack.title }), { star: true });
     return { ok: true, pack: res.pack };
   }
 

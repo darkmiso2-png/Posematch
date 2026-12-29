@@ -1,11 +1,13 @@
 /**
  * Синхронизаторы DOM и захват pointer для darkroom-этапа Pre-Crop одной позы.
  */
+import { t } from "../core/i18n.js";
 import {
   computeContainedFrameSize,
   formatPreCropCtaText,
   getPreCropMentorTip
 } from "../core/preCropLogic.js";
+import { applyI18nTree } from "./i18nDom.js";
 
 /** @param {import("./preCropDomBuilder.js").PreCropDom} dom @param {number} aspect */
 export function syncPreCropFrames(dom, aspect) {
@@ -29,12 +31,16 @@ export function syncPreCropFrames(dom, aspect) {
  *   resetDisabled: boolean,
  *   busy: boolean,
  *   errMsg: string,
- *   whisperExpanded: boolean
+ *   whisperExpanded: boolean,
+ *   lang?: unknown
  * }} v
  */
 export function syncPreCropCropDom(dom, v) {
-  dom.titleEl.textContent = "Выдели позу";
-  dom.resetLabelEl.textContent = "Сброс";
+  const lang = v.lang ?? "RU";
+  applyI18nTree(dom.screen, lang);
+  dom.photoImg.alt = t("crop.photoAlt", lang);
+  dom.titleEl.textContent = t("crop.title", lang);
+  dom.resetLabelEl.textContent = t("common.reset", lang);
   dom.resetBtn.disabled = v.resetDisabled;
   for (const el of [dom.rectEl, dom.handlesWrap]) {
     el.style.left = `${(v.rect.x * 100).toFixed(2)}%`;
@@ -45,18 +51,19 @@ export function syncPreCropCropDom(dom, v) {
   dom.handlesWrap.classList.toggle("is-panning", v.panning);
   dom.sizePill.hidden = !v.dragging;
   if (v.dragging) {
-    dom.sizePill.textContent = `${v.ratioId === "free" ? "Свободно" : v.ratioId} (${Math.round(v.rect.w * 100)}%)`;
+    const ratioLbl = v.ratioId === "free" ? t("crop.free", lang) : v.ratioId;
+    dom.sizePill.textContent = `${ratioLbl} (${Math.round(v.rect.w * 100)}%)`;
   }
   dom.ratioButtons.forEach((b) => {
     const active = b.dataset.ratio === v.ratioId;
     b.classList.toggle("is-active", active);
     b.setAttribute("aria-pressed", String(active));
   });
-  const err = v.tooSmall ? "Рамка слишком маленькая — раздвинь уголки" : v.errMsg;
+  const err = v.tooSmall ? t("crop.tooSmall", lang) : v.errMsg;
   dom.inlineErr.hidden = !err;
   if (err) dom.inlineErr.textContent = err;
 
-  dom.pozyTextEl.textContent = getPreCropMentorTip(v.ratioId, v.tooSmall, v.whisperExpanded);
+  dom.pozyTextEl.textContent = getPreCropMentorTip(v.ratioId, v.tooSmall, v.whisperExpanded, lang);
   dom.pozyWhisperBtn.classList.toggle("is-explaining", v.whisperExpanded && !v.tooSmall);
   dom.pozyWhisperBtn.setAttribute("aria-pressed", String(v.whisperExpanded && !v.tooSmall));
   dom.mascot.update({
@@ -64,7 +71,7 @@ export function syncPreCropCropDom(dom, v) {
   });
 
   dom.ctaBtn.disabled = v.busy || v.tooSmall;
-  dom.ctaBtn.textContent = formatPreCropCtaText(v.tooSmall);
+  dom.ctaBtn.textContent = formatPreCropCtaText(v.tooSmall, lang);
 }
 
 /** @param {HTMLElement | null} el @param {number | null} pointerId @param {boolean} acquire */

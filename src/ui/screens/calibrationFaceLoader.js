@@ -1,8 +1,10 @@
 import { sanitizeFaceReferencePose } from "../../core/facePoseLogic.js";
+import { t } from "../../core/i18n.js";
 import {
   detectFaceOnImage as detectFaceOnImageDefault,
   disposeFaceImageLandmarker as disposeFaceImageLandmarkerDefault
 } from "../../services/faceImageService.js";
+import { getState } from "../../state/store.js";
 import { resolvePosePhotoSrc } from "../poseRefMedia.js";
 
 const DEFAULT_MIST_DEFER_MS = 120;
@@ -11,7 +13,7 @@ const DEFAULT_MIST_DEFER_MS = 120;
  * @typedef {"idle" | "loading" | "ready" | "missing" | "error"} FaceLoadStatus
  *
  * @typedef {Object} CalibrationFaceLoaderDeps
- * @property {(img: HTMLImageElement | HTMLCanvasElement) => Promise<{ found: boolean, faceData: import("../../core/faceTypes.js").FaceReferencePose | null, error?: string }>} [detectFaceOnImage]
+ * @property {(img: HTMLImageElement | HTMLCanvasElement, lang?: unknown) => Promise<{ found: boolean, faceData: import("../../core/faceTypes.js").FaceReferencePose | null, error?: string }>} [detectFaceOnImage]
  * @property {() => Promise<void> | void} [disposeFaceImageLandmarker]
  * @property {import("../../core/types.js").MistLoaderController | null} [mistLoader]
  * @property {number} [mistDeferMs]
@@ -70,7 +72,10 @@ export function createCalibrationFaceLoader(deps = {}) {
     const tok = mistToken;
     mistToken = null;
     if (isReady) {
-      mistLoader.complete(tok, { readyText: "Портрет готов", playReadySound: false });
+      mistLoader.complete(tok, {
+        readyText: t("mist.photoReadyFace", getState().settings.lang),
+        playReadySound: false
+      });
     } else {
       mistLoader.hideImmediate(tok);
     }
@@ -85,7 +90,7 @@ export function createCalibrationFaceLoader(deps = {}) {
       if (seq !== requestSeq || status !== "loading" || mistLoader.isActive()) return;
       mistToken = mistLoader.start({
         mode: "photo",
-        text: "Ищу черты лица...",
+        text: t("calib.faceLoad", getState().settings.lang),
         playAppearSound: false
       });
     };
@@ -157,7 +162,7 @@ export function createCalibrationFaceLoader(deps = {}) {
       /** @type {import("../../core/faceTypes.js").FaceReferencePose | null} */
       let nextFace = null;
       try {
-        const res = await runDetect(targetImg);
+        const res = await runDetect(targetImg, getState().settings.lang);
         if (seq !== requestSeq) return;
         const clean = res?.found ? sanitizeFaceReferencePose(res.faceData) : null;
         if (clean && clean.autoDetected !== false) {

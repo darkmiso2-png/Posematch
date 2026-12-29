@@ -1,3 +1,5 @@
+import { normalizeUiLang, t } from "../../core/i18n.js";
+import { markI18n } from "../i18nDom.js";
 import { resolvePosePhotoSrc } from "../poseRefMedia.js";
 import { createSquircleMascot } from "../squircleMascot.js";
 import { createUiIcon } from "../uiIcons.js";
@@ -67,14 +69,15 @@ export function resolvePackCover(pack) {
  * Строит детерминированную сигнатуру видимости и состава полки «Мои подборки».
  * @param {boolean} visible
  * @param {readonly ResolvedPackCover[]} resolved
+ * @param {unknown} [lang]
  * @returns {string}
  */
-export function buildMyPacksSignature(visible, resolved) {
+export function buildMyPacksSignature(visible, resolved, lang = "RU") {
   const items = resolved.map(
     ({ pack, coverUrl }) =>
       `${pack.id}|${pack.title}|${pack.poses.length}|${coverUrl}|${pack.source}`
   );
-  return `${visible ? "1" : "0"}::${items.join(";")}`;
+  return `${visible ? "1" : "0"}::${normalizeUiLang(lang)}::${items.join(";")}`;
 }
 
 /**
@@ -99,17 +102,17 @@ export function buildPosesFilterRow(filterTabs, onSelectFilter) {
   const filterRow = document.createElement("div");
   filterRow.className = "filter-row";
   filterRow.setAttribute("role", "group");
-  filterRow.setAttribute("aria-label", "Фильтр поз");
+  markI18n(filterRow, "poses.filterAria", "aria");
 
   /** @type {Map<import("../../core/types.js").HubFilter, HTMLButtonElement>} */
   const filterBtns = new Map();
-  for (const [key, label] of filterTabs) {
+  for (const [key, labelKey] of filterTabs) {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "pill-chip tabnum";
     btn.dataset.filter = key;
     const span = document.createElement("span");
-    span.textContent = label;
+    markI18n(span, labelKey);
     btn.appendChild(span);
     btn.addEventListener("click", () => onSelectFilter(key));
     filterBtns.set(key, btn);
@@ -122,9 +125,10 @@ export function buildPosesFilterRow(filterTabs, onSelectFilter) {
 /**
  * Пустое состояние для «Мои (0)» со сквирклом Pozy.
  * @param {() => void} onUploadPhoto
+ * @param {unknown} [lang]
  * @returns {{ el: HTMLElement, destroy: () => void }}
  */
-export function buildEmptyMineState(onUploadPhoto) {
+export function buildEmptyMineState(onUploadPhoto, lang = "RU") {
   const box = document.createElement("div");
   box.className = "mine-empty";
 
@@ -137,18 +141,18 @@ export function buildEmptyMineState(onUploadPhoto) {
 
   const title = document.createElement("h2");
   title.className = "mine-empty-title";
-  title.textContent = "Своих поз пока нет";
+  title.textContent = t("poses.emptyMineTitle", lang);
 
   const sub = document.createElement("p");
   sub.className = "mine-empty-sub";
-  sub.textContent = "Загрузи любой кадр для вдохновения — повторим вместе";
+  sub.textContent = t("poses.emptyMineDesc", lang);
 
   const cta = document.createElement("button");
   cta.type = "button";
   cta.className = "btn-pearl mine-empty-cta";
   cta.appendChild(createUiIcon("plus", 15, 2.3));
   const label = document.createElement("span");
-  label.textContent = "Загрузить фото";
+  label.textContent = t("poses.uploadBtn", lang);
   cta.appendChild(label);
   cta.addEventListener("click", onUploadPhoto);
 
@@ -160,9 +164,10 @@ export function buildEmptyMineState(onUploadPhoto) {
  * Пустое состояние для фильтра или «Избранного» со сквирклом Pozy.
  * @param {boolean} favOnly
  * @param {() => void} onResetFilters
+ * @param {unknown} [lang]
  * @returns {{ el: HTMLElement, destroy: () => void }}
  */
-export function buildEmptyFilterState(favOnly, onResetFilters) {
+export function buildEmptyFilterState(favOnly, onResetFilters, lang = "RU") {
   const box = document.createElement("div");
   box.className = "empty-box glass";
 
@@ -174,12 +179,12 @@ export function buildEmptyFilterState(favOnly, onResetFilters) {
   });
 
   const text = document.createElement("span");
-  text.textContent = favOnly ? "В избранном пока нет поз" : "По выбранному фильтру поз нет";
+  text.textContent = t(favOnly ? "poses.emptyFavTitle" : "poses.emptyFilterTitle", lang);
 
   const resetBtn = document.createElement("button");
   resetBtn.type = "button";
   resetBtn.className = "empty-reset-btn";
-  resetBtn.textContent = "Сбросить фильтры";
+  resetBtn.textContent = t("poses.resetFilters", lang);
   resetBtn.addEventListener("click", onResetFilters);
 
   box.append(mascot.el, text, resetBtn);

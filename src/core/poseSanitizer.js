@@ -1,4 +1,5 @@
 import { FRAMING_LABELS, TOTAL_LANDMARKS } from "./constants.js";
+import { t } from "./i18n.js";
 import { normalizeLegacyAssetPhotoUrl } from "./legacyMigrationLogic.js";
 import { clamp, cloneLandmarks } from "./poseMath.js";
 import { normalizeTrackingMode } from "./trackingModeLogic.js";
@@ -91,12 +92,13 @@ export function sanitizeSafeId(raw, maxLen = MAX_POSE_ID_LENGTH) {
 /**
  * Валидация и нормализация названия пользовательской калибровки.
  * @param {string} rawName
- * @returns {{ ok: true, name: string } | { ok: false, name: string, error: string }}
+ * @param {unknown} [lang]
+ * @returns {{ ok: true, name: string } | { ok: false, name: string, code: "empty_name", error: string }}
  */
-export function validateCalibrationName(rawName) {
+export function validateCalibrationName(rawName, lang = "RU") {
   const normalized = sanitizeUserText(rawName, CALIBRATION_NAME_MAX_LENGTH);
   if (!normalized) {
-    return { ok: false, name: "", error: "Введи название позы — пустое имя сохранить нельзя." };
+    return { ok: false, name: "", code: "empty_name", error: t("calib.err.emptyName", lang) };
   }
   return { ok: true, name: normalized };
 }

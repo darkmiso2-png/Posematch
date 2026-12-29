@@ -1,4 +1,5 @@
 import { DEFAULT_SETTINGS } from "../core/constants.js";
+import { t } from "../core/i18n.js";
 import { normalizeLegacyAssetPhotoUrl } from "../core/legacyMigrationLogic.js";
 import {
   CALIBRATION_NAME_MAX_LENGTH,
@@ -53,15 +54,16 @@ function isQuotaError(err) {
  * @param {string} serialized
  * @param {string} quotaMsg
  * @param {string} failMsg
+ * @param {unknown} [lang]
  * @returns {StorageWriteResult}
  */
-function writeStorageItem(key, serialized, quotaMsg, failMsg) {
+function writeStorageItem(key, serialized, quotaMsg, failMsg, lang = "RU") {
   const storage = getStorage();
   if (!storage) {
     return {
       ok: false,
       quotaExceeded: false,
-      error: "Хранилище браузера недоступно."
+      error: t("storage.unavailable", lang)
     };
   }
   try {
@@ -118,14 +120,16 @@ export function loadSavedCalibrations() {
 
 /**
  * @param {import("../core/types.js").PoseReference[]} list
+ * @param {unknown} [lang]
  * @returns {StorageWriteResult}
  */
-export function saveCalibrationsList(list) {
+export function saveCalibrationsList(list, lang = "RU") {
   return writeStorageItem(
     CALIBRATIONS_KEY,
     JSON.stringify(list),
-    "Память браузера переполнена — удали старые позы, чтобы сохранить изменения.",
-    "Не удалось сохранить изменения в памяти устройства."
+    t("storage.quotaCalib", lang),
+    t("storage.failCalib", lang),
+    lang
   );
 }
 
@@ -158,14 +162,16 @@ export function loadSettings() {
 
 /**
  * @param {import("../core/types.js").AppSettings} settings
+ * @param {unknown} [lang]
  * @returns {StorageWriteResult}
  */
-export function saveSettings(settings) {
+export function saveSettings(settings, lang = settings?.lang) {
   return writeStorageItem(
     SETTINGS_KEY,
     JSON.stringify(settings),
-    "Память браузера переполнена — не удалось сохранить настройки.",
-    "Не удалось сохранить настройки в памяти устройства."
+    t("storage.quotaSettings", lang),
+    t("storage.failSettings", lang),
+    lang
   );
 }
 
@@ -187,15 +193,16 @@ export function loadLastActiveReferenceId() {
 /**
  * Сохранение ID последнего выбранного эталона.
  * @param {string | null} id
+ * @param {unknown} [lang]
  * @returns {StorageWriteResult}
  */
-export function saveLastActiveReferenceId(id) {
+export function saveLastActiveReferenceId(id, lang = "RU") {
   const storage = getStorage();
   if (!storage) {
     return {
       ok: false,
       quotaExceeded: false,
-      error: "Хранилище браузера недоступно."
+      error: t("storage.unavailable", lang)
     };
   }
   if (!id) {
@@ -207,15 +214,16 @@ export function saveLastActiveReferenceId(id) {
       return {
         ok: false,
         quotaExceeded: isQuotaError(err),
-        error: "Не удалось сбросить активную позу."
+        error: t("storage.clearActiveFail", lang)
       };
     }
   }
   return writeStorageItem(
     ACTIVE_REF_KEY,
     id,
-    "Память браузера переполнена — не удалось сохранить активную позу.",
-    "Не удалось сохранить активную позу в памяти устройства."
+    t("storage.quotaActive", lang),
+    t("storage.failActive", lang),
+    lang
   );
 }
 
@@ -249,13 +257,15 @@ export function loadPresetFavoriteOverrides() {
 /**
  * Сохранение переопределений избранного для встроенных пресетов.
  * @param {Readonly<Record<string, boolean>>} overrides
+ * @param {unknown} [lang]
  * @returns {StorageWriteResult}
  */
-export function savePresetFavoriteOverrides(overrides) {
+export function savePresetFavoriteOverrides(overrides, lang = "RU") {
   return writeStorageItem(
     PRESET_FAVORITES_KEY,
     JSON.stringify(overrides),
-    "Память браузера переполнена — не удалось сохранить избранные позы.",
-    "Не удалось сохранить избранные позы в памяти устройства."
+    t("storage.quotaFav", lang),
+    t("storage.failFav", lang),
+    lang
   );
 }

@@ -1,3 +1,5 @@
+import { normalizeUiLang, t } from "../../core/i18n.js";
+import { getLocalizedPoseName } from "../../core/i18nCatalogEn.js";
 import { pluralPoses } from "../../core/poseCatalogLogic.js";
 import { AudioFX } from "../../services/audioFx.js";
 import { playErrorThud } from "../../services/audioFxV13.js";
@@ -10,6 +12,7 @@ import { buildSeriesSaveForm, updateSeriesSaveForm } from "./posesSeriesSaveForm
  * @property {boolean} seriesMode
  * @property {readonly string[]} seriesIds
  * @property {readonly import("../../core/types.js").PoseReference[]} allPoses
+ * @property {import("../../core/types.js").UiLang} [lang]
  * @property {boolean} [savingPack]
  * @property {boolean} [selectOnMount]
  * @property {string} [packDraft]
@@ -39,6 +42,7 @@ function renderSeriesDock(dockWrap, params) {
     onStartSeries,
     onOpenSavePack
   } = params;
+  const lang = normalizeUiLang(params.lang);
 
   dockWrap.classList.toggle("is-hidden", !seriesMode);
   dockWrap.setAttribute("aria-hidden", String(!seriesMode));
@@ -66,26 +70,30 @@ function renderSeriesDock(dockWrap, params) {
   const chips = document.createElement("div");
   chips.className = "series-chips";
   chips.setAttribute("role", "list");
-  chips.setAttribute("aria-label", "Выбранные позы в серии");
+  chips.setAttribute("aria-label", t("poses.seriesListAria", lang));
 
   if (seriesIds.length === 0) {
     const hint = document.createElement("span");
     hint.className = "series-hint-empty";
-    hint.textContent = "Выбирай позы по порядку (1, 2, 3…)";
+    hint.textContent = t("poses.seriesEmpty", lang);
     chips.appendChild(hint);
   } else {
     seriesIds.forEach((id, idx) => {
       const pose = allPoses.find((p) => p.id === id);
       if (!pose) return;
+      const poseName = getLocalizedPoseName(pose, lang) || pose.name;
       const chip = document.createElement("button");
       chip.type = "button";
       chip.className = "series-chip";
-      chip.setAttribute("aria-label", `Убрать №${idx + 1} «${pose.name}» из серии`);
+      chip.setAttribute(
+        "aria-label",
+        t("poses.seriesRemove", lang, { n: idx + 1, name: poseName })
+      );
       const num = document.createElement("span");
       num.className = "series-chip-num tabnum";
       num.textContent = String(idx + 1);
       const name = document.createElement("span");
-      name.textContent = pose.name;
+      name.textContent = poseName;
       chip.append(num, name);
       chip.addEventListener("click", () => onToggleSeriesPose(id));
       chips.appendChild(chip);
@@ -103,7 +111,7 @@ function renderSeriesDock(dockWrap, params) {
   savePackBtn.disabled = seriesIds.length === 0;
   savePackBtn.appendChild(createUiIcon("layers", 14, 1.9));
   const saveLabel = document.createElement("span");
-  saveLabel.textContent = "В подборки";
+  saveLabel.textContent = t("poses.toPacks", lang);
   savePackBtn.appendChild(saveLabel);
   savePackBtn.addEventListener("click", () => {
     if (seriesIds.length === 0) return;
@@ -114,7 +122,7 @@ function renderSeriesDock(dockWrap, params) {
   ctaBtn.type = "button";
   ctaBtn.className = "btn-pearl series-cta-btn tabnum";
   ctaBtn.disabled = seriesIds.length === 0;
-  ctaBtn.textContent = `Снимать (${seriesIds.length}) →`;
+  ctaBtn.textContent = t("poses.shootN", lang, { n: seriesIds.length });
   ctaBtn.addEventListener("click", onStartSeries);
 
   actions.append(savePackBtn, ctaBtn);
@@ -211,6 +219,7 @@ export function createSeriesDockController(dockWrap, deps) {
       seriesMode: state.seriesMode,
       seriesIds: state.seriesIds,
       allPoses: catalogOf(state),
+      lang: normalizeUiLang(state.settings?.lang),
       savingPack,
       selectOnMount: shouldSelectOnMount,
       packDraft,
@@ -235,11 +244,12 @@ export function createSeriesDockController(dockWrap, deps) {
       onOpenSavePack: () => {
         const s = deps.getState();
         if (s.seriesIds.length === 0) return;
+        const lang = normalizeUiLang(s.settings?.lang);
         AudioFX.playTick();
         Haptics.tick();
         savingPack = true;
         selectOnMount = true;
-        packDraft = `Подборка (${pluralPoses(s.seriesIds.length)})`;
+        packDraft = t("packs.defaultTitle", lang, { count: pluralPoses(s.seriesIds.length, lang) });
         saveError = "";
         render(s);
       },
@@ -272,13 +282,14 @@ export function createSeriesDockController(dockWrap, deps) {
           render(s);
           return;
         }
+        const lang = normalizeUiLang(s.settings?.lang);
         AudioFX.opticalDroplet(true);
         Haptics.tap();
         resetForm();
         deps.clearSeriesSelection();
         deps.setHubFilter("all");
         deps.setHubFavOnly(false);
-        deps.onToast?.(`Сохранено в «Мои подборки»: «${res.pack.title}»`, { star: true });
+        deps.onToast?.(t("poses.savedPack", lang, { title: res.pack.title }), { star: true });
       }
     });
   }

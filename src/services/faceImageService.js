@@ -5,13 +5,13 @@
  * Использует AI-44 `#9E9E9E` альфа-препроцессинг и 15% padded fallback с обязательным `0×0` в `finally`.
  */
 
-import { FaceLandmarker } from "@mediapipe/tasks-vision";
 import {
   FACE_LANDMARKER_MODEL_URL,
   FACE_MODEL_LOAD_TIMEOUT_MS,
   IMAGE_PREPROCESS_PAD_RATIO
 } from "../core/constants.js";
 import { extractFacePoseFromDetection } from "../core/facePoseLogic.js";
+import { t } from "../core/i18n.js";
 import { remapCroppedLandmarks } from "../core/imageBorderCropLogic.js";
 import { cloneLandmarks, remapPaddedLandmarks } from "../core/poseMath.js";
 import {
@@ -25,6 +25,12 @@ import {
   getVisionFileset as getSharedVisionFileset,
   resetVisionFilesetCache
 } from "./mediapipeService.js";
+import { loadMediapipeTasksVision } from "./mediapipeTasksLoader.js";
+
+/**
+ * @typedef {import("@mediapipe/tasks-vision").FaceLandmarker} FaceLandmarker
+ * @typedef {typeof import("@mediapipe/tasks-vision").FaceLandmarker.createFromOptions} CreateFaceLandmarkerFn
+ */
 
 const IMAGE_FACE_CONFIDENCE = 0.4;
 
@@ -67,7 +73,7 @@ function parseImageFaceResult(raw, padLayout, borderCrop) {
  * Фабрика сервиса `IMAGE` `FaceLandmarker` с поддержкой DI для unit-тестов.
  * @param {{
  *   getVisionFileset?: typeof getSharedVisionFileset,
- *   createFromOptions?: typeof FaceLandmarker.createFromOptions,
+ *   createFromOptions?: CreateFaceLandmarkerFn,
  *   modelAssetPath?: string,
  *   enqueueOp?: typeof enqueueSharedWasmOp,
  *   isQueueBusy?: typeof isSharedWasmQueueBusy
@@ -75,7 +81,7 @@ function parseImageFaceResult(raw, padLayout, borderCrop) {
  */
 export function createFaceImageService(options = {}) {
   const loadVision = options.getVisionFileset || getSharedVisionFileset;
-  const createFromOptions = options.createFromOptions || FaceLandmarker.createFromOptions;
+  const customCreate = options.createFromOptions || null;
   const modelAssetPath = options.modelAssetPath || FACE_LANDMARKER_MODEL_URL;
   const enqueueOp = options.enqueueOp || enqueueSharedWasmOp;
   const isQueueBusy = options.isQueueBusy || isSharedWasmQueueBusy;
@@ -86,9 +92,9 @@ export function createFaceImageService(options = {}) {
   let initPromise = null;
   let sessionGen = 0;
 
-  /** @param {Awaited<ReturnType<typeof getSharedVisionFileset>>} vision @param {"GPU" | "CPU"} delegate */
-  const buildImageLandmarker = (vision, delegate) =>
-    createFromOptions(vision, {
+  /** @param {CreateFaceLandmarkerFn} createFn @param {Awaited<ReturnType<typeof getSharedVisionFileset>>} vision @param {"GPU" | "CPU"} delegate */
+  const buildImageLandmarker = (createFn, vision, delegate) =>
+    createFn(vision, {
       baseOptions: { modelAssetPath, delegate },
       runningMode: "IMAGE",
       numFaces: 1,
@@ -112,11 +118,14 @@ export function createFaceImageService(options = {}) {
       const vision = await wasm;
       pending = false;
       if (gen !== sessionGen) return null;
+      const createFn =
+        customCreate || (await loadMediapipeTasksVision()).FaceLandmarker.createFromOptions;
+      if (gen !== sessionGen) return null;
       try {
-        return await buildImageLandmarker(vision, "GPU");
+        return await buildImageLandmarker(createFn, vision, "GPU");
       } catch {
         if (gen !== sessionGen) return null;
-        return await buildImageLandmarker(vision, "CPU");
+        return await buildImageLandmarker(createFn, vision, "CPU");
       }
     })();
     const expire = () => {
@@ -149,11 +158,17 @@ export function createFaceImageService(options = {}) {
   /**
    * Детектирует лицо на статичном фото (`#9E9E9E` альфа + 15% padded fallback).
    * @param {HTMLImageElement | HTMLCanvasElement} img
+   * @param {unknown} [lang]
    * @returns {Promise<{ found: boolean, faceData: import("../core/faceTypes.js").FaceReferencePose | null, blendshapes: import("../core/faceTypes.js").FaceBlendshapeCategory[] | null, error?: string }>}
    */
-  async function detectFaceOnImage(img) {
+  async function detectFaceOnImage(img, lang = "RU") {
     if (!hasImageDimensions(img)) {
-      return { found: false, faceData: null, blendshapes: null, error: "Изображение не готово." };
+      return {
+        found: false,
+        faceData: null,
+        blendshapes: null,
+        error: t("face.err.notReady", lang)
+      };
     }
     const gen = sessionGen;
     const landmarker = await ensureInit();
@@ -162,7 +177,7 @@ export function createFaceImageService(options = {}) {
         found: false,
         faceData: null,
         blendshapes: null,
-        error: "Не удалось загрузить модель лица."
+        error: t("face.err.modelLoad", lang)
       };
     }
     const prepared = prepareBorderCroppedSource(img);
@@ -194,7 +209,7 @@ export function createFaceImageService(options = {}) {
         found: false,
         faceData: null,
         blendshapes: null,
-        error: "Не удалось распознать лицо на фото."
+        error: t("face.err.detect", lang)
       };
     } finally {
       prepared.cleanup();
@@ -215,7 +230,8 @@ export function createFaceImageService(options = {}) {
 
 const defaultFaceImageService = createFaceImageService();
 
-/** @param {HTMLImageElement | HTMLCanvasElement} img */
-export const detectFaceOnImage = (img) => defaultFaceImageService.detectFaceOnImage(img);
+/** @param {HTMLImageElement | HTMLCanvasElement} img @param {unknown} [lang] */
+export const detectFaceOnImage = (img, lang = "RU") =>
+  defaultFaceImageService.detectFaceOnImage(img, lang);
 export const disposeFaceImageLandmarker = () =>
   defaultFaceImageService.disposeFaceImageLandmarker();

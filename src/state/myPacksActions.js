@@ -1,3 +1,4 @@
+import { t } from "../core/i18n.js";
 import {
   addIdeaPackToList,
   createCustomUserPack,
@@ -21,7 +22,7 @@ export function createMyPacksActions(state, notify) {
     if (!res.added) {
       return { ok: true, added: false, pack: res.pack };
     }
-    const saved = saveMyPacks(res.packs);
+    const saved = saveMyPacks(res.packs, state.settings.lang);
     if (!saved.ok) {
       return { ok: false, added: false, error: saved.error };
     }
@@ -37,12 +38,13 @@ export function createMyPacksActions(state, notify) {
    * @returns {{ ok: true, pack: import("../core/ideasTypes.js").UserPack } | { ok: false, error: string }}
    */
   function addCustomUserPack(title, poses) {
+    const lang = state.settings.lang;
     if (!Array.isArray(poses) || poses.length === 0) {
-      return { ok: false, error: "Выбери хотя бы одну позу для подборки." };
+      return { ok: false, error: t("poses.errSelectOne", lang) };
     }
-    const pack = createCustomUserPack(title, poses);
+    const pack = createCustomUserPack(title, poses, Date.now(), lang);
     const nextPacks = [pack, ...state.myPacks];
-    const saved = saveMyPacks(nextPacks);
+    const saved = saveMyPacks(nextPacks, lang);
     if (!saved.ok) {
       return { ok: false, error: saved.error };
     }
@@ -61,7 +63,7 @@ export function createMyPacksActions(state, notify) {
     if (!res.removed) {
       return { ok: true, removed: null };
     }
-    const saved = saveMyPacks(res.packs);
+    const saved = saveMyPacks(res.packs, state.settings.lang);
     if (!saved.ok) {
       return { ok: false, error: saved.error };
     }

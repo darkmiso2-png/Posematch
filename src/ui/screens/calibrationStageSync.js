@@ -3,7 +3,8 @@ import {
   computePortraitZoomOrigin,
   formatCalibrationHeaderSubtitle
 } from "../../core/calibrationFramingLogic.js";
-import { CALIBRATION_FRAMING_SELECTOR_OPTIONS } from "../../core/calibrationLoupeLogic.js";
+import { getCalibrationFramingSelectorOptions } from "../../core/calibrationLoupeLogic.js";
+import { t } from "../../core/i18n.js";
 import { isDraftNoHumanBlocked } from "../../core/trackingModeLogic.js";
 import {
   readCalibrationCoatingPalette,
@@ -35,7 +36,8 @@ export function syncCalibrationHudPosition(dom) {
  *   draft: import("../../core/types.js").PoseReference | null,
  *   currentFraming: import("../../core/calibrationLoupeLogic.js").CalibrationFramingSelection,
  *   resolvedFraming: import("../../core/types.js").PoseFraming,
- *   trackingMode?: import("../../core/types.js").TrackingMode
+ *   trackingMode?: import("../../core/types.js").TrackingMode,
+ *   lang?: unknown
  * }} params
  */
 export function syncCalibrationFramingUi({
@@ -43,15 +45,17 @@ export function syncCalibrationFramingUi({
   draft,
   currentFraming,
   resolvedFraming,
-  trackingMode = "skeleton"
+  trackingMode = "skeleton",
+  lang = "RU"
 }) {
   const noHumanBlocked = isDraftNoHumanBlocked(draft);
   const isSilhouette = !noHumanBlocked && trackingMode === "silhouette";
   const isFace = !noHumanBlocked && trackingMode === "face";
   const hideFraming = noHumanBlocked || isSilhouette || isFace;
-  for (const item of CALIBRATION_FRAMING_SELECTOR_OPTIONS) {
+  for (const item of getCalibrationFramingSelectorOptions(lang)) {
     const btn = dom.framingButtons[item.key];
     if (!btn) continue;
+    btn.textContent = item.label;
     const selected = item.key === currentFraming;
     btn.classList.toggle("is-active", selected);
     btn.setAttribute("aria-selected", String(selected));
@@ -65,12 +69,12 @@ export function syncCalibrationFramingUi({
     dom.canvasSlotEl.style.transformOrigin = "";
   }
   dom.subtitleEl.textContent = noHumanBlocked
-    ? "Человек не найден"
+    ? t("calib.noHumanShort", lang)
     : isFace
-      ? "Портрет"
+      ? t("poses.filterCloseup", lang)
       : isSilhouette
-        ? "По силуэту"
-        : formatCalibrationHeaderSubtitle(currentFraming, resolvedFraming);
+        ? t("calib.bySilhouette", lang)
+        : formatCalibrationHeaderSubtitle(currentFraming, resolvedFraming, lang);
 
   const activeBtn = dom.framingButtons[currentFraming];
   if (activeBtn && activeBtn.offsetWidth > 0) {
@@ -110,11 +114,13 @@ export function syncCalibrationFramingUi({
  *   faceStatus?: import("./calibrationFaceLoader.js").FaceLoadStatus,
  *   faceData?: import("../../core/faceTypes.js").FaceReferencePose | null,
  *   targetPitchDeg?: number | null,
- *   initialTargetPitchDeg?: number | null
+ *   initialTargetPitchDeg?: number | null,
+ *   lang?: unknown
  * }} p
  */
 export function renderCalibrationFrame(p) {
   const { dom, draft, trackingMode, effectiveFraming, activeJointIdx, isMirrored, silOpacity } = p;
+  const lang = p.lang ?? "RU";
   const noHumanBlocked = isDraftNoHumanBlocked(draft);
   const isSilhouette = !noHumanBlocked && trackingMode === "silhouette";
   const isFace = !noHumanBlocked && trackingMode === "face";
@@ -130,7 +136,8 @@ export function renderCalibrationFrame(p) {
         dom.hiddenCountEl,
         dom.restoreAllBtn,
         draft.landmarks,
-        effectiveFraming
+        effectiveFraming,
+        lang
       );
   const isCollapsed = hideSkeletonUi || hiddenCount === 0;
   dom.hiddenBoxEl.hidden = false;
@@ -166,7 +173,8 @@ export function renderCalibrationFrame(p) {
     faceStatus: p.faceStatus,
     faceData: p.faceData,
     targetPitchDeg: p.targetPitchDeg,
-    initialTargetPitchDeg: p.initialTargetPitchDeg
+    initialTargetPitchDeg: p.initialTargetPitchDeg,
+    lang
   });
 
   const shared = {
@@ -189,7 +197,8 @@ export function renderCalibrationFrame(p) {
       unclumpedJointIndices: p.unclumpedJointIndices || [],
       faceData: p.faceData ?? null,
       faceGuideStyle: p.faceGuideStyle,
-      noHumanDetected: noHumanBlocked
+      noHumanDetected: noHumanBlocked,
+      lang
     });
   }
   if (noHumanBlocked) {

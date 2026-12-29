@@ -2,6 +2,7 @@
  * DOM-free логика Pre-Crop одной позы, лимитов фото (`20 МБ` / `24 Мп` / `< 96px`),
  * перетаскивания рамки целиком (pan) и контекстных советов Пози.
  */
+import { normalizeUiLang, t } from "./i18n.js";
 import { clamp } from "./poseMath.js";
 import { validateUploadPhotoMime } from "./trackingModeLogic.js";
 
@@ -17,21 +18,26 @@ const PRECROP_MIN_PIXELS = 96;
  */
 
 const RATIO_VALUE = Object.freeze({ "3:4": 3 / 4, "4:3": 4 / 3, "1:1": 1 });
-const GALLERY_HINT = "Подойдёт обычное фото из галереи (до 20 МБ)";
 
 /** @type {Readonly<Record<PreCropRatioId, string>>} */
-const RATIO_TIPS = Object.freeze({
-  free: "Оставь в рамке одного человека — так я точнее найду все точки позы",
-  "3:4": "3:4 — классический вертикальный кадр для портретов и ленты",
-  "4:3": "4:3 — удобно для горизонтальных кадров и широких поз в движении",
-  "1:1": "1:1 — квадратный кроп отлично выделяет силуэт по центру"
+const RATIO_TIP_KEYS = Object.freeze({
+  free: "crop.tipFree",
+  "3:4": "crop.tip34",
+  "4:3": "crop.tip43",
+  "1:1": "crop.tip11"
 });
 
-/** @param {number} bytes @returns {string} */
-const formatMegabytesRu = (bytes) =>
-  `${Math.max(0, bytes / (1024 * 1024))
-    .toFixed(1)
-    .replace(".", ",")} МБ`;
+/** @param {number} bytes @param {unknown} lang @returns {string} */
+const formatMegabytes = (bytes, lang = "RU") => {
+  const num = Math.max(0, bytes / (1024 * 1024)).toFixed(1);
+  return normalizeUiLang(lang) === "EN" ? `${num} MB` : `${num.replace(".", ",")} МБ`;
+};
+
+/** @param {number} pixels @param {unknown} lang @returns {string} */
+const formatMegapixels = (pixels, lang = "RU") => {
+  const num = (pixels / 1_000_000).toFixed(1);
+  return normalizeUiLang(lang) === "EN" ? `${num} MP` : `${num.replace(".", ",")} Мп`;
+};
 
 /** @template {string} R @param {R} reason @param {string} title @param {string} desc @param {string} error */
 const fail = (reason, title, desc, error) => ({
@@ -45,27 +51,30 @@ const fail = (reason, title, desc, error) => ({
 /**
  * Проверяет MIME (без SVG) и размер файла (`<= 20 МБ`, поддержка `MockFile` без `.size`).
  * @param {{ type?: unknown, name?: unknown, size?: unknown } | null | undefined} file
+ * @param {unknown} [lang]
  * @returns {{ ok: true, mime: "image/jpeg" | "image/png" | "image/webp" } | { ok: false, reason: "mime" | "size" | "empty", title: string, desc: string, error: string }}
  */
-export function validatePhotoUploadEntry(file) {
-  const mime = validateUploadPhotoMime(file);
-  if (!mime.ok) return fail("mime", "Этот файл не получится открыть", GALLERY_HINT, mime.error);
+export function validatePhotoUploadEntry(file, lang = "RU") {
+  const mime = validateUploadPhotoMime(file, lang);
+  if (!mime.ok) {
+    return fail("mime", t("photo.openFailTitle", lang), t("photo.galleryHint", lang), mime.error);
+  }
   if (file && typeof file.size === "number" && Number.isFinite(file.size)) {
     if (file.size <= 0) {
       return fail(
         "empty",
-        "Фото не выбрано",
-        "Выбери снимок из галереи или отправь через «Поделиться»",
-        "Выбранный файл пуст."
+        t("photo.emptyTitle", lang),
+        t("photo.emptyDesc", lang),
+        t("photo.emptyErr", lang)
       );
     }
     if (file.size > PHOTO_UPLOAD_MAX_BYTES) {
-      const mb = formatMegabytesRu(file.size);
+      const mb = formatMegabytes(file.size, lang);
       return fail(
         "size",
-        `Фото слишком тяжёлое (${mb})`,
-        "Подойдёт снимок до 20 МБ — выбери другой кадр",
-        `Фото слишком тяжёлое (${mb}). Подойдёт снимок до 20 МБ.`
+        t("photo.tooHeavyTitle", lang, { mb }),
+        t("photo.tooHeavyDesc", lang),
+        t("photo.tooHeavyErr", lang, { mb })
       );
     }
   }
@@ -74,26 +83,26 @@ export function validatePhotoUploadEntry(file) {
 
 /**
  * Проверяет разрешение фото (`<= 24 Мп`) до аллокации `<canvas>`.
- * @param {number} width @param {number} height
+ * @param {number} width @param {number} height @param {unknown} [lang]
  * @returns {{ ok: true } | { ok: false, reason: "pixels", title: string, desc: string, error: string }}
  */
-export function validatePhotoDimensions(width, height) {
+export function validatePhotoDimensions(width, height, lang = "RU") {
   if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
     return fail(
       "pixels",
-      "Не удалось открыть фото",
-      GALLERY_HINT,
-      "Некорректные размеры изображения."
+      t("photo.openFailGeneric", lang),
+      t("photo.galleryHint", lang),
+      t("photo.badDimErr", lang)
     );
   }
   const px = width * height;
   if (px > PHOTO_UPLOAD_MAX_PIXELS) {
-    const mp = (px / 1_000_000).toFixed(1).replace(".", ",");
+    const mp = formatMegapixels(px, lang);
     return fail(
       "pixels",
-      `Фото слишком большое (${mp} Мп)`,
-      "Подойдёт снимок до 24 Мп — выбери другой кадр",
-      `Фото слишком большое (${mp} Мп). Подойдёт снимок до 24 Мп.`
+      t("photo.tooLargePxTitle", lang, { mp }),
+      t("photo.tooLargePxDesc", lang),
+      t("photo.tooLargePxErr", lang, { mp })
     );
   }
   return { ok: true };
@@ -181,19 +190,20 @@ export function computeContainedFrameSize(availW, availH, imgAspect) {
   return { width: Math.max(120, w), height: Math.max(120, h) };
 }
 
-/** @param {boolean} [tooSmall] */
-export const formatPreCropCtaText = (tooSmall = false) =>
-  tooSmall ? "Раздвинь рамку" : "Найти позу";
+/** @param {boolean} [tooSmall] @param {unknown} [lang] */
+export const formatPreCropCtaText = (tooSmall = false, lang = "RU") =>
+  t(tooSmall ? "crop.ctaExpand" : "crop.ctaFind", lang);
 
 /**
  * Контекстная 1-строчная подсказка Пози в Прекропе.
  * @param {PreCropRatioId} ratioId
  * @param {boolean} [tooSmall]
  * @param {boolean} [expanded]
+ * @param {unknown} [lang]
  * @returns {string}
  */
-export function getPreCropMentorTip(ratioId, tooSmall = false, expanded = false) {
-  if (tooSmall) return "Рамка слишком маленькая — раздвинь уголки, чтобы я разглядел позу";
-  if (expanded) return "Двигай саму рамку целиком или тяни за любой из 4 уголков";
-  return RATIO_TIPS[ratioId] || RATIO_TIPS.free;
+export function getPreCropMentorTip(ratioId, tooSmall = false, expanded = false, lang = "RU") {
+  if (tooSmall) return t("crop.tipSmall", lang);
+  if (expanded) return t("crop.tipExpanded", lang);
+  return t(RATIO_TIP_KEYS[ratioId] || RATIO_TIP_KEYS.free, lang);
 }

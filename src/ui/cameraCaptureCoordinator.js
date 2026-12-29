@@ -1,4 +1,5 @@
 import { SHUTTER_COOLDOWN_MS } from "../core/constants.js";
+import { t } from "../core/i18n.js";
 import { syncFlashDiagnostics, turnOffTorchSafe } from "../services/cameraFlashService.js";
 import { getActiveVideoTrack } from "../services/cameraService.js";
 import { getState } from "../state/store.js";
@@ -14,9 +15,11 @@ import { createCameraTimerRunner } from "./cameraTimerRunner.js";
  * Выделено из `cameraController.js` для соблюдения бюджета строк.
  * @param {{
  *   cameraView: ReturnType<import("./screens/cameraScreen.js").createCameraScreen>,
- *   lightSampler: import("../core/engineTypes.js").FrameLightSamplerService,
+ *   cameraAdapter?: import("../core/cameraAdapterTypes.js").CameraSessionAdapter | null,
+ *   lightSampler?: import("../core/engineTypes.js").FrameLightSamplerService | null,
  *   isCameraViewActive: () => boolean,
  *   isVideoStreamReady: () => boolean,
+ *   getSessionToken?: () => number,
  *   getActiveFacingMode: () => "user" | "environment" | "",
  *   getEffectiveMirrorCamera: () => boolean,
  *   getLastScore: () => number,
@@ -30,22 +33,28 @@ import { createCameraTimerRunner } from "./cameraTimerRunner.js";
  */
 export function createCameraCaptureCoordinator(deps) {
   const { cameraView, lightSampler } = deps;
+  const adapter = deps.cameraAdapter || null;
   /** @type {import("../core/types.js").FlashMode} */
   let flashMode = "off";
 
   function resetFlashHardware() {
     cameraView.setScreenFlash?.(false);
-    void turnOffTorchSafe(getActiveVideoTrack(), true);
+    if (adapter) void adapter.turnOffTorch(true);
+    else void turnOffTorchSafe(getActiveVideoTrack(), true);
   }
 
-  /** @param {boolean} [skipFlash] */
-  function buildFlashContext(skipFlash = false) {
+  /** @param {boolean} [skipFlash] @param {number | undefined} [capturedToken] */
+  function buildFlashContext(skipFlash = false, capturedToken = deps.getSessionToken?.()) {
     return {
       flashMode,
       facingMode: deps.getActiveFacingMode(),
-      track: getActiveVideoTrack(),
-      lightAnalysis: lightSampler.getLastAnalysis(),
-      isStreamReady: deps.isVideoStreamReady,
+      ...(adapter ? {} : { track: getActiveVideoTrack() }),
+      lightAnalysis: adapter
+        ? adapter.getLastLightAnalysis()
+        : (lightSampler?.getLastAnalysis() ?? null),
+      isStreamReady: () =>
+        deps.isVideoStreamReady() &&
+        (capturedToken === undefined || deps.getSessionToken?.() === capturedToken),
       skipFlash
     };
   }
@@ -62,6 +71,7 @@ export function createCameraCaptureCoordinator(deps) {
   const burstRunner = createCameraBurstRunner({
     capture: createBurstFrameCapture({
       video: cameraView.video,
+      cameraAdapter: adapter,
       getUserLandmarks: deps.getUserLandmarks,
       getLastFaceBlendshapes: deps.getLastFaceBlendshapes,
       takeShot: deps.takeShot,
@@ -80,7 +90,9 @@ export function createCameraCaptureCoordinator(deps) {
         cur.runtime.holdMs = 0;
         cur.runtime.shutterCooldownMs = SHUTTER_COOLDOWN_MS;
         burstPlaylistFlow.handleBurstFinished(savedCount, frames);
-        if (cur.activeReference) cameraView.updateHud(lastBurstScore, "Снимок сохранён!", 0);
+        if (cur.activeReference) {
+          cameraView.updateHud(lastBurstScore, t("cam.shotSaved", cur.settings.lang), 0);
+        }
       }
       if (!cameraView.isDockOpen?.()) {
         deps.onShotSaved?.({ mode: "burst", score: lastBurstScore, burstCount: savedCount });
@@ -98,14 +110,21 @@ export function createCameraCaptureCoordinator(deps) {
   /** @param {number} score @param {boolean} mirrorCamera @param {boolean} fromGesture @returns {Promise<boolean>} */
   async function triggerCapture(score, mirrorCamera, fromGesture) {
     if (!deps.isVideoStreamReady() || burstRunner.isBursting()) return false;
+    const capturedToken = deps.getSessionToken?.();
     const st = getState();
     st.runtime.holdMs = 0;
     st.runtime.shutterCooldownMs = SHUTTER_COOLDOWN_MS;
 
     if (st.settings.captureMode !== "burst" || !st.activeReference) {
-      const saved = await deps.takeShot(score, mirrorCamera, fromGesture, buildFlashContext(false));
-      if (saved) {
-        if (st.activeReference) cameraView.updateHud(score, "Снимок сохранён!", 0);
+      const saved = await deps.takeShot(
+        score,
+        mirrorCamera,
+        fromGesture,
+        buildFlashContext(false, capturedToken)
+      );
+      if (saved && (capturedToken === undefined || deps.getSessionToken?.() === capturedToken)) {
+        if (st.activeReference)
+          cameraView.updateHud(score, t("cam.shotSaved", st.settings.lang), 0);
         if (!cameraView.isDockOpen?.()) {
           const toastMode = !st.activeReference ? "manual" : st.settings.captureMode;
           deps.onShotSaved?.({ mode: toastMode, score });
@@ -129,12 +148,14 @@ export function createCameraCaptureCoordinator(deps) {
   /** @param {import("../core/types.js").FlashMode} nextMode */
   function setFlashMode(nextMode) {
     flashMode = nextMode;
-    syncFlashDiagnostics(getActiveVideoTrack(), deps.getActiveFacingMode(), flashMode);
+    if (adapter) adapter.syncFlashDiagnostics(deps.getActiveFacingMode(), flashMode);
+    else syncFlashDiagnostics(getActiveVideoTrack(), deps.getActiveFacingMode(), flashMode);
   }
 
   /** @param {"user" | "environment" | ""} facingMode */
   function syncFlashForFacing(facingMode) {
-    syncFlashDiagnostics(getActiveVideoTrack(), facingMode, flashMode);
+    if (adapter) adapter.syncFlashDiagnostics(facingMode, flashMode);
+    else syncFlashDiagnostics(getActiveVideoTrack(), facingMode, flashMode);
   }
 
   async function takeManualShot() {

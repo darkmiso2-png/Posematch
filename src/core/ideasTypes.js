@@ -70,6 +70,7 @@
  *
  * @typedef {Object} IdeaPoseMetaEntry
  * @property {string} packId
+ * @property {string} titleEn
  * @property {IdeaConditionId[]} conditions
  * @property {SurpriseContext[]} contexts
  * @property {SurpriseHomeProp | null} homeProp

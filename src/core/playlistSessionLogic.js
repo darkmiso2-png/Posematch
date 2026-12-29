@@ -1,4 +1,6 @@
 /** DOM-free логика Guided Pose Playlists (`[3.1]`): автопереход, финал и снимок UI-капсулы. */
+import { t } from "./i18n.js";
+import { getLocalizedPoseName } from "./i18nCatalogEn.js";
 import { findPoseById } from "./poseCatalogLogic.js";
 import { supportsSpotAnchor } from "./spotAnchorLogic.js";
 
@@ -18,6 +20,7 @@ import { supportsSpotAnchor } from "./spotAnchorLogic.js";
  * @property {readonly import("./ideasTypes.js").UserPack[]} [myPacks]
  * @property {PlaylistPhase} [phase]
  * @property {import("./types.js").PoseReference | null} [activeRef]
+ * @property {unknown} [lang]
  *
  * @typedef {Object} PlaylistUiSnapshot
  * @property {boolean} active
@@ -36,7 +39,6 @@ import { supportsSpotAnchor } from "./spotAnchorLogic.js";
  */
 
 export const PLAYLIST_AUTO_ADVANCE_MS = 1400;
-export const PLAYLIST_COMPLETE_TEXT = "Вся подборка готова";
 
 /**
  * Определяет действие плейлиста после удачного снимка или серии (`[3.1]`).
@@ -108,9 +110,10 @@ export function buildPlaylistUiSnapshot(input) {
   const nextId = index + 1 < total ? queue[index + 1] : null;
   const nextPose = nextId ? findPoseById(nextId, sources) : null;
 
-  const poseName = typeof currentPose?.name === "string" ? currentPose.name.trim() : "";
-  const nextPoseName = typeof nextPose?.name === "string" ? nextPose.name.trim() : "";
-  const countText = `${stepNumber} из ${total}`;
+  const lang = input?.lang ?? "RU";
+  const poseName = getLocalizedPoseName(currentPose, lang).trim();
+  const nextPoseName = getLocalizedPoseName(nextPose, lang).trim();
+  const countText = t("pl.stepOf", lang, { step: stepNumber, total });
   const labelText = poseName ? `${countText} ${poseName}` : countText;
 
   /** @type {PlaylistPhase} */
@@ -121,11 +124,11 @@ export function buildPlaylistUiSnapshot(input) {
 
   const bannerText =
     phase === "completed"
-      ? PLAYLIST_COMPLETE_TEXT
+      ? t("pl.complete", lang)
       : phase === "advancing"
         ? nextPoseName
-          ? `Дальше: ${nextPoseName}`
-          : "Следующая поза"
+          ? t("pl.nextNamed", lang, { name: nextPoseName })
+          : t("pl.nextGeneric", lang)
         : "";
 
   return {

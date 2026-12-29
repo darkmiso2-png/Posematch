@@ -6,6 +6,7 @@ import {
   isDragExceeded,
   shouldTriggerDoubleTap
 } from "../../core/calibrationLogic.js";
+import { t } from "../../core/i18n.js";
 
 /**
  * @typedef {Object} CalibrationGestureCallbacks
@@ -69,6 +70,7 @@ function getCanvasPointerPos(canvas, e) {
  * @param {HTMLButtonElement} restoreAllBtn
  * @param {import("../../core/types.js").JointPoint[]} landmarks
  * @param {import("../../core/types.js").PoseFraming} [framing]
+ * @param {unknown} [lang]
  * @returns {number} Количество скрытых точек в текущем кадрировании
  */
 export function renderHiddenJointChips(
@@ -76,9 +78,10 @@ export function renderHiddenJointChips(
   countEl,
   restoreAllBtn,
   landmarks,
-  framing = "full"
+  framing = "full",
+  lang = "RU"
 ) {
-  const hidden = filterHiddenJointsForFraming(getHiddenJoints(landmarks), framing);
+  const hidden = filterHiddenJointsForFraming(getHiddenJoints(landmarks, lang), framing);
   countEl.textContent = String(hidden.length);
   restoreAllBtn.hidden = hidden.length === 0;
   chipsContainer.replaceChildren();
@@ -89,7 +92,7 @@ export function renderHiddenJointChips(
     chip.className = "calib-chip-btn";
     chip.dataset.jointIndex = String(item.index);
     chip.textContent = `+ ${item.name}`;
-    chip.title = `Вернуть точку: ${item.name}`;
+    chip.title = t("calib.restoreJoint", lang, { name: item.name });
     chipsContainer.appendChild(chip);
   }
   return hidden.length;

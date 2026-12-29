@@ -43,18 +43,17 @@ export function clearCameraOverlayCanvas(overlayCanvas) {
 }
 
 /**
- * Синхронизирует физический размер overlay-canvas с текущим видеопотоком.
- * @param {HTMLVideoElement} video
+ * Синхронизирует физический размер overlay-canvas с текущим видеопотоком или адаптером.
+ * @param {HTMLVideoElement | import("../core/cameraAdapterTypes.js").CameraFrameDims | null | undefined} source
  * @param {HTMLCanvasElement} overlayCanvas
  * @returns {void}
  */
-export function syncOverlayCanvasSize(video, overlayCanvas) {
-  if (
-    video.videoWidth &&
-    video.videoHeight &&
-    (overlayCanvas.width !== video.videoWidth || overlayCanvas.height !== video.videoHeight)
-  ) {
-    [overlayCanvas.width, overlayCanvas.height] = [video.videoWidth, video.videoHeight];
+export function syncOverlayCanvasSize(source, overlayCanvas) {
+  if (!source) return;
+  const width = "videoWidth" in source ? source.videoWidth : source.width;
+  const height = "videoHeight" in source ? source.videoHeight : source.height;
+  if (width && height && (overlayCanvas.width !== width || overlayCanvas.height !== height)) {
+    [overlayCanvas.width, overlayCanvas.height] = [width, height];
   }
 }
 
@@ -115,7 +114,8 @@ export function evaluateCameraFrameDecision(p) {
           streamReady: p.streamReady,
           isTimerRunning: p.isTimerRunning,
           prevHoldMs: st.runtime.holdMs,
-          prevCooldownMs: st.runtime.shutterCooldownMs
+          prevCooldownMs: st.runtime.shutterCooldownMs,
+          lang: st.settings.lang
         })
       : null;
   const decision = faceDecision
@@ -212,6 +212,7 @@ export function renderCameraFrameOverlay(p) {
  * }} p
  * @returns {{
  *   displayHint: string,
+ *   displayHintId: string,
  *   activeSpeech: { text: string, id: import("../core/voiceHintsCatalog.js").AnyVoiceHintId | undefined, isGaze: boolean } | null
  * }}
  */
@@ -224,9 +225,13 @@ export function resolveFrameHudAndSpeech(p) {
     resolvedHint.hintId !== "enter_frame"
   );
   const displayHint = useAnchor ? anchorDrift?.hint || resolvedHint.hint : resolvedHint.hint;
+  const displayHintId = useAnchor
+    ? anchorDrift?.hintId || "spot_return_anchor"
+    : resolvedHint.hintId || "";
   if (useAnchor && anchorDrift?.hint && p.hasVoicePresence && !p.suppressFeedback) {
     return {
       displayHint,
+      displayHintId,
       activeSpeech: {
         text: anchorDrift.hint,
         id: anchorDrift.hintId || "spot_return_anchor",
@@ -245,5 +250,5 @@ export function resolveFrameHudAndSpeech(p) {
     : p.gazeVoiceHint
       ? { text: p.gazeVoiceHint.hint, id: p.gazeVoiceHint.hintId, isGaze: true }
       : null;
-  return { displayHint, activeSpeech };
+  return { displayHint, displayHintId, activeSpeech };
 }

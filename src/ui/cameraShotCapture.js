@@ -21,6 +21,7 @@ import { addCapturedShot, getState } from "../state/store.js";
  * @property {(shot: import("../core/types.js").CapturedShot) => void} [onShotRecord]
  *
  * @typedef {Object} CameraShotCaptureOptions
+ * @property {import("../core/cameraAdapterTypes.js").CameraSessionAdapter | null} [cameraAdapter]
  * @property {() => import("../core/types.js").FlashMode} [getFlashMode]
  * @property {() => "user" | "environment" | ""} [getFacingMode]
  * @property {() => MediaStreamTrack | null} [getTrack]
@@ -28,6 +29,7 @@ import { addCapturedShot, getState } from "../state/store.js";
  * @property {() => import("../core/runtimeTypes.js").ShotBreakdownContext | null} [getBreakdownContext]
  * @property {number} [delayMs]
  * @property {() => boolean} [isStreamReady]
+ * @property {() => number} [getSessionToken]
  */
 
 /**
@@ -82,36 +84,53 @@ export function createCameraShotCapture(cameraView, getUserLandmarks, options = 
         : (options.getLightAnalysis?.() ?? null);
     const delayMs = flashCtx?.delayMs ?? options.delayMs;
     const isStreamReady = flashCtx?.isStreamReady ?? options.isStreamReady;
+    const startSessionToken = options.getSessionToken?.();
+    const isCaptureStillValid = () =>
+      (isStreamReady ? isStreamReady() : true) &&
+      (startSessionToken === undefined || options.getSessionToken?.() === startSessionToken);
 
+    const adapter = options.cameraAdapter || null;
     isCapturing = true;
     let saved = false;
     /** @type {Awaited<ReturnType<typeof captureVideoFrameBlob>>} */
     let frame = null;
     try {
-      frame = await withCaptureFlash(
-        {
-          flashMode,
-          facingMode,
-          track,
-          video: cameraView.video,
-          lightAnalysis,
-          setScreenFlash: (active) => cameraView.setScreenFlash?.(active),
-          delayMs,
-          skipFlash: Boolean(flashCtx?.skipFlash)
-        },
-        async () => {
-          if (isStreamReady && !isStreamReady()) return null;
-          return captureVideoFrameBlob(
-            cameraView.video,
+      frame = adapter
+        ? await adapter.captureShot({
             mirrorCamera,
-            "image/jpeg",
-            0.92,
-            st.settings.aspectRatio
+            aspectRatio: st.settings.aspectRatio,
+            flashMode,
+            facingMode,
+            lightAnalysis,
+            setScreenFlash: (active) => cameraView.setScreenFlash?.(active),
+            delayMs,
+            skipFlash: Boolean(flashCtx?.skipFlash),
+            isStreamReady: isCaptureStillValid
+          })
+        : await withCaptureFlash(
+            {
+              flashMode,
+              facingMode,
+              track,
+              video: cameraView.video,
+              lightAnalysis,
+              setScreenFlash: (active) => cameraView.setScreenFlash?.(active),
+              delayMs,
+              skipFlash: Boolean(flashCtx?.skipFlash)
+            },
+            async () => {
+              if (!isCaptureStillValid()) return null;
+              return captureVideoFrameBlob(
+                cameraView.video,
+                mirrorCamera,
+                "image/jpeg",
+                0.92,
+                st.settings.aspectRatio
+              );
+            }
           );
-        }
-      );
       if (!frame) return false;
-      if (isStreamReady && !isStreamReady()) {
+      if (!isCaptureStillValid()) {
         revokeShotObjectUrl(frame);
         return false;
       }
