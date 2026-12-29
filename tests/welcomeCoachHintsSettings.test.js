@@ -7,9 +7,16 @@ import { createDefaultSkeleton } from "../src/core/poseMath.js";
 import { WELCOME_COACH_HINT_COPY } from "../src/core/welcomeContentData.js";
 import { COACH_HINT_KEYS } from "../src/core/welcomeLogic.js";
 import { AudioFX } from "../src/services/audioFx.js";
+import {
+  cancelSpeech,
+  isSpeechPaused,
+  setSpeechPaused
+} from "../src/services/audioVoiceService.js";
 import { Haptics } from "../src/services/hapticsService.js";
 import { getState, navigateTo, updateSettings } from "../src/state/store.js";
+import { installAppLifecycleListeners } from "../src/ui/appLifecycleWiring.js";
 import { createAppWelcomeWiring } from "../src/ui/appWelcomeWiring.js";
+import { createWelcomeOverlay } from "../src/ui/welcomeOverlay.js";
 import { renderIdeaPoseDetailSheet } from "../src/ui/ideasPoseDetailView.js";
 import { renderIdeaSurpriseSheet } from "../src/ui/ideasSurpriseSheetView.js";
 import { createGalleryScreen } from "../src/ui/screens/galleryScreen.js";
@@ -403,5 +410,75 @@ describe("WELCOME-V13-COMPACT Settings Replay, Voluntary Tour & appWelcomeWiring
     expect(onActivateCamera).not.toHaveBeenCalled();
     expect(onResumeSettings).toHaveBeenCalledTimes(1);
     wiring.destroy();
+  });
+
+  it("resumes tour audio speech after tab hide/return visibilitychange while restoring initial pause on close", () => {
+    /** @type {Set<() => void>} */
+    const visListeners = new Set();
+    /** @type {any} */ (document).hidden = false;
+    document.addEventListener = vi.fn((ev, fn) => {
+      if (ev === "visibilitychange" && typeof fn === "function") visListeners.add(fn);
+    });
+    document.removeEventListener = vi.fn((ev, fn) => {
+      if (ev === "visibilitychange" && typeof fn === "function") visListeners.delete(fn);
+    });
+    const speak = vi.fn();
+    /** @type {any} */ (window).speechSynthesis = {
+      speaking: false,
+      pending: false,
+      getVoices: () => [{ lang: "ru-RU", name: "RU", localService: true }],
+      addEventListener: vi.fn(),
+      speak,
+      cancel: vi.fn(),
+      resume: vi.fn()
+    };
+    /** @type {any} */ (globalThis).SpeechSynthesisUtterance = class {
+      /** @param {string} text */
+      constructor(text) {
+        Object.assign(this, { text, lang: "", rate: 1, voice: null });
+      }
+    };
+    Object.assign(window, { addEventListener: vi.fn(), removeEventListener: vi.fn() });
+
+    setSpeechPaused(true);
+    const root = document.createElement("div");
+    const overlay = createWelcomeOverlay(root, { onExit: vi.fn() });
+    installAppLifecycleListeners({
+      getState,
+      isWelcomeOpen: () => overlay.isOpen(),
+      pauseWelcome: () => overlay.pauseTransient(),
+      destroyWelcome: () => overlay.destroy(),
+      hideMistImmediate: vi.fn(),
+      activateCamera: vi.fn(),
+      deactivateCamera: vi.fn(),
+      cleanupImportFlow: vi.fn(),
+      disposeFaceImageLandmarker: vi.fn(),
+      clearShots: vi.fn(),
+      clearCutoutMemoryCache: vi.fn(),
+      clearGhostSilhouetteCache: vi.fn()
+    });
+    overlay.open({ mode: "tour" });
+    overlay.goToStep("v13-tour-audio", 1);
+
+    const pill = /** @type {HTMLButtonElement} */ (root.querySelector("#wb-voice-pill"));
+    pill.click();
+    expect(speak).toHaveBeenCalledTimes(1);
+
+    /** @type {any} */ (document).hidden = true;
+    for (const fn of visListeners) fn();
+    expect(isSpeechPaused()).toBe(true);
+
+    /** @type {any} */ (document).hidden = false;
+    for (const fn of visListeners) fn();
+    expect(isSpeechPaused()).toBe(false);
+    pill.click();
+    expect(speak).toHaveBeenCalledTimes(2);
+
+    overlay.close();
+    expect(isSpeechPaused()).toBe(true);
+    setSpeechPaused(false);
+    cancelSpeech();
+    delete (/** @type {any} */ (window).speechSynthesis);
+    delete (/** @type {any} */ (globalThis).SpeechSynthesisUtterance);
   });
 });

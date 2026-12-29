@@ -114,7 +114,12 @@ export async function runCameraBasket2Steps({ page, snap }) {
     const store = await import(new URL("./src/state/store.js", window.location.href).href);
     const wall = store.getState().presets.find((p) => p.id === "wall-lean");
     if (wall) store.setActiveReference(wall);
-    store.updateSettings({ role: "solo", voice: false, captureMode: "auto", threshold: 85 });
+    store.updateSettings({
+      shootingRole: "solo",
+      voice: false,
+      captureMode: "auto",
+      threshold: 85
+    });
   });
   const soloHintBtn = page
     .locator('#cam-solo-tips-slot:not([hidden]) [data-coach-hint="cameraSoloTips"]')

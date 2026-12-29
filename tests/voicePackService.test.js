@@ -417,4 +417,76 @@ describe("[1.6] voicePackPlayer & audioVoiceService unified offline-first speech
       vi.useRealTimers();
     }
   });
+
+  it("enforces busy & cooldown when synth.getVoices() throws and reports unsupported on sync prime play() throw without TTS", () => {
+    const { StubAudio, instances } = createStubAudioClass();
+    const { FakeAudioContext, oscillators } = createFakeAudioContext();
+    const throwingSynth = {
+      speaking: false,
+      pending: false,
+      getVoices: vi.fn(() => {
+        throw new Error("getVoices boom");
+      }),
+      addEventListener: vi.fn(),
+      speak: vi.fn(),
+      cancel: vi.fn(),
+      resume: vi.fn()
+    };
+    const { FakeUtterance } = createFakeTts();
+    vi.stubGlobal("SpeechSynthesisUtterance", FakeUtterance);
+    vi.stubGlobal("AudioContext", FakeAudioContext);
+    vi.stubGlobal("window", {
+      Audio: StubAudio,
+      speechSynthesis: throwingSynth,
+      AudioContext: FakeAudioContext
+    });
+
+    setVoicePackIdsForTest(["hold"]);
+    expect(speakRussianHint("", true, 1000, 3200, "hold")).toEqual({ ok: true });
+    expect(speakRussianHint("Кастомный текст", true, 1500, 3200, "", false)).toEqual({
+      ok: false,
+      reason: "busy"
+    });
+    expect(oscillators).toHaveLength(0);
+    expect(isVoiceClipActive()).toBe(true);
+
+    instances[0].onended?.();
+    expect(speakRussianHint("Кастомный текст", true, 6000, 3200, "", false)).toEqual({
+      ok: true,
+      fallback: "tone"
+    });
+    const oscAfterFirst = oscillators.length;
+    expect(oscAfterFirst).toBeGreaterThan(0);
+    expect(speakRussianHint("Кастомный текст 2", true, 6010, 3200, "", false)).toEqual({
+      ok: false,
+      reason: "cooldown"
+    });
+    expect(oscillators).toHaveLength(oscAfterFirst);
+
+    class SyncThrowPrimeAudio {
+      /** @param {string} src */
+      constructor(src) {
+        Object.assign(this, {
+          src,
+          preload: "",
+          currentTime: 0,
+          volume: 1,
+          onended: null,
+          onerror: null,
+          pause: vi.fn()
+        });
+        this.play = vi.fn(() => {
+          throw Object.assign(new Error("sync-prime-fail"), { name: "NotSupportedError" });
+        });
+      }
+    }
+    oscillators.length = 0;
+    vi.stubGlobal("window", { Audio: SyncThrowPrimeAudio, AudioContext: FakeAudioContext });
+    setVoicePackIdsForTest(["voice_prime"]);
+    expect(primeSpeechSynthesis({ speakTest: true })).toEqual({
+      supported: false,
+      missingRussianVoice: false
+    });
+    expect(oscillators.length).toBeGreaterThan(0);
+  });
 });

@@ -195,6 +195,7 @@ export function primeSpeechSynthesis(options = {}) {
     text: VOICE_PRIME_TEXT,
     lang
   });
+  let packAvailable = Boolean(primeClipUrl);
   if (speakTest && primeClipUrl) {
     activeSpeechStartAt = 0;
     if (
@@ -210,11 +211,12 @@ export function primeSpeechSynthesis(options = {}) {
     ) {
       return { supported: true, missingRussianVoice: false };
     }
+    packAvailable = false;
   }
 
   const synth = getSyncedWebSpeechSynth();
   if (!synth) {
-    if (primeClipUrl) return { supported: true, missingRussianVoice: false };
+    if (packAvailable) return { supported: true, missingRussianVoice: false };
     if (speakTest) emitToneFallback(false);
     return { supported: false, missingRussianVoice: false };
   }
@@ -222,7 +224,7 @@ export function primeSpeechSynthesis(options = {}) {
   try {
     ensureVoicesChangedListener(synth);
     const { voices, voice } = findVoiceForLang(synth, lang);
-    const missingRussianVoice = !primeClipUrl && voices.length > 0 && !voice;
+    const missingRussianVoice = !packAvailable && voices.length > 0 && !voice;
     if (speakTest) {
       if (ttsRuntimeUnsupported || missingRussianVoice) {
         emitToneFallback(false);
@@ -236,7 +238,7 @@ export function primeSpeechSynthesis(options = {}) {
       return { supported: true, missingRussianVoice: false };
     }
     if (typeof synth.resume === "function") synth.resume();
-    return { supported: Boolean(primeClipUrl) || !ttsRuntimeUnsupported, missingRussianVoice };
+    return { supported: packAvailable || !ttsRuntimeUnsupported, missingRussianVoice };
   } catch (err) {
     console.warn("SpeechSynthesis prime skipped:", err);
     if (speakTest) handleSpeechFallback();
@@ -265,12 +267,19 @@ export function installAudioUnlockListener() {
   }
 }
 
-/** @param {number} now @param {number} intervalMs @param {boolean} [suppress] @param {boolean} [immediate] @returns {SpeakHintResult} */
-function runFallbackToneWithCooldown(now, intervalMs, suppress = false, immediate = false) {
+/** @param {number} now @param {number} intervalMs @param {boolean} [suppress] @param {boolean} [immediate] @param {"unsupported" | "error"} [suppressReason] @returns {SpeakHintResult} */
+function runFallbackToneWithCooldown(
+  now,
+  intervalMs,
+  suppress = false,
+  immediate = false,
+  suppressReason = "unsupported"
+) {
   if (isBusyOrUnstick(now, immediate, null)) return { ok: false, reason: "busy" };
+  if (!suppress && !immediate && inCooldown(now, intervalMs))
+    return { ok: false, reason: "cooldown" };
   speechUnavailableHandler?.();
-  if (suppress) return { ok: false, reason: "unsupported" };
-  if (!immediate && inCooldown(now, intervalMs)) return { ok: false, reason: "cooldown" };
+  if (suppress) return { ok: false, reason: suppressReason };
   lastVoiceTime = now;
   lastPlaybackSource = "tone";
   playVoiceFallbackTone();
@@ -325,8 +334,10 @@ export function speakRussianHint(
     return { ok: true };
   } catch (err) {
     console.warn("SpeechSynthesis skipped:", err);
-    handleSpeechFallback(suppress);
-    return suppress ? { ok: false, reason: "error" } : { ok: true, fallback: "tone" };
+    ttsRuntimeUnsupported = true;
+    if (!isVoiceClipActive()) activeSpeechStartAt = 0;
+    resetUtteranceState();
+    return runFallbackToneWithCooldown(now, effInterval, suppress, immediate, "error");
   }
 }
 

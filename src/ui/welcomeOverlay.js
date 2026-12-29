@@ -60,6 +60,12 @@ export function createWelcomeOverlay(container, callbacks) {
     }
   }
 
+  const onVis = () => {
+    if (!openState) return;
+    if (typeof document !== "undefined" && document.hidden) pauseTransient();
+    else syncTourSpeechGate();
+  };
+
   /** @param {WelcomeExitAction} action */
   function triggerExit(action) {
     const exitMode = mode;
@@ -292,6 +298,7 @@ export function createWelcomeOverlay(container, callbacks) {
     ui.audio.resetGame(opts.audioAim === true ? "aim" : isLk ? "locked" : "fresh");
     window.addEventListener?.("keydown", onKeyDown);
     window.addEventListener?.("resize", renderCurrentSvg);
+    if (typeof document !== "undefined") document.addEventListener?.("visibilitychange", onVis);
     preloader.start();
     syncSceneAndChrome();
     if (s0 === "v13-welcome-step1") ui.intro.activateStep1();
@@ -322,6 +329,7 @@ export function createWelcomeOverlay(container, callbacks) {
     preloader.clear();
     window.removeEventListener?.("keydown", onKeyDown);
     window.removeEventListener?.("resize", renderCurrentSvg);
+    if (typeof document !== "undefined") document.removeEventListener?.("visibilitychange", onVis);
     if (ui) {
       ui.ph.onload = ui.ph.onerror = null;
       ui.views.forEach((v) => v.destroy());

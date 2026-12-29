@@ -233,4 +233,53 @@ describe("[1.6] voice-pack-passport & generate-voice-pack CLI (SaluteSpeech Nec_
     expect(networkErr).toContain("network request failed");
     expect(networkErr).not.toContain(badMarker);
   });
+
+  it("transcodes real PCM WAV via default ffmpeg muxer (-f mp3) with atomic temp cleanup", async () => {
+    const genMod = /** @type {any} */ (await import(GENERATOR_PATH));
+    const tmpRoot = makeTempWorkspace();
+    const sampleRate = 24_000;
+    const sampleCount = Math.floor(sampleRate * 0.3);
+    const dataBytes = sampleCount * 2;
+    const wav = Buffer.alloc(44 + dataBytes);
+    wav.write("RIFF", 0);
+    wav.writeUInt32LE(36 + dataBytes, 4);
+    wav.write("WAVEfmt ", 8);
+    wav.writeUInt32LE(16, 16);
+    wav.writeUInt16LE(1, 20);
+    wav.writeUInt16LE(1, 22);
+    wav.writeUInt32LE(sampleRate, 24);
+    wav.writeUInt32LE(sampleRate * 2, 28);
+    wav.writeUInt16LE(2, 32);
+    wav.writeUInt16LE(16, 34);
+    wav.write("data", 36);
+    wav.writeUInt32LE(dataBytes, 40);
+    for (let i = 0; i < sampleCount; i += 1) {
+      const val = Math.round(Math.sin((2 * Math.PI * 440 * i) / sampleRate) * 16_000);
+      wav.writeInt16LE(val, 44 + i * 2);
+    }
+    const fetchMock = vi.fn(async (/** @type {string} */ url) => {
+      if (url.includes("/api/v2/oauth")) {
+        return new Response(JSON.stringify({ access_token: "REAL_FFMPEG_TOK" }), { status: 200 });
+      }
+      return new Response(wav, { status: 200 });
+    });
+
+    const res = await genMod.runVoicePackCli(["--pilot"], {
+      rootDir: tmpRoot,
+      env: { SALUTESPEECH_AUTH_KEY: "VALID_TEST_BASIC_KEY_12345" },
+      fetchFn: fetchMock,
+      log: () => {}
+    });
+    expect(res.generatedIds).toHaveLength(5);
+    const pilotDir = path.join(tmpRoot, ".agents", "handoff", "voice-pilot");
+    const files = fs.readdirSync(pilotDir);
+    expect(files.some((f) => f.endsWith(".tmp"))).toBe(false);
+    for (const id of res.generatedIds) {
+      const mp3Buf = fs.readFileSync(path.join(pilotDir, `${id}.mp3`));
+      expect(mp3Buf.byteLength).toBeGreaterThan(200);
+      const isId3 = mp3Buf.subarray(0, 3).toString("ascii") === "ID3";
+      const isMpegSync = mp3Buf[0] === 0xff && (mp3Buf[1] & 0xe0) === 0xe0;
+      expect(isId3 || isMpegSync).toBe(true);
+    }
+  });
 });

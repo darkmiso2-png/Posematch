@@ -143,8 +143,25 @@ async function synthesizeSaluteWav({ token, text, fetchFn }) {
   return Buffer.from(ab);
 }
 
-/** @param {Buffer} wavBuffer @param {string} outMp3Path @param {string} hintId */
-function defaultTranscodeWavToMp3(wavBuffer, outMp3Path, hintId) {
+/** @param {Record<string, string | undefined>} [env] @returns {string} */
+function resolveFfmpegBin(env = process.env) {
+  const explicit = (env.FFMPEG_BIN || "").trim();
+  if (explicit) return explicit;
+  const probe = spawnSync("ffmpeg", ["-version"], { encoding: "utf8", timeout: 5_000 });
+  if (!probe.error && probe.status === 0) return "ffmpeg";
+  if (process.platform === "win32") {
+    const candidates = [
+      "C:\\Program Files\\ShareX\\ffmpeg.exe",
+      path.join(os.homedir(), "Documents", "ShareX", "Tools", "ffmpeg.exe")
+    ];
+    const hit = candidates.find((p) => fs.existsSync(p));
+    if (hit) return hit;
+  }
+  return "ffmpeg";
+}
+
+/** @param {Buffer} wavBuffer @param {string} outMp3Path @param {string} hintId @param {Record<string, string | undefined>} [env] */
+function defaultTranscodeWavToMp3(wavBuffer, outMp3Path, hintId, env = process.env) {
   const runUid = crypto.randomUUID();
   const tmpWav = path.join(os.tmpdir(), `pozy-voice-${hintId}-${runUid}.wav`);
   const tmpMp3 = `${outMp3Path}.${runUid}.tmp`;
@@ -168,9 +185,14 @@ function defaultTranscodeWavToMp3(wavBuffer, outMp3Path, hintId) {
       "libmp3lame",
       "-b:a",
       VOICE_PASSPORT.bitrate,
+      "-f",
+      "mp3",
       tmpMp3
     ];
-    const proc = spawnSync("ffmpeg", args, { encoding: "utf8", timeout: FFMPEG_TIMEOUT_MS });
+    const proc = spawnSync(resolveFfmpegBin(env), args, {
+      encoding: "utf8",
+      timeout: FFMPEG_TIMEOUT_MS
+    });
     if (proc.error) throw new Error(`ffmpeg launch failed for "${hintId}": ${proc.error.message}`);
     if (proc.status !== 0)
       throw new Error(`ffmpeg exited with code ${proc.status} for "${hintId}"`);
@@ -203,7 +225,8 @@ export async function runVoicePackCli(argv, deps = {}) {
   const rootDir = deps.rootDir || DEFAULT_ROOT_DIR;
   const env = deps.env || process.env;
   const fetchFn = deps.fetchFn || fetch;
-  const transcodeFn = deps.transcodeFn || defaultTranscodeWavToMp3;
+  const transcodeFn =
+    deps.transcodeFn || ((buf, outPath, id) => defaultTranscodeWavToMp3(buf, outPath, id, env));
   const log = deps.log || ((msg) => console.log(msg));
 
   const allCatalogIds = Object.keys(VOICE_PACK_RU_HINTS);
