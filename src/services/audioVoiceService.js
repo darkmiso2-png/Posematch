@@ -8,7 +8,6 @@ import {
 import { VOICE_PACK_PRIME_ID } from "../core/voicePackManifest.js";
 import {
   cancelActiveUtterance,
-  clearSpeechWatchdog,
   dispatchSpeechUtterance,
   ensureVoicesChangedListener,
   findVoiceForLang,
@@ -28,21 +27,17 @@ export { getActiveUtterance };
 
 /**
  * @typedef {"pack" | "tts" | "tone" | "none"} VoicePlaybackSource
- * @typedef {Object} SpeakHintResult
- * @property {boolean} ok
- * @property {"disabled" | "paused" | "unsupported" | "cooldown" | "busy" | "no_russian_voice" | "error"} [reason]
- * @property {"tone"} [fallback]
+ * @typedef {{ ok: boolean, reason?: "disabled" | "paused" | "unsupported" | "cooldown" | "busy" | "no_russian_voice" | "error", fallback?: "tone" }} SpeakHintResult
  */
 
 const GESTURE_UNLOCK_EVENTS = ["mousedown", "mouseup", "click", "touchend", "keydown"];
-
 /** @type {Window | null} */
 let unlockInstalledWindow = null;
 let lastVoiceTime = -Infinity;
 let activeSpeechStartAt = 0;
+let servicePlaybackSeq = 0;
 let ttsRuntimeUnsupported = false;
 let speechPaused = false;
-let servicePlaybackSeq = 0;
 /** @type {VoicePlaybackSource} */
 let lastPlaybackSource = "none";
 /** @type {SpeechSynthesis | null} */
@@ -51,64 +46,83 @@ let lastSynthRef = null;
 let speechUnavailableHandler = null;
 
 /** @returns {VoicePlaybackSource} */
-export function getLastVoicePlaybackSource() {
-  return lastPlaybackSource;
+export const getLastVoicePlaybackSource = () => lastPlaybackSource;
+/** @param {(() => void) | null} handler */
+export const setSpeechUnavailableHandler = (handler) => {
+  speechUnavailableHandler = handler;
+};
+/** @param {import("../core/types.js").HintLang | import("../core/types.js").UiLang | string} [voiceLang] @returns {import("../core/types.js").UiLang} */
+export const normalizeVoiceLang = (voiceLang) =>
+  typeof voiceLang === "string" && voiceLang.trim().toUpperCase() === "EN" ? "EN" : "RU";
+/** @returns {boolean} */
+export const isSpeechPaused = () => speechPaused;
+/** @param {boolean} paused */
+export function setSpeechPaused(paused) {
+  speechPaused = Boolean(paused);
+  if (speechPaused) cancelSpeech();
 }
 
-/** @param {readonly string[] | null} ids @returns {void} */
+/** @param {boolean} resetPaused */
+function resetTimingAndSupport(resetPaused) {
+  ttsRuntimeUnsupported = false;
+  activeSpeechStartAt = 0;
+  lastVoiceTime = -Infinity;
+  if (resetPaused) speechPaused = false;
+}
+
+/** @param {readonly string[] | null} ids */
 export function setVoicePackIdsForTest(ids) {
   lastPlaybackSource = "none";
-  lastVoiceTime = -Infinity;
-  activeSpeechStartAt = 0;
-  ttsRuntimeUnsupported = false;
+  resetTimingAndSupport(false);
   setVoicePackAvailableIdsOverride(ids);
 }
 
-/** @param {SpeechSynthesis} synth */
-function syncSynthInstance(synth) {
-  if (lastSynthRef === synth) return;
-  lastSynthRef = synth;
-  ttsRuntimeUnsupported = false;
-  speechPaused = false;
-  activeSpeechStartAt = 0;
-  lastVoiceTime = -Infinity;
-  resetUtteranceState();
-}
+/** @param {number} now @param {number} ms */
+const inCooldown = (now, ms) =>
+  Number.isFinite(lastVoiceTime) && now >= lastVoiceTime && now - lastVoiceTime < ms;
+/** @param {string | null | undefined} id */
+const isTimerHint = (id) =>
+  Boolean(id) && Object.prototype.hasOwnProperty.call(TIMER_HINT_DICTIONARY, id);
 
 /** @returns {SpeechSynthesis | null} */
 function getSyncedWebSpeechSynth() {
-  if (
-    typeof window === "undefined" ||
-    !("speechSynthesis" in window) ||
-    typeof SpeechSynthesisUtterance === "undefined"
-  ) {
+  if (typeof window === "undefined" || typeof SpeechSynthesisUtterance === "undefined") return null;
+  try {
+    if (!("speechSynthesis" in window) || !window.speechSynthesis) return null;
+    const synth = window.speechSynthesis;
+    if (lastSynthRef !== synth) {
+      lastSynthRef = synth;
+      resetTimingAndSupport(true);
+      resetUtteranceState();
+    }
+    return synth;
+  } catch {
     return null;
   }
-  syncSynthInstance(window.speechSynthesis);
-  return window.speechSynthesis;
 }
 
-/** @param {string | null | undefined} hintId @returns {boolean} */
-const isTimerHint = (hintId) =>
-  Boolean(hintId) && Object.prototype.hasOwnProperty.call(TIMER_HINT_DICTIONARY, hintId);
-
-/** @param {boolean} suppressFallbackTone */
-function emitToneFallback(suppressFallbackTone) {
-  if (speechUnavailableHandler) speechUnavailableHandler();
-  if (!suppressFallbackTone) {
-    lastPlaybackSource = "tone";
-    playVoiceFallbackTone();
-  } else {
-    lastPlaybackSource = "none";
+/** @param {SpeechSynthesis | null} synth */
+function isSynthBusy(synth) {
+  try {
+    return Boolean(synth && (synth.speaking || synth.pending));
+  } catch {
+    return false;
   }
 }
 
-/** @param {boolean} [suppressFallbackTone] */
-function handleSpeechFallback(suppressFallbackTone = false) {
+/** @param {boolean} suppress */
+function emitToneFallback(suppress) {
+  speechUnavailableHandler?.();
+  lastPlaybackSource = suppress ? "none" : "tone";
+  if (!suppress) playVoiceFallbackTone();
+}
+
+/** @param {boolean} [suppress] */
+function handleSpeechFallback(suppress = false) {
   ttsRuntimeUnsupported = true;
   activeSpeechStartAt = 0;
   resetUtteranceState();
-  emitToneFallback(suppressFallbackTone);
+  emitToneFallback(suppress);
 }
 
 /** @param {SpeechSynthesis} synth @param {string} text @param {number} rate @param {SpeechSynthesisVoice | null} voice @param {import("../core/types.js").UiLang} lang @param {boolean} suppress @param {number} seq */
@@ -120,54 +134,54 @@ function startUtterance(synth, text, rate, voice, lang, suppress, seq) {
     rate,
     voice,
     {
-      onSettled: () => {
-        if (seq === servicePlaybackSeq) activeSpeechStartAt = 0;
-      },
-      onFallback: () => handleSpeechFallback(suppress)
+      onSettled: () => seq === servicePlaybackSeq && (activeSpeechStartAt = 0),
+      onFallback: () => seq === servicePlaybackSeq && handleSpeechFallback(suppress)
     },
     lang === "EN" ? "en-US" : "ru-RU"
   );
 }
 
-/** @param {string} spokenText @param {import("../core/types.js").UiLang} lang @param {boolean} suppress @param {number} rate @param {number} startAt @param {number} seq */
-function fallbackFailedClipToTtsOrTone(spokenText, lang, suppress, rate, startAt, seq) {
-  if (speechPaused || seq !== servicePlaybackSeq) return;
+/** @param {{ spokenText: string, lang: import("../core/types.js").UiLang, suppress: boolean, rate: number, startAt: number, seq: number, ignorePaused?: boolean }} p */
+function fallbackFailedClip(p) {
+  if ((!p.ignorePaused && speechPaused) || p.seq !== servicePlaybackSeq) return;
   const synth = getSyncedWebSpeechSynth();
-  if (!synth) return emitToneFallback(suppress);
+  if (!synth) return emitToneFallback(p.suppress);
   try {
     ensureVoicesChangedListener(synth);
-    const { voices, voice } = findVoiceForLang(synth, lang);
-    if (ttsRuntimeUnsupported || (voices.length > 0 && !voice)) return emitToneFallback(suppress);
-    activeSpeechStartAt = startAt;
-    startUtterance(synth, spokenText, rate, voice, lang, suppress, seq);
+    const { voices, voice } = findVoiceForLang(synth, p.lang);
+    if (ttsRuntimeUnsupported || (voices.length > 0 && !voice)) return emitToneFallback(p.suppress);
+    activeSpeechStartAt = p.startAt;
+    startUtterance(synth, p.spokenText, p.rate, voice, p.lang, p.suppress, p.seq);
   } catch (err) {
     console.warn("SpeechSynthesis fallback skipped:", err);
-    handleSpeechFallback(suppress);
+    handleSpeechFallback(p.suppress);
   }
 }
 
-/** @param {number} now @param {boolean} immediate @param {SpeechSynthesis | null} synth @returns {boolean} */
+/** @param {{ clipUrl: string, spokenText: string, lang: import("../core/types.js").UiLang, suppress: boolean, rate: number, startAt: number, ignorePaused?: boolean }} p */
+function launchVoicePackClip(p) {
+  const seq = ++servicePlaybackSeq;
+  cancelActiveUtterance();
+  const started = playVoicePackClip(p.clipUrl, {
+    onSettled: () => seq === servicePlaybackSeq && (activeSpeechStartAt = 0),
+    onFallback: () => fallbackFailedClip({ ...p, seq })
+  });
+  if (started && seq === servicePlaybackSeq && isVoiceClipActive()) {
+    activeSpeechStartAt = p.startAt;
+    lastPlaybackSource = "pack";
+  }
+  return started;
+}
+
+/** @param {number} now @param {boolean} immediate @param {SpeechSynthesis | null} synth */
 function isBusyOrUnstick(now, immediate, synth) {
-  const synthBusy = Boolean(synth && (synth.speaking || synth.pending));
-  if (!isVoiceClipActive() && !synthBusy) return false;
-  if (activeSpeechStartAt === 0) activeSpeechStartAt = now;
+  if (!isVoiceClipActive() && !isSynthBusy(synth)) return false;
+  if (activeSpeechStartAt === 0 || now < activeSpeechStartAt) activeSpeechStartAt = now;
   if (!immediate && now - activeSpeechStartAt < SPEECH_STUCK_MS) return true;
   stopActiveVoiceClip();
-  clearSpeechWatchdog();
-  resetUtteranceState();
+  cancelActiveUtterance();
   activeSpeechStartAt = 0;
-  if (synth && typeof synth.cancel === "function") synth.cancel();
   return false;
-}
-
-/** @param {(() => void) | null} handler @returns {void} */
-export function setSpeechUnavailableHandler(handler) {
-  speechUnavailableHandler = handler;
-}
-
-/** @param {import("../core/types.js").HintLang | import("../core/types.js").UiLang | string} [voiceLang] @returns {import("../core/types.js").UiLang} */
-export function normalizeVoiceLang(voiceLang) {
-  return typeof voiceLang === "string" && voiceLang.trim().toUpperCase() === "EN" ? "EN" : "RU";
 }
 
 /** @param {{ speakTest?: boolean, voiceLang?: import("../core/types.js").HintLang | import("../core/types.js").UiLang }} [options] @returns {{ supported: boolean, missingRussianVoice: boolean }} */
@@ -176,28 +190,29 @@ export function primeSpeechSynthesis(options = {}) {
   const lang = normalizeVoiceLang(options.voiceLang);
   if (typeof window === "undefined") return { supported: false, missingRussianVoice: false };
 
-  const synth = getSyncedWebSpeechSynth();
   const primeClipUrl = resolvePlayableVoiceClipUrl({
     hintId: VOICE_PACK_PRIME_ID,
     text: VOICE_PRIME_TEXT,
     lang
   });
-
   if (speakTest && primeClipUrl) {
-    const mySeq = ++servicePlaybackSeq;
-    cancelActiveUtterance();
-    const started = playVoicePackClip(primeClipUrl, {
-      onSettled: () => {
-        if (mySeq === servicePlaybackSeq) activeSpeechStartAt = 0;
-      },
-      onFallback: () => fallbackFailedClipToTtsOrTone(VOICE_PRIME_TEXT, lang, false, 1, 0, mySeq)
-    });
-    if (started) {
-      lastPlaybackSource = "pack";
+    activeSpeechStartAt = 0;
+    if (
+      launchVoicePackClip({
+        clipUrl: primeClipUrl,
+        spokenText: VOICE_PRIME_TEXT,
+        lang,
+        suppress: false,
+        rate: 1,
+        startAt: 0,
+        ignorePaused: true
+      })
+    ) {
       return { supported: true, missingRussianVoice: false };
     }
   }
 
+  const synth = getSyncedWebSpeechSynth();
   if (!synth) {
     if (primeClipUrl) return { supported: true, missingRussianVoice: false };
     if (speakTest) emitToneFallback(false);
@@ -213,10 +228,11 @@ export function primeSpeechSynthesis(options = {}) {
         emitToneFallback(false);
         return { supported: !ttsRuntimeUnsupported, missingRussianVoice };
       }
-      const mySeq = ++servicePlaybackSeq;
+      const seq = ++servicePlaybackSeq;
+      activeSpeechStartAt = 0;
       stopActiveVoiceClip();
       const text = lang === "EN" ? VOICE_PRIME_TEXT_EN : VOICE_PRIME_TEXT;
-      startUtterance(synth, text, 1, voice, lang, false, mySeq);
+      startUtterance(synth, text, 1, voice, lang, false, seq);
       return { supported: true, missingRussianVoice: false };
     }
     if (typeof synth.resume === "function") synth.resume();
@@ -249,26 +265,16 @@ export function installAudioUnlockListener() {
   }
 }
 
-/** @param {number} now @param {number} intervalMs @param {boolean} [suppress] @returns {SpeakHintResult} */
-function runFallbackToneWithCooldown(now, intervalMs, suppress = false) {
-  if (speechUnavailableHandler) speechUnavailableHandler();
+/** @param {number} now @param {number} intervalMs @param {boolean} [suppress] @param {boolean} [immediate] @returns {SpeakHintResult} */
+function runFallbackToneWithCooldown(now, intervalMs, suppress = false, immediate = false) {
+  if (isBusyOrUnstick(now, immediate, null)) return { ok: false, reason: "busy" };
+  speechUnavailableHandler?.();
   if (suppress) return { ok: false, reason: "unsupported" };
-  if (now - lastVoiceTime < intervalMs) return { ok: false, reason: "cooldown" };
+  if (!immediate && inCooldown(now, intervalMs)) return { ok: false, reason: "cooldown" };
   lastVoiceTime = now;
   lastPlaybackSource = "tone";
   playVoiceFallbackTone();
   return { ok: true, fallback: "tone" };
-}
-
-/** @param {boolean} paused @returns {void} */
-export function setSpeechPaused(paused) {
-  speechPaused = Boolean(paused);
-  if (speechPaused) cancelSpeech();
-}
-
-/** @returns {boolean} */
-export function isSpeechPaused() {
-  return speechPaused;
 }
 
 /** @param {string} text @param {boolean} enabled @param {number} now @param {number} [intervalMs] @param {import("../core/voiceHintsCatalog.js").AnyVoiceHintId | ""} [hintId] @param {boolean} [immediate] @param {import("../core/types.js").HintLang | import("../core/types.js").UiLang} [voiceLang] @returns {SpeakHintResult} */
@@ -287,43 +293,35 @@ export function speakRussianHint(
   if (speechPaused) return { ok: false, reason: "paused" };
   if (typeof window === "undefined") return { ok: false, reason: "unsupported" };
 
-  const synth = getSyncedWebSpeechSynth();
   const effInterval = immediate ? 0 : intervalMs;
   const suppress = isTimerHint(hintId);
   const clipUrl = resolvePlayableVoiceClipUrl({ hintId, text, lang });
+  const synth = getSyncedWebSpeechSynth();
 
   if (clipUrl) {
-    if (!immediate && now - lastVoiceTime < intervalMs) return { ok: false, reason: "cooldown" };
+    if (!immediate && inCooldown(now, intervalMs)) return { ok: false, reason: "cooldown" };
     if (isBusyOrUnstick(now, immediate, synth)) return { ok: false, reason: "busy" };
-    const mySeq = ++servicePlaybackSeq;
-    const started = playVoicePackClip(clipUrl, {
-      onSettled: () => {
-        if (mySeq === servicePlaybackSeq) activeSpeechStartAt = 0;
-      },
-      onFallback: () => fallbackFailedClipToTtsOrTone(spokenText, lang, suppress, 1.05, now, mySeq)
-    });
-    if (started) {
+    if (launchVoicePackClip({ clipUrl, spokenText, lang, suppress, rate: 1.05, startAt: now })) {
       lastVoiceTime = now;
-      activeSpeechStartAt = now;
-      lastPlaybackSource = "pack";
       return { ok: true };
     }
   }
 
-  if (!synth) return runFallbackToneWithCooldown(now, effInterval, suppress);
+  if (!synth) return runFallbackToneWithCooldown(now, effInterval, suppress, immediate);
 
   try {
     ensureVoicesChangedListener(synth);
     const { voices, voice } = findVoiceForLang(synth, lang);
     if (ttsRuntimeUnsupported || (voices.length > 0 && !voice)) {
-      return runFallbackToneWithCooldown(now, effInterval, suppress);
+      return runFallbackToneWithCooldown(now, effInterval, suppress, immediate);
     }
-    if (!immediate && now - lastVoiceTime < intervalMs) return { ok: false, reason: "cooldown" };
+    if (!immediate && inCooldown(now, intervalMs)) return { ok: false, reason: "cooldown" };
     if (isBusyOrUnstick(now, immediate, synth)) return { ok: false, reason: "busy" };
-    const mySeq = ++servicePlaybackSeq;
+    const seq = ++servicePlaybackSeq;
+    stopActiveVoiceClip();
     lastVoiceTime = now;
     activeSpeechStartAt = now;
-    startUtterance(synth, spokenText, 1.05, voice, lang, suppress, mySeq);
+    startUtterance(synth, spokenText, 1.05, voice, lang, suppress, seq);
     return { ok: true };
   } catch (err) {
     console.warn("SpeechSynthesis skipped:", err);

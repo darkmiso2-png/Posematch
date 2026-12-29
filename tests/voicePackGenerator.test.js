@@ -190,4 +190,47 @@ describe("[1.6] voice-pack-passport & generate-voice-pack CLI (SaluteSpeech Nec_
       expect(line).not.toContain(secretToken);
     }
   });
+
+  it("rejects --pilot + --all together and never leaks malformed or failing SALUTESPEECH_AUTH_KEY", async () => {
+    const genMod = /** @type {any} */ (await import(GENERATOR_PATH));
+    const tmpRoot = makeTempWorkspace();
+    const manifestPath = path.join(tmpRoot, "src", "core", "voicePackManifest.js");
+    const manifestBefore = fs.readFileSync(manifestPath, "utf8");
+
+    await expect(
+      genMod.runVoicePackCli(["--pilot", "--all"], { rootDir: tmpRoot, env: {} })
+    ).rejects.toThrow(/Cannot combine --pilot and --all/);
+    expect(fs.readFileSync(manifestPath, "utf8")).toBe(manifestBefore);
+
+    const badMarker = "CANARY_SECRET_HEADER_LEAK_777";
+    const fetchSpy = vi.fn();
+    let malformedErr = "";
+    try {
+      await genMod.runVoicePackCli(["--pilot"], {
+        rootDir: tmpRoot,
+        env: { SALUTESPEECH_AUTH_KEY: `${badMarker}\r\nX-Injected: 1` },
+        fetchFn: fetchSpy
+      });
+    } catch (err) {
+      malformedErr = err instanceof Error ? err.message : String(err);
+    }
+    expect(malformedErr).toMatch(/invalid format/i);
+    expect(malformedErr).not.toContain(badMarker);
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    let networkErr = "";
+    try {
+      await genMod.runVoicePackCli(["--pilot"], {
+        rootDir: tmpRoot,
+        env: { SALUTESPEECH_AUTH_KEY: badMarker },
+        fetchFn: vi.fn(async () => {
+          throw new TypeError(`Invalid Authorization header: Basic ${badMarker}`);
+        })
+      });
+    } catch (err) {
+      networkErr = err instanceof Error ? err.message : String(err);
+    }
+    expect(networkErr).toContain("network request failed");
+    expect(networkErr).not.toContain(badMarker);
+  });
 });

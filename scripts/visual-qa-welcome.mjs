@@ -1,8 +1,10 @@
 /**
- * Live Visual QA scenarios for `[WELCOME-V13-COMPACT]` (4 steps, 7 `V13_ONLY_STEPS`).
- * Drives real Welcome DOM controls and asserts 0 `getUserMedia` calls before Camera exit.
+ * Live Visual QA scenarios for `[WELCOME-V13-COMPACT]` (4 steps + Settings replay + 3-step Tour, 11 `V13_ONLY_STEPS`).
+ * Drives real Welcome & Tour DOM controls and asserts 0 `getUserMedia` calls before Camera exit.
  */
-import { WELCOME_SEEN_KEY } from "../src/core/welcomeLogic.js";
+import { decodeStockPhotoLandmarks } from "../src/core/stockPhotoCatalog.js";
+import { WELCOME_AUDIO_POSE } from "../src/core/welcomeContentData.js";
+import { WELCOME_AUDIO_LIMB_ORDER, WELCOME_SEEN_KEY } from "../src/core/welcomeLogic.js";
 import { markDynamicsStep } from "./visual-qa-dynamics-probe.mjs";
 import { resetImageObserver, waitUiSettled } from "./visual-qa-probe.mjs";
 
@@ -12,6 +14,8 @@ const SLIDER_SEL = `${OV} input.wb-match-slider, ${OV} #wb-match-slider, ${OV} i
 
 /** @param {number} ms */
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+/** @param {number} v @param {number} lo @param {number} hi */
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 /** @param {import("@playwright/test").Page} page */
 async function installGetUserMediaSpy(page) {
@@ -82,6 +86,64 @@ async function setStep2Score(page, value) {
   }, value);
 }
 
+/**
+ * Drags an active Tour Audio limb handle into its calibrated target angle (with arc-sweep fallback).
+ * @param {import("@playwright/test").Page} page
+ * @param {import("../src/core/welcomeLogic.js").WelcomeAudioLimbId} limbId
+ * @param {import("../src/core/types.js").JointPoint[]} audioLms
+ */
+async function lockTourAudioLimb(page, limbId, audioLms) {
+  if ((await page.locator(`${OV} .is-locked`).count()) > 0) return;
+  const handle = page.locator(`${OV} [data-limb-handle="${limbId}"]`).first();
+  await handle.waitFor({ state: "visible", timeout: 4_000 });
+  const hBox = await handle.boundingBox();
+  if (!hBox) throw new Error(`Missing boundingBox for Tour Audio handle "${limbId}"`);
+
+  const rect = await page.evaluate((ovSel) => {
+    const img = document.querySelector(`${ovSel} #wb-s5-photo, ${ovSel} .wb-s5-photo`);
+    const pad = document.querySelector(`${ovSel} #wb-s5-pose-pad, ${ovSel} .wb-s5-pose-pad`);
+    const ir = img ? img.getBoundingClientRect() : null;
+    const r = ir && ir.width > 20 && ir.height > 20 ? ir : pad?.getBoundingClientRect();
+    return r ? { left: r.left, top: r.top, width: r.width, height: r.height } : null;
+  }, OV);
+  if (!rect) throw new Error("Missing Tour Audio stage rect for limb drag");
+
+  const { pivot: pIdx, end: eIdx } = WELCOME_AUDIO_POSE.limbs[limbId];
+  const [hx, hy] = [hBox.x + hBox.width * 0.5, hBox.y + hBox.height * 0.5];
+  const [px, py] = [
+    rect.left + audioLms[pIdx].x * rect.width,
+    rect.top + audioLms[pIdx].y * rect.height
+  ];
+  const [tx, ty] = [
+    clamp(rect.left + audioLms[eIdx].x * rect.width, 8, 382),
+    clamp(rect.top + audioLms[eIdx].y * rect.height, 8, 836)
+  ];
+
+  await page.mouse.move(hx, hy);
+  await page.mouse.down();
+  await page.mouse.move(tx, ty, { steps: 10 });
+  await page.mouse.up();
+  await sleep(120);
+
+  if ((await handle.count()) > 0 && (await page.locator(`${OV} .is-locked`).count()) === 0) {
+    const radLen = clamp(Math.hypot(hx - px, hy - py), 44, 115);
+    await page.mouse.move(hx, hy);
+    await page.mouse.down();
+    for (let deg = 0; deg < 360; deg += 10) {
+      const a = (deg * Math.PI) / 180;
+      await page.mouse.move(
+        clamp(px + Math.cos(a) * radLen, 8, 382),
+        clamp(py + Math.sin(a) * radLen, 8, 836)
+      );
+      if ((await handle.count()) === 0 || (await page.locator(`${OV} .is-locked`).count()) > 0) {
+        break;
+      }
+    }
+    await page.mouse.up();
+    await sleep(120);
+  }
+}
+
 /** @param {import("@playwright/test").Page} page */
 async function jumpReplayToStep4(page) {
   const stories = page.locator(`${OV} .wb-stories`).first();
@@ -103,7 +165,7 @@ async function jumpReplayToStep4(page) {
 }
 
 /**
- * Runs all 7 compact Visual QA steps for `[WELCOME-V13-COMPACT]` and verifies 0 camera calls.
+ * Runs all 11 Visual QA steps for `[WELCOME-V13-COMPACT]` (7 compact + 4 Tour) and verifies 0 camera calls.
  * @param {import("@playwright/test").Page} page
  * @param {{ baseUrl: string, snap: (id: string, label: string, meta?: Record<string, unknown>) => Promise<void> }} opts
  */
@@ -174,4 +236,41 @@ export async function runWelcomeV13Steps(page, { baseUrl, snap }) {
   await markDynamicsStep(page);
   await captureStep(page, snap, "v13-welcome-replay", "v1.3 Welcome Replay (Settings)", 340);
   await assertZeroCameraCalls(page, "Settings Replay");
+
+  // Voluntary 3-step Tour from Settings (Advice 2x2 -> Audio 2/4 & 4/4 -> X-Ray 81%)
+  await page.locator(`${OV} #wb-skip-btn, ${OV} .wb-skip-btn`).first().click();
+  await page.locator(OV).waitFor({ state: "hidden", timeout: 5_000 });
+  await page.locator("#screen-settings").waitFor({ state: "visible", timeout: 5_000 });
+  const tourBtn = page.locator('#screen-settings [data-action="open-pozy-tour"]').first();
+  await tourBtn.scrollIntoViewIfNeeded();
+  await markDynamicsStep(page);
+  await tourBtn.click();
+  await waitStep(page, "v13-tour-tips", 5_000);
+  await captureStep(page, snap, "v13-tour-tips", "v1.3 Tour 1/3 (Advice 2x2)", 340);
+
+  await clickNextStep(page, "v13-tour-audio");
+  await sleep(280);
+  await waitUiSettled(page);
+  if ((await page.locator(`${OV} .is-locked`).count()) > 0) {
+    await page.locator(`${OV} #wb-audio-reroll-2d`).first().click();
+    await sleep(220);
+  }
+  const audioLms = decodeStockPhotoLandmarks(WELCOME_AUDIO_POSE.photoUrl, "full");
+  await markDynamicsStep(page);
+  await lockTourAudioLimb(page, WELCOME_AUDIO_LIMB_ORDER[0], audioLms);
+  await lockTourAudioLimb(page, WELCOME_AUDIO_LIMB_ORDER[1], audioLms);
+  if ((await page.locator(`${OV} .is-locked`).count()) > 0) {
+    throw new Error("Tour Audio entered .is-locked prematurely at 2/4");
+  }
+  await captureStep(page, snap, "v13-tour-audio-aim", "v1.3 Tour 2/3 (Audio 2/4)", 280);
+
+  await markDynamicsStep(page);
+  await lockTourAudioLimb(page, WELCOME_AUDIO_LIMB_ORDER[2], audioLms);
+  await lockTourAudioLimb(page, WELCOME_AUDIO_LIMB_ORDER[3], audioLms);
+  await page.locator(`${OV} .is-locked`).first().waitFor({ state: "visible", timeout: 4_000 });
+  await captureStep(page, snap, "v13-tour-audio", "v1.3 Tour 2/3 (Audio 4/4)", 380);
+
+  await clickNextStep(page, "v13-tour-xray");
+  await captureStep(page, snap, "v13-tour-xray", "v1.3 Tour 3/3 (X-Ray 81%)", 420);
+  await assertZeroCameraCalls(page, "Settings Voluntary Tour");
 }

@@ -145,7 +145,34 @@ test.describe("Pozy mobile smoke (390x844)", () => {
       expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.innerWidth);
     }
 
-    await expect(page.locator('#screen-settings [data-action="open-pozy-tour"]')).toBeAttached();
+    const tourBtn = page.locator('#screen-settings [data-action="open-pozy-tour"]').first();
+    await tourBtn.scrollIntoViewIfNeeded();
+    await tourBtn.click();
+
+    const tourOverlay = page.locator(".welcome-cinema-overlay");
+    await expect(tourOverlay).toBeVisible({ timeout: 5_000 });
+    await expect(tourOverlay).toHaveAttribute("data-mode", "tour");
+    await expect(tourOverlay).toHaveAttribute("data-active-step", "v13-tour-tips");
+    await expect(tourOverlay.locator("#wb-stories")).toHaveAttribute("aria-valuemax", "3");
+    await expect(tourOverlay.locator("#wb-top-back")).toBeHidden();
+
+    const tourNext = () => tourOverlay.locator(".wb-step-panel.is-active button.btn-pearl").first();
+    await tourNext().click();
+    await expect(tourOverlay).toHaveAttribute("data-active-step", "v13-tour-audio");
+    await expect(tourOverlay.locator("#wb-top-back")).toBeVisible();
+    await tourOverlay.locator("#wb-voice-pill").click();
+
+    await tourNext().click();
+    await expect(tourOverlay).toHaveAttribute("data-active-step", "v13-tour-xray");
+    await tourNext().click();
+    await expect(tourOverlay).toBeHidden({ timeout: 5_000 });
+    await expect(page.locator("#screen-settings")).toBeVisible();
+
+    const postTourOverflow = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      innerWidth: window.innerWidth
+    }));
+    expect(postTourOverflow.scrollWidth).toBeLessThanOrEqual(postTourOverflow.innerWidth);
     expect(consoleErrors, `Unexpected console.error: ${consoleErrors.join(" | ")}`).toEqual([]);
     expect(pageErrors, `Unexpected pageerror: ${pageErrors.join(" | ")}`).toEqual([]);
   });

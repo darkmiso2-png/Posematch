@@ -18,6 +18,7 @@ export const V13_ONLY_STEPS = new Set([
   "camera:v13-camera-dock-clean",
   "camera:v13-camera-portrait-dock",
   "camera:v13-camera-nopose-ideas",
+  "camera:v13-camera-solo-tips",
   "gallery:v13-gal-burst-best",
   "gallery:v13-gal-xray-breakdown",
   "gallery:v13-gallery-split-aligned",
@@ -31,5 +32,9 @@ export const V13_ONLY_STEPS = new Set([
   "welcome:v13-welcome-step2-silhouette",
   "welcome:v13-welcome-step3",
   "welcome:v13-welcome-step4",
-  "welcome:v13-welcome-replay"
+  "welcome:v13-welcome-replay",
+  "welcome:v13-tour-tips",
+  "welcome:v13-tour-audio-aim",
+  "welcome:v13-tour-audio",
+  "welcome:v13-tour-xray"
 ]);

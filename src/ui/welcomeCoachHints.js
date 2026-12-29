@@ -131,6 +131,7 @@ export function mountSurpriseSwipeCoachHint(container, lang = "RU") {
 export function createGalleryXrayCoachHint(slotEl, lang = "RU") {
   /** @type {ReturnType<typeof buildHintButton> | null} */
   let mounted = null;
+  let dismissedInSession = false;
   const hideSlot = () => {
     if (!slotEl) return;
     slotEl.hidden = true;
@@ -143,6 +144,7 @@ export function createGalleryXrayCoachHint(slotEl, lang = "RU") {
     hideSlot();
   };
   const dismiss = () => {
+    dismissedInSession = true;
     markCoachHintSeen("galleryXray");
     destroy();
   };
@@ -151,7 +153,7 @@ export function createGalleryXrayCoachHint(slotEl, lang = "RU") {
   return {
     sync({ canXray, xrayActive }) {
       if (!slotEl) return;
-      if (!canXray || xrayActive || isCoachHintSeen("galleryXray")) {
+      if (!canXray || xrayActive || dismissedInSession || isCoachHintSeen("galleryXray")) {
         destroy();
         return;
       }
@@ -171,6 +173,7 @@ export function createGalleryXrayCoachHint(slotEl, lang = "RU") {
 export function createCameraSoloTipsCoachHint(slotEl, lang = "RU") {
   /** @type {ReturnType<typeof buildHintButton> | null} */
   let mounted = null;
+  let dismissedInSession = false;
   const hideSlot = () => {
     if (!slotEl) return;
     slotEl.hidden = true;
@@ -183,6 +186,7 @@ export function createCameraSoloTipsCoachHint(slotEl, lang = "RU") {
     hideSlot();
   };
   const dismiss = () => {
+    dismissedInSession = true;
     markCoachHintSeen("cameraSoloTips");
     destroy();
   };
@@ -193,7 +197,7 @@ export function createCameraSoloTipsCoachHint(slotEl, lang = "RU") {
       if (!slotEl) return;
       const show = typeof opts === "boolean" ? opts : Boolean(opts?.show);
       const nextLang = typeof opts === "object" && opts?.lang ? opts.lang : lang;
-      if (!show || isCoachHintSeen("cameraSoloTips")) {
+      if (!show || dismissedInSession || isCoachHintSeen("cameraSoloTips")) {
         destroy();
         return;
       }

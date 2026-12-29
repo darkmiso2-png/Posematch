@@ -12,7 +12,7 @@ let watchdogTimerId = null;
  * Очищает активный watchdog-таймер SpeechSynthesis.
  * @returns {void}
  */
-export function clearSpeechWatchdog() {
+function clearSpeechWatchdog() {
   if (watchdogTimerId !== null) {
     clearTimeout(watchdogTimerId);
     watchdogTimerId = null;

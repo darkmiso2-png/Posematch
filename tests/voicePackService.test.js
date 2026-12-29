@@ -316,4 +316,105 @@ describe("[1.6] voicePackPlayer & audioVoiceService unified offline-first speech
       reason: "paused"
     });
   });
+
+  it("recovers cleanly across Date.now() -> rAF performance.now() clock switch (Tour -> Camera)", () => {
+    const { StubAudio, instances } = createStubAudioClass();
+    vi.stubGlobal("window", { Audio: StubAudio });
+    setVoicePackIdsForTest(["hold", "step_back"]);
+
+    // Epoch timestamp (e.g. Date.now()) followed by much smaller rAF performance.now() timestamp
+    expect(speakRussianHint("", true, 1_798_550_000_000, 0, "hold", true)).toEqual({ ok: true });
+    instances[0].onended?.();
+    expect(speakRussianHint("", true, 12_500, 3200, "step_back", false)).toEqual({ ok: true });
+    expect(instances).toHaveLength(2);
+    expect(instances[1].src).toBe("./assets/voice/ru/step_back.mp3");
+  });
+
+  it("plays available voice-pack MP3 even when window.speechSynthesis getter throws", () => {
+    const { StubAudio, instances } = createStubAudioClass();
+    const brokenWin = /** @type {Record<string, unknown>} */ ({ Audio: StubAudio });
+    Object.defineProperty(brokenWin, "speechSynthesis", {
+      configurable: true,
+      get() {
+        throw new Error("Broken WebView speechSynthesis getter");
+      }
+    });
+    vi.stubGlobal("window", brokenWin);
+    setVoicePackIdsForTest(["hold", "voice_prime"]);
+
+    expect(speakRussianHint("", true, 5000, 3200, "hold")).toEqual({ ok: true });
+    expect(getLastVoicePlaybackSource()).toBe("pack");
+    expect(primeSpeechSynthesis({ speakTest: true })).toEqual({
+      supported: true,
+      missingRussianVoice: false
+    });
+    expect(instances.map((i) => i.src)).toEqual([
+      "./assets/voice/ru/hold.mp3",
+      "./assets/voice/ru/voice_prime.mp3"
+    ]);
+  });
+
+  it("blocks fallback tone over active voice-pack clip, cancels stale TTS watchdog, and handles sync play() throw", () => {
+    vi.useFakeTimers();
+    try {
+      const { StubAudio, instances } = createStubAudioClass();
+      const { FakeAudioContext, oscillators } = createFakeAudioContext();
+      vi.stubGlobal("AudioContext", FakeAudioContext);
+      vi.stubGlobal("window", { Audio: StubAudio, AudioContext: FakeAudioContext });
+
+      setVoicePackIdsForTest(["hold"]);
+      expect(speakRussianHint("", true, 1000, 3200, "hold")).toEqual({ ok: true });
+      // Non-pack hint while MP3 clip is active without speechSynthesis must report busy, not overlap tone
+      expect(speakRussianHint("Кастомная фраза", true, 2000, 0, "", false)).toEqual({
+        ok: false,
+        reason: "busy"
+      });
+      expect(oscillators).toHaveLength(0);
+      instances[0].onended?.();
+
+      // Prior TTS utterance interrupted by MP3 must not fire stale watchdog or late onerror fallback
+      const { synth, FakeUtterance, speak } = createFakeTts();
+      vi.stubGlobal("SpeechSynthesisUtterance", FakeUtterance);
+      vi.stubGlobal("window", {
+        Audio: StubAudio,
+        speechSynthesis: synth,
+        AudioContext: FakeAudioContext
+      });
+      setVoicePackIdsForTest(["hold"]);
+      expect(speakRussianHint("Кастомная фраза", true, 5000, 0, "", true)).toEqual({ ok: true });
+      const oldUtt = speak.mock.calls[0][0];
+      expect(speakRussianHint("", true, 5500, 0, "hold", true)).toEqual({ ok: true });
+      vi.advanceTimersByTime(2000);
+      oldUtt.onerror?.({ error: "synthesis-failed" });
+      expect(oscillators).toHaveLength(0);
+
+      // Synchronous throw from audio.play() returns false, blacklists URL, and falls back to TTS without "pack" source
+      class SyncThrowAudio {
+        /** @param {string} src */
+        constructor(src) {
+          this.src = src;
+          this.preload = "";
+          this.currentTime = 0;
+          this.volume = 1;
+          this.onended = null;
+          this.onerror = null;
+          this.pause = vi.fn();
+          this.play = vi.fn(() => {
+            throw Object.assign(new Error("decode-sync"), { name: "NotSupportedError" });
+          });
+        }
+      }
+      vi.stubGlobal("window", {
+        Audio: SyncThrowAudio,
+        speechSynthesis: synth,
+        AudioContext: FakeAudioContext
+      });
+      setVoicePackIdsForTest(["step_back"]);
+      expect(speakRussianHint("", true, 9000, 0, "step_back", true)).toEqual({ ok: true });
+      expect(getLastVoicePlaybackSource()).toBe("tts");
+      expect(isVoiceClipUrlFailed("./assets/voice/ru/step_back.mp3")).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

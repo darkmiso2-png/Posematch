@@ -170,7 +170,12 @@ export function playVoicePackClip(clipUrl, callbacks = {}) {
       });
     }
   } catch (err) {
-    handleFailure(err);
+    settled = true;
+    detach();
+    if (!isNotAllowedAutoplayError(err)) {
+      failedUrls.add(clipUrl);
+    }
+    return false;
   }
   return true;
 }

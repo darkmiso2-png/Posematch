@@ -125,8 +125,12 @@ export function createWelcomeAudioGameView({ overlayEl, go }) {
   /** @param {string} text */
   function speakCue(text) {
     if (!g0.voice || !AudioFX.audioFxEnabled || !text) return;
+    const now =
+      typeof performance !== "undefined" && typeof performance.now === "function"
+        ? performance.now()
+        : Date.now();
     cancelSpeech();
-    speakRussianHint(text, true, Date.now(), 0, "", true, "RU");
+    speakRussianHint(text, true, now, 0, "", true, "RU");
   }
 
   /** @param {number} score @param {number} gapMs @param {boolean} force */
