@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   cancelSpeech,
   getActiveUtterance,
+  getLastVoicePlaybackSource,
   primeSpeechSynthesis,
   setSpeechUnavailableHandler,
   speakRussianHint
@@ -243,5 +244,27 @@ describe("BUG-M3 audioVoiceService Android TTS GC-guard, gesture priming and fal
     t2.speak.mock.calls[0][0].onerror?.({ error: "synthesis-unavailable" });
     expect(onErrUnavailable).toHaveBeenCalledTimes(1);
     expect(t2.oscillators).toHaveLength(2);
+  });
+
+  it("plays fallback tone (source=tone) and enforces subsequent cooldown when synth.resume() or synth.speak() throws synchronously", () => {
+    for (const failPoint of /** @type {const} */ (["resume", "speak"])) {
+      const env = installFakeTts({ voices: [{ lang: "ru-RU" }], speaking: false });
+      env.synth[failPoint] = vi.fn(() => {
+        throw new Error(`${failPoint} boom`);
+      });
+
+      expect(speakRussianHint("Шаг назад", true, 5000, 3200)).toEqual({
+        ok: true,
+        fallback: "tone"
+      });
+      expect(env.oscillators).toHaveLength(2);
+      expect(getLastVoicePlaybackSource()).toBe("tone");
+
+      expect(speakRussianHint("Шаг назад", true, 5100, 3200)).toEqual({
+        ok: false,
+        reason: "cooldown"
+      });
+      expect(env.oscillators).toHaveLength(2);
+    }
   });
 });

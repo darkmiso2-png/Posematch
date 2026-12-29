@@ -127,7 +127,6 @@ function handleSpeechFallback(suppress = false) {
 
 /** @param {SpeechSynthesis} synth @param {string} text @param {number} rate @param {SpeechSynthesisVoice | null} voice @param {import("../core/types.js").UiLang} lang @param {boolean} suppress @param {number} seq */
 function startUtterance(synth, text, rate, voice, lang, suppress, seq) {
-  lastPlaybackSource = "tts";
   dispatchSpeechUtterance(
     synth,
     text,
@@ -139,6 +138,7 @@ function startUtterance(synth, text, rate, voice, lang, suppress, seq) {
     },
     lang === "EN" ? "en-US" : "ru-RU"
   );
+  if (seq === servicePlaybackSeq && getActiveUtterance() !== null) lastPlaybackSource = "tts";
 }
 
 /** @param {{ spokenText: string, lang: import("../core/types.js").UiLang, suppress: boolean, rate: number, startAt: number, seq: number, ignorePaused?: boolean }} p */
@@ -279,13 +279,15 @@ function runFallbackToneWithCooldown(
   if (!suppress && !immediate && inCooldown(now, intervalMs))
     return { ok: false, reason: "cooldown" };
   speechUnavailableHandler?.();
-  if (suppress) return { ok: false, reason: suppressReason };
+  if (suppress) {
+    lastPlaybackSource = "none";
+    return { ok: false, reason: suppressReason };
+  }
   lastVoiceTime = now;
   lastPlaybackSource = "tone";
   playVoiceFallbackTone();
   return { ok: true, fallback: "tone" };
 }
-
 /** @param {string} text @param {boolean} enabled @param {number} now @param {number} [intervalMs] @param {import("../core/voiceHintsCatalog.js").AnyVoiceHintId | ""} [hintId] @param {boolean} [immediate] @param {import("../core/types.js").HintLang | import("../core/types.js").UiLang} [voiceLang] @returns {SpeakHintResult} */
 export function speakRussianHint(
   text,
@@ -301,12 +303,10 @@ export function speakRussianHint(
   if (!enabled || !spokenText) return { ok: false, reason: "disabled" };
   if (speechPaused) return { ok: false, reason: "paused" };
   if (typeof window === "undefined") return { ok: false, reason: "unsupported" };
-
   const effInterval = immediate ? 0 : intervalMs;
   const suppress = isTimerHint(hintId);
   const clipUrl = resolvePlayableVoiceClipUrl({ hintId, text, lang });
   const synth = getSyncedWebSpeechSynth();
-
   if (clipUrl) {
     if (!immediate && inCooldown(now, intervalMs)) return { ok: false, reason: "cooldown" };
     if (isBusyOrUnstick(now, immediate, synth)) return { ok: false, reason: "busy" };
@@ -315,9 +315,7 @@ export function speakRussianHint(
       return { ok: true };
     }
   }
-
   if (!synth) return runFallbackToneWithCooldown(now, effInterval, suppress, immediate);
-
   try {
     ensureVoicesChangedListener(synth);
     const { voices, voice } = findVoiceForLang(synth, lang);
@@ -328,9 +326,9 @@ export function speakRussianHint(
     if (isBusyOrUnstick(now, immediate, synth)) return { ok: false, reason: "busy" };
     const seq = ++servicePlaybackSeq;
     stopActiveVoiceClip();
-    lastVoiceTime = now;
-    activeSpeechStartAt = now;
     startUtterance(synth, spokenText, 1.05, voice, lang, suppress, seq);
+    lastVoiceTime = now;
+    if (seq === servicePlaybackSeq && getActiveUtterance() !== null) activeSpeechStartAt = now;
     return { ok: true };
   } catch (err) {
     console.warn("SpeechSynthesis skipped:", err);
@@ -340,7 +338,6 @@ export function speakRussianHint(
     return runFallbackToneWithCooldown(now, effInterval, suppress, immediate, "error");
   }
 }
-
 /** @returns {void} */
 export function cancelSpeech() {
   servicePlaybackSeq += 1;
