@@ -12,22 +12,11 @@ import {
   shouldShowShotBreakdown
 } from "../../core/shotBreakdownLogic.js";
 import { syncGalleryXrayWhisper } from "./galleryMetaMentorView.js";
+import { applyHaloStyle, buildLagJointHit, mkXrayCircle, svgEl } from "./galleryXrayMarkers.js";
 
 export { resolveXrayViewBoxSize, syncGalleryXrayWhisper };
 
-const SVG_NS = "http://www.w3.org/2000/svg";
 const XRAY_KEYPOINTS = [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28];
-
-/** @param {string} tag @param {Record<string, string>} attrs */
-function svgEl(tag, attrs) {
-  const node = document.createElementNS(SVG_NS, tag);
-  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
-  return node;
-}
-
-/** @param {string} cx @param {string} cy @param {string} jIdx @param {Record<string, string>} extra */
-const mkCircle = (cx, cy, jIdx, extra) =>
-  svgEl("circle", { cx, cy, "data-joint-idx": jIdx, ...extra });
 
 /** @param {import("../../core/galleryV2Logic.js").AccuracyTier | string} t */
 const resolveColorArg = (t) =>
@@ -36,78 +25,6 @@ const resolveColorArg = (t) =>
     : typeof t === "string" && t.trim()
       ? t
       : resolveXrayTierColor("neutral");
-
-/** @param {Element} el @param {boolean} focused @param {boolean} isRing */
-function applyHaloStyle(el, focused, isRing) {
-  el.classList.toggle("is-focused", focused);
-  el.setAttribute("r", isRing ? (focused ? "11.5" : "8.5") : focused ? "18" : "12.5");
-  el.setAttribute(
-    isRing ? "stroke-opacity" : "fill-opacity",
-    isRing ? (focused ? "0.95" : "0.72") : focused ? "0.32" : "0.2"
-  );
-  el.setAttribute("stroke-width", isRing ? (focused ? "2" : "1.3") : focused ? "2.6" : "1.8");
-}
-
-/**
- * @param {string} cx @param {string} cy @param {number} idx
- * @param {{ reasonIdx: number, text: string }} lagMeta @param {boolean} isFocused
- * @param {((jointIndex: number) => void) | null} onSelectJoint
- */
-function buildLagJointHit(cx, cy, idx, lagMeta, isFocused, onSelectJoint) {
-  const jStr = String(idx);
-  const g = svgEl("g", {
-    class: `gal-xray-joint-hit${isFocused ? " is-focused" : ""}`,
-    "data-joint-idx": jStr,
-    "data-reason-idx": String(lagMeta.reasonIdx),
-    role: "button",
-    tabindex: "0",
-    "aria-label": lagMeta.text || "Точка разбора позы"
-  });
-  const halo = mkCircle(cx, cy, jStr, {
-    fill: "var(--coat-c2)",
-    stroke: "var(--coat-c2)",
-    class: "gal-xray-halo"
-  });
-  const ring = mkCircle(cx, cy, jStr, {
-    fill: "none",
-    stroke: "var(--coat-c2)",
-    class: "gal-xray-halo-ring"
-  });
-  applyHaloStyle(halo, isFocused, false);
-  applyHaloStyle(ring, isFocused, true);
-  g.append(
-    halo,
-    ring,
-    mkCircle(cx, cy, jStr, {
-      r: "5.2",
-      fill: "#FFFFFF",
-      stroke: "var(--coat-c2)",
-      "stroke-width": "2",
-      class: "gal-xray-joint"
-    }),
-    mkCircle(cx, cy, jStr, {
-      r: "28",
-      fill: "transparent",
-      stroke: "none",
-      class: "gal-xray-joint-touch"
-    })
-  );
-  if (onSelectJoint) {
-    g.addEventListener("pointerdown", (e) => e.stopPropagation());
-    g.addEventListener("click", (e) => {
-      e.stopPropagation();
-      onSelectJoint(idx);
-    });
-    g.addEventListener("keydown", (e) => {
-      const ke = /** @type {KeyboardEvent} */ (e);
-      if (ke.key !== "Enter" && ke.key !== " ") return;
-      ke.preventDefault();
-      ke.stopPropagation();
-      onSelectJoint(idx);
-    });
-  }
-  return g;
-}
 
 /**
  * Строит SVG-скелет (`preserveAspectRatio="xMidYMid meet"`) с кликабельными `--coat-c2` суставами (1–3 причины).
@@ -191,7 +108,7 @@ export function buildXraySkeletonSvg(
     svg.appendChild(
       lagMeta
         ? buildLagJointHit(cx, cy, idx, lagMeta, idx === focusedJoint, onSelectJoint)
-        : mkCircle(cx, cy, String(idx), {
+        : mkXrayCircle(cx, cy, String(idx), {
             r: "4.2",
             fill: "#FFFFFF",
             stroke: color,

@@ -1,12 +1,11 @@
 import {
-  MIST_EYE_CHOREOGRAPHY,
-  MIST_TIMINGS,
   createMistLoaderState,
   reduceMistLoaderState,
   resolveMistDurations
 } from "../core/mistLoaderLogic.js";
 import { playMistAppearChime, playMistReadyChord } from "../services/mistLoaderAudio.js";
 import { mountMistLoaderDom } from "./mistLoaderDom.js";
+import { createMistCancelController, createMistLoaderTimers } from "./mistLoaderStateHelpers.js";
 
 /**
  * Создаёт единый полноэкранный Deep Evening Ambient Mist Loader:
@@ -27,20 +26,6 @@ export function createDeepEveningMistLoader(container, options = {}) {
   let state = createMistLoaderState();
   let lastNotifiedVisible = false;
 
-  /** @type {Set<number>} */
-  const choreoTimers = new Set();
-  /** @type {number | null} */
-  let cycleTimer = null;
-  /** @type {number | null} */
-  let readyTimer = null;
-  /** @type {number | null} */
-  let dissolveTimer = null;
-  let textAnimRafId = 0;
-  /** @type {(() => void) | null} */
-  let activeOnCancel = null;
-  let cancelLabel = "Отмена";
-  let keydownBound = false;
-
   const { overlay, pill, miniWrap, mascot, textEl, cancelBtn } = mountMistLoaderDom(
     container,
     state.text
@@ -52,94 +37,25 @@ export function createDeepEveningMistLoader(container, options = {}) {
       : null;
 
   let reducedMotion = Boolean(reducedMotionQuery?.matches);
+  const isScanning = () => state.active && state.phase === "scanning";
 
-  function clearChoreoTimers() {
-    for (const id of choreoTimers) {
-      window.clearTimeout(id);
-    }
-    choreoTimers.clear();
-    if (cycleTimer !== null) {
-      window.clearTimeout(cycleTimer);
-      cycleTimer = null;
-    }
-  }
+  const timers = createMistLoaderTimers({
+    mascot,
+    textEl,
+    isScanning,
+    isReducedMotion: () => reducedMotion
+  });
 
-  function clearTimers() {
-    clearChoreoTimers();
-    if (readyTimer !== null) {
-      window.clearTimeout(readyTimer);
-      readyTimer = null;
-    }
-    if (dissolveTimer !== null) {
-      window.clearTimeout(dissolveTimer);
-      dissolveTimer = null;
-    }
-    if (textAnimRafId && typeof window.cancelAnimationFrame === "function") {
-      window.cancelAnimationFrame(textAnimRafId);
-      textAnimRafId = 0;
-    }
-  }
-
-  function bindCancelKeydown() {
-    if (
-      keydownBound ||
-      typeof window === "undefined" ||
-      typeof window.addEventListener !== "function"
-    ) {
-      return;
-    }
-    window.addEventListener("keydown", handleKeyDown);
-    keydownBound = true;
-  }
-
-  function clearCancelBinding() {
-    activeOnCancel = null;
-    if (
-      keydownBound &&
-      typeof window !== "undefined" &&
-      typeof window.removeEventListener === "function"
-    ) {
-      window.removeEventListener("keydown", handleKeyDown);
-    }
-    keydownBound = false;
-  }
-
-  function triggerCancel() {
-    if (!state.active || state.phase !== "scanning" || !activeOnCancel) return;
-    const cb = activeOnCancel;
-    hideImmediate();
-    cb();
-  }
-
-  /** @param {KeyboardEvent} ev */
-  function handleKeyDown(ev) {
-    if (ev.key !== "Escape") return;
-    if (!state.active || state.phase !== "scanning" || !activeOnCancel) return;
-    ev.preventDefault?.();
-    triggerCancel();
-  }
-
-  cancelBtn.addEventListener("click", triggerCancel);
+  const cancelCtrl = createMistCancelController({
+    cancelBtn,
+    isScanning,
+    onBeforeCancel: () => hideImmediate()
+  });
 
   function notifyVisibility(visible) {
     if (lastNotifiedVisible === visible) return;
     lastNotifiedVisible = visible;
     options.onVisibilityChange?.(visible);
-  }
-
-  function pulseTextSwap() {
-    textEl.classList.remove("is-swapping");
-    if (typeof window.requestAnimationFrame === "function") {
-      if (textAnimRafId && typeof window.cancelAnimationFrame === "function") {
-        window.cancelAnimationFrame(textAnimRafId);
-      }
-      textAnimRafId = window.requestAnimationFrame(() => {
-        textAnimRafId = 0;
-        textEl.classList.add("is-swapping");
-      });
-    } else {
-      textEl.classList.add("is-swapping");
-    }
   }
 
   function applyDomState() {
@@ -154,52 +70,22 @@ export function createDeepEveningMistLoader(container, options = {}) {
 
     pill.classList.toggle("is-ready", isReady);
     miniWrap.classList.toggle("is-ready", isReady);
-    const showCancel = isActive && state.phase === "scanning" && Boolean(activeOnCancel);
+    const showCancel = isScanning() && cancelCtrl.hasHandler();
     cancelBtn.hidden = !showCancel;
-    if (showCancel && cancelBtn.textContent !== cancelLabel) {
-      cancelBtn.textContent = cancelLabel;
+    const label = cancelCtrl.getLabel();
+    if (showCancel && cancelBtn.textContent !== label) {
+      cancelBtn.textContent = label;
     }
     if (textEl.textContent !== state.text) {
       textEl.textContent = state.text;
-      pulseTextSwap();
+      timers.pulseTextSwap();
     }
-  }
-
-  function scheduleEyeChoreography() {
-    clearChoreoTimers();
-    if (!state.active || state.phase !== "scanning") return;
-
-    mascot.update({
-      active: true,
-      fixedExpression: "idle",
-      eyeShiftX: 0,
-      blinkingOverride: false
-    });
-
-    if (reducedMotion) return;
-
-    for (const step of MIST_EYE_CHOREOGRAPHY) {
-      const id = window.setTimeout(() => {
-        choreoTimers.delete(id);
-        if (!state.active || state.phase !== "scanning") return;
-        mascot.update({
-          eyeShiftX: step.eyeShiftX,
-          blinkingOverride: step.blinking
-        });
-      }, step.delayMs);
-      choreoTimers.add(id);
-    }
-
-    cycleTimer = window.setTimeout(() => {
-      cycleTimer = null;
-      scheduleEyeChoreography();
-    }, MIST_TIMINGS.CHOREOGRAPHY_CYCLE_MS);
   }
 
   function handleReducedMotionChange(ev) {
     reducedMotion = Boolean(ev.matches);
-    if (state.active && state.phase === "scanning") {
-      scheduleEyeChoreography();
+    if (isScanning()) {
+      timers.scheduleEyeChoreography();
     }
   }
 
@@ -213,20 +99,15 @@ export function createDeepEveningMistLoader(container, options = {}) {
    * @returns {number}
    */
   function start(opts) {
-    clearTimers();
-    clearCancelBinding();
-    activeOnCancel = typeof opts.onCancel === "function" ? opts.onCancel : null;
-    cancelLabel = opts.cancelLabel || "Отмена";
+    timers.clearAll();
+    cancelCtrl.configure(opts.onCancel, opts.cancelLabel);
     state = reduceMistLoaderState(state, {
       type: "start",
       mode: opts.mode,
       text: opts.text
     });
-    if (activeOnCancel) {
-      bindCancelKeydown();
-    }
     applyDomState();
-    scheduleEyeChoreography();
+    timers.scheduleEyeChoreography();
     notifyVisibility(true);
     if (opts.playAppearSound !== false) {
       (options.playAppearSound ?? playMistAppearChime)();
@@ -241,11 +122,11 @@ export function createDeepEveningMistLoader(container, options = {}) {
    * @returns {boolean}
    */
   function complete(token, opts = {}) {
-    if (!state.active || state.phase !== "scanning" || token !== state.sessionId) {
+    if (!isScanning() || token !== state.sessionId) {
       return false;
     }
-    clearTimers();
-    clearCancelBinding();
+    timers.clearAll();
+    cancelCtrl.clear();
     state = reduceMistLoaderState(state, {
       type: "ready",
       text: opts.readyText,
@@ -264,14 +145,15 @@ export function createDeepEveningMistLoader(container, options = {}) {
     }
 
     const { readyHoldMs, dissolveMs } = resolveMistDurations(reducedMotion);
-    readyTimer = window.setTimeout(() => {
-      readyTimer = null;
-      if (state.sessionId !== token || state.phase !== "ready") return;
-      state = reduceMistLoaderState(state, { type: "dissolve", token });
-      applyDomState();
-
-      dissolveTimer = window.setTimeout(() => {
-        dissolveTimer = null;
+    timers.scheduleReadyDissolve(
+      readyHoldMs,
+      dissolveMs,
+      () => {
+        if (state.sessionId !== token || state.phase !== "ready") return;
+        state = reduceMistLoaderState(state, { type: "dissolve", token });
+        applyDomState();
+      },
+      () => {
         if (state.sessionId !== token || state.phase !== "dissolving") return;
         state = reduceMistLoaderState(state, { type: "hide", token });
         applyDomState();
@@ -282,8 +164,8 @@ export function createDeepEveningMistLoader(container, options = {}) {
           blinkingOverride: false
         });
         notifyVisibility(false);
-      }, dissolveMs);
-    }, readyHoldMs);
+      }
+    );
 
     return true;
   }
@@ -298,8 +180,8 @@ export function createDeepEveningMistLoader(container, options = {}) {
       return;
     }
     const wasVisible = state.active || state.phase !== "idle";
-    clearTimers();
-    clearCancelBinding();
+    timers.clearAll();
+    cancelCtrl.clear();
     state = reduceMistLoaderState(state, { type: "hide", token: expectedToken });
     applyDomState();
     mascot.update({
@@ -313,8 +195,7 @@ export function createDeepEveningMistLoader(container, options = {}) {
 
   function destroy() {
     hideImmediate();
-    clearCancelBinding();
-    cancelBtn.removeEventListener("click", triggerCancel);
+    cancelCtrl.destroy();
     mascot.destroy();
     if (reducedMotionQuery && typeof reducedMotionQuery.removeEventListener === "function") {
       reducedMotionQuery.removeEventListener("change", handleReducedMotionChange);

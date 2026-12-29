@@ -16,9 +16,9 @@ import {
   createStep2SliderDom,
   createStep2StyleToggleDom,
   createStep5HudDom,
-  createStep5ViewfinderDom,
-  renderStep5TrainerSvg
+  createStep5ViewfinderDom
 } from "./welcomeStageHelpers.js";
+import { applyTrainerSvgFrame, syncTrainerHudAndDock } from "./welcomeTrainerHud.js";
 
 const HUD_CIRC = 2 * Math.PI * 9.5;
 const CENTER_CIRC = 2 * Math.PI * 30;
@@ -189,26 +189,16 @@ export function createWelcomeTrainerView(deps) {
   /** @param {number} wt @param {number} ht */
   function renderSvg(wt, ht) {
     if (!active) return;
-    const tf = computeWelcomeStep5FrameTransform({
-      score: matchScore,
-      stageW: wt,
-      stageH: ht,
-      imgW: calData.w,
-      imgH: calData.h,
-      anchorY: 0.18
+    return applyTrainerSvgFrame({
+      wt,
+      ht,
+      matchScore,
+      calData,
+      trainerStyle,
+      photoImgEl,
+      photoLayerEl,
+      skelSvgEl
     });
-    photoImgEl.classList.add("is-cam-framed");
-    photoImgEl.style.left = `${tf.ox.toFixed(1)}px`;
-    photoImgEl.style.top = `${tf.oy.toFixed(1)}px`;
-    photoImgEl.style.width = `${tf.cw.toFixed(1)}px`;
-    photoImgEl.style.height = `${tf.ch.toFixed(1)}px`;
-    photoLayerEl.style.transformOrigin = `${tf.pivX}px ${tf.pivY}px`;
-    photoLayerEl.style.transform =
-      tf.tier === "lock"
-        ? "none"
-        : `translate3d(${tf.dx}px, ${tf.dy}px, 0) rotate(${tf.rollDeg}deg) scale(${tf.camScale})`;
-    renderStep5TrainerSvg(skelSvgEl, { wt, ht, tf, cal: calData, styleMode: trainerStyle });
-    return tf;
   }
 
   function render() {
@@ -224,56 +214,26 @@ export function createWelcomeTrainerView(deps) {
           anchorY: 0.18
         });
     if (!tf) return;
-    const [lk, htTier] = [tf.tier === "lock", tf.tier === "hint"];
-    stageWrapEl.classList.toggle("is-locked", active && lk);
-    stageWrapEl.classList.toggle("is-hint", active && htTier);
-    stageWrapEl.classList.toggle("is-holding", active && lk && isHolding);
-    stageWrapEl.classList.toggle("is-captured", active && lk && isCaptured);
-
-    sl.rangeFillEl.style.setProperty(
-      "--range-pct",
-      `${clamp(((matchScore - 35) / 61) * 100, 0, 100).toFixed(1)}%`
-    );
-    sl.sliderEl.value = String(matchScore);
-    sl.sliderEl.disabled = false;
-    sl.trainerValEl.textContent = hud.hudPctEl.textContent = `${matchScore}%`;
-    vf.horizonBarEl.style.transform = `rotate(${tf.rollDeg}deg)`;
-    vf.centerHoldArcEl.setAttribute(
-      "stroke-dashoffset",
-      (CENTER_CIRC * (1 - clamp(holdProgress, 0, 1))).toFixed(2)
-    );
-    vf.centerHoldLblEl.textContent = `${Math.max(0.1, ((1 - holdProgress) * AUTO_SHUTTER_HOLD_MS) / 1000).toFixed(1)}с`;
-    hud.hudArcEl.setAttribute("stroke-dashoffset", (HUD_CIRC * (1 - matchScore / 100)).toFixed(2));
-    hud.hudStateEl.textContent = isCaptured
-      ? "Готово!"
-      : isHolding
-        ? "Замри"
-        : offline
-          ? "Офлайн"
-          : htTier
-            ? "Почти!"
-            : "Наводим";
-
-    retryBtn.style.display = offline ? "inline-flex" : "none";
-    ctaBtn.textContent = isCaptured ? C.s2CtaLock : C.s2Cta;
-    m2.el.classList.toggle("wb-mentor-strip--warn", offline);
-    const [txt, expr] = offline
-      ? [C.s2Offline, "squint"]
-      : isCaptured
-        ? [C.s2Lock, "happy"]
-        : isHolding
-          ? [C.s2Hold, "wink"]
-          : htTier
-            ? [C.s2Aim, "squint"]
-            : [C.s2Search, "idle"];
-    m2.textEl.textContent = txt;
-    m2.mascot.update({ fixedExpression: /** @type {any} */ (expr) });
-
-    if (!active) return;
-    const [ovR, dR] = [overlayEl.getBoundingClientRect?.(), dockWrap.getBoundingClientRect?.()];
-    if (ovR?.height && dR?.height) {
-      vf.vfFrameEl.style.bottom = `${Math.max(232, Math.round(ovR.bottom - dR.top + 10))}px`;
-    }
+    syncTrainerHudAndDock({
+      active,
+      offline,
+      isHolding,
+      isCaptured,
+      matchScore,
+      holdProgress,
+      tf,
+      hudCirc: HUD_CIRC,
+      centerCirc: CENTER_CIRC,
+      stageWrapEl,
+      overlayEl,
+      dockWrap,
+      sl,
+      vf,
+      hud,
+      retryBtn,
+      ctaBtn,
+      m2
+    });
   }
 
   /** @param {"contour" | "silhouette" | "photo"} mode */

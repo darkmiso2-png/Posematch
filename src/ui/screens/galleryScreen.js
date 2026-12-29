@@ -6,27 +6,15 @@ import {
 import { formatGalleryMetaDetails, resolveSelectedShot } from "../../core/galleryLogic.js";
 import {
   formatGalleryMetaTime,
-  nextCompareMode,
   resolveGalleryShotView,
   shouldResetGalleryOverlays
 } from "../../core/galleryV2Logic.js";
-import {
-  findBreakdownReasonIndexByJoint,
-  MAX_BREAKDOWN_REASONS,
-  nextBreakdownReasonIndex,
-  shouldShowShotBreakdown
-} from "../../core/shotBreakdownLogic.js";
 import { AudioFX } from "../../services/audioFx.js";
-import { playXrayFocusTick } from "../../services/audioFxV13.js";
 import { Haptics } from "../../services/hapticsService.js";
 import { navigateTo, selectShot } from "../../state/store.js";
 import { createGalleryDeleteUndoController } from "./galleryDeleteUndo.js";
 import { mountGalleryShell } from "./galleryDomBuilder.js";
-import {
-  applyGalleryStageState,
-  bindGalleryStageControls,
-  createGalleryDownloadManager
-} from "./galleryScreenBindings.js";
+import { bindGalleryStageControls, createGalleryDownloadManager } from "./galleryScreenBindings.js";
 import { bindGalleryActionButtons } from "./galleryShareAction.js";
 import { createGallerySplitScrubber } from "./gallerySplitScrubber.js";
 import {
@@ -36,7 +24,7 @@ import {
   renderGalleryFilmstrip,
   syncGalleryMetaRow
 } from "./galleryViewHelpers.js";
-import { updateGalleryXrayFocus } from "./galleryXrayView.js";
+import { createGalleryXrayHandlers } from "./galleryXrayBindings.js";
 
 /**
  * Экран 4: полноэкранная Галерея Lens Coating Liquid Glass (v1.3 Вариант C — Glass),
@@ -98,70 +86,33 @@ export function createGalleryScreen(root, options = {}) {
     whisperMascot.reset();
   };
 
-  /** @param {number} jointIndex */
-  function handleSelectJoint(jointIndex) {
-    if (!currentShot) return;
-    const nextIdx = findBreakdownReasonIndexByJoint(
-      currentShot.breakdown?.reasons,
-      jointIndex,
-      focusedReasonIdx
-    );
-    if (nextIdx < 0) return;
-    focusedReasonIdx = nextIdx;
-    playXrayFocusTick(true);
-    Haptics.tick();
-    updateGalleryXrayFocus(
-      dom.stage,
-      dom,
-      currentShot,
-      focusedReasonIdx,
-      whisperMascot.show("wink")
-    );
-  }
-
-  function handleCycleWhisperReason() {
-    if (!currentShot) return;
-    const reasons = (currentShot.breakdown?.reasons || []).slice(0, MAX_BREAKDOWN_REASONS);
-    if (reasons.length === 0) return;
-    focusedReasonIdx = nextBreakdownReasonIndex(focusedReasonIdx, reasons.length);
-    updateGalleryXrayFocus(
-      dom.stage,
-      dom,
-      currentShot,
-      focusedReasonIdx,
-      whisperMascot.show("wink")
-    );
-  }
-
-  function syncStageView() {
-    if (!currentShot || !currentView) return;
-    const showBreakdown = Boolean(
-      currentView.canXray && xrayPinned && shouldShowShotBreakdown(currentShot)
-    );
-    const isSplit = compareMode === "split" && Boolean(currentView.canCompareRef);
-    splitScrubber.el.hidden = !isSplit;
-    applyGalleryStageState(dom, {
-      shot: currentShot,
-      view: currentView,
-      compareMode,
-      splitRatio: splitScrubber.getRatio(),
-      xrayHold,
-      xrayPinned,
-      xrayScanSeq,
-      deletingId: deleteCtrl.getDeletingId(),
-      showBreakdown,
-      focusedReasonIdx,
-      whisperMascot: showBreakdown ? whisperMascot.ensure() : null,
-      onSelectJoint: showBreakdown ? handleSelectJoint : null,
-      onCycleCompareLayout: () => {
-        if (!currentView?.canCompareRef) return;
-        AudioFX.tabClick();
-        Haptics.tick();
-        compareMode = nextCompareMode(compareMode, "pip");
-        syncStageView();
-      }
-    });
-  }
+  const xray = createGalleryXrayHandlers({
+    dom,
+    mentorCtrl,
+    whisperMascot,
+    splitScrubber,
+    getDeletingId: () => deleteCtrl.getDeletingId(),
+    getCurrentShot: () => currentShot,
+    getCurrentView: () => currentView,
+    getCompareMode: () => compareMode,
+    setCompareMode: (next) => {
+      compareMode = next;
+    },
+    getXrayHold: () => xrayHold,
+    getXrayPinned: () => xrayPinned,
+    setXrayPinned: (next) => {
+      xrayPinned = next;
+    },
+    getXrayScanSeq: () => xrayScanSeq,
+    bumpXrayScanSeq: () => {
+      xrayScanSeq += 1;
+    },
+    getFocusedReasonIdx: () => focusedReasonIdx,
+    setFocusedReasonIdx: (idx) => {
+      focusedReasonIdx = idx;
+    },
+    resetBreakdownState
+  });
 
   const stageGestures = bindGalleryStageControls(dom, {
     getLastState: () => lastState,
@@ -180,34 +131,11 @@ export function createGalleryScreen(root, options = {}) {
     setXrayPinned: (next) => (xrayPinned = next),
     bumpXrayScanSeq: () => (xrayScanSeq += 1),
     resetBreakdownState,
-    onCycleWhisperReason: handleCycleWhisperReason,
+    onCycleWhisperReason: xray.handleCycleWhisperReason,
     onToggleMentorTip: (kind) => currentView && mentorCtrl.toggle(kind, currentView, currentShot),
-    onTapMetaScore: () => {
-      if (!currentView || !currentShot) return;
-      if (currentView.isUnrecognized) {
-        mentorCtrl.toggle("unrecognized", currentView, currentShot);
-        return;
-      }
-      if (!currentView.canXray) {
-        mentorCtrl.toggle("score", currentView, currentShot);
-        return;
-      }
-      if (!xrayPinned) {
-        xrayPinned = true;
-        resetBreakdownState();
-        xrayScanSeq += 1;
-        syncStageView();
-        mentorCtrl.open("score", currentView, currentShot);
-      } else if (mentorCtrl.isOpen("score")) {
-        mentorCtrl.hide();
-        xrayPinned = false;
-        syncStageView();
-      } else {
-        mentorCtrl.open("score", currentView, currentShot);
-      }
-    },
+    onTapMetaScore: xray.handleTapMetaScore,
     onDismissMentorTip: () => mentorCtrl.hide(),
-    syncStageView
+    syncStageView: xray.syncStageView
   });
 
   const actionBtns = bindGalleryActionButtons(dom, {
@@ -301,7 +229,7 @@ export function createGalleryScreen(root, options = {}) {
       ),
       burstMeta
     );
-    syncStageView();
+    xray.syncStageView();
 
     renderGalleryFilmstrip(dom.strip, {
       shots: state.shots,
@@ -337,7 +265,7 @@ export function createGalleryScreen(root, options = {}) {
     whisperMascot.destroy();
     mentorCtrl.destroy();
     destroyEmptyMascot();
-    if (currentShot && currentView) syncStageView();
+    if (currentShot && currentView) xray.syncStageView();
   }
 
   return { render, cleanup };

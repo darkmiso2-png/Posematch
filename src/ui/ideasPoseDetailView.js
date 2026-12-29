@@ -1,5 +1,4 @@
 import { findIdeaPoseLocation, getIdeaPackById, getIdeaPoseMeta } from "../core/ideaPacksData.js";
-import { resolvePoseTrackingBadge } from "../core/trackingModeLogic.js";
 import { AudioFX } from "../services/audioFx.js";
 import { Haptics } from "../services/hapticsService.js";
 import {
@@ -7,31 +6,15 @@ import {
   createSheetCloseBtn,
   createSheetEmptyState,
   createSheetInlineError,
-  createSheetPoseCover,
   mkEl
 } from "./ideasCoachView.js";
-import { createPoseDetailSwipeController } from "./poseDetailSwipe.js";
+import {
+  buildPoseDetailNav,
+  buildPoseDetailStageAndBadges,
+  isConditionChipTarget
+} from "./ideasPoseDetailHeader.js";
 import { createUiIcon } from "./uiIcons.js";
 import { mountPosePillsCoachHint } from "./welcomeCoachHints.js";
-
-/**
- * Проверяет, пришёл ли клик по чипу условия `.idea-cond-chip` внутри `boundary`.
- * @param {EventTarget | null} target
- * @param {HTMLElement} boundary
- * @returns {boolean}
- */
-function isConditionChipTarget(target, boundary) {
-  if (!target || typeof target !== "object") return false;
-  const el = /** @type {Element} */ (target);
-  if (typeof el.closest === "function") return Boolean(el.closest(".idea-cond-chip"));
-  /** @type {Element | null} */
-  let cur = el;
-  while (cur && cur !== boundary) {
-    if (cur.classList?.contains?.("idea-cond-chip")) return true;
-    cur = cur.parentElement;
-  }
-  return false;
-}
 
 /**
  * @param {string} poseId
@@ -177,61 +160,24 @@ export function renderIdeaPoseDetailSheet(panel, payload, ctx, deps, navigateShe
     const pose = poses[currentIdx] || initialPose;
     if (!pack || !pose) return;
 
-    const nav = mkEl("div", "pose-detail-nav");
-    const backBtn = mkEl("button", "pose-detail-back");
-    backBtn.append(createUiIcon("back", 14, 2.2), mkEl("span", "", backLabel));
-    backBtn.addEventListener("click", handleBack);
-
-    const counterEl = mkEl(
-      "span",
-      "pose-detail-counter tabnum",
-      `${currentIdx + 1} / ${poses.length}`
-    );
-
-    const navRight = mkEl("div", "pose-detail-nav-right");
-    const shareBtn = mkEl("button", "pose-detail-share-btn");
-    shareBtn.setAttribute("aria-label", isEn ? "Share pose" : "Поделиться позой");
-    shareBtn.appendChild(createUiIcon("share", 15, 2));
-    shareBtn.addEventListener("click", () => {
-      AudioFX.playTick(1.08);
-      Haptics.tick();
-      navigateSheet("poseQr", { poseId: pose.id, packId: pack.id, source: "ideas" });
+    const nav = buildPoseDetailNav({
+      backLabel,
+      currentIdx,
+      total: poses.length,
+      isEn,
+      onBack: handleBack,
+      onShare: () => navigateSheet("poseQr", { poseId: pose.id, packId: pack.id, source: "ideas" }),
+      onClose: () => ctx.close(true)
     });
-    navRight.append(
-      shareBtn,
-      createSheetCloseBtn(isEn ? "Close pose view" : "Закрыть просмотр позы", () => ctx.close(true))
-    );
-    nav.append(backBtn, counterEl, navRight);
-
-    const stage = mkEl("div", "pose-detail-stage");
-    stage.appendChild(createSheetPoseCover(pose, pose.name));
-    if (poses.length > 1) {
-      const prevBtn = mkEl("button", "pose-detail-nav-arrow pose-detail-prev-btn");
-      prevBtn.setAttribute("aria-label", isEn ? "Previous pose" : "Предыдущая поза");
-      prevBtn.appendChild(createUiIcon("back", 15, 2.2));
-      prevBtn.addEventListener("click", () => stepTo(currentIdx - 1));
-
-      const nextBtn = mkEl("button", "pose-detail-nav-arrow pose-detail-next-btn");
-      nextBtn.setAttribute("aria-label", isEn ? "Next pose" : "Следующая поза");
-      nextBtn.appendChild(createUiIcon("next", 15, 2.2));
-      nextBtn.addEventListener("click", () => stepTo(currentIdx + 1));
-
-      stage.append(prevBtn, nextBtn);
-      const swipe = createPoseDetailSwipeController({
-        stageEl: stage,
-        onPrev: () => stepTo(currentIdx - 1),
-        onNext: () => stepTo(currentIdx + 1)
-      });
-      viewCleanups.push(() => swipe.dispose());
-    }
-
-    const dots = mkEl("div", "pose-detail-dots");
-    dots.setAttribute("aria-hidden", "true");
-    if (poses.length > 1) {
-      for (let i = 0; i < poses.length; i += 1) {
-        dots.appendChild(mkEl("span", `pose-detail-dot${i === currentIdx ? " is-active" : ""}`));
-      }
-    }
+    const { stage, dots, trackPill } = buildPoseDetailStageAndBadges({
+      pose,
+      poseLabel: pose.name,
+      currentIdx,
+      total: poses.length,
+      lang,
+      onStep: (delta) => stepTo(currentIdx + delta),
+      registerCleanup: (fn) => viewCleanups.push(fn)
+    });
 
     const meta = getIdeaPoseMeta(pose.id);
     const condIds =
@@ -247,17 +193,6 @@ export function renderIdeaPoseDetailSheet(panel, payload, ctx, deps, navigateShe
       lang,
       isWarmupDefault: condIds.includes("acrobatics")
     });
-
-    const trackBadge = resolvePoseTrackingBadge(pose, lang);
-    const isSil = !trackBadge.supportsVoiceAuto;
-    const trackPill = mkEl(
-      "div",
-      `pose-detail-track-pill${isSil ? " pose-detail-track-pill--sil" : ""}`
-    );
-    trackPill.append(
-      createUiIcon(isSil ? "timer" : "skeletonNodes", 13, 2.1),
-      mkEl("span", "", trackBadge.detailLabel)
-    );
 
     const errBox = createSheetInlineError();
     const nodes = [

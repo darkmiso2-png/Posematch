@@ -14,6 +14,7 @@ import {
   packQrLandmarks,
   unpackQrLandmarks
 } from "./poseQrBinary.js";
+import { POSE_QR_ERRORS, extractUrlParamValue, stripUrlParamValue } from "./poseQrErrors.js";
 import { sanitizeUserText } from "./poseSanitizer.js";
 import { isSkeletonTrackingMode } from "./trackingModeLogic.js";
 
@@ -57,14 +58,12 @@ function resolveFramingForCodec(pose) {
  * @returns {string}
  */
 export function encodePoseToQrPayload(pose, options = {}) {
-  if (!isSkeletonTrackingMode(pose)) {
-    throw new Error("QR-код доступен только для поз в режиме «Скелет».");
-  }
+  if (!isSkeletonTrackingMode(pose)) throw new Error(POSE_QR_ERRORS.skeletonOnly);
   if (!pose || !Array.isArray(pose.landmarks) || pose.landmarks.length !== TOTAL_LANDMARKS) {
-    throw new Error("Некорректные данные позы для кодирования в QR.");
+    throw new Error(POSE_QR_ERRORS.invalidPoseData);
   }
   if (countActiveSegments(pose.landmarks) < MIN_QR_ACTIVE_SEGMENTS) {
-    throw new Error("В позе слишком мало активных точек скелета для QR-кода.");
+    throw new Error(POSE_QR_ERRORS.tooFewEncode);
   }
 
   const framing = resolveFramingForCodec(pose);
@@ -90,56 +89,48 @@ export function encodePoseToQrPayload(pose, options = {}) {
  * @returns {{ ok: true, pose: import("./types.js").PoseReference, mirrored: boolean } | { ok: false, error: string }}
  */
 export function decodePoseFromQrPayload(raw) {
-  if (typeof raw !== "string") {
-    return { ok: false, error: "Ссылка позы пустая или повреждена." };
-  }
+  if (typeof raw !== "string") return { ok: false, error: POSE_QR_ERRORS.emptyPayload };
   const trimmed = raw.trim();
   if (!trimmed.startsWith(QR_POSE_VERSION_PREFIX)) {
-    return { ok: false, error: "Неподдерживаемая версия ссылки позы." };
+    return { ok: false, error: POSE_QR_ERRORS.unsupportedVersion };
   }
 
   const encoded = trimmed.slice(QR_POSE_VERSION_PREFIX.length);
   if (encoded.length < QR_V1_MIN_B64URL_LEN || encoded.length > QR_V1_MAX_B64URL_LEN) {
-    return { ok: false, error: "Ссылка позы обрезана или повреждена." };
+    return { ok: false, error: POSE_QR_ERRORS.truncatedPayload };
   }
 
   const buf = base64UrlToBytes(encoded);
   if (!buf || buf.length < QR_HEADER_BYTES + QR_LANDMARKS_BYTES) {
-    return { ok: false, error: "Ссылка позы обрезана или повреждена." };
+    return { ok: false, error: POSE_QR_ERRORS.truncatedPayload };
   }
-
-  if (buf[0] !== QR_BINARY_VERSION) {
-    return { ok: false, error: "Неподдерживаемая бинарная версия позы." };
-  }
+  if (buf[0] !== QR_BINARY_VERSION) return { ok: false, error: POSE_QR_ERRORS.unsupportedBinary };
 
   const flags = buf[1];
-  if ((flags & FLAG_RESERVED_MASK) !== 0) {
-    return { ok: false, error: "Некорректные флаги в ссылке позы." };
-  }
+  if ((flags & FLAG_RESERVED_MASK) !== 0) return { ok: false, error: POSE_QR_ERRORS.invalidFlags };
 
   const framingCode = flags & FLAG_FRAMING_MASK;
   if (framingCode >= FRAMING_BY_CODE.length) {
-    return { ok: false, error: "Некорректное кадрирование в ссылке позы." };
+    return { ok: false, error: POSE_QR_ERRORS.invalidFraming };
   }
   const framing = FRAMING_BY_CODE[framingCode];
   const mirrored = Boolean(flags & FLAG_MIRRORED_BIT);
 
   const nameByteLen = buf[2];
   if (buf.length !== QR_HEADER_BYTES + nameByteLen + QR_LANDMARKS_BYTES) {
-    return { ok: false, error: "Неверная длина данных в ссылке позы." };
+    return { ok: false, error: POSE_QR_ERRORS.invalidLength };
   }
 
   const decodedName = decodeUtf8BytesStrict(
     buf.subarray(QR_HEADER_BYTES, QR_HEADER_BYTES + nameByteLen)
   );
-  if (decodedName === null) {
-    return { ok: false, error: "Повреждённая кодировка названия позы." };
-  }
-  const name = sanitizeUserText(decodedName, CUSTOM_POSE_TITLE_MAX_LENGTH) || "Поза из QR";
+  if (decodedName === null) return { ok: false, error: POSE_QR_ERRORS.invalidUtf8 };
+  const name =
+    sanitizeUserText(decodedName, CUSTOM_POSE_TITLE_MAX_LENGTH) || POSE_QR_ERRORS.defaultPoseName;
 
   const landmarks = unpackQrLandmarks(buf, QR_HEADER_BYTES + nameByteLen);
   if (countActiveSegments(landmarks) < MIN_QR_ACTIVE_SEGMENTS) {
-    return { ok: false, error: "В QR-позе слишком мало активных точек скелета." };
+    return { ok: false, error: POSE_QR_ERRORS.tooFewDecode };
   }
 
   const now = Date.now();
@@ -193,31 +184,7 @@ export function buildPoseShareUrl(pose, baseUrl, options = {}) {
  * @returns {string | null}
  */
 export function extractPosePayloadFromUrl(urlOrSearchOrHash) {
-  if (typeof urlOrSearchOrHash !== "string" || !urlOrSearchOrHash.trim()) return null;
-  const input = urlOrSearchOrHash.trim();
-
-  /** @param {string} rawParams */
-  const readFromParams = (rawParams) => {
-    const cleaned = rawParams.replace(/^[#?]+/, "");
-    if (!cleaned) return null;
-    const val = new URLSearchParams(cleaned).get(QR_POSE_PARAM);
-    return val !== null ? val : null;
-  };
-
-  if (input.startsWith("#") || input.startsWith("?")) return readFromParams(input);
-
-  try {
-    const parsed = new URL(input);
-    return readFromParams(parsed.hash) ?? readFromParams(parsed.search);
-  } catch {
-    const hashIdx = input.indexOf("#");
-    const fromHash = hashIdx >= 0 ? readFromParams(input.slice(hashIdx)) : null;
-    if (fromHash !== null) return fromHash;
-    const qIdx = input.indexOf("?");
-    if (qIdx < 0) return null;
-    const end = hashIdx > qIdx ? hashIdx : input.length;
-    return readFromParams(input.slice(qIdx, end));
-  }
+  return extractUrlParamValue(urlOrSearchOrHash, QR_POSE_PARAM);
 }
 
 /**
@@ -226,19 +193,7 @@ export function extractPosePayloadFromUrl(urlOrSearchOrHash) {
  * @returns {string}
  */
 export function stripPoseParamFromUrl(urlString) {
-  try {
-    const parsed = new URL(urlString);
-    parsed.searchParams.delete(QR_POSE_PARAM);
-    if (parsed.hash && parsed.hash.slice(1).includes(`${QR_POSE_PARAM}=`)) {
-      const hashParams = new URLSearchParams(parsed.hash.slice(1));
-      hashParams.delete(QR_POSE_PARAM);
-      const nextHash = hashParams.toString();
-      parsed.hash = nextHash ? `#${nextHash}` : "";
-    }
-    return parsed.toString();
-  } catch {
-    return urlString.split("#")[0];
-  }
+  return stripUrlParamValue(urlString, QR_POSE_PARAM);
 }
 
 /**
@@ -249,9 +204,7 @@ export function stripPoseParamFromUrl(urlString) {
  */
 export function buildIdeaPoseShareUrl(poseId, baseUrl) {
   const cleanId = typeof poseId === "string" ? poseId.trim() : "";
-  if (!IDEA_POSE_ID_RE.test(cleanId)) {
-    throw new Error("Некорректный идентификатор позы каталога.");
-  }
+  if (!IDEA_POSE_ID_RE.test(cleanId)) throw new Error(POSE_QR_ERRORS.invalidIdeaId);
   const safeBase =
     typeof baseUrl === "string" && baseUrl.trim() ? baseUrl.trim() : "https://pozy.app/";
   try {
@@ -271,32 +224,10 @@ export function buildIdeaPoseShareUrl(poseId, baseUrl) {
  * @returns {string | null}
  */
 export function extractIdeaPoseIdFromUrl(urlOrSearchOrHash) {
-  if (typeof urlOrSearchOrHash !== "string" || !urlOrSearchOrHash.trim()) return null;
-  const input = urlOrSearchOrHash.trim();
-
-  /** @param {string} rawParams */
-  const readFromParams = (rawParams) => {
-    const cleaned = rawParams.replace(/^[#?]+/, "");
-    if (!cleaned) return null;
-    const val = new URLSearchParams(cleaned).get(QR_IDEA_PARAM);
-    if (val === null) return null;
-    const trimmed = val.trim();
-    return IDEA_POSE_ID_RE.test(trimmed) ? trimmed : null;
-  };
-
-  if (input.startsWith("#") || input.startsWith("?")) return readFromParams(input);
-  try {
-    const parsed = new URL(input);
-    return readFromParams(parsed.hash) ?? readFromParams(parsed.search);
-  } catch {
-    const hashIdx = input.indexOf("#");
-    const fromHash = hashIdx >= 0 ? readFromParams(input.slice(hashIdx)) : null;
-    if (fromHash !== null) return fromHash;
-    const qIdx = input.indexOf("?");
-    if (qIdx < 0) return null;
-    const end = hashIdx > qIdx ? hashIdx : input.length;
-    return readFromParams(input.slice(qIdx, end));
-  }
+  const raw = extractUrlParamValue(urlOrSearchOrHash, QR_IDEA_PARAM);
+  if (raw === null) return null;
+  const trimmed = raw.trim();
+  return IDEA_POSE_ID_RE.test(trimmed) ? trimmed : null;
 }
 
 /**
@@ -305,19 +236,5 @@ export function extractIdeaPoseIdFromUrl(urlOrSearchOrHash) {
  * @returns {string}
  */
 export function stripIdeaParamFromUrl(urlString) {
-  try {
-    const parsed = new URL(urlString);
-    parsed.searchParams.delete(QR_IDEA_PARAM);
-    if (parsed.hash && parsed.hash.length > 1) {
-      const hashParams = new URLSearchParams(parsed.hash.slice(1));
-      if (hashParams.has(QR_IDEA_PARAM)) {
-        hashParams.delete(QR_IDEA_PARAM);
-        const nextHash = hashParams.toString();
-        parsed.hash = nextHash ? `#${nextHash}` : "";
-      }
-    }
-    return parsed.toString();
-  } catch {
-    return urlString.split("#")[0];
-  }
+  return stripUrlParamValue(urlString, QR_IDEA_PARAM);
 }

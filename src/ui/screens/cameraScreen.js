@@ -1,4 +1,3 @@
-import { resolveCameraTrackingState } from "../../core/poseHints.js";
 import { getState, navigateTo } from "../../state/store.js";
 import { createCameraPhotoOverlay } from "../cameraPhotoOverlay.js";
 import { createScreenNotice } from "../screenNotice.js";
@@ -10,6 +9,7 @@ import {
   renderCameraScreenState,
   syncCameraMirrorOverlays
 } from "./cameraScreenBindings.js";
+import { buildCameraScreenApi } from "./cameraScreenHudProxy.js";
 import { mountCameraScreenSubcomponents } from "./cameraScreenMounts.js";
 import { mountCameraHeader, mountCameraViewport, mountShutterRow } from "./cameraViewHelpers.js";
 
@@ -198,35 +198,6 @@ export function createCameraScreen(root, actions) {
     onDisarmTimerHide: screenActions.disarmTimerHide
   });
 
-  /**
-   * @param {number} score
-   * @param {string} hint
-   * @param {number} holdMs
-   * @param {import("../../core/types.js").CameraTrackingState} [trackingState]
-   */
-  function updateHud(score, hint, holdMs, trackingState) {
-    const st = getState();
-    lastHudScore = score;
-    lastHudHint = hint;
-    lastHoldMs = holdMs;
-    lastTrackingState =
-      trackingState ||
-      resolveCameraTrackingState({
-        hasPose: Boolean(st.activeReference),
-        hasPerson: score > 0,
-        score,
-        threshold: st.settings.threshold
-      });
-    applyHudState();
-  }
-
-  function triggerFlash() {
-    viewport.flashEl.classList.add("flash");
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() => viewport.flashEl.classList.remove("flash"))
-    );
-  }
-
   const renderDeps = {
     viewport,
     header,
@@ -256,77 +227,38 @@ export function createCameraScreen(root, actions) {
     syncSoloTips(state);
   }
 
-  return {
-    video: viewport.video,
-    overlayCanvas: viewport.overlayCanvas,
-    render,
-    setCameraList: topControls.setCameraList,
-    setCameraSwitchState: topControls.setCameraSwitchState,
-    setCameraMirrored: topControls.setCameraMirrored,
-    /** @param {import("../../core/cameraHudLogic.js").CameraErrorInfo | null} info */
-    setCameraErrorInfo(info) {
-      cameraErrorInfo = info;
-    },
+  return buildCameraScreenApi({
+    root,
+    viewport,
+    bottom,
+    denied,
+    dock,
+    topControls,
+    moreMenu,
+    refPip,
+    soloTipsHint,
+    photoOverlay,
+    waveB,
+    hudMentor,
+    gestures,
+    freePoseViewRef,
+    screenActions,
     showNotice,
     clearNotice,
-    notifyMissingRuVoice: screenActions.notifyMissingRuVoice,
-    updateHud,
-    triggerFlash,
-    /**
-     * @param {import("../../core/types.js").CapturedShot | null} shot
-     * @param {import("../../core/types.js").CapturedShot[]} shots
-     */
-    onShotCaptured(shot, shots) {
-      captureFx.triggerShotFlight(shot, shots);
+    render,
+    applyHudState,
+    syncSoloTips,
+    setHudValues: (score, hint, holdMs, trackingState) => {
+      lastHudScore = score;
+      lastHudHint = hint;
+      lastHoldMs = holdMs;
+      lastTrackingState = trackingState;
     },
-    /** @param {boolean} hidden */
-    setSeriesToastHidden(hidden) {
-      seriesBar.setToastHidden(hidden);
+    setCameraErrorInfo: (info) => {
+      cameraErrorInfo = info;
     },
-    /** @param {number | null} secondsLeft */
-    setTimerCountdown(secondsLeft) {
-      const active = typeof secondsLeft === "number" && secondsLeft > 0;
-      screenActions.setTimerRunning(active);
-      viewport.viewportBox.dataset.timerSec = active ? String(secondsLeft) : "";
-      bottom.btnShutter.setAttribute("aria-busy", String(active));
-      guides.setTimerCountdown(secondsLeft);
-      screenActions.syncNoPoseUi(getState());
-      syncSoloTips();
-    },
-    /** @param {boolean} active */
-    setScreenFlash(active) {
-      guides.setScreenFlash(active);
-    },
-    getPitchSnapshot: waveB.getPitchSnapshot,
-    setBurstStatus: waveB.setBurstStatus,
-    setBurstRingState: waveB.setBurstRingState,
-    setBurstThumbCount: waveB.setBurstThumbCount,
-    setPlaylistBanner: waveB.setPlaylistBanner,
-    evaluateSpotAnchorFrame: waveB.evaluateSpotAnchorFrame,
-    toggleSpotAnchor: waveB.toggleSpotAnchor,
-    isDockOpen: () => dock.isOpen(),
-    isFocusMode: () => captureFx.isFocusMode(),
-    hasActivePhotoOverlay: () => photoOverlay.hasActivePhoto(),
-    hasGhostCutout: () => photoOverlay.hasGhostCutout(),
-    /** @param {boolean} next */
-    setFocusMode(next) {
-      captureFx.setFocusMode(next);
-      syncSoloTips();
-    },
-    cleanup() {
+    onCleanupStart: () => {
       isActiveView = false;
-      screenActions.reset();
-      dock.cleanup();
-      moreMenu.destroy();
-      refPip.cleanup();
-      soloTipsHint.destroy();
-      root.classList.remove("has-morph-open");
-      photoOverlay.hide();
-      gestures?.cleanup();
-      hudMentor?.cleanup();
-      waveB.cleanup();
-      freePoseViewRef?.setActive(false);
-      denied.mascot.update({ active: false });
     }
-  };
+  });
 }

@@ -3,7 +3,6 @@
  */
 import { MIST_COPY, resolvePhotoReadyText } from "../core/mistLoaderLogic.js";
 import { isFullCropRect } from "../core/preCropLogic.js";
-import { parseShareTargetUrl, stripShareTargetParamsFromUrl } from "../core/shareTargetLogic.js";
 import { AudioFX } from "../services/audioFx.js";
 import { playErrorThud } from "../services/audioFxV13.js";
 import { loadImageFile } from "../services/cameraService.js";
@@ -13,7 +12,7 @@ import {
   buildImportedPoseReference,
   runImportPoseCascade
 } from "../services/importPoseCascadeService.js";
-import { consumePendingSharedPhotos } from "../services/shareTargetService.js";
+import { createImportJsonHandlers } from "./importJsonHandler.js";
 import { createPreCropOverlay } from "./preCropOverlay.js";
 
 /**
@@ -44,6 +43,7 @@ const isLoadedResult = (v) =>
  */
 export function createImportFlowController(deps) {
   let flowSeq = 0;
+  const { handleImportPosesJson, handleStartupShareTarget } = createImportJsonHandlers(deps);
 
   const handleOpenMyPoses = () => {
     preCrop?.close(false);
@@ -271,49 +271,6 @@ export function createImportFlowController(deps) {
       files.map((f) => () => loadImageFile(f)),
       false
     );
-  }
-
-  /** @param {string} rawJson */
-  function handleImportPosesJson(rawJson) {
-    const res = deps.importPosesCollection(rawJson);
-    if (!res.ok) {
-      if (res.quotaExceeded && !deps.isSheetOpen?.()) {
-        playErrorThud(true);
-        Haptics.tick();
-        deps.onToast?.("Мало места для новых поз — удали пару старых в «Моих»", { tone: "error" });
-      }
-      return res;
-    }
-    AudioFX.opticalDroplet(true);
-    Haptics.tap();
-    deps.closeSheet(false);
-    deps.onToast?.(`Импортировано поз: ${res.importedCount}`, { star: true });
-    return res;
-  }
-
-  /**
-   * @param {{ locationHref: string, replaceUrl: (nextUrl: string) => void, cacheStorage?: CacheStorage | null }} opts
-   */
-  async function handleStartupShareTarget(opts) {
-    const parsed = parseShareTargetUrl(opts.locationHref);
-    if (!parsed.isShareTarget) return { handled: false };
-    try {
-      opts.replaceUrl(stripShareTargetParamsFromUrl(opts.locationHref));
-    } catch {
-      // игнорируем ограничения history.replaceState
-    }
-    deps.navigateTo("hub");
-    const consumed = await consumePendingSharedPhotos({
-      cacheStorage: opts.cacheStorage,
-      baseUrl: opts.locationHref
-    });
-    if (consumed.files.length > 0) {
-      deps.openSheet("shareTarget", { files: consumed.files });
-      return { handled: true, count: consumed.files.length, errorCode: null };
-    }
-    const errorCode = parsed.errorCode || consumed.rejectedReason || "empty";
-    deps.openSheet("shareTarget", { files: [], errorCode });
-    return { handled: true, count: 0, errorCode };
   }
 
   return {

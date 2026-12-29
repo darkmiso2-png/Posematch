@@ -1,15 +1,7 @@
 import { FRAMING_LABELS } from "../core/constants.js";
 import { findIdeaPoseLocation } from "../core/ideaPacksData.js";
 import { findPoseById, resolvePoseFraming } from "../core/poseCatalogLogic.js";
-import {
-  buildIdeaPoseShareUrl,
-  buildPoseShareUrl,
-  decodePoseFromQrPayload,
-  extractIdeaPoseIdFromUrl,
-  extractPosePayloadFromUrl,
-  stripIdeaParamFromUrl,
-  stripPoseParamFromUrl
-} from "../core/poseQrCodec.js";
+import { buildIdeaPoseShareUrl, buildPoseShareUrl } from "../core/poseQrCodec.js";
 import { generateQrMatrix } from "../core/qrMatrixGenerator.js";
 import { isSkeletonTrackingMode } from "../core/trackingModeLogic.js";
 import { AudioFX } from "../services/audioFx.js";
@@ -20,6 +12,7 @@ import { createQrSvgElement, shareQrPose } from "./poseQrShareHelper.js";
 import { createUiIcon } from "./uiIcons.js";
 
 export { shareQrPose } from "./poseQrShareHelper.js";
+export { handleStartupIdeaPoseOpen, handleStartupQrPoseImport } from "./poseQrStartupHelpers.js";
 
 /**
  * Общая шапка нижних шторок экрана «Позы» (используется в posesSheetViews и poseQrSheetView).
@@ -259,82 +252,4 @@ export function registerPoseQrSheetView(bottomSheet, deps) {
     body.append(card, note, errEl, actions);
     panel.append(head, divider, body);
   });
-}
-
-/**
- * Импортирует позу из URL при старте приложения и очищает параметр `#pose=...` через `replaceUrl`
- * строго ПОСЛЕ подтверждённого успеха сохранения (или при неисправимо битом payload).
- * @param {{
- *   locationHref: string,
- *   replaceUrl: (nextUrl: string) => void,
- *   importSharedPose: (pose: import("../core/types.js").PoseReference) => { ok: boolean, error?: string },
- *   setMirrorRef?: (mirrored: boolean) => void,
- *   onToast?: (text: string, opts?: { tone?: "default" | "error", star?: boolean }) => void
- * }} opts
- * @returns {{ handled: boolean, ok?: boolean, poseId?: string, error?: string }}
- */
-export function handleStartupQrPoseImport(opts) {
-  const rawPayload = extractPosePayloadFromUrl(opts.locationHref);
-  if (rawPayload === null) return { handled: false };
-
-  const cleanUrl = stripPoseParamFromUrl(opts.locationHref);
-  const safeStripUrl = () => {
-    try {
-      opts.replaceUrl(cleanUrl);
-    } catch {
-      // игнорируем ограничения history.replaceState в изолированных окружениях
-    }
-  };
-
-  const decoded = decodePoseFromQrPayload(rawPayload);
-  if (!decoded.ok) {
-    safeStripUrl();
-    opts.onToast?.(decoded.error || "Не удалось открыть ссылку позы", { tone: "error" });
-    return { handled: true, ok: false, error: decoded.error };
-  }
-
-  const saved = opts.importSharedPose(decoded.pose);
-  if (!saved.ok) {
-    opts.onToast?.(saved.error || "Не удалось сохранить позу", { tone: "error" });
-    return { handled: true, ok: false, error: saved.error };
-  }
-
-  safeStripUrl();
-  if (decoded.mirrored) opts.setMirrorRef?.(true);
-  opts.onToast?.("Поза добавлена", { star: true });
-  return { handled: true, ok: true, poseId: decoded.pose.id };
-}
-
-/**
- * Открывает карточку каталожной позы из входящего `#idea=<poseId>` при старте приложения
- * и очищает параметр `idea` через `replaceUrl`.
- * @param {{
- *   locationHref: string,
- *   replaceUrl: (nextUrl: string) => void,
- *   navigateToIdeas?: () => void,
- *   openIdeaPoseDetail: (packId: string, poseId: string) => void,
- *   onToast?: (text: string, opts?: { tone?: "default" | "error", star?: boolean }) => void
- * }} opts
- * @returns {{ handled: boolean, ok?: boolean, packId?: string, poseId?: string, error?: string }}
- */
-export function handleStartupIdeaPoseOpen(opts) {
-  const rawId = extractIdeaPoseIdFromUrl(opts.locationHref);
-  if (rawId === null) return { handled: false };
-
-  const cleanUrl = stripIdeaParamFromUrl(opts.locationHref);
-  try {
-    opts.replaceUrl(cleanUrl);
-  } catch {
-    // игнорируем ограничения history.replaceState
-  }
-
-  const located = findIdeaPoseLocation(rawId);
-  if (!located) {
-    opts.onToast?.("Эту позу не удалось найти", { tone: "error" });
-    return { handled: true, ok: false, error: "not_found" };
-  }
-
-  opts.navigateToIdeas?.();
-  opts.openIdeaPoseDetail(located.pack.id, located.pose.id);
-  return { handled: true, ok: true, packId: located.pack.id, poseId: located.pose.id };
 }

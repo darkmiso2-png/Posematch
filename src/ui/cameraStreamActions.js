@@ -1,5 +1,4 @@
 import {
-  CAMERA_DEVICE_REFRESH_DELAY_MS,
   formatCameraSwitchFallbackToast,
   resolveConnectCameraPlan,
   resolveSelectCameraPlan
@@ -15,6 +14,7 @@ import { MIST_COPY, resolveCameraMistText } from "../core/mistLoaderLogic.js";
 import { playErrorThud } from "../services/audioFxV13.js";
 import { recordDiagnosticError } from "../services/diagnosticsService.js";
 import { getState, updateRuntime, updateSettings } from "../state/store.js";
+import { createCameraDeviceListSync } from "./cameraDeviceListSync.js";
 
 /**
  * Фабрика управления видеопотоком и переключением камер.
@@ -39,15 +39,9 @@ export function createCameraStreamActions(deps) {
   let isSwitchingCamera = false;
   let lastDefaultCamera = getState().settings.defaultCamera;
   let forceDefaultFacingOnConnect = false;
-  /** @type {MediaDeviceInfo[]} */
-  let cachedDevices = [];
   /** @type {Promise<void> | null} */
   let connectPromise = null;
   let connectingDeviceId = "";
-  /** @type {ReturnType<typeof setTimeout> | null} */
-  let deviceRefreshTimer = null;
-  /** @type {(() => void) | null} */
-  let cleanupDeviceChange = null;
 
   const getDefaultFacing = () => resolveCameraFacingFromDefault(getState().settings.defaultCamera);
   const curDeviceId = () => liveDeviceId || getState().settings.activeDeviceId;
@@ -66,56 +60,16 @@ export function createCameraStreamActions(deps) {
       hdQuality: getState().settings.hdQuality
     });
 
-  function clearDeviceRefresh() {
-    if (deviceRefreshTimer !== null) clearTimeout(deviceRefreshTimer);
-    deviceRefreshTimer = null;
-    cleanupDeviceChange?.();
-    cleanupDeviceChange = null;
-  }
-
-  /** @param {MediaDeviceInfo[]} cams */
-  function applyDeviceList(cams) {
-    cachedDevices = cams;
-    cameraView.setCameraList(cams, curDeviceId(), activeFacingMode);
-    cameraView.setCameraSwitchState({
-      canSwitch: cams.length >= 2,
-      currentFacing: activeFacingMode || getDefaultFacing(),
-      isSwitching: isSwitchingCamera
-    });
-  }
-
-  /** @param {number} mySession @param {boolean} allowRetry */
-  async function refreshCameraDevices(mySession, allowRetry) {
-    const cams = await listDevices().catch(() => cachedDevices);
-    if (!isSessionValid(mySession)) return;
-    applyDeviceList(cams);
-    const media = typeof navigator !== "undefined" ? navigator.mediaDevices : null;
-    if (!cleanupDeviceChange && media?.addEventListener) {
-      const onChange = () => {
-        const t = deps.getSessionToken();
-        if (isSessionValid(t)) void refreshCameraDevices(t, false);
-      };
-      media.addEventListener("devicechange", onChange);
-      cleanupDeviceChange = () => media.removeEventListener?.("devicechange", onChange);
-    }
-    if (!allowRetry || cams.length >= 2) return;
-    if (deviceRefreshTimer !== null) clearTimeout(deviceRefreshTimer);
-    deviceRefreshTimer = setTimeout(async () => {
-      deviceRefreshTimer = null;
-      if (!isSessionValid(mySession)) return;
-      const fresh = await listDevices().catch(() => cachedDevices);
-      if (!isSessionValid(mySession)) return;
-      if (fresh.length >= 2 || fresh.length !== cachedDevices.length) applyDeviceList(fresh);
-    }, CAMERA_DEVICE_REFRESH_DELAY_MS);
-  }
-
-  /** @param {number} mySession @returns {Promise<boolean>} */
-  async function fetchCachedDevices(mySession) {
-    const fresh = await listDevices().catch(() => cachedDevices);
-    if (!isSessionValid(mySession)) return false;
-    cachedDevices = fresh;
-    return true;
-  }
+  const deviceSync = createCameraDeviceListSync({
+    cameraView,
+    listDevices,
+    getSessionToken: deps.getSessionToken,
+    isSessionValid,
+    getCurDeviceId: curDeviceId,
+    getActiveFacingMode: () => activeFacingMode,
+    getDefaultFacing,
+    isSwitching: () => isSwitchingCamera
+  });
 
   function getEffectiveMirrorCamera() {
     const st = getState();
@@ -160,7 +114,7 @@ export function createCameraStreamActions(deps) {
     }
     cameraView.setCameraMirrored(getEffectiveMirrorCamera());
     deps.onStreamReady?.({ facingMode: activeFacingMode });
-    await refreshCameraDevices(ses, retryDevs);
+    await deviceSync.refresh(ses, retryDevs);
   }
 
   /**
@@ -240,7 +194,7 @@ export function createCameraStreamActions(deps) {
       if (mySession === deps.getSessionToken()) {
         isSwitchingCamera = false;
         cameraView.setCameraSwitchState({
-          canSwitch: cachedDevices.length >= 2,
+          canSwitch: deviceSync.getDevices().length >= 2,
           currentFacing: activeFacingMode || fallbackFacing || getDefaultFacing(),
           isSwitching: false
         });
@@ -286,8 +240,10 @@ export function createCameraStreamActions(deps) {
     if (isSwitchingCamera || activeFacingMode === targetFacing) return;
     const mySession = deps.getSessionToken();
     const run = async () => {
-      if (cachedDevices.length < 2 && !(await fetchCachedDevices(mySession))) return;
-      const match = cachedDevices.find((d) => resolveDeviceFacing(d, "", "") === targetFacing);
+      if (deviceSync.getDevices().length < 2 && !(await deviceSync.fetchCached(mySession))) return;
+      const match = deviceSync
+        .getDevices()
+        .find((d) => resolveDeviceFacing(d, "", "") === targetFacing);
       deps.clearDetectionState();
       await runConnect(match?.deviceId || "", targetFacing, true, targetFacing);
     };
@@ -298,10 +254,14 @@ export function createCameraStreamActions(deps) {
   async function selectCamera(deviceId) {
     if (!deps.isActive() || getState().currentScreen !== "camera") return;
     if (isSwitchingCamera) {
-      return void cameraView.setCameraList(cachedDevices, curDeviceId(), activeFacingMode);
+      return void cameraView.setCameraList(
+        deviceSync.getDevices(),
+        curDeviceId(),
+        activeFacingMode
+      );
     }
     const { preferredFacing, targetFacing } = resolveSelectCameraPlan(
-      cachedDevices,
+      deviceSync.getDevices(),
       deviceId,
       activeFacingMode
     );
@@ -313,14 +273,18 @@ export function createCameraStreamActions(deps) {
     if (!deps.isActive() || isSwitchingCamera || getState().currentScreen !== "camera") return;
     const mySession = deps.getSessionToken();
     await runSwitchGuard(mySession, async () => {
-      if (cachedDevices.length < 2 && !(await fetchCachedDevices(mySession))) return;
-      const target = resolveNextCameraTarget(cachedDevices, curDeviceId(), activeFacingMode);
+      if (deviceSync.getDevices().length < 2 && !(await deviceSync.fetchCached(mySession))) return;
+      const target = resolveNextCameraTarget(
+        deviceSync.getDevices(),
+        curDeviceId(),
+        activeFacingMode
+      );
       if (target) await performHudSwitch(target.deviceId, target.targetFacing, target.targetFacing);
     });
   }
 
   function resetSession() {
-    clearDeviceRefresh();
+    deviceSync.clear();
     isSwitchingCamera = false;
     connectPromise = null;
     connectingDeviceId = "";

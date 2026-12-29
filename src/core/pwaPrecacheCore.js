@@ -70,6 +70,7 @@ export const PRECACHE_CORE_SERVICE_URLS = [
   "./src/core/poseNamingLogic.js",
   "./src/core/poseQrBinary.js",
   "./src/core/poseQrCodec.js",
+  "./src/core/poseQrErrors.js",
   "./src/core/poseSanitizer.js",
   "./src/core/poseTransferLogic.js",
   "./src/core/preCropLogic.js",
