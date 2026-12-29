@@ -282,4 +282,46 @@ describe("[1.6] voice-pack-passport & generate-voice-pack CLI (SaluteSpeech Nec_
       expect(isId3 || isMpegSync).toBe(true);
     }
   });
+
+  it("supports GigaPlatform AI Studio aisk_ keys via /v1/audio/speech with 429 retry and zero OAuth calls", async () => {
+    const genMod = /** @type {any} */ (await import(GENERATOR_PATH));
+    const tmpRoot = makeTempWorkspace();
+    const aiKey = "aisk_test_gateway_key_1234567890";
+    let firstCall = true;
+    const sleeps = /** @type {number[]} */ ([]);
+    const fetchMock = vi.fn(async (/** @type {string} */ url, /** @type {any} */ init) => {
+      expect(url).toBe("https://api.aistudio.giga.chat/v1/audio/speech");
+      expect(init.headers.Authorization).toBe(`Bearer ${aiKey}`);
+      const parsed = JSON.parse(init.body);
+      expect(parsed).toMatchObject({
+        model: "SaluteSpeech-Synthesis",
+        voice: "Nec_24000",
+        response_format: "wav"
+      });
+      if (firstCall) {
+        firstCall = false;
+        return new Response("rate limit", { status: 429, headers: { "Retry-After": "1" } });
+      }
+      return new Response(new Uint8Array([82, 73, 70, 70, 1, 2, 3, 4]).buffer, { status: 200 });
+    });
+    const transcodeMock = vi.fn((/** @type {Buffer} */ buf, /** @type {string} */ outMp3) => {
+      fs.mkdirSync(path.dirname(outMp3), { recursive: true });
+      fs.writeFileSync(outMp3, buf);
+    });
+
+    const res = await genMod.runVoicePackCli(["--pilot"], {
+      rootDir: tmpRoot,
+      env: { SALUTESPEECH_AUTH_KEY: aiKey },
+      fetchFn: fetchMock,
+      transcodeFn: transcodeMock,
+      sleepFn: async (/** @type {number} */ ms) => {
+        sleeps.push(ms);
+      },
+      delayMs: 0,
+      log: () => {}
+    });
+    expect(res.generatedIds).toHaveLength(5);
+    expect(fetchMock).toHaveBeenCalledTimes(6);
+    expect(sleeps).toEqual([2000]);
+  });
 });

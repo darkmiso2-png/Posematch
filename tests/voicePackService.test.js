@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { VOICE_HINTS_CATALOG, VOICE_PRIME_TEXT } from "../src/core/voiceHintsCatalog.js";
@@ -126,7 +126,7 @@ function createFakeTts(opts = {}) {
 }
 
 describe("[1.6] voicePackManifest & voicePackLogic: DOM-free 65-key manifest and URL resolver", () => {
-  it("keeps manifest & logic strictly DOM-free with 65 frozen RU phrases and empty default IDs", () => {
+  it("keeps manifest & logic strictly DOM-free with 65 frozen RU phrases and 65 MP3 files on disk", () => {
     for (const rel of ["src/core/voicePackManifest.js", "src/core/voicePackLogic.js"]) {
       const src = readFileSync(resolve(ROOT, rel), "utf8");
       expect(src).not.toMatch(/\b(document|window|navigator|localStorage|fetch)\b/);
@@ -134,8 +134,11 @@ describe("[1.6] voicePackManifest & voicePackLogic: DOM-free 65-key manifest and
     expect(VOICE_PACK_PRIME_ID).toBe("voice_prime");
     expect(Object.isFrozen(VOICE_PACK_RU_HINTS)).toBe(true);
     expect(Object.isFrozen(AVAILABLE_VOICE_PACK_RU_IDS)).toBe(true);
-    expect(AVAILABLE_VOICE_PACK_RU_IDS).toEqual([]);
+    expect(AVAILABLE_VOICE_PACK_RU_IDS).toEqual(Object.keys(VOICE_PACK_RU_HINTS));
     expect(Object.keys(VOICE_PACK_RU_HINTS)).toHaveLength(65);
+    for (const id of AVAILABLE_VOICE_PACK_RU_IDS) {
+      expect(statSync(resolve(ROOT, `assets/voice/ru/${id}.mp3`)).size).toBeGreaterThan(200);
+    }
     expect(VOICE_PACK_RU_HINTS.voice_prime).toBe(VOICE_PRIME_TEXT);
     for (const [k, v] of Object.entries(VOICE_HINTS_CATALOG)) {
       expect(VOICE_PACK_RU_HINTS[/** @type {keyof typeof VOICE_PACK_RU_HINTS} */ (k)]).toBe(v);

@@ -1,12 +1,14 @@
 /**
  * Паспорт параметров синтеза и мастеринга офлайн-аудиопака `[1.6]`
- * (SaluteSpeech, голос «Наталья» `Nec_24000`, `ai-audio-standard` Уровень 1 + 3).
+ * (SaluteSpeech, дефолт «Наталья» `Nec_24000`, выбранный для прод-пака голос — «Александра» `Ost_24000`, `ai-audio-standard` Уровень 1 + 3).
  */
 
 export const VOICE_PASSPORT = Object.freeze({
   provider: "SaluteSpeech",
   speaker: "Наталья",
   voice: "Nec_24000",
+  selectedSpeaker: "Александра",
+  selectedVoice: "Ost_24000",
   rawFormat: "wav16",
   outputFormat: "mp3",
   sampleRateHz: 24000,
@@ -16,6 +18,7 @@ export const VOICE_PASSPORT = Object.freeze({
   truePeakMax_dBTP: -1.5,
   lra: 7,
   silenceThresholdDb: -42,
+  tailSilenceThresholdDb: -54,
   fadeOutMs: 20,
   outputDirRel: "assets/voice/ru",
   pilotDirRel: ".agents/handoff/voice-pilot",
@@ -28,11 +31,19 @@ export const VOICE_PASSPORT = Object.freeze({
  * @type {Readonly<Record<string, string>>}
  */
 export const STRESS_OVERRIDES = Object.freeze({
-  legs_narrower: "Ноги чуть +уже",
+  legs_narrower: "Н+оги чуть +уже.",
+  bend_left_leg: "Согн+и л+евую н+огу",
+  bend_right_leg: "Согн+и пр+авую н+огу",
+  tilt_head_left: "Наклон+и г+олову вл+ево",
+  tilt_head_right: "Наклон+и г+олову впр+аво",
+  face_turn_left: "Чуть поверн+и г+олову вл+ево",
+  face_turn_right: "Чуть поверн+и г+олову впр+аво",
+  straighten_posture: "В+ыпрями сп+ину и ш+ею",
   hold: "Замр+и",
   face_hold: "Иде+ально, замр+и",
   light_backlight: "Контров+ой свет, вст+ань к св+ету",
   light_face_clipping: "Пересв+ет на лиц+е, чуть в тень",
+  light_low_contrast: "Слив+аешься с ф+оном, смен+и фон",
   spot_return_anchor: "Верн+ись на отм+етку"
 });
 
@@ -62,23 +73,61 @@ export function resolveSynthesisText(hintId, fallbackText) {
 }
 
 /**
- * Строит аудиофильтр `ffmpeg` (обрезка тишины `-42 dB` + `loudnorm` `-16 LUFS / -1.5 dBTP` + `20ms` fade-out).
+ * Строит аудиофильтр `ffmpeg` (обрезка ведущей тишины `-42 dB`, мягкого хвоста `-54 dB`,
+ * `loudnorm` `-16 LUFS / -1.5 dBTP`, лимитер и `20ms` fade-out).
  * @param {typeof VOICE_PASSPORT} [passport]
  * @returns {string}
  */
 export function buildFfmpegVoiceFilter(passport = VOICE_PASSPORT) {
   const th = `${passport.silenceThresholdDb}dB`;
+  const tailTh = `${passport.tailSilenceThresholdDb ?? -54}dB`;
   const fadeSec = (passport.fadeOutMs / 1000).toFixed(3);
   return [
     `silenceremove=start_periods=1:start_silence=0.015:start_threshold=${th}`,
     "areverse",
-    `silenceremove=start_periods=1:start_silence=0.035:start_threshold=${th}`,
+    `silenceremove=start_periods=1:start_silence=0.05:start_threshold=${tailTh}`,
     "areverse",
     `loudnorm=I=${passport.targetI_LUFS}:TP=${passport.truePeakMax_dBTP}:LRA=${passport.lra}`,
+    "alimiter=limit=0.841:level=false:attack=5:release=50",
     "areverse",
     `afade=t=in:st=0:d=${fadeSec}`,
     "areverse"
   ].join(",");
+}
+
+const SALUTE_KEY_RE = /^[A-Za-z0-9+/=._:-]{12,1024}$/;
+const SALUTE_SCOPE_RE = /^[A-Za-z0-9_:-]{3,64}$/;
+
+/** @param {string} rawKey @returns {string} */
+export function normalizeAndValidateSaluteAuthKey(rawKey) {
+  const cleanKey = String(rawKey || "")
+    .trim()
+    .replace(/^(Basic|Bearer)\s+/i, "")
+    .trim();
+  if (!SALUTE_KEY_RE.test(cleanKey)) {
+    throw new Error(
+      "SALUTESPEECH_AUTH_KEY has invalid format (expected printable key without whitespace)"
+    );
+  }
+  return cleanKey;
+}
+
+/** @param {string} rawScope @returns {string} */
+export function validateSaluteScope(rawScope) {
+  const scope = String(rawScope || "SALUTE_SPEECH_PERS").trim();
+  if (!SALUTE_SCOPE_RE.test(scope)) throw new Error("SALUTESPEECH_SCOPE has invalid format");
+  return scope;
+}
+
+/** @param {string} message @param {Record<string, string | undefined>} env @returns {string} */
+export function redactCliSecrets(message, env) {
+  let safe = String(message || "Unknown error");
+  const rawKey = (env.SALUTESPEECH_AUTH_KEY || "").trim();
+  const stripped = rawKey.replace(/^(Basic|Bearer)\s+/i, "").trim();
+  for (const secret of [rawKey, stripped]) {
+    if (secret && secret.length >= 4) safe = safe.split(secret).join("[REDACTED]");
+  }
+  return safe;
 }
 
 /**

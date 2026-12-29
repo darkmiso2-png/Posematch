@@ -1,6 +1,6 @@
 /**
  * Инкрементальный dev-генератор офлайн-аудиопака `[1.6]` через SaluteSpeech («Наталья» `Nec_24000`).
- * Режимы: `--dry-run`, `--pilot` (5 фраз в `.agents/handoff/voice-pilot/`), `--all` (65 фраз в `assets/voice/ru/`).
+ * Поддерживает ключи GigaPlatform AI Studio (`aisk_...`) и классический SaluteSpeech OAuth (`Basic`).
  * Ключ читается строго из `process.env.SALUTESPEECH_AUTH_KEY` (0 секретов в коде, ошибках и логах).
  */
 import { spawnSync } from "node:child_process";
@@ -14,49 +14,23 @@ import {
   VOICE_PASSPORT,
   buildFfmpegVoiceFilter,
   computeMissingVoiceClipIds,
+  normalizeAndValidateSaluteAuthKey,
+  redactCliSecrets,
   resolveSynthesisText,
-  rewriteManifestAvailableIds
+  rewriteManifestAvailableIds,
+  validateSaluteScope
 } from "./voice-pack-passport.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_ROOT_DIR = path.resolve(__dirname, "..");
 const SALUTE_OAUTH_URL = "https://ngw.devices.sberbank.ru:9443/api/v2/oauth";
 const SALUTE_SYNTH_URL = "https://smartspeech.sber.ru/rest/v1/text:synthesize";
-const [HTTP_TIMEOUT_MS, FFMPEG_TIMEOUT_MS] = [20_000, 30_000];
-const SALUTE_KEY_RE = /^[A-Za-z0-9+/=._:-]{12,1024}$/;
-const SALUTE_SCOPE_RE = /^[A-Za-z0-9_:-]{3,64}$/;
-
-/** @param {string} rawKey @returns {string} */
-function normalizeAndValidateSaluteAuthKey(rawKey) {
-  const cleanBasic = String(rawKey || "")
-    .trim()
-    .replace(/^Basic\s+/i, "")
-    .trim();
-  if (!SALUTE_KEY_RE.test(cleanBasic)) {
-    throw new Error(
-      "SALUTESPEECH_AUTH_KEY has invalid format (expected printable Base64 key without whitespace)"
-    );
-  }
-  return cleanBasic;
-}
-
-/** @param {string} rawScope @returns {string} */
-function validateSaluteScope(rawScope) {
-  const scope = String(rawScope || "SALUTE_SPEECH_PERS").trim();
-  if (!SALUTE_SCOPE_RE.test(scope)) throw new Error("SALUTESPEECH_SCOPE has invalid format");
-  return scope;
-}
-
-/** @param {string} message @param {Record<string, string | undefined>} env */
-function redactCliSecrets(message, env) {
-  let safe = String(message || "Unknown error");
-  const rawKey = (env.SALUTESPEECH_AUTH_KEY || "").trim();
-  const stripped = rawKey.replace(/^Basic\s+/i, "").trim();
-  for (const secret of [rawKey, stripped]) {
-    if (secret && secret.length >= 4) safe = safe.split(secret).join("[REDACTED]");
-  }
-  return safe;
-}
+const AISTUDIO_SYNTH_URL = "https://api.aistudio.giga.chat/v1/audio/speech";
+const [HTTP_TIMEOUT_MS, FFMPEG_TIMEOUT_MS, AI_STUDIO_DELAY_MS] = [25_000, 30_000, 2_200];
+/** @param {string} key */
+const isAiStudioKey = (key) => /^aisk_/i.test(key);
+/** @param {number} ms */
+const defaultSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** @param {typeof fetch} fetchFn @param {string} url @param {RequestInit} init @param {string} stage */
 async function safeSaluteFetch(fetchFn, url, init, stage) {
@@ -72,12 +46,18 @@ async function safeSaluteFetch(fetchFn, url, init, stage) {
 export function parseVoicePackCliArgs(argv) {
   const flags = new Set(argv);
   const force = flags.has("--force");
+  const vFlag = argv.find((a) => a.startsWith("--voice="));
+  const rawVoice = vFlag ? vFlag.slice(8).trim() : "";
+  if (rawVoice && !/^[A-Za-z0-9_-]{3,32}$/.test(rawVoice))
+    throw new Error("Invalid --voice format");
+  const voice = rawVoice || VOICE_PASSPORT.voice;
   return {
     dryRun: flags.has("--dry-run"),
     pilot: flags.has("--pilot"),
     all: flags.has("--all"),
     force,
-    onlyMissing: !force
+    onlyMissing: !force,
+    voice
   };
 }
 
@@ -124,23 +104,41 @@ async function requestSaluteAccessToken({ authKey, scope, fetchFn }) {
   return payload.access_token.trim();
 }
 
-/** @param {{ token: string, text: string, fetchFn: typeof fetch }} opts @returns {Promise<Buffer>} */
-async function synthesizeSaluteWav({ token, text, fetchFn }) {
-  const url = `${SALUTE_SYNTH_URL}?format=${VOICE_PASSPORT.rawFormat}&voice=${VOICE_PASSPORT.voice}`;
-  const res = await safeSaluteFetch(
-    fetchFn,
-    url,
-    {
-      method: "POST",
-      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/text" },
-      body: text
-    },
-    "synthesize"
-  );
-  if (!res.ok) throw new Error(`SaluteSpeech synthesize failed with HTTP ${res.status}`);
-  const ab = await res.arrayBuffer();
-  if (ab.byteLength === 0) throw new Error("SaluteSpeech returned empty audio payload");
-  return Buffer.from(ab);
+/** @param {{ token: string, text: string, voice: string, fetchFn: typeof fetch, aiStudio: boolean, sleepFn: (ms: number) => Promise<void> }} opts @returns {Promise<Buffer>} */
+async function synthesizeSaluteWav({ token, text, voice, fetchFn, aiStudio, sleepFn }) {
+  const url = aiStudio
+    ? AISTUDIO_SYNTH_URL
+    : `${SALUTE_SYNTH_URL}?format=${VOICE_PASSPORT.rawFormat}&voice=${voice}`;
+  const headers = {
+    Authorization: `Bearer ${token}`,
+    "Content-Type": aiStudio ? "application/json" : "application/text"
+  };
+  const body = aiStudio
+    ? JSON.stringify({
+        model: "SaluteSpeech-Synthesis",
+        input: text,
+        voice,
+        response_format: "wav"
+      })
+    : text;
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const res = await safeSaluteFetch(
+      fetchFn,
+      url,
+      { method: "POST", headers, body },
+      "synthesize"
+    );
+    if (res.status === 429 && attempt < 4) {
+      const ra = Number.parseInt(res.headers.get("Retry-After") || "", 10);
+      await sleepFn(Number.isFinite(ra) && ra > 0 ? (ra + 1) * 1000 : 12_000);
+      continue;
+    }
+    if (!res.ok) throw new Error(`SaluteSpeech synthesize failed with HTTP ${res.status}`);
+    const ab = await res.arrayBuffer();
+    if (ab.byteLength === 0) throw new Error("SaluteSpeech returned empty audio payload");
+    return Buffer.from(ab);
+  }
+  throw new Error("SaluteSpeech synthesize exhausted 429 retries");
 }
 
 /** @param {Record<string, string | undefined>} [env] @returns {string} */
@@ -150,11 +148,10 @@ function resolveFfmpegBin(env = process.env) {
   const probe = spawnSync("ffmpeg", ["-version"], { encoding: "utf8", timeout: 5_000 });
   if (!probe.error && probe.status === 0) return "ffmpeg";
   if (process.platform === "win32") {
-    const candidates = [
+    const hit = [
       "C:\\Program Files\\ShareX\\ffmpeg.exe",
       path.join(os.homedir(), "Documents", "ShareX", "Tools", "ffmpeg.exe")
-    ];
-    const hit = candidates.find((p) => fs.existsSync(p));
+    ].find((p) => fs.existsSync(p));
     if (hit) return hit;
   }
   return "ffmpeg";
@@ -211,13 +208,7 @@ function defaultTranscodeWavToMp3(wavBuffer, outMp3Path, hintId, env = process.e
 /**
  * Выполняет CLI-прогон генератора аудиопака (`--dry-run` | `--pilot` | `--all`).
  * @param {readonly string[]} argv
- * @param {{
- *   rootDir?: string,
- *   env?: Record<string, string | undefined>,
- *   fetchFn?: typeof fetch,
- *   transcodeFn?: (wavBuffer: Buffer, outMp3Path: string, hintId: string) => void,
- *   log?: (msg: string) => void
- * }} [deps]
+ * @param {{ rootDir?: string, env?: Record<string, string | undefined>, fetchFn?: typeof fetch, transcodeFn?: (wavBuffer: Buffer, outMp3Path: string, hintId: string) => void, log?: (msg: string) => void, sleepFn?: (ms: number) => Promise<void>, delayMs?: number }} [deps]
  */
 export async function runVoicePackCli(argv, deps = {}) {
   const opts = parseVoicePackCliArgs(argv);
@@ -228,7 +219,8 @@ export async function runVoicePackCli(argv, deps = {}) {
   const transcodeFn =
     deps.transcodeFn || ((buf, outPath, id) => defaultTranscodeWavToMp3(buf, outPath, id, env));
   const log = deps.log || ((msg) => console.log(msg));
-
+  const sleepFn = deps.sleepFn || defaultSleep;
+  const delayMs = deps.delayMs ?? AI_STUDIO_DELAY_MS;
   const allCatalogIds = Object.keys(VOICE_PACK_RU_HINTS);
   const pilotIds = [...VOICE_PASSPORT.pilotIds];
   const outDir = path.join(
@@ -241,7 +233,7 @@ export async function runVoicePackCli(argv, deps = {}) {
 
   if (opts.dryRun) {
     log(
-      `[voice-pack] dry-run: total=${allCatalogIds.length}, pilot=${pilotIds.length}, existing=${existingInOut.length}, missing=${missingIds.length}, voice=${VOICE_PASSPORT.voice}, target=${VOICE_PASSPORT.targetI_LUFS} LUFS / ${VOICE_PASSPORT.truePeakMax_dBTP} dBTP`
+      `[voice-pack] dry-run: total=${allCatalogIds.length}, pilot=${pilotIds.length}, existing=${existingInOut.length}, missing=${missingIds.length}, voice=${opts.voice}, target=${VOICE_PASSPORT.targetI_LUFS} LUFS / ${VOICE_PASSPORT.truePeakMax_dBTP} dBTP`
     );
     return {
       mode: "dry-run",
@@ -252,7 +244,6 @@ export async function runVoicePackCli(argv, deps = {}) {
       generatedIds: /** @type {string[]} */ ([])
     };
   }
-
   if (!opts.pilot && !opts.all) {
     throw new Error("Specify one of: --dry-run, --pilot, or --all [--only-missing | --force]");
   }
@@ -260,7 +251,6 @@ export async function runVoicePackCli(argv, deps = {}) {
   const targetIds = opts.force ? scopeIds : missingIds;
   /** @type {string[]} */
   const generatedIds = [];
-
   if (targetIds.length > 0) {
     const authKey = (env.SALUTESPEECH_AUTH_KEY || "").trim();
     if (!authKey) {
@@ -268,16 +258,33 @@ export async function runVoicePackCli(argv, deps = {}) {
         "SALUTESPEECH_AUTH_KEY is required in environment for live --pilot / --all generation"
       );
     }
+    const cleanKey = normalizeAndValidateSaluteAuthKey(authKey);
+    const aiStudio = isAiStudioKey(cleanKey);
     const scope = (env.SALUTESPEECH_SCOPE || "SALUTE_SPEECH_PERS").trim();
-    const token = await requestSaluteAccessToken({ authKey, scope, fetchFn });
+    const token = aiStudio
+      ? cleanKey
+      : await requestSaluteAccessToken({ authKey: cleanKey, scope, fetchFn });
 
-    for (const hintId of targetIds) {
+    for (let i = 0; i < targetIds.length; i += 1) {
+      const hintId = targetIds[i];
       const baseText =
         VOICE_PACK_RU_HINTS[/** @type {keyof typeof VOICE_PACK_RU_HINTS} */ (hintId)];
       const synthText = resolveSynthesisText(hintId, baseText);
-      const wavBuffer = await synthesizeSaluteWav({ token, text: synthText, fetchFn });
+      const wavBuffer = await synthesizeSaluteWav({
+        token,
+        text: synthText,
+        voice: opts.voice,
+        fetchFn,
+        aiStudio,
+        sleepFn
+      });
       transcodeFn(wavBuffer, path.join(outDir, `${hintId}.mp3`), hintId);
       generatedIds.push(hintId);
+      if (generatedIds.length % 10 === 0 || generatedIds.length === targetIds.length) {
+        log(`[voice-pack] progress: ${generatedIds.length}/${targetIds.length} (${hintId})`);
+      }
+      if (aiStudio && targetIds.length > 5 && i < targetIds.length - 1 && delayMs > 0)
+        await sleepFn(delayMs);
     }
   }
 
@@ -285,11 +292,11 @@ export async function runVoicePackCli(argv, deps = {}) {
     const finalExisting = new Set(listExistingMp3Ids(outDir));
     const orderedAvailable = allCatalogIds.filter((id) => finalExisting.has(id));
     const manifestPath = path.join(rootDir, "src", "core", "voicePackManifest.js");
-    const updated = rewriteManifestAvailableIds(
-      fs.readFileSync(manifestPath, "utf8"),
-      orderedAvailable
+    fs.writeFileSync(
+      manifestPath,
+      rewriteManifestAvailableIds(fs.readFileSync(manifestPath, "utf8"), orderedAvailable),
+      "utf8"
     );
-    fs.writeFileSync(manifestPath, updated, "utf8");
   }
 
   const mode = opts.pilot ? "pilot" : "all";
