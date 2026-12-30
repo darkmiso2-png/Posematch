@@ -264,8 +264,12 @@ class PozyShareIntentPlugin : Plugin() {
         if (intent.action == Intent.ACTION_SEND) {
             getSingleStreamUri(intent)?.let { uniqueUris.add(it) }
         } else if (intent.action == Intent.ACTION_SEND_MULTIPLE) {
-            getMultipleStreamUris(intent)?.forEach { uri ->
-                if (uri != null) uniqueUris.add(uri)
+            val extraUris = getMultipleStreamUris(intent)
+            if (extraUris != null) {
+                for (uri in extraUris) {
+                    if (uniqueUris.size >= MAX_INSPECTED_URIS * 2) break
+                    if (uri != null) uniqueUris.add(uri)
+                }
             }
         }
         val clipData = intent.clipData
@@ -305,9 +309,14 @@ class PozyShareIntentPlugin : Plugin() {
     }
 
     private fun isSelfProviderUri(appContext: Context, uri: Uri): Boolean {
-        val auth = uri.authority?.trim()?.lowercase() ?: return false
+        val rawAuth = uri.authority?.trim()?.lowercase() ?: return false
+        val cleanAuth = rawAuth.substringAfterLast('@').substringBefore(':')
+        val cleanHost = uri.host?.trim()?.lowercase()?.substringAfterLast('@') ?: ""
         val pkg = appContext.packageName.lowercase()
-        return auth == "$pkg.fileprovider" || auth == pkg || auth.startsWith("$pkg.")
+        val matchesPkg = { value: String ->
+            value == "$pkg.fileprovider" || value == pkg || value.startsWith("$pkg.")
+        }
+        return matchesPkg(cleanAuth) || matchesPkg(cleanHost)
     }
 
     private fun processSharedUris(

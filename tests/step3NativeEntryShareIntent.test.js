@@ -393,6 +393,7 @@ describe("Step 3 PozyShareIntentPlugin.kt static contract & security invariants"
       "ConcurrentHashMap.newKeySet()",
       "MAX_INSPECTED_URIS",
       "isSelfProviderUri",
+      "substringAfterLast('@')",
       "RejectedExecutionException",
       "(srcW / sampleSize) > MAX_DIMENSION_PX"
     ]) {

@@ -39,6 +39,7 @@ import { installNativeAppLifecycleAndBack } from "./nativeBackHandler.js";
 /** @param {AppNativeWiringDeps} deps */
 export function createAppNativeWiring(deps) {
   let tornDown = false;
+  let deliveredWarmEntry = false;
   let cleanupBack = () => {};
   let cleanupEntry = () => {};
 
@@ -124,11 +125,13 @@ export function createAppNativeWiring(deps) {
         warmWelcomeWasOpen = closeOverlaysBeforeNativeEntry();
       },
       onDeepLinkUrl: (url) => {
+        deliveredWarmEntry = true;
         const wasOpen = warmWelcomeWasOpen;
         warmWelcomeWasOpen = false;
         deliverDeepLink(url, wasOpen);
       },
       onSharedPhotos: (result) => {
+        deliveredWarmEntry = true;
         warmWelcomeWasOpen = false;
         deps.handleNativeSharedPhotos(result);
       }
@@ -151,10 +154,10 @@ export function createAppNativeWiring(deps) {
       .then((entry) => {
         if (tornDown) return;
         if (entry.hasEntry) deliverNativeEntry(entry);
-        finishBoot({ skipWelcome: entry.hasEntry });
+        finishBoot({ skipWelcome: entry.hasEntry || deliveredWarmEntry });
       })
       .catch(() => {
-        if (!tornDown) finishBoot({ skipWelcome: false });
+        if (!tornDown) finishBoot({ skipWelcome: deliveredWarmEntry });
       });
   }
 

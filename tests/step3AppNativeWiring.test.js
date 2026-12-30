@@ -350,4 +350,52 @@ describe("Step 3 appNativeWiring coordinator", () => {
     expect(clearBatch).toHaveBeenCalledWith({ batchId: "b-cold-late" });
     cleanup();
   });
+
+  it("passes skipWelcome: true when warm-start entry supersedes cold-start before timeout", async () => {
+    /** @type {Record<string, (ev?: any) => void>} */
+    const appListeners = {};
+    /** @type {(v: any) => void} */
+    let resolveColdUrl = () => {};
+    setCapacitorGlobalForTest({
+      isNativePlatform: () => true,
+      getPlatform: () => "android",
+      Plugins: {
+        App: {
+          getLaunchUrl: vi.fn(() => new Promise((res) => (resolveColdUrl = res))),
+          addListener: vi.fn(async (ev, cb) => {
+            appListeners[ev] = cb;
+            return { remove: vi.fn() };
+          })
+        },
+        PozyNativeMedia: { purgeShotCache: vi.fn(async () => ({ deletedCount: 0 })) },
+        PozyShareIntent: {
+          consumePendingSharedPhotos: vi.fn(async () => ({
+            batchId: "",
+            items: [],
+            rejectedReason: null
+          })),
+          addListener: vi.fn(async () => ({ remove: vi.fn() }))
+        }
+      }
+    });
+
+    const deps = makeDeps();
+    const wiring = createAppNativeWiring(deps);
+    await Promise.resolve();
+
+    const bootPromise = new Promise((resolve) => {
+      wiring.bootAppWithNativeEntry(({ skipWelcome }) => resolve(skipWelcome));
+    });
+    appListeners.appUrlOpen?.({
+      url: "https://darkmiso2-png.github.io/Posematch/#idea=warm-first-run"
+    });
+    resolveColdUrl({ url: "https://darkmiso2-png.github.io/Posematch/#idea=stale-cold" });
+
+    expect(await bootPromise).toBe(true);
+    expect(deps.handleIncomingDeepLinkUrl).toHaveBeenCalledTimes(1);
+    expect(deps.handleIncomingDeepLinkUrl).toHaveBeenCalledWith(
+      "https://darkmiso2-png.github.io/Posematch/#idea=warm-first-run"
+    );
+    wiring.teardown();
+  });
 });
