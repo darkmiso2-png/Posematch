@@ -24,6 +24,12 @@ export const REQUIRED_DEX_PLUGINS = Object.freeze([
   "Lcom/capacitorjs/plugins/share/SharePlugin;"
 ]);
 
+export const REQUIRED_DEX_RUNTIME_CLASSES = Object.freeze([
+  "Lcom/google/common/flogger/FluentLogger;",
+  "Lcom/google/common/flogger/AbstractLogger;",
+  "Lcom/google/protobuf/GeneratedMessageLite;"
+]);
+
 export const FORBIDDEN_PERMS = Object.freeze([
   "READ_EXTERNAL_STORAGE",
   "WRITE_EXTERNAL_STORAGE",
@@ -134,7 +140,9 @@ export function scanDexClassDefs(dexBuf, foundPlugins) {
     const end = dexBuf.indexOf(0, p);
     if (end <= p) continue;
     const desc = dexBuf.toString("utf8", p, end);
-    if (REQUIRED_DEX_PLUGINS.includes(desc)) foundPlugins.add(desc);
+    if (REQUIRED_DEX_PLUGINS.includes(desc) || REQUIRED_DEX_RUNTIME_CLASSES.includes(desc)) {
+      foundPlugins.add(desc);
+    }
   }
 }
 
@@ -240,6 +248,11 @@ function verifyApk(apkPath, expectedCertSha) {
   for (const desc of REQUIRED_DEX_PLUGINS) {
     if (!foundPlugins.has(desc)) violations.push(`R8 stripped or missing Capacitor plugin in DEX: ${desc}`);
   }
+  for (const desc of REQUIRED_DEX_RUNTIME_CLASSES) {
+    if (!foundPlugins.has(desc)) {
+      violations.push(`R8 stripped or obfuscated MediaPipe runtime class in DEX: ${desc}`);
+    }
+  }
 
   const apksigner = resolveBuildTool(process.platform === "win32" ? "apksigner.bat" : "apksigner");
   const sigOut = execFileSync(
@@ -258,7 +271,7 @@ function verifyApk(apkPath, expectedCertSha) {
     return;
   }
   console.log(
-    `[verify-apk-release] PASS (size=${sizeMb.toFixed(2)} MB <= ${MAX_APK_MB} MB, elf16KB=${soCount}/${soCount} .so, dexPlugins=${foundPlugins.size}/${REQUIRED_DEX_PLUGINS.length}, certSha256=${certSha.slice(0, 16)}...)`
+    `[verify-apk-release] PASS (size=${sizeMb.toFixed(2)} MB <= ${MAX_APK_MB} MB, elf16KB=${soCount}/${soCount} .so, dexClasses=${foundPlugins.size}/${REQUIRED_DEX_PLUGINS.length + REQUIRED_DEX_RUNTIME_CLASSES.length}, certSha256=${certSha.slice(0, 16)}...)`
   );
 }
 

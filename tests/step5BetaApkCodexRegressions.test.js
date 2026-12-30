@@ -1,8 +1,11 @@
 /* global document */
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   FORBIDDEN_PERMS,
   REQUIRED_DEX_PLUGINS,
+  REQUIRED_DEX_RUNTIME_CLASSES,
   checkElf16KbAlignment,
   verifyApksignerOutput
 } from "../scripts/verify-apk-release.mjs";
@@ -473,5 +476,20 @@ describe("Pozy Beta v1.5 — Codex Sterile Review Regressions (P1-1..P1-6, P2-1.
     ]) {
       expect(FORBIDDEN_PERMS).toContain(p);
     }
+
+    // Live-Vivo R8 & Light-Theme regressions: Flogger/Protobuf kept + dark status-bar style forced
+    expect(REQUIRED_DEX_RUNTIME_CLASSES).toContain("Lcom/google/common/flogger/FluentLogger;");
+    const pro = readFileSync(resolve(process.cwd(), "android/app/proguard-rules.pro"), "utf8");
+    expect(pro).toContain("-keep class com.google.common.flogger.** { *; }");
+    expect(pro).toContain("-keep class com.google.protobuf.** { *; }");
+    const capCfg = JSON.parse(
+      readFileSync(resolve(process.cwd(), "capacitor.config.json"), "utf8")
+    );
+    expect(capCfg.plugins?.SystemBars?.style).toBe("DARK");
+    const stylesXml = readFileSync(
+      resolve(process.cwd(), "android/app/src/main/res/values/styles.xml"),
+      "utf8"
+    );
+    expect(stylesXml).toContain('<item name="android:windowLightStatusBar">false</item>');
   });
 });

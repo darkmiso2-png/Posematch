@@ -7,6 +7,8 @@
         <item name="android:windowSplashScreenBackground">@color/pozy_bg</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash_pozy</item>
         <item name="android:windowBackground">@color/pozy_bg</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>

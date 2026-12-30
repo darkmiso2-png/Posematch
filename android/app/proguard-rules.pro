@@ -11,3 +11,12 @@
 # Preserve MediaPipe Tasks Vision JNI bindings
 -keep class com.google.mediapipe.** { *; }
 -dontwarn com.google.mediapipe.**
+
+# Preserve Flogger stack-walking & dynamic Android backend lookup used by MediaPipe Graph.<clinit>()
+-keep class com.google.common.flogger.** { *; }
+-dontwarn com.google.common.flogger.**
+
+# Preserve Protobuf Lite classes & generated messages accessed by MediaPipe via reflection/Unsafe
+-keep class com.google.protobuf.** { *; }
+-keep class * extends com.google.protobuf.GeneratedMessageLite { *; }
+-dontwarn com.google.protobuf.**
