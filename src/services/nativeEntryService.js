@@ -15,9 +15,12 @@ import {
 } from "./capacitorRuntime.js";
 
 const DEFAULT_COLD_START_TIMEOUT_MS = 800;
+const ALLOWED_RASTER_MIMES = new Set(["image/jpeg", "image/png", "image/webp"]);
 
 /** Единый монотонный счётчик входящих нативных событий (cold-start late + warm-start). */
 let sharedEntrySeq = 0;
+/** Отдельный счётчик `appUrlOpen`, чтобы URL-диплинк перебивал in-flight `consumePendingSharedPhotos`. */
+let urlOpenSeq = 0;
 
 /**
  * @typedef {{ files: Array<File | Blob>, rejectedReason: "mime" | "size" | "empty" | null }} NativeSharedPhotosResult
@@ -62,9 +65,12 @@ async function readActionableLaunchUrl() {
 
 /**
  * Забирает батч из `PozyShareIntent`, материализует файлы последовательно и вызывает `clearBatch` в `finally`.
+ * Опционально вызывает `onNonEmptyBatch()` сразу после получения непустого батча (до чтения файлов),
+ * чтобы монотонный `sharedEntrySeq` рос только на реальных батчах, а не на пустых/дублирующих опросах.
+ * @param {{ onNonEmptyBatch?: () => void }} [hooks]
  * @returns {Promise<NativeSharedPhotosResult | null>}
  */
-async function consumeAndMaterializeSharedPhotos() {
+async function consumeAndMaterializeSharedPhotos(hooks = {}) {
   const sharePlugin = getCapacitorPlugin("PozyShareIntent");
   if (!sharePlugin || typeof sharePlugin.consumePendingSharedPhotos !== "function") return null;
 
@@ -80,6 +86,7 @@ async function consumeAndMaterializeSharedPhotos() {
   if (!normalized.batchId && normalized.items.length === 0 && !normalized.rejectedReason) {
     return null;
   }
+  hooks.onNonEmptyBatch?.();
 
   /** @type {Array<File | Blob>} */
   const files = [];
@@ -89,10 +96,9 @@ async function consumeAndMaterializeSharedPhotos() {
         try {
           const readRes = await sharePlugin.readSharedPhotoBase64({ path: item.path });
           const base64 = typeof readRes?.base64 === "string" ? readRes.base64 : "";
-          const mime =
-            typeof readRes?.mime === "string" && readRes.mime.trim()
-              ? readRes.mime.trim()
-              : item.mime;
+          const rawMime =
+            typeof readRes?.mime === "string" ? readRes.mime.trim().toLowerCase() : "";
+          const mime = ALLOWED_RASTER_MIMES.has(rawMime) ? rawMime : item.mime;
           const fileOrBlob = base64ToFileOrBlob(base64, mime, item.name);
           if (fileOrBlob) files.push(fileOrBlob);
         } catch {
@@ -144,6 +150,10 @@ export async function resolveNativeColdStartEntry(options = {}) {
     const hasShared = Boolean(
       sharedPhotos && (sharedPhotos.files.length > 0 || sharedPhotos.rejectedReason)
     );
+    finished = true;
+    if (mySeq !== sharedEntrySeq) {
+      return { hasEntry: false, launchUrl: null, sharedPhotos: null, timedOut: false };
+    }
     /** @type {NativeColdStartEntryResult} */
     const result = {
       hasEntry: Boolean(launchUrl || hasShared),
@@ -151,8 +161,7 @@ export async function resolveNativeColdStartEntry(options = {}) {
       sharedPhotos: hasShared ? sharedPhotos : null,
       timedOut: false
     };
-    finished = true;
-    if (timedOut && result.hasEntry && mySeq === sharedEntrySeq) {
+    if (timedOut && result.hasEntry) {
       try {
         options.onLateEntry?.(result);
       } catch {
@@ -227,6 +236,7 @@ export function installNativeEntryListeners(deps) {
           if (disposed) return;
           const url = typeof event?.url === "string" ? event.url.trim() : "";
           if (!isActionableDeepLinkUrl(url)) return;
+          urlOpenSeq += 1;
           sharedEntrySeq += 1;
           deps.onBeforeDeliver?.();
           deps.onDeepLinkUrl(url);
@@ -243,10 +253,19 @@ export function installNativeEntryListeners(deps) {
       trackHandle(
         sharePlugin.addListener("shareIntentReceived", () => {
           if (disposed) return;
-          const mySeq = ++sharedEntrySeq;
-          void consumeAndMaterializeSharedPhotos()
+          const urlSeqAtArrival = urlOpenSeq;
+          let claimedSeq = -1;
+          void consumeAndMaterializeSharedPhotos({
+            onNonEmptyBatch: () => {
+              if (!disposed && urlOpenSeq === urlSeqAtArrival) {
+                claimedSeq = ++sharedEntrySeq;
+              }
+            }
+          })
             .then((sharedPhotos) => {
-              if (disposed || mySeq !== sharedEntrySeq || !sharedPhotos) return;
+              if (disposed || claimedSeq < 0 || claimedSeq !== sharedEntrySeq || !sharedPhotos) {
+                return;
+              }
               if (sharedPhotos.files.length === 0 && !sharedPhotos.rejectedReason) return;
               deps.onBeforeDeliver?.();
               deps.onSharedPhotos(sharedPhotos);

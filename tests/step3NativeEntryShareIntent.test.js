@@ -389,7 +389,12 @@ describe("Step 3 PozyShareIntentPlugin.kt static contract & security invariants"
       "fun consumePendingSharedPhotos(call: PluginCall)",
       "fun readSharedPhotoBase64(call: PluginCall)",
       "fun clearBatch(call: PluginCall)",
-      "activeBatchIdRef.compareAndSet"
+      "fun isActiveBatchId(batchId: String?): Boolean",
+      "ConcurrentHashMap.newKeySet()",
+      "MAX_INSPECTED_URIS",
+      "isSelfProviderUri",
+      "RejectedExecutionException",
+      "(srcW / sampleSize) > MAX_DIMENSION_PX"
     ]) {
       expect(src, token).toContain(token);
     }

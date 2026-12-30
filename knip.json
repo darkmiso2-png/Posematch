@@ -4,7 +4,6 @@
   "project": ["src/**/*.js", "tests/**/*.js"],
   "ignoreDependencies": [
     "@capacitor/app",
-    "@capacitor/filesystem",
     "@capacitor/haptics",
     "@capacitor/share"
   ]

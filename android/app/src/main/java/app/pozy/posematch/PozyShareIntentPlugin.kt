@@ -20,9 +20,10 @@ import java.io.File
 import java.io.FileOutputStream
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicReference
 
 @CapacitorPlugin(name = "PozyShareIntent")
 class PozyShareIntentPlugin : Plugin() {
@@ -30,17 +31,26 @@ class PozyShareIntentPlugin : Plugin() {
     companion object {
         private const val INBOX_DIR_NAME = "pozy_share_inbox"
         private const val SHARE_TARGET_MAX_FILES = 4
+        private const val MAX_INSPECTED_URIS = 8
         private const val MAX_FILE_BYTES = 20L * 1024L * 1024L
         private const val MAX_IMAGE_PIXELS = 24_000_000L
         private const val MAX_DIMENSION_PX = 2048
         private const val JPEG_QUALITY = 90
         private const val COPY_BUFFER_BYTES = 16 * 1024
         private val SAFE_BATCH_ID_RE = Regex("^[A-Za-z0-9._-]{1,128}$")
+        private val SAFE_SEGMENT_RE = Regex("^[A-Za-z0-9._-]{1,128}$")
+        private val ALLOWED_EXTENSIONS = setOf("jpg", "png", "webp")
 
-        private val activeBatchIdRef = AtomicReference<String?>(null)
+        private val activeBatchIds: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
         @JvmStatic
-        fun getActiveBatchId(): String? = activeBatchIdRef.get()
+        fun isActiveBatchId(batchId: String?): Boolean {
+            if (batchId.isNullOrBlank()) return false
+            return activeBatchIds.contains(batchId)
+        }
+
+        @JvmStatic
+        fun getActiveBatchId(): String? = activeBatchIds.firstOrNull()
     }
 
     private data class ShareBatchItem(
@@ -70,6 +80,25 @@ class PozyShareIntentPlugin : Plugin() {
     @Volatile
     private var pendingBatch: PendingBatchSlot? = null
 
+    private fun runIo(onRejected: (() -> Unit)? = null, block: () -> Unit) {
+        if (ioExecutor.isShutdown) {
+            onRejected?.invoke()
+            return
+        }
+        try {
+            ioExecutor.execute(block)
+        } catch (_: RejectedExecutionException) {
+            onRejected?.invoke()
+        }
+    }
+
+    private fun isSafeBatchId(batchId: String): Boolean {
+        return batchId.isNotEmpty() &&
+            batchId != "." &&
+            batchId != ".." &&
+            SAFE_BATCH_ID_RE.matches(batchId)
+    }
+
     override fun load() {
         super.load()
         activity?.intent?.let { handleIncomingIntent(it, isWarmStart = false) }
@@ -81,8 +110,18 @@ class PozyShareIntentPlugin : Plugin() {
     }
 
     override fun handleOnDestroy() {
-        super.handleOnDestroy()
+        val current = synchronized(pendingBatchLock) {
+            val slot = pendingBatch
+            pendingBatch = null
+            slot
+        }
+        if (current != null) {
+            current.cancelled.set(true)
+            current.future.complete(ShareBatch("", emptyList(), null))
+        }
+        activeBatchIds.clear()
         ioExecutor.shutdown()
+        super.handleOnDestroy()
     }
 
     private fun handleIncomingIntent(intent: Intent, isWarmStart: Boolean) {
@@ -104,28 +143,31 @@ class PozyShareIntentPlugin : Plugin() {
         }
         if (previous != null) {
             previous.cancelled.set(true)
-            ioExecutor.execute { deleteBatchDirNow(appContext, previous.batchId) }
+            runIo {
+                deleteBatchDirNow(appContext, previous.batchId)
+                activeBatchIds.remove(previous.batchId)
+            }
         }
 
-        activeBatchIdRef.set(batchId)
-        ioExecutor.execute {
+        activeBatchIds.add(batchId)
+        runIo(onRejected = {
+            activeBatchIds.remove(batchId)
+            future.complete(ShareBatch("", emptyList(), null))
+        }) {
             try {
                 val batch = processSharedUris(appContext, batchId, uris, cancelled)
-                if (cancelled.get()) {
+                if (cancelled.get() || batch.batchId.isEmpty()) {
                     deleteBatchDirNow(appContext, batchId)
-                    activeBatchIdRef.compareAndSet(batchId, null)
-                    future.complete(ShareBatch("", emptyList(), null))
+                    activeBatchIds.remove(batchId)
+                    future.complete(
+                        if (cancelled.get()) ShareBatch("", emptyList(), null) else batch
+                    )
                 } else {
-                    if (batch.batchId.isEmpty()) {
-                        activeBatchIdRef.compareAndSet(batchId, null)
-                    } else {
-                        activeBatchIdRef.set(batch.batchId)
-                    }
                     future.complete(batch)
                 }
-            } catch (ignored: Throwable) {
+            } catch (_: Throwable) {
                 deleteBatchDirNow(appContext, batchId)
-                activeBatchIdRef.compareAndSet(batchId, null)
+                activeBatchIds.remove(batchId)
                 future.complete(ShareBatch("", emptyList(), "empty"))
             }
         }
@@ -167,17 +209,19 @@ class PozyShareIntentPlugin : Plugin() {
             call.reject("Context unavailable")
             return
         }
-        ioExecutor.execute {
+        runIo(onRejected = {
+            call.reject("Plugin destroyed")
+        }) {
             try {
                 val targetFile = resolveSafeInboxFile(appContext.cacheDir, relPath)
                 if (targetFile == null || !targetFile.exists() || !targetFile.isFile) {
                     call.reject("Shared photo not found")
-                    return@execute
+                    return@runIo
                 }
                 val fileSize = targetFile.length()
                 if (fileSize <= 0L || fileSize > MAX_FILE_BYTES) {
                     call.reject("Invalid shared photo size")
-                    return@execute
+                    return@runIo
                 }
                 val bytes = targetFile.readBytes()
                 val base64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
@@ -196,7 +240,7 @@ class PozyShareIntentPlugin : Plugin() {
     @PluginMethod
     fun clearBatch(call: PluginCall) {
         val batchId = call.getString("batchId")?.trim() ?: ""
-        if (batchId.isEmpty() || !SAFE_BATCH_ID_RE.matches(batchId)) {
+        if (!isSafeBatchId(batchId)) {
             call.resolve(JSObject().put("cleared", false))
             return
         }
@@ -205,9 +249,12 @@ class PozyShareIntentPlugin : Plugin() {
             call.resolve(JSObject().put("cleared", false))
             return
         }
-        ioExecutor.execute {
+        runIo(onRejected = {
+            activeBatchIds.remove(batchId)
+            call.resolve(JSObject().put("cleared", false))
+        }) {
             val cleared = deleteBatchDirNow(appContext, batchId)
-            activeBatchIdRef.compareAndSet(batchId, null)
+            activeBatchIds.remove(batchId)
             call.resolve(JSObject().put("cleared", cleared))
         }
     }
@@ -223,7 +270,8 @@ class PozyShareIntentPlugin : Plugin() {
         }
         val clipData = intent.clipData
         if (clipData != null) {
-            for (i in 0 until clipData.itemCount) {
+            val maxClip = minOf(clipData.itemCount, MAX_INSPECTED_URIS * 2)
+            for (i in 0 until maxClip) {
                 clipData.getItemAt(i)?.uri?.let { uniqueUris.add(it) }
             }
         }
@@ -238,7 +286,7 @@ class PozyShareIntentPlugin : Plugin() {
             } else {
                 intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
             }
-        } catch (ignored: Exception) {
+        } catch (_: Exception) {
             null
         }
     }
@@ -251,9 +299,15 @@ class PozyShareIntentPlugin : Plugin() {
             } else {
                 intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM)
             }
-        } catch (ignored: Exception) {
+        } catch (_: Exception) {
             null
         }
+    }
+
+    private fun isSelfProviderUri(appContext: Context, uri: Uri): Boolean {
+        val auth = uri.authority?.trim()?.lowercase() ?: return false
+        val pkg = appContext.packageName.lowercase()
+        return auth == "$pkg.fileprovider" || auth == pkg || auth.startsWith("$pkg.")
     }
 
     private fun processSharedUris(
@@ -272,10 +326,11 @@ class PozyShareIntentPlugin : Plugin() {
 
         val items = ArrayList<ShareBatchItem>(SHARE_TARGET_MAX_FILES)
         var rejectedReason: String? = null
+        val boundedUris = uris.take(MAX_INSPECTED_URIS)
 
-        for ((idx, uri) in uris.withIndex()) {
+        for ((idx, uri) in boundedUris.withIndex()) {
             if (cancelled.get() || items.size >= SHARE_TARGET_MAX_FILES) break
-            if (!"content".equals(uri.scheme, ignoreCase = true)) {
+            if (!"content".equals(uri.scheme, ignoreCase = true) || isSelfProviderUri(appContext, uri)) {
                 if (rejectedReason == null) rejectedReason = "mime"
                 continue
             }
@@ -376,9 +431,9 @@ class PozyShareIntentPlugin : Plugin() {
                     dst.flush()
                 }
             }
-        } catch (ignored: SecurityException) {
+        } catch (_: SecurityException) {
             return CopyOutcome(errorReason = "empty")
-        } catch (ignored: Exception) {
+        } catch (_: Exception) {
             return CopyOutcome(errorReason = "empty")
         }
 
@@ -395,11 +450,15 @@ class PozyShareIntentPlugin : Plugin() {
         ) {
             return DetectedImageFormat("image/jpeg", "jpg")
         }
-        if (len >= 4 &&
+        if (len >= 8 &&
             (header[0].toInt() and 0xFF) == 0x89 &&
             (header[1].toInt() and 0xFF) == 0x50 &&
             (header[2].toInt() and 0xFF) == 0x4E &&
-            (header[3].toInt() and 0xFF) == 0x47
+            (header[3].toInt() and 0xFF) == 0x47 &&
+            (header[4].toInt() and 0xFF) == 0x0D &&
+            (header[5].toInt() and 0xFF) == 0x0A &&
+            (header[6].toInt() and 0xFF) == 0x1A &&
+            (header[7].toInt() and 0xFF) == 0x0A
         ) {
             return DetectedImageFormat("image/png", "png")
         }
@@ -424,7 +483,7 @@ class PozyShareIntentPlugin : Plugin() {
                 ExifInterface.TAG_ORIENTATION,
                 ExifInterface.ORIENTATION_NORMAL
             )
-        } catch (ignored: Exception) {
+        } catch (_: Exception) {
             ExifInterface.ORIENTATION_NORMAL
         }
     }
@@ -441,7 +500,7 @@ class PozyShareIntentPlugin : Plugin() {
         if (!tempFile.renameTo(outFile)) {
             try {
                 tempFile.copyTo(outFile, overwrite = true)
-            } catch (ignored: Exception) {
+            } catch (_: Exception) {
                 tempFile.delete()
                 outFile.delete()
                 return null
@@ -472,9 +531,7 @@ class PozyShareIntentPlugin : Plugin() {
         orientation: Int
     ): ShareBatchItem? {
         var sampleSize = 1
-        while ((srcW / (sampleSize * 2)) >= MAX_DIMENSION_PX ||
-            (srcH / (sampleSize * 2)) >= MAX_DIMENSION_PX
-        ) {
+        while ((srcW / sampleSize) > MAX_DIMENSION_PX || (srcH / sampleSize) > MAX_DIMENSION_PX) {
             sampleSize *= 2
         }
 
@@ -513,7 +570,7 @@ class PozyShareIntentPlugin : Plugin() {
                 size = size,
                 name = "shared-photo-$itemIndex.jpg"
             )
-        } catch (ignored: Throwable) {
+        } catch (_: Throwable) {
             outFile.delete()
             return null
         } finally {
@@ -551,26 +608,47 @@ class PozyShareIntentPlugin : Plugin() {
     }
 
     private fun resolveSafeInboxFile(cacheDir: File, relPath: String): File? {
-        if (relPath.startsWith("/") || relPath.contains("..") || relPath.contains("\\") || relPath.contains('\u0000')) {
+        val trimmed = relPath.trim()
+        val lower = trimmed.lowercase()
+        if (
+            trimmed.isEmpty() ||
+            trimmed.startsWith("/") ||
+            trimmed.contains("//") ||
+            trimmed.contains("..") ||
+            trimmed.contains("\\") ||
+            trimmed.contains('\u0000') ||
+            lower.contains("%2e") ||
+            lower.contains("%2f") ||
+            lower.contains("%5c")
+        ) {
             return null
         }
-        if (!relPath.startsWith("$INBOX_DIR_NAME/")) return null
-        val inboxRoot = File(cacheDir, INBOX_DIR_NAME).canonicalFile
-        val candidate = File(cacheDir, relPath).canonicalFile
-        val inboxPrefix = inboxRoot.canonicalPath + File.separator
-        if (!candidate.canonicalPath.startsWith(inboxPrefix)) return null
-        return candidate
+        val parts = trimmed.split("/")
+        if (parts.size != 3 || parts[0] != INBOX_DIR_NAME) return null
+        if (!isSafeBatchId(parts[1])) return null
+        val filename = parts[2]
+        if (filename == "." || filename == ".." || !SAFE_SEGMENT_RE.matches(filename)) return null
+        val ext = filename.substringAfterLast('.', "").lowercase()
+        if (!ALLOWED_EXTENSIONS.contains(ext)) return null
+        return try {
+            val inboxRoot = File(cacheDir, INBOX_DIR_NAME).canonicalFile
+            val candidate = File(cacheDir, trimmed).canonicalFile
+            val inboxPrefix = inboxRoot.canonicalPath + File.separator
+            if (!candidate.canonicalPath.startsWith(inboxPrefix)) null else candidate
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun deleteBatchDirNow(appContext: Context, batchId: String): Boolean {
-        if (batchId.isEmpty() || !SAFE_BATCH_ID_RE.matches(batchId)) return false
+        if (!isSafeBatchId(batchId)) return false
         return try {
             val inboxRoot = File(appContext.cacheDir, INBOX_DIR_NAME).canonicalFile
             val batchDir = File(inboxRoot, batchId).canonicalFile
             val inboxPrefix = inboxRoot.canonicalPath + File.separator
             if (!batchDir.canonicalPath.startsWith(inboxPrefix)) return false
             if (!batchDir.exists()) true else batchDir.deleteRecursively()
-        } catch (ignored: Exception) {
+        } catch (_: Exception) {
             false
         }
     }

@@ -118,4 +118,4 @@ Push-Location android; .\gradlew.bat assembleDebug --no-daemon; Pop-Location
 - Выходной артефакт: `android\app\build\outputs\apk\debug\app-arm64-v8a-debug.apk` (`~11.4 МБ`, `minSdk 26`, `targetSdk 37`, `0` storage-разрешений).
 - Установка на подключённый смартфон по USB (Отладка по USB): `adb install -r android\app\build\outputs\apk\debug\app-arm64-v8a-debug.apk`.
 - **Отладка WebView:** в `capacitor.config.json` зафиксировано `webContentsDebuggingEnabled: false` (закрытый периметр). Включать `true` допускается только локально на время USB-отладки в `chrome://inspect`, не коммитя в репозиторий.
-- **Быстрый откат Android-оболочки:** `git revert` коммита Шага 3 без затрагивания веб-PWA (веб работает напрямую из корня репозитория без `www/` и без `android/`).
+- **Быстрый откат Android-оболочки:** `git revert -m 1 <merge-sha>` после `--no-ff` слияния ветки Шага 3 в `master` (или откат диапазона коммитов ветки) без затрагивания веб-PWA (веб работает напрямую из корня репозитория без `www/` и без `android/`).

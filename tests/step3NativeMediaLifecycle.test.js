@@ -407,7 +407,7 @@ describe("Step 3 Back Handler, Helpers, Lifecycle & PozyNativeMediaPlugin.kt", (
       "utf8"
     );
     const tokens =
-      'package app.pozy.posematch|@CapacitorPlugin(name = "PozyNativeMedia")|canonicalPath|Intent.ACTION_CREATE_DOCUMENT|Intent.CATEGORY_OPENABLE|Activity.RESULT_CANCELED|@ActivityCallback|AtomicBoolean|MediaStore.Images.Media.EXTERNAL_CONTENT_URI|Environment.DIRECTORY_DCIM|IS_PENDING|FileProvider.getUriForFile|ClipData.newRawUri|FLAG_GRANT_READ_URI_PERMISSION|Intent.createChooser|PozyShareIntentPlugin.getActiveBatchId()|sessionStartMs'.split(
+      'package app.pozy.posematch|@CapacitorPlugin(name = "PozyNativeMedia")|canonicalPath|Intent.ACTION_CREATE_DOCUMENT|Intent.CATEGORY_OPENABLE|Activity.RESULT_CANCELED|@ActivityCallback|AtomicBoolean|MediaStore.Images.Media.EXTERNAL_CONTENT_URI|Environment.DIRECTORY_DCIM|IS_PENDING|FileProvider.getUriForFile|ClipData.newRawUri|FLAG_GRANT_READ_URI_PERMISSION|Intent.createChooser|PozyShareIntentPlugin.getActiveBatchId()|PozyShareIntentPlugin.isActiveBatchId|sessionStartMs|ALLOWED_IMAGE_MIMES|RejectedExecutionException|DocumentsContract.deleteDocument|SAF_STALE_TIMEOUT_MS'.split(
         "|"
       );
     for (const token of tokens) expect(kt).toContain(token);

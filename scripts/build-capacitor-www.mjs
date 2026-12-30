@@ -26,19 +26,46 @@ const BANNED_EXACT = new Set([
   "node_modules",
   "sw.js"
 ]);
-const BANNED_PATTERNS = [/^\.git/i, /^package.*\.json$/i, /\.md$/i, /\.bak/i, /\.tmp$/i];
+const BANNED_PATTERNS = [
+  /^\.git/i,
+  /^\.env/i,
+  /^package.*\.json$/i,
+  /\.md$/i,
+  /\.bak/i,
+  /\.old$/i,
+  /\.tmp/i,
+  /\.(key|pem|jks|keystore)$/i
+];
 
 /** @param {string} name @returns {boolean} */
-const isExcluded = (name) => BANNED_EXACT.has(name) || BANNED_PATTERNS.some((re) => re.test(name));
+const isExcluded = (name) =>
+  BANNED_EXACT.has(name.toLowerCase()) || BANNED_PATTERNS.some((re) => re.test(name));
 
 /** @param {string} rel @returns {boolean} */
 const isInAllowedDir = (rel) => ALLOW_DIRS.some((dir) => rel === dir || rel.startsWith(`${dir}/`));
 
+/** @param {string} p @returns {string} */
+const normForCompare = (p) => (process.platform === "win32" ? p.toLowerCase() : p);
+
 /** @param {string} root @param {string} out @returns {boolean} */
 function isUnsafeOutDir(root, out) {
-  if (out === root) return true;
-  const rel = relative(out, root);
-  return Boolean(rel) && !rel.startsWith("..") && !rel.includes(":");
+  const nRoot = normForCompare(root);
+  const nOut = normForCompare(out);
+  if (nOut === nRoot) return true;
+  const relToRoot = relative(nOut, nRoot);
+  if (Boolean(relToRoot) && !relToRoot.startsWith("..") && !relToRoot.includes(":")) return true;
+  const relFromRoot = relative(nRoot, nOut).replace(/\\/g, "/");
+  if (relFromRoot && !relFromRoot.startsWith("..") && !relFromRoot.includes(":")) {
+    const top = relFromRoot.split("/")[0];
+    if (
+      BANNED_EXACT.has(top) ||
+      ALLOW_PARENTS.has(top) ||
+      ALLOW_DIRS.some((dir) => dir === top || dir.startsWith(`${top}/`))
+    ) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /** @param {string} dir @param {string} prefix @param {string[]} out */
@@ -161,7 +188,12 @@ function parseCliArgs(argv) {
     const arg = argv[i];
     if (arg === "--check") checkOnly = true;
     else if (arg.startsWith("--out-dir=")) outDir = arg.slice("--out-dir=".length).trim();
-    else if (arg === "--out-dir" && argv[i + 1]) outDir = argv[++i].trim();
+    else if (arg === "--out-dir") {
+      if (!argv[i + 1] || argv[i + 1].startsWith("--")) {
+        throw new Error("Missing value for --out-dir");
+      }
+      outDir = argv[++i].trim();
+    }
     else if (arg.startsWith("--root-dir=")) rootDir = arg.slice("--root-dir=".length).trim();
   }
   const resolvedRoot = resolve(rootDir);

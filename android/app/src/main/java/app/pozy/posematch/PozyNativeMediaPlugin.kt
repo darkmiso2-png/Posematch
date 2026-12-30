@@ -4,8 +4,10 @@ import android.app.Activity
 import android.content.ClipData
 import android.content.ContentValues
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.util.Base64
 import androidx.activity.result.ActivityResult
@@ -19,9 +21,12 @@ import com.getcapacitor.annotation.CapacitorPlugin
 import java.io.File
 import java.io.FileInputStream
 import java.io.IOException
+import java.util.UUID
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 
 @CapacitorPlugin(name = "PozyNativeMedia")
@@ -30,6 +35,7 @@ class PozyNativeMediaPlugin : Plugin() {
     private val sessionStartMs = System.currentTimeMillis()
     private val ioExecutor: ExecutorService = Executors.newSingleThreadExecutor()
     private val safInFlight = AtomicBoolean(false)
+    private val safStartedAtMs = AtomicLong(0L)
 
     private val pendingSafSourceFile = AtomicReference<File?>(null)
     private val pendingSafBase64 = AtomicReference<String?>(null)
@@ -39,17 +45,69 @@ class PozyNativeMediaPlugin : Plugin() {
         private const val SHOTS_DIR = "pozy_shots"
         private const val SHARE_OUT_DIR = "pozy_share_out"
         private const val SHARE_INBOX_DIR = "pozy_share_inbox"
+        private const val SAF_STALE_TIMEOUT_MS = 60_000L
+        private const val MAX_BASE64_BYTES = 20 * 1024 * 1024
+        private val ALLOWED_IMAGE_MIMES = setOf("image/jpeg", "image/png", "image/webp")
         private val SAFE_SEGMENT_RE = Regex("^[A-Za-z0-9._-]{1,128}$")
         private val UNSAFE_FILENAME_CHARS_RE = Regex("[^A-Za-z0-9._-]")
     }
 
     override fun handleOnDestroy() {
+        clearPendingSafState()
+        ioExecutor.shutdown()
+        super.handleOnDestroy()
+    }
+
+    private fun runIo(onRejected: (() -> Unit)? = null, block: () -> Unit) {
+        if (ioExecutor.isShutdown) {
+            onRejected?.invoke()
+            return
+        }
+        try {
+            ioExecutor.execute(block)
+        } catch (_: RejectedExecutionException) {
+            onRejected?.invoke()
+        }
+    }
+
+    private fun acquireSafSlot(): Boolean {
+        val now = System.currentTimeMillis()
+        if (safInFlight.compareAndSet(false, true)) {
+            safStartedAtMs.set(now)
+            return true
+        }
+        val started = safStartedAtMs.get()
+        if (started > 0L && now - started > SAF_STALE_TIMEOUT_MS) {
+            pendingSafSourceFile.set(null)
+            pendingSafBase64.set(null)
+            pendingSafJson.set(null)
+            safStartedAtMs.set(now)
+            return true
+        }
+        return false
+    }
+
+    private fun clearPendingSafState() {
         pendingSafSourceFile.set(null)
         pendingSafBase64.set(null)
         pendingSafJson.set(null)
+        safStartedAtMs.set(0L)
         safInFlight.set(false)
-        ioExecutor.shutdown()
-        super.handleOnDestroy()
+    }
+
+    private fun resolveSafeImageMime(raw: String?): String? {
+        val trimmed = raw?.trim()?.lowercase()
+        if (trimmed.isNullOrEmpty()) return "image/jpeg"
+        return if (ALLOWED_IMAGE_MIMES.contains(trimmed)) trimmed else null
+    }
+
+    private fun deleteSafDocumentBestEffort(uri: Uri) {
+        try {
+            val appCtx = context?.applicationContext ?: return
+            DocumentsContract.deleteDocument(appCtx.contentResolver, uri)
+        } catch (_: Exception) {
+            // Игнорируем ошибку отката неполного SAF-документа
+        }
     }
 
     @PluginMethod
@@ -57,10 +115,19 @@ class PozyNativeMediaPlugin : Plugin() {
         val rawPath = call.getString("filePath")
         val base64Data = call.getString("base64Data")
         val filename = sanitizeFilename(call.getString("filename"), "pozy-shot.jpg")
-        val mimeType = call.getString("mimeType")?.trim()?.takeIf { it.isNotEmpty() } ?: "image/jpeg"
+        val mimeType = resolveSafeImageMime(call.getString("mimeType"))
+        if (mimeType == null) {
+            call.resolve(JSObject().put("ok", false).put("error", "invalid_mime"))
+            return
+        }
 
         val sourceFile = if (!rawPath.isNullOrBlank()) {
-            resolveSafeCacheFile(rawPath, SHOTS_DIR)?.takeIf { it.isFile }
+            val safe = resolveSafeCacheFile(rawPath, SHOTS_DIR)?.takeIf { it.isFile }
+            if (safe == null) {
+                call.resolve(JSObject().put("ok", false).put("error", "invalid_file_path"))
+                return
+            }
+            safe
         } else {
             null
         }
@@ -71,14 +138,16 @@ class PozyNativeMediaPlugin : Plugin() {
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            ioExecutor.execute {
+            runIo(onRejected = {
+                call.resolve(JSObject().put("ok", false).put("error", "plugin_destroyed"))
+            }) {
                 val res = writeToMediaStoreQ(sourceFile, base64Data, filename, mimeType)
                 call.resolve(res)
             }
             return
         }
 
-        if (!safInFlight.compareAndSet(false, true)) {
+        if (!acquireSafSlot()) {
             call.resolve(JSObject().put("ok", false).put("error", "saf_busy"))
             return
         }
@@ -94,9 +163,7 @@ class PozyNativeMediaPlugin : Plugin() {
         try {
             startActivityForResult(call, intent, "handleSaveToGallerySafResult")
         } catch (e: Exception) {
-            pendingSafSourceFile.set(null)
-            pendingSafBase64.set(null)
-            safInFlight.set(false)
+            clearPendingSafState()
             call.resolve(JSObject().put("ok", false).put("error", e.message ?: "saf_launch_failed"))
         }
     }
@@ -107,28 +174,39 @@ class PozyNativeMediaPlugin : Plugin() {
         val base64Data = pendingSafBase64.getAndSet(null)
         val uri = result.data?.data
 
-        if (
-            result.resultCode == Activity.RESULT_CANCELED ||
-            result.resultCode != Activity.RESULT_OK ||
-            uri == null
-        ) {
-            safInFlight.set(false)
+        if (result.resultCode == Activity.RESULT_CANCELED) {
+            clearPendingSafState()
             call?.resolve(JSObject().put("ok", false).put("aborted", true))
             return
         }
+        if (result.resultCode != Activity.RESULT_OK || uri == null) {
+            clearPendingSafState()
+            call?.resolve(JSObject().put("ok", false).put("error", "missing_saf_uri"))
+            return
+        }
 
-        ioExecutor.execute {
+        runIo(onRejected = {
+            clearPendingSafState()
+            call?.resolve(JSObject().put("ok", false).put("error", "plugin_destroyed"))
+        }) {
+            var openedOutput = false
             try {
-                val resolver = context.contentResolver
-                val outStream = resolver.openOutputStream(uri)
+                val appCtx = context?.applicationContext ?: throw IOException("no_context")
+                val decodedBytes = if (sourceFile != null) {
+                    if (!sourceFile.isFile) throw IOException("missing_source_file")
+                    null
+                } else {
+                    decodeBase64Safe(base64Data) ?: throw IOException("invalid_base64")
+                }
+
+                val outStream = appCtx.contentResolver.openOutputStream(uri)
                     ?: throw IOException("cannot_open_saf_output")
+                openedOutput = true
                 outStream.use { out ->
                     if (sourceFile != null) {
                         FileInputStream(sourceFile).use { input -> input.copyTo(out) }
                     } else {
-                        val bytes = decodeBase64Safe(base64Data)
-                            ?: throw IOException("invalid_base64")
-                        out.write(bytes)
+                        out.write(decodedBytes!!)
                     }
                     out.flush()
                 }
@@ -139,10 +217,12 @@ class PozyNativeMediaPlugin : Plugin() {
                         .put("uri", uri.toString())
                 )
             } catch (e: Exception) {
+                if (openedOutput) deleteSafDocumentBestEffort(uri)
                 call?.resolve(
                     JSObject().put("ok", false).put("error", e.message ?: "saf_write_failed")
                 )
             } finally {
+                safStartedAtMs.set(0L)
                 safInFlight.set(false)
             }
         }
@@ -153,13 +233,20 @@ class PozyNativeMediaPlugin : Plugin() {
         val rawPath = call.getString("filePath")
         val base64Data = call.getString("base64Data")
         val filename = sanitizeFilename(call.getString("filename"), "pozy-share.jpg")
-        val mimeType = call.getString("mimeType")?.trim()?.takeIf { it.isNotEmpty() } ?: "image/jpeg"
+        val mimeType = resolveSafeImageMime(call.getString("mimeType"))
+        if (mimeType == null) {
+            call.resolve(JSObject().put("ok", false).put("error", "invalid_mime"))
+            return
+        }
         val title = call.getString("title")?.trim()?.takeIf { it.isNotEmpty() } ?: "Pozy"
         val text = call.getString("text")?.trim()
         val url = call.getString("url")?.trim()
 
-        ioExecutor.execute {
+        runIo(onRejected = {
+            call.resolve(JSObject().put("ok", false).put("error", "plugin_destroyed"))
+        }) {
             try {
+                val appCtx = context?.applicationContext ?: throw IOException("no_context")
                 val targetFile = when {
                     !rawPath.isNullOrBlank() -> {
                         resolveSafeCacheFile(rawPath, SHOTS_DIR)?.takeIf { it.isFile }
@@ -168,9 +255,10 @@ class PozyNativeMediaPlugin : Plugin() {
                     !base64Data.isNullOrBlank() -> {
                         val bytes = decodeBase64Safe(base64Data)
                             ?: throw IOException("invalid_base64")
-                        val outDir = File(context.cacheDir, SHARE_OUT_DIR).canonicalFile
+                        val outDir = File(appCtx.cacheDir, SHARE_OUT_DIR).canonicalFile
                         if (!outDir.exists()) outDir.mkdirs()
-                        val uniqueName = "${System.currentTimeMillis()}-$filename"
+                        val uniq = UUID.randomUUID().toString().substring(0, 8)
+                        val uniqueName = "${System.currentTimeMillis()}-$uniq-$filename"
                         val outFile = File(outDir, uniqueName).canonicalFile
                         if (!outFile.canonicalPath.startsWith(outDir.canonicalPath + File.separator)) {
                             throw SecurityException("path_escape")
@@ -181,13 +269,13 @@ class PozyNativeMediaPlugin : Plugin() {
                     else -> throw IOException("invalid_share_input")
                 }
 
-                val authority = "${context.packageName}.fileprovider"
-                val contentUri = FileProvider.getUriForFile(context, authority, targetFile)
+                val authority = "${appCtx.packageName}.fileprovider"
+                val contentUri = FileProvider.getUriForFile(appCtx, authority, targetFile)
                 val shareIntent = Intent(Intent.ACTION_SEND).apply {
                     type = mimeType
                     putExtra(Intent.EXTRA_STREAM, contentUri)
                     putExtra(Intent.EXTRA_SUBJECT, title)
-                    clipData = ClipData.newRawUri(null, contentUri)
+                    clipData = ClipData.newRawUri(title, contentUri)
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     val combinedText = listOfNotNull(
                         text?.takeIf { it.isNotEmpty() },
@@ -199,12 +287,16 @@ class PozyNativeMediaPlugin : Plugin() {
                 }
 
                 val act = activity
-                if (act == null) {
+                if (act == null || act.isFinishing || act.isDestroyed) {
                     call.resolve(JSObject().put("ok", false).put("error", "no_activity"))
-                    return@execute
+                    return@runIo
                 }
 
                 act.runOnUiThread {
+                    if (act.isFinishing || act.isDestroyed) {
+                        call.resolve(JSObject().put("ok", false).put("error", "no_activity"))
+                        return@runOnUiThread
+                    }
                     try {
                         val chooser = Intent.createChooser(shareIntent, title).apply {
                             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -237,7 +329,7 @@ class PozyNativeMediaPlugin : Plugin() {
             "$baseName.json"
         }
 
-        if (!safInFlight.compareAndSet(false, true)) {
+        if (!acquireSafSlot()) {
             call.resolve(JSObject().put("ok", false).put("error", "saf_busy"))
             return
         }
@@ -251,8 +343,7 @@ class PozyNativeMediaPlugin : Plugin() {
         try {
             startActivityForResult(call, intent, "handleExportJsonSafResult")
         } catch (e: Exception) {
-            pendingSafJson.set(null)
-            safInFlight.set(false)
+            clearPendingSafState()
             call.resolve(JSObject().put("ok", false).put("error", e.message ?: "saf_launch_failed"))
         }
     }
@@ -262,35 +353,44 @@ class PozyNativeMediaPlugin : Plugin() {
         val jsonText = pendingSafJson.getAndSet(null)
         val uri = result.data?.data
 
-        if (
-            result.resultCode == Activity.RESULT_CANCELED ||
-            result.resultCode != Activity.RESULT_OK ||
-            uri == null
-        ) {
-            safInFlight.set(false)
+        if (result.resultCode == Activity.RESULT_CANCELED) {
+            clearPendingSafState()
             call?.resolve(JSObject().put("ok", false).put("aborted", true))
             return
         }
+        if (result.resultCode != Activity.RESULT_OK || uri == null) {
+            clearPendingSafState()
+            call?.resolve(JSObject().put("ok", false).put("error", "missing_saf_uri"))
+            return
+        }
         if (jsonText == null) {
-            safInFlight.set(false)
+            clearPendingSafState()
             call?.resolve(JSObject().put("ok", false).put("error", "missing_json"))
             return
         }
 
-        ioExecutor.execute {
+        runIo(onRejected = {
+            clearPendingSafState()
+            call?.resolve(JSObject().put("ok", false).put("error", "plugin_destroyed"))
+        }) {
+            var openedOutput = false
             try {
-                val outStream = context.contentResolver.openOutputStream(uri)
+                val appCtx = context?.applicationContext ?: throw IOException("no_context")
+                val outStream = appCtx.contentResolver.openOutputStream(uri)
                     ?: throw IOException("cannot_open_json_output")
+                openedOutput = true
                 outStream.use { out ->
                     out.write(jsonText.toByteArray(Charsets.UTF_8))
                     out.flush()
                 }
                 call?.resolve(JSObject().put("ok", true))
             } catch (e: Exception) {
+                if (openedOutput) deleteSafDocumentBestEffort(uri)
                 call?.resolve(
                     JSObject().put("ok", false).put("error", e.message ?: "json_write_failed")
                 )
             } finally {
+                safStartedAtMs.set(0L)
                 safInFlight.set(false)
             }
         }
@@ -303,7 +403,9 @@ class PozyNativeMediaPlugin : Plugin() {
             call.resolve(JSObject().put("deleted", false))
             return
         }
-        ioExecutor.execute {
+        runIo(onRejected = {
+            call.resolve(JSObject().put("deleted", false))
+        }) {
             val deleted = try {
                 target.isFile && target.delete()
             } catch (_: Exception) {
@@ -315,7 +417,9 @@ class PozyNativeMediaPlugin : Plugin() {
 
     @PluginMethod
     fun purgeShotCache(call: PluginCall) {
-        ioExecutor.execute {
+        runIo(onRejected = {
+            call.resolve(JSObject().put("deletedCount", 0))
+        }) {
             var deletedCount = 0
             deletedCount += purgeStaleFilesIn(SHOTS_DIR)
             deletedCount += purgeStaleFilesIn(SHARE_OUT_DIR)
@@ -330,26 +434,36 @@ class PozyNativeMediaPlugin : Plugin() {
         filename: String,
         mimeType: String
     ): JSObject {
-        val resolver = context.contentResolver
-        val values = ContentValues().apply {
-            put(MediaStore.Images.Media.DISPLAY_NAME, filename)
-            put(MediaStore.Images.Media.MIME_TYPE, mimeType)
-            put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_DCIM + "/Pozy")
-            put(MediaStore.Images.Media.IS_PENDING, 1)
-        }
-        val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
-            ?: return JSObject().put("ok", false).put("error", "mediastore_insert_failed")
+        val appCtx = context?.applicationContext
+            ?: return JSObject().put("ok", false).put("error", "no_context")
+        val resolver = appCtx.contentResolver
+        var insertedUri: Uri? = null
 
         return try {
+            val decodedBytes = if (sourceFile != null) {
+                if (!sourceFile.isFile) throw IOException("missing_source_file")
+                null
+            } else {
+                decodeBase64Safe(base64Data) ?: throw IOException("invalid_base64")
+            }
+
+            val values = ContentValues().apply {
+                put(MediaStore.Images.Media.DISPLAY_NAME, filename)
+                put(MediaStore.Images.Media.MIME_TYPE, mimeType)
+                put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_DCIM + "/Pozy")
+                put(MediaStore.Images.Media.IS_PENDING, 1)
+            }
+            val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                ?: return JSObject().put("ok", false).put("error", "mediastore_insert_failed")
+            insertedUri = uri
+
             val outStream = resolver.openOutputStream(uri)
                 ?: throw IOException("cannot_open_mediastore_output")
             outStream.use { out ->
                 if (sourceFile != null) {
                     FileInputStream(sourceFile).use { input -> input.copyTo(out) }
                 } else {
-                    val bytes = decodeBase64Safe(base64Data)
-                        ?: throw IOException("invalid_base64")
-                    out.write(bytes)
+                    out.write(decodedBytes!!)
                 }
                 out.flush()
             }
@@ -362,18 +476,21 @@ class PozyNativeMediaPlugin : Plugin() {
                 .put("storage", "gallery")
                 .put("uri", uri.toString())
         } catch (e: Exception) {
-            try {
-                resolver.delete(uri, null, null)
-            } catch (_: Exception) {
-                // Игнорируем ошибку отката незавершённой записи MediaStore
+            insertedUri?.let { uri ->
+                try {
+                    resolver.delete(uri, null, null)
+                } catch (_: Exception) {
+                    // Игнорируем ошибку отката незавершённой записи MediaStore
+                }
             }
             JSObject().put("ok", false).put("error", e.message ?: "mediastore_write_failed")
         }
     }
 
     private fun purgeStaleFilesIn(subdir: String): Int {
+        val appCtx = context?.applicationContext ?: return 0
         val dir = try {
-            File(context.cacheDir, subdir).canonicalFile
+            File(appCtx.cacheDir, subdir).canonicalFile
         } catch (_: Exception) {
             return 0
         }
@@ -395,8 +512,9 @@ class PozyNativeMediaPlugin : Plugin() {
     }
 
     private fun purgeOrphanInboxDirs(): Int {
+        val appCtx = context?.applicationContext ?: return 0
         val inboxDir = try {
-            File(context.cacheDir, SHARE_INBOX_DIR).canonicalFile
+            File(appCtx.cacheDir, SHARE_INBOX_DIR).canonicalFile
         } catch (_: Exception) {
             return 0
         }
@@ -409,7 +527,12 @@ class PozyNativeMediaPlugin : Plugin() {
         val prefix = inboxDir.canonicalPath + File.separator
         var count = 0
         for (entry in inboxDir.listFiles().orEmpty()) {
-            if (activeBatchId != null && entry.name == activeBatchId) continue
+            val protectedBySet = try {
+                PozyShareIntentPlugin.isActiveBatchId(entry.name)
+            } catch (_: Throwable) {
+                false
+            }
+            if (protectedBySet || (activeBatchId != null && entry.name == activeBatchId)) continue
             try {
                 val canonical = entry.canonicalFile
                 if (!canonical.canonicalPath.startsWith(prefix)) continue
@@ -428,6 +551,7 @@ class PozyNativeMediaPlugin : Plugin() {
     }
 
     private fun resolveSafeCacheFile(rawPath: String?, expectedSubdir: String): File? {
+        val appCtx = context?.applicationContext ?: return null
         val trimmed = rawPath?.trim() ?: return null
         if (trimmed.isEmpty() || trimmed.startsWith("/") || trimmed.contains("//")) return null
         val lower = trimmed.lowercase()
@@ -448,8 +572,8 @@ class PozyNativeMediaPlugin : Plugin() {
             if (seg == "." || seg == ".." || !SAFE_SEGMENT_RE.matches(seg)) return null
         }
         return try {
-            val baseDir = File(context.cacheDir, expectedSubdir).canonicalFile
-            val target = File(context.cacheDir, trimmed).canonicalFile
+            val baseDir = File(appCtx.cacheDir, expectedSubdir).canonicalFile
+            val target = File(appCtx.cacheDir, trimmed).canonicalFile
             if (!target.canonicalPath.startsWith(baseDir.canonicalPath + File.separator)) {
                 null
             } else {
@@ -464,7 +588,11 @@ class PozyNativeMediaPlugin : Plugin() {
         val trimmed = raw?.trim() ?: return fallback
         if (trimmed.isEmpty()) return fallback
         val leaf = trimmed.substringAfterLast('/').substringAfterLast('\\')
-        val cleaned = leaf.replace("..", "_").replace(UNSAFE_FILENAME_CHARS_RE, "_").take(120)
+        val cleaned = leaf
+            .replace("..", "_")
+            .replace(UNSAFE_FILENAME_CHARS_RE, "_")
+            .trimStart('.')
+            .take(120)
         return if (cleaned.isEmpty() || cleaned == "." || cleaned == "..") fallback else cleaned
     }
 
@@ -477,9 +605,10 @@ class PozyNativeMediaPlugin : Plugin() {
         } else {
             trimmed
         }
+        if (payload.length > ((MAX_BASE64_BYTES * 4L) / 3L) + 16L) return null
         return try {
             val decoded = Base64.decode(payload, Base64.DEFAULT)
-            if (decoded.isEmpty()) null else decoded
+            if (decoded.isEmpty() || decoded.size > MAX_BASE64_BYTES) null else decoded
         } catch (_: IllegalArgumentException) {
             null
         }

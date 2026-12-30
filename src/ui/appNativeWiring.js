@@ -43,17 +43,35 @@ export function createAppNativeWiring(deps) {
   let cleanupEntry = () => {};
 
   const closeOverlaysBeforeNativeEntry = () => {
-    if (deps.welcomeWiring?.isOpen()) deps.welcomeWiring.close();
+    const wasWelcomeOpen = Boolean(deps.welcomeWiring?.isOpen());
+    if (wasWelcomeOpen) deps.welcomeWiring?.close();
+    deps.mistLoader?.hideImmediate();
+    deps.settingsView.closeDialog?.();
     if (deps.importFlow?.isPreCropOpen()) deps.importFlow.closePreCrop(false);
     deps.bottomSheet?.close(false);
+    deps.cameraView.closeMoreMenu?.();
+    deps.cameraView.closeDock?.();
+    return wasWelcomeOpen;
+  };
+
+  /** @param {string} url @param {boolean} wasWelcomeOpen */
+  const deliverDeepLink = (url, wasWelcomeOpen) => {
+    deps.handleIncomingDeepLinkUrl(url);
+    if (
+      wasWelcomeOpen &&
+      deps.getState().currentScreen === "camera" &&
+      !deps.welcomeWiring?.isOpen()
+    ) {
+      deps.activateCamera();
+    }
   };
 
   /** @param {import("../services/nativeEntryService.js").NativeColdStartEntryResult} entry */
   const deliverNativeEntry = (entry) => {
     if (tornDown || !entry.hasEntry) return;
-    closeOverlaysBeforeNativeEntry();
+    const wasWelcomeOpen = closeOverlaysBeforeNativeEntry();
     if (entry.launchUrl) {
-      deps.handleIncomingDeepLinkUrl(entry.launchUrl);
+      deliverDeepLink(entry.launchUrl, wasWelcomeOpen);
     } else if (entry.sharedPhotos) {
       deps.handleNativeSharedPhotos(entry.sharedPhotos);
     }
@@ -100,10 +118,20 @@ export function createAppNativeWiring(deps) {
       }
     });
 
+    let warmWelcomeWasOpen = false;
     cleanupEntry = installNativeEntryListeners({
-      onBeforeDeliver: closeOverlaysBeforeNativeEntry,
-      onDeepLinkUrl: deps.handleIncomingDeepLinkUrl,
-      onSharedPhotos: deps.handleNativeSharedPhotos
+      onBeforeDeliver: () => {
+        warmWelcomeWasOpen = closeOverlaysBeforeNativeEntry();
+      },
+      onDeepLinkUrl: (url) => {
+        const wasOpen = warmWelcomeWasOpen;
+        warmWelcomeWasOpen = false;
+        deliverDeepLink(url, wasOpen);
+      },
+      onSharedPhotos: (result) => {
+        warmWelcomeWasOpen = false;
+        deps.handleNativeSharedPhotos(result);
+      }
     });
   }
 

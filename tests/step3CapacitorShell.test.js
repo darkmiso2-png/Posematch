@@ -234,8 +234,16 @@ describe("Step 3 Capacitor Shell: Android static config invariants", () => {
       "utf8"
     );
 
+    expect(manifest).toContain('android:allowBackup="false"');
     expect(manifest).toContain('android:enableOnBackInvokedCallback="false"');
     expect(manifest).toContain('android:name=".MainActivity"');
+
+    const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
+    expect(pkg.dependencies?.["@capacitor/filesystem"]).toBeUndefined();
+
+    expect(
+      stageCapacitorWww({ rootDir: ROOT, outDir: join(ROOT, "src"), checkOnly: true }).ok
+    ).toBe(false);
     expect(manifest).toContain('android:launchMode="singleTask"');
     expect(manifest).toContain('android:exported="true"');
     expect(manifest).toContain('android:name="android.intent.action.MAIN"');
