@@ -173,6 +173,7 @@ export function createDiagnosticsSection(actions = {}) {
   return {
     el: card,
     dialogEl: resetDialog.el,
+    isDialogOpen: () => resetDialog.isOpen(),
     closeDialog() {
       resetDialog.close(false);
     },

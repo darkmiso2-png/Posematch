@@ -264,7 +264,7 @@ describe("IDEAS-V13 Part 1 — Frozen Core Acceptance Cases", () => {
 
   it("P1-AC-11: pwaLogic lazy posematch-packs-v1 cache routing and raw traversal rejection", () => {
     const appOrigin = "https://user.github.io";
-    expect(SHELL_CACHE_NAME).toBe("posematch-shell-v4");
+    expect(SHELL_CACHE_NAME).toBe("posematch-shell-v5");
     expect(PACKS_CACHE_NAME).toBe("posematch-packs-v1");
     expect(ACTIVE_CACHE_NAMES).toContain(PACKS_CACHE_NAME);
     expect(PRECACHE_URLS.some((u) => u.includes("/assets/packs/"))).toBe(false);

@@ -4,6 +4,7 @@ import { AudioFX } from "../services/audioFx.js";
 import { playErrorThud } from "../services/audioFxV13.js";
 import { copyTextSafe } from "../services/clipboardService.js";
 import { Haptics } from "../services/hapticsService.js";
+import { getShareBaseUrl } from "../services/nativeEntryService.js";
 import {
   addCustomUserPack,
   addIdeaPack,
@@ -127,6 +128,7 @@ export function createAppSheetsWiring(deps) {
     });
     registerPoseQrSheetView(bottomSheet, {
       getState,
+      getShareBaseUrl,
       onToast: deps.onToast
     });
     registerIdeasSheetViews(bottomSheet, {
@@ -168,27 +170,63 @@ export function createAppSheetsWiring(deps) {
     });
   }
 
-  function runStartupImports() {
+  /**
+   * Разбирает и применяет входящий диплинк `#pose=` или `#idea=`.
+   * @param {string} locationHref
+   * @param {(nextUrl: string) => void} replaceUrl
+   */
+  function runDeepLinkImport(locationHref, replaceUrl) {
     const lang = getState().settings.lang;
     const qrRes = handleStartupQrPoseImport({
-      locationHref: window.location.href,
-      replaceUrl: (nextUrl) => window.history.replaceState(null, "", nextUrl),
+      locationHref,
+      replaceUrl,
       importSharedPose,
       setMirrorRef: (mirrored) => updateSettings({ mirrorRef: mirrored }),
       onToast: deps.onToast,
       lang
     });
-    if (!qrRes.handled) {
-      handleStartupIdeaPoseOpen({
-        locationHref: window.location.href,
-        replaceUrl: (nextUrl) => window.history.replaceState(null, "", nextUrl),
-        navigateToIdeas: () => navigateTo("ideas"),
-        openIdeaPoseDetail: (packId, poseId) =>
-          bottomSheet?.open("ideaPoseDetail", { packId, poseId, fromDeepLink: true }),
-        onToast: deps.onToast,
-        lang
-      });
+    if (qrRes.handled) return qrRes;
+    return handleStartupIdeaPoseOpen({
+      locationHref,
+      replaceUrl,
+      navigateToIdeas: () => navigateTo("ideas"),
+      openIdeaPoseDetail: (packId, poseId) =>
+        bottomSheet?.open("ideaPoseDetail", { packId, poseId, fromDeepLink: true }),
+      onToast: deps.onToast,
+      lang
+    });
+  }
+
+  /**
+   * Обрабатывает входящий нативный deep link без cross-origin `history.replaceState`.
+   * @param {string} url
+   */
+  function handleIncomingDeepLinkUrl(url) {
+    if (typeof url !== "string" || !url.trim()) return { handled: false };
+    return runDeepLinkImport(url, () => {});
+  }
+
+  /**
+   * Открывает шторку `shareTarget` для входящей пачки фото Android Share Intent.
+   * @param {import("../services/nativeEntryService.js").NativeSharedPhotosResult | null | undefined} result
+   */
+  function handleNativeSharedPhotos(result) {
+    if (!result || typeof result !== "object") return false;
+    if (Array.isArray(result.files) && result.files.length > 0) {
+      importFlow?.openNativeShareTarget(result.files, null);
+      return true;
     }
+    if (result.rejectedReason) {
+      importFlow?.openNativeShareTarget([], result.rejectedReason);
+      return true;
+    }
+    return false;
+  }
+
+  function runStartupImports() {
+    runDeepLinkImport(window.location.href, (nextUrl) =>
+      window.history.replaceState(null, "", nextUrl)
+    );
     void importFlow?.handleStartupShareTarget({
       locationHref: window.location.href,
       replaceUrl: (nextUrl) => window.history.replaceState(null, "", nextUrl)
@@ -200,6 +238,8 @@ export function createAppSheetsWiring(deps) {
     importFlow,
     ideasSheetHandlers,
     exportPosesToClipboard,
-    runStartupImports
+    runStartupImports,
+    handleIncomingDeepLinkUrl,
+    handleNativeSharedPhotos
   };
 }

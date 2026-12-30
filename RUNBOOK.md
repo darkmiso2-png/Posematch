@@ -96,3 +96,26 @@ npm run format; if ($LASTEXITCODE -eq 0) { npm run verify }
 - [ ] **Сканирование и импорт `QR-поза`:** сгенерированный QR-код с экрана «Позы → ⋮ → QR-поза» распознаётся камерой другого телефона, открывает приложение по `#pose=v1.<base64url>` и импортирует позу без фото.
 - [ ] **Офлайн-запуск PWA:** после одного онлайн-открытия (и загрузки моделей MediaPipe) включи авиарежим, запусти установленное PWA с домашнего экрана — интерфейс, пресеты и калибровка открываются и работают без сети.
 - [ ] **Память Галереи и экспорт:** съёмка серии из > 10 фото, просмотр X-Ray / PiP / 50/50, скачивание JPG и удаление снимков не вызывают деградации памяти (LRU-лимит `30` кадров).
+
+---
+
+## 5. Локальная сборка Android APK (Capacitor 9, `v1.4 Core`)
+
+Веб-приложение остаётся No-Bundler (без сборщика). Для Android Capacitor используется промежуточный whitelist-стейджинг `www/` (в `.gitignore`), который копируется в `android/app/src/main/assets/public/`.
+
+### Требуемое локальное окружение (Windows без Android Studio)
+- `JAVA_HOME`: `C:\Android\jdk-21` (Microsoft OpenJDK 21 LTS, портативный)
+- `ANDROID_HOME` / `ANDROID_SDK_ROOT`: `C:\Android\Sdk` (`platform-tools`, `platforms;android-37.0`, `build-tools;36.0.0` / `37.0.0-rc2`)
+
+### Сборка Debug APK (`arm64-v8a`)
+```powershell
+# 1. Стейджинг runtime-файлов в www/, проверка и синк в android/
+npm run cap:stage; if ($LASTEXITCODE -eq 0) { node scripts/build-capacitor-www.mjs --check }; if ($LASTEXITCODE -eq 0) { npx cap sync android }
+
+# 2. Сборка Debug APK (PowerShell 5.1)
+Push-Location android; .\gradlew.bat assembleDebug --no-daemon; Pop-Location
+```
+- Выходной артефакт: `android\app\build\outputs\apk\debug\app-arm64-v8a-debug.apk` (`~11.4 МБ`, `minSdk 26`, `targetSdk 37`, `0` storage-разрешений).
+- Установка на подключённый смартфон по USB (Отладка по USB): `adb install -r android\app\build\outputs\apk\debug\app-arm64-v8a-debug.apk`.
+- **Отладка WebView:** в `capacitor.config.json` зафиксировано `webContentsDebuggingEnabled: false` (закрытый периметр). Включать `true` допускается только локально на время USB-отладки в `chrome://inspect`, не коммитя в репозиторий.
+- **Быстрый откат Android-оболочки:** `git revert -m 1 <merge-sha>` после `--no-ff` слияния ветки Шага 3 в `master` (или откат диапазона коммитов ветки) без затрагивания веб-PWA (веб работает напрямую из корня репозитория без `www/` и без `android/`).

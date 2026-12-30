@@ -3,6 +3,7 @@ import { SHELL_CACHE_NAME } from "../core/pwaLogic.js";
 import { getFlashDiagnosticsSnapshot } from "./cameraFlashService.js";
 import { getActiveVideoTrack } from "./cameraService.js";
 import { getActiveCameraAdapter, getConfiguredCameraBackend } from "./cameraSessionAdapter.js";
+import { getNativePlatform, isNativeCapacitorRuntime } from "./capacitorRuntime.js";
 
 /** @type {import("../core/diagnosticsLogic.js").DiagnosticErrorEntry[]} */
 let errorBuffer = [];
@@ -98,6 +99,7 @@ async function detectCameraStatus() {
 
 /** @returns {string} */
 function detectServiceWorkerStatus() {
+  if (isNativeCapacitorRuntime()) return "disabled (native)";
   if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return "unsupported";
   return navigator.serviceWorker?.controller ? "active" : "inactive";
 }
@@ -126,11 +128,16 @@ export async function collectDiagnosticsSnapshot() {
     flash = getFlashDiagnosticsSnapshot(getActiveVideoTrack());
   }
 
+  const isNative = isNativeCapacitorRuntime();
+  const platform = isNative
+    ? `capacitor-${getNativePlatform()}`
+    : uaData?.userAgentData?.platform || nav?.platform || "unknown";
+
   return {
     appVersion: APP_VERSION,
     cacheName: SHELL_CACHE_NAME,
     userAgent: nav?.userAgent || "unknown",
-    platform: uaData?.userAgentData?.platform || nav?.platform || "unknown",
+    platform,
     webgl: detectWebGlStatus(),
     camera,
     backend,

@@ -7,6 +7,8 @@ import { Haptics } from "./services/hapticsService.js";
 import { getMediaPipeStatusText } from "./services/mediapipeService.js";
 import { registerPwaServiceWorker } from "./services/pwaService.js";
 import {
+  cancelCalibrationDraft,
+  clearSeriesSelection,
   clearShots,
   getState,
   navigateTo,
@@ -15,6 +17,7 @@ import {
   updateSettings
 } from "./state/store.js";
 import { applyCoatingTheme, installAppLifecycleListeners } from "./ui/appLifecycleWiring.js";
+import { createAppNativeWiring } from "./ui/appNativeWiring.js";
 import { createAppSheetsWiring } from "./ui/appSheetsWiring.js";
 import { createAppWelcomeWiring } from "./ui/appWelcomeWiring.js";
 import { createCameraController } from "./ui/cameraController.js";
@@ -96,8 +99,15 @@ sheets = createAppSheetsWiring({
   onToast: (text, opts) => toast?.show(text, opts)
 });
 
-const { bottomSheet, importFlow, ideasSheetHandlers, exportPosesToClipboard, runStartupImports } =
-  sheets;
+const {
+  bottomSheet,
+  importFlow,
+  ideasSheetHandlers,
+  exportPosesToClipboard,
+  runStartupImports,
+  handleIncomingDeepLinkUrl,
+  handleNativeSharedPhotos
+} = sheets;
 
 const cameraView = createCameraScreen(screens.camera, {
   onSelectCamera: (id) => camController?.selectCamera(id),
@@ -273,14 +283,30 @@ welcomeWiring = createAppWelcomeWiring({
   }
 });
 
+const nativeWiring = createAppNativeWiring({
+  getState,
+  navigateTo,
+  clearSeriesSelection,
+  cancelCalibrationDraft,
+  clearShots,
+  welcomeWiring,
+  mistLoader,
+  bottomSheet,
+  importFlow,
+  cameraView,
+  ideasView,
+  settingsView,
+  activateCamera: () => camController?.activate(),
+  deactivateCamera: () => camController?.deactivate(),
+  handleIncomingDeepLinkUrl,
+  handleNativeSharedPhotos,
+  onToast: (text, opts) => toast?.show(text, opts)
+});
+
 subscribe(syncUI);
-welcomeWiring.maybeOpenOnColdStart(window.location);
-runStartupImports();
-syncUI(getState());
 installOpalGlint(appShell);
 installAudioUnlockListener();
 installGlobalErrorCapture();
-
 installAppLifecycleListeners({
   getState,
   isWelcomeOpen: () => Boolean(welcomeWiring?.isOpen()),
@@ -293,11 +319,17 @@ installAppLifecycleListeners({
   disposeFaceImageLandmarker,
   clearShots,
   clearCutoutMemoryCache,
-  clearGhostSilhouetteCache
+  clearGhostSilhouetteCache,
+  onTeardown: nativeWiring.teardown
 });
 
-void camController.initPoseEngine((mpStatus, mpMessage) => {
-  if (mpStatus === "error") recordDiagnosticError("mediapipe", mpMessage);
-  updateRuntime({ mpStatus, mpMessage });
+nativeWiring.bootAppWithNativeEntry(({ skipWelcome }) => {
+  if (!skipWelcome) welcomeWiring?.maybeOpenOnColdStart(window.location);
+  runStartupImports();
+  syncUI(getState());
+  void camController?.initPoseEngine((mpStatus, mpMessage) => {
+    if (mpStatus === "error") recordDiagnosticError("mediapipe", mpMessage);
+    updateRuntime({ mpStatus, mpMessage });
+  });
+  void registerPwaServiceWorker();
 });
-void registerPwaServiceWorker();

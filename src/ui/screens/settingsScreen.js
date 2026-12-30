@@ -1,11 +1,16 @@
 import { t } from "../../core/i18n.js";
 import { AudioFX } from "../../services/audioFx.js";
+import { isNativeCapacitorRuntime } from "../../services/capacitorRuntime.js";
 import { Haptics } from "../../services/hapticsService.js";
 import { getState, updateSettings } from "../../state/store.js";
 import { applyI18nTree, markI18n } from "../i18nDom.js";
 import { createCoatingCard, createPrivacyBadge } from "./settingsCoatingCard.js";
 import { createSettingsCoreSections } from "./settingsCoreSections.js";
-import { createDiagnosticsTapToggle, downloadPosesJsonFile } from "./settingsDataHelpers.js";
+import {
+  createDiagnosticsTapToggle,
+  downloadPosesJsonFile,
+  exportPosesJsonWithNativeBridge
+} from "./settingsDataHelpers.js";
 import { createDiagnosticsSection } from "./settingsDiagnosticsSection.js";
 import { createAboutPozyCard, createAppDataSection } from "./settingsExtraSections.js";
 import { createSectionLabel } from "./settingsViewHelpers.js";
@@ -29,6 +34,9 @@ import { createSectionLabel } from "./settingsViewHelpers.js";
  * @param {SettingsScreenActions} actions
  */
 export function createSettingsScreen(root, actions) {
+  let isExporting = false;
+  let destroyed = false;
+
   const scroll = document.createElement("div");
   scroll.className = "settings-scroll";
 
@@ -76,8 +84,31 @@ export function createSettingsScreen(root, actions) {
     },
     onExportPoses: () => {
       const s = getState();
-      const fileSaved = downloadPosesJsonFile([...s.presets, ...s.savedCalibrations]);
-      actions.onExportPoses(fileSaved);
+      const allPoses = [...s.presets, ...s.savedCalibrations];
+      if (!isNativeCapacitorRuntime()) {
+        const fileSaved = downloadPosesJsonFile(allPoses);
+        actions.onExportPoses(fileSaved);
+        return;
+      }
+      if (isExporting) return;
+      isExporting = true;
+      void (async () => {
+        try {
+          const res = await exportPosesJsonWithNativeBridge(allPoses);
+          if (destroyed || res.method === "aborted") return;
+          if (res.ok) {
+            AudioFX.opticalDroplet(true);
+            Haptics.tick();
+            actions.onToast?.(t("imp.savedFile", getState().settings.lang), { star: true });
+            return;
+          }
+          actions.onExportPoses(false);
+        } catch {
+          if (!destroyed) actions.onExportPoses(false);
+        } finally {
+          isExporting = false;
+        }
+      })();
     },
     onImportPoses: () => {
       AudioFX.playTick();
@@ -147,7 +178,10 @@ export function createSettingsScreen(root, actions) {
     render,
     cleanup,
     setActive,
+    isDialogOpen: () => diag.isDialogOpen(),
+    closeDialog: () => diag.closeDialog(),
     destroy() {
+      destroyed = true;
       diag.destroy();
       coreSections.destroy();
       aboutCard.destroy();

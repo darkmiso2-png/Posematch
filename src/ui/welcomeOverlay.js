@@ -103,12 +103,27 @@ export function createWelcomeOverlay(container, callbacks) {
     if (stepId === "v13-tour-xray") ui.explore.activateXray();
   }
 
+  function hasPrevStep() {
+    return openState && Boolean(getNextWelcomeStep(activeStep, -1, mode));
+  }
+  function goBackStep() {
+    const prev = getNextWelcomeStep(activeStep, -1, mode);
+    if (!openState || !prev) return false;
+    goToStep(prev, -1);
+    return true;
+  }
+  function exitFromBack() {
+    if (!openState) return false;
+    AudioFX.softDismiss(true);
+    triggerExit(mode === "firstRun" ? "skip" : "closeReplay");
+    return true;
+  }
+
   /** @param {KeyboardEvent} ev */
   function onKeyDown(ev) {
     if (!openState) return;
     if (ev.key === "Escape") {
-      AudioFX.softDismiss(true);
-      triggerExit(mode === "firstRun" ? "skip" : "closeReplay");
+      exitFromBack();
     } else if (ev.key === "ArrowRight" || ev.key === "ArrowLeft") {
       const tgt = /** @type {HTMLElement | null} */ (ev.target);
       if (tgt?.tagName === "INPUT") return;
@@ -131,14 +146,8 @@ export function createWelcomeOverlay(container, callbacks) {
           goToStep(cur[i], i > resolveWelcomeStepIndex(activeStep, mode) ? 1 : -1);
         }
       },
-      onBack: () => {
-        const prev = getNextWelcomeStep(activeStep, -1, mode);
-        if (prev) goToStep(prev, -1);
-      },
-      onSkip: () => {
-        AudioFX.softDismiss(true);
-        triggerExit(mode === "firstRun" ? "skip" : "closeReplay");
-      },
+      onBack: goBackStep,
+      onSkip: exitFromBack,
       onPhotoError: () => {
         if (activeStep === "v13-welcome-step2" && ui) {
           ui.trainer.setOffline(true);
@@ -280,5 +289,15 @@ export function createWelcomeOverlay(container, callbacks) {
     openState = false;
   }
 
-  return { open, close, isOpen: () => openState, goToStep, pauseTransient, destroy: close };
+  return {
+    open,
+    close,
+    isOpen: () => openState,
+    hasPrevStep,
+    goBackStep,
+    exitFromBack,
+    goToStep,
+    pauseTransient,
+    destroy: close
+  };
 }

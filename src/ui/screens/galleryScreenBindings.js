@@ -1,5 +1,4 @@
 import { flattenGalleryStripShots } from "../../core/galleryBurstLogic.js";
-import { buildShotDownloadFilename } from "../../core/galleryLogic.js";
 import {
   getCompareButtonLabel,
   getGallerySubhint,
@@ -9,12 +8,13 @@ import { shouldShowShotBreakdown } from "../../core/shotBreakdownLogic.js";
 import { AudioFX } from "../../services/audioFx.js";
 import { playMentorTip } from "../../services/audioFxBasket2.js";
 import { Haptics } from "../../services/hapticsService.js";
-import { createShotDownloadUrl } from "../../services/shotMediaService.js";
 import { clearActivePose, navigateTo, selectShot, setActiveReference } from "../../state/store.js";
 import { createGalleryXrayCoachHint } from "../welcomeCoachHints.js";
 import { bindGalleryStageGestures } from "./galleryDomBuilder.js";
 import { renderGalleryStageMedia } from "./galleryViewHelpers.js";
 import { syncGalleryXrayWhisper } from "./galleryXrayView.js";
+
+export { createGalleryDownloadManager } from "./galleryDownloadManager.js";
 
 /** @typedef {ReturnType<typeof import("./galleryDomBuilder.js").mountGalleryShell>} GalleryDomRefs */
 /** @typedef {{ hint: ReturnType<typeof createGalleryXrayCoachHint>, suppressNextSync: boolean }} GalleryXrayHintEntry */
@@ -40,58 +40,6 @@ function getGalleryXrayCoachEntry(dom) {
 
 /** @param {Event} e */
 const stopEvent = (e) => e.stopPropagation();
-
-/**
- * Управляет временным ObjectURL для скачивания кадра и его очисткой при уходе со страницы.
- * @returns {{ saveShot: (shot: import("../../core/types.js").CapturedShot | null, title: string) => boolean }}
- */
-export function createGalleryDownloadManager() {
-  let activeDownloadUrl = "";
-  let downloadRevokeTimer = 0;
-
-  function revokeActiveDownloadUrl() {
-    if (downloadRevokeTimer) {
-      window.clearTimeout(downloadRevokeTimer);
-      downloadRevokeTimer = 0;
-    }
-    if (activeDownloadUrl) {
-      URL.revokeObjectURL(activeDownloadUrl);
-      activeDownloadUrl = "";
-    }
-  }
-
-  window.addEventListener("pagehide", revokeActiveDownloadUrl);
-  window.addEventListener("beforeunload", revokeActiveDownloadUrl);
-
-  /**
-   * @param {import("../../core/types.js").CapturedShot | null} shot
-   * @param {string} title
-   * @returns {boolean}
-   */
-  function saveShot(shot, title) {
-    const downloadTarget = createShotDownloadUrl(shot);
-    if (!shot || !downloadTarget) return false;
-
-    const filename = buildShotDownloadFilename(shot, title);
-    revokeActiveDownloadUrl();
-
-    const link = document.createElement("a");
-    link.href = downloadTarget.href;
-    link.download = filename;
-    link.rel = "noopener";
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-
-    if (downloadTarget.isObjectUrl) {
-      activeDownloadUrl = downloadTarget.href;
-      downloadRevokeTimer = window.setTimeout(revokeActiveDownloadUrl, 60_000);
-    }
-    return true;
-  }
-
-  return { saveShot };
-}
 
 /**
  * Синхронизирует DOM-состояние сцены Галереи, 50/50 шторки, Clear Glass полосы-шёпота и слоя сравнения.

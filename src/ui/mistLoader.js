@@ -215,6 +215,12 @@ export function createDeepEveningMistLoader(container, options = {}) {
     hideImmediate,
     isActive: () => state.active,
     isCurrentToken: (token) => token === state.sessionId && state.active,
+    isCancellable: () => isScanning() && cancelCtrl.hasHandler(),
+    cancelActive: () => {
+      if (!isScanning() || !cancelCtrl.hasHandler()) return false;
+      cancelCtrl.triggerCancel();
+      return true;
+    },
     getState: () => ({ ...state }),
     destroy
   };

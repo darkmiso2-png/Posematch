@@ -13,7 +13,7 @@ import { resolvePoseTrackingMode } from "./trackingModeLogic.js";
  * @property {import("./types.js").JointPoint[] | null} userLandmarks - Сырые (pre-flip) точки скелета пользователя
  * @property {boolean} mirrorCamera
  * @property {number} score
- * @property {{ imageBlob: Blob | null, imageUrl: string, imageDataUrl?: string }} frame
+ * @property {{ imageBlob: Blob | null, imageUrl: string, imageDataUrl?: string, nativeFilePath?: string }} frame
  * @property {import("./runtimeTypes.js").BurstMetaInput | null} [burstMeta]
  * @property {import("./runtimeTypes.js").ShotBreakdownContext | null} [breakdownContext]
  * @property {number} [now]
@@ -85,6 +85,7 @@ export function buildCapturedShotRecord(input) {
     imageBlob: frame.imageBlob,
     imageUrl: frame.imageUrl,
     ...(frame.imageDataUrl ? { imageDataUrl: frame.imageDataUrl } : {}),
+    ...(frame.nativeFilePath ? { nativeFilePath: frame.nativeFilePath } : {}),
     score: finalScore,
     userLandmarks: capturedUserLms,
     refLandmarks: refLms,

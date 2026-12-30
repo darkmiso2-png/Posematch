@@ -152,6 +152,9 @@ export function createAppWelcomeWiring(deps) {
     openReplay: () => openWelcome({ mode: "replay" }),
     openTour: () => openWelcome({ mode: "tour" }),
     isOpen: () => Boolean(overlay?.isOpen()),
+    hasPrevStep: () => Boolean(overlay?.hasPrevStep()),
+    goBackStep: () => Boolean(overlay?.goBackStep()),
+    exitFromBack: () => Boolean(overlay?.exitFromBack()),
     pauseTransient: () => overlay?.pauseTransient(),
     close: () => {
       overlay?.close();

@@ -1,0 +1,13 @@
+{
+  "appId": "app.pozy.posematch",
+  "appName": "Pozy",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https",
+    "hostname": "localhost"
+  },
+  "android": {
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": false
+  }
+}

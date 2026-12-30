@@ -1,5 +1,10 @@
 {
   "$schema": "https://unpkg.com/knip@5/schema.json",
   "entry": ["sw.js", "tests/**/*.test.js"],
-  "project": ["src/**/*.js", "tests/**/*.js"]
+  "project": ["src/**/*.js", "tests/**/*.js"],
+  "ignoreDependencies": [
+    "@capacitor/app",
+    "@capacitor/haptics",
+    "@capacitor/share"
+  ]
 }
