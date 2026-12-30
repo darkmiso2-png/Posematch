@@ -17,14 +17,24 @@
   min-width: 44px;
   min-height: 44px;
 }
-.calib-pill-nav,
-.calib-pitch-btn,
 .calib-tool-btn,
 .calib-seg-btn {
   min-height: 44px;
 }
 .calib-pill-nav {
   min-width: 44px;
+}
+.calib-pill-nav::after {
+  content: "";
+  position: absolute;
+  inset: -4px 0;
+  border-radius: var(--r-full);
+}
+.calib-pitch-btn::after {
+  content: "";
+  position: absolute;
+  inset: -6px 0;
+  border-radius: var(--r-full);
 }
 
 /* 3. Settings privacy pill, switches, combo buttons & segmented items */
@@ -54,6 +64,11 @@
   position: absolute;
   inset: -4px 0;
   border-radius: var(--r-seg-in);
+}
+.ov-style-track .seg-item::after,
+.calib-mode-track .seg-item::after,
+.calib-face-style .seg-item::after {
+  inset: -5px 0;
 }
 
 /* 4. Poses header pills, filter chips & card utility buttons */
@@ -117,10 +132,15 @@
 #cam-btn-hub,
 .cam-catalog-btn,
 #btn-cam-more,
-#btn-cam-eye,
 .cam-adj-btn {
   min-width: 44px;
   min-height: 44px;
+}
+#btn-cam-eye::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
 }
 .queue-pill-side {
   position: relative;
@@ -133,8 +153,14 @@
 }
 
 /* 6. Ideas Hero CTA & shared Pearl buttons */
-.ideas-hero-cta,
+.ideas-hero-shoot-cta::after,
+.ideas-hero-cta::after {
+  content: "";
+  position: absolute;
+  inset: -4px 0;
+  border-radius: var(--r-full);
+}
 .ideas-hero-btn,
-.btn-pearl {
+.btn-pearl:not(.upload-pill-btn) {
   min-height: 44px;
 }

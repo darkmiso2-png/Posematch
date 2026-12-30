@@ -113,7 +113,7 @@
 .cam-spot-whisper {
   position: absolute;
   left: 50%;
-  bottom: calc(150px + var(--safe-bottom));
+  bottom: calc(166px + var(--safe-bottom));
   transform: translateX(-50%);
   z-index: 25;
   width: max-content;
@@ -132,6 +132,12 @@
   transition:
     opacity 200ms ease,
     transform 200ms var(--spring);
+}
+.cam-spot-whisper > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .cam-spot-whisper[hidden],
 #screen-camera.has-morph-open .cam-spot-whisper {

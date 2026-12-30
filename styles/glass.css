@@ -117,6 +117,9 @@
     transform 0.22s var(--spring),
     box-shadow 0.22s ease;
 }
+.btn-pearl svg {
+  flex-shrink: 0;
+}
 .btn-pearl--pill {
   border-radius: var(--r-full);
 }
