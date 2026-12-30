@@ -16,13 +16,13 @@ import {
   buildShotBreakdownContext,
   clearCameraOverlayCanvas,
   createCoatingPaletteCache,
-  createOverlayRedrawGuard,
   evaluateCameraFrameDecision,
   renderCameraFrameOverlay,
   syncOverlayCanvasSize
 } from "./cameraFrameOverlayDraw.js";
 import {
   applyStaleTelemetryReset,
+  createOverlayRedrawGuard,
   prepareCameraFrameFeedbackSpeech,
   resolveNativeTelemetryFlags,
   syncFrameProcessorEngineProfile
@@ -339,6 +339,7 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
       lastPoseEval = null;
       feedback.reset(false);
       paletteCache.reset();
+      overlayGuard.reset();
       detector.dispose();
       gates.dispose();
       preRotator?.dispose();

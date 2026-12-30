@@ -5,8 +5,109 @@
  */
 import { FACE_READY_SCORE_THRESHOLD } from "../core/constants.js";
 import { getEngineProfileCapabilities } from "../core/engineProfileLogic.js";
+import { isOverlayJointVisible } from "../core/overlayGeometryLogic.js";
 import { setVideoEngineProfile } from "../services/mediapipeService.js";
+import { getState } from "../state/store.js";
 import { applyCameraFrameHudAndFeedback } from "./cameraFrameHudRunner.js";
+
+const REF_LMS_EPS = 1e-4;
+
+/**
+ * Проверяет, совпадают ли два массива целевых суставов в пределах субпиксельного порога
+ * (`1e-4`, с учётом видимости по единому правилу `isOverlayJointVisible`).
+ * @param {readonly import("../core/types.js").JointPoint[] | null} a
+ * @param {readonly import("../core/types.js").JointPoint[] | null} b
+ * @returns {boolean}
+ */
+function areLandmarksClose(a, b) {
+  if (a === b) return true;
+  if (!a || !b || a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    const pa = a[i];
+    const pb = b[i];
+    const visA = isOverlayJointVisible(pa);
+    const visB = isOverlayJointVisible(pb);
+    if (visA !== visB) return false;
+    if (!visA) continue;
+    if (Math.abs(pa.x - pb.x) > REF_LMS_EPS || Math.abs(pa.y - pb.y) > REF_LMS_EPS) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Кэш-страж перерисовки `#overlay-canvas` в нативной камере (пропускает 120 Гц дубликаты,
+ * когда нет новой телеметрии, не менялись размеры окна/буфера и геометрия `refLms` не сместилась).
+ */
+export function createOverlayRedrawGuard() {
+  let lastKey = "";
+  /** @type {readonly import("../core/types.js").JointPoint[] | null} */
+  let lastDrawnRefLms = null;
+  /** @type {unknown} */
+  let lastRefFaceData = null;
+  /** @type {unknown} */
+  let lastUserLms = null;
+  return {
+    reset() {
+      lastKey = "";
+      lastDrawnRefLms = null;
+      lastRefFaceData = null;
+      lastUserLms = null;
+    },
+    /** @param {Parameters<typeof import("./cameraFrameOverlayDraw.js").renderCameraFrameOverlay>[0] & { fresh?: boolean }} p */
+    shouldSkip(p) {
+      const { canvas: c, cameraView, ref, settings, overlayTransform: t, evaluation: ev } = p;
+      const fe = p.faceEvaluation;
+      const hasPhoto = Boolean(cameraView.hasActivePhotoOverlay?.());
+      const hasGhost = Boolean(cameraView.hasGhostCutout?.());
+      const fgStyle =
+        p.cameraFaceGuideStyle || getState().cameraFaceGuideStyle || ref.faceGuideStyle || "oval";
+      const key = [
+        c.width,
+        c.height,
+        c.clientWidth || c.width,
+        c.clientHeight || c.height,
+        ref.id,
+        ref.aspect,
+        p.decisionMode,
+        p.isFaceFrame ? 1 : 0,
+        p.trackingMode,
+        ev ? (ev.totalScore >= settings.threshold ? 2 : ev.totalScore >= 50 ? 1 : 0) : -1,
+        ev?.amberZone || "",
+        fe
+          ? `${fe.detected ? 1 : 0}:${fe.score >= settings.threshold ? 1 : 0}:${fe.turnDirection || ""}`
+          : "",
+        fgStyle,
+        settings.overlayStyle,
+        settings.overlayOpacity,
+        settings.aspectRatio,
+        settings.coating,
+        settings.threshold,
+        hasPhoto ? 1 : 0,
+        hasGhost ? 1 : 0,
+        p.effectiveMirrorRef ? 1 : 0,
+        p.mirrorCamera ? 1 : 0,
+        t ? `${t.scale}:${t.offsetX}:${t.offsetY}:${t.flipX ? 1 : 0}` : ""
+      ].join("|");
+      const nextRefLms = p.refLms ?? null;
+      const rawFace = ref.faceData ?? null;
+      const same =
+        !p.fresh &&
+        key === lastKey &&
+        areLandmarksClose(nextRefLms, lastDrawnRefLms) &&
+        rawFace === lastRefFaceData &&
+        p.userLandmarks === lastUserLms;
+      if (!same) {
+        lastKey = key;
+        lastDrawnRefLms = nextRefLms;
+        lastRefFaceData = rawFace;
+        lastUserLms = p.userLandmarks;
+      }
+      return same;
+    }
+  };
+}
 
 /**
  * Применяет смену профиля движка (`basic` / `advanced`) к пайплайну, гейтам и адаптеру.
