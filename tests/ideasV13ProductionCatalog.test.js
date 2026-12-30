@@ -180,7 +180,7 @@ describe("IDEAS-V13 — Frozen Acceptance Cases (115-photo production catalog)",
   });
 
   it("AC-3: 26 covers in shell precache, 89 inner photos in lazy packs cache, 0 legacy pose-idea webps", () => {
-    expect(SHELL_CACHE_NAME).toBe("posematch-shell-v6");
+    expect(SHELL_CACHE_NAME).toBe("posematch-shell-v7");
     const precache = new Set(PRECACHE_URLS);
     const covers = walkWebp(IMAGES_DIR).filter((u) => COVER_RE.test(u));
     const inner = walkWebp(PACKS_DIR);

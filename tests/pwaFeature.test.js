@@ -151,8 +151,8 @@ describe("pwaLogic: request classification & cache management", () => {
 });
 
 describe("PWA assets: manifest.webmanifest, precache URLs and binary PNG icons", () => {
-  it("uses posematch-shell-v6 and has all PRECACHE_URLS present on disk", () => {
-    expect(SHELL_CACHE_NAME).toBe("posematch-shell-v6");
+  it("uses posematch-shell-v7 and has all PRECACHE_URLS present on disk", () => {
+    expect(SHELL_CACHE_NAME).toBe("posematch-shell-v7");
     expect(PRECACHE_URLS).toContain("./src/main.js");
     expect(PRECACHE_URLS).toContain("./src/core/pwaPrecacheList.js");
     for (const rel of PRECACHE_URLS) {

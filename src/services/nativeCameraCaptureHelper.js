@@ -4,6 +4,7 @@
  * и гарантированная очистка `nativeFilePath` при срыве сессии или пустом `convertFileSrc`.
  */
 import { convertNativeFileSrc } from "./capacitorRuntime.js";
+import { extractNativeDeviceMeta } from "./nativeDiagnosticsBridge.js";
 import { cleanupNativeShotFile } from "./nativeMediaBridge.js";
 
 const [FLASH_MS, DARK_LUMA] = [180, 46];
@@ -90,7 +91,8 @@ export function buildNativeDiagnosticsStatus({ raw, ml, fbReason, flashState }) 
   const nativeEngine = {
     cameraStack: raw?.cameraStack || "camerax",
     mlDelegate: /** @type {"gpu" | "cpu" | "error" | "unknown"} */ (mlDelegate),
-    gpuFallbackReason: raw?.gpuFallbackReason ?? fbReason
+    gpuFallbackReason: raw?.gpuFallbackReason ?? fbReason,
+    ...extractNativeDeviceMeta(raw)
   };
   const camera = raw?.permission ? `camerax (permission: ${raw.permission})` : "camerax";
   return { camera, flash: { ...flashState }, backend: "native", nativeEngine };
