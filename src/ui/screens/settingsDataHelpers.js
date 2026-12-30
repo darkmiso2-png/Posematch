@@ -2,6 +2,8 @@ import {
   buildPosesExportFilename,
   serializePosesCollection
 } from "../../core/poseTransferLogic.js";
+import { isNativeCapacitorRuntime } from "../../services/capacitorRuntime.js";
+import { exportPosesJsonNative } from "../../services/nativeMediaBridge.js";
 
 const EXPORT_URL_REVOKE_DELAY_MS = 60_000;
 
@@ -76,6 +78,21 @@ export function downloadPosesJsonFile(poses) {
       : setTimeout;
   pendingExportTimer = schedule(revokePendingPosesExportUrl, EXPORT_URL_REVOKE_DELAY_MS);
   return true;
+}
+
+/**
+ * Экспортирует коллекцию поз через Android SAF (`exportJsonFile`) в нативе
+ * или через синхронное web-скачивание `.json` в браузере.
+ * @param {readonly import("../../core/types.js").PoseReference[]} poses
+ * @returns {Promise<{ ok: boolean, method: "native" | "web" | "aborted" | "error" }>}
+ */
+export async function exportPosesJsonWithNativeBridge(poses) {
+  if (isNativeCapacitorRuntime()) {
+    const jsonText = serializePosesCollection(poses, { includeDataUrls: true });
+    return exportPosesJsonNative(jsonText, buildPosesExportFilename());
+  }
+  const saved = downloadPosesJsonFile(poses);
+  return { ok: saved, method: saved ? "web" : "error" };
 }
 
 /**

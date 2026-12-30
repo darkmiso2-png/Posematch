@@ -33,11 +33,13 @@ export function applyCoatingTheme(appShell, coating) {
  *   disposeFaceImageLandmarker: () => Promise<void> | void,
  *   clearShots: () => void,
  *   clearCutoutMemoryCache: () => void,
- *   clearGhostSilhouetteCache: () => void
+ *   clearGhostSilhouetteCache: () => void,
+ *   onTeardown?: () => void
  * }} deps
  */
 export function installAppLifecycleListeners(deps) {
   const teardownPersistent = () => {
+    deps.onTeardown?.();
     deps.destroyWelcome();
     deps.hideMistImmediate();
     deps.deactivateCamera();

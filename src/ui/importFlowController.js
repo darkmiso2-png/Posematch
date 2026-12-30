@@ -285,12 +285,29 @@ export function createImportFlowController(deps) {
     );
   }
 
+  /**
+   * Открывает шторку `shareTarget` для входящей пачки Android Share Intent.
+   * @param {readonly (File | Blob)[]} files
+   * @param {import("../core/shareTargetLogic.js").ShareTargetErrorCode | null} [errorCode]
+   */
+  function openNativeShareTarget(files, errorCode = null) {
+    if (preCrop?.isOpen()) preCrop.close(false);
+    const safeFiles = Array.isArray(files) ? files.filter(Boolean) : [];
+    deps.navigateTo("hub");
+    deps.openSheet("shareTarget", {
+      files: safeFiles,
+      ...(errorCode ? { errorCode } : {})
+    });
+  }
+
   return {
     handleImportPosesJson,
     openPreCrop,
+    closePreCrop: (explicit = false) => preCrop?.close(explicit),
     handleOpenMyPoses,
     handleShareTargetConfirm,
     handleStartupShareTarget,
+    openNativeShareTarget,
     isPreCropOpen: () => Boolean(preCrop?.isOpen()),
     cleanup() {
       flowSeq += 1;

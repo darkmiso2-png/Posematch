@@ -1,10 +1,17 @@
 import { buildShotDownloadFilename } from "../../core/galleryLogic.js";
+import { isNativeCapacitorRuntime } from "../../services/capacitorRuntime.js";
+import { saveShotToGallery } from "../../services/nativeMediaBridge.js";
 import { createShotDownloadUrl } from "../../services/shotMediaService.js";
 
 /**
- * Управляет временным ObjectURL для скачивания кадра и его очисткой при уходе со страницы.
+ * Управляет временным ObjectURL для скачивания кадра на вебе и маршрутизацией в `PozyNativeMedia` в нативе.
  * Вынесено из `galleryScreenBindings.js` (`pre-extract` Шага 3 `v1.5`).
- * @returns {{ saveShot: (shot: import("../../core/types.js").CapturedShot | null, title: string) => boolean }}
+ * @returns {{
+ *   saveShot: (
+ *     shot: import("../../core/types.js").CapturedShot | null,
+ *     title: string
+ *   ) => boolean | Promise<{ ok: boolean, aborted?: boolean }>
+ * }}
  */
 export function createGalleryDownloadManager() {
   let activeDownloadUrl = "";
@@ -21,15 +28,27 @@ export function createGalleryDownloadManager() {
     }
   }
 
-  window.addEventListener("pagehide", revokeActiveDownloadUrl);
-  window.addEventListener("beforeunload", revokeActiveDownloadUrl);
+  if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+    window.addEventListener("pagehide", revokeActiveDownloadUrl);
+    window.addEventListener("beforeunload", revokeActiveDownloadUrl);
+  }
 
   /**
+   * На вебе остаётся 100% синхронным (`boolean`); в нативном Android возвращает `Promise`.
    * @param {import("../../core/types.js").CapturedShot | null} shot
    * @param {string} title
-   * @returns {boolean}
+   * @returns {boolean | Promise<{ ok: boolean, aborted?: boolean }>}
    */
   function saveShot(shot, title) {
+    if (isNativeCapacitorRuntime()) {
+      if (!shot) return Promise.resolve({ ok: false });
+      const filename = buildShotDownloadFilename(shot, title);
+      return saveShotToGallery(shot, filename).then((res) => ({
+        ok: Boolean(res?.ok),
+        ...(res?.aborted ? { aborted: true } : {})
+      }));
+    }
+
     const downloadTarget = createShotDownloadUrl(shot);
     if (!shot || !downloadTarget) return false;
 

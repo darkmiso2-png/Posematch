@@ -1,4 +1,5 @@
 import { computeAspectCrop } from "../core/aspectCropLogic.js";
+import { cleanupNativeShotFile } from "./nativeMediaBridge.js";
 
 /**
  * Конвертация Data URL в Blob для надежного скачивания и обратной совместимости.
@@ -34,11 +35,12 @@ function dataUrlToBlob(dataUrl) {
 }
 
 /**
- * Освобождает ObjectURL (только blob:), привязанный к снимку.
- * @param {import("../core/types.js").CapturedShot | { imageUrl?: string } | null | undefined} shot
+ * Освобождает нативный кэш-файл кадра (если есть) и ObjectURL (только blob:), привязанный к снимку.
+ * @param {import("../core/types.js").CapturedShot | { imageUrl?: string, nativeFilePath?: string } | null | undefined} shot
  * @returns {void}
  */
 export function revokeShotObjectUrl(shot) {
+  cleanupNativeShotFile(shot?.nativeFilePath);
   const url = shot?.imageUrl;
   if (!url || !url.startsWith("blob:")) return;
   if (typeof URL !== "undefined" && typeof URL.revokeObjectURL === "function") {

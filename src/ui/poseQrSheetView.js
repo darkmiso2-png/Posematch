@@ -9,6 +9,7 @@ import { AudioFX } from "../services/audioFx.js";
 import { playErrorThud } from "../services/audioFxV13.js";
 import { copyTextSafe } from "../services/clipboardService.js";
 import { Haptics } from "../services/hapticsService.js";
+import { getShareBaseUrl } from "../services/nativeEntryService.js";
 import { createQrSvgElement, shareQrPose } from "./poseQrShareHelper.js";
 import { createUiIcon } from "./uiIcons.js";
 
@@ -119,11 +120,7 @@ export function registerPoseQrSheetView(bottomSheet, deps) {
       return;
     }
 
-    const baseUrl =
-      deps.getShareBaseUrl?.() ||
-      (typeof window !== "undefined" && window.location?.href
-        ? window.location.href
-        : "https://pozy.app/");
+    const baseUrl = deps.getShareBaseUrl?.() || getShareBaseUrl();
 
     /** @type {string} */
     let shareUrl;

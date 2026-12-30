@@ -184,6 +184,7 @@ export function createMistCancelController(opts) {
       if (activeOnCancel) bindKeydown();
     },
     clear,
+    triggerCancel,
     hasHandler: () => Boolean(activeOnCancel),
     getLabel: () => cancelLabel,
     destroy() {

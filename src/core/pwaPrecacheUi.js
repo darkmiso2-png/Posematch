@@ -4,6 +4,7 @@
  */
 export const PRECACHE_UI_URLS = [
   "./src/ui/appLifecycleWiring.js",
+  "./src/ui/appNativeWiring.js",
   "./src/ui/appSheetsWiring.js",
   "./src/ui/appWelcomeWiring.js",
   "./src/ui/bottomSheet.js",
@@ -50,6 +51,7 @@ export const PRECACHE_UI_URLS = [
   "./src/ui/mistLoader.js",
   "./src/ui/mistLoaderDom.js",
   "./src/ui/mistLoaderStateHelpers.js",
+  "./src/ui/nativeBackHandler.js",
   "./src/ui/opalGlint.js",
   "./src/ui/overlayRenderer.js",
   "./src/ui/overlayStyleRenderer.js",
