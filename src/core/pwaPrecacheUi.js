@@ -126,6 +126,7 @@ export const PRECACHE_UI_URLS = [
   "./src/ui/screens/cameraWaveBSlot.js",
   "./src/ui/screens/galleryDeleteUndo.js",
   "./src/ui/screens/galleryDomBuilder.js",
+  "./src/ui/screens/galleryDownloadManager.js",
   "./src/ui/screens/galleryFilmstripView.js",
   "./src/ui/screens/galleryMetaMentorView.js",
   "./src/ui/screens/galleryScreen.js",

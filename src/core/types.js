@@ -53,6 +53,7 @@
  * @property {Blob | null} [imageBlob] - Чистый JPEG Blob кадра (с учетом cameraMirrored)
  * @property {string} [imageUrl] - Object URL (`blob:...`), созданный из imageBlob
  * @property {string} [imageDataUrl] - Fallback JPEG Data URL (обратная совместимость для сред без toBlob и тестов)
+ * @property {string} [nativeFilePath] - Относительный путь кадра в `cacheDir/pozy_shots/` (нативный Android Capacitor)
  * @property {number} score - Итоговый процент совпадения (0..100)
  * @property {JointPoint[] | null} userLandmarks - Скелет пользователя в момент спуска
  * @property {JointPoint[] | null} refLandmarks - Эффективный скелет эталона

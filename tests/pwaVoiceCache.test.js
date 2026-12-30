@@ -56,7 +56,7 @@ describe("[1.6] pwaLogic & voicePackLogic: lazy voice cache classification & tra
   it("registers posematch-voice-v1 in ACTIVE_CACHE_NAMES without polluting PRECACHE_URLS or shell-v3", () => {
     expect(VOICE_CACHE_NAME).toBe("posematch-voice-v1");
     expect(LOGIC_VOICE_CACHE_NAME).toBe("posematch-voice-v1");
-    expect(SHELL_CACHE_NAME).toBe("posematch-shell-v4");
+    expect(SHELL_CACHE_NAME).toBe("posematch-shell-v5");
     expect(ACTIVE_CACHE_NAMES).toContain("posematch-voice-v1");
     expect(
       getObsoleteCacheNames([...ACTIVE_CACHE_NAMES, "posematch-voice-v0", "foreign-v1"])

@@ -13,6 +13,7 @@ export const I18N_COMMON_ROWS = Object.freeze([
   "tab.settings|Настройки|Settings",
   "tab.openCamera|Открыть камеру|Open camera",
   "tab.shootSelected|Снимать выбранную позу|Shoot selected pose",
+  "nav.backExitHint|Нажми «Назад» ещё раз, чтобы выйти|Press Back again to exit",
 
   // 6 Screen aria-labels
   "screen.hub|Позы|Poses",

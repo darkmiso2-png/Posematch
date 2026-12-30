@@ -70,6 +70,7 @@
  * @property {Blob | null} imageBlob
  * @property {string} imageUrl
  * @property {string} [imageDataUrl]
+ * @property {string} [nativeFilePath]
  *
  * @typedef {Object} CameraAdapterDiagnosticsStatus
  * @property {string} camera

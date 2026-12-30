@@ -48,6 +48,8 @@
  * @property {(expectedToken?: number) => void} hideImmediate
  * @property {() => boolean} isActive
  * @property {(token: number) => boolean} isCurrentToken
+ * @property {() => boolean} [isCancellable]
+ * @property {() => boolean} [cancelActive]
  * @property {() => MistLoaderState} getState
  * @property {() => void} destroy
  *

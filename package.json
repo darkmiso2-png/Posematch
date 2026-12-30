@@ -17,9 +17,20 @@
     "ac:check": "node scripts/ac-check.mjs",
     "deadcode": "knip",
     "audit": "npm audit --audit-level=high",
+    "cap:stage": "node scripts/build-capacitor-www.mjs",
+    "cap:sync": "node scripts/build-capacitor-www.mjs && npx cap sync android",
     "verify": "npm run format:check && npm run lint && npm run typecheck && npm run test && npm run deadcode && npm run guardrails"
   },
+  "dependencies": {
+    "@capacitor/android": "9.2.1",
+    "@capacitor/app": "9.0.3",
+    "@capacitor/core": "9.2.1",
+    "@capacitor/filesystem": "9.0.0",
+    "@capacitor/haptics": "9.0.0",
+    "@capacitor/share": "9.0.3"
+  },
   "devDependencies": {
+    "@capacitor/cli": "9.2.1",
     "@mediapipe/tasks-vision": "0.10.14",
     "@playwright/test": "^1.65.2",
     "eslint": "^9.18.0",
