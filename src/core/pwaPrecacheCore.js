@@ -60,6 +60,7 @@ export const PRECACHE_CORE_SERVICE_URLS = [
   "./src/core/legacyMigrationLogic.js",
   "./src/core/mistLoaderLogic.js",
   "./src/core/myPacksLogic.js",
+  "./src/core/nativeCameraLogic.js",
   "./src/core/nativePlatformLogic.js",
   "./src/core/orientationSweepLogic.js",
   "./src/core/overlayGeometryLogic.js",

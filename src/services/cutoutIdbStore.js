@@ -233,5 +233,10 @@ export function createCutoutIdbStore(idbFactory, maxEntries, options = {}) {
       };
     });
 
-  return { readBlob, writeRecord, deleteByPoseId };
+  const clearAll = () =>
+    writeTx((store) => {
+      store.clear();
+    });
+
+  return { readBlob, writeRecord, deleteByPoseId, clearAll };
 }

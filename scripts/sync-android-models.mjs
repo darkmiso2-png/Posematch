@@ -1,0 +1,183 @@
+/**
+ * Детерминированная синхронизация и SHA-256 аудит встроенных `.task` моделей MediaPipe для Android APK.
+ * В APK упаковываются строго `pose_landmarker_lite.task` и `face_landmarker.task`.
+ * Тяжёлая модель `pose_landmarker_heavy.task` (30.66 МБ) запрещена в `assets/models/` и докачивается on-demand.
+ */
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const DEFAULT_ASSETS_SUBDIR = path.join("android", "app", "src", "main", "assets", "models");
+const DEFAULT_LOCAL_CACHE_DIR = "C:\\Antigravity-ref\\pozy-moc-baseline\\_mp-cache";
+const MAX_DOWNLOAD_BYTES = 40_000_000;
+
+/**
+ * Единый реестр моделей MediaPipe Tasks Vision и их проверенных SHA-256.
+ * @type {readonly {
+ *   filename: string,
+ *   bundled: boolean,
+ *   bytes: number,
+ *   sha256: string,
+ *   url: string
+ * }[]}
+ */
+export const ANDROID_MODEL_MANIFEST = Object.freeze([
+  Object.freeze({
+    filename: "pose_landmarker_lite.task",
+    bundled: true,
+    bytes: 5_777_746,
+    sha256: "59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a",
+    url: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task"
+  }),
+  Object.freeze({
+    filename: "face_landmarker.task",
+    bundled: true,
+    bytes: 3_758_596,
+    sha256: "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff",
+    url: "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task"
+  }),
+  Object.freeze({
+    filename: "pose_landmarker_heavy.task",
+    bundled: false,
+    bytes: 30_664_242,
+    sha256: "64437af838a65d18e5ba7a0d39b465540069bc8aae8308de3e318aad31fcbc7b",
+    url: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_heavy/float16/1/pose_landmarker_heavy.task"
+  })
+]);
+
+/** @param {string} filePath @returns {string} */
+export function computeFileSha256(filePath) {
+  const hash = crypto.createHash("sha256");
+  hash.update(fs.readFileSync(filePath));
+  return hash.digest("hex");
+}
+
+/**
+ * Проверяет `android/app/src/main/assets/models/`: наличие + SHA-256 `lite` и `face`,
+ * отсутствие `heavy` и любых неожиданных `.task` файлов.
+ * @param {string} modelsDir
+ * @returns {{ ok: boolean, verified: string[], violations: string[] }}
+ */
+export function checkAndroidModelsDir(modelsDir) {
+  /** @type {string[]} */
+  const verified = [];
+  /** @type {string[]} */
+  const violations = [];
+  if (!fs.existsSync(modelsDir)) {
+    return { ok: false, verified, violations: [`Models directory missing: ${modelsDir}`] };
+  }
+  const bundled = ANDROID_MODEL_MANIFEST.filter((m) => m.bundled);
+  const forbidden = ANDROID_MODEL_MANIFEST.filter((m) => !m.bundled);
+
+  for (const item of forbidden) {
+    const target = path.join(modelsDir, item.filename);
+    if (fs.existsSync(target)) {
+      violations.push(`Forbidden on-demand model found in APK assets: ${item.filename}`);
+    }
+  }
+  for (const item of bundled) {
+    const target = path.join(modelsDir, item.filename);
+    if (!fs.existsSync(target)) {
+      violations.push(`Missing bundled model: ${item.filename}`);
+      continue;
+    }
+    const stat = fs.statSync(target);
+    if (!stat.isFile() || stat.size !== item.bytes) {
+      violations.push(
+        `Unexpected byte size for ${item.filename}: ${stat.size} (expected ${item.bytes})`
+      );
+      continue;
+    }
+    const actualSha = computeFileSha256(target);
+    if (actualSha !== item.sha256) {
+      violations.push(
+        `SHA-256 mismatch for ${item.filename}: ${actualSha} (expected ${item.sha256})`
+      );
+      continue;
+    }
+    verified.push(item.filename);
+  }
+  return { ok: violations.length === 0, verified, violations };
+}
+
+/**
+ * Скачивает один `.task` файл по HTTPS с проверкой хоста, потокового лимита и SHA-256.
+ * @param {{ filename: string, url: string, bytes: number, sha256: string }} item
+ * @param {string} destPath
+ */
+async function downloadVerifiedModel(item, destPath) {
+  const parsed = new URL(item.url);
+  if (parsed.protocol !== "https:" || parsed.host !== "storage.googleapis.com") {
+    throw new Error(`Blocked model host: ${item.url}`);
+  }
+  const res = await fetch(item.url, { redirect: "follow" });
+  if (!res.ok) throw new Error(`HTTP ${res.status} downloading ${item.filename}`);
+  const finalUrl = new URL(res.url || item.url);
+  if (finalUrl.protocol !== "https:" || finalUrl.host !== "storage.googleapis.com") {
+    throw new Error(`Blocked redirect host: ${finalUrl.href}`);
+  }
+  const buf = Buffer.from(await res.arrayBuffer());
+  if (buf.length > MAX_DOWNLOAD_BYTES || buf.length !== item.bytes) {
+    throw new Error(`Invalid download size for ${item.filename}: ${buf.length}`);
+  }
+  const actualSha = crypto.createHash("sha256").update(buf).digest("hex");
+  if (actualSha !== item.sha256) {
+    throw new Error(`SHA-256 mismatch for ${item.filename}: ${actualSha}`);
+  }
+  const tmpPath = `${destPath}.part`;
+  fs.writeFileSync(tmpPath, buf);
+  fs.renameSync(tmpPath, destPath);
+}
+
+/**
+ * Синхронизирует встроенные `.task` модели в `modelsDir` (из локального кэша или официального Google Storage).
+ * @param {{ rootDir?: string, modelsDir?: string, cacheDirs?: string[] }} [options]
+ */
+export async function syncAndroidModels(options = {}) {
+  const rootDir = options.rootDir || path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  const modelsDir = options.modelsDir || path.join(rootDir, DEFAULT_ASSETS_SUBDIR);
+  const cacheDirs = options.cacheDirs || [DEFAULT_LOCAL_CACHE_DIR];
+  fs.mkdirSync(modelsDir, { recursive: true });
+
+  for (const item of ANDROID_MODEL_MANIFEST) {
+    const destPath = path.join(modelsDir, item.filename);
+    if (!item.bundled) {
+      if (fs.existsSync(destPath)) fs.rmSync(destPath, { force: true });
+      continue;
+    }
+    if (fs.existsSync(destPath) && computeFileSha256(destPath) === item.sha256) continue;
+
+    let copied = false;
+    for (const dir of cacheDirs) {
+      const candidate = path.join(dir, item.filename);
+      if (fs.existsSync(candidate) && computeFileSha256(candidate) === item.sha256) {
+        fs.copyFileSync(candidate, destPath);
+        copied = true;
+        break;
+      }
+    }
+    if (!copied) await downloadVerifiedModel(item, destPath);
+  }
+  return checkAndroidModelsDir(modelsDir);
+}
+
+/** @param {string} p */
+const normPath = (p) =>
+  process.platform === "win32" ? path.resolve(p).toLowerCase() : path.resolve(p);
+
+if (process.argv[1] && normPath(process.argv[1]) === normPath(fileURLToPath(import.meta.url))) {
+  const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  const modelsDir = path.join(rootDir, DEFAULT_ASSETS_SUBDIR);
+  const checkOnly = process.argv.includes("--check");
+  const result = checkOnly
+    ? checkAndroidModelsDir(modelsDir)
+    : await syncAndroidModels({ rootDir, modelsDir });
+  if (result.ok) {
+    console.log(`[sync-android-models] PASS (${result.verified.join(", ")})`);
+  } else {
+    console.error("[sync-android-models] FAIL:");
+    for (const v of result.violations) console.error(`  - ${v}`);
+    process.exitCode = 1;
+  }
+}

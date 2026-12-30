@@ -212,15 +212,21 @@ export function cleanupNativeShotFile(filePath) {
 }
 
 /**
- * Очищает устаревшие временные файлы предыдущих сессий (`pozy_shots`, `pozy_share_out`, осиротевший inbox).
+ * Очищает временные файлы (`pozy_shots`, `pozy_share_out`, осиротевший inbox).
+ * При `includeCurrentSession: true` удаляет и кэш снимков текущей сессии (сброс кэша в Настройках).
+ * @param {{ includeCurrentSession?: boolean }} [options]
  * @returns {Promise<{ deletedCount: number }>}
  */
-export async function purgeNativeShotCache() {
+export async function purgeNativeShotCache(options = {}) {
   if (!isNativeCapacitorRuntime()) return { deletedCount: 0 };
   const plugin = getCapacitorPlugin("PozyNativeMedia");
   if (!plugin || typeof plugin.purgeShotCache !== "function") return { deletedCount: 0 };
   try {
-    const res = await Promise.resolve(plugin.purgeShotCache());
+    const res = await Promise.resolve(
+      options?.includeCurrentSession
+        ? plugin.purgeShotCache({ includeCurrentSession: true })
+        : plugin.purgeShotCache()
+    );
     const count =
       typeof res?.deletedCount === "number" && Number.isFinite(res.deletedCount)
         ? res.deletedCount

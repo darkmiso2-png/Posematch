@@ -4,7 +4,6 @@ import { clearCutoutMemoryCache } from "./services/cutoutCacheService.js";
 import { installGlobalErrorCapture, recordDiagnosticError } from "./services/diagnosticsService.js";
 import { disposeFaceImageLandmarker } from "./services/faceImageService.js";
 import { Haptics } from "./services/hapticsService.js";
-import { getMediaPipeStatusText } from "./services/mediapipeService.js";
 import { registerPwaServiceWorker } from "./services/pwaService.js";
 import {
   cancelCalibrationDraft,
@@ -19,11 +18,11 @@ import {
 import { applyCoatingTheme, installAppLifecycleListeners } from "./ui/appLifecycleWiring.js";
 import { createAppNativeWiring } from "./ui/appNativeWiring.js";
 import { createAppSheetsWiring } from "./ui/appSheetsWiring.js";
+import { createAppUiSync } from "./ui/appUiSync.js";
 import { createAppWelcomeWiring } from "./ui/appWelcomeWiring.js";
 import { createCameraController } from "./ui/cameraController.js";
 import { createFloatingTabBar } from "./ui/floatingTabBar.js";
 import { clearGhostSilhouetteCache } from "./ui/ghostSilhouetteRenderer.js";
-import { syncDocumentLang } from "./ui/i18nDom.js";
 import { createDeepEveningMistLoader } from "./ui/mistLoader.js";
 import { installOpalGlint } from "./ui/opalGlint.js";
 import { createScreenRouter } from "./ui/router.js";
@@ -210,14 +209,12 @@ const routeToScreen = createScreenRouter(screens, {
   }
 });
 
-/** @type {import("./core/types.js").ScreenId} */
-let lastSyncedScreen = getState().currentScreen;
-
-/** @param {import("./core/types.js").AppState} state */
-function syncUI(state) {
-  if (state.currentScreen !== lastSyncedScreen) {
-    const prevScreen = lastSyncedScreen;
-    lastSyncedScreen = state.currentScreen;
+const syncUI = createAppUiSync({
+  appShell,
+  mpDot,
+  mpText,
+  screens,
+  onScreenChange: (prevScreen, state) => {
     bottomSheet?.close(false);
     if (!(
       (prevScreen === "hub" || prevScreen === "camera") &&
@@ -227,42 +224,20 @@ function syncUI(state) {
     )) {
       mistLoader?.hideImmediate?.();
     }
-  }
-  syncDocumentLang(state.settings.lang, screens);
-  mpDot.className = "dot";
-  if (state.runtime.mpStatus === "gpu" || state.runtime.mpStatus === "cpu") {
-    mpDot.classList.add("ready");
-  } else if (state.runtime.mpStatus === "error") {
-    mpDot.classList.add("error");
-  }
-  mpText.textContent =
-    getMediaPipeStatusText(state.runtime.mpStatus, state.settings.lang) || state.runtime.mpMessage;
-
-  applyCoatingTheme(appShell, state.settings.coating);
-  if (appShell) {
-    const isCamera = state.currentScreen === "camera";
-    const isGallery = state.currentScreen === "gallery";
-    appShell.classList.toggle("is-camera-screen", isCamera);
-    appShell.classList.toggle("is-calibration-screen", state.currentScreen === "calibration");
-    appShell.classList.toggle("is-gallery-screen", isGallery);
-    appShell.classList.toggle("has-gallery-shots", isGallery && state.shots.length > 0);
-    if (!isCamera) appShell.classList.remove("has-morph-open");
-  }
-  AudioFX.setEnabled(state.settings.audioFxEnabled);
-  AudioFX.setSoundProfile(state.settings.soundProfile);
-  AudioFX.setShutterSoundId(state.settings.shutterSoundId);
-  camController?.syncSettings(state.settings);
-
-  routeToScreen(state.currentScreen);
-  tabBar?.render(state);
-
-  if (state.currentScreen === "hub") posesView.render(state);
-  if (state.currentScreen === "ideas") ideasView.render(state);
-  if (state.currentScreen === "calibration") calibView.render(state);
-  if (state.currentScreen === "camera") cameraView.render(state);
-  if (state.currentScreen === "gallery") galleryView.render(state);
-  if (state.currentScreen === "settings") settingsView.render(state);
-}
+  },
+  camController,
+  routeToScreen,
+  tabBar,
+  views: {
+    hub: posesView,
+    ideas: ideasView,
+    calibration: calibView,
+    camera: cameraView,
+    gallery: galleryView,
+    settings: settingsView
+  },
+  initialScreen: getState().currentScreen
+});
 
 welcomeWiring = createAppWelcomeWiring({
   welcomeRoot: welcomeRootEl,
@@ -283,6 +258,9 @@ welcomeWiring = createAppWelcomeWiring({
   }
 });
 
+const isCameraAwaitingPermission = () =>
+  Boolean(camController?.getCameraAdapter?.()?.isAwaitingPermission?.());
+
 const nativeWiring = createAppNativeWiring({
   getState,
   navigateTo,
@@ -298,6 +276,7 @@ const nativeWiring = createAppNativeWiring({
   settingsView,
   activateCamera: () => camController?.activate(),
   deactivateCamera: () => camController?.deactivate(),
+  isCameraAwaitingPermission,
   handleIncomingDeepLinkUrl,
   handleNativeSharedPhotos,
   onToast: (text, opts) => toast?.show(text, opts)
@@ -310,6 +289,7 @@ installGlobalErrorCapture();
 installAppLifecycleListeners({
   getState,
   isWelcomeOpen: () => Boolean(welcomeWiring?.isOpen()),
+  isCameraAwaitingPermission,
   pauseWelcome: () => welcomeWiring?.pauseTransient(),
   destroyWelcome: () => welcomeWiring?.destroy(),
   hideMistImmediate: () => mistLoader?.hideImmediate(),

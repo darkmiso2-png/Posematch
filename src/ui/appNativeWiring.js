@@ -3,7 +3,7 @@
  * связывает Haptics, фоновую очистку `cacheDir`, жизненный цикл + 11-уровневый Back,
  * sync-веб / bounded-async-натив холодный старт и warm-start слушатели deep-link / Share Intent.
  */
-import { isNativeCapacitorRuntime } from "../services/capacitorRuntime.js";
+import { getCapacitorPlugin, isNativeCapacitorRuntime } from "../services/capacitorRuntime.js";
 import {
   installNativeEntryListeners,
   resolveNativeColdStartEntry
@@ -31,10 +31,13 @@ import { installNativeAppLifecycleAndBack } from "./nativeBackHandler.js";
  * @property {{ isDialogOpen?: () => boolean, closeDialog?: () => void }} settingsView
  * @property {() => void} activateCamera
  * @property {() => void} deactivateCamera
+ * @property {() => boolean} [isCameraAwaitingPermission]
  * @property {(url: string) => void} handleIncomingDeepLinkUrl
  * @property {(result: import("../services/nativeEntryService.js").NativeSharedPhotosResult | null | undefined) => void} handleNativeSharedPhotos
  * @property {(text: string, opts?: { tone?: "default" | "error", star?: boolean }) => void} [onToast]
  */
+
+const WIFI_PREFETCH_IDLE_DELAY_MS = 1500;
 
 /** @param {AppNativeWiringDeps} deps */
 export function createAppNativeWiring(deps) {
@@ -42,6 +45,22 @@ export function createAppNativeWiring(deps) {
   let deliveredWarmEntry = false;
   let cleanupBack = () => {};
   let cleanupEntry = () => {};
+  /** @type {ReturnType<typeof setTimeout> | null} */
+  let wifiPrefetchTimer = null;
+
+  const scheduleWifiHeavyPrefetch = () => {
+    if (tornDown || !isNativeCapacitorRuntime() || wifiPrefetchTimer !== null) return;
+    wifiPrefetchTimer = setTimeout(() => {
+      wifiPrefetchTimer = null;
+      if (tornDown || !isNativeCapacitorRuntime()) return;
+      try {
+        const vision = getCapacitorPlugin("PozyNativeVision");
+        void Promise.resolve(vision?.maybePrefetchHeavyOnWifi?.()).catch(() => {});
+      } catch {
+        // Тихая Wi-Fi предзагрузка не должна прерывать работу приложения
+      }
+    }, WIFI_PREFETCH_IDLE_DELAY_MS);
+  };
 
   const closeOverlaysBeforeNativeEntry = () => {
     const wasWelcomeOpen = Boolean(deps.welcomeWiring?.isOpen());
@@ -82,7 +101,7 @@ export function createAppNativeWiring(deps) {
     installNativeHapticsBridge();
     void purgeNativeShotCache();
 
-    cleanupBack = installNativeAppLifecycleAndBack({
+    const backDeps = {
       getState: deps.getState,
       isWelcomeOpen: () => Boolean(deps.welcomeWiring?.isOpen()),
       welcomeHasPrevStep: () => Boolean(deps.welcomeWiring?.hasPrevStep()),
@@ -112,12 +131,14 @@ export function createAppNativeWiring(deps) {
       navigateTo: deps.navigateTo,
       activateCamera: deps.activateCamera,
       deactivateCamera: deps.deactivateCamera,
+      isCameraAwaitingPermission: deps.isCameraAwaitingPermission,
       onToast: deps.onToast,
       onBeforeExit: () => {
         deps.deactivateCamera();
         deps.clearShots();
       }
-    });
+    };
+    cleanupBack = installNativeAppLifecycleAndBack(backDeps);
 
     let warmWelcomeWasOpen = false;
     cleanupEntry = installNativeEntryListeners({
@@ -155,18 +176,32 @@ export function createAppNativeWiring(deps) {
         if (tornDown) return;
         if (entry.hasEntry) deliverNativeEntry(entry);
         finishBoot({ skipWelcome: entry.hasEntry || deliveredWarmEntry });
+        scheduleWifiHeavyPrefetch();
       })
       .catch(() => {
-        if (!tornDown) finishBoot({ skipWelcome: deliveredWarmEntry });
+        if (!tornDown) {
+          finishBoot({ skipWelcome: deliveredWarmEntry });
+          scheduleWifiHeavyPrefetch();
+        }
       });
   }
 
   function teardown() {
     if (tornDown) return;
     tornDown = true;
+    if (wifiPrefetchTimer !== null) {
+      clearTimeout(wifiPrefetchTimer);
+      wifiPrefetchTimer = null;
+    }
     cleanupBack();
     cleanupEntry();
     uninstallNativeHapticsBridge();
+    try {
+      const vision = getCapacitorPlugin("PozyNativeVision");
+      void Promise.resolve(vision?.disposeImageModels?.()).catch(() => {});
+    } catch {
+      // Игнорируем ошибку освобождения нативных моделей при закрытии
+    }
   }
 
   return { bootAppWithNativeEntry, teardown };

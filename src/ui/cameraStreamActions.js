@@ -1,22 +1,14 @@
 import {
-  formatCameraSwitchFallbackToast,
   resolveConnectCameraPlan,
   resolveSelectCameraPlan
 } from "../core/cameraConstraintsLogic.js";
-import { classifyCameraError } from "../core/cameraHudLogic.js";
 import { resolveActiveCameraFacing, resolveCameraMirrorState } from "../core/cameraMirrorLogic.js";
-import {
-  formatCameraSwitchError,
-  resolveDeviceFacing,
-  resolveNextCameraTarget
-} from "../core/cameraSwitchLogic.js";
+import { resolveDeviceFacing, resolveNextCameraTarget } from "../core/cameraSwitchLogic.js";
 import { resolveCameraFacingFromDefault } from "../core/engineProfileLogic.js";
 import { t } from "../core/i18n.js";
-import { getMistCopy, resolveCameraMistText } from "../core/mistLoaderLogic.js";
-import { playErrorThud } from "../services/audioFxV13.js";
-import { recordDiagnosticError } from "../services/diagnosticsService.js";
 import { getState, updateRuntime, updateSettings } from "../state/store.js";
 import { createCameraDeviceListSync } from "./cameraDeviceListSync.js";
+import { createCameraStreamConnector } from "./cameraStreamConnect.js";
 
 /**
  * Фабрика управления видеопотоком и переключением камер.
@@ -43,10 +35,6 @@ export function createCameraStreamActions(deps) {
   let isSwitchingCamera = false;
   let lastDefaultCamera = getState().settings.defaultCamera;
   let forceDefaultFacingOnConnect = false;
-  /** @type {Promise<void> | null} */
-  let connectPromise = null;
-  let connectingDeviceId = "";
-  let openSeq = 0;
 
   const uiLang = () => getState().settings.lang;
   const getDefaultFacing = () => resolveCameraFacingFromDefault(getState().settings.defaultCamera);
@@ -58,14 +46,23 @@ export function createCameraStreamActions(deps) {
       ? deps.onToast(msg, { tone: "error", durationMs: 3200 })
       : cameraView.showNotice(msg, "error");
   const cancelPending = () => (deps.onCancelTimer?.(), deps.onCancelBurst?.());
-  /** @param {string} id @param {"user" | "environment" | ""} facing */
-  const openStream = (id, facing) => {
-    const hdQuality = getState().settings.hdQuality;
+
+  /**
+   * @param {string} id
+   * @param {"user" | "environment" | ""} facing
+   * @param {number} connectGen
+   */
+  const openStream = (id, facing, connectGen) => {
+    const st = getState();
+    const hdQuality = st.settings.hdQuality;
     if (adapter) {
       return adapter.start({
+        connectGen,
         deviceId: id,
         preferredFacingMode: facing,
         hdQuality,
+        mirrorFrontCamera: st.settings.mirrorFrontCamera,
+        engineProfile: st.settings.engineProfile,
         onTrackEnded: handleTrackEnded
       });
     }
@@ -107,15 +104,6 @@ export function createCameraStreamActions(deps) {
     }).effectiveMirror;
   }
 
-  function handleTrackEnded() {
-    if (!deps.isActive() || isSwitchingCamera || getState().currentScreen !== "camera") return;
-    cancelPending();
-    deps.clearDetectionState();
-    if (typeof document !== "undefined" && document.hidden) return void deps.deactivate();
-    updateRuntime({ cameraReady: false, cameraError: null });
-    void connectCamera();
-  }
-
   /**
    * @param {import("../core/cameraConstraintsLogic.js").StartCameraResult} res
    * @param {"user" | "environment" | ""} pref
@@ -127,7 +115,7 @@ export function createCameraStreamActions(deps) {
     cameraView.setCameraErrorInfo(null);
     updateRuntime({ cameraReady: true, cameraError: null });
     if (mist !== undefined)
-      deps.mistLoader?.complete(mist, { readyText: getMistCopy("cameraReady", uiLang()) });
+      deps.mistLoader?.complete(mist, { readyText: connector.getReadyText() });
     activeDeviceLabel = res.deviceLabel || "";
     activeFacingMode = resolveActiveCameraFacing(
       res.facingMode,
@@ -139,89 +127,38 @@ export function createCameraStreamActions(deps) {
     if (res.deviceId && res.deviceId !== getState().settings.activeDeviceId) {
       updateSettings({ activeDeviceId: res.deviceId });
     }
-    cameraView.setCameraMirrored(getEffectiveMirrorCamera());
+    const effectiveMirror = getEffectiveMirrorCamera();
+    cameraView.setCameraMirrored(effectiveMirror);
+    adapter?.setPreviewMirror?.(effectiveMirror);
     deps.onStreamReady?.({ facingMode: activeFacingMode });
     await deviceSync.refresh(ses, retryDevs);
   }
 
-  /**
-   * @param {string} id @param {"user" | "environment" | ""} pref
-   * @param {boolean} isSw @param {"user" | "environment" | ""} target
-   */
-  function runConnect(id, pref, isSw, target) {
-    if (!deps.isActive() || getState().currentScreen !== "camera") return Promise.resolve();
-    if (!isSw && connectPromise && id === connectingDeviceId) return connectPromise;
-    connectingDeviceId = id;
-    const mySession = deps.getSessionToken();
-    const prevCam =
-      isSw && getState().runtime.cameraReady
-        ? { deviceId: curDeviceId(), facingMode: activeFacingMode }
-        : null;
-    const mist = deps.mistLoader?.start({
-      mode: "camera",
-      text: resolveCameraMistText(isSw, target || pref, uiLang())
-    });
+  const connector = createCameraStreamConnector({
+    cameraView,
+    openStream,
+    stopActiveStream,
+    isActive: deps.isActive,
+    getSessionToken: deps.getSessionToken,
+    isSessionValid,
+    getDefaultFacing,
+    getCurDeviceId: curDeviceId,
+    getActiveFacingMode: () => activeFacingMode,
+    applyConnected,
+    cancelPending,
+    clearDetectionState: deps.clearDetectionState,
+    emitErr,
+    onToast: deps.onToast,
+    mistLoader: deps.mistLoader
+  });
 
-    const task = (async () => {
-      cameraView.setCameraErrorInfo(null);
-      const myOpenSeq = ++openSeq;
-      /** @type {import("../core/cameraConstraintsLogic.js").StartCameraResult} */
-      let res;
-      try {
-        res = await openStream(id, pref);
-      } catch (err) {
-        recordDiagnosticError("camera", err);
-        playErrorThud(false);
-        deps.mistLoader?.hideImmediate(mist);
-        throw err;
-      }
-      if (res.aborted) return void deps.mistLoader?.hideImmediate(mist);
-      if (!isSessionValid(mySession)) {
-        deps.mistLoader?.hideImmediate(mist);
-        return void (myOpenSeq === openSeq && stopActiveStream());
-      }
-      if (res.ok) return void (await applyConnected(res, pref, mySession, mist, !isSw));
-
-      recordDiagnosticError("camera", res.rawError || res.error || "Camera start failed");
-      playErrorThud(false);
-      deps.mistLoader?.hideImmediate(mist);
-      const switchTarget = target || pref || getDefaultFacing();
-      if (prevCam) {
-        const rbOpenSeq = ++openSeq;
-        const rb = await openStream(prevCam.deviceId, prevCam.facingMode).catch(() => null);
-        if (!isSessionValid(mySession)) {
-          return void (rb?.ok && rbOpenSeq === openSeq && stopActiveStream());
-        }
-        if (rb?.ok) {
-          await applyConnected(rb, prevCam.facingMode, mySession, undefined, false);
-          if (rbOpenSeq !== openSeq || !isSessionValid(mySession)) return;
-          return void emitErr(
-            formatCameraSwitchFallbackToast(switchTarget, Boolean(res.timedOut), uiLang())
-          );
-        }
-      }
-      const lang = uiLang();
-      const code = res.errorInfo?.code;
-      const locInfo =
-        lang === "EN" && (res.rawError || code === "insecure" || code === "unsupported")
-          ? classifyCameraError(res.rawError, code !== "unsupported", code !== "insecure", lang)
-          : res.errorInfo || null;
-      const locErr = locInfo?.message || res.error;
-      cameraView.setCameraErrorInfo(locInfo);
-      updateRuntime({ cameraReady: false, cameraError: locErr });
-      cancelPending();
-      deps.clearDetectionState();
-      cameraView.updateHud(0, t("cam.inactive", lang), 0);
-      if (isSw) emitErr(formatCameraSwitchError(switchTarget, locErr, lang));
-      else if (res.timedOut && locErr) deps.onToast?.(locErr, { tone: "error" });
-    })().finally(() => {
-      if (connectPromise === task) {
-        connectPromise = null;
-        connectingDeviceId = "";
-      }
-    });
-    connectPromise = task;
-    return task;
+  function handleTrackEnded() {
+    if (!deps.isActive() || isSwitchingCamera || getState().currentScreen !== "camera") return;
+    cancelPending();
+    deps.clearDetectionState();
+    if (typeof document !== "undefined" && document.hidden) return void deps.deactivate();
+    updateRuntime({ cameraReady: false, cameraError: null });
+    void connectCamera();
   }
 
   /** @param {number} mySession @param {() => Promise<void>} work @param {string} [fallbackFacing] */
@@ -248,7 +185,7 @@ export function createCameraStreamActions(deps) {
     cameraView.clearNotice();
     deps.clearDetectionState();
     cameraView.updateHud(0, t("cam.switching", uiLang()), 0);
-    return runConnect(id, pref, true, target);
+    return connector.runConnect(id, pref, true, target);
   }
 
   /** @param {string} [explicitDeviceId] */
@@ -267,7 +204,12 @@ export function createCameraStreamActions(deps) {
       forceDefaultFacingOnConnect = false;
       lastDefaultCamera = plan.nextDefaultCamera;
     }
-    return runConnect(plan.targetDeviceId, plan.preferredFacing, false, plan.preferredFacing);
+    return connector.runConnect(
+      plan.targetDeviceId,
+      plan.preferredFacing,
+      false,
+      plan.preferredFacing
+    );
   }
 
   /** @param {import("../core/types.js").DefaultCameraFacing} nextDefaultCamera */
@@ -286,7 +228,7 @@ export function createCameraStreamActions(deps) {
         .getDevices()
         .find((d) => resolveDeviceFacing(d, "", "") === targetFacing);
       deps.clearDetectionState();
-      await runConnect(match?.deviceId || "", targetFacing, true, targetFacing);
+      await connector.runConnect(match?.deviceId || "", targetFacing, true, targetFacing);
     };
     await runSwitchGuard(mySession, run, targetFacing);
   }
@@ -327,8 +269,7 @@ export function createCameraStreamActions(deps) {
   function resetSession() {
     deviceSync.clear();
     isSwitchingCamera = false;
-    connectPromise = null;
-    connectingDeviceId = "";
+    connector.reset();
     cameraView.setCameraSwitchState({ isSwitching: false });
   }
 
@@ -340,7 +281,8 @@ export function createCameraStreamActions(deps) {
     resetSession,
     getEffectiveMirrorCamera,
     getActiveFacingMode: getFacingMode,
+    getConnectGen: connector.getConnectGen,
     isSwitching: () => isSwitchingCamera,
-    hasPendingConnect: () => Boolean(connectPromise)
+    hasPendingConnect: connector.hasPendingConnect
   };
 }

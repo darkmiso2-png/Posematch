@@ -24,6 +24,7 @@ export function applyCoatingTheme(appShell, coating) {
  * @param {{
  *   getState: () => import("../core/types.js").AppState,
  *   isWelcomeOpen: () => boolean,
+ *   isCameraAwaitingPermission?: () => boolean,
  *   pauseWelcome: () => void,
  *   destroyWelcome: () => void,
  *   hideMistImmediate: () => void,
@@ -51,6 +52,7 @@ export function installAppLifecycleListeners(deps) {
   };
 
   document.addEventListener("visibilitychange", () => {
+    if (deps.isCameraAwaitingPermission?.()) return;
     if (document.hidden) {
       deps.pauseWelcome();
       deps.hideMistImmediate();
