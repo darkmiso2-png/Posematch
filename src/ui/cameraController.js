@@ -261,6 +261,7 @@ export function createCameraController(cameraView, deps = {}) {
     initPoseEngine: (
       /** @type {import("../core/cameraAdapterTypes.js").CameraPoseEngineStatusCallback} */ onStatus
     ) => adapter.initPoseEngine(onStatus),
+    noteResumeWhilePending: () => streamActions.noteResumeWhilePending(),
     getCameraAdapter: () => adapter
   };
 }

@@ -44,6 +44,8 @@ export const I18N_CAMERA_CALIB_ROWS = Object.freeze([
   "cam.deniedSub|Дай заглянуть в камеру — без неё не поймаю позу|Allow camera access so I can guide your pose",
   "cam.deniedStep1|Нажми на значок замка или «АА» в адресной строке браузера|Tap the lock or AA icon in your browser address bar",
   "cam.deniedStep2|Разреши доступ к камере для Pozy и нажми «Включить камеру»|Allow camera access for Pozy and tap Enable camera",
+  "cam.deniedStep1Native|Открой настройки телефона → Приложения → Pozy → Разрешения|Open Phone Settings → Apps → Pozy → Permissions",
+  "cam.deniedStep2Native|Включи доступ к камере и вернись в Pozy|Enable Camera permission and return to Pozy",
   "cam.enableBtn|Включить камеру|Enable camera",
 
   // Camera errors, mirror & switch

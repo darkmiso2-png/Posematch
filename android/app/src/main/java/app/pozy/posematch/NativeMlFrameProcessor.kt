@@ -54,6 +54,55 @@ class NativeMlFrameProcessor(
         private const val POSE_LANDMARK_COUNT = 33
         private const val MAX_VIDEO_POSES = 3
         private val AI29_EYE_INDICES = intArrayOf(468, 33, 133, 159, 145, 473, 362, 263, 386, 374)
+
+        /**
+         * MediaPipe Tasks Vision возвращает 2D landmarks в координатах исходного (неповёрнутого) кадра
+         * даже при `ImageProcessingOptions.setRotationDegrees(rotationDegrees)`.
+         * Переводим точку `(rx, ry)` поворотом на `rotationDegrees` по часовой стрелке в upright `[0..1]`.
+         */
+        internal fun rotateNormalizedToUpright(rx: Float, ry: Float, rotationDeg: Int): Pair<Float, Float> {
+            return when (NativeFrameMetrics.normalizeRotation(rotationDeg)) {
+                90 -> Pair(1f - ry, rx)
+                180 -> Pair(1f - rx, 1f - ry)
+                270 -> Pair(ry, 1f - rx)
+                else -> Pair(rx, ry)
+            }
+        }
+
+        /**
+         * Переводит 3D world-координаты MediaPipe (`+X` вправо, `+Y` вниз, центр в тазе)
+         * из исходного кадра в upright-систему поворотом на `rotationDegrees` по часовой стрелке.
+         */
+        internal fun rotateWorldToUpright(wx: Float, wy: Float, rotationDeg: Int): Pair<Float, Float> {
+            return when (NativeFrameMetrics.normalizeRotation(rotationDeg)) {
+                90 -> Pair(-wy, wx)
+                180 -> Pair(-wx, -wy)
+                270 -> Pair(wy, -wx)
+                else -> Pair(wx, wy)
+            }
+        }
+
+        /**
+         * Переводит column-major 4×4 матрицу `facialTransformationMatrixes` (OpenGL `+X` вправо, `+Y` вверх)
+         * в upright-систему левым умножением на `R_z(-rotationDegrees)`.
+         */
+        internal fun rotateFaceMatrixToUpright(raw: FloatArray, rotationDeg: Int): FloatArray {
+            if (raw.size < 16) return raw
+            val rot = NativeFrameMetrics.normalizeRotation(rotationDeg)
+            if (rot == 0) return raw.copyOf(16)
+            val out = raw.copyOf(16)
+            for (c in 0 until 4) {
+                val off = c * 4
+                val x = raw[off]
+                val y = raw[off + 1]
+                when (rot) {
+                    90 -> { out[off] = y; out[off + 1] = -x }
+                    180 -> { out[off] = -x; out[off + 1] = -y }
+                    270 -> { out[off] = -y; out[off + 1] = x }
+                }
+            }
+            return out
+        }
     }
 
     private val appContext: Context = context.applicationContext
@@ -250,10 +299,10 @@ class NativeMlFrameProcessor(
 
                 when (cfg.activeModel) {
                     "face" -> buildFaceTelemetry(
-                        mpImage!!, processingOptions, sensorTsMs, sessionId, connectGen, cfg, uprightW, uprightH
+                        mpImage!!, processingOptions, sensorTsMs, sessionId, connectGen, cfg, uprightW, uprightH, rotationDegrees
                     )
                     "pose" -> buildPoseTelemetry(
-                        mpImage!!, processingOptions, sensorTsMs, sessionId, connectGen, cfg, uprightW, uprightH
+                        mpImage!!, processingOptions, sensorTsMs, sessionId, connectGen, cfg, uprightW, uprightH, rotationDegrees
                     )
                     else -> null
                 }
@@ -282,7 +331,8 @@ class NativeMlFrameProcessor(
         connectGen: Long,
         cfg: MlConfig,
         uprightW: Int,
-        uprightH: Int
+        uprightH: Int,
+        rotationDegrees: Int
     ): JSObject {
         val poseTs = nextPoseTimestamp(sensorTsMs)
         val poseResult = detectPoseWithGuard(mpImage, processingOptions, poseTs)
@@ -299,11 +349,11 @@ class NativeMlFrameProcessor(
         for (i in 0 until count) {
             val lms = poses[i]
             val poolArr = candidateFlatPool[i]
-            val encodedPose = encodeNormalizedLandmarks(lms, poolArr)
+            val encodedPose = encodeNormalizedLandmarks(lms, poolArr, rotationDegrees)
             candidatesFlat.put(encodedPose)
 
             val worldLms = if (i < worlds.size) worlds[i] else emptyList()
-            worldCandidatesFlat.put(encodeWorldLandmarks(worldLms))
+            worldCandidatesFlat.put(encodeWorldLandmarks(worldLms, rotationDegrees))
 
             val validPool = if (lms.size >= POSE_LANDMARK_COUNT) poolArr else null
             lightByCandidate.put(frameMetrics.computeLightFromPreparedGrid(validPool).toJSObject())
@@ -326,7 +376,7 @@ class NativeMlFrameProcessor(
             lastAuxFaceRunMs = sensorTsMs
             val faceTs = nextFaceTimestamp(sensorTsMs)
             val faceRes = detectFaceWithGuard(mpImage, processingOptions, faceTs)
-            auxFaceObj = encodeFaceResult(faceRes, mode = "aux", timestampMs = faceTs)
+            auxFaceObj = encodeFaceResult(faceRes, mode = "aux", timestampMs = faceTs, rotationDegrees = rotationDegrees)
         }
 
         val packet = JSObject()
@@ -358,11 +408,12 @@ class NativeMlFrameProcessor(
         connectGen: Long,
         cfg: MlConfig,
         uprightW: Int,
-        uprightH: Int
+        uprightH: Int,
+        rotationDegrees: Int
     ): JSObject {
         val faceTs = nextFaceTimestamp(sensorTsMs)
         val faceRes = detectFaceWithGuard(mpImage, processingOptions, faceTs)
-        val faceObj = encodeFaceResult(faceRes, mode = "full", timestampMs = faceTs)
+        val faceObj = encodeFaceResult(faceRes, mode = "full", timestampMs = faceTs, rotationDegrees = rotationDegrees)
         val frameLightFallback = frameMetrics.computeLightFromPreparedGrid(null).toJSObject()
 
         val packet = JSObject()
@@ -501,15 +552,22 @@ class NativeMlFrameProcessor(
         delegateGuard.recordGpuRuntimeFailure(reason)
         poseGpuProbeFramesRemaining = 0
         faceGpuProbeFramesRemaining = 0
-        activeDelegate = MlDelegateGuard.DELEGATE_CPU
         fallbackReason = reason
         closePoseLandmarker()
         closeFaceLandmarker()
-        poseLandmarker = tryCreatePoseLandmarker(
+        val cpuPose = tryCreatePoseLandmarker(
             Delegate.CPU,
             resolveNumPoses(targetProfile),
             bracketProbe = false
         )
+        if (cpuPose == null) {
+            activeDelegate = "error"
+            initialized = false
+            onStatusChanged("error", reason, "ML engine CPU fallback failed")
+            return
+        }
+        poseLandmarker = cpuPose
+        activeDelegate = MlDelegateGuard.DELEGATE_CPU
         appliedEngineProfile = targetProfile
         onStatusChanged("cpu", reason, "Native CPU fallback")
     }
@@ -615,12 +673,12 @@ class NativeMlFrameProcessor(
 
     private fun encodeNormalizedLandmarks(
         landmarks: List<NormalizedLandmark>,
-        poolOut: FloatArray?
+        poolOut: FloatArray?,
+        rotationDegrees: Int
     ): JSArray {
         val arr = JSArray()
         for ((idx, lm) in landmarks.withIndex()) {
-            val x = safeFloat(lm.x())
-            val y = safeFloat(lm.y())
+            val (x, y) = rotateNormalizedToUpright(safeFloat(lm.x()), safeFloat(lm.y()), rotationDegrees)
             val z = safeFloat(lm.z())
             val optVis = lm.visibility()
             val vis = safeFloat(if (optVis.isPresent) optVis.get() else 1f)
@@ -639,13 +697,14 @@ class NativeMlFrameProcessor(
         return arr
     }
 
-    private fun encodeWorldLandmarks(landmarks: List<Landmark>): JSArray {
+    private fun encodeWorldLandmarks(landmarks: List<Landmark>, rotationDegrees: Int): JSArray {
         val arr = JSArray()
         for (lm in landmarks) {
+            val (x, y) = rotateWorldToUpright(safeFloat(lm.x()), safeFloat(lm.y()), rotationDegrees)
             val optVis = lm.visibility()
             val vis = safeFloat(if (optVis.isPresent) optVis.get() else 1f)
-            arr.put(safeFloat(lm.x()).toDouble())
-            arr.put(safeFloat(lm.y()).toDouble())
+            arr.put(x.toDouble())
+            arr.put(y.toDouble())
             arr.put(safeFloat(lm.z()).toDouble())
             arr.put(vis.toDouble())
         }
@@ -655,7 +714,8 @@ class NativeMlFrameProcessor(
     private fun encodeFaceResult(
         result: FaceLandmarkerResult?,
         mode: String,
-        timestampMs: Long
+        timestampMs: Long,
+        rotationDegrees: Int
     ): JSObject? {
         if (result == null) return null
         val faceLms = result.faceLandmarks().firstOrNull()
@@ -673,17 +733,18 @@ class NativeMlFrameProcessor(
 
         if (!faceLms.isNullOrEmpty()) {
             if (mode == "full") {
-                obj.put("landmarksFlat", encodeNormalizedLandmarks(faceLms, null))
+                obj.put("landmarksFlat", encodeNormalizedLandmarks(faceLms, null, rotationDegrees))
             } else {
                 val eyeArr = JSArray()
                 for (idx in AI29_EYE_INDICES) {
                     if (idx !in faceLms.indices) continue
                     val pt = faceLms[idx]
+                    val (ux, uy) = rotateNormalizedToUpright(safeFloat(pt.x()), safeFloat(pt.y()), rotationDegrees)
                     eyeArr.put(
                         JSObject()
                             .put("index", idx)
-                            .put("x", safeFloat(pt.x()).toDouble())
-                            .put("y", safeFloat(pt.y()).toDouble())
+                            .put("x", ux.toDouble())
+                            .put("y", uy.toDouble())
                             .put("z", safeFloat(pt.z()).toDouble())
                     )
                 }
@@ -704,9 +765,10 @@ class NativeMlFrameProcessor(
         }
 
         if (matrix != null && matrix.size >= 16) {
+            val uprightMat = rotateFaceMatrixToUpright(matrix, rotationDegrees)
             val matArr = JSArray()
             for (i in 0 until 16) {
-                matArr.put(safeFloat(matrix[i]).toDouble())
+                matArr.put(safeFloat(uprightMat[i]).toDouble())
             }
             obj.put("transformationMatrix", matArr)
         }

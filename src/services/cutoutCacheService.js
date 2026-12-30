@@ -296,9 +296,10 @@ export function createCutoutCacheService(deps = {}) {
     memoryCache.clear();
   }
 
-  async function clearAllCutouts() {
+  /** @param {{ throwOnError?: boolean }} [options] */
+  async function clearAllCutouts(options) {
     clearCutoutMemoryCache();
-    await idb.clearAll();
+    await idb.clearAll(options);
   }
 
   return { getOrCreateCutoutUrl, invalidateCutout, clearCutoutMemoryCache, clearAllCutouts };

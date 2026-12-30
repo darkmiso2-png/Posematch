@@ -161,11 +161,14 @@ export function createCameraFrameGates(options = {}) {
     /** @param {import("../core/faceTypes.js").FaceLandmarkerDetectResult} face */
     const evalFaceAndGaze = (face, runFace, runGaze = true) => {
       if (Array.isArray(face.blendshapes)) {
+        const ownTs = /** @type {{ timestampMs?: unknown }} */ (face).timestampMs;
         const faceTs =
-          typeof p.preDetectedFaceTimestampMs === "number" &&
-          Number.isFinite(p.preDetectedFaceTimestampMs)
-            ? p.preDetectedFaceTimestampMs
-            : p.now;
+          typeof ownTs === "number" && Number.isFinite(ownTs)
+            ? ownTs
+            : typeof p.preDetectedFaceTimestampMs === "number" &&
+                Number.isFinite(p.preDetectedFaceTimestampMs)
+              ? p.preDetectedFaceTimestampMs
+              : p.now;
         lastFaceBlendshapes = { blendshapes: face.blendshapes, timestampMs: faceTs };
       }
       if (runFace) {
@@ -232,7 +235,7 @@ export function createCameraFrameGates(options = {}) {
       gazeAnalyzer.resetHysteresis();
     } else if (shouldInfer) {
       const detected = adapter
-        ? adapter.detectFaceForVideo(p.lastTimestamp, p.preparedSource)
+        ? adapter.detectFaceForVideo(p.now, p.preparedSource)
         : faceLandmarker
           ? faceLandmarker.detectForVideo(p.preparedSource || p.video, p.lastTimestamp)
           : {

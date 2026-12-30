@@ -2,6 +2,7 @@ package app.pozy.posematch
 
 import android.content.Context
 import android.net.ConnectivityManager
+import android.net.Network
 import android.net.NetworkCapabilities
 import java.io.File
 import java.io.FileOutputStream
@@ -26,6 +27,7 @@ object HeavyModelDownloader {
             "pose_landmarker_heavy/float16/1/pose_landmarker_heavy.task"
     const val HEAVY_MODEL_SHA256 =
         "64437af838a65d18e5ba7a0d39b465540069bc8aae8308de3e318aad31fcbc7b"
+    const val HEAVY_MODEL_BYTES = 30_664_242L
     const val MAX_BYTES = 40_000_000L
 
     private const val MODELS_SUBDIR = "models"
@@ -56,7 +58,14 @@ object HeavyModelDownloader {
     )
 
     private val downloadInFlight = AtomicBoolean(false)
-    private val downloadExecutor: ExecutorService = Executors.newSingleThreadExecutor()
+    private val downloadExecutor: ExecutorService = Executors.newSingleThreadExecutor {
+        Thread(it, "pozy-heavy-dl").apply { isDaemon = true }
+    }
+    private val verifyLock = Any()
+    private var verifiedPath: String = ""
+    private var verifiedLength: Long = -1L
+    private var verifiedLastMod: Long = -1L
+    private var verifiedOk: Boolean = false
 
     fun isAllowedModelUrl(rawUrl: String?): Boolean {
         val trimmed = rawUrl?.trim().orEmpty()
@@ -164,29 +173,64 @@ object HeavyModelDownloader {
         return File(dir, HEAVY_MODEL_FILENAME)
     }
 
-    fun isHeavyModelReady(context: Context): Boolean {
-        val file = getModelFile(context)
-        val size = file.length()
-        return file.isFile && size in 1L..MAX_BYTES
+    fun isVerifiedModelFile(
+        file: File,
+        expectedBytes: Long = HEAVY_MODEL_BYTES,
+        expectedSha256: String = HEAVY_MODEL_SHA256
+    ): Boolean {
+        if (!file.isFile) return false
+        val len = file.length()
+        if (len != expectedBytes || len !in 1L..MAX_BYTES) return false
+        val path = file.absolutePath
+        val lastMod = file.lastModified()
+        synchronized(verifyLock) {
+            if (path == verifiedPath && len == verifiedLength && lastMod == verifiedLastMod) {
+                return verifiedOk
+            }
+        }
+        val ok = computeFileSha256(file)?.equals(expectedSha256.trim(), ignoreCase = true) == true
+        synchronized(verifyLock) {
+            verifiedPath = path
+            verifiedLength = len
+            verifiedLastMod = lastMod
+            verifiedOk = ok
+        }
+        return ok
     }
+
+    fun deleteCorruptModel(context: Context) {
+        val file = getModelFile(context)
+        safeDelete(file)
+        synchronized(verifyLock) {
+            if (verifiedPath == file.absolutePath) {
+                verifiedPath = ""
+                verifiedLength = -1L
+                verifiedLastMod = -1L
+                verifiedOk = false
+            }
+        }
+    }
+
+    fun isHeavyModelReady(context: Context): Boolean = isVerifiedModelFile(getModelFile(context))
 
     fun isDownloading(): Boolean = downloadInFlight.get()
 
     fun getStatus(context: Context): HeavyModelStatus {
         val file = getModelFile(context)
-        val size = if (file.isFile) file.length() else 0L
-        val ready = size in 1L..MAX_BYTES
+        val ready = isVerifiedModelFile(file)
         return HeavyModelStatus(
             ready = ready,
-            bytes = if (ready) size else 0L,
+            bytes = if (ready) file.length() else 0L,
             downloading = downloadInFlight.get()
         )
     }
 
     fun loadHeavyModelBuffer(context: Context): MappedByteBuffer? {
         val file = getModelFile(context)
-        val size = if (file.isFile) file.length() else 0L
-        if (size !in 1L..MAX_BYTES) return null
+        if (!isVerifiedModelFile(file)) {
+            if (file.exists()) deleteCorruptModel(context)
+            return null
+        }
         return try {
             RandomAccessFile(file, "r").use { raf ->
                 raf.channel.use { channel ->
@@ -198,7 +242,7 @@ object HeavyModelDownloader {
         }
     }
 
-    fun startBackgroundDownload(context: Context): Boolean {
+    fun startBackgroundDownload(context: Context, boundWifiNetwork: Network? = null): Boolean {
         val appCtx = context.applicationContext
         if (isHeavyModelReady(appCtx)) return false
         if (!tryAcquireSingleFlight(downloadInFlight)) return false
@@ -206,7 +250,7 @@ object HeavyModelDownloader {
         return try {
             downloadExecutor.execute {
                 try {
-                    downloadBlocking(targetFile)
+                    downloadBlocking(targetFile, HEAVY_MODEL_URL, appCtx, boundWifiNetwork)
                 } finally {
                     downloadInFlight.set(false)
                 }
@@ -231,16 +275,16 @@ object HeavyModelDownloader {
             )
         }
 
-        val (hasPermission, isUnmeteredWifi) = checkUnmeteredWifiState(appCtx)
+        val (hasPermission, wifiNetwork) = findUnmeteredWifiNetwork(appCtx)
         val policy = evaluateWifiPrefetchPolicy(
             alreadyReady = false,
             alreadyDownloading = false,
             hasPermission = hasPermission,
-            isUnmeteredWifi = isUnmeteredWifi
+            isUnmeteredWifi = wifiNetwork != null
         )
         if (!policy.started) return policy
 
-        val launched = startBackgroundDownload(appCtx)
+        val launched = startBackgroundDownload(appCtx, wifiNetwork)
         if (launched) return PrefetchResult(started = true)
         return if (isHeavyModelReady(appCtx)) {
             PrefetchResult(started = false, alreadyReady = true)
@@ -251,16 +295,22 @@ object HeavyModelDownloader {
 
     fun downloadBlocking(
         targetFile: File,
-        initialUrl: String = HEAVY_MODEL_URL
+        initialUrl: String = HEAVY_MODEL_URL,
+        appCtx: Context? = null,
+        boundWifiNetwork: Network? = null
     ): DownloadResult {
         var currentUrl = initialUrl
         for (hop in 0..MAX_REDIRECTS) {
             if (!isAllowedModelUrl(currentUrl)) {
                 return DownloadResult(ok = false, error = "blocked_url")
             }
+            if (boundWifiNetwork != null && appCtx != null && !isNetworkStillUnmeteredWifi(appCtx, boundWifiNetwork)) {
+                return DownloadResult(ok = false, error = "wifi_lost")
+            }
             var conn: HttpURLConnection? = null
             try {
-                val opened = URL(currentUrl).openConnection() as? HttpURLConnection
+                val parsedUrl = URL(currentUrl)
+                val opened = (if (boundWifiNetwork != null) boundWifiNetwork.openConnection(parsedUrl) else parsedUrl.openConnection()) as? HttpURLConnection
                     ?: return DownloadResult(ok = false, error = "unsupported_connection")
                 conn = opened
                 opened.instanceFollowRedirects = false
@@ -277,7 +327,7 @@ object HeavyModelDownloader {
                     if (location.isNullOrEmpty()) {
                         return DownloadResult(ok = false, error = "missing_redirect_location")
                     }
-                    val nextUrl = URL(URL(currentUrl), location).toString()
+                    val nextUrl = URL(parsedUrl, location).toString()
                     if (!isAllowedModelUrl(nextUrl)) {
                         return DownloadResult(ok = false, error = "blocked_redirect_url")
                     }
@@ -307,21 +357,52 @@ object HeavyModelDownloader {
         return DownloadResult(ok = false, error = "too_many_redirects")
     }
 
-    private fun checkUnmeteredWifiState(appCtx: Context): Pair<Boolean, Boolean> {
+    private fun isNetworkStillUnmeteredWifi(appCtx: Context, network: Network): Boolean {
         return try {
             val cm = appCtx.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-                ?: return Pair(true, false)
-            val activeNetwork = cm.activeNetwork ?: return Pair(true, false)
-            val caps = cm.getNetworkCapabilities(activeNetwork) ?: return Pair(true, false)
+                ?: return false
+            val caps = cm.getNetworkCapabilities(network) ?: return false
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) &&
+                caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) &&
+                caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun findUnmeteredWifiNetwork(appCtx: Context): Pair<Boolean, Network?> {
+        return try {
+            val cm = appCtx.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+                ?: return Pair(true, null)
+            val activeNetwork = cm.activeNetwork ?: return Pair(true, null)
+            val caps = cm.getNetworkCapabilities(activeNetwork) ?: return Pair(true, null)
             val ok = caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) &&
                 caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) &&
                 caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
                 caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
-            Pair(true, ok)
+            Pair(true, if (ok) activeNetwork else null)
         } catch (_: SecurityException) {
-            Pair(false, false)
+            Pair(false, null)
         } catch (_: Throwable) {
-            Pair(true, false)
+            Pair(true, null)
+        }
+    }
+
+    private fun computeFileSha256(file: File): String? {
+        return try {
+            val digest = MessageDigest.getInstance("SHA-256")
+            val buf = ByteArray(COPY_BUFFER_SIZE)
+            file.inputStream().use { input ->
+                while (true) {
+                    val n = input.read(buf)
+                    if (n < 0) break
+                    if (n > 0) digest.update(buf, 0, n)
+                }
+            }
+            digest.digest().joinToString("") { "%02x".format(it) }
+        } catch (_: Throwable) {
+            null
         }
     }
 

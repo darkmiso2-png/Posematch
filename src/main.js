@@ -264,6 +264,7 @@ welcomeWiring = createAppWelcomeWiring({
 
 const isCameraAwaitingPermission = () =>
   Boolean(camController?.getCameraAdapter?.()?.isAwaitingPermission?.());
+const onResumeWhileAwaitingPermission = () => camController?.noteResumeWhilePending?.();
 
 const nativeWiring = createAppNativeWiring({
   getState,
@@ -281,6 +282,7 @@ const nativeWiring = createAppNativeWiring({
   activateCamera: () => camController?.activate(),
   deactivateCamera: () => camController?.deactivate(),
   isCameraAwaitingPermission,
+  onResumeWhileAwaitingPermission,
   handleIncomingDeepLinkUrl,
   handleNativeSharedPhotos,
   onToast: (text, opts) => toast?.show(text, opts)
@@ -294,6 +296,7 @@ installAppLifecycleListeners({
   getState,
   isWelcomeOpen: () => Boolean(welcomeWiring?.isOpen()),
   isCameraAwaitingPermission,
+  onResumeWhileAwaitingPermission,
   pauseWelcome: () => welcomeWiring?.pauseTransient(),
   destroyWelcome: () => welcomeWiring?.destroy(),
   hideMistImmediate: () => mistLoader?.hideImmediate(),

@@ -49,7 +49,8 @@ class PozyNativeCameraPlugin : Plugin() {
     @Volatile private var lastFlashMode = "off"
     @Volatile private var lastFlashMethod = "none"
     @Volatile private var lastTorchSupported = false
-    private var pendingStart: PendingStart? = null; private var delegateGuard: MlDelegateGuard? = null
+    private var pendingStart: PendingStart? = null; private var permissionOwnerCall: PluginCall? = null
+    private var delegateGuard: MlDelegateGuard? = null
     private var processor: NativeMlFrameProcessor? = null; private var controller: CameraXController? = null
 
     override fun load() { super.load(); ensureInitialized() }
@@ -111,14 +112,33 @@ class PozyNativeCameraPlugin : Plugin() {
         if (mlChanged) pushMlConfig()
 
         val next = PendingStart(call, reqGen, facing, deviceId, hdQuality, desiredMirror, desiredBounds)
-        val superseded = synchronized(stateLock) { pendingStart.also { pendingStart = next; activeConnectGen.set(reqGen) } }
+        val (superseded, shouldRequestPerm) = synchronized(stateLock) {
+            val prev = pendingStart
+            pendingStart = next
+            activeConnectGen.set(reqGen)
+            val needsPerm = getPermissionState(PERMISSION_ALIAS) != PermissionState.GRANTED
+            val launchPerm = needsPerm && !awaitingPermission.get()
+            if (launchPerm) {
+                awaitingPermission.set(true)
+                permissionOwnerCall = call
+            }
+            Pair(prev, Pair(needsPerm, launchPerm))
+        }
         superseded?.call?.resolve(abortedResult())
 
-        if (getPermissionState(PERMISSION_ALIAS) != PermissionState.GRANTED) {
-            awaitingPermission.set(true)
-            try { requestPermissionForAlias(PERMISSION_ALIAS, call, "handleCameraPermissionResult") } catch (t: Throwable) {
-                val owned = synchronized(stateLock) { if (pendingStart === next) { pendingStart = null; awaitingPermission.set(false); true } else false }
-                if (owned) call.resolve(startError("hardware_error", t.message ?: "Permission launch failed"))
+        val (needsPerm, launchPerm) = shouldRequestPerm
+        if (needsPerm) {
+            if (launchPerm) {
+                try {
+                    requestPermissionForAlias(PERMISSION_ALIAS, call, "handleCameraPermissionResult")
+                } catch (t: Throwable) {
+                    val failed = synchronized(stateLock) {
+                        awaitingPermission.set(false)
+                        permissionOwnerCall = null
+                        pendingStart.also { pendingStart = null }
+                    }
+                    failed?.call?.resolve(startError("hardware_error", t.message ?: "Permission launch failed"))
+                }
             }
             return
         }
@@ -127,13 +147,17 @@ class PozyNativeCameraPlugin : Plugin() {
 
     @PermissionCallback
     fun handleCameraPermissionResult(call: PluginCall?) {
+        if (call == null) return
         val pending = synchronized(stateLock) {
-            val cur = pendingStart
-            if (cur == null || (call != null && cur.call !== call)) null else { awaitingPermission.set(false); cur }
+            if (!awaitingPermission.get() || permissionOwnerCall !== call) return@synchronized null
+            awaitingPermission.set(false)
+            permissionOwnerCall = null
+            pendingStart
         } ?: return
         if (getPermissionState(PERMISSION_ALIAS) != PermissionState.GRANTED) {
-            synchronized(stateLock) { if (pendingStart === pending) pendingStart = null }
-            pending.call.resolve(startError("permission_denied", "Camera permission denied")); return
+            val owned = synchronized(stateLock) { if (pendingStart === pending) { pendingStart = null; true } else false }
+            if (owned) pending.call.resolve(startError("permission_denied", "Camera permission denied"))
+            return
         }
         beginCameraStart(pending)
     }
@@ -276,7 +300,8 @@ class PozyNativeCameraPlugin : Plugin() {
 
     private fun deactivateAndAbortPending() {
         val aborted = synchronized(stateLock) {
-            cameraActive.set(false); activeSessionId.set(0L); awaitingPermission.set(false); pendingStart.also { pendingStart = null }
+            cameraActive.set(false); activeSessionId.set(0L); awaitingPermission.set(false); permissionOwnerCall = null
+            pendingStart.also { pendingStart = null }
         }
         clearTelemetryQueue(); aborted?.call?.resolve(abortedResult())
     }

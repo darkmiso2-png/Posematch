@@ -147,6 +147,7 @@ export const PRECACHE_CORE_SERVICE_URLS = [
   "./src/services/mediapipeTasksLoader.js",
   "./src/services/mistLoaderAudio.js",
   "./src/services/myPacksService.js",
+  "./src/services/nativeCameraCaptureHelper.js",
   "./src/services/nativeCameraSessionAdapter.js",
   "./src/services/nativeCoreRegistration.js",
   "./src/services/nativeEntryService.js",

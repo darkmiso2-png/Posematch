@@ -3,6 +3,8 @@ package app.pozy.posematch
 import android.content.Context
 import android.graphics.Color
 import android.hardware.camera2.*
+import android.hardware.display.DisplayManager
+import android.os.Handler
 import android.os.Looper
 import android.util.Rational
 import android.util.Size
@@ -31,11 +33,25 @@ class CameraXController(
     private val onCameraError: (sessionId: Long, connectGen: Long, reason: String) -> Unit
 ) {
     companion object {
-        private val OPAQUE_WEBVIEW_BG = Color.parseColor("#0E1014")
+        private const val OPAQUE_WEBVIEW_BG = 0xFF0E1014.toInt()
         private const val MAX_CAPTURE_PIXELS = 24_000_000L
-        private const val ASPECT_REBIND_THRESHOLD = 0.02
+        private const val VIEWPORT_SIZE_REBIND_PX = 4
         private const val LABEL_FRONT = "Передняя камера"
         private const val LABEL_REAR = "Задняя камера"
+
+        internal fun shouldRebindViewport(
+            boundW: Int,
+            boundH: Int,
+            boundRot: Int,
+            nextW: Int,
+            nextH: Int,
+            nextRot: Int
+        ): Boolean {
+            if (boundW <= 0 || boundH <= 0 || nextW <= 0 || nextH <= 0) return false
+            return nextRot != boundRot ||
+                abs(nextW - boundW) >= VIEWPORT_SIZE_REBIND_PX ||
+                abs(nextH - boundH) >= VIEWPORT_SIZE_REBIND_PX
+        }
     }
 
     data class ViewportBounds(val x: Double, val y: Double, val width: Double, val height: Double, val dpr: Double)
@@ -59,8 +75,12 @@ class CameraXController(
     private var observedCameraInfo: CameraInfo? = null
     private var activeConfig: StartConfig? = null
     private var currentBounds: ViewportBounds? = null
-    private var boundAspectRatio = 0.0; private var bindSeq = 0L
+    private var boundVpW = 0; private var boundVpH = 0
+    private var boundDisplayRotation = Surface.ROTATION_0; private var bindSeq = 0L
     private var isBound = false; private var hasSeenCameraOpen = false
+    private var boundPreview: Preview? = null; private var boundAnalysis: ImageAnalysis? = null
+    private var displayManager: DisplayManager? = null
+    private var displayListener: DisplayManager.DisplayListener? = null
     @Volatile private var boundImageCapture: ImageCapture? = null
     @Volatile private var activeFacingMode = "environment"
     @Volatile private var mirrorFrontCamera = true
@@ -106,7 +126,8 @@ class CameraXController(
         val cfg = activeConfig; val provider = cameraProvider; val pv = previewView
         if (isBound && cfg != null && provider != null && pv != null) {
             val (vpW, vpH) = resolveViewportPixels(pv)
-            if (boundAspectRatio > 0.0 && abs(vpW.toDouble() / vpH.toDouble() - boundAspectRatio) > ASPECT_REBIND_THRESHOLD) {
+            val rot = resolveDisplayRotation(pv)
+            if (shouldRebindViewport(boundVpW, boundVpH, boundDisplayRotation, vpW, vpH, rot)) {
                 val updated = cfg.copy(bounds = bounds); activeConfig = updated
                 if (!bindUseCasesOnUi(provider, updated, pv).ok) {
                     restoreOpaqueWebView()
@@ -163,7 +184,7 @@ class CameraXController(
         unbindCameraInternal()
         val selector = resolveCameraSelector(provider, config.facingMode, config.deviceId)
             ?: return StartResult(ok = false, errorCode = "camera_not_found", errorMessage = "No matching camera")
-        val rot = pv.display?.rotation ?: bridge.webView?.display?.rotation ?: Surface.ROTATION_0
+        val rot = resolveDisplayRotation(pv)
         val (vpW, vpH) = resolveViewportPixels(pv)
         val viewPort = ViewPort.Builder(Rational(vpW, vpH), rot).setScaleType(ViewPort.FILL_CENTER).build()
         val preview = Preview.Builder().setTargetRotation(rot).build().apply { setSurfaceProvider(pv.surfaceProvider) }
@@ -184,8 +205,10 @@ class CameraXController(
         val group = UseCaseGroup.Builder().addUseCase(preview).addUseCase(analysis).addUseCase(capture).setViewPort(viewPort).build()
         return try {
             val camera = provider.bindToLifecycle(act, selector, group)
-            boundCamera = camera; boundImageCapture = capture; boundAspectRatio = vpW.toDouble() / vpH.toDouble()
+            boundCamera = camera; boundPreview = preview; boundAnalysis = analysis; boundImageCapture = capture
+            boundVpW = vpW; boundVpH = vpH; boundDisplayRotation = rot
             isBound = true; hasSeenCameraOpen = false
+            registerDisplayListener()
             val actualFacing = if (camera.cameraInfo.lensFacing == CameraSelector.LENS_FACING_FRONT) "user" else "environment"
             activeFacingMode = actualFacing
             torchSupported = actualFacing == "environment" && camera.cameraInfo.hasFlashUnit()
@@ -224,9 +247,51 @@ class CameraXController(
 
     private fun unbindCameraInternal() {
         isBound = false; hasSeenCameraOpen = false
+        unregisterDisplayListener()
         val obs = stateObserver; val info = observedCameraInfo; stateObserver = null; observedCameraInfo = null
         if (obs != null && info != null) runCatching { info.cameraState.removeObserver(obs) }
-        boundCamera = null; boundImageCapture = null; runCatching { cameraProvider?.unbindAll() }
+        boundCamera = null; boundPreview = null; boundAnalysis = null; boundImageCapture = null
+        boundVpW = 0; boundVpH = 0
+        runCatching { cameraProvider?.unbindAll() }
+    }
+
+    private fun resolveDisplayRotation(pv: PreviewView): Int =
+        pv.display?.rotation ?: bridge.webView?.display?.rotation ?: Surface.ROTATION_0
+
+    private fun registerDisplayListener() {
+        if (displayListener != null) return
+        val dm = bridge.context?.applicationContext?.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager ?: return
+        val listener = object : DisplayManager.DisplayListener {
+            override fun onDisplayAdded(displayId: Int) = Unit
+            override fun onDisplayRemoved(displayId: Int) = Unit
+            override fun onDisplayChanged(displayId: Int) = runOnUi {
+                val pv = previewView ?: return@runOnUi
+                val cfg = activeConfig ?: return@runOnUi
+                val provider = cameraProvider ?: return@runOnUi
+                if (!isBound) return@runOnUi
+                val rot = resolveDisplayRotation(pv)
+                boundPreview?.targetRotation = rot
+                boundAnalysis?.targetRotation = rot
+                boundImageCapture?.targetRotation = rot
+                val (vpW, vpH) = resolveViewportPixels(pv)
+                if (shouldRebindViewport(boundVpW, boundVpH, boundDisplayRotation, vpW, vpH, rot)) {
+                    if (!bindUseCasesOnUi(provider, cfg, pv).ok) {
+                        restoreOpaqueWebView()
+                        onCameraError(cfg.sessionId, cfg.connectGen, "rebind_failed")
+                    }
+                }
+            }
+        }
+        runCatching {
+            dm.registerDisplayListener(listener, Handler(Looper.getMainLooper()))
+            displayManager = dm; displayListener = listener
+        }
+    }
+
+    private fun unregisterDisplayListener() {
+        val dm = displayManager; val listener = displayListener
+        displayManager = null; displayListener = null
+        if (dm != null && listener != null) runCatching { dm.unregisterDisplayListener(listener) }
     }
 
     private fun ensurePreviewHierarchy(): PreviewView? {

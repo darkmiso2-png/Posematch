@@ -36,9 +36,17 @@ export function createCameraStreamConnector(deps) {
   /** @type {Promise<void> | null} */
   let connectPromise = null;
   let connectingDeviceId = "";
+  let connectSeq = 0;
   let openSeq = 0;
+  let retryAbortedOnce = false;
 
   const uiLang = () => getState().settings.lang;
+  const clearInFlight = (/** @type {number} */ seq) => {
+    if (connectSeq === seq) {
+      connectPromise = null;
+      connectingDeviceId = "";
+    }
+  };
 
   /**
    * @param {string} id
@@ -60,9 +68,10 @@ export function createCameraStreamConnector(deps) {
       text: resolveCameraMistText(isSw, target || pref, uiLang())
     });
 
+    const myOpenSeq = ++openSeq;
+    connectSeq = myOpenSeq;
     const task = (async () => {
       deps.cameraView.setCameraErrorInfo(null);
-      const myOpenSeq = ++openSeq;
       /** @type {import("../core/cameraConstraintsLogic.js").StartCameraResult} */
       let res;
       try {
@@ -73,15 +82,27 @@ export function createCameraStreamConnector(deps) {
         deps.mistLoader?.hideImmediate(mist);
         throw err;
       }
-      if (res.aborted) {
-        deps.onConnectInactive?.();
-        return void deps.mistLoader?.hideImmediate(mist);
-      }
       if (myOpenSeq !== openSeq || !deps.isSessionValid(mySession)) {
         deps.mistLoader?.hideImmediate(mist);
-        return void (myOpenSeq === openSeq && deps.stopActiveStream());
+        return void (!res.aborted && myOpenSeq === openSeq && deps.stopActiveStream());
+      }
+      if (res.aborted) {
+        clearInFlight(myOpenSeq);
+        deps.onConnectInactive?.();
+        deps.mistLoader?.hideImmediate(mist);
+        if (retryAbortedOnce) {
+          retryAbortedOnce = false;
+          queueMicrotask(() => {
+            if (deps.isSessionValid(mySession) && !connectPromise) {
+              void runConnect(id, pref, isSw, target);
+            }
+          });
+        }
+        return;
       }
       if (res.ok) {
+        retryAbortedOnce = false;
+        clearInFlight(myOpenSeq);
         await deps.applyConnected(res, pref, mySession, mist, !isSw);
         return;
       }
@@ -122,10 +143,7 @@ export function createCameraStreamConnector(deps) {
       if (isSw) deps.emitErr(formatCameraSwitchError(switchTarget, locErr, lang));
       else if (res.timedOut && locErr) deps.onToast?.(locErr, { tone: "error" });
     })().finally(() => {
-      if (connectPromise === task) {
-        connectPromise = null;
-        connectingDeviceId = "";
-      }
+      clearInFlight(myOpenSeq);
     });
     connectPromise = task;
     return task;
@@ -135,11 +153,15 @@ export function createCameraStreamConnector(deps) {
     openSeq += 1;
     connectPromise = null;
     connectingDeviceId = "";
+    retryAbortedOnce = false;
   }
 
   return {
     runConnect,
     reset,
+    noteResumeWhilePending: () => {
+      if (connectPromise) retryAbortedOnce = true;
+    },
     getConnectGen: () => openSeq,
     hasPendingConnect: () => Boolean(connectPromise),
     getReadyText: () => getMistCopy("cameraReady", uiLang())

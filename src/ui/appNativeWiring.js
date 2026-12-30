@@ -32,6 +32,7 @@ import { installNativeAppLifecycleAndBack } from "./nativeBackHandler.js";
  * @property {() => void} activateCamera
  * @property {() => void} deactivateCamera
  * @property {() => boolean} [isCameraAwaitingPermission]
+ * @property {() => void} [onResumeWhileAwaitingPermission]
  * @property {(url: string) => void} handleIncomingDeepLinkUrl
  * @property {(result: import("../services/nativeEntryService.js").NativeSharedPhotosResult | null | undefined) => void} handleNativeSharedPhotos
  * @property {(text: string, opts?: { tone?: "default" | "error", star?: boolean }) => void} [onToast]
@@ -132,6 +133,7 @@ export function createAppNativeWiring(deps) {
       activateCamera: deps.activateCamera,
       deactivateCamera: deps.deactivateCamera,
       isCameraAwaitingPermission: deps.isCameraAwaitingPermission,
+      onResumeWhileAwaitingPermission: deps.onResumeWhileAwaitingPermission,
       onToast: deps.onToast,
       onBeforeExit: () => {
         deps.deactivateCamera();

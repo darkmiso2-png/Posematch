@@ -305,8 +305,9 @@ export function normalizeNativeTelemetryPacket(raw, receivedAtMs = Date.now()) {
 /** @param {string | null | undefined} errorCode @param {string | null | undefined} [errorMessage] @param {unknown} [lang] */
 export function mapNativeCameraError(errorCode, errorMessage = "", lang = "RU") {
   const code = typeof errorCode === "string" ? errorCode.trim().toLowerCase() : "";
-  const msg = typeof errorMessage === "string" ? errorMessage.trim() : "";
-  const rawError = new Error(msg || code || "Native camera error");
+  const rawMsg = typeof errorMessage === "string" ? errorMessage.trim() : "";
+  const msg = lang === "EN" && /[А-Яа-яЁё]/.test(rawMsg) ? "" : rawMsg;
+  const rawError = new Error(msg || (lang === "EN" ? "" : code || "Native camera error"));
   rawError.name =
     ERROR_NAME_BY_CODE[/** @type {keyof typeof ERROR_NAME_BY_CODE} */ (code)] ||
     "NativeCameraError";

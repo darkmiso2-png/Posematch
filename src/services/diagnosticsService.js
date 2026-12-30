@@ -252,7 +252,7 @@ export async function collectDiagnosticsSnapshot() {
  */
 export async function resetNativeAppCache(options = {}) {
   const clearCutouts = async () => {
-    await clearAllCutouts();
+    await clearAllCutouts({ throwOnError: true });
   };
   const clearShots = async () => {
     if (typeof options?.onClearShots === "function") await options.onClearShots();
@@ -264,7 +264,7 @@ export async function resetNativeAppCache(options = {}) {
     }
   };
   const results = await Promise.allSettled([
-    purgeNativeShotCache({ includeCurrentSession: true }),
+    purgeNativeShotCache({ includeCurrentSession: true, throwOnError: true }),
     clearCutouts(),
     clearShots(),
     disposeVision()

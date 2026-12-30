@@ -9,8 +9,8 @@ import androidx.exifinterface.media.ExifInterface
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.FileOutputStream
+import java.util.UUID
 import java.util.concurrent.Executor
-import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -23,7 +23,11 @@ object NativeCaptureHelper {
     private const val SHOTS_DIR = "pozy_shots"
     private const val MAX_DECODE_PIXELS = 24_000_000L
     private const val JPEG_QUALITY = 92
-    private val shotSeq = AtomicLong(0L)
+
+    internal fun generateUniqueShotFilename(sessionId: Long): String {
+        val token = UUID.randomUUID().toString().replace("-", "").substring(0, 12)
+        return "shot-$sessionId-${System.currentTimeMillis()}-$token.jpg"
+    }
 
     data class FrameCropRect(
         val sx: Double, val sy: Double, val sw: Double, val sh: Double,
@@ -228,7 +232,7 @@ object NativeCaptureHelper {
     private fun saveJpegAtomically(cacheDir: File, sessionId: Long, bitmap: Bitmap): File? {
         val shotsDir = File(cacheDir, SHOTS_DIR)
         if (!shotsDir.exists() && !shotsDir.mkdirs()) return null
-        val name = "shot-$sessionId-${shotSeq.incrementAndGet()}.jpg"
+        val name = generateUniqueShotFilename(sessionId)
         val finalFile = File(shotsDir, name)
         val partFile = File(shotsDir, "$name.part")
         return try {

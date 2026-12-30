@@ -35,6 +35,7 @@ export function createCameraStreamActions(deps) {
   let activeFacingMode = "";
   let [activeDeviceLabel, liveDeviceId] = ["", ""];
   let isSwitchingCamera = false;
+  let trackEndedWhileSwitching = false;
   let lastDefaultCamera = getState().settings.defaultCamera;
   let forceDefaultFacingOnConnect = false;
 
@@ -158,7 +159,11 @@ export function createCameraStreamActions(deps) {
   });
 
   function handleTrackEnded() {
-    if (!deps.isActive() || isSwitchingCamera || getState().currentScreen !== "camera") return;
+    if (!deps.isActive() || getState().currentScreen !== "camera") return;
+    if (isSwitchingCamera) {
+      trackEndedWhileSwitching = true;
+      return;
+    }
     cancelPending();
     deps.clearDetectionState();
     deps.onStreamInactive?.();
@@ -170,18 +175,32 @@ export function createCameraStreamActions(deps) {
   /** @param {number} mySession @param {() => Promise<void>} work @param {string} [fallbackFacing] */
   async function runSwitchGuard(mySession, work, fallbackFacing) {
     isSwitchingCamera = true;
+    trackEndedWhileSwitching = false;
     cancelPending();
     cameraView.setCameraSwitchState({ isSwitching: true });
     try {
       await work();
     } finally {
       if (mySession === deps.getSessionToken()) {
+        const needReconnect = trackEndedWhileSwitching;
+        trackEndedWhileSwitching = false;
         isSwitchingCamera = false;
         cameraView.setCameraSwitchState({
           canSwitch: deviceSync.getDevices().length >= 2,
           currentFacing: activeFacingMode || fallbackFacing || getDefaultFacing(),
           isSwitching: false
         });
+        if (
+          needReconnect &&
+          deps.isActive() &&
+          getState().currentScreen === "camera" &&
+          adapter &&
+          !adapter.isStreamReady()
+        ) {
+          deps.onStreamInactive?.();
+          updateRuntime({ cameraReady: false, cameraError: null });
+          void connectCamera();
+        }
       }
     }
   }
@@ -275,6 +294,7 @@ export function createCameraStreamActions(deps) {
   function resetSession() {
     deviceSync.clear();
     isSwitchingCamera = false;
+    trackEndedWhileSwitching = false;
     connector.reset();
     cameraView.setCameraSwitchState({ isSwitching: false });
   }
@@ -288,6 +308,7 @@ export function createCameraStreamActions(deps) {
     getEffectiveMirrorCamera,
     getActiveFacingMode: getFacingMode,
     getConnectGen: connector.getConnectGen,
+    noteResumeWhilePending: connector.noteResumeWhilePending,
     isSwitching: () => isSwitchingCamera,
     hasPendingConnect: connector.hasPendingConnect
   };

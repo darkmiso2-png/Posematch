@@ -3,11 +3,11 @@ import { createBlinkBlurGate, INVALID_SHARPNESS_RESULT } from "../core/blinkBlur
 import { createFrameLightAnalyzer, INVALID_LIGHT_RESULT } from "../core/frameLightAnalyzer.js";
 import * as ncl from "../core/nativeCameraLogic.js";
 import { getState } from "../state/store.js";
-import { convertNativeFileSrc, getCapacitorPlugin } from "./capacitorRuntime.js";
+import { getCapacitorPlugin } from "./capacitorRuntime.js";
 import { getMediaPipeStatusText as mpText } from "./mediapipeService.js";
-import { cleanupNativeShotFile } from "./nativeMediaBridge.js";
+import { captureNativeShot } from "./nativeCameraCaptureHelper.js";
 
-const [FLASH_MS, DARK_LUMA, NOOP, NO_W] = [180, 46, () => {}, () => null];
+const [NOOP, NO_W] = [() => {}, () => null];
 const S0 = { deviceId: "", facingMode: "", deviceLabel: "", error: null, errorInfo: null };
 const E0 = { blendshapes: null, faceLandmarks: null, transformationMatrix: null, attempted: false };
 const F0 = { fresh: false, stale: false, preparedSource: null, faceDetection: null };
@@ -15,7 +15,6 @@ const P0 = { candidates: [], userLandmarks: null, userWorldLandmarks: null };
 const FL = { torchSupported: false, facingMode: "", lastFlashMode: "off", lastFlashMethod: "none" };
 const nowMs = () => (typeof performance?.now === "function" ? performance.now() : Date.now());
 const asFace = (v) => (v === "user" || v === "environment" ? v : "");
-const asFlash = (v) => (v === "hardware" || v === "torch" || v === "screen" ? v : "none");
 const fire = (p) => void Promise.resolve(p).catch(NOOP);
 const call = (p) => Promise.resolve(p ?? null).catch(() => null);
 const safe = (fn) => {
@@ -26,11 +25,6 @@ const safe = (fn) => {
 const sRes = (ok, ex) => ({ ok, ...S0, ...ex });
 const failStart = (c, m) => sRes(false, ncl.mapNativeCameraError(c, m, getState().settings.lang));
 const normB = (b) => ncl.normalizeNativeViewportBounds(b, b?.dpr);
-const isDark = (l) =>
-  Boolean(
-    l?.valid &&
-    (l.status === "too_dark" || l.rawStatus === "too_dark" || l.metrics.globalLuma < DARK_LUMA)
-  );
 const str = (v) => String(v || "");
 const toDev = (d) => {
   const [deviceId, label, groupId] = [str(d.deviceId), str(d.label), str(d.groupId)];
@@ -52,15 +46,24 @@ export function createNativeCameraSessionAdapter(options = {}) {
   const [lightAnalyzer, blinkBlur] = [createFrameLightAnalyzer(), createBlinkBlurGate()];
 
   let [disposed, stopped, ready, stale] = [false, true, false, false];
-  let [pendingStarts, localGen, activeGen, sessionId, candIdx] = [0, 0, 0, 0, 0];
-  let [lastRxMs, lastFrameId, lastTs, lightAt] = [0, -1, 0, -Infinity];
-  let [modelKey, lightKey, dims] = ["", "", { width: 0, height: 0, aspect: 1 }];
+  let [pendingStarts, localGen, activeGen, sessionId, candIdx, minRev] = [0, 0, 0, 0, 0, 0];
+  let [lastRxMs, lastFrameId, lastTs, lightAt, gateBsAt] = [0, -1, 0, -Infinity, -Infinity];
+  let [modelKey, reqModel, lightKey, dims] = ["", "", "", { width: 0, height: 0, aspect: 1 }];
   /** @type {any} */
   const fl = { ...FL };
   /** @type {any} */
   let [ml, profile, boundPlug, onMlStatus, fbReason] = ["gpu", "basic", null, null, null];
   /** @type {any} */
-  let [lastBounds, onTrackEnded, pkt, faceSnap, lastLight] = [null, null, null, null, null];
+  let [lastBounds, onTrackEnded, pkt, faceSnap, lastLight, gateBs] = [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+  ];
+  const isCaptureBad = (/** @type {number} */ g, /** @type {(() => boolean) | undefined} */ fn) =>
+    Boolean(disposed || stopped || (g > 0 && g !== activeGen) || (fn && !fn()));
 
   const staleMs = () => ncl.resolveStaleTelemetryThresholdMs(ml);
   const live = () => !disposed && !stopped && ready;
@@ -86,6 +89,14 @@ export function createNativeCameraSessionAdapter(options = {}) {
       const rx = nowMs();
       const next = ncl.normalizeNativeTelemetryPacket(raw, rx);
       if (!sameSes(next.sessionId, next.connectGen)) return;
+      if (next.configRevision > 0 && minRev > 0 && next.configRevision < minRev) return;
+      if (
+        reqModel &&
+        reqModel !== "none" &&
+        next.activeModel !== "none" &&
+        next.activeModel !== reqModel
+      )
+        return;
       if (next.faceDetection)
         ((next.faceDetection.result.status = ml), (faceSnap = next.faceDetection));
       [pkt, lastRxMs, stale] = [next, rx, false];
@@ -113,10 +124,22 @@ export function createNativeCameraSessionAdapter(options = {}) {
     return { ...b, fresh: true, candidates, resolveWorldLandmarks, faceDetection, timestampMs };
   };
   const resetTel = () => {
-    [pkt, faceSnap, lastLight, stale, modelKey, lightKey] = [null, null, null, false, "", ""];
-    [lastRxMs, lastFrameId, candIdx, lightAt] = [0, -1, 0, -Infinity];
+    [pkt, faceSnap, lastLight, gateBs, stale] = [null, null, null, null, false];
+    [modelKey, reqModel, lightKey] = ["", "", ""];
+    [lastRxMs, lastFrameId, candIdx, minRev, lightAt, gateBsAt] = [
+      0,
+      -1,
+      0,
+      0,
+      -Infinity,
+      -Infinity
+    ];
     lightAnalyzer.reset();
     blinkBlur.reset();
+  };
+  const noteRev = (r) => {
+    if (typeof r?.configRevision === "number" && r.configRevision > minRev)
+      minRev = r.configRevision;
   };
   const sharpOf = () =>
     pkt && !stale ? (pkt.sharpnessByCandidate[candIdx] ?? pkt.frameSharpnessFallback) : null;
@@ -141,7 +164,7 @@ export function createNativeCameraSessionAdapter(options = {}) {
     },
     async setEngineProfile(next) {
       profile = next === "advanced" ? "advanced" : "basic";
-      await call(plug()?.setEngineProfile?.({ engineProfile: profile }));
+      noteRev(await call(plug()?.setEngineProfile?.({ engineProfile: profile })));
     },
     async start(opts = {}) {
       const p = plug();
@@ -220,17 +243,29 @@ export function createNativeCameraSessionAdapter(options = {}) {
     readTelemetryFrame(req) {
       const m = req.activeModel;
       const [wantAuxFace, wantSharpness] = [Boolean(req.wantAuxFace), Boolean(req.wantSharpness)];
+      if (reqModel && m !== reqModel) [pkt, faceSnap, gateBs, lastFrameId] = [null, null, null, -1];
+      reqModel = m;
       const key = `${m}:${+wantAuxFace}:${+wantSharpness}`;
       if (key !== modelKey) {
         modelKey = key;
-        fire(plug()?.setActiveVideoModel?.({ activeModel: m, wantAuxFace, wantSharpness }));
+        fire(
+          call(plug()?.setActiveVideoModel?.({ activeModel: m, wantAuxFace, wantSharpness })).then(
+            noteRev
+          )
+        );
       }
       if (m === "none" || !ready) return mkF(m, null);
       const now = Number.isFinite(req.now) ? req.now : nowMs();
       if (lastRxMs > 0 && now - lastRxMs > staleMs()) {
-        return (([stale, faceSnap] = [true, null]), mkF(m, null, true));
+        return (([stale, faceSnap, gateBs] = [true, null, null]), mkF(m, null, true));
       }
-      if (!pkt || pkt.frameId === lastFrameId) return mkF(m, null);
+      if (
+        !pkt ||
+        pkt.frameId === lastFrameId ||
+        (pkt.activeModel !== "none" && pkt.activeModel !== m)
+      ) {
+        return mkF(m, null);
+      }
       [lastFrameId, stale, lastTs] = [pkt.frameId, false, pkt.receivedAtMs || now];
       if (m === "face" || pkt.faceDetection) faceSnap = pkt.faceDetection;
       return mkF(m, pkt);
@@ -239,7 +274,9 @@ export function createNativeCameraSessionAdapter(options = {}) {
       const [thr, t] = [staleMs(), Number.isFinite(now) ? now : nowMs()];
       const exp =
         (lastRxMs > 0 && t - lastRxMs > thr) || (faceSnap && t - faceSnap.timestampMs > thr);
-      return stale || !faceSnap || exp ? { ...E0, status: ml } : faceSnap.result;
+      return stale || !faceSnap || exp
+        ? { ...E0, status: ml }
+        : { ...faceSnap.result, timestampMs: faceSnap.timestampMs };
     },
     sampleLight(_lms, now) {
       const ret = (a, s) => ({ analysis: a, sampled: s, sampledAt: lightAt });
@@ -247,62 +284,38 @@ export function createNativeCameraSessionAdapter(options = {}) {
       const k = `${pkt.frameId}:${candIdx}`;
       if (k === lightKey && lastLight) return ret(lastLight, false);
       lightKey = k;
-      const m = pkt.lightByCandidate[candIdx] ?? pkt.frameLightFallback;
-      const a = lightAnalyzer.analyzeMetrics(m, now);
+      const a = lightAnalyzer.analyzeMetrics(
+        pkt.lightByCandidate[candIdx] ?? pkt.frameLightFallback,
+        now
+      );
       lastLight = a.valid ? a : null;
       if (a.valid) lightAt = now;
       return ret(a, a.valid);
     },
     getLastLightAnalysis: () => lastLight,
-    evaluateQualityGate: (g) =>
-      blinkBlur.evaluate({ ...g, blendshapes: g.blendshapes ?? null, sharpness: sharpOf() }),
-    sampleBurstSharpness: () => sharpOf() ?? INVALID_SHARPNESS_RESULT,
-    async captureShot(opts) {
-      const p = plug();
-      if (!p?.captureShot) return null;
-      const connectGen = opts.connectGen && opts.connectGen > 0 ? opts.connectGen : activeGen;
-      const facingMode = opts.facingMode || fl.facingMode;
-      const flashMode = opts.flashMode || "off";
-      const skip = Boolean(opts.skipFlash);
-      const dark = isDark(opts.lightAnalysis ?? lastLight);
-      const wantFl = !skip && (flashMode === "on" || (flashMode === "auto" && dark));
-      const useScr = wantFl && (facingMode === "user" || !fl.torchSupported);
-      const waitMs = Number.isFinite(opts.delayMs) ? Math.max(0, Number(opts.delayMs)) : FLASH_MS;
-      const skipFlash = skip || useScr;
-      if (!skip) fl.lastFlashMode = flashMode;
-      if (useScr) ((fl.lastFlashMethod = "screen"), safe(() => opts.setScreenFlash?.(true)));
-      try {
-        if (useScr && waitMs > 0) {
-          await new Promise((r) => setTimeout(r, waitMs));
-          if (
-            disposed ||
-            stopped ||
-            (connectGen > 0 && connectGen !== activeGen) ||
-            (opts.isStreamReady && !opts.isStreamReady())
-          ) {
-            return null;
-          }
-        }
-        const [mirrorCamera, aspectRatio] = [
-          Boolean(opts.mirrorCamera),
-          str(opts.aspectRatio || "full")
-        ];
-        const req = { connectGen, mirrorCamera, aspectRatio, flashMode, facingMode, skipFlash };
-        const res = await p.captureShot(req);
-        if (!res?.ok) return null;
-        const okR = !opts.isStreamReady || opts.isStreamReady();
-        const bad = disposed || stopped || (connectGen > 0 && connectGen !== activeGen) || !okR;
-        const imageUrl = !bad && res.fileUri ? convertNativeFileSrc(res.fileUri) : "";
-        if (bad || !imageUrl) return (cleanupNativeShotFile(res.nativeFilePath), null);
-        if (!skipFlash) fl.lastFlashMethod = asFlash(res.flashMethod);
-        const { nativeFilePath = "", frameCropRect = null } = res;
-        return { imageBlob: null, imageUrl, nativeFilePath, frameCropRect };
-      } catch {
-        return null;
-      } finally {
-        if (useScr) safe(() => opts.setScreenFlash?.(false));
-      }
+    evaluateQualityGate(g) {
+      const now = g.now;
+      if (g.blendshapes !== undefined)
+        [gateBs, gateBsAt] = [g.blendshapes, Number.isFinite(now) ? now : gateBsAt];
+      else if (
+        stale ||
+        (gateBs !== null && Number.isFinite(now) && (now < gateBsAt || now - gateBsAt > staleMs()))
+      )
+        gateBs = null;
+      return blinkBlur.evaluate({ ...g, blendshapes: gateBs, sharpness: sharpOf() });
     },
+    sampleBurstSharpness: () => sharpOf() ?? INVALID_SHARPNESS_RESULT,
+    captureShot: (opts) =>
+      captureNativeShot({
+        plugin: plug(),
+        opts,
+        activeGen,
+        flashState: fl,
+        lastLight,
+        rawLightMetrics:
+          pkt && !stale ? (pkt.lightByCandidate[candIdx] ?? pkt.frameLightFallback) : null,
+        isCaptureBad
+      }),
     async getDiagnosticsStatus() {
       const d = await call(plug()?.getDiagnostics?.());
       const r = d?.mlDelegate || ml;
@@ -314,7 +327,7 @@ export function createNativeCameraSessionAdapter(options = {}) {
     },
     resetDetection(resetLock = true) {
       blinkBlur.reset();
-      faceSnap = null;
+      [faceSnap, gateBs, gateBsAt] = [null, null, -Infinity];
       if (resetLock) (lightAnalyzer.reset(), ([lastLight, lightKey, candIdx] = [null, "", 0]));
     },
     dispose() {

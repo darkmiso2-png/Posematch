@@ -423,7 +423,7 @@ class PozyNativeMediaPlugin : Plugin() {
         }) {
             var deletedCount = 0
             deletedCount += purgeStaleFilesIn(SHOTS_DIR, includeCurrentSession)
-            deletedCount += purgeStaleFilesIn(SHARE_OUT_DIR, includeCurrentSession)
+            deletedCount += purgeStaleFilesIn(SHARE_OUT_DIR, false)
             deletedCount += purgeOrphanInboxDirs()
             call.resolve(JSObject().put("deletedCount", deletedCount))
         }

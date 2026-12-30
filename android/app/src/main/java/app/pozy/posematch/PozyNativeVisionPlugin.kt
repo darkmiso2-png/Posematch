@@ -176,6 +176,7 @@ class PozyNativeVisionPlugin : Plugin() {
                 return@runVision
             }
             session.lastAccessMs = SystemClock.elapsedRealtime()
+            val startMs = SystemClock.elapsedRealtime()
 
             val landmarker = if (requestedModel == "heavy") {
                 ensureHeavyPoseLandmarker(appCtx) ?: run {
@@ -208,25 +209,46 @@ class PozyNativeVisionPlugin : Plugin() {
                 )
                 return@runVision
             }
+            if (timeoutMs > 0L && (SystemClock.elapsedRealtime() - startMs) >= timeoutMs) {
+                call.resolve(
+                    JSObject()
+                        .put("ok", false)
+                        .put("usedModel", requestedModel)
+                        .put("timedOut", true)
+                        .put("error", "timeout")
+                )
+                return@runVision
+            }
 
-            val startMs = SystemClock.elapsedRealtime()
             var stepBitmap: Bitmap? = null
             var mpImage: MPImage? = null
             try {
-                stepBitmap = buildStepBitmap(
-                    session.bitmap, cropRect, rotationDeg, flipHorizontal, padRatio, shadowBoost
+                stepBitmap = ensureDetachedStepBitmap(
+                    session.bitmap,
+                    buildStepBitmap(
+                        session.bitmap, cropRect, rotationDeg, flipHorizontal, padRatio, shadowBoost
+                    )
                 )
                 mpImage = BitmapImageBuilder(stepBitmap).build()
                 val result = landmarker.detect(mpImage)
-                val pose = result?.landmarks()?.firstOrNull()
-                if (pose.isNullOrEmpty()) {
-                    val timedOut = timeoutMs > 0L && (SystemClock.elapsedRealtime() - startMs) >= timeoutMs
+                if (timeoutMs > 0L && (SystemClock.elapsedRealtime() - startMs) >= timeoutMs) {
                     call.resolve(
                         JSObject()
                             .put("ok", false)
                             .put("usedModel", requestedModel)
-                            .put("timedOut", timedOut)
-                            .put("error", if (timedOut) "timeout" else "no_pose_detected")
+                            .put("timedOut", true)
+                            .put("error", "timeout")
+                    )
+                    return@runVision
+                }
+                val pose = result?.landmarks()?.firstOrNull()
+                if (pose.isNullOrEmpty()) {
+                    call.resolve(
+                        JSObject()
+                            .put("ok", false)
+                            .put("usedModel", requestedModel)
+                            .put("timedOut", false)
+                            .put("error", "no_pose_detected")
                     )
                     return@runVision
                 }
@@ -289,7 +311,10 @@ class PozyNativeVisionPlugin : Plugin() {
             var stepBitmap: Bitmap? = null
             var mpImage: MPImage? = null
             try {
-                stepBitmap = buildStepBitmap(session.bitmap, cropRect, 0, false, padRatio, false)
+                stepBitmap = ensureDetachedStepBitmap(
+                    session.bitmap,
+                    buildStepBitmap(session.bitmap, cropRect, 0, false, padRatio, false)
+                )
                 mpImage = BitmapImageBuilder(stepBitmap).build()
                 val res = landmarker.detect(mpImage)
                 val faceLms = res?.faceLandmarks()?.firstOrNull()
@@ -516,6 +541,7 @@ class PozyNativeVisionPlugin : Plugin() {
                 .build()
             PoseLandmarker.createFromOptions(appCtx, opts).also { heavyPose = it }
         } catch (_: Throwable) {
+            HeavyModelDownloader.deleteCorruptModel(appCtx)
             null
         }
     }
@@ -558,6 +584,10 @@ class PozyNativeVisionPlugin : Plugin() {
         val orientation = readExifOrientation(bytes)
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        val mime = bounds.outMimeType?.lowercase().orEmpty()
+        if (mime != "image/jpeg" && mime != "image/png" && mime != "image/webp") {
+            return null
+        }
         val srcW = bounds.outWidth
         val srcH = bounds.outHeight
         if (srcW <= 0 || srcH <= 0 || srcW.toLong() * srcH.toLong() > MAX_IMAGE_PIXELS) {
@@ -651,20 +681,16 @@ class PozyNativeVisionPlugin : Plugin() {
 
     private fun decodeDataUrlSafe(raw: String): ByteArray? {
         val trimmed = raw.trim()
-        if (trimmed.isEmpty()) return null
-        val payload = if (trimmed.startsWith("data:", ignoreCase = true)) {
-            val comma = trimmed.indexOf(',')
-            if (comma < 0) return null
-            val header = trimmed.substring(0, comma).lowercase()
-            val validMime = header == "data:image/png;base64" ||
-                header == "data:image/jpeg;base64" ||
-                header == "data:image/jpg;base64" ||
-                header == "data:image/webp;base64"
-            if (!validMime) return null
-            trimmed.substring(comma + 1)
-        } else {
-            trimmed
-        }
+        if (!trimmed.startsWith("data:", ignoreCase = true)) return null
+        val comma = trimmed.indexOf(',')
+        if (comma < 0) return null
+        val header = trimmed.substring(0, comma).lowercase()
+        val validMime = header == "data:image/png;base64" ||
+            header == "data:image/jpeg;base64" ||
+            header == "data:image/jpg;base64" ||
+            header == "data:image/webp;base64"
+        if (!validMime) return null
+        val payload = trimmed.substring(comma + 1)
         if (payload.length > ((MAX_DATA_BYTES * 4L) / 3L) + 32L) return null
         return try {
             val decoded = Base64.decode(payload, Base64.DEFAULT)
@@ -672,6 +698,16 @@ class PozyNativeVisionPlugin : Plugin() {
         } catch (_: IllegalArgumentException) {
             null
         }
+    }
+
+    /**
+     * `BitmapImageContainer.close()` в MediaPipe 0.10.35 вызывает `bitmap.recycle()`.
+     * Если `stepBitmap === sessionBitmap`, возвращаем независимую копию, чтобы не уничтожить сессию.
+     */
+    private fun ensureDetachedStepBitmap(sessionBitmap: Bitmap, candidate: Bitmap): Bitmap {
+        if (candidate !== sessionBitmap) return candidate
+        return sessionBitmap.copy(Bitmap.Config.ARGB_8888, false)
+            ?: throw IllegalStateException("Failed to copy session bitmap for step")
     }
 
     private fun buildStepBitmap(

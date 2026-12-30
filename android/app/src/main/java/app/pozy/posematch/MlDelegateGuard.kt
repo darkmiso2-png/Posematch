@@ -198,11 +198,20 @@ class MlDelegateGuard(private val context: Context) {
         return synchronized(lock) {
             if (resolvedOnce) return@synchronized Pair(currentDelegate, currentFallbackReason)
             val storedReason = prefs.getString(KEY_FALLBACK_REASON, null)
+            val storedVersion = prefs.getString(KEY_APP_VERSION, null)
+            val currentVersion = readAppVersion()
+            if (
+                storedReason == REASON_GPU_BLOCKLIST &&
+                !storedVersion.isNullOrBlank() &&
+                storedVersion.trim() == currentVersion.trim()
+            ) {
+                return@synchronized Pair(DELEGATE_CPU, REASON_GPU_BLOCKLIST)
+            }
             val decision = evaluateDecision(
                 probeInFlight = prefs.getBoolean(KEY_PROBE_IN_FLIGHT, false),
                 gpuDisabledPermanent = prefs.getBoolean(KEY_GPU_DISABLED_PERMANENT, false),
-                storedVersion = prefs.getString(KEY_APP_VERSION, null),
-                currentVersion = readAppVersion(),
+                storedVersion = storedVersion,
+                currentVersion = currentVersion,
                 glRenderer = cachedGlRenderer
             )
             if (decision.delegate != DELEGATE_GPU) {

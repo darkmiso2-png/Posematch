@@ -103,30 +103,66 @@ export function checkAndroidModelsDir(modelsDir) {
   return { ok: violations.length === 0, verified, violations };
 }
 
+/** @param {string} rawUrl */
+function assertAllowedModelUrl(rawUrl) {
+  const parsed = new URL(rawUrl);
+  if (
+    parsed.protocol !== "https:" ||
+    parsed.host !== "storage.googleapis.com" ||
+    !parsed.pathname.startsWith("/mediapipe-models/")
+  ) {
+    throw new Error(`Blocked model URL: ${parsed.href}`);
+  }
+  return parsed.href;
+}
+
 /**
- * Скачивает один `.task` файл по HTTPS с проверкой хоста, потокового лимита и SHA-256.
+ * Скачивает один `.task` файл по HTTPS с проверкой каждого редиректа, потокового лимита и SHA-256.
  * @param {{ filename: string, url: string, bytes: number, sha256: string }} item
  * @param {string} destPath
  */
 async function downloadVerifiedModel(item, destPath) {
-  const parsed = new URL(item.url);
-  if (parsed.protocol !== "https:" || parsed.host !== "storage.googleapis.com") {
-    throw new Error(`Blocked model host: ${item.url}`);
+  let currentUrl = assertAllowedModelUrl(item.url);
+  let res = null;
+  for (let hop = 0; hop <= 3; hop += 1) {
+    res = await fetch(currentUrl, {
+      redirect: "manual",
+      signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS)
+    });
+    if (res.status >= 300 && res.status < 400) {
+      if (hop >= 3) throw new Error(`Too many redirects downloading ${item.filename}`);
+      const loc = res.headers.get("location");
+      if (!loc) throw new Error(`Missing redirect location for ${item.filename}`);
+      currentUrl = assertAllowedModelUrl(new URL(loc, currentUrl).href);
+      continue;
+    }
+    break;
   }
-  const res = await fetch(item.url, {
-    redirect: "follow",
-    signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS)
-  });
-  if (!res.ok) throw new Error(`HTTP ${res.status} downloading ${item.filename}`);
-  const finalUrl = new URL(res.url || item.url);
-  if (
-    finalUrl.protocol !== "https:" ||
-    finalUrl.host !== "storage.googleapis.com" ||
-    !finalUrl.pathname.startsWith("/mediapipe-models/")
-  ) {
-    throw new Error(`Blocked redirect host: ${finalUrl.href}`);
+  if (!res || !res.ok) throw new Error(`HTTP ${res?.status ?? 0} downloading ${item.filename}`);
+  const declared = Number(res.headers.get("content-length") || 0);
+  if (Number.isFinite(declared) && declared > MAX_DOWNLOAD_BYTES) {
+    throw new Error(`Download too large for ${item.filename}: ${declared}`);
   }
-  const buf = Buffer.from(await res.arrayBuffer());
+  const chunks = [];
+  let total = 0;
+  const reader = res.body?.getReader?.();
+  if (reader) {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_DOWNLOAD_BYTES) {
+        await reader.cancel().catch(() => {});
+        throw new Error(`Stream exceeded max bytes for ${item.filename}: ${total}`);
+      }
+      chunks.push(Buffer.from(value));
+    }
+  } else {
+    const rawBuf = Buffer.from(await res.arrayBuffer());
+    total = rawBuf.length;
+    chunks.push(rawBuf);
+  }
+  const buf = Buffer.concat(chunks, total);
   if (buf.length > MAX_DOWNLOAD_BYTES || buf.length !== item.bytes) {
     throw new Error(`Invalid download size for ${item.filename}: ${buf.length}`);
   }

@@ -214,7 +214,7 @@ export function cleanupNativeShotFile(filePath) {
 /**
  * Очищает временные файлы (`pozy_shots`, `pozy_share_out`, осиротевший inbox).
  * При `includeCurrentSession: true` удаляет и кэш снимков текущей сессии (сброс кэша в Настройках).
- * @param {{ includeCurrentSession?: boolean }} [options]
+ * @param {{ includeCurrentSession?: boolean, throwOnError?: boolean }} [options]
  * @returns {Promise<{ deletedCount: number }>}
  */
 export async function purgeNativeShotCache(options = {}) {
@@ -232,7 +232,8 @@ export async function purgeNativeShotCache(options = {}) {
         ? res.deletedCount
         : 0;
     return { deletedCount: count };
-  } catch {
+  } catch (err) {
+    if (options?.throwOnError) throw err;
     return { deletedCount: 0 };
   }
 }

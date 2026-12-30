@@ -46,21 +46,37 @@ android {
 tasks.register('verifyAndroidBundledModels') {
     doLast {
         def modelsDir = file('src/main/assets/models')
-        def expectedSizes = [
-            'pose_landmarker_lite.task': 5777746L,
-            'face_landmarker.task': 3758596L
+        def expectedModels = [
+            'pose_landmarker_lite.task': [
+                bytes: 5777746L,
+                sha256: '59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a'
+            ],
+            'face_landmarker.task': [
+                bytes: 3758596L,
+                sha256: '64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff'
+            ]
         ]
         if (!modelsDir.isDirectory()) {
             throw new GradleException("Missing MediaPipe models directory: ${modelsDir}. Run: node scripts/sync-android-models.mjs")
         }
-        expectedSizes.each { name, expectedLen ->
+        expectedModels.each { name, spec ->
             def f = new File(modelsDir, name)
-            if (!f.isFile() || f.length() != expectedLen) {
-                throw new GradleException("Invalid or missing MediaPipe model ${f} (size=${f.exists() ? f.length() : -1}, expected=${expectedLen}). Run: node scripts/sync-android-models.mjs")
+            if (!f.isFile() || f.length() != spec.bytes) {
+                throw new GradleException("Invalid or missing MediaPipe model ${f} (size=${f.exists() ? f.length() : -1}, expected=${spec.bytes}). Run: node scripts/sync-android-models.mjs")
+            }
+            def md = java.security.MessageDigest.getInstance('SHA-256')
+            f.withInputStream { input ->
+                byte[] buf = new byte[16384]
+                int n
+                while ((n = input.read(buf)) > 0) md.update(buf, 0, n)
+            }
+            def actualSha = md.digest().collect { String.format('%02x', it) }.join('')
+            if (!actualSha.equalsIgnoreCase(spec.sha256)) {
+                throw new GradleException("SHA-256 mismatch for ${f}: ${actualSha} (expected=${spec.sha256}). Run: node scripts/sync-android-models.mjs")
             }
         }
         modelsDir.listFiles()?.each { f ->
-            if (!expectedSizes.containsKey(f.name)) {
+            if (!expectedModels.containsKey(f.name)) {
                 throw new GradleException("Unexpected or forbidden asset in APK models dir: ${f.name}. Remove it before bundling.")
             }
         }
