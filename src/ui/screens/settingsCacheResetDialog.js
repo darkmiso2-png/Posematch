@@ -1,18 +1,25 @@
 import { AudioFX } from "../../services/audioFx.js";
+import { isNativeCapacitorRuntime } from "../../services/capacitorRuntime.js";
 import { Haptics } from "../../services/hapticsService.js";
 import { markI18n } from "../i18nDom.js";
 import { createUiIcon } from "../uiIcons.js";
 
 /**
- * Доступный диалог подтверждения сброса кэша Service Worker (`role="alertdialog"`).
- * Предупреждает, что нескачанные снимки текущей сессии Галереи пропадут после перезагрузки.
+ * Доступный диалог подтверждения сброса кэша приложения (`role="alertdialog"`).
+ * На вебе предупреждает о сбросе кэша Service Worker и перезагрузке; в нативе — об очистке
+ * временных снимков сессии и кэша вырезок без удаления сохранённых поз и настроек.
  * @param {{
+ *   isNative?: boolean,
+ *   lang?: import("../../core/types.js").UiLang,
  *   onConfirm: () => void,
  *   onCancel?: () => void,
  *   onOpenChange?: (open: boolean) => void
  * }} callbacks
  */
 export function createSettingsCacheResetDialog(callbacks) {
+  const isNative =
+    typeof callbacks.isNative === "boolean" ? callbacks.isNative : isNativeCapacitorRuntime();
+  const initialLang = callbacks.lang || "RU";
   let isOpen = false;
   /** @type {HTMLElement | null} */
   let openerEl = null;
@@ -39,13 +46,13 @@ export function createSettingsCacheResetDialog(callbacks) {
   const title = document.createElement("h2");
   title.id = "cache-reset-title";
   title.className = "cache-reset-title";
-  markI18n(title, "set.cacheDlgTitle");
+  markI18n(title, isNative ? "set.cacheDlgTitleNative" : "set.cacheDlgTitle", "text", initialLang);
   head.append(iconWrap, title);
 
   const desc = document.createElement("p");
   desc.id = "cache-reset-desc";
   desc.className = "cache-reset-desc";
-  markI18n(desc, "set.cacheDlgDesc");
+  markI18n(desc, isNative ? "set.cacheDlgDescNative" : "set.cacheDlgDesc", "text", initialLang);
 
   const actionsRow = document.createElement("div");
   actionsRow.className = "cache-reset-actions";
@@ -54,13 +61,20 @@ export function createSettingsCacheResetDialog(callbacks) {
   cancelBtn.type = "button";
   cancelBtn.className = "cache-reset-btn cache-reset-btn--cancel";
   cancelBtn.dataset.action = "cache-reset-cancel";
-  markI18n(cancelBtn, "common.cancel");
+  cancelBtn.setAttribute("data-action", "cache-reset-cancel");
+  markI18n(cancelBtn, "common.cancel", "text", initialLang);
 
   const confirmBtn = document.createElement("button");
   confirmBtn.type = "button";
   confirmBtn.className = "cache-reset-btn cache-reset-btn--danger";
   confirmBtn.dataset.action = "cache-reset-confirm";
-  markI18n(confirmBtn, "set.cacheDlgConfirm");
+  confirmBtn.setAttribute("data-action", "cache-reset-confirm");
+  markI18n(
+    confirmBtn,
+    isNative ? "set.cacheDlgConfirmNative" : "set.cacheDlgConfirm",
+    "text",
+    initialLang
+  );
 
   actionsRow.append(cancelBtn, confirmBtn);
   dialog.append(head, desc, actionsRow);

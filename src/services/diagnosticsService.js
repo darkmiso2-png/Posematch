@@ -3,7 +3,13 @@ import { SHELL_CACHE_NAME } from "../core/pwaLogic.js";
 import { getFlashDiagnosticsSnapshot } from "./cameraFlashService.js";
 import { getActiveVideoTrack } from "./cameraService.js";
 import { getActiveCameraAdapter, getConfiguredCameraBackend } from "./cameraSessionAdapter.js";
-import { getNativePlatform, isNativeCapacitorRuntime } from "./capacitorRuntime.js";
+import {
+  getCapacitorPlugin,
+  getNativePlatform,
+  isNativeCapacitorRuntime
+} from "./capacitorRuntime.js";
+import { clearAllCutouts } from "./cutoutCacheService.js";
+import { purgeNativeShotCache } from "./nativeMediaBridge.js";
 
 /** @type {import("../core/diagnosticsLogic.js").DiagnosticErrorEntry[]} */
 let errorBuffer = [];
@@ -104,6 +110,78 @@ function detectServiceWorkerStatus() {
   return navigator.serviceWorker?.controller ? "active" : "inactive";
 }
 
+/** @param {unknown} raw @returns {{ heavyModelReady: boolean, heavyModelBytes: number, heavyDownloading: boolean } | null} */
+function normalizeVisionStatus(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const r = /** @type {Record<string, unknown>} */ (raw);
+  const bytes = Number(r.heavyModelBytes);
+  return {
+    heavyModelReady: Boolean(r.heavyModelReady),
+    heavyModelBytes: Number.isFinite(bytes) && bytes > 0 ? Math.trunc(bytes) : 0,
+    heavyDownloading: Boolean(r.heavyDownloading)
+  };
+}
+
+/** @param {unknown} v @param {string} fallback @returns {string} */
+const nonEmptyStr = (v, fallback) => (typeof v === "string" && v.trim() ? v.trim() : fallback);
+
+/** @returns {Promise<{ heavyModelReady: boolean, heavyModelBytes: number, heavyDownloading: boolean } | null>} */
+async function readNativeVisionStatus() {
+  const vision = getCapacitorPlugin("PozyNativeVision");
+  if (!vision || typeof vision.getVisionStatus !== "function") return null;
+  try {
+    return normalizeVisionStatus(await vision.getVisionStatus());
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Собирает диагностику напрямую от `PozyNativeCamera` и `PozyNativeVision` при неактивной камере.
+ * @returns {Promise<{ camera: string, flash: import("../core/diagnosticsLogic.js").FlashDiagnosticsInfo, backend: import("../core/cameraAdapterTypes.js").CameraAdapterKind, nativeEngine: import("../core/cameraAdapterTypes.js").NativeCameraEngineDiagnostics }>}
+ */
+async function collectNativePluginDiagnostics() {
+  const cam = getCapacitorPlugin("PozyNativeCamera");
+  const vision = getCapacitorPlugin("PozyNativeVision");
+  const [camRes, visionRes] = await Promise.allSettled([
+    cam?.getDiagnostics ? Promise.resolve(cam.getDiagnostics()) : Promise.resolve(null),
+    vision?.getVisionStatus ? Promise.resolve(vision.getVisionStatus()) : Promise.resolve(null)
+  ]);
+  const camDiag =
+    camRes.status === "fulfilled" && camRes.value && typeof camRes.value === "object"
+      ? camRes.value
+      : null;
+  const visionDiag =
+    visionRes.status === "fulfilled" ? normalizeVisionStatus(visionRes.value) : null;
+  const cameraStack = nonEmptyStr(camDiag?.cameraStack, "camerax");
+  const permission = nonEmptyStr(camDiag?.permission, camDiag ? "unknown" : "unavailable");
+  const mlDelegate =
+    camDiag?.mlDelegate === "gpu" ||
+    camDiag?.mlDelegate === "cpu" ||
+    camDiag?.mlDelegate === "error"
+      ? camDiag.mlDelegate
+      : "unknown";
+  const gpuFallbackReason = nonEmptyStr(camDiag?.gpuFallbackReason, "") || null;
+  return {
+    backend: "native",
+    camera: `${cameraStack} (permission: ${permission})`,
+    flash: {
+      torchSupported: Boolean(camDiag?.torchSupported),
+      facingMode: "",
+      lastFlashMode: "off",
+      lastFlashMethod: "none"
+    },
+    nativeEngine: {
+      cameraStack,
+      mlDelegate,
+      gpuFallbackReason,
+      heavyModelReady: Boolean(visionDiag?.heavyModelReady),
+      heavyModelBytes: visionDiag?.heavyModelBytes ?? 0,
+      heavyDownloading: Boolean(visionDiag?.heavyDownloading)
+    }
+  };
+}
+
 /**
  * Собирает снимок диагностической информации для отчёта.
  * @returns {Promise<import("../core/diagnosticsLogic.js").DiagnosticsSnapshot>}
@@ -111,41 +189,94 @@ function detectServiceWorkerStatus() {
 export async function collectDiagnosticsSnapshot() {
   const nav = typeof navigator !== "undefined" ? navigator : null;
   const uaData = /** @type {{ userAgentData?: { platform?: string } } | null} */ (nav);
+  const isNative = isNativeCapacitorRuntime();
   const activeAdapter = getActiveCameraAdapter();
   let camera = "unavailable";
   /** @type {import("../core/diagnosticsLogic.js").FlashDiagnosticsInfo | null} */
   let flash = null;
   /** @type {import("../core/cameraAdapterTypes.js").CameraAdapterKind} */
   let backend = getConfiguredCameraBackend();
+  /** @type {import("../core/cameraAdapterTypes.js").NativeCameraEngineDiagnostics | null} */
+  let nativeEngine = null;
 
   if (activeAdapter && typeof activeAdapter.getDiagnosticsStatus === "function") {
     const status = await activeAdapter.getDiagnosticsStatus();
     camera = status?.camera || "unknown";
     flash = status?.flash ?? null;
     backend = status?.backend || activeAdapter.kind || "web";
+    nativeEngine = status?.nativeEngine ? { ...status.nativeEngine } : null;
+    if (backend === "native" || activeAdapter.kind === "native") {
+      const vision = await readNativeVisionStatus();
+      if (vision) {
+        nativeEngine = {
+          cameraStack: nativeEngine?.cameraStack || "camerax",
+          mlDelegate: nativeEngine?.mlDelegate || "unknown",
+          gpuFallbackReason: nativeEngine?.gpuFallbackReason ?? null,
+          ...nativeEngine,
+          heavyModelReady: nativeEngine?.heavyModelReady ?? vision.heavyModelReady,
+          heavyModelBytes: nativeEngine?.heavyModelBytes ?? vision.heavyModelBytes,
+          heavyDownloading: nativeEngine?.heavyDownloading ?? vision.heavyDownloading
+        };
+      }
+    }
+  } else if (isNative) {
+    ({ camera, flash, backend, nativeEngine } = await collectNativePluginDiagnostics());
   } else {
     camera = await detectCameraStatus();
     flash = getFlashDiagnosticsSnapshot(getActiveVideoTrack());
   }
 
-  const isNative = isNativeCapacitorRuntime();
-  const platform = isNative
-    ? `capacitor-${getNativePlatform()}`
-    : uaData?.userAgentData?.platform || nav?.platform || "unknown";
-
   return {
     appVersion: APP_VERSION,
     cacheName: SHELL_CACHE_NAME,
     userAgent: nav?.userAgent || "unknown",
-    platform,
+    platform: isNative
+      ? `capacitor-${getNativePlatform()}`
+      : uaData?.userAgentData?.platform || nav?.platform || "unknown",
     webgl: detectWebGlStatus(),
     camera,
     backend,
+    ...(nativeEngine ? { nativeEngine } : {}),
     flash,
     serviceWorker: detectServiceWorkerStatus(),
     errors: [...errorBuffer],
     collectedAt: Date.now()
   };
+}
+
+/**
+ * Очищает временный нативный кэш (снимки сессии, вырезки «Призрака», IMAGE-модели)
+ * через `Promise.allSettled`, не затрагивая `localStorage` (настройки и позы).
+ * @param {{ onClearShots?: () => void }} [options]
+ * @returns {Promise<{ ok: boolean, deletedFiles: number }>}
+ */
+export async function resetNativeAppCache(options = {}) {
+  const clearCutouts = async () => {
+    await clearAllCutouts();
+  };
+  const clearShots = async () => {
+    if (typeof options?.onClearShots === "function") await options.onClearShots();
+  };
+  const disposeVision = async () => {
+    const vision = getCapacitorPlugin("PozyNativeVision");
+    if (vision && typeof vision.disposeImageModels === "function") {
+      await vision.disposeImageModels();
+    }
+  };
+  const results = await Promise.allSettled([
+    purgeNativeShotCache({ includeCurrentSession: true }),
+    clearCutouts(),
+    clearShots(),
+    disposeVision()
+  ]);
+  const purgeRes = results[0];
+  const deletedFiles =
+    purgeRes.status === "fulfilled" &&
+    typeof purgeRes.value?.deletedCount === "number" &&
+    Number.isFinite(purgeRes.value.deletedCount)
+      ? Math.max(0, Math.trunc(purgeRes.value.deletedCount))
+      : 0;
+  return { ok: results.every((r) => r.status === "fulfilled"), deletedFiles };
 }
 
 /**

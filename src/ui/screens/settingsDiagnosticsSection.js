@@ -2,9 +2,11 @@ import { SUPPORT_ISSUE_URL, formatDiagnosticsReport } from "../../core/diagnosti
 import { t } from "../../core/i18n.js";
 import { AudioFX } from "../../services/audioFx.js";
 import { playErrorThud } from "../../services/audioFxV13.js";
+import { isNativeCapacitorRuntime } from "../../services/capacitorRuntime.js";
 import { copyTextSafe } from "../../services/clipboardService.js";
 import {
   collectDiagnosticsSnapshot,
+  resetNativeAppCache,
   resetServiceWorkerCache
 } from "../../services/diagnosticsService.js";
 import { Haptics } from "../../services/hapticsService.js";
@@ -39,14 +41,16 @@ function createRowContent(titleKey, subKey, iconName) {
 }
 
 /**
- * Секция «Диагностика» в Настройках: копирование отчёта, сброс кэша SW и ссылка поддержки.
+ * Секция «Диагностика» в Настройках: копирование отчёта, сброс кэша и ссылка поддержки.
  * @param {{
  *   onToast?: (text: string, opts?: { star?: boolean, tone?: "default" | "error" }) => void,
  *   onReload?: () => void,
+ *   onClearShots?: () => void,
  *   onDialogOpenChange?: (open: boolean) => void
  * }} [actions]
  */
 export function createDiagnosticsSection(actions = {}) {
+  const isNative = isNativeCapacitorRuntime();
   const card = createSettingsCard();
   let isBusy = false;
   let destroyed = false;
@@ -67,6 +71,7 @@ export function createDiagnosticsSection(actions = {}) {
   copyBtn.type = "button";
   copyBtn.className = "set-row";
   copyBtn.dataset.action = "copy-diagnostics";
+  copyBtn.setAttribute("data-action", "copy-diagnostics");
   const copyContent = createRowContent("set.diagCopy", "set.diagCopySub", "download");
   copyBtn.append(copyContent.copy, copyContent.val);
   copyBtn.addEventListener("click", () => {
@@ -102,6 +107,31 @@ export function createDiagnosticsSection(actions = {}) {
   const runCacheReset = () => {
     if (isBusy) return;
     isBusy = true;
+    if (isNativeCapacitorRuntime()) {
+      void resetNativeAppCache({ onClearShots: actions.onClearShots })
+        .then((res) => {
+          isBusy = false;
+          if (destroyed) return;
+          const curLang = getState().settings.lang;
+          if (res.ok) {
+            AudioFX.opticalDroplet(true);
+            Haptics.tick();
+            actions.onToast?.(t("set.diagClearedNative", curLang), { star: true });
+          } else {
+            playErrorThud(false);
+            Haptics.tick();
+            actions.onToast?.(t("set.diagResetErr", curLang), { tone: "error" });
+          }
+        })
+        .catch(() => {
+          isBusy = false;
+          if (destroyed) return;
+          playErrorThud(false);
+          Haptics.tick();
+          actions.onToast?.(t("set.diagResetErr", getState().settings.lang), { tone: "error" });
+        });
+      return;
+    }
     void resetServiceWorkerCache()
       .then((res) => {
         if (destroyed) {
@@ -142,6 +172,7 @@ export function createDiagnosticsSection(actions = {}) {
   };
 
   const resetDialog = createSettingsCacheResetDialog({
+    isNative,
     onConfirm: runCacheReset,
     onOpenChange: actions.onDialogOpenChange
   });
@@ -150,7 +181,12 @@ export function createDiagnosticsSection(actions = {}) {
   resetBtn.type = "button";
   resetBtn.className = "set-row";
   resetBtn.dataset.action = "reset-sw-cache";
-  const resetContent = createRowContent("set.diagReset", "set.diagResetSub", "reset");
+  resetBtn.setAttribute("data-action", "reset-sw-cache");
+  const resetContent = createRowContent(
+    "set.diagReset",
+    isNative ? "set.diagResetSubNative" : "set.diagResetSub",
+    "reset"
+  );
   resetBtn.append(resetContent.copy, resetContent.val);
   resetBtn.addEventListener("click", () => {
     if (isBusy) return;
@@ -162,6 +198,7 @@ export function createDiagnosticsSection(actions = {}) {
   const issueLink = document.createElement("a");
   issueLink.className = "set-row";
   issueLink.dataset.action = "report-issue";
+  issueLink.setAttribute("data-action", "report-issue");
   issueLink.href = SUPPORT_ISSUE_URL;
   issueLink.target = "_blank";
   issueLink.rel = "noopener noreferrer";

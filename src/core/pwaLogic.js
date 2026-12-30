@@ -7,7 +7,7 @@ import {
 } from "./voicePackLogic.js";
 
 const CACHE_PREFIX = "posematch-";
-export const SHELL_CACHE_NAME = "posematch-shell-v5";
+export const SHELL_CACHE_NAME = "posematch-shell-v6";
 export const CDN_CACHE_NAME = "posematch-cdn-v1";
 export const PACKS_CACHE_NAME = "posematch-packs-v1";
 export { SHARE_TARGET_CACHE_NAME, VOICE_CACHE_NAME };

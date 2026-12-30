@@ -55,6 +55,7 @@ export const PRECACHE_UI_URLS = [
   "./src/ui/mistLoaderDom.js",
   "./src/ui/mistLoaderStateHelpers.js",
   "./src/ui/nativeBackHandler.js",
+  "./src/ui/nativeCameraViewportSync.js",
   "./src/ui/opalGlint.js",
   "./src/ui/overlayRenderer.js",
   "./src/ui/overlayStyleRenderer.js",

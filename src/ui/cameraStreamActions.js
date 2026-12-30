@@ -22,6 +22,8 @@ import { createCameraStreamConnector } from "./cameraStreamConnect.js";
  *   clearDetectionState: () => void,
  *   onCancelBurst?: () => void, onCancelTimer?: () => void,
  *   onStreamReady?: (info: { facingMode: "user" | "environment" | "" }) => void,
+ *   onStreamInactive?: () => void,
+ *   getInitialViewportBounds?: () => import("../core/cameraAdapterTypes.js").NativeViewportBounds | null,
  *   onToast?: (text: string, opts?: { tone?: "default" | "error", durationMs?: number }) => void,
  *   mistLoader?: import("../core/types.js").MistLoaderController | null
  * }} deps
@@ -56,12 +58,14 @@ export function createCameraStreamActions(deps) {
     const st = getState();
     const hdQuality = st.settings.hdQuality;
     if (adapter) {
+      const viewportBounds = deps.getInitialViewportBounds?.() ?? undefined;
       return adapter.start({
         connectGen,
         deviceId: id,
         preferredFacingMode: facing,
         hdQuality,
         mirrorFrontCamera: st.settings.mirrorFrontCamera,
+        ...(viewportBounds ? { viewportBounds } : {}),
         engineProfile: st.settings.engineProfile,
         onTrackEnded: handleTrackEnded
       });
@@ -147,6 +151,7 @@ export function createCameraStreamActions(deps) {
     applyConnected,
     cancelPending,
     clearDetectionState: deps.clearDetectionState,
+    onConnectInactive: deps.onStreamInactive,
     emitErr,
     onToast: deps.onToast,
     mistLoader: deps.mistLoader
@@ -156,6 +161,7 @@ export function createCameraStreamActions(deps) {
     if (!deps.isActive() || isSwitchingCamera || getState().currentScreen !== "camera") return;
     cancelPending();
     deps.clearDetectionState();
+    deps.onStreamInactive?.();
     if (typeof document !== "undefined" && document.hidden) return void deps.deactivate();
     updateRuntime({ cameraReady: false, cameraError: null });
     void connectCamera();

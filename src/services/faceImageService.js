@@ -228,10 +228,34 @@ export function createFaceImageService(options = {}) {
   return { detectFaceOnImage, disposeFaceImageLandmarker };
 }
 
+/**
+ * @typedef {{
+ *   detectFaceOnImage: (img: HTMLImageElement | HTMLCanvasElement, lang?: unknown) => Promise<{ found: boolean, faceData: import("../core/faceTypes.js").FaceReferencePose | null, blendshapes: import("../core/faceTypes.js").FaceBlendshapeCategory[] | null, error?: string }>,
+ *   disposeFaceImageLandmarker: () => Promise<void>
+ * }} NativeFaceImageProvider
+ */
+
+/** @type {NativeFaceImageProvider | null} */
+let nativeFaceImageProvider = null;
+
+/**
+ * Регистрирует (или снимает при `null`) нативный провайдер статичной IMAGE-детекции лица.
+ * @param {NativeFaceImageProvider | null} provider
+ */
+export function setNativeFaceImageProvider(provider) {
+  nativeFaceImageProvider =
+    provider && typeof provider.detectFaceOnImage === "function" ? provider : null;
+}
+
 const defaultFaceImageService = createFaceImageService();
 
 /** @param {HTMLImageElement | HTMLCanvasElement} img @param {unknown} [lang] */
 export const detectFaceOnImage = (img, lang = "RU") =>
-  defaultFaceImageService.detectFaceOnImage(img, lang);
+  nativeFaceImageProvider
+    ? nativeFaceImageProvider.detectFaceOnImage(img, lang)
+    : defaultFaceImageService.detectFaceOnImage(img, lang);
+
 export const disposeFaceImageLandmarker = () =>
-  defaultFaceImageService.disposeFaceImageLandmarker();
+  nativeFaceImageProvider?.disposeFaceImageLandmarker
+    ? nativeFaceImageProvider.disposeFaceImageLandmarker()
+    : defaultFaceImageService.disposeFaceImageLandmarker();

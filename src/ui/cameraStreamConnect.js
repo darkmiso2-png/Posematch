@@ -25,6 +25,7 @@ import { getState, updateRuntime } from "../state/store.js";
  * @property {(res: import("../core/cameraConstraintsLogic.js").StartCameraResult, pref: "user" | "environment" | "", ses: number, mist: number | undefined, retryDevs: boolean) => Promise<void>} applyConnected
  * @property {() => void} cancelPending
  * @property {() => void} clearDetectionState
+ * @property {() => void} [onConnectInactive]
  * @property {(msg: string) => void} emitErr
  * @property {(text: string, opts?: { tone?: "default" | "error", durationMs?: number }) => void} [onToast]
  * @property {import("../core/types.js").MistLoaderController | null} [mistLoader]
@@ -72,7 +73,10 @@ export function createCameraStreamConnector(deps) {
         deps.mistLoader?.hideImmediate(mist);
         throw err;
       }
-      if (res.aborted) return void deps.mistLoader?.hideImmediate(mist);
+      if (res.aborted) {
+        deps.onConnectInactive?.();
+        return void deps.mistLoader?.hideImmediate(mist);
+      }
       if (myOpenSeq !== openSeq || !deps.isSessionValid(mySession)) {
         deps.mistLoader?.hideImmediate(mist);
         return void (myOpenSeq === openSeq && deps.stopActiveStream());
@@ -110,6 +114,7 @@ export function createCameraStreamConnector(deps) {
           : res.errorInfo || null;
       const locErr = locInfo?.message || res.error;
       deps.cameraView.setCameraErrorInfo(locInfo);
+      deps.onConnectInactive?.();
       updateRuntime({ cameraReady: false, cameraError: locErr });
       deps.cancelPending();
       deps.clearDetectionState();

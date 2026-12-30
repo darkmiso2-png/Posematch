@@ -161,7 +161,12 @@ export function createCameraFrameGates(options = {}) {
     /** @param {import("../core/faceTypes.js").FaceLandmarkerDetectResult} face */
     const evalFaceAndGaze = (face, runFace, runGaze = true) => {
       if (Array.isArray(face.blendshapes)) {
-        lastFaceBlendshapes = { blendshapes: face.blendshapes, timestampMs: p.now };
+        const faceTs =
+          typeof p.preDetectedFaceTimestampMs === "number" &&
+          Number.isFinite(p.preDetectedFaceTimestampMs)
+            ? p.preDetectedFaceTimestampMs
+            : p.now;
+        lastFaceBlendshapes = { blendshapes: face.blendshapes, timestampMs: faceTs };
       }
       if (runFace) {
         faceResult = faceAnalyzer.analyze({

@@ -10,6 +10,8 @@ class MainActivity : BridgeActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         registerPlugin(PozyNativeMediaPlugin::class.java)
         registerPlugin(PozyShareIntentPlugin::class.java)
+        registerPlugin(PozyNativeCameraPlugin::class.java)
+        registerPlugin(PozyNativeVisionPlugin::class.java)
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
     }

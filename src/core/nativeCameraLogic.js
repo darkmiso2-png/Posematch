@@ -180,8 +180,8 @@ function normalizeFacePayload(rawFace, receivedAtMs) {
       : null;
   if (!faceLandmarks && Array.isArray(rf.eyeLandmarks) && rf.eyeLandmarks.length > 0) {
     const sparse = Array.from({ length: FACE_TOTAL_LANDMARKS }, () => ({
-      x: 0.5,
-      y: 0.5,
+      x: Number.NaN,
+      y: Number.NaN,
       z: 0,
       visibility: 0
     }));
@@ -268,12 +268,20 @@ export function normalizeNativeTelemetryPacket(raw, receivedAtMs = Date.now()) {
   const worldMap = new WeakMap();
   const rawCands = Array.isArray(r.candidatesFlat) ? r.candidatesFlat : [];
   const rawWorlds = Array.isArray(r.worldCandidatesFlat) ? r.worldCandidatesFlat : [];
+  const rawLight = Array.isArray(r.lightByCandidate) ? r.lightByCandidate : [];
+  const rawSharp = Array.isArray(r.sharpnessByCandidate) ? r.sharpnessByCandidate : [];
+  /** @type {(import("./engineTypes.js").FrameLightMetrics | null)[]} */
+  const lightByCandidate = [];
+  /** @type {(import("./blinkBlurGateLogic.js").LaplacianSharpnessResult | null)[]} */
+  const sharpnessByCandidate = [];
   for (let i = 0; i < rawCands.length; i += 1) {
     const pose = decodeFlatLandmarks(rawCands[i], TOTAL_LANDMARKS);
     if (!pose) continue;
     candidates.push(pose);
     const world = decodeFlatLandmarks(rawWorlds[i], TOTAL_LANDMARKS);
     if (world) worldMap.set(pose, world);
+    if (i < rawLight.length) lightByCandidate.push(normalizeLightMetrics(rawLight[i]));
+    if (i < rawSharp.length) sharpnessByCandidate.push(normalizeSharpness(rawSharp[i]));
   }
   const num = (/** @type {unknown} */ v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
   return {
@@ -286,13 +294,9 @@ export function normalizeNativeTelemetryPacket(raw, receivedAtMs = Date.now()) {
     candidates,
     resolveWorldLandmarks: (pose) => (pose ? (worldMap.get(pose) ?? null) : null),
     faceDetection: normalizeFacePayload(r.face, safeNow),
-    lightByCandidate: Array.isArray(r.lightByCandidate)
-      ? r.lightByCandidate.map(normalizeLightMetrics)
-      : [],
+    lightByCandidate,
     frameLightFallback: normalizeLightMetrics(r.frameLightFallback),
-    sharpnessByCandidate: Array.isArray(r.sharpnessByCandidate)
-      ? r.sharpnessByCandidate.map(normalizeSharpness)
-      : [],
+    sharpnessByCandidate,
     frameSharpnessFallback: normalizeSharpness(r.frameSharpnessFallback),
     receivedAtMs: safeNow
   };

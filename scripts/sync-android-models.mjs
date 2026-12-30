@@ -9,8 +9,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const DEFAULT_ASSETS_SUBDIR = path.join("android", "app", "src", "main", "assets", "models");
-const DEFAULT_LOCAL_CACHE_DIR = "C:\\Antigravity-ref\\pozy-moc-baseline\\_mp-cache";
 const MAX_DOWNLOAD_BYTES = 40_000_000;
+const DOWNLOAD_TIMEOUT_MS = 30_000;
 
 /**
  * Единый реестр моделей MediaPipe Tasks Vision и их проверенных SHA-256.
@@ -68,12 +68,14 @@ export function checkAndroidModelsDir(modelsDir) {
     return { ok: false, verified, violations: [`Models directory missing: ${modelsDir}`] };
   }
   const bundled = ANDROID_MODEL_MANIFEST.filter((m) => m.bundled);
-  const forbidden = ANDROID_MODEL_MANIFEST.filter((m) => !m.bundled);
+  const bundledNames = new Set(bundled.map((m) => m.filename));
+  const forbiddenNames = new Set(ANDROID_MODEL_MANIFEST.filter((m) => !m.bundled).map((m) => m.filename));
 
-  for (const item of forbidden) {
-    const target = path.join(modelsDir, item.filename);
-    if (fs.existsSync(target)) {
-      violations.push(`Forbidden on-demand model found in APK assets: ${item.filename}`);
+  for (const entry of fs.readdirSync(modelsDir)) {
+    if (forbiddenNames.has(entry)) {
+      violations.push(`Forbidden on-demand model found in APK assets: ${entry}`);
+    } else if (!bundledNames.has(entry)) {
+      violations.push(`Unexpected file found in APK models directory: ${entry}`);
     }
   }
   for (const item of bundled) {
@@ -111,10 +113,17 @@ async function downloadVerifiedModel(item, destPath) {
   if (parsed.protocol !== "https:" || parsed.host !== "storage.googleapis.com") {
     throw new Error(`Blocked model host: ${item.url}`);
   }
-  const res = await fetch(item.url, { redirect: "follow" });
+  const res = await fetch(item.url, {
+    redirect: "follow",
+    signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS)
+  });
   if (!res.ok) throw new Error(`HTTP ${res.status} downloading ${item.filename}`);
   const finalUrl = new URL(res.url || item.url);
-  if (finalUrl.protocol !== "https:" || finalUrl.host !== "storage.googleapis.com") {
+  if (
+    finalUrl.protocol !== "https:" ||
+    finalUrl.host !== "storage.googleapis.com" ||
+    !finalUrl.pathname.startsWith("/mediapipe-models/")
+  ) {
     throw new Error(`Blocked redirect host: ${finalUrl.href}`);
   }
   const buf = Buffer.from(await res.arrayBuffer());
@@ -137,7 +146,8 @@ async function downloadVerifiedModel(item, destPath) {
 export async function syncAndroidModels(options = {}) {
   const rootDir = options.rootDir || path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
   const modelsDir = options.modelsDir || path.join(rootDir, DEFAULT_ASSETS_SUBDIR);
-  const cacheDirs = options.cacheDirs || [DEFAULT_LOCAL_CACHE_DIR];
+  const envCache = process.env.POZY_MODEL_CACHE_DIR?.trim();
+  const cacheDirs = options.cacheDirs || (envCache ? [envCache] : []);
   fs.mkdirSync(modelsDir, { recursive: true });
 
   for (const item of ANDROID_MODEL_MANIFEST) {

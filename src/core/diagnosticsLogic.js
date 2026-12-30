@@ -20,7 +20,7 @@ export const SUPPORT_ISSUE_URL = "https://github.com/darkmiso2-png/Posematch/iss
  * @property {boolean} torchSupported
  * @property {"user" | "environment" | ""} facingMode
  * @property {import("./types.js").FlashMode} lastFlashMode
- * @property {"torch" | "screen" | "none"} lastFlashMethod
+ * @property {"hardware" | "torch" | "screen" | "none"} lastFlashMethod
  *
  * @typedef {Object} DiagnosticsSnapshot
  * @property {string} appVersion
@@ -30,6 +30,7 @@ export const SUPPORT_ISSUE_URL = "https://github.com/darkmiso2-png/Posematch/iss
  * @property {WebGlStatus} webgl
  * @property {string} camera
  * @property {import("./cameraAdapterTypes.js").CameraAdapterKind} [backend]
+ * @property {import("./cameraAdapterTypes.js").NativeCameraEngineDiagnostics | null} [nativeEngine]
  * @property {FlashDiagnosticsInfo | null} [flash]
  * @property {string} serviceWorker
  * @property {readonly DiagnosticErrorEntry[]} errors
@@ -118,6 +119,26 @@ function formatFlashFacingLabel(facing, lang = "RU") {
 }
 
 /**
+ * @param {import("./cameraAdapterTypes.js").NativeCameraEngineDiagnostics} ne
+ * @param {unknown} [lang]
+ * @returns {string}
+ */
+function formatNativeEngineLine(ne, lang = "RU") {
+  const rawStack =
+    typeof ne.cameraStack === "string" && ne.cameraStack.trim() ? ne.cameraStack.trim() : "camerax";
+  const stack = rawStack.toLowerCase() === "camerax" ? "CameraX" : rawStack;
+  const delegate =
+    typeof ne.mlDelegate === "string" && ne.mlDelegate.trim() ? ne.mlDelegate.trim() : "unknown";
+  const reason =
+    typeof ne.gpuFallbackReason === "string" && ne.gpuFallbackReason.trim()
+      ? truncateText(ne.gpuFallbackReason, 80)
+      : "";
+  const fallback = reason ? `, gpuFallbackReason=${reason}` : "";
+  const heavy = ne.heavyModelReady ? "ready" : ne.heavyDownloading ? "downloading" : "on-demand";
+  return t("diag.nativeEngine", lang, { stack, delegate, fallback, heavy });
+}
+
+/**
  * Форматирует компактный читаемый отчёт диагностики для копирования в буфер обмена (`RU | EN`).
  * @param {DiagnosticsSnapshot} snapshot
  * @param {unknown} [lang]
@@ -142,6 +163,10 @@ export function formatDiagnosticsReport(snapshot, lang = "RU") {
         method: flashMethod
       })
     : t("diag.flashNone", lang);
+  const nativeEngineLine =
+    snapshot.nativeEngine && typeof snapshot.nativeEngine === "object"
+      ? formatNativeEngineLine(snapshot.nativeEngine, lang)
+      : "";
   const errors = Array.isArray(snapshot.errors)
     ? snapshot.errors.slice(-DIAGNOSTICS_MAX_ERRORS)
     : [];
@@ -154,6 +179,7 @@ export function formatDiagnosticsReport(snapshot, lang = "RU") {
     `WebGL: ${webgl}`,
     t("diag.camera", lang, { val: camera }),
     ...(snapshot.backend ? [t("diag.backend", lang, { val: snapshot.backend })] : []),
+    ...(nativeEngineLine ? [nativeEngineLine] : []),
     flashLine,
     `Service Worker: ${serviceWorker}`,
     t("diag.lastErrors", lang)

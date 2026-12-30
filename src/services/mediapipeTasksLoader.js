@@ -4,7 +4,17 @@
  * и не требует наличия `FaceLandmarker` при загрузке (совместимо с моками `{ FilesetResolver, PoseLandmarker }`).
  */
 
+import { isNativeCapacitorRuntime } from "./capacitorRuntime.js";
+
 /** @typedef {typeof import("@mediapipe/tasks-vision")} MediapipeTasksVisionModule */
+
+export class NativeWasmBlockedError extends Error {
+  /** @param {string} [message] */
+  constructor(message = "MediaPipe WASM is blocked in native Android runtime") {
+    super(message);
+    this.name = "NativeWasmBlockedError";
+  }
+}
 
 /** @type {Promise<MediapipeTasksVisionModule> | null} */
 let cachedPromise = null;
@@ -19,6 +29,7 @@ let loadGen = 0;
  * @returns {MediapipeTasksVisionModule | null}
  */
 export function getLoadedMediapipeTasksVision() {
+  if (isNativeCapacitorRuntime()) return null;
   return cachedModule;
 }
 
@@ -27,6 +38,11 @@ export function getLoadedMediapipeTasksVision() {
  * @returns {Promise<MediapipeTasksVisionModule>}
  */
 export function loadMediapipeTasksVision() {
+  if (isNativeCapacitorRuntime()) {
+    return Promise.reject(
+      new NativeWasmBlockedError("MediaPipe WASM is blocked in native Android runtime")
+    );
+  }
   if (cachedModule) return Promise.resolve(cachedModule);
   if (cachedPromise) return cachedPromise;
   const gen = loadGen;

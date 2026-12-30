@@ -75,21 +75,23 @@ export function installNativeCameraBridgeMock(opts = {}) {
     })),
     setEngineProfile: vi.fn(async () => ({ ok: true, configRevision: ++configRevision })),
     setActiveVideoModel: vi.fn(async () => ({ ok: true, configRevision: ++configRevision })),
-    start: vi.fn(async (req) => {
-      activeSessionId += 1;
-      activeConnectGen = Number(req?.connectGen || activeSessionId);
-      activeFacingMode = req?.facingMode === "user" ? "user" : "environment";
-      return {
-        ok: true,
-        sessionId: activeSessionId,
-        connectGen: activeConnectGen,
-        deviceId: activeFacingMode === "user" ? "cam-front" : "cam-rear",
-        facingMode: activeFacingMode,
-        deviceLabel: activeFacingMode === "user" ? "Передняя камера" : "Задняя камера",
-        frameDims: { width: 720, height: 1280 },
-        torchSupported: activeFacingMode === "environment" ? torchSupported : false
-      };
-    }),
+    start: vi.fn(
+      /** @returns {Promise<any>} */ async (req) => {
+        activeSessionId += 1;
+        activeConnectGen = Number(req?.connectGen || activeSessionId);
+        activeFacingMode = req?.facingMode === "user" ? "user" : "environment";
+        return {
+          ok: true,
+          sessionId: activeSessionId,
+          connectGen: activeConnectGen,
+          deviceId: activeFacingMode === "user" ? "cam-front" : "cam-rear",
+          facingMode: activeFacingMode,
+          deviceLabel: activeFacingMode === "user" ? "Передняя камера" : "Задняя камера",
+          frameDims: { width: 720, height: 1280 },
+          torchSupported: activeFacingMode === "environment" ? torchSupported : false
+        };
+      }
+    ),
     stop: vi.fn(async () => ({ ok: true })),
     setPreviewMirror: vi.fn(async () => ({ ok: true })),
     setViewportBounds: vi.fn(async () => ({ ok: true })),
@@ -150,25 +152,27 @@ export function installNativeCameraBridgeMock(opts = {}) {
       openVisionSessions.add(sessionId);
       return { ok: true, sessionId, width: 720, height: 1280 };
     }),
-    detectPoseStep: vi.fn(async (req) => {
-      if (req?.model === "heavy" && !heavyModelReady) {
-        const started = Boolean(req?.triggerBackgroundHeavyDownload && !heavyDownloading);
-        if (started) heavyDownloading = true;
+    detectPoseStep: vi.fn(
+      /** @returns {Promise<any>} */ async (req) => {
+        if (req?.model === "heavy" && !heavyModelReady) {
+          const started = Boolean(req?.triggerBackgroundHeavyDownload && !heavyDownloading);
+          if (started) heavyDownloading = true;
+          return {
+            ok: false,
+            usedModel: "heavy",
+            heavyMissing: true,
+            downloadStarted: started,
+            timedOut: false
+          };
+        }
         return {
-          ok: false,
-          usedModel: "heavy",
-          heavyMissing: true,
-          downloadStarted: started,
-          timedOut: false
+          ok: true,
+          landmarksFlat: defaultFlatPose,
+          worldLandmarksFlat: defaultFlatPose,
+          usedModel: req?.model === "heavy" ? "heavy" : "lite"
         };
       }
-      return {
-        ok: true,
-        landmarksFlat: defaultFlatPose,
-        worldLandmarksFlat: defaultFlatPose,
-        usedModel: req?.model === "heavy" ? "heavy" : "lite"
-      };
-    }),
+    ),
     detectFaceStep: vi.fn(async () => ({
       ok: true,
       found: true,
@@ -180,14 +184,16 @@ export function installNativeCameraBridgeMock(opts = {}) {
       if (req?.sessionId) openVisionSessions.delete(req.sessionId);
       return { ok: true };
     }),
-    segmentCutout: vi.fn(async () => ({
-      ok: true,
-      base64: Buffer.from("webp-ghost-mock").toString("base64"),
-      mime: "image/webp",
-      width: 360,
-      height: 640,
-      coverage: 0.34
-    })),
+    segmentCutout: vi.fn(
+      /** @returns {Promise<any>} */ async () => ({
+        ok: true,
+        base64: Buffer.from("webp-ghost-mock").toString("base64"),
+        mime: "image/webp",
+        width: 360,
+        height: 640,
+        coverage: 0.34
+      })
+    ),
     disposeImageModels: vi.fn(async () => ({ ok: true })),
     maybePrefetchHeavyOnWifi: vi.fn(async () => {
       if (heavyModelReady) return { started: false, alreadyReady: true };

@@ -37,6 +37,7 @@ import { getCapacitorPlugin, isNativeCapacitorRuntime } from "../services/capaci
  * @property {(screen: import("../core/types.js").ScreenId) => void} [navigateTo]
  * @property {() => void} [activateCamera]
  * @property {() => void} [deactivateCamera]
+ * @property {() => boolean} [isCameraAwaitingPermission]
  * @property {() => boolean} [isDocumentHidden]
  * @property {(text: string, opts?: { tone?: "default" | "error", star?: boolean }) => void} [onToast]
  * @property {() => void} [onBeforeExit]
@@ -75,6 +76,7 @@ export function installNativeAppLifecycleAndBack(deps) {
 
   registerListener("appStateChange", (event) => {
     if (disposed) return;
+    if (deps.isCameraAwaitingPermission?.()) return;
     if (!event?.isActive) {
       lastRootBackMs = 0;
       deps.pauseWelcome?.();

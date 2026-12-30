@@ -7,7 +7,7 @@ def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 def cameraXVersion = '1.7.0'
-def mediaPipeTasksVisionVersion = '1.5.0'
+def mediaPipeTasksVisionVersion = '0.10.35'
 
 android {
     namespace = "app.pozy.posematch"
@@ -46,18 +46,22 @@ android {
 tasks.register('verifyAndroidBundledModels') {
     doLast {
         def modelsDir = file('src/main/assets/models')
-        def required = ['pose_landmarker_lite.task', 'face_landmarker.task']
-        def forbidden = ['pose_landmarker_heavy.task']
-        required.each { name ->
+        def expectedSizes = [
+            'pose_landmarker_lite.task': 5777746L,
+            'face_landmarker.task': 3758596L
+        ]
+        if (!modelsDir.isDirectory()) {
+            throw new GradleException("Missing MediaPipe models directory: ${modelsDir}. Run: node scripts/sync-android-models.mjs")
+        }
+        expectedSizes.each { name, expectedLen ->
             def f = new File(modelsDir, name)
-            if (!f.isFile() || f.length() <= 0) {
-                throw new GradleException("Missing required MediaPipe model: ${f}. Run: node scripts/sync-android-models.mjs")
+            if (!f.isFile() || f.length() != expectedLen) {
+                throw new GradleException("Invalid or missing MediaPipe model ${f} (size=${f.exists() ? f.length() : -1}, expected=${expectedLen}). Run: node scripts/sync-android-models.mjs")
             }
         }
-        forbidden.each { name ->
-            def f = new File(modelsDir, name)
-            if (f.exists()) {
-                throw new GradleException("Forbidden on-demand model found in APK assets: ${f}. Remove it before bundling.")
+        modelsDir.listFiles()?.each { f ->
+            if (!expectedSizes.containsKey(f.name)) {
+                throw new GradleException("Unexpected or forbidden asset in APK models dir: ${f.name}. Remove it before bundling.")
             }
         }
     }

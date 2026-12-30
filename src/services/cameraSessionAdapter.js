@@ -7,6 +7,7 @@
 import { IDLE_BLINK_BLUR_RESULT, INVALID_SHARPNESS_RESULT } from "../core/blinkBlurGateLogic.js";
 import { INVALID_LIGHT_RESULT } from "../core/frameLightAnalyzer.js";
 import { mapNativeCameraError } from "../core/nativeCameraLogic.js";
+import { getState } from "../state/store.js";
 import { isNativeCapacitorRuntime } from "./capacitorRuntime.js";
 import { createWebCameraSessionAdapter } from "./webCameraSessionAdapter.js";
 
@@ -33,7 +34,11 @@ function createNativeUnavailableAdapter() {
     },
     setEngineProfile: async () => {},
     start: async () => {
-      const mapped = mapNativeCameraError("unsupported", "PozyNativeCamera plugin unavailable");
+      const mapped = mapNativeCameraError(
+        "unsupported",
+        "PozyNativeCamera plugin unavailable",
+        getState().settings.lang
+      );
       return {
         ok: false,
         deviceId: "",

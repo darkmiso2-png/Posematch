@@ -2,7 +2,16 @@
  * Stages runtime-only web assets into `www/` (or `--out-dir`) for Capacitor 9 Android sync.
  * Zero external npm dependencies: uses only `node:fs`, `node:path`, and `node:url`.
  */
-import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync
+} from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -34,7 +43,17 @@ const BANNED_PATTERNS = [
   /\.bak/i,
   /\.old$/i,
   /\.tmp/i,
+  /\.wasm$/i,
   /\.(key|pem|jks|keystore)$/i
+];
+const IMPORTMAP_SCRIPT_RE =
+  /\s*<script\b[^>]*\btype=["']importmap["'][^>]*>[\s\S]*?<\/script>\s*/gi;
+const FORBIDDEN_INDEX_CHECKS = [
+  { re: /<script\b[^>]*\btype=["']importmap["']/i, reason: "importmap script in staged index.html" },
+  {
+    re: /cdn\.jsdelivr\.net\/npm\/@mediapipe/i,
+    reason: "MediaPipe CDN reference in staged index.html"
+  }
 ];
 
 /** @param {string} name @returns {boolean} */
@@ -137,6 +156,13 @@ function auditStagedDir(outDir, expectedFiles) {
       violations.push(`Missing staged runtime directory: ${relDir}`);
     }
   }
+  const stagedIndex = join(outDir, "index.html");
+  if (existsSync(stagedIndex) && statSync(stagedIndex).isFile()) {
+    const html = readFileSync(stagedIndex, "utf8");
+    for (const check of FORBIDDEN_INDEX_CHECKS) {
+      if (check.re.test(html)) violations.push(`Forbidden ${check.reason}`);
+    }
+  }
   return violations;
 }
 
@@ -171,7 +197,13 @@ export function stageCapacitorWww(options = {}) {
     const src = join(rootDir, ...relFile.split("/"));
     const dst = join(outDir, ...relFile.split("/"));
     mkdirSync(dirname(dst), { recursive: true });
-    copyFileSync(src, dst);
+    if (relFile === "index.html") {
+      const rawHtml = readFileSync(src, "utf8");
+      const stripped = rawHtml.replace(IMPORTMAP_SCRIPT_RE, "\n  ");
+      writeFileSync(dst, stripped, "utf8");
+    } else {
+      copyFileSync(src, dst);
+    }
     copiedCount += 1;
   }
 

@@ -76,7 +76,9 @@ export function createCameraFrameDetector(deps) {
    *   ref: import("../core/types.js").PoseReference | null,
    *   now: number,
    *   videoAspect: number,
-   *   engineProfile: import("../core/types.js").EngineProfile
+   *   engineProfile: import("../core/types.js").EngineProfile,
+   *   wantAuxFace?: boolean,
+   *   wantSharpness?: boolean
    * }} input
    */
   function detectFrame(input) {
@@ -104,9 +106,11 @@ export function createCameraFrameDetector(deps) {
         activeModel,
         engineProfile,
         facingMode: getFacingMode?.() || "",
-        videoAspect
+        videoAspect,
+        wantAuxFace: false,
+        wantSharpness: false
       });
-      return getSnapshot(activeModel);
+      return getSnapshot(activeModel, false);
     }
 
     wasSkippingDetection = false;
@@ -118,8 +122,16 @@ export function createCameraFrameDetector(deps) {
         activeModel,
         engineProfile,
         facingMode: getFacingMode?.() || "",
-        videoAspect
+        videoAspect,
+        wantAuxFace: Boolean(input.wantAuxFace),
+        wantSharpness: Boolean(input.wantSharpness)
       });
+      if (frame.stale) {
+        clearPoseCache();
+        clearFaceCache();
+        lastPreparedSource = null;
+        return getSnapshot(activeModel, true);
+      }
       if (activeModel === "face") {
         wasFaceMode = true;
         clearPoseCache();
@@ -137,7 +149,7 @@ export function createCameraFrameDetector(deps) {
           lastFaceDetection = faceDet;
           lastFaceRoi = computeFaceBoundingBox(faceDet?.result?.faceLandmarks ?? null);
         }
-        return getSnapshot(activeModel);
+        return getSnapshot(activeModel, false);
       }
       if (frame.fresh) {
         lastTimestamp = frame.timestampMs || Math.max(lastTimestamp + 1, Math.round(now));
@@ -148,11 +160,19 @@ export function createCameraFrameDetector(deps) {
             : frame.userLandmarks
               ? [frame.userLandmarks]
               : [];
-        /** @type {(pose: import("../core/types.js").JointPoint[] | null) => import("../core/types.js").JointPoint[] | null} */
-        const resolveWorld =
+        const baseResolveWorld =
           frame.resolveWorldLandmarks ||
-          ((pose) =>
+          ((/** @type {import("../core/types.js").JointPoint[] | null} */ pose) =>
             pose && pose === frame.userLandmarks ? (frame.userWorldLandmarks ?? null) : null);
+        let selectedIdx = 0;
+        /** @type {(pose: import("../core/types.js").JointPoint[] | null) => import("../core/types.js").JointPoint[] | null} */
+        const resolveWorld = (pose) => {
+          if (pose) {
+            const idx = cands.indexOf(pose);
+            if (idx >= 0) selectedIdx = idx;
+          }
+          return baseResolveWorld(pose);
+        };
         const selected = pipeline.selectValidatedPose(
           cands,
           lastTimestamp,
@@ -160,11 +180,12 @@ export function createCameraFrameDetector(deps) {
           resolveWorld,
           engineProfile
         );
+        adapter.setSelectedCandidateIndex?.(selectedIdx);
         lastCandidates = cands;
         userLandmarks = selected.userLandmarks;
         userWorldLandmarks = selected.userWorldLandmarks;
       }
-      return getSnapshot(activeModel);
+      return getSnapshot(activeModel, false);
     }
 
     const isFreshFrame = v.videoWidth > 0 && v.readyState >= 2 && v.currentTime !== lastVideoTime;
@@ -235,10 +256,11 @@ export function createCameraFrameDetector(deps) {
     return decision;
   }
 
-  /** @param {"face" | "pose" | "none"} activeModel */
-  function getSnapshot(activeModel) {
+  /** @param {"face" | "pose" | "none"} activeModel @param {boolean} [stale] */
+  function getSnapshot(activeModel, stale = false) {
     return {
       activeModel,
+      stale,
       preparedSource: lastPreparedSource,
       candidates: lastCandidates,
       userLandmarks,

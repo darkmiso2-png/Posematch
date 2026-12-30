@@ -4,6 +4,7 @@ import { clearCutoutMemoryCache } from "./services/cutoutCacheService.js";
 import { installGlobalErrorCapture, recordDiagnosticError } from "./services/diagnosticsService.js";
 import { disposeFaceImageLandmarker } from "./services/faceImageService.js";
 import { Haptics } from "./services/hapticsService.js";
+import { registerNativeCoreRuntime } from "./services/nativeCoreRegistration.js";
 import { registerPwaServiceWorker } from "./services/pwaService.js";
 import {
   cancelCalibrationDraft,
@@ -125,6 +126,8 @@ const cameraView = createCameraScreen(screens.camera, {
   onCancelToasts: () => toast?.dismiss()
 });
 
+registerNativeCoreRuntime();
+
 camController = createCameraController(cameraView, {
   onShotSaved: (info) => {
     if (info.mode !== "burst") toast?.showCaptureToast(info);
@@ -164,6 +167,7 @@ const settingsView = createSettingsScreen(screens.settings, {
   onToast: (text, opts) => toast?.show(text, opts),
   onApplyCoating: (coating) => applyCoatingTheme(appShell, coating),
   onExportPoses: exportPosesToClipboard,
+  onClearShots: clearShots,
   onReplayWelcome: () => welcomeWiring?.openReplay(),
   onOpenTour: () => welcomeWiring?.openTour()
 });
