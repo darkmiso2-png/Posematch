@@ -9,19 +9,19 @@ import { getIdeaPackMeta, getIdeaPoseMetaEntry } from "./ideaPacksMeta.js";
 
 /** @type {Readonly<Record<string, readonly string[]>>} */
 const PRESET_EN = Object.freeze({
-  "stand-straight": Object.freeze(["Standing Straight", "Preset 1"]),
-  "half-turn": Object.freeze(["Half Turn", "Preset 2"]),
-  "wall-lean": Object.freeze(["Wall Lean", "Preset 3"]),
-  "chair-sit": Object.freeze(["Chair Sit", "Preset 4"]),
-  "in-motion": Object.freeze(["In Motion", "Preset 5"]),
-  "closeup-portrait": Object.freeze(["Close-Up Portrait", "Preset 6"])
+  "stand-straight": Object.freeze(["Standing Straight", "Preset 1", "Стоя прямо"]),
+  "half-turn": Object.freeze(["Half Turn", "Preset 2", "Полоборота"]),
+  "wall-lean": Object.freeze(["Wall Lean", "Preset 3", "Опора на стену"]),
+  "chair-sit": Object.freeze(["Chair Sit", "Preset 4", "Сидя на стуле"]),
+  "in-motion": Object.freeze(["In Motion", "Preset 5", "В движении"]),
+  "closeup-portrait": Object.freeze(["Close-Up Portrait", "Preset 6", "Крупный портрет"])
 });
 
-/** @type {Readonly<Record<string, string>>} */
+/** @type {Readonly<Record<string, readonly string[]>>} */
 const DEMO_POSE_EN = Object.freeze({
-  "demo-window": "By the Window",
-  "demo-soft-tilt": "Soft Tilt",
-  "demo-light-step": "Light Step"
+  "demo-window": Object.freeze(["By the Window", "У окна"]),
+  "demo-soft-tilt": Object.freeze(["Soft Tilt", "Мягкий наклон"]),
+  "demo-light-step": Object.freeze(["Light Step", "Лёгкий шаг"])
 });
 
 const PACK_EN_ROWS = Object.freeze([
@@ -83,6 +83,11 @@ const FRAMING_SUMMARY_EN = Object.freeze({
   "Своя подборка": "Custom collection"
 });
 
+/** @type {Readonly<Record<string, string>>} */
+const FRAMING_SUMMARY_RU_LOWER = Object.freeze(
+  Object.fromEntries(Object.entries(FRAMING_SUMMARY_EN).map(([ru, en]) => [en.toLowerCase(), ru]))
+);
+
 /** @type {Readonly<Record<import("./ideasTypes.js").IdeaFilter, string>>} */
 const IDEA_FILTERS_EN = Object.freeze({
   all: "All",
@@ -107,7 +112,7 @@ const IDEA_FILTERS_RU = Object.freeze({
 const lookupPackEn = (id) =>
   typeof id === "string" && Object.prototype.hasOwnProperty.call(PACK_EN, id) ? PACK_EN[id] : null;
 
-/** @param {{ id?: string, name?: string, title?: string, titleEn?: string, isCustom?: boolean } | null | undefined} pose @param {unknown} [lang] @returns {string} */
+/** @param {{ id?: string, name?: string, title?: string, titleEn?: string, isCustom?: boolean, source?: string } | null | undefined} pose @param {unknown} [lang] @returns {string} */
 export function getLocalizedPoseName(pose, lang = "RU") {
   if (!pose) return "";
   const fallback =
@@ -117,13 +122,19 @@ export function getLocalizedPoseName(pose, lang = "RU") {
         ? pose.title
         : "";
   if (normalizeUiLang(lang) !== "EN") return fallback;
-  if (pose.isCustom) return fallback;
+  if (pose.isCustom || pose.source === "custom" || pose.source === "upload") return fallback;
   if (typeof pose.titleEn === "string" && pose.titleEn.trim()) return pose.titleEn.trim();
   const id = typeof pose.id === "string" ? pose.id : "";
   const metaEn = id ? getIdeaPoseMetaEntry(id)?.titleEn : "";
   if (metaEn) return metaEn;
-  if (id && Object.prototype.hasOwnProperty.call(PRESET_EN, id)) return PRESET_EN[id][0];
-  if (id && Object.prototype.hasOwnProperty.call(DEMO_POSE_EN, id)) return DEMO_POSE_EN[id];
+  if (id && Object.prototype.hasOwnProperty.call(PRESET_EN, id)) {
+    const [enTitle, , ruTitle] = PRESET_EN[id];
+    return !fallback || fallback === ruTitle || fallback === enTitle ? enTitle : fallback;
+  }
+  if (id && Object.prototype.hasOwnProperty.call(DEMO_POSE_EN, id)) {
+    const [enTitle, ruTitle] = DEMO_POSE_EN[id];
+    return !fallback || fallback === ruTitle || fallback === enTitle ? enTitle : fallback;
+  }
   return fallback;
 }
 
@@ -180,9 +191,15 @@ export function getLocalizedPackFramingSummary(packOrSummary, lang = "RU") {
       : typeof packOrSummary?.framingSummary === "string"
         ? packOrSummary.framingSummary
         : "";
-  if (!raw || normalizeUiLang(lang) !== "EN") return raw;
-  return Object.prototype.hasOwnProperty.call(FRAMING_SUMMARY_EN, raw)
-    ? FRAMING_SUMMARY_EN[raw]
+  if (!raw) return raw;
+  if (normalizeUiLang(lang) === "EN") {
+    return Object.prototype.hasOwnProperty.call(FRAMING_SUMMARY_EN, raw)
+      ? FRAMING_SUMMARY_EN[raw]
+      : raw;
+  }
+  const key = raw.trim().toLowerCase();
+  return Object.prototype.hasOwnProperty.call(FRAMING_SUMMARY_RU_LOWER, key)
+    ? FRAMING_SUMMARY_RU_LOWER[key]
     : raw;
 }
 

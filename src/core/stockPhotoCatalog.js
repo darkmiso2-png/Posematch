@@ -17,7 +17,7 @@ const RAW_PRESET_ROWS = [
   "./assets/images/pose-wall-lean.webp|538|720|0.5299,0.2271,0.9998,0.6679,0.3206,0.9999,0.4649,0.3263,1,0.6702,0.438,0.9163,0.407,0.4404,0.9343,0.6315,0.5311,0.9264,0.3702,0.5478,0.9683,0.5636,0.5581,1,0.4504,0.5417,1,0.5366,0.7372,0.8745,0.4393,0.7289,0.9108,0.4109,0.8418,0.9029,0.4584,0.8701,0.9396|1"
 ];
 
-/** @typedef {{ readonly w: number, readonly h: number, readonly data: string, readonly detected?: boolean }} StockPhotoCalibration */
+/** @typedef {{ readonly w: number, readonly h: number, readonly data: string, readonly detected?: boolean, readonly curated?: boolean }} StockPhotoCalibration */
 
 /** @type {Readonly<Record<string, StockPhotoCalibration>>} */
 export const STOCK_PHOTO_CALIBRATIONS = Object.freeze({

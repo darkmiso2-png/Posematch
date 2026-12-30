@@ -15,6 +15,7 @@ export const TILES_PER_SHEET = 25;
  *   detected: boolean,
  *   ok: boolean,
  *   maxDrift: number,
+ *   driftStatus?: "compared" | "curated" | "undetected",
  *   faceDriftDeg: number | null,
  *   landmarks: Array<{ x: number, y: number, visibility: number }>,
  *   faceData: import("../src/core/faceTypes.js").FaceReferencePose | null
@@ -91,9 +92,14 @@ export async function renderContactSheetPage(page, tiles, meta) {
           ctx.fillStyle = item.ok ? "#94a3b8" : "#fca5a5";
           ctx.font = "500 10.5px system-ui, -apple-system, sans-serif";
           const faceTag = item.faceDriftDeg !== null ? ` F=${item.faceDriftDeg.toFixed(1)}°` : "";
-          const detTag = item.detected ? "" : " no-skel";
+          const driftTag =
+            item.driftStatus === "curated"
+              ? "CURATED"
+              : item.driftStatus === "undetected" || !item.detected
+                ? "NO-SKEL"
+                : `Δ=${item.maxDrift.toFixed(3)}`;
           ctx.fillText(
-            `${item.w}x${item.h} ${item.resolvedMode}${detTag} Δ=${item.maxDrift.toFixed(3)}${faceTag} ${item.ok ? "OK" : "FAIL"}`,
+            `${item.w}x${item.h} ${item.resolvedMode} ${driftTag}${faceTag} ${item.ok ? "OK" : "FAIL"}`,
             tx + 8,
             ty + 29,
             tileW - 16

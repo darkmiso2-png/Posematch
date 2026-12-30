@@ -19,11 +19,11 @@ const CLOSEUP_FORBIDDEN = [25, 26, 27, 28];
 const WAIST_FORBIDDEN = [27, 28];
 
 /**
- * @typedef {{ readonly w: number, readonly h: number, readonly data: string, readonly detected?: boolean }} StockCalibrationEntry
+ * @typedef {{ readonly w: number, readonly h: number, readonly data: string, readonly detected?: boolean, readonly curated?: boolean }} StockCalibrationEntry
  * @typedef {{ id: string, framing?: import("./types.js").PoseFraming | string, photoUrl?: string, aspect: number, landmarks: import("./types.js").JointPoint[], autoLandmarks?: import("./types.js").JointPoint[], trackingMode?: import("./types.js").TrackingMode, isBackView?: boolean, faceData?: import("./faceTypes.js").FaceReferencePose | null }} AuditableStockPose
  * @typedef {{ ok: boolean, poseId: string, violations: string[] }} SinglePoseAuditResult
  * @typedef {{ ok: boolean, checkedCount: number, violations: string[] }} CatalogAuditResult
- * @typedef {{ ok: boolean, photoUrl: string, maxDrift: number, meanDrift: number, worstJoint: number | null, lrInverted: boolean, reasons: string[] }} LivePoseDriftResult
+ * @typedef {{ ok: boolean, photoUrl: string, maxDrift: number, meanDrift: number, worstJoint: number | null, lrInverted: boolean, curatedSkipped: boolean, driftStatus: "compared" | "curated" | "undetected", reasons: string[] }} LivePoseDriftResult
  */
 
 /** @param {import("./types.js").JointPoint | null | undefined} pt */
@@ -166,7 +166,10 @@ export function compareLivePoseToCatalog(
     maxDrift = 1,
     meanDrift = 1,
     /** @type {number | null} */ worstJoint = null,
-    lrInverted = false
+    lrInverted = false,
+    curatedSkipped = false,
+    /** @type {"compared" | "curated" | "undetected"} */
+    driftStatus = "compared"
   ) => ({
     ok: reasons.length === 0,
     photoUrl,
@@ -174,12 +177,19 @@ export function compareLivePoseToCatalog(
     meanDrift,
     worstJoint,
     lrInverted,
+    curatedSkipped,
+    driftStatus,
     reasons
   });
   if (!catalogEntry) return makeRes(["missing catalog entry"]);
 
   const dimReasons = checkLiveDimensions(catalogEntry, options);
-  if (catalogEntry.detected === false) return makeRes(dimReasons, 0, 0);
+  if (catalogEntry.detected === false) {
+    return makeRes(dimReasons, 0, 0, null, false, false, "undetected");
+  }
+  if (catalogEntry.curated === true) {
+    return makeRes(dimReasons, 0, 0, null, false, dimReasons.length === 0, "curated");
+  }
   if (!Array.isArray(liveLandmarks) || liveLandmarks.length < TOTAL_LANDMARKS) {
     return makeRes([...dimReasons, "live pose not detected"]);
   }

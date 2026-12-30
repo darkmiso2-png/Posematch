@@ -101,7 +101,7 @@ async function main() {
     );
   }
 
-  let [maxOverallDrift, maxOverallFaceDrift, faceChecked] = [0, 0, 0];
+  let [maxOverallDrift, maxOverallFaceDrift, faceChecked, comparedCount, curatedCount, undetectedCount] = [0, 0, 0, 0, 0, 0];
 
   await withPresetsMpBrowser(ROOT_DIR, async (session) => {
     for (const item of items) {
@@ -115,7 +115,12 @@ async function main() {
         liveW: live.w,
         liveH: live.h
       });
-      if (cmp.maxDrift > maxOverallDrift) maxOverallDrift = cmp.maxDrift;
+      if (cmp.driftStatus === "curated") curatedCount += 1;
+      else if (cmp.driftStatus === "undetected") undetectedCount += 1;
+      else {
+        comparedCount += 1;
+        if (cmp.maxDrift > maxOverallDrift) maxOverallDrift = cmp.maxDrift;
+      }
       if (!cmp.ok) liveFailures.push(`${item.label}: ${cmp.reasons.join("; ")}`);
 
       let faceOk = true;
@@ -147,13 +152,20 @@ async function main() {
         detected,
         ok: tileOk,
         maxDrift: cmp.maxDrift,
+        driftStatus: cmp.driftStatus,
         faceDriftDeg,
         landmarks: decoded.map((p) => ({ x: p.x, y: p.y, visibility: p.visibility ?? 0 })),
         faceData: expectedFace
       });
       const faceLog = faceDriftDeg !== null ? `  faceΔ=${faceDriftDeg.toFixed(1)}°` : "";
+      const driftLog =
+        cmp.driftStatus === "curated"
+          ? "curated[skip]"
+          : cmp.driftStatus === "undetected"
+            ? "undetected[skip]"
+            : `maxΔ=${cmp.maxDrift.toFixed(4)}`;
       console.log(
-        `  ${tileOk ? "OK  " : "FAIL"} ${item.label.padEnd(48)} ${live.w}x${live.h}  ${item.resolvedMode.padEnd(10)}  maxΔ=${cmp.maxDrift.toFixed(4)}${faceLog}${cmp.lrInverted ? "  [LR-INV]" : ""}`
+        `  ${tileOk ? "OK  " : "FAIL"} ${item.label.padEnd(48)} ${live.w}x${live.h}  ${item.resolvedMode.padEnd(10)}  ${driftLog}${faceLog}${cmp.lrInverted ? "  [LR-INV]" : ""}`
       );
     }
 
@@ -177,7 +189,7 @@ async function main() {
   }
   const ok = catalogAudit.ok && liveFailures.length === 0;
   console.log(
-    `[qa:presets] ИТОГ: ${ok ? "PASS" : "FAIL"} (${items.length} фото, ${allPoses.length} поз, ${faceChecked} face, maxDrift=${maxOverallDrift.toFixed(4)} <= ${PRESET_LIVE_DRIFT_THRESHOLD}, maxFaceΔ=${maxOverallFaceDrift.toFixed(1)}° <= ${FACE_ANGLE_DRIFT_THRESHOLD_DEG}°)`
+    `[qa:presets] ИТОГ: ${ok ? "PASS" : "FAIL"} (${items.length} фото: ${comparedCount} авто + ${curatedCount} curated + ${undetectedCount} без скелета, ${allPoses.length} поз, ${faceChecked} face, maxAutoDrift=${maxOverallDrift.toFixed(4)} <= ${PRESET_LIVE_DRIFT_THRESHOLD}, maxFaceΔ=${maxOverallFaceDrift.toFixed(1)}° <= ${FACE_ANGLE_DRIFT_THRESHOLD_DEG}°)`
   );
   if (!ok) process.exitCode = 1;
 }

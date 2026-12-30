@@ -194,6 +194,7 @@ export function createCameraStreamActions(deps) {
         }
         if (rb?.ok) {
           await applyConnected(rb, prevCam.facingMode, mySession, undefined, false);
+          if (rbOpenSeq !== openSeq || !isSessionValid(mySession)) return;
           return void emitErr(
             formatCameraSwitchFallbackToast(switchTarget, Boolean(res.timedOut), uiLang())
           );

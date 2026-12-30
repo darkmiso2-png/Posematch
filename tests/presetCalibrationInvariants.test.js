@@ -343,4 +343,107 @@ describe("BUG-70: Camera contain-box, OVERLAY_JOINT_VISIBILITY_THRESHOLD=0.5 & p
       vi.unstubAllGlobals();
     }
   });
+
+  it("allows only the 8 human-curated overrides in compareLivePoseToCatalog while enforcing dimensions, drift, and generator round-trip", async () => {
+    const expectedCuratedUrls = [
+      "./assets/images/pack-s06-runway90s.webp",
+      "./assets/images/pack-s07-streetcinema.webp",
+      "./assets/images/pack-s18-curvy.webp",
+      "./assets/packs/b01-silhouette/04-back-silhouette.webp",
+      "./assets/packs/s01-contrapposto/05-low-angle-sky-lean.webp",
+      "./assets/packs/s07-streetcinema/02-neon-rain-back-arch.webp",
+      "./assets/packs/s07-streetcinema/03-high-bar-grip-biker.webp",
+      "./assets/packs/s18-curvy/05-runway-double-triangle.webp"
+    ];
+    const actualCuratedUrls = Object.entries(STOCK_PHOTO_CALIBRATIONS)
+      .filter(([, entry]) => entry.curated === true)
+      .map(([url]) => url)
+      .sort((a, b) => a.localeCompare(b));
+    expect(actualCuratedUrls).toEqual(expectedCuratedUrls);
+
+    const curatedUrl = expectedCuratedUrls[expectedCuratedUrls.length - 1];
+    const curatedEntry = STOCK_PHOTO_CALIBRATIONS[curatedUrl];
+    expect(curatedEntry?.curated).toBe(true);
+    expect(curatedEntry?.detected).toBe(true);
+
+    const okCurated = compareLivePoseToCatalog(curatedUrl, null, curatedEntry, {
+      liveW: curatedEntry.w,
+      liveH: curatedEntry.h
+    });
+    expect(okCurated.ok).toBe(true);
+    expect(okCurated.curatedSkipped).toBe(true);
+    expect(okCurated.driftStatus).toBe("curated");
+
+    const badDimCurated = compareLivePoseToCatalog(curatedUrl, null, curatedEntry, {
+      liveW: 123,
+      liveH: 456
+    });
+    expect(badDimCurated.ok).toBe(false);
+    expect(badDimCurated.curatedSkipped).toBe(false);
+    expect(badDimCurated.driftStatus).toBe("curated");
+
+    const undetUrl = "./assets/packs/s16-voguing/02-breakdance-freeze.webp";
+    const undetEntry = STOCK_PHOTO_CALIBRATIONS[undetUrl];
+    const okUndet = compareLivePoseToCatalog(undetUrl, null, undetEntry, {
+      liveW: undetEntry.w,
+      liveH: undetEntry.h
+    });
+    expect(okUndet.ok).toBe(true);
+    expect(okUndet.curatedSkipped).toBe(false);
+    expect(okUndet.driftStatus).toBe("undetected");
+
+    const autoUrl = "./assets/images/pose-stand-straight.webp";
+    const autoEntry = STOCK_PHOTO_CALIBRATIONS[autoUrl];
+    expect(autoEntry?.curated).toBeUndefined();
+    const okAuto = compareLivePoseToCatalog(
+      autoUrl,
+      decodeStockPhotoLandmarks(autoUrl, "full"),
+      autoEntry,
+      { liveW: autoEntry.w, liveH: autoEntry.h }
+    );
+    expect(okAuto.ok).toBe(true);
+    expect(okAuto.curatedSkipped).toBe(false);
+    expect(okAuto.driftStatus).toBe("compared");
+
+    const drifted = decodeStockPhotoLandmarks(autoUrl, "full");
+    drifted[0] = { ...drifted[0], x: drifted[0].x + PRESET_LIVE_DRIFT_THRESHOLD * 3 };
+    const badAuto = compareLivePoseToCatalog(autoUrl, drifted, autoEntry, {
+      liveW: autoEntry.w,
+      liveH: autoEntry.h
+    });
+    expect(badAuto.ok).toBe(false);
+    expect(badAuto.curatedSkipped).toBe(false);
+    expect(badAuto.driftStatus).toBe("compared");
+
+    const calibrateScriptPath = "../scripts/calibrate-presets.mjs";
+    const { generatePackCalibrationsSource, shouldKeepCuratedRow } = await import(
+      calibrateScriptPath
+    );
+    expect(shouldKeepCuratedRow(curatedEntry, curatedEntry.w, curatedEntry.h, [])).toEqual({
+      keep: true,
+      dimsMismatch: false
+    });
+    expect(shouldKeepCuratedRow(curatedEntry, 100, 100, [])).toEqual({
+      keep: false,
+      dimsMismatch: true
+    });
+    expect(
+      shouldKeepCuratedRow(curatedEntry, curatedEntry.w, curatedEntry.h, ["--overwrite-curated"])
+    ).toEqual({ keep: false, dimsMismatch: false });
+    const generated = generatePackCalibrationsSource(
+      [
+        {
+          photoUrl: curatedUrl,
+          w: curatedEntry.w,
+          h: curatedEntry.h,
+          data: curatedEntry.data,
+          detected: true,
+          curated: true
+        }
+      ],
+      []
+    );
+    expect(generated).toContain(`|c"`);
+    expect(generated).toContain(`det === "c" ? { curated: true } : {}`);
+  });
 });
