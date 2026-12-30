@@ -92,18 +92,20 @@ function sanitizeDiagnosticText(raw) {
     .replace(/data:[a-z0-9.+-]+\/[a-z0-9.+-]+;base64,[a-z0-9+/=_-]+/gi, "[redacted-data]")
     .replace(/data:image\/[^\s"'<>]+/gi, "[redacted-data]")
     .replace(/(?:content|file):\/\/[^\s"'<>]+/gi, "[redacted-uri]")
-    .replace(/[A-Za-z]:\\(?:[^"'<>\r\n\\]+\\)*[^\s"'<>)\]},;]+/g, "[redacted-path]")
     .replace(
-      /(?:^|[\s([{"'=:;])(\/(?:data|storage|sdcard|mnt|emulated|Users|home|var|tmp|proc|sys|cache)\/(?:[^"'<>\r\n/]+\/)*[^\s"'<>)\]},;]+)/g,
+      /[A-Za-z]:\\(?:[^"'<>\r\n\\=;?#:]+\\)*(?:[^"'<>\r\n\\=;?#:]+?\.[A-Za-z0-9]{1,8}(?=$|[\s"'<>)\]},;:])|[^\s"'<>)\]},;]+)/g,
+      "[redacted-path]"
+    )
+    .replace(
+      /(?:^|[\s([{"'=:;])(\/(?:data|storage|sdcard|mnt|emulated|Users|home|var|tmp|proc|sys|cache)\/(?:[^"'<>\r\n/=;?#:\\]+\/)*(?:[^"'<>\r\n/=;?#:\\]+?\.[A-Za-z0-9]{1,8}(?=$|[\s"'<>)\]},;:])|[^\s"'<>)\]},;]+))/g,
       (m, p1) => m.replace(p1, "[redacted-path]")
     )
     .replace(/(https?:\/\/[^\s"'<>?#]+)[?#][^\s"'<>]+/gi, "$1?[redacted]")
     .replace(
-      /(?:^|[\s([{"'/:])([?#](?:token|key|secret|auth|session|pose|idea|code|sig|pass|email|user|path|file|uri)=[^\s"'<>)\]},;]*)/gi,
-      (m, p1) => m.replace(p1, "[redacted-param]")
+      /#(?:token|key|secret|auth|session|pose|idea|code|sig|pass|email|user|path|file|uri)=[^\s"'<>)\]},;]*/gi,
+      "#[redacted]"
     )
-    .replace(/\?[A-Za-z0-9_.-]+=[^\s"'<>)\]},;]+/g, "?[redacted]")
-    .replace(/#(?:pose|idea)=[^\s"'<>)\]},;]+/gi, "#[redacted]")
+    .replace(/\?[A-Za-z0-9_.-]+=[^\s"'<>)\]},;]*/g, "?[redacted]")
     .replace(/\b[A-Za-z0-9+/=_-]{48,}\b/g, "[redacted-token]");
 }
 

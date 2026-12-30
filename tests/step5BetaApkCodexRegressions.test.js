@@ -256,7 +256,7 @@ describe("Pozy Beta v1.5 — Codex Sterile Review Regressions (P1-1..P1-6, P2-1.
     const buf = appendDiagnosticError(
       [],
       "camera_capture",
-      "open failed path=/data/user/0/TEST.jpg win=C:\\Users\\My Name\\Private Shot.jpg rel=?token=SECRET_XYZ frag=#pose=MARKER"
+      "open failed path=/data/user/0/TEST.jpg android=/storage/emulated/0/DCIM/Private Shot.jpg win=C:\\Users\\My Name\\Private Shot.jpg rel=?token=SECRET_XYZ inline=photo#token=TOK_ABC frag=#pose=MARKER"
     );
     const snap = {
       appVersion: "Pozy v1.5 Beta",
@@ -272,9 +272,12 @@ describe("Pozy Beta v1.5 — Codex Sterile Review Regressions (P1-1..P1-6, P2-1.
     const en = formatDiagnosticsReport(snap, "EN");
     for (const report of [ru, en]) {
       expect(report).not.toContain("/data/user/0/TEST.jpg");
+      expect(report).not.toContain("DCIM");
       expect(report).not.toContain("My Name");
-      expect(report).not.toContain("Private Shot.jpg");
+      expect(report).not.toContain("Private");
+      expect(report).not.toContain("Shot.jpg");
       expect(report).not.toContain("SECRET_XYZ");
+      expect(report).not.toContain("TOK_ABC");
       expect(report).not.toContain("MARKER");
     }
 
