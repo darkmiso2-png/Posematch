@@ -52,6 +52,58 @@ class CameraXController(
                 abs(nextW - boundW) >= VIEWPORT_SIZE_REBIND_PX ||
                 abs(nextH - boundH) >= VIEWPORT_SIZE_REBIND_PX
         }
+
+        /**
+         * Ранжирует доступные размеры `ImageAnalysis` (в сенсорных координатах), не отбрасывая
+         * запасные варианты для Camera2 LIMITED/LEGACY: приоритет компактной короткой стороне
+         * `360..480` (standard) или `480..720` (HD) с соотношением сторон, близким к 4:3.
+         */
+        internal fun <T> rankAnalysisItems(
+            items: List<T>,
+            hdQuality: Boolean,
+            widthOf: (T) -> Int,
+            heightOf: (T) -> Int
+        ): List<T> {
+            if (items.size <= 1) return items
+            val minShort = if (hdQuality) 480 else 360
+            val maxShort = if (hdQuality) 720 else 480
+            val idealShort = if (hdQuality) 480 else 360
+            return items.sortedWith(
+                compareBy<T>(
+                    { s ->
+                        val shortSide = minOf(widthOf(s), heightOf(s))
+                        when {
+                            shortSide in minShort..maxShort -> 0
+                            shortSide > maxShort -> 1
+                            else -> 2
+                        }
+                    },
+                    { s ->
+                        val w = widthOf(s)
+                        val h = heightOf(s)
+                        val shortSide = minOf(w, h)
+                        val longSide = maxOf(w, h).toDouble()
+                        val aspectDiff = abs(longSide / shortSide.coerceAtLeast(1).toDouble() - (4.0 / 3.0))
+                        when {
+                            shortSide in minShort..maxShort -> aspectDiff
+                            shortSide > maxShort -> if (aspectDiff <= 0.12) 0.0 else 1.0
+                            else -> 0.0
+                        }
+                    },
+                    { s ->
+                        val w = widthOf(s)
+                        val h = heightOf(s)
+                        val shortSide = minOf(w, h)
+                        val area = w.toLong() * h.toLong()
+                        when {
+                            shortSide in minShort..maxShort -> abs(shortSide - idealShort).toLong()
+                            shortSide > maxShort -> area
+                            else -> -area
+                        }
+                    }
+                )
+            )
+        }
     }
 
     data class ViewportBounds(val x: Double, val y: Double, val width: Double, val height: Double, val dpr: Double)
@@ -190,7 +242,9 @@ class CameraXController(
         val preview = Preview.Builder().setTargetRotation(rot).build().apply { setSurfaceProvider(pv.surfaceProvider) }
         val analysisSelector = ResolutionSelector.Builder()
             .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
-            .setResolutionStrategy(ResolutionStrategy(if (config.hdQuality) Size(720, 960) else Size(480, 640), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER))
+            .setResolutionFilter { sizes, _ ->
+                rankAnalysisItems(sizes, config.hdQuality, { it.width }, { it.height })
+            }
             .build()
         val analysis = ImageAnalysis.Builder().setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
             .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).setResolutionSelector(analysisSelector)

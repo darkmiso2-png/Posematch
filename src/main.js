@@ -1,5 +1,6 @@
 import { AudioFX } from "./services/audioFx.js";
 import { installAudioUnlockListener } from "./services/audioVoiceService.js";
+import { isNativeCapacitorRuntime } from "./services/capacitorRuntime.js";
 import { clearCutoutMemoryCache } from "./services/cutoutCacheService.js";
 import { installGlobalErrorCapture, recordDiagnosticError } from "./services/diagnosticsService.js";
 import { disposeFaceImageLandmarker } from "./services/faceImageService.js";
@@ -259,7 +260,8 @@ welcomeWiring = createAppWelcomeWiring({
     toast?.dismiss();
     tabBar?.cancelLaunch();
     camController?.deactivate();
-  }
+  },
+  onClosed: () => void camController?.ensurePoseEngineInit()
 });
 
 const isCameraAwaitingPermission = () =>
@@ -314,9 +316,17 @@ nativeWiring.bootAppWithNativeEntry(({ skipWelcome }) => {
   if (!skipWelcome) welcomeWiring?.maybeOpenOnColdStart(window.location);
   runStartupImports();
   syncUI(getState());
-  void camController?.initPoseEngine((mpStatus, mpMessage) => {
+  const onMpStatus = (
+    /** @type {"loading" | "gpu" | "cpu" | "error"} */ mpStatus,
+    /** @type {string} */ mpMessage
+  ) => {
     if (mpStatus === "error") recordDiagnosticError("mediapipe", mpMessage);
     updateRuntime({ mpStatus, mpMessage });
-  });
+  };
+  if (isNativeCapacitorRuntime() && welcomeWiring?.isOpen()) {
+    camController?.deferPoseEngineInit(onMpStatus);
+  } else {
+    void camController?.initPoseEngine(onMpStatus);
+  }
   void registerPwaServiceWorker();
 });

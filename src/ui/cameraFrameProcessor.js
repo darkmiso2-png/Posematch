@@ -16,6 +16,7 @@ import {
   buildShotBreakdownContext,
   clearCameraOverlayCanvas,
   createCoatingPaletteCache,
+  createOverlayRedrawGuard,
   evaluateCameraFrameDecision,
   renderCameraFrameOverlay,
   syncOverlayCanvasSize
@@ -75,6 +76,7 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
   let lastPoseEval = null;
   let activeEngineProfile = normalizeEngineProfile(getState().settings.engineProfile);
   const paletteCache = createCoatingPaletteCache();
+  const overlayGuard = createOverlayRedrawGuard();
 
   const shotCaptureOptions = {
     cameraAdapter: adapter,
@@ -93,7 +95,10 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
     shotCaptureOptions
   );
 
-  const clearOverlay = () => clearCameraOverlayCanvas(cameraView.overlayCanvas);
+  const clearOverlay = () => {
+    overlayGuard.reset();
+    clearCameraOverlayCanvas(cameraView.overlayCanvas);
+  };
 
   /** @param {boolean} [resetLock] */
   function clearDetectionState(resetLock = true) {
@@ -111,6 +116,7 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
     lastPoseEval = null;
     feedback.reset(true);
     paletteCache.reset();
+    overlayGuard.reset();
     detector.reset();
     lastScore = 0;
     smoothing.initialized = false;
@@ -135,7 +141,7 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
     const dims = adapter
       ? adapter.getFrameDims()
       : { width: v.videoWidth, height: v.videoHeight, aspect: 0 };
-    syncOverlayCanvasSize(dims, c);
+    if (syncOverlayCanvasSize(dims, c)) overlayGuard.reset();
 
     const ref = st.activeReference;
     const isTimerRunning = Boolean(options.isTimerRunning?.());
@@ -206,7 +212,7 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
       return;
     }
 
-    renderCameraFrameOverlay({
+    const overlayInput = {
       ctx,
       canvas: c,
       cameraView,
@@ -227,7 +233,13 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
         isFaceFrame || trackingMode === "face"
           ? paletteCache.get(c, st.settings.coating)
           : undefined
-    });
+    };
+    if (
+      adapter?.kind !== "native" ||
+      !overlayGuard.shouldSkip({ ...overlayInput, fresh: det.fresh })
+    ) {
+      renderCameraFrameOverlay(overlayInput);
+    }
 
     if (decision.mode === "silhouette" || decision.mode === "waiting") {
       applyNonTrackingCameraFrame({

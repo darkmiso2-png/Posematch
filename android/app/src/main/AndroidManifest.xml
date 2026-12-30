@@ -70,6 +70,11 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
+        <!-- Allow optional system OpenCL libraries on Android 12+ for MediaPipe GPU delegate -->
+        <uses-native-library android:name="libOpenCL.so" android:required="false" />
+        <uses-native-library android:name="libOpenCL-car.so" android:required="false" />
+        <uses-native-library android:name="libOpenCL-pixel.so" android:required="false" />
+
         <!-- Disable transitive Google Clearcut/Firelog telemetry bundled by MediaPipe tasks-core -->
         <service
             android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery"

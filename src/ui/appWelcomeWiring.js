@@ -21,6 +21,7 @@ import { createWelcomeOverlay } from "./welcomeOverlay.js";
  * @property {() => void} onActivateCamera
  * @property {() => void} onResumeSettings
  * @property {() => void} [onBeforeOpen]
+ * @property {() => void} [onClosed]
  */
 
 /**
@@ -42,7 +43,8 @@ export function createAppWelcomeWiring(deps) {
     updateSettings,
     onActivateCamera,
     onResumeSettings,
-    onBeforeOpen
+    onBeforeOpen,
+    onClosed
   } = deps;
 
   /** @param {boolean} locked */
@@ -75,19 +77,23 @@ export function createAppWelcomeWiring(deps) {
       markWelcomeSeen();
     }
     if (!route.targetScreen) {
+      onClosed?.();
       onResumeSettings();
       return;
     }
     const wasCamera = getState().currentScreen === "camera";
     navigateTo(route.targetScreen);
     if (route.openSheet === "ideaSurprise") {
+      onClosed?.();
       bottomSheet?.open("ideaSurprise");
       return;
     }
     if (route.openSheet === "uploadPhoto") {
+      onClosed?.();
       bottomSheet?.open("uploadPhoto");
       return;
     }
+    onClosed?.();
     if (route.activateCamera && wasCamera) {
       onActivateCamera();
     }
@@ -157,8 +163,10 @@ export function createAppWelcomeWiring(deps) {
     exitFromBack: () => Boolean(overlay?.exitFromBack()),
     pauseTransient: () => overlay?.pauseTransient(),
     close: () => {
+      const wasOpen = Boolean(overlay?.isOpen());
       overlay?.close();
       setBackgroundInert(false);
+      if (wasOpen) onClosed?.();
     },
     destroy: () => {
       overlay?.destroy();

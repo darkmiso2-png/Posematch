@@ -45,6 +45,9 @@ export function createCameraController(cameraView, deps = {}) {
   let lastDefaultCamera = getState().settings.defaultCamera;
   let lastShootingRole = getState().settings.shootingRole;
   let lastMirrorFrontCamera = getState().settings.mirrorFrontCamera;
+  let poseEngineInitStarted = false;
+  /** @type {import("../core/cameraAdapterTypes.js").CameraPoseEngineStatusCallback | null} */
+  let poseEngineStatusCb = null;
   /** @type {(() => void) | null} */
   let cleanupPanelWatch = null;
   const viewportBox =
@@ -140,7 +143,26 @@ export function createCameraController(cameraView, deps = {}) {
     if (isActive) rafId = requestAnimationFrame(tick);
   }
 
+  /** @param {import("../core/cameraAdapterTypes.js").CameraPoseEngineStatusCallback} onStatus */
+  function initPoseEngine(onStatus) {
+    poseEngineStatusCb = onStatus;
+    poseEngineInitStarted = true;
+    return adapter.initPoseEngine(onStatus);
+  }
+
+  /** @param {import("../core/cameraAdapterTypes.js").CameraPoseEngineStatusCallback} onStatus */
+  function deferPoseEngineInit(onStatus) {
+    poseEngineStatusCb = onStatus;
+  }
+
+  function ensurePoseEngineInit() {
+    if (poseEngineInitStarted || !poseEngineStatusCb) return Promise.resolve(null);
+    poseEngineInitStarted = true;
+    return adapter.initPoseEngine(poseEngineStatusCb);
+  }
+
   function activate() {
+    void ensurePoseEngineInit();
     if (isActive) {
       const st = getState();
       if (
@@ -258,9 +280,9 @@ export function createCameraController(cameraView, deps = {}) {
     syncSettings,
     onSeriesPoseStep,
     resetSmoothing: frameProcessor.resetSmoothing,
-    initPoseEngine: (
-      /** @type {import("../core/cameraAdapterTypes.js").CameraPoseEngineStatusCallback} */ onStatus
-    ) => adapter.initPoseEngine(onStatus),
+    initPoseEngine,
+    deferPoseEngineInit,
+    ensurePoseEngineInit,
     noteResumeWhilePending: () => streamActions.noteResumeWhilePending(),
     getCameraAdapter: () => adapter
   };

@@ -133,7 +133,8 @@ export function applyCameraScreenHud(p) {
       shootingRole: p.state.settings.shootingRole,
       hasCameraError,
       ringRadius: p.ringRadius,
-      lang: p.state.settings.lang
+      lang: p.state.settings.lang,
+      skipShutterRing: Boolean(p.captureFx)
     }
   );
   p.captureFx?.updateHoldArc({

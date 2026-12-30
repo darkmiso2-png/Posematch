@@ -103,6 +103,16 @@ class NativeMlFrameProcessor(
             }
             return out
         }
+
+        /** Округляет float до 4 знаков после запятой для компактной JSON-телеметрии по мосту. */
+        internal fun roundTelemetryDouble(v: Float): Double {
+            if (!v.isFinite()) return 0.0
+            return if (kotlin.math.abs(v) < 1e9f) {
+                kotlin.math.round(v.toDouble() * 10000.0) / 10000.0
+            } else {
+                v.toDouble()
+            }
+        }
     }
 
     private val appContext: Context = context.applicationContext
@@ -682,10 +692,10 @@ class NativeMlFrameProcessor(
             val z = safeFloat(lm.z())
             val optVis = lm.visibility()
             val vis = safeFloat(if (optVis.isPresent) optVis.get() else 1f)
-            arr.put(x.toDouble())
-            arr.put(y.toDouble())
-            arr.put(z.toDouble())
-            arr.put(vis.toDouble())
+            arr.put(roundTelemetryDouble(x))
+            arr.put(roundTelemetryDouble(y))
+            arr.put(roundTelemetryDouble(z))
+            arr.put(roundTelemetryDouble(vis))
             if (poolOut != null && idx < POSE_LANDMARK_COUNT) {
                 val off = idx * 4
                 poolOut[off] = x
@@ -703,10 +713,10 @@ class NativeMlFrameProcessor(
             val (x, y) = rotateWorldToUpright(safeFloat(lm.x()), safeFloat(lm.y()), rotationDegrees)
             val optVis = lm.visibility()
             val vis = safeFloat(if (optVis.isPresent) optVis.get() else 1f)
-            arr.put(x.toDouble())
-            arr.put(y.toDouble())
-            arr.put(safeFloat(lm.z()).toDouble())
-            arr.put(vis.toDouble())
+            arr.put(roundTelemetryDouble(x))
+            arr.put(roundTelemetryDouble(y))
+            arr.put(roundTelemetryDouble(safeFloat(lm.z())))
+            arr.put(roundTelemetryDouble(vis))
         }
         return arr
     }
@@ -743,9 +753,9 @@ class NativeMlFrameProcessor(
                     eyeArr.put(
                         JSObject()
                             .put("index", idx)
-                            .put("x", ux.toDouble())
-                            .put("y", uy.toDouble())
-                            .put("z", safeFloat(pt.z()).toDouble())
+                            .put("x", roundTelemetryDouble(ux))
+                            .put("y", roundTelemetryDouble(uy))
+                            .put("z", roundTelemetryDouble(safeFloat(pt.z())))
                     )
                 }
                 obj.put("eyeLandmarks", eyeArr)
@@ -758,7 +768,7 @@ class NativeMlFrameProcessor(
                 bsArr.put(
                     JSObject()
                         .put("categoryName", cat.categoryName())
-                        .put("score", safeFloat(cat.score()).toDouble())
+                        .put("score", roundTelemetryDouble(safeFloat(cat.score())))
                 )
             }
             obj.put("blendshapes", bsArr)
@@ -768,7 +778,7 @@ class NativeMlFrameProcessor(
             val uprightMat = rotateFaceMatrixToUpright(matrix, rotationDegrees)
             val matArr = JSArray()
             for (i in 0 until 16) {
-                matArr.put(safeFloat(uprightMat[i]).toDouble())
+                matArr.put(roundTelemetryDouble(safeFloat(uprightMat[i])))
             }
             obj.put("transformationMatrix", matArr)
         }

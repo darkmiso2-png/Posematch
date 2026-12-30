@@ -16,7 +16,11 @@ import {
   createStep5HudDom,
   createStep5ViewfinderDom
 } from "./welcomeStageHelpers.js";
-import { applyTrainerSvgFrame, syncTrainerHudAndDock } from "./welcomeTrainerHud.js";
+import {
+  applyTrainerSvgFrame,
+  syncTrainerHoldProgress,
+  syncTrainerHudAndDock
+} from "./welcomeTrainerHud.js";
 
 const HUD_CIRC = 2 * Math.PI * 9.5;
 const CENTER_CIRC = 2 * Math.PI * 30;
@@ -183,7 +187,13 @@ export function createWelcomeTrainerView(deps) {
           render();
           return;
         }
-        render();
+        syncTrainerHoldProgress({
+          centerHoldArcEl: vf.centerHoldArcEl,
+          centerHoldLblEl: vf.centerHoldLblEl,
+          centerCirc: CENTER_CIRC,
+          holdProgress,
+          lang
+        });
         holdRafId = window.requestAnimationFrame?.(tick) ?? null;
       } finally {
         inHoldTick = false;

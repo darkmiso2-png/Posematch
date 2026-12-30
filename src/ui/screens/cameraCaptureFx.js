@@ -24,6 +24,7 @@ export function createCameraCaptureFx(options) {
   const { screenRoot, viewportBox, btnShutter, ringProgress, btnGallery, isDockOpen } = options;
 
   let focusMode = false;
+  let lastHoldKey = "";
   /** @type {{ sx: number, sy: number, dx: number, dy: number } | null} */
   let tapStart = null;
 
@@ -48,9 +49,14 @@ export function createCameraCaptureFx(options) {
       AUTO_SHUTTER_HOLD_MS,
       SHUTTER_RING_RADIUS
     );
-    ringProgress.style.strokeDashoffset = `${ring.dashOffset.toFixed(2)}`;
-    ringProgress.style.stroke = active ? "#34D399" : "";
+    const dashOffset = `${ring.dashOffset.toFixed(2)}`;
+    const stroke = active ? "#34D399" : "";
     const isVisible = active && ring.progress > 0.02;
+    const key = `${dashOffset}|${stroke}|${+isVisible}`;
+    if (key === lastHoldKey) return;
+    lastHoldKey = key;
+    ringProgress.style.strokeDashoffset = dashOffset;
+    ringProgress.style.stroke = stroke;
     btnShutter.classList.toggle("is-holding", isVisible);
     btnShutter.classList.toggle("is-locking", isVisible);
   }
@@ -128,6 +134,7 @@ export function createCameraCaptureFx(options) {
       setFocusMode(false);
       shotFlight.cleanup();
       burstRing.cleanup();
+      lastHoldKey = "";
       updateHoldArc({
         holdMs: 0,
         trackingState: "free",

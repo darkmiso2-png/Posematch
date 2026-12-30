@@ -149,7 +149,7 @@ export function createCameraFrameDetector(deps) {
           lastFaceDetection = faceDet;
           lastFaceRoi = computeFaceBoundingBox(faceDet?.result?.faceLandmarks ?? null);
         }
-        return getSnapshot(activeModel, false);
+        return getSnapshot(activeModel, false, Boolean(frame.fresh));
       }
       if (frame.fresh) {
         lastTimestamp = frame.timestampMs || Math.max(lastTimestamp + 1, Math.round(now));
@@ -185,7 +185,7 @@ export function createCameraFrameDetector(deps) {
         userLandmarks = selected.userLandmarks;
         userWorldLandmarks = selected.userWorldLandmarks;
       }
-      return getSnapshot(activeModel, false);
+      return getSnapshot(activeModel, false, Boolean(frame.fresh));
     }
 
     const isFreshFrame = v.videoWidth > 0 && v.readyState >= 2 && v.currentTime !== lastVideoTime;
@@ -204,7 +204,7 @@ export function createCameraFrameDetector(deps) {
         lastFaceDetection = { result, timestampMs: lastTimestamp };
         lastFaceRoi = computeFaceBoundingBox(result.faceLandmarks);
       }
-      return getSnapshot(activeModel);
+      return getSnapshot(activeModel, false, Boolean(isFreshFrame && faceLandmarker));
     }
 
     if (isFreshFrame) {
@@ -234,7 +234,7 @@ export function createCameraFrameDetector(deps) {
       userLandmarks = selected.userLandmarks;
       userWorldLandmarks = selected.userWorldLandmarks;
     }
-    return getSnapshot(activeModel);
+    return getSnapshot(activeModel, false, isFreshFrame);
   }
 
   /**
@@ -256,11 +256,12 @@ export function createCameraFrameDetector(deps) {
     return decision;
   }
 
-  /** @param {"face" | "pose" | "none"} activeModel @param {boolean} [stale] */
-  function getSnapshot(activeModel, stale = false) {
+  /** @param {"face" | "pose" | "none"} activeModel @param {boolean} [stale] @param {boolean} [fresh] */
+  function getSnapshot(activeModel, stale = false, fresh = false) {
     return {
       activeModel,
       stale,
+      fresh,
       preparedSource: lastPreparedSource,
       candidates: lastCandidates,
       userLandmarks,

@@ -152,4 +152,32 @@ class Step4CodexRegressionsTest {
             tmpDir.deleteRecursively()
         }
     }
+
+    @Test
+    fun analysisResolutionRankingPrefersCompact43WithoutDroppingFallbacks() {
+        val sizes = listOf(1600 to 1200, 1280 to 960, 640 to 480, 480 to 360, 640 to 360, 320 to 240, 176 to 144)
+        val std = CameraXController.rankAnalysisItems(sizes, false, { it.first }, { it.second })
+        assertEquals(sizes.size, std.size)
+        assertEquals(480 to 360, std.first())
+        assertEquals(176 to 144, std.last())
+        assertTrue(std.indexOf(1280 to 960) < std.indexOf(1600 to 1200))
+
+        val hd = CameraXController.rankAnalysisItems(sizes, true, { it.first }, { it.second })
+        assertEquals(sizes.size, hd.size)
+        assertEquals(640 to 480, hd.first())
+        assertEquals(176 to 144, hd.last())
+
+        val fallbackOnly = listOf(720 to 720, 960 to 720, 1280 to 960)
+        val rankedFallback = CameraXController.rankAnalysisItems(fallbackOnly, false, { it.first }, { it.second })
+        assertEquals(960 to 720, rankedFallback.first())
+    }
+
+    @Test
+    fun telemetryFloatRoundingCompactsPrecisionSafely() {
+        assertEquals(0.1235, NativeMlFrameProcessor.roundTelemetryDouble(0.1234567f), 1e-9)
+        assertEquals(-0.9876, NativeMlFrameProcessor.roundTelemetryDouble(-0.98761f), 1e-9)
+        assertEquals(0.0, NativeMlFrameProcessor.roundTelemetryDouble(Float.NaN), 1e-9)
+        assertEquals(0.0, NativeMlFrameProcessor.roundTelemetryDouble(Float.POSITIVE_INFINITY), 1e-9)
+        assertEquals(2e9, NativeMlFrameProcessor.roundTelemetryDouble(2e9f), 1.0)
+    }
 }

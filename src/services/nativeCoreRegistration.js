@@ -15,6 +15,13 @@ import {
 } from "./nativeVisionBridge.js";
 import { detectPoseOnImageNative } from "./nativeVisionCascade.js";
 
+/** @param {boolean} active */
+function toggleNativeAndroidRootClass(active) {
+  if (typeof document !== "undefined" && document.documentElement?.classList) {
+    document.documentElement.classList.toggle("is-native-android", active);
+  }
+}
+
 /**
  * Регистрирует все 4 нативных провайдера (CameraX, Pose IMAGE, Face IMAGE, Ghost cutout),
  * если приложение запущено в нативном Capacitor runtime.
@@ -22,6 +29,7 @@ import { detectPoseOnImageNative } from "./nativeVisionCascade.js";
  */
 export function registerNativeCoreRuntime() {
   if (!isNativeCapacitorRuntime()) return false;
+  toggleNativeAndroidRootClass(true);
   registerNativeCameraBackend(() => createNativeCameraSessionAdapter());
   setNativePoseImageProvider(detectPoseOnImageNative);
   setNativeFaceImageProvider({
@@ -37,6 +45,7 @@ export function registerNativeCoreRuntime() {
  * @returns {void}
  */
 export function unregisterNativeCoreRuntime() {
+  toggleNativeAndroidRootClass(false);
   registerNativeCameraBackend(null);
   setNativePoseImageProvider(null);
   setNativeFaceImageProvider(null);

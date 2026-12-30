@@ -109,3 +109,38 @@ html.is-native-camera-active .deep-mist-overlay[data-phase="dissolving"] {
     rgba(5, 6, 10, 0.99) 100%
   );
 }
+
+/* 7. Android WebView zero-visual-loss smoothness: сохраняет всё матовое стекло, убирая холостой 120 Гц GPU-шум */
+html.is-native-android .ambient-bg span {
+  filter: none;
+}
+
+html.is-native-android .ambient-bg .a1 {
+  background: radial-gradient(circle, var(--coat-ambient-1) 0%, transparent 70%);
+}
+
+html.is-native-android .ambient-bg .a2 {
+  background: radial-gradient(circle, var(--coat-ambient-2) 0%, transparent 70%);
+}
+
+html.is-native-android .ambient-bg .a3 {
+  background: radial-gradient(circle, var(--coat-ambient-3) 0%, transparent 70%);
+}
+
+html.is-native-android .wb-lens-halo {
+  animation: none;
+  opacity: 0.72;
+}
+
+html.is-native-android .pozy-sparkle-glyph,
+html.is-native-android .pozy-sparkle-glyph--mini {
+  filter: none;
+}
+
+html.is-native-android .ideas-surprise-btn {
+  animation: none;
+}
+
+html.is-native-android .deep-mist-overlay::before {
+  display: none;
+}
