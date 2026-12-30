@@ -1,3 +1,4 @@
+/* global document, window */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -26,8 +27,58 @@ import {
   flattenLandmarks,
   installNativeCameraBridgeMock
 } from "./helpers/nativeCameraBridgeMock.js";
+import { installPosesMinimalDom } from "./posesDomMock.js";
 
 const ROOT = resolve(process.cwd());
+
+/** @param {number} [startNow] */
+async function createNativeOverlayHarness(startNow = 1000) {
+  let curNow = startNow;
+  vi.spyOn(performance, "now").mockImplementation(() => curNow);
+  const mock = installNativeCameraBridgeMock();
+  const adapter = createNativeCameraSessionAdapter({
+    cameraPlugin: /** @type {any} */ (mock.cameraPlugin)
+  });
+  await adapter.initPoseEngine(vi.fn());
+  await adapter.start({ preferredFacingMode: "environment" });
+  const clearRect = vi.fn();
+  const grad = { addColorStop: vi.fn() };
+  const ctx = /** @type {any} */ (
+    new Proxy(
+      { clearRect, createLinearGradient: () => grad, createRadialGradient: () => grad },
+      { get: (t, p) => (p in t ? /** @type {any} */ (t)[p] : vi.fn()) }
+    )
+  );
+  const canvas = /** @type {any} */ ({
+    width: 360,
+    height: 480,
+    clientWidth: 360,
+    clientHeight: 480,
+    getContext: () => ctx
+  });
+  const updateHud = vi.fn();
+  const cameraView = /** @type {any} */ ({
+    video: { videoWidth: 360, videoHeight: 480, readyState: 4, currentTime: 1 },
+    overlayCanvas: canvas,
+    updateHud,
+    hasActivePhotoOverlay: () => false,
+    hasGhostCutout: () => false
+  });
+  const proc = createCameraFrameProcessor(cameraView, { cameraAdapter: adapter });
+  return {
+    mock,
+    adapter,
+    canvas,
+    clearRect,
+    updateHud,
+    proc,
+    now: () => curNow,
+    step: (/** @type {number} */ dt = 8) => {
+      proc.processFrame(dt, curNow, true, false);
+      curNow += dt;
+    }
+  };
+}
 
 afterEach(() => {
   unregisterNativeCoreRuntime();
@@ -191,51 +242,60 @@ describe("Step 4 Android Smoothness (zero-visual-loss UI, Welcome defer, CameraX
     expect(onClosed).not.toHaveBeenCalled();
   });
 
+  it("AC-826: real open Welcome overlay invokes onClosed once on close(), 0 on repeat close(), and 0 on destroy()", () => {
+    installPosesMinimalDom();
+    Object.assign(window, {
+      setInterval: globalThis.setInterval.bind(globalThis),
+      clearInterval: globalThis.clearInterval.bind(globalThis),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      cancelAnimationFrame: vi.fn(),
+      matchMedia: () => ({
+        matches: false,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn()
+      })
+    });
+    const onClosed = vi.fn();
+    const wiring = createAppWelcomeWiring({
+      welcomeRoot: document.createElement("div"),
+      appShell: document.createElement("div"),
+      tabBarWrap: document.createElement("div"),
+      screens: /** @type {any} */ ({}),
+      mistLoader: null,
+      bottomSheet: null,
+      getState,
+      navigateTo,
+      updateSettings,
+      onActivateCamera: vi.fn(),
+      onResumeSettings: vi.fn(),
+      onClosed
+    });
+    try {
+      expect(wiring.maybeOpenOnColdStart({ search: "", hash: "" })).toBe(true);
+      expect(wiring.isOpen()).toBe(true);
+      expect(onClosed).not.toHaveBeenCalled();
+
+      wiring.close();
+      expect(wiring.isOpen()).toBe(false);
+      expect(onClosed).toHaveBeenCalledTimes(1);
+
+      wiring.close();
+      expect(onClosed).toHaveBeenCalledTimes(1);
+
+      wiring.openReplay();
+      expect(wiring.isOpen()).toBe(true);
+      wiring.destroy();
+      expect(wiring.isOpen()).toBe(false);
+      expect(onClosed).toHaveBeenCalledTimes(1);
+    } finally {
+      wiring.destroy();
+    }
+  });
+
   it("skips duplicate native 120Hz canvas redraws in both detected (retargeting) and silhouette+mirrorRef", async () => {
-    let curNow = 1000;
-    vi.spyOn(performance, "now").mockImplementation(() => curNow);
-    const mock = installNativeCameraBridgeMock();
-    const adapter = createNativeCameraSessionAdapter({
-      cameraPlugin: /** @type {any} */ (mock.cameraPlugin)
-    });
-    await adapter.initPoseEngine(vi.fn());
-    await adapter.start({ preferredFacingMode: "environment" });
-
-    const clearRect = vi.fn();
-    const grad = { addColorStop: vi.fn() };
-    const ctx = /** @type {any} */ (
-      new Proxy(
-        {
-          clearRect,
-          createLinearGradient: () => grad,
-          createRadialGradient: () => grad
-        },
-        {
-          get(target, prop) {
-            if (prop in target) return /** @type {any} */ (target)[prop];
-            return vi.fn();
-          }
-        }
-      )
-    );
-    const canvas = /** @type {any} */ ({
-      width: 360,
-      height: 480,
-      clientWidth: 360,
-      clientHeight: 480,
-      getContext: () => ctx
-    });
-    const cameraView = /** @type {any} */ ({
-      video: { videoWidth: 360, videoHeight: 480, readyState: 4, currentTime: 1 },
-      overlayCanvas: canvas,
-      updateHud: vi.fn(),
-      hasActivePhotoOverlay: () => false,
-      hasGhostCutout: () => false
-    });
-
+    const h = await createNativeOverlayHarness();
     const skel = createDefaultSkeleton();
-    const proc = createCameraFrameProcessor(cameraView, { cameraAdapter: adapter });
-
     updateSettings({ mirrorRef: true });
     setActiveReference(
       /** @type {any} */ ({
@@ -247,19 +307,19 @@ describe("Step 4 Android Smoothness (zero-visual-loss UI, Welcome defer, CameraX
         trackingMode: "skeleton"
       })
     );
-    mock.emitTelemetry({
+    h.mock.emitTelemetry({
       frameId: 1,
       activeModel: "pose",
       candidatesFlat: [flattenLandmarks(skel)],
       frameDims: { width: 360, height: 480 }
     });
-    proc.processFrame(8, curNow, true, false);
-    proc.processFrame(8, (curNow += 8), true, false);
-    proc.processFrame(8, (curNow += 8), true, false);
-    proc.processFrame(8, (curNow += 8), true, false);
-    expect(clearRect).toHaveBeenCalledTimes(1);
+    h.step(8);
+    h.step(8);
+    h.step(8);
+    h.step(8);
+    expect(h.clearRect).toHaveBeenCalledTimes(1);
 
-    clearRect.mockClear();
+    h.clearRect.mockClear();
     setActiveReference(
       /** @type {any} */ ({
         id: "sil-1",
@@ -270,14 +330,85 @@ describe("Step 4 Android Smoothness (zero-visual-loss UI, Welcome defer, CameraX
         trackingMode: "silhouette"
       })
     );
-    proc.processFrame(8, (curNow += 8), true, false);
-    proc.processFrame(8, (curNow += 8), true, false);
-    proc.processFrame(8, (curNow += 8), true, false);
-    expect(clearRect).toHaveBeenCalledTimes(1);
+    h.step(8);
+    h.step(8);
+    h.step(8);
+    expect(h.clearRect).toHaveBeenCalledTimes(1);
     updateSettings({ overlayOpacity: 60 });
-    proc.processFrame(8, (curNow += 8), true, false);
-    expect(clearRect).toHaveBeenCalledTimes(2);
-    adapter.dispose();
+    h.step(8);
+    expect(h.clearRect).toHaveBeenCalledTimes(2);
+    h.adapter.dispose();
+  });
+
+  it("AC-824: redraws silhouette overlay when clientWidth/clientHeight resizes without canvas buffer change", async () => {
+    const h = await createNativeOverlayHarness();
+    const skel = createDefaultSkeleton();
+    setActiveReference(
+      /** @type {any} */ ({
+        id: "sil-resize",
+        name: "Sil Resize",
+        aspect: 0.75,
+        landmarks: skel,
+        autoLandmarks: skel,
+        trackingMode: "silhouette"
+      })
+    );
+    h.step(8);
+    h.step(8);
+    expect(h.clearRect).toHaveBeenCalledTimes(1);
+
+    h.canvas.clientWidth = 420;
+    h.canvas.clientHeight = 560;
+    h.step(8);
+    expect(h.clearRect).toHaveBeenCalledTimes(2);
+    h.step(8);
+    expect(h.clearRect).toHaveBeenCalledTimes(2);
+    h.adapter.dispose();
+  });
+
+  it("AC-825: keeps redrawing detected skeleton while bodyRatioRetargeter EMA moves refLms, then skips duplicates once settled", async () => {
+    const h = await createNativeOverlayHarness();
+    const skel = createDefaultSkeleton();
+    const longArms = skel.map((pt, idx) => {
+      if (idx === 13 || idx === 15) {
+        const sh = skel[11];
+        return { ...pt, x: sh.x + (pt.x - sh.x) * 1.35, y: sh.y + (pt.y - sh.y) * 1.35 };
+      }
+      if (idx === 14 || idx === 16) {
+        const sh = skel[12];
+        return { ...pt, x: sh.x + (pt.x - sh.x) * 1.35, y: sh.y + (pt.y - sh.y) * 1.35 };
+      }
+      return { ...pt };
+    });
+    setActiveReference(
+      /** @type {any} */ ({
+        id: "pose-ema",
+        name: "EMA Retarget",
+        aspect: 0.75,
+        landmarks: skel,
+        autoLandmarks: skel,
+        trackingMode: "skeleton"
+      })
+    );
+    h.mock.emitTelemetry({
+      frameId: 1,
+      activeModel: "pose",
+      candidatesFlat: [flattenLandmarks(longArms)],
+      frameDims: { width: 360, height: 480 }
+    });
+    for (let i = 0; i < 6; i += 1) h.step(5);
+    expect(h.proc.getUserLandmarks()).not.toBeNull();
+    expect(h.updateHud.mock.calls.some((c) => c[3] === "waiting")).toBe(false);
+    expect(h.clearRect.mock.calls.length).toBeGreaterThanOrEqual(4);
+
+    for (let i = 0; i < 45; i += 1) h.step(5);
+    h.clearRect.mockClear();
+    for (let i = 0; i < 5; i += 1) h.step(5);
+    expect(h.now() - 1000).toBeLessThan(450);
+    expect(h.proc.getUserLandmarks()).not.toBeNull();
+    expect(h.updateHud.mock.calls.some((c) => c[3] === "waiting")).toBe(false);
+    expect(h.clearRect).not.toHaveBeenCalled();
+    h.adapter.dispose();
   });
 
   it("memoizes HUD ticks/hold arc and resets hold cache on cameraCaptureFx.cleanup()", () => {
