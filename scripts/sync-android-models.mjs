@@ -57,9 +57,10 @@ export function computeFileSha256(filePath) {
  * Проверяет `android/app/src/main/assets/models/`: наличие + SHA-256 `lite` и `face`,
  * отсутствие `heavy` и любых неожиданных `.task` файлов.
  * @param {string} modelsDir
+ * @param {typeof ANDROID_MODEL_MANIFEST} [manifest]
  * @returns {{ ok: boolean, verified: string[], violations: string[] }}
  */
-export function checkAndroidModelsDir(modelsDir) {
+export function checkAndroidModelsDir(modelsDir, manifest = ANDROID_MODEL_MANIFEST) {
   /** @type {string[]} */
   const verified = [];
   /** @type {string[]} */
@@ -67,9 +68,9 @@ export function checkAndroidModelsDir(modelsDir) {
   if (!fs.existsSync(modelsDir)) {
     return { ok: false, verified, violations: [`Models directory missing: ${modelsDir}`] };
   }
-  const bundled = ANDROID_MODEL_MANIFEST.filter((m) => m.bundled);
+  const bundled = manifest.filter((m) => m.bundled);
   const bundledNames = new Set(bundled.map((m) => m.filename));
-  const forbiddenNames = new Set(ANDROID_MODEL_MANIFEST.filter((m) => !m.bundled).map((m) => m.filename));
+  const forbiddenNames = new Set(manifest.filter((m) => !m.bundled).map((m) => m.filename));
 
   for (const entry of fs.readdirSync(modelsDir)) {
     if (forbiddenNames.has(entry)) {

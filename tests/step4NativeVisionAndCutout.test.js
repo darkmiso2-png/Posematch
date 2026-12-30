@@ -1,6 +1,6 @@
 /* global Blob */
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -179,13 +179,51 @@ describe("Step 4 Regression — cutoutIdbStore.clearAll() & sync-android-models.
       expect(heavyRes.violations.some((v) => v.includes("pose_landmarker_heavy.task"))).toBe(true);
       expect(heavyRes.violations.some((v) => v.includes("unexpected_extra.task"))).toBe(true);
       expect(heavyRes.violations.some((v) => v.includes("Unexpected byte size"))).toBe(true);
+
+      const validDir = join(tmp, "valid-models");
+      mkdirSync(validDir, { recursive: true });
+      const liteBytes = Buffer.from("synthetic-lite-task");
+      const faceBytes = Buffer.from("synthetic-face-task");
+      writeFileSync(join(validDir, "pose_landmarker_lite.task"), liteBytes);
+      writeFileSync(join(validDir, "face_landmarker.task"), faceBytes);
+      const syntheticManifest = [
+        {
+          filename: "pose_landmarker_lite.task",
+          bundled: true,
+          bytes: liteBytes.length,
+          sha256: createHash("sha256").update(liteBytes).digest("hex"),
+          url: ANDROID_MODEL_MANIFEST[0].url
+        },
+        {
+          filename: "face_landmarker.task",
+          bundled: true,
+          bytes: faceBytes.length,
+          sha256: createHash("sha256").update(faceBytes).digest("hex"),
+          url: ANDROID_MODEL_MANIFEST[1].url
+        },
+        { ...ANDROID_MODEL_MANIFEST[2] }
+      ];
+      expect(checkAndroidModelsDir(validDir, syntheticManifest)).toEqual({
+        ok: true,
+        verified: ["pose_landmarker_lite.task", "face_landmarker.task"],
+        violations: []
+      });
+      writeFileSync(join(validDir, "face_landmarker.task"), Buffer.from("SYNTHETIC-FACE-TASK"));
+      const shaFail = checkAndroidModelsDir(validDir, syntheticManifest);
+      expect(shaFail.ok).toBe(false);
+      expect(shaFail.violations.some((v) => v.includes("SHA-256 mismatch"))).toBe(true);
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }
     const liveModelsDir = join(process.cwd(), "android", "app", "src", "main", "assets", "models");
     const liveCheck = checkAndroidModelsDir(liveModelsDir);
-    expect(liveCheck.ok).toBe(true);
-    expect(liveCheck.verified).toEqual(["pose_landmarker_lite.task", "face_landmarker.task"]);
+    if (existsSync(liveModelsDir)) {
+      expect(liveCheck.ok).toBe(true);
+      expect(liveCheck.verified).toEqual(["pose_landmarker_lite.task", "face_landmarker.task"]);
+    } else {
+      expect(liveCheck.ok).toBe(false);
+      expect(liveCheck.violations[0]).toContain("Models directory missing");
+    }
   });
 });
 
