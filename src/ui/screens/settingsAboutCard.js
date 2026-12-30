@@ -1,6 +1,7 @@
-import { APP_VERSION } from "../../core/diagnosticsLogic.js";
+import { APP_VERSION, NATIVE_BETA_VERSION } from "../../core/diagnosticsLogic.js";
 import { normalizeUiLang, t } from "../../core/i18n.js";
 import { AudioFX, playKalimbaNote } from "../../services/audioFx.js";
+import { isNativeCapacitorRuntime } from "../../services/capacitorRuntime.js";
 import { Haptics } from "../../services/hapticsService.js";
 import { getState } from "../../state/store.js";
 import { markI18n } from "../i18nDom.js";
@@ -44,6 +45,7 @@ function createAboutActionBtn(action, labelKey, onClick) {
  * @param {{ onTap?: () => boolean | void, onReplayWelcome?: () => void, onOpenTour?: () => void }} [opts]
  */
 export function createAboutPozyCard(opts = {}) {
+  const versionLabel = isNativeCapacitorRuntime() ? NATIVE_BETA_VERSION : APP_VERSION;
   let emotionIdx = 0;
   let currentLang = normalizeUiLang(getState().settings.lang);
 
@@ -67,7 +69,7 @@ export function createAboutPozyCard(opts = {}) {
   top.className = "pozy-settings-top";
   const title = document.createElement("div");
   title.className = "pozy-settings-title tabnum";
-  title.textContent = APP_VERSION;
+  title.textContent = versionLabel;
   const badge = document.createElement("span");
   badge.className = "pozy-settings-badge";
   markI18n(badge, "set.aboutLiving");
@@ -82,7 +84,7 @@ export function createAboutPozyCard(opts = {}) {
     const subtitle = t(POZY_SETTINGS_SUBTITLE_KEYS[emotionIdx], currentLang);
     sub.textContent = subtitle;
     card.classList.toggle("is-awake", emotionIdx !== 0);
-    card.setAttribute("aria-label", `${APP_VERSION} — ${subtitle}`);
+    card.setAttribute("aria-label", `${versionLabel} — ${subtitle}`);
     squircle.update({ fixedExpression: POZY_EXPRESSIONS[emotionIdx] });
   }
 

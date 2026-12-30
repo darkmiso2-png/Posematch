@@ -2,7 +2,7 @@ import { SUPPORT_ISSUE_URL, formatDiagnosticsReport } from "../../core/diagnosti
 import { t } from "../../core/i18n.js";
 import { AudioFX } from "../../services/audioFx.js";
 import { playErrorThud } from "../../services/audioFxV13.js";
-import { isNativeCapacitorRuntime } from "../../services/capacitorRuntime.js";
+import { getCapacitorPlugin, isNativeCapacitorRuntime } from "../../services/capacitorRuntime.js";
 import { copyTextSafe } from "../../services/clipboardService.js";
 import {
   collectDiagnosticsSnapshot,
@@ -17,6 +17,13 @@ import { createSettingsCacheResetDialog } from "./settingsCacheResetDialog.js";
 import { createSettingsCard } from "./settingsViewHelpers.js";
 
 const CACHE_RESET_RELOAD_DELAY_MS = 400;
+
+/** @param {unknown} err @returns {boolean} */
+function isShareCanceledError(err) {
+  if (!err || typeof err !== "object") return false;
+  const e = /** @type {{ name?: unknown, message?: unknown }} */ (err);
+  return /abort|cancel/i.test(`${String(e.name || "")} ${String(e.message || "")}`);
+}
 
 /**
  * @param {string} titleKey
@@ -72,36 +79,56 @@ export function createDiagnosticsSection(actions = {}) {
   copyBtn.className = "set-row";
   copyBtn.dataset.action = "copy-diagnostics";
   copyBtn.setAttribute("data-action", "copy-diagnostics");
-  const copyContent = createRowContent("set.diagCopy", "set.diagCopySub", "download");
+  const copyContent = createRowContent(
+    "set.diagCopy",
+    isNative ? "set.diagCopySubNative" : "set.diagCopySub",
+    "download"
+  );
   copyBtn.append(copyContent.copy, copyContent.val);
   copyBtn.addEventListener("click", () => {
     if (isBusy) return;
     isBusy = true;
     const lang = getState().settings.lang;
-    void collectDiagnosticsSnapshot()
-      .then((snapshot) => copyTextSafe(formatDiagnosticsReport(snapshot, lang)))
-      .then((copied) => {
+    void (async () => {
+      try {
+        const snapshot = await collectDiagnosticsSnapshot();
+        if (destroyed) return;
+        const report = formatDiagnosticsReport(snapshot, lang);
+        const copied = await copyTextSafe(report);
         if (destroyed) return;
         const curLang = getState().settings.lang;
         if (copied) {
           AudioFX.opticalDroplet(true);
           Haptics.tick();
           actions.onToast?.(t("set.diagCopied", curLang), { star: true });
-        } else {
-          playErrorThud(false);
-          Haptics.tick();
-          actions.onToast?.(t("set.diagCopyErr", curLang), { tone: "error" });
+          return;
         }
-      })
-      .catch(() => {
+        const sharePlugin = isNativeCapacitorRuntime() ? getCapacitorPlugin("Share") : null;
+        if (sharePlugin && typeof sharePlugin.share === "function") {
+          try {
+            await sharePlugin.share({ title: "Pozy Diagnostics", text: report });
+            if (destroyed) return;
+            AudioFX.opticalDroplet(true);
+            Haptics.tick();
+            actions.onToast?.(t("set.diagShared", getState().settings.lang), { star: true });
+            return;
+          } catch (shareErr) {
+            if (destroyed || isShareCanceledError(shareErr)) return;
+          }
+        }
         if (destroyed) return;
         playErrorThud(false);
         Haptics.tick();
         actions.onToast?.(t("set.diagCopyErr", getState().settings.lang), { tone: "error" });
-      })
-      .finally(() => {
+      } catch {
+        if (destroyed) return;
+        playErrorThud(false);
+        Haptics.tick();
+        actions.onToast?.(t("set.diagCopyErr", getState().settings.lang), { tone: "error" });
+      } finally {
         isBusy = false;
-      });
+      }
+    })();
   });
 
   const runCacheReset = () => {

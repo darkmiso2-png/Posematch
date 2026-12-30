@@ -237,6 +237,10 @@ class MlDelegateGuard(private val context: Context) {
         }
     }
 
+    fun getCachedGlRenderer(): String? = cachedGlRenderer
+
+    fun getAppVersionLabel(): String = readAppVersion()
+
     @Suppress("DEPRECATION")
     private fun readAppVersion(): String {
         cachedAppVersion?.let { return it }

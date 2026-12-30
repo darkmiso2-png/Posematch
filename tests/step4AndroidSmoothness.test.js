@@ -178,7 +178,7 @@ describe("Step 4 Android Smoothness (zero-visual-loss UI, Welcome defer, CameraX
     );
     expect(manifest).toContain('android:name="libOpenCL.so" android:required="false"');
     const gradle = readFileSync(resolve(ROOT, "android/app/build.gradle"), "utf8");
-    expect(gradle).toMatch(/versionCode\s+2\b/);
+    expect(gradle).toMatch(/versionCode\s+3\b/);
   });
 
   it("defers ML init while Welcome is open, runs one-shot on activate/close, and never on destroy", async () => {

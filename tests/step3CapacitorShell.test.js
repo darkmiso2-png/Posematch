@@ -322,7 +322,7 @@ describe("Step 3 Capacitor Shell: Android static config invariants", () => {
     const idxMedia = kt.indexOf("registerPlugin(PozyNativeMediaPlugin::class.java)");
     const idxShare = kt.indexOf("registerPlugin(PozyShareIntentPlugin::class.java)");
     const idxSuperCreate = kt.indexOf("super.onCreate(savedInstanceState)");
-    const idxEdgeToEdge = kt.indexOf("enableEdgeToEdge()");
+    const idxEdgeToEdge = kt.indexOf("enableEdgeToEdge(");
 
     expect(idxMedia).toBeGreaterThan(-1);
     expect(idxShare).toBeGreaterThan(-1);

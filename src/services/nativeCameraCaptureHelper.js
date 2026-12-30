@@ -4,6 +4,7 @@
  * и гарантированная очистка `nativeFilePath` при срыве сессии или пустом `convertFileSrc`.
  */
 import { convertNativeFileSrc } from "./capacitorRuntime.js";
+import { recordDiagnosticError } from "./diagnosticsService.js";
 import { extractNativeDeviceMeta } from "./nativeDiagnosticsBridge.js";
 import { cleanupNativeShotFile } from "./nativeMediaBridge.js";
 
@@ -146,7 +147,10 @@ export async function captureNativeShot(ctx) {
       facingMode,
       skipFlash
     });
-    if (!res?.ok) return null;
+    if (!res?.ok) {
+      recordDiagnosticError("camera_capture", res?.error || "capture_failed");
+      return null;
+    }
     const bad = isCaptureBad(connectGen, opts.isStreamReady);
     const imageUrl = !bad && res.fileUri ? convertNativeFileSrc(res.fileUri) : "";
     if (bad || !imageUrl) {
@@ -160,7 +164,8 @@ export async function captureNativeShot(ctx) {
       nativeFilePath: res.nativeFilePath || "",
       frameCropRect: res.frameCropRect ?? null
     };
-  } catch {
+  } catch (err) {
+    recordDiagnosticError("camera_capture", err instanceof Error ? err : "capture_exception");
     return null;
   } finally {
     if (useScr) safe(() => opts.setScreenFlash?.(false));

@@ -2,6 +2,7 @@
 import * as ncl from "../core/nativeCameraLogic.js";
 import { getState } from "../state/store.js";
 import { getCapacitorPlugin } from "./capacitorRuntime.js";
+import { recordDiagnosticError } from "./diagnosticsService.js";
 import { getMediaPipeStatusText as mpText } from "./mediapipeService.js";
 import * as nch from "./nativeCameraCaptureHelper.js";
 import {
@@ -84,6 +85,7 @@ export function createNativeCameraSessionAdapter(options = {}) {
     onCameraTrackEnded(ev) {
       if (!live() || !sameSes(Number(ev?.sessionId || 0), Number(ev?.connectGen || 0))) return;
       ready = false;
+      recordDiagnosticError("camera", ev?.reason || "camera_track_ended");
       onTrackEnded?.();
     },
     onMlStatusChanged(ev) {
@@ -91,6 +93,11 @@ export function createNativeCameraSessionAdapter(options = {}) {
       const st = ev?.status;
       if (st === "gpu" || st === "cpu" || st === "error") ml = st;
       if (ev?.fallbackReason !== undefined) fbReason = ev.fallbackReason ?? null;
+      if (st === "error") {
+        recordDiagnosticError("native_ml", ev?.fallbackReason || ev?.message || "ml_error");
+      } else if (st === "cpu" && ev?.fallbackReason) {
+        recordDiagnosticError("native_ml", `cpu_fallback:${ev.fallbackReason}`);
+      }
       if (st === "loading" || st === "gpu" || st === "cpu" || st === "error") {
         onMlStatus?.(st, ev?.message || mpText(st, getState().settings.lang));
       }
@@ -136,6 +143,9 @@ export function createNativeCameraSessionAdapter(options = {}) {
       const raw = res?.delegate || res?.status || "error";
       ml = raw === "gpu" || raw === "cpu" ? raw : "error";
       fbReason = p?.initPoseEngine ? (res?.fallbackReason ?? null) : "unavailable";
+      if (ml === "error") {
+        recordDiagnosticError("native_ml", fbReason || res?.message || "init_pose_failed");
+      }
       onStatus?.(ml, res?.message || mpText(ml, lang));
       return res;
     },

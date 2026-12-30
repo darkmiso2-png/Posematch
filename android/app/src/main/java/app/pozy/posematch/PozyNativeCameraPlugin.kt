@@ -276,10 +276,14 @@ class PozyNativeCameraPlugin : Plugin() {
         ensureInitialized()
         val perm = getPermissionState(PERMISSION_ALIAS)?.toString() ?: "prompt"
         val (delegate, fallbackReason) = processor?.getDiagnostics() ?: delegateGuard?.getCurrentStatus() ?: Pair("cpu", null)
-        call.resolve(
-            JSObject().put("permission", perm).put("cameraStack", "camerax").put("mlDelegate", delegate)
-                .put("gpuFallbackReason", fallbackReason ?: JSONObject.NULL).put("torchSupported", controller?.isTorchSupported() ?: lastTorchSupported)
-        )
+        val out = JSObject()
+            .put("permission", perm)
+            .put("cameraStack", "camerax")
+            .put("mlDelegate", delegate)
+            .put("gpuFallbackReason", fallbackReason ?: JSONObject.NULL)
+            .put("torchSupported", controller?.isTorchSupported() ?: lastTorchSupported)
+        CameraLensZoomHelper.appendDeviceDiagnostics(out, context, null, delegateGuard)
+        call.resolve(out)
     }
 
     override fun handleOnPause() {

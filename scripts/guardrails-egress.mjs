@@ -32,6 +32,11 @@ export const EGRESS_ALLOWLIST = Object.freeze([
   },
   {
     protocol: "https:",
+    host: "t.me",
+    exactPath: "/kaskadiad"
+  },
+  {
+    protocol: "https:",
     host: "darkmiso2-png.github.io",
     exactPath: "/Posematch/"
   },

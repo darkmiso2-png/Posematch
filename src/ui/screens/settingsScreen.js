@@ -119,11 +119,12 @@ export function createSettingsScreen(root, actions) {
   });
   scroll.appendChild(appData.el);
 
-  // 5. Диагностика (скрыта по умолчанию, открывается 5 быстрыми нажатиями на Pozy v1.3)
+  // 5. Диагностика (в нативном APK открыта сразу для тестеров; на вебе открывается 5 быстрыми нажатиями)
+  const isNative = isNativeCapacitorRuntime();
   const diagnosticsWrap = document.createElement("div");
   diagnosticsWrap.className = "set-diagnostics-wrap";
-  diagnosticsWrap.hidden = true;
-  diagnosticsWrap.setAttribute("aria-hidden", "true");
+  diagnosticsWrap.hidden = !isNative;
+  diagnosticsWrap.setAttribute("aria-hidden", String(!isNative));
   const diag = createDiagnosticsSection({
     onToast: actions.onToast,
     onReload: actions.onReload,
@@ -137,12 +138,13 @@ export function createSettingsScreen(root, actions) {
   diagnosticsWrap.append(createSectionLabel("set.diagnostics"), diag.el);
   scroll.appendChild(diagnosticsWrap);
 
-  const handleAboutTap = createDiagnosticsTapToggle((revealed) => {
+  const webDiagTapToggle = createDiagnosticsTapToggle((revealed) => {
     diagnosticsWrap.hidden = !revealed;
     diagnosticsWrap.setAttribute("aria-hidden", String(!revealed));
     if (revealed) AudioFX.opticalDroplet(true);
     else AudioFX.softDismiss();
   });
+  const handleAboutTap = () => (isNative ? false : webDiagTapToggle());
 
   // 6. О приложении
   scroll.appendChild(createSectionLabel("set.about"));
