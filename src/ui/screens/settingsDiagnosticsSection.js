@@ -59,13 +59,15 @@ function createRowContent(titleKey, subKey, iconName) {
 export function createDiagnosticsSection(actions = {}) {
   const isNative = isNativeCapacitorRuntime();
   const card = createSettingsCard();
-  let isBusy = false;
+  let isCopyBusy = false;
+  let isResetBusy = false;
   let destroyed = false;
-  let opGen = 0;
+  let copyOpGen = 0;
   /** @type {ReturnType<typeof setTimeout> | null} */
   let reloadTimerId = null;
 
-  const isStale = (/** @type {number} */ gen) => destroyed || gen !== opGen;
+  const isBusy = () => isCopyBusy || isResetBusy;
+  const isCopyStale = (/** @type {number} */ gen) => destroyed || gen !== copyOpGen;
 
   const clearReloadTimer = () => {
     if (reloadTimerId === null) return;
@@ -89,17 +91,17 @@ export function createDiagnosticsSection(actions = {}) {
   );
   copyBtn.append(copyContent.copy, copyContent.val);
   copyBtn.addEventListener("click", () => {
-    if (isBusy) return;
-    isBusy = true;
-    const myGen = ++opGen;
+    if (isBusy()) return;
+    isCopyBusy = true;
+    const myGen = ++copyOpGen;
     const lang = getState().settings.lang;
     void (async () => {
       try {
         const snapshot = await collectDiagnosticsSnapshot();
-        if (isStale(myGen)) return;
+        if (isCopyStale(myGen)) return;
         const report = formatDiagnosticsReport(snapshot, lang);
         const copied = await copyTextSafe(report);
-        if (isStale(myGen)) return;
+        if (isCopyStale(myGen)) return;
         const curLang = getState().settings.lang;
         if (copied) {
           AudioFX.opticalDroplet(true);
@@ -111,7 +113,7 @@ export function createDiagnosticsSection(actions = {}) {
         if (sharePlugin && typeof sharePlugin.share === "function") {
           try {
             const shareRes = await sharePlugin.share({ title: "Pozy Diagnostics", text: report });
-            if (isStale(myGen)) return;
+            if (isCopyStale(myGen)) return;
             const picked =
               typeof shareRes?.activityType === "string" && shareRes.activityType.trim().length > 0;
             if (picked) {
@@ -121,33 +123,32 @@ export function createDiagnosticsSection(actions = {}) {
             }
             return;
           } catch (shareErr) {
-            if (isStale(myGen) || isShareCanceledError(shareErr)) return;
+            if (isCopyStale(myGen) || isShareCanceledError(shareErr)) return;
           }
         }
-        if (isStale(myGen)) return;
+        if (isCopyStale(myGen)) return;
         playErrorThud(false);
         Haptics.tick();
         actions.onToast?.(t("set.diagCopyErr", getState().settings.lang), { tone: "error" });
       } catch {
-        if (isStale(myGen)) return;
+        if (isCopyStale(myGen)) return;
         playErrorThud(false);
         Haptics.tick();
         actions.onToast?.(t("set.diagCopyErr", getState().settings.lang), { tone: "error" });
       } finally {
-        if (myGen === opGen) isBusy = false;
+        if (myGen === copyOpGen) isCopyBusy = false;
       }
     })();
   });
 
   const runCacheReset = () => {
-    if (isBusy) return;
-    isBusy = true;
-    const myGen = ++opGen;
+    if (isBusy()) return;
+    isResetBusy = true;
     if (isNativeCapacitorRuntime()) {
       void resetNativeAppCache({ onClearShots: actions.onClearShots })
         .then((res) => {
-          if (myGen === opGen) isBusy = false;
-          if (isStale(myGen)) return;
+          isResetBusy = false;
+          if (destroyed) return;
           const curLang = getState().settings.lang;
           if (res.ok) {
             AudioFX.opticalDroplet(true);
@@ -160,8 +161,8 @@ export function createDiagnosticsSection(actions = {}) {
           }
         })
         .catch(() => {
-          if (myGen === opGen) isBusy = false;
-          if (isStale(myGen)) return;
+          isResetBusy = false;
+          if (destroyed) return;
           playErrorThud(false);
           Haptics.tick();
           actions.onToast?.(t("set.diagResetErr", getState().settings.lang), { tone: "error" });
@@ -170,8 +171,8 @@ export function createDiagnosticsSection(actions = {}) {
     }
     void resetServiceWorkerCache()
       .then((res) => {
-        if (isStale(myGen)) {
-          if (myGen === opGen) isBusy = false;
+        if (destroyed) {
+          isResetBusy = false;
           return;
         }
         const curLang = getState().settings.lang;
@@ -189,8 +190,8 @@ export function createDiagnosticsSection(actions = {}) {
             : setTimeout;
         reloadTimerId = schedule(() => {
           reloadTimerId = null;
-          if (myGen === opGen) isBusy = false;
-          if (isStale(myGen)) return;
+          isResetBusy = false;
+          if (destroyed) return;
           if (typeof actions.onReload === "function") {
             actions.onReload();
           } else if (typeof window !== "undefined" && window.location?.reload) {
@@ -199,8 +200,8 @@ export function createDiagnosticsSection(actions = {}) {
         }, CACHE_RESET_RELOAD_DELAY_MS);
       })
       .catch(() => {
-        if (myGen === opGen) isBusy = false;
-        if (isStale(myGen)) return;
+        isResetBusy = false;
+        if (destroyed) return;
         playErrorThud(false);
         Haptics.tick();
         actions.onToast?.(t("set.diagResetErr", getState().settings.lang), { tone: "error" });
@@ -225,7 +226,7 @@ export function createDiagnosticsSection(actions = {}) {
   );
   resetBtn.append(resetContent.copy, resetContent.val);
   resetBtn.addEventListener("click", () => {
-    if (isBusy) return;
+    if (isBusy()) return;
     AudioFX.playTick();
     Haptics.tick();
     resetDialog.open(resetBtn);
@@ -251,16 +252,16 @@ export function createDiagnosticsSection(actions = {}) {
       resetDialog.close(false);
     },
     cancelPending() {
-      opGen += 1;
-      clearReloadTimer();
-      isBusy = false;
+      copyOpGen += 1;
+      isCopyBusy = false;
     },
     destroy() {
       destroyed = true;
-      opGen += 1;
+      copyOpGen += 1;
       resetDialog.destroy();
       clearReloadTimer();
-      isBusy = false;
+      isCopyBusy = false;
+      isResetBusy = false;
     }
   };
 }
