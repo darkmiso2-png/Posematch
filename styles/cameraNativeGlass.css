@@ -111,6 +111,12 @@ html.is-native-camera-active .deep-mist-overlay[data-phase="dissolving"] {
 }
 
 /* 7. Android WebView zero-visual-loss smoothness: сохраняет всё матовое стекло, убирая холостой 120 Гц GPU-шум */
+html.is-native-android,
+html.is-native-android .app-shell,
+html.is-native-android .ambient-bg span {
+  transition: none;
+}
+
 html.is-native-android .ambient-bg span {
   filter: none;
 }

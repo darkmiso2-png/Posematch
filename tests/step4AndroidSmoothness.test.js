@@ -112,6 +112,8 @@ describe("Step 4 Android Smoothness (zero-visual-loss UI, Welcome defer, CameraX
     expect(toggle).toHaveBeenCalledWith("is-native-android", false);
 
     const css = readFileSync(resolve(ROOT, "styles/cameraNativeGlass.css"), "utf8");
+    expect(css).toContain("html.is-native-android .app-shell");
+    expect(css).toContain("transition: none;");
     expect(css).toContain("html.is-native-android .ambient-bg span");
     expect(css).toContain("radial-gradient(circle, var(--coat-ambient-1)");
     expect(css).toContain("html.is-native-android .wb-lens-halo");
