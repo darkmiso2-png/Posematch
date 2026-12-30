@@ -53,6 +53,8 @@ export function mountCameraScreenSubcomponents(deps) {
   let topControlsRef = null;
   /** @type {ReturnType<typeof createCameraHudMentor> | null} */
   let hudMentorRef = null;
+  /** @type {ReturnType<typeof createCameraLensRail> | null} */
+  let lensRailRef = null;
   const waveB = createCameraWaveBSlot({
     screenRoot: deps.root,
     viewport: deps.viewport,
@@ -65,7 +67,8 @@ export function mountCameraScreenSubcomponents(deps) {
     clearNotice: deps.clearNotice,
     onSeriesPoseStep: (idx, dir) => deps.onSeriesPoseStep?.(idx, dir),
     onPlaylistInfo: (snap) => hudMentorRef?.showPlaylistTip(snap),
-    onSpotAnchorActiveChange: (active) => deps.onSpotAnchorActiveChange?.(active)
+    onSpotAnchorActiveChange: (active) => deps.onSpotAnchorActiveChange?.(active),
+    onFocusModeChange: (active) => lensRailRef?.setVisibilityContext({ isFocusMode: active })
   });
 
   const hudMentor = createCameraHudMentor({
@@ -101,6 +104,7 @@ export function mountCameraScreenSubcomponents(deps) {
 
   const refPip = createCameraRefPipCard(deps.viewport.viewportBox);
   const lensRail = createCameraLensRail(deps.viewport.viewportBox);
+  lensRailRef = lensRail;
 
   const topControls = createCameraTopControls({
     header: deps.header,

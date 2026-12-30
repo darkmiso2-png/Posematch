@@ -247,7 +247,9 @@ class PozyNativeCameraPlugin : Plugin() {
         } else {
             null
         }
+        clearTelemetryQueue()
         ctrl.setZoomRatio(rawZoom, expectedEpoch) { ok, snap, aborted, err ->
+            if (ok) clearTelemetryQueue()
             val out = JSObject().put("ok", ok)
             if (aborted) out.put("aborted", true)
             if (!err.isNullOrBlank()) out.put("error", err)
@@ -256,6 +258,8 @@ class PozyNativeCameraPlugin : Plugin() {
                     .put("minZoomRatio", snap.minZoomRatio.toDouble())
                     .put("maxZoomRatio", snap.maxZoomRatio.toDouble())
                     .put("bindEpoch", snap.bindEpoch)
+                    .put("zoomSeq", snap.zoomSeq)
+                    .put("zoomEpoch", snap.zoomEpoch)
             }
             call.resolve(out)
         }
@@ -348,10 +352,15 @@ class PozyNativeCameraPlugin : Plugin() {
     }
 
     private fun handleAnalyzeFrame(imageProxy: ImageProxy) {
-        val sid = activeSessionId.get(); val proc = processor
+        val sid = activeSessionId.get(); val proc = processor; val ctrl = controller
         if (destroyed.get() || !cameraActive.get() || sid <= 0L || proc == null) { imageProxy.close(); return }
+        val epochBefore = ctrl?.getTelemetryEpoch() ?: 0L
         val payload = try { proc.processFrame(imageProxy, sid, activeConnectGen.get()) } catch (_: Throwable) { runCatching { imageProxy.close() }; null }
-        if (payload != null && cameraActive.get() && activeSessionId.get() == sid) enqueueTelemetry(payload)
+        val epochAfter = ctrl?.getTelemetryEpoch() ?: 0L
+        if (payload != null && cameraActive.get() && activeSessionId.get() == sid && epochBefore == epochAfter) {
+            payload.put("zoomEpoch", epochAfter)
+            enqueueTelemetry(payload)
+        }
     }
 
     private fun handleCameraTrackError(sessionId: Long, connectGen: Long, reason: String) {

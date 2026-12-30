@@ -23,7 +23,8 @@ import { createCameraSpotAnchor } from "./cameraSpotAnchor.js";
  *   clearNotice: () => void,
  *   onSeriesPoseStep?: (idx: number, dir: 1 | -1) => void,
  *   onPlaylistInfo?: (snapshot: import("../../core/playlistSessionLogic.js").PlaylistUiSnapshot) => void,
- *   onSpotAnchorActiveChange?: (active: boolean) => void
+ *   onSpotAnchorActiveChange?: (active: boolean) => void,
+ *   onFocusModeChange?: (active: boolean) => void
  * }} deps
  */
 export function createCameraWaveBSlot(deps) {
@@ -83,7 +84,8 @@ export function createCameraWaveBSlot(deps) {
     btnShutter: bottom.btnShutter,
     ringProgress: bottom.ringProgress,
     btnGallery: bottom.btnGallery,
-    isDockOpen
+    isDockOpen,
+    onFocusModeChange: deps.onFocusModeChange
   });
   resetFocusMode = () => captureFx.setFocusMode(false);
   refreshSeriesBar = () => seriesBar.render(getState());

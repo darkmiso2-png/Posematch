@@ -1,4 +1,5 @@
 /** Нативный `CameraSessionAdapter` поверх `PozyNativeCamera` (CameraX + MediaPipe, Шаги 4–5 v1.5). */
+import { toSafeNativeErrorCode } from "../core/diagnosticsLogic.js";
 import * as ncl from "../core/nativeCameraLogic.js";
 import { getState } from "../state/store.js";
 import { getCapacitorPlugin } from "./capacitorRuntime.js";
@@ -38,7 +39,8 @@ export function createNativeCameraSessionAdapter(options = {}) {
 
   let [disposed, stopped, ready, stale] = [false, true, false, false];
   let [pendingStarts, localGen, activeGen, sessionId, minRev, faceRev] = [0, 0, 0, 0, 0, 0];
-  let [lastRxMs, lastFrameId, lastTs] = [0, -1, 0];
+  let [lastRxMs, lastFrameId, lastTs, minZoomEpoch] = [0, -1, 0, 0];
+  let lastMlErrCode = "";
   let [modelKey, reqModel, dims] = ["", "", { width: 0, height: 0, aspect: 1 }];
   /** @type {any} */
   const fl = nch.createInitialFlashState();
@@ -61,19 +63,35 @@ export function createNativeCameraSessionAdapter(options = {}) {
     dimCbs.forEach(safe);
   };
 
+  const noteMlError = (/** @type {string} */ code) => {
+    if (!code || code === lastMlErrCode) return;
+    lastMlErrCode = code;
+    recordDiagnosticError("native_ml", code);
+  };
+  const invalidateForZoom = (/** @type {number | undefined} */ nextEpoch) => {
+    [pkt, faceSnap, lastFrameId, faceRev] = [null, null, -1, 0];
+    metrics.resetAll(false);
+    if (typeof nextEpoch === "number" && Number.isFinite(nextEpoch) && nextEpoch > minZoomEpoch) {
+      minZoomEpoch = Math.trunc(nextEpoch);
+    }
+  };
+
   const zoomBridge = createNativeCameraZoomBridge({
     getPlugin: plug,
     isLive: live,
     sameSession: sameSes,
     getActiveGen: () => activeGen,
-    getFacingMode: () => fl.facingMode
+    getFacingMode: () => fl.facingMode,
+    onZoomInvalidate: invalidateForZoom
   });
 
   const listeners = createNativeCameraListenerHub({
     isDisposed: () => disposed,
     onZoomStateChanged: (ev) => zoomBridge.handleZoomStateChanged(ev),
     onTelemetryFrame(raw) {
-      if (!live()) return;
+      if (!live() || zoomBridge.isZooming()) return;
+      const rawZoomEpoch = Number(raw?.zoomEpoch || 0);
+      if (minZoomEpoch > 0 && rawZoomEpoch > 0 && rawZoomEpoch < minZoomEpoch) return;
       const rx = nowMs();
       const next = ncl.normalizeNativeTelemetryPacket(raw, rx);
       if (!sameSes(next.sessionId, next.connectGen)) return;
@@ -95,7 +113,7 @@ export function createNativeCameraSessionAdapter(options = {}) {
     onCameraTrackEnded(ev) {
       if (!live() || !sameSes(Number(ev?.sessionId || 0), Number(ev?.connectGen || 0))) return;
       ready = false;
-      recordDiagnosticError("camera", ev?.reason || "camera_track_ended");
+      recordDiagnosticError("camera", toSafeNativeErrorCode(ev?.reason, "camera_track_ended"));
       onTrackEnded?.();
     },
     onMlStatusChanged(ev) {
@@ -104,9 +122,11 @@ export function createNativeCameraSessionAdapter(options = {}) {
       if (st === "gpu" || st === "cpu" || st === "error") ml = st;
       if (ev?.fallbackReason !== undefined) fbReason = ev.fallbackReason ?? null;
       if (st === "error") {
-        recordDiagnosticError("native_ml", ev?.fallbackReason || ev?.message || "ml_error");
+        noteMlError(toSafeNativeErrorCode(ev?.fallbackReason || ev?.message, "ml_error"));
       } else if (st === "cpu" && ev?.fallbackReason) {
-        recordDiagnosticError("native_ml", `cpu_fallback:${ev.fallbackReason}`);
+        noteMlError(`cpu_fallback:${toSafeNativeErrorCode(ev.fallbackReason, "fallback")}`);
+      } else if (st === "gpu") {
+        lastMlErrCode = "";
       }
       if (st === "loading" || st === "gpu" || st === "cpu" || st === "error") {
         onMlStatus?.(st, ev?.message || mpText(st, getState().settings.lang));
@@ -127,7 +147,7 @@ export function createNativeCameraSessionAdapter(options = {}) {
   };
   const resetTel = () => {
     [pkt, faceSnap, stale, modelKey, reqModel] = [null, null, false, "", ""];
-    [lastRxMs, lastFrameId, minRev, faceRev] = [0, -1, 0, 0];
+    [lastRxMs, lastFrameId, minRev, faceRev, minZoomEpoch] = [0, -1, 0, 0, 0];
     metrics.resetAll(true);
   };
   const noteRev = (r) => {
@@ -154,7 +174,9 @@ export function createNativeCameraSessionAdapter(options = {}) {
       ml = raw === "gpu" || raw === "cpu" ? raw : "error";
       fbReason = p?.initPoseEngine ? (res?.fallbackReason ?? null) : "unavailable";
       if (ml === "error") {
-        recordDiagnosticError("native_ml", fbReason || res?.message || "init_pose_failed");
+        noteMlError(toSafeNativeErrorCode(fbReason || res?.message, "init_pose_failed"));
+      } else if (ml === "gpu") {
+        lastMlErrCode = "";
       }
       onStatus?.(ml, res?.message || mpText(ml, lang));
       return res;
@@ -305,9 +327,8 @@ export function createNativeCameraSessionAdapter(options = {}) {
       return nch.buildNativeDiagnosticsStatus({ raw, ml, fbReason, flashState: fl });
     },
     resetDetection(resetLock = true) {
-      [faceSnap, faceRev] = [null, 0];
-      if (resetLock) metrics.resetAll(true);
-      else metrics.resetGateOnly();
+      [pkt, lastFrameId, faceSnap, faceRev] = [null, -1, null, 0];
+      metrics.resetAll(resetLock);
     },
     dispose() {
       disposed = true;

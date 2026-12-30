@@ -174,6 +174,7 @@ export function createSettingsScreen(root, actions) {
   }
 
   function cleanup() {
+    diag.cancelPending();
     diag.closeDialog();
     aboutCard.setActive(false);
   }

@@ -3,6 +3,7 @@
  * аппаратная vs экранная вспышка (вкл. `auto` в профиле `basic`), защита `connectGen`
  * и гарантированная очистка `nativeFilePath` при срыве сессии или пустом `convertFileSrc`.
  */
+import { toSafeNativeErrorCode } from "../core/diagnosticsLogic.js";
 import { convertNativeFileSrc } from "./capacitorRuntime.js";
 import { recordDiagnosticError } from "./diagnosticsService.js";
 import { extractNativeDeviceMeta } from "./nativeDiagnosticsBridge.js";
@@ -148,7 +149,7 @@ export async function captureNativeShot(ctx) {
       skipFlash
     });
     if (!res?.ok) {
-      recordDiagnosticError("camera_capture", res?.error || "capture_failed");
+      recordDiagnosticError("camera_capture", toSafeNativeErrorCode(res?.error, "capture_failed"));
       return null;
     }
     const bad = isCaptureBad(connectGen, opts.isStreamReady);
@@ -165,7 +166,7 @@ export async function captureNativeShot(ctx) {
       frameCropRect: res.frameCropRect ?? null
     };
   } catch (err) {
-    recordDiagnosticError("camera_capture", err instanceof Error ? err : "capture_exception");
+    recordDiagnosticError("camera_capture", toSafeNativeErrorCode(err, "capture_exception"));
     return null;
   } finally {
     if (useScr) safe(() => opts.setScreenFlash?.(false));

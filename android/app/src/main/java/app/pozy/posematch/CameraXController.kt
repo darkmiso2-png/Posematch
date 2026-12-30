@@ -134,6 +134,7 @@ class CameraXController(
     private var boundVpW = 0; private var boundVpH = 0
     private var boundDisplayRotation = Surface.ROTATION_0; private var bindSeq = 0L
     private var bindEpoch = 0L; private var zoomReqSeq = 0L
+    @Volatile private var telemetryEpoch = 0L
     private var isBound = false; private var hasSeenCameraOpen = false
     private var boundPreview: Preview? = null; private var boundAnalysis: ImageAnalysis? = null
     private var displayManager: DisplayManager? = null
@@ -228,6 +229,7 @@ class CameraXController(
     fun getImageCapture(): ImageCapture? = boundImageCapture
     fun getActiveFacingMode(): String = activeFacingMode
     fun getLastRearZoomSnapshot(): CameraLensZoomHelper.ZoomSnapshot? = lastRearZoomSnapshot
+    fun getTelemetryEpoch(): Long = telemetryEpoch
     fun isTorchSupported(): Boolean = if (isBound) torchSupported else hasAnyRearFlashUnit()
     fun turnOffTorch(): Boolean = boundCamera?.let { runCatching { it.cameraControl.enableTorch(false); true }.getOrDefault(false) } ?: true
 
@@ -248,6 +250,7 @@ class CameraXController(
             return@runOnUi
         }
         val mySeq = ++zoomReqSeq
+        telemetryEpoch += 1L
         val cur = cam.cameraInfo.zoomState.value
         val minZ = cur?.minZoomRatio ?: 1f
         val maxZ = cur?.maxZoomRatio ?: 1f
@@ -283,13 +286,17 @@ class CameraXController(
                 onComplete(false, null, true, null)
                 return@addListener
             }
+            telemetryEpoch += 1L
+            val committedTelEpoch = telemetryEpoch
             val actual = cam.cameraInfo.zoomState.value
             val snap = CameraLensZoomHelper.ZoomSnapshot(
                 zoomRatio = actual?.zoomRatio ?: clamped,
                 minZoomRatio = actual?.minZoomRatio ?: minZ,
                 maxZoomRatio = actual?.maxZoomRatio ?: maxZ,
                 facingMode = activeFacingMode,
-                bindEpoch = myEpoch
+                bindEpoch = myEpoch,
+                zoomSeq = mySeq,
+                zoomEpoch = committedTelEpoch
             )
             if (activeFacingMode == "environment") lastRearZoomSnapshot = snap
             onComplete(true, snap, false, null)
@@ -334,6 +341,7 @@ class CameraXController(
             boundCamera = camera; boundPreview = preview; boundAnalysis = analysis; boundImageCapture = capture
             boundVpW = vpW; boundVpH = vpH; boundDisplayRotation = rot
             val myEpoch = ++bindEpoch
+            telemetryEpoch += 1L
             isBound = true; hasSeenCameraOpen = false
             registerDisplayListener()
             val actualFacing = if (camera.cameraInfo.lensFacing == CameraSelector.LENS_FACING_FRONT) "user" else "environment"
@@ -392,7 +400,9 @@ class CameraXController(
             minZoomRatio = minZ,
             maxZoomRatio = maxZ,
             facingMode = facingMode,
-            bindEpoch = myEpoch
+            bindEpoch = myEpoch,
+            zoomSeq = zoomReqSeq,
+            zoomEpoch = telemetryEpoch
         )
         if (facingMode == "environment") lastRearZoomSnapshot = initial
         if (act != null) {
@@ -405,7 +415,9 @@ class CameraXController(
                     minZoomRatio = zs.minZoomRatio,
                     maxZoomRatio = zs.maxZoomRatio,
                     facingMode = facingMode,
-                    bindEpoch = myEpoch
+                    bindEpoch = myEpoch,
+                    zoomSeq = zoomReqSeq,
+                    zoomEpoch = telemetryEpoch
                 )
                 if (facingMode == "environment") lastRearZoomSnapshot = snap
                 onZoomStateChanged?.invoke(snap)
@@ -419,7 +431,7 @@ class CameraXController(
 
     private fun unbindCameraInternal() {
         isBound = false; hasSeenCameraOpen = false
-        bindEpoch++; zoomReqSeq++
+        bindEpoch++; zoomReqSeq++; telemetryEpoch += 1L
         unregisterDisplayListener()
         val obs = stateObserver; val info = observedCameraInfo; stateObserver = null; observedCameraInfo = null
         if (obs != null && info != null) runCatching { info.cameraState.removeObserver(obs) }

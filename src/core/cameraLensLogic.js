@@ -3,10 +3,10 @@
  * поверх штатного CameraX `ZoomState`.
  */
 
+const EPS = 0.0001;
 const ULTRA_WIDE_MAX_MIN_ZOOM = 0.62;
 const ULTRA_WIDE_HALF_THRESHOLD = 0.55;
-const TELE_MIN_MAX_ZOOM = 1.995;
-const EPS = 0.005;
+const TELE_MIN_MAX_ZOOM = 2 - EPS;
 
 /**
  * Вычисляет честные доступные шаги масштаба строго для задней камеры (`environment`).
@@ -108,11 +108,17 @@ export function normalizeCameraZoomState(raw, fallbackFacing = "") {
   const facingMode =
     rawFacing === "user" || rawFacing === "environment" ? rawFacing : fallbackFacing;
   const rawEpoch = Number(raw.bindEpoch);
+  const rawSeq = Number(raw.zoomSeq ?? raw.requestSeq);
+  const rawZoomEpoch = Number(raw.zoomEpoch);
   return {
     zoomRatio,
     minZoomRatio,
     maxZoomRatio,
     facingMode,
-    ...(Number.isFinite(rawEpoch) && rawEpoch > 0 ? { bindEpoch: Math.trunc(rawEpoch) } : {})
+    ...(Number.isFinite(rawEpoch) && rawEpoch > 0 ? { bindEpoch: Math.trunc(rawEpoch) } : {}),
+    ...(Number.isFinite(rawSeq) && rawSeq > 0 ? { zoomSeq: Math.trunc(rawSeq) } : {}),
+    ...(Number.isFinite(rawZoomEpoch) && rawZoomEpoch > 0
+      ? { zoomEpoch: Math.trunc(rawZoomEpoch) }
+      : {})
   };
 }

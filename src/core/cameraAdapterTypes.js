@@ -40,6 +40,8 @@
  * @property {number} maxZoomRatio
  * @property {CameraFacingMode} facingMode
  * @property {number} [bindEpoch]
+ * @property {number} [zoomSeq]
+ * @property {number} [zoomEpoch]
  *
  * @typedef {Object} NativeCameraEngineDiagnostics
  * @property {string} [cameraStack]

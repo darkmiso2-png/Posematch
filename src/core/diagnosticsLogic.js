@@ -8,6 +8,37 @@ export const NATIVE_BETA_VERSION = "Pozy v1.5 Beta";
 export const SUPPORT_ISSUE_URL = "https://t.me/kaskadiad";
 
 const SAFE_ERROR_KEYS = ["code", "name", "reason", "error", "message"];
+const SAFE_NATIVE_CODE_RE = /^[A-Za-z0-9_.:-]{2,64}$/;
+
+/**
+ * Приводит нативную ошибку (строку, Error или объект) к безопасному коду без путей и сырого текста.
+ * @param {unknown} raw
+ * @param {string} fallback
+ * @returns {string}
+ */
+export function toSafeNativeErrorCode(raw, fallback) {
+  const pick = (/** @type {unknown} */ v) => {
+    const s = typeof v === "string" ? v.trim() : "";
+    return s && SAFE_NATIVE_CODE_RE.test(s) ? s : "";
+  };
+  if (typeof raw === "string") return pick(raw) || fallback;
+  if (raw instanceof Error) {
+    const code = pick(/** @type {{ code?: unknown }} */ (raw).code);
+    if (code) return code;
+    const msg = pick(raw.message);
+    if (msg) return msg;
+    const name = pick(raw.name);
+    return name && name !== "Error" ? name : fallback;
+  }
+  if (raw && typeof raw === "object") {
+    const rec = /** @type {Record<string, unknown>} */ (raw);
+    for (const k of ["code", "error", "reason", "name", "message"]) {
+      const v = pick(rec[k]);
+      if (v) return v;
+    }
+  }
+  return fallback;
+}
 
 /**
  * @typedef {Object} DiagnosticErrorEntry
@@ -61,12 +92,18 @@ function sanitizeDiagnosticText(raw) {
     .replace(/data:[a-z0-9.+-]+\/[a-z0-9.+-]+;base64,[a-z0-9+/=_-]+/gi, "[redacted-data]")
     .replace(/data:image\/[^\s"'<>]+/gi, "[redacted-data]")
     .replace(/(?:content|file):\/\/[^\s"'<>]+/gi, "[redacted-uri]")
-    .replace(/[A-Za-z]:\\[^\s"'<>]+/g, "[redacted-path]")
+    .replace(/[A-Za-z]:\\(?:[^"'<>\r\n\\]+\\)*[^\s"'<>)\]},;]+/g, "[redacted-path]")
     .replace(
-      /(?:^|[\s([{"'])(\/(?:data|storage|sdcard|mnt|emulated|Users|home|var|tmp)\/[^\s"'<>)\]}]+)/g,
+      /(?:^|[\s([{"'=:;])(\/(?:data|storage|sdcard|mnt|emulated|Users|home|var|tmp|proc|sys|cache)\/(?:[^"'<>\r\n/]+\/)*[^\s"'<>)\]},;]+)/g,
       (m, p1) => m.replace(p1, "[redacted-path]")
     )
     .replace(/(https?:\/\/[^\s"'<>?#]+)[?#][^\s"'<>]+/gi, "$1?[redacted]")
+    .replace(
+      /(?:^|[\s([{"'/:])([?#](?:token|key|secret|auth|session|pose|idea|code|sig|pass|email|user|path|file|uri)=[^\s"'<>)\]},;]*)/gi,
+      (m, p1) => m.replace(p1, "[redacted-param]")
+    )
+    .replace(/\?[A-Za-z0-9_.-]+=[^\s"'<>)\]},;]+/g, "?[redacted]")
+    .replace(/#(?:pose|idea)=[^\s"'<>)\]},;]+/gi, "#[redacted]")
     .replace(/\b[A-Za-z0-9+/=_-]{48,}\b/g, "[redacted-token]");
 }
 

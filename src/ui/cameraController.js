@@ -41,7 +41,7 @@ export function createCameraController(cameraView, deps = {}) {
   cameraView.setCameraAdapter?.(adapter);
 
   let [lastFrameTime, isActive, rafId, sessionToken] = [performance.now(), false, 0, 0];
-  let inTick = false;
+  let [inTick, zoomBusy, zoomTransitionToken] = [false, false, 0];
   let lastEngineProfile = getState().settings.engineProfile;
   let lastDefaultCamera = getState().settings.defaultCamera;
   let lastShootingRole = getState().settings.shootingRole;
@@ -104,7 +104,7 @@ export function createCameraController(cameraView, deps = {}) {
     mistLoader: deps.mistLoader
   });
 
-  function isVideoStreamReady() {
+  function isCameraStreamLive() {
     const st = getState();
     return Boolean(
       isActive &&
@@ -114,6 +114,10 @@ export function createCameraController(cameraView, deps = {}) {
       !st.runtime.cameraError &&
       adapter.isStreamReady()
     );
+  }
+
+  function isVideoStreamReady() {
+    return isCameraStreamLive() && !zoomBusy;
   }
 
   const capture = createCameraCaptureCoordinator({
@@ -136,14 +140,23 @@ export function createCameraController(cameraView, deps = {}) {
 
   /** @param {number} ratio */
   async function handleSelectLens(ratio) {
-    if (!isVideoStreamReady() || capture.isCaptureOrBurstBusy() || !adapter.setZoomRatio) return;
-    const myToken = sessionToken;
-    const res = await adapter.setZoomRatio(ratio);
-    if (!isActive || myToken !== sessionToken || !res?.ok) return;
+    if (!isCameraStreamLive() || capture.isCaptureOrBurstBusy() || !adapter.setZoomRatio) return;
+    capture.cancelTimer();
     getState().runtime.holdMs = 0;
-    frameProcessor.resetSmoothing();
-    frameProcessor.clearDetectionState(false);
-    cameraView.setLensState?.(adapter.getZoomState?.() ?? null);
+    const myToken = sessionToken;
+    const myZoomTok = ++zoomTransitionToken;
+    zoomBusy = true;
+    try {
+      const res = await adapter.setZoomRatio(ratio);
+      if (!isActive || myToken !== sessionToken || myZoomTok !== zoomTransitionToken || !res?.ok)
+        return;
+      getState().runtime.holdMs = 0;
+      frameProcessor.resetSmoothing();
+      frameProcessor.clearDetectionState(false);
+      cameraView.setLensState?.(adapter.getZoomState?.() ?? null);
+    } finally {
+      if (myZoomTok === zoomTransitionToken) zoomBusy = false;
+    }
   }
 
   /** @param {number} now */
@@ -202,6 +215,8 @@ export function createCameraController(cameraView, deps = {}) {
     }
     isActive = true;
     sessionToken += 1;
+    zoomBusy = false;
+    zoomTransitionToken += 1;
     setActiveCameraAdapter(adapter);
     cameraView.setCameraAdapter?.(adapter);
     unsubZoomState?.();
@@ -232,6 +247,8 @@ export function createCameraController(cameraView, deps = {}) {
     if (!isActive) return;
     isActive = false;
     sessionToken += 1;
+    zoomBusy = false;
+    zoomTransitionToken += 1;
     cleanupPanelWatch?.();
     cleanupPanelWatch = null;
     unsubZoomState?.();

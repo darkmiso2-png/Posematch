@@ -108,6 +108,24 @@ npm run format; if ($LASTEXITCODE -eq 0) { npm run verify }
 - `ANDROID_HOME` / `ANDROID_SDK_ROOT`: `C:\Android\Sdk` (`platform-tools`, `platforms;android-37.0`, `build-tools;36.0.0` / `37.0.0-rc2`)
 - Опционально: `$env:POZY_MODEL_CACHE_DIR` — локальная папка с предзагруженными `.task` моделями для офлайн-синхронизации.
 
+### Сборка подписанного Release APK (`Pozy Beta v1.5`, `arm64-v8a`, `28 МБ`) и аудит
+Ключ подписи хранится строго вне Git (`C:\Android\keystore\pozy-beta-release.jks`, бэкап в `c:\PC Admin\_Backup\pozy-keystore\`, локальный конфиг `android\keystore.properties` в `.gitignore`, публичный SHA-256 сертификата — `C:\Android\keystore\pozy-cert-sha256.txt`). Для Release-сборки `verifyReleaseSigningConfig` завершается ошибкой при отсутствии ключа.
+```powershell
+$env:JAVA_HOME="C:\Android\jdk-21"; $env:ANDROID_HOME="C:\Android\Sdk"
+$apk = "android\app\build\outputs\apk\release\app-arm64-v8a-release.apk"
+$cert = (Get-Content "C:\Android\keystore\pozy-cert-sha256.txt" -Raw).Trim()
+
+node scripts/sync-android-models.mjs --check
+if ($LASTEXITCODE -eq 0) { npm run cap:stage; if ($LASTEXITCODE -eq 0) { node scripts/build-capacitor-www.mjs --check } }
+if ($LASTEXITCODE -eq 0) { npx cap sync android; git checkout -- android/capacitor.settings.gradle }
+if ($LASTEXITCODE -eq 0) { Push-Location android; try { .\gradlew.bat testDebugUnitTest assembleRelease --no-daemon } finally { Pop-Location } }
+if ($LASTEXITCODE -eq 0) { & "C:\Android\Sdk\build-tools\36.0.0\zipalign.exe" -c -P 16 4 $apk }
+if ($LASTEXITCODE -eq 0) { & "C:\Android\Sdk\build-tools\36.0.0\apksigner.bat" verify --verbose --print-certs $apk }
+if ($LASTEXITCODE -eq 0) { node scripts/verify-apk-release.mjs $apk $cert }
+```
+- Готовый пакет для раздачи тестерам экспортируется в `C:\Antigravity\_releases\` (в `.gitignore`): `Pozy-v1.5.0-beta.1-arm64.apk` (`28.00 МБ`, `versionCode 3`, `minifyEnabled true`, `shrinkResources true`, 16 KB ELF, 7 DEX-плагинов, `0` storage/media-разрешений и `0` `datatransport`), `SHA256SUMS.txt` и памятка `TESTER_GUIDE.txt`.
+- При переходе с Debug APK на подписанный Release APK старую сборку нужно предварительно удалить (`adb uninstall app.pozy.posematch`); все следующие Release-версии с тем же ключом ставятся поверх без удаления.
+
 ### Сборка Debug APK (`arm64-v8a`) и проверка 16 KB ELF
 ```powershell
 # 1. Синк и SHA-256 аудит встроенных .task моделей

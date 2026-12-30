@@ -7,6 +7,7 @@ import {
   INVALID_SHARPNESS_RESULT
 } from "../core/blinkBlurGateLogic.js";
 import { clampLensZoomRatio, normalizeCameraZoomState } from "../core/cameraLensLogic.js";
+import { toSafeNativeErrorCode } from "../core/diagnosticsLogic.js";
 import { createFrameLightAnalyzer, INVALID_LIGHT_RESULT } from "../core/frameLightAnalyzer.js";
 import { recordDiagnosticError } from "./diagnosticsService.js";
 
@@ -160,7 +161,8 @@ export function createNativeMetricsTracker() {
  *   isLive: () => boolean,
  *   sameSession: (sid: number, gen: number) => boolean,
  *   getActiveGen: () => number,
- *   getFacingMode: () => import("../core/cameraAdapterTypes.js").CameraFacingMode
+ *   getFacingMode: () => import("../core/cameraAdapterTypes.js").CameraFacingMode,
+ *   onZoomInvalidate?: (zoomEpoch?: number) => void
  * }} deps
  */
 export function createNativeCameraZoomBridge(deps) {
@@ -170,6 +172,8 @@ export function createNativeCameraZoomBridge(deps) {
   let zoomState = null;
   let activeBindEpoch = 0;
   let zoomReqSeq = 0;
+  let lastCommittedSeq = 0;
+  let inFlightZoomCount = 0;
 
   /** @param {import("../core/cameraAdapterTypes.js").CameraZoomStateSnapshot | null} next */
   function publish(next) {
@@ -196,6 +200,8 @@ export function createNativeCameraZoomBridge(deps) {
   /** @param {any} res @param {import("../core/cameraAdapterTypes.js").CameraFacingMode} facing */
   function applyStartResult(res, facing) {
     zoomReqSeq += 1;
+    lastCommittedSeq = 0;
+    inFlightZoomCount = 0;
     const norm = normalizeCameraZoomState(res?.zoomState, facing);
     const epochFromRes = Number(res?.bindEpoch || norm?.bindEpoch || 0);
     activeBindEpoch =
@@ -203,18 +209,22 @@ export function createNativeCameraZoomBridge(deps) {
     const snap = norm
       ? { ...norm, ...(activeBindEpoch > 0 ? { bindEpoch: activeBindEpoch } : {}) }
       : null;
+    if (norm?.zoomEpoch) deps.onZoomInvalidate?.(norm.zoomEpoch);
     publish(snap);
   }
 
   /** @param {any} ev */
   function handleZoomStateChanged(ev) {
-    if (!deps.isLive()) return;
+    if (!deps.isLive() || inFlightZoomCount > 0) return;
     if (!deps.sameSession(Number(ev?.sessionId || 0), Number(ev?.connectGen || 0))) return;
     const evEpoch = ev?.bindEpoch !== undefined ? Number(ev.bindEpoch) : Number.NaN;
     if (Number.isFinite(evEpoch) && activeBindEpoch > 0 && evEpoch < activeBindEpoch) return;
+    const evSeq = Number(ev?.zoomSeq ?? ev?.requestSeq ?? Number.NaN);
+    if (Number.isFinite(evSeq) && lastCommittedSeq > 0 && evSeq < lastCommittedSeq) return;
     const norm = normalizeCameraZoomState(ev, deps.getFacingMode());
     if (!norm) return;
     if (norm.bindEpoch && norm.bindEpoch > activeBindEpoch) activeBindEpoch = norm.bindEpoch;
+    if (norm.zoomSeq && norm.zoomSeq > lastCommittedSeq) lastCommittedSeq = norm.zoomSeq;
     publish(norm);
   }
 
@@ -232,6 +242,8 @@ export function createNativeCameraZoomBridge(deps) {
     const myGen = deps.getActiveGen();
     const myEpoch = activeBindEpoch;
     const mySeq = ++zoomReqSeq;
+    inFlightZoomCount += 1;
+    deps.onZoomInvalidate?.();
     /** @type {any} */
     let res = null;
     try {
@@ -242,11 +254,11 @@ export function createNativeCameraZoomBridge(deps) {
         requestSeq: mySeq
       });
     } catch (err) {
-      recordDiagnosticError("camera_zoom", err);
-      return {
-        ok: false,
-        error: err instanceof Error ? err.message : String(err || "zoom_failed")
-      };
+      const code = toSafeNativeErrorCode(err, "zoom_failed");
+      recordDiagnosticError("camera_zoom", code);
+      return { ok: false, error: code };
+    } finally {
+      inFlightZoomCount = Math.max(0, inFlightZoomCount - 1);
     }
     if (
       !deps.isLive() ||
@@ -258,7 +270,7 @@ export function createNativeCameraZoomBridge(deps) {
       return { ok: false, aborted: true };
     }
     if (!res?.ok) {
-      const code = String(res?.error || "zoom_failed");
+      const code = toSafeNativeErrorCode(res?.error, "zoom_failed");
       recordDiagnosticError("camera_zoom", code);
       return { ok: false, error: code };
     }
@@ -266,16 +278,21 @@ export function createNativeCameraZoomBridge(deps) {
     if (Number.isFinite(resEpoch) && activeBindEpoch > 0 && resEpoch < activeBindEpoch) {
       return { ok: false, aborted: true };
     }
+    const resSeq = Number(res?.zoomSeq ?? res?.requestSeq ?? mySeq);
+    if (Number.isFinite(resSeq) && resSeq > lastCommittedSeq) lastCommittedSeq = Math.trunc(resSeq);
     const norm = normalizeCameraZoomState(
       {
         zoomRatio: res.zoomRatio ?? clamped,
         minZoomRatio: res.minZoomRatio ?? cur?.minZoomRatio ?? 1,
         maxZoomRatio: res.maxZoomRatio ?? cur?.maxZoomRatio ?? Math.max(1, clamped),
         facingMode: deps.getFacingMode(),
-        bindEpoch: res.bindEpoch ?? (activeBindEpoch || undefined)
+        bindEpoch: res.bindEpoch ?? (activeBindEpoch || undefined),
+        zoomSeq: lastCommittedSeq,
+        zoomEpoch: res.zoomEpoch
       },
       deps.getFacingMode()
     );
+    deps.onZoomInvalidate?.(norm?.zoomEpoch);
     if (norm) {
       if (norm.bindEpoch && norm.bindEpoch > activeBindEpoch) activeBindEpoch = norm.bindEpoch;
       publish(norm);
@@ -285,6 +302,8 @@ export function createNativeCameraZoomBridge(deps) {
 
   function reset() {
     zoomReqSeq += 1;
+    lastCommittedSeq = 0;
+    inFlightZoomCount = 0;
     activeBindEpoch = 0;
     publish(null);
   }
@@ -293,6 +312,7 @@ export function createNativeCameraZoomBridge(deps) {
     applyStartResult,
     handleZoomStateChanged,
     setZoomRatio,
+    isZooming: () => inFlightZoomCount > 0,
     getZoomState: () => (zoomState ? { ...zoomState } : null),
     subscribe: (
       /** @type {(s: import("../core/cameraAdapterTypes.js").CameraZoomStateSnapshot | null) => void} */ cb

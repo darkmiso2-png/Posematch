@@ -1,31 +1,38 @@
 /**
  * Детерминированный аудитор подписанного Android Release APK (0 внешних npm-зависимостей):
- * 1) вес <= 45 МБ; 2) 0 .wasm и 0 heavy.task; 3) ELF64 PT_LOAD p_align >= 16384 для каждого .so;
- * 4) 0 storage-разрешений и 0 datatransport в AndroidManifest; 5) сохранность всех 7 плагинов Capacitor в DEX после R8;
- * 6) подпись apksigner и сверка SHA-256 отпечатка сертификата.
+ * 1) вес <= 45 МБ; 2) 0 .wasm и 0 heavy.task; 3) ELF64 PT_LOAD p_align >= 16384 (с проверкой границ таблицы);
+ * 4) 0 storage/media-разрешений и 0 datatransport в AndroidManifest; 5) полные DEX-дескрипторы всех 7 плагинов после R8;
+ * 6) подпись apksigner (ровно 1 подписант) и обязательная сверка SHA-256 отпечатка сертификата.
  */
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import zlib from "node:zlib";
 
 const MAX_APK_MB = 45;
 const MIN_ELF_ALIGN = 16384;
-const REQUIRED_DEX_PLUGINS = Object.freeze([
-  "PozyNativeCameraPlugin",
-  "PozyNativeVisionPlugin",
-  "PozyNativeMediaPlugin",
-  "PozyShareIntentPlugin",
-  "AppPlugin",
-  "HapticsPlugin",
-  "SharePlugin"
+const CERT_SHA256_RE = /^[0-9a-f]{64}$/i;
+
+export const REQUIRED_DEX_PLUGINS = Object.freeze([
+  "Lapp/pozy/posematch/PozyNativeCameraPlugin;",
+  "Lapp/pozy/posematch/PozyNativeVisionPlugin;",
+  "Lapp/pozy/posematch/PozyNativeMediaPlugin;",
+  "Lapp/pozy/posematch/PozyShareIntentPlugin;",
+  "Lcom/capacitorjs/plugins/app/AppPlugin;",
+  "Lcom/capacitorjs/plugins/haptics/HapticsPlugin;",
+  "Lcom/capacitorjs/plugins/share/SharePlugin;"
 ]);
-const FORBIDDEN_PERMS = [
+
+export const FORBIDDEN_PERMS = Object.freeze([
   "READ_EXTERNAL_STORAGE",
   "WRITE_EXTERNAL_STORAGE",
+  "MANAGE_EXTERNAL_STORAGE",
   "READ_MEDIA_IMAGES",
-  "READ_MEDIA_VIDEO"
-];
+  "READ_MEDIA_VIDEO",
+  "READ_MEDIA_AUDIO",
+  "READ_MEDIA_VISUAL_USER_SELECTED"
+]);
 
 /** @param {Buffer} zipBuf */
 function listZipEntries(zipBuf) {
@@ -71,7 +78,7 @@ function readZipEntryBuffer(zipBuf, ent) {
 }
 
 /** @param {Buffer} elfBuf @param {string} name @param {string[]} violations */
-function checkElf16KbAlignment(elfBuf, name, violations) {
+export function checkElf16KbAlignment(elfBuf, name, violations) {
   if (elfBuf.length < 64 || elfBuf[0] !== 0x7f || elfBuf.toString("ascii", 1, 4) !== "ELF") {
     violations.push(`Invalid ELF header: ${name}`);
     return;
@@ -83,10 +90,16 @@ function checkElf16KbAlignment(elfBuf, name, violations) {
   const ePhoff = Number(elfBuf.readBigUInt64LE(32));
   const ePhentsize = elfBuf.readUInt16LE(54);
   const ePhnum = elfBuf.readUInt16LE(56);
+  const tableEnd = ePhoff + ePhnum * ePhentsize;
+  if (ePhentsize < 56 || ePhnum === 0 || !Number.isSafeInteger(tableEnd) || tableEnd > elfBuf.length) {
+    violations.push(
+      `Truncated or invalid ELF program header table (phoff=${ePhoff}, phentsize=${ePhentsize}, phnum=${ePhnum}, len=${elfBuf.length}) in ${name}`
+    );
+    return;
+  }
   let loadCount = 0;
   for (let i = 0; i < ePhnum; i += 1) {
     const ph = ePhoff + i * ePhentsize;
-    if (ph + 56 > elfBuf.length) break;
     const pType = elfBuf.readUInt32LE(ph);
     if (pType === 1) {
       loadCount += 1;
@@ -100,7 +113,7 @@ function checkElf16KbAlignment(elfBuf, name, violations) {
 }
 
 /** @param {Buffer} dexBuf @param {Set<string>} foundPlugins */
-function scanDexClassDefs(dexBuf, foundPlugins) {
+export function scanDexClassDefs(dexBuf, foundPlugins) {
   if (dexBuf.length < 112 || dexBuf.toString("ascii", 0, 4) !== "dex\n") {
     throw new Error("Invalid DEX magic header");
   }
@@ -121,10 +134,40 @@ function scanDexClassDefs(dexBuf, foundPlugins) {
     const end = dexBuf.indexOf(0, p);
     if (end <= p) continue;
     const desc = dexBuf.toString("utf8", p, end);
-    for (const cls of REQUIRED_DEX_PLUGINS) {
-      if (desc.endsWith(`/${cls};`)) foundPlugins.add(cls);
-    }
+    if (REQUIRED_DEX_PLUGINS.includes(desc)) foundPlugins.add(desc);
   }
+}
+
+/**
+ * Проверяет вывод `apksigner verify --verbose --print-certs`: ровно 1 подписант и обязательный эталон SHA-256.
+ * @param {string} sigOut
+ * @param {string} expectedCertSha
+ * @param {string[]} violations
+ * @returns {string}
+ */
+export function verifyApksignerOutput(sigOut, expectedCertSha, violations) {
+  const expected = String(expectedCertSha || "").trim().toLowerCase();
+  if (!CERT_SHA256_RE.test(expected)) {
+    violations.push(
+      "Missing or invalid expected certificate SHA-256 (pass arg2 or POZY_EXPECTED_CERT_SHA256)"
+    );
+  }
+  const signersMatch = /Number of signers:\s*(\d+)/i.exec(sigOut);
+  const signerCount = signersMatch ? Number(signersMatch[1]) : 0;
+  if (signerCount !== 1) {
+    violations.push(`Expected exactly 1 APK signer, got ${signerCount}`);
+  }
+  const digests = [...sigOut.matchAll(/certificate SHA-256 digest:\s*([0-9a-f]{64})/gi)].map((m) =>
+    m[1].toLowerCase()
+  );
+  if (digests.length !== 1) {
+    violations.push(`Expected exactly 1 signing certificate SHA-256 digest, found ${digests.length}`);
+    return "";
+  }
+  if (CERT_SHA256_RE.test(expected) && digests[0] !== expected) {
+    violations.push(`Certificate SHA-256 mismatch: ${digests[0]} != ${expected}`);
+  }
+  return digests[0];
 }
 
 /** @param {string} toolName */
@@ -184,7 +227,7 @@ function verifyApk(apkPath, expectedCertSha) {
     maxBuffer: 16 * 1024 * 1024
   });
   for (const perm of FORBIDDEN_PERMS) {
-    if (manifestDump.includes(perm)) violations.push(`Forbidden storage permission in manifest: ${perm}`);
+    if (manifestDump.includes(perm)) violations.push(`Forbidden storage/media permission in manifest: ${perm}`);
   }
   if (manifestDump.includes("com.google.android.datatransport")) {
     violations.push("Forbidden datatransport telemetry service found in merged manifest");
@@ -194,8 +237,8 @@ function verifyApk(apkPath, expectedCertSha) {
   for (const dex of dexEntries) {
     scanDexClassDefs(readZipEntryBuffer(zipBuf, dex), foundPlugins);
   }
-  for (const cls of REQUIRED_DEX_PLUGINS) {
-    if (!foundPlugins.has(cls)) violations.push(`R8 stripped or missing Capacitor plugin in DEX: ${cls}`);
+  for (const desc of REQUIRED_DEX_PLUGINS) {
+    if (!foundPlugins.has(desc)) violations.push(`R8 stripped or missing Capacitor plugin in DEX: ${desc}`);
   }
 
   const apksigner = resolveBuildTool(process.platform === "win32" ? "apksigner.bat" : "apksigner");
@@ -206,12 +249,7 @@ function verifyApk(apkPath, expectedCertSha) {
       : ["verify", "--verbose", "--print-certs", apkPath],
     { encoding: "utf8", maxBuffer: 4 * 1024 * 1024 }
   );
-  const shaMatch = /certificate SHA-256 digest:\s*([0-9a-f]{64})/i.exec(sigOut);
-  const certSha = shaMatch ? shaMatch[1].toLowerCase() : "";
-  if (!certSha) violations.push("Could not parse APK signing certificate SHA-256");
-  if (expectedCertSha && certSha !== expectedCertSha.toLowerCase()) {
-    violations.push(`Certificate SHA-256 mismatch: ${certSha} != ${expectedCertSha.toLowerCase()}`);
-  }
+  const certSha = verifyApksignerOutput(sigOut, expectedCertSha, violations);
 
   if (violations.length > 0) {
     console.error(`[verify-apk-release] FAIL (${violations.length} violations):`);
@@ -224,11 +262,14 @@ function verifyApk(apkPath, expectedCertSha) {
   );
 }
 
-const apkArg = process.argv[2];
-const expectedCert = process.env.POZY_EXPECTED_CERT_SHA256 || process.argv[3] || "";
-if (!apkArg) {
-  console.error("Usage: node scripts/verify-apk-release.mjs <path-to-release.apk> [expectedCertSha256]");
-  process.exitCode = 1;
-} else {
-  verifyApk(path.resolve(apkArg), expectedCert.trim());
+const isMain = process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
+if (isMain) {
+  const apkArg = process.argv[2];
+  const expectedCert = process.argv[3] || process.env.POZY_EXPECTED_CERT_SHA256 || "";
+  if (!apkArg || !expectedCert.trim()) {
+    console.error("Usage: node scripts/verify-apk-release.mjs <path-to-release.apk> <expectedCertSha256>");
+    process.exitCode = 1;
+  } else {
+    verifyApk(path.resolve(apkArg), expectedCert.trim());
+  }
 }

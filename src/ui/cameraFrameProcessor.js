@@ -102,7 +102,7 @@ export function createCameraFrameProcessor(cameraView, options = {}) {
 
   /** @param {boolean} [resetLock] */
   function clearDetectionState(resetLock = true) {
-    lastPoseEval = null;
+    [lastPoseEval, lastScore] = [null, 0];
     feedback.reset(true);
     detector.reset();
     pipeline.resetDetection(resetLock);

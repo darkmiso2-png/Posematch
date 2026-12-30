@@ -61,8 +61,11 @@ export function createDiagnosticsSection(actions = {}) {
   const card = createSettingsCard();
   let isBusy = false;
   let destroyed = false;
+  let opGen = 0;
   /** @type {ReturnType<typeof setTimeout> | null} */
   let reloadTimerId = null;
+
+  const isStale = (/** @type {number} */ gen) => destroyed || gen !== opGen;
 
   const clearReloadTimer = () => {
     if (reloadTimerId === null) return;
@@ -88,14 +91,15 @@ export function createDiagnosticsSection(actions = {}) {
   copyBtn.addEventListener("click", () => {
     if (isBusy) return;
     isBusy = true;
+    const myGen = ++opGen;
     const lang = getState().settings.lang;
     void (async () => {
       try {
         const snapshot = await collectDiagnosticsSnapshot();
-        if (destroyed) return;
+        if (isStale(myGen)) return;
         const report = formatDiagnosticsReport(snapshot, lang);
         const copied = await copyTextSafe(report);
-        if (destroyed) return;
+        if (isStale(myGen)) return;
         const curLang = getState().settings.lang;
         if (copied) {
           AudioFX.opticalDroplet(true);
@@ -106,27 +110,31 @@ export function createDiagnosticsSection(actions = {}) {
         const sharePlugin = isNativeCapacitorRuntime() ? getCapacitorPlugin("Share") : null;
         if (sharePlugin && typeof sharePlugin.share === "function") {
           try {
-            await sharePlugin.share({ title: "Pozy Diagnostics", text: report });
-            if (destroyed) return;
-            AudioFX.opticalDroplet(true);
-            Haptics.tick();
-            actions.onToast?.(t("set.diagShared", getState().settings.lang), { star: true });
+            const shareRes = await sharePlugin.share({ title: "Pozy Diagnostics", text: report });
+            if (isStale(myGen)) return;
+            const picked =
+              typeof shareRes?.activityType === "string" && shareRes.activityType.trim().length > 0;
+            if (picked) {
+              AudioFX.opticalDroplet(true);
+              Haptics.tick();
+              actions.onToast?.(t("set.diagShared", getState().settings.lang), { star: true });
+            }
             return;
           } catch (shareErr) {
-            if (destroyed || isShareCanceledError(shareErr)) return;
+            if (isStale(myGen) || isShareCanceledError(shareErr)) return;
           }
         }
-        if (destroyed) return;
+        if (isStale(myGen)) return;
         playErrorThud(false);
         Haptics.tick();
         actions.onToast?.(t("set.diagCopyErr", getState().settings.lang), { tone: "error" });
       } catch {
-        if (destroyed) return;
+        if (isStale(myGen)) return;
         playErrorThud(false);
         Haptics.tick();
         actions.onToast?.(t("set.diagCopyErr", getState().settings.lang), { tone: "error" });
       } finally {
-        isBusy = false;
+        if (myGen === opGen) isBusy = false;
       }
     })();
   });
@@ -134,11 +142,12 @@ export function createDiagnosticsSection(actions = {}) {
   const runCacheReset = () => {
     if (isBusy) return;
     isBusy = true;
+    const myGen = ++opGen;
     if (isNativeCapacitorRuntime()) {
       void resetNativeAppCache({ onClearShots: actions.onClearShots })
         .then((res) => {
-          isBusy = false;
-          if (destroyed) return;
+          if (myGen === opGen) isBusy = false;
+          if (isStale(myGen)) return;
           const curLang = getState().settings.lang;
           if (res.ok) {
             AudioFX.opticalDroplet(true);
@@ -151,8 +160,8 @@ export function createDiagnosticsSection(actions = {}) {
           }
         })
         .catch(() => {
-          isBusy = false;
-          if (destroyed) return;
+          if (myGen === opGen) isBusy = false;
+          if (isStale(myGen)) return;
           playErrorThud(false);
           Haptics.tick();
           actions.onToast?.(t("set.diagResetErr", getState().settings.lang), { tone: "error" });
@@ -161,8 +170,8 @@ export function createDiagnosticsSection(actions = {}) {
     }
     void resetServiceWorkerCache()
       .then((res) => {
-        if (destroyed) {
-          isBusy = false;
+        if (isStale(myGen)) {
+          if (myGen === opGen) isBusy = false;
           return;
         }
         const curLang = getState().settings.lang;
@@ -180,8 +189,8 @@ export function createDiagnosticsSection(actions = {}) {
             : setTimeout;
         reloadTimerId = schedule(() => {
           reloadTimerId = null;
-          isBusy = false;
-          if (destroyed) return;
+          if (myGen === opGen) isBusy = false;
+          if (isStale(myGen)) return;
           if (typeof actions.onReload === "function") {
             actions.onReload();
           } else if (typeof window !== "undefined" && window.location?.reload) {
@@ -190,8 +199,8 @@ export function createDiagnosticsSection(actions = {}) {
         }, CACHE_RESET_RELOAD_DELAY_MS);
       })
       .catch(() => {
-        isBusy = false;
-        if (destroyed) return;
+        if (myGen === opGen) isBusy = false;
+        if (isStale(myGen)) return;
         playErrorThud(false);
         Haptics.tick();
         actions.onToast?.(t("set.diagResetErr", getState().settings.lang), { tone: "error" });
@@ -241,8 +250,14 @@ export function createDiagnosticsSection(actions = {}) {
     closeDialog() {
       resetDialog.close(false);
     },
+    cancelPending() {
+      opGen += 1;
+      clearReloadTimer();
+      isBusy = false;
+    },
     destroy() {
       destroyed = true;
+      opGen += 1;
       resetDialog.destroy();
       clearReloadTimer();
       isBusy = false;

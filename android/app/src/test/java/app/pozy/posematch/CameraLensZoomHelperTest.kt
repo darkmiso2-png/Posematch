@@ -30,7 +30,9 @@ class CameraLensZoomHelperTest {
             CameraLensZoomHelper.computeAvailableLensLabels(1.0f, 4.0f, "environment")
         )
 
-        // Hidden / invalid cases
+        // Hidden / invalid & tight-tolerance boundary cases (P2-2)
+        assertTrue(CameraLensZoomHelper.computeAvailableLensLabels(0.625f, 1.5f, "environment").isEmpty())
+        assertTrue(CameraLensZoomHelper.computeAvailableLensLabels(1.0f, 1.995f, "environment").isEmpty())
         assertTrue(CameraLensZoomHelper.computeAvailableLensLabels(0.65f, 1.5f, "environment").isEmpty())
         assertTrue(CameraLensZoomHelper.computeAvailableLensLabels(1.0f, 1.5f, "environment").isEmpty())
         assertTrue(CameraLensZoomHelper.computeAvailableLensLabels(2.0f, 0.5f, "environment").isEmpty())

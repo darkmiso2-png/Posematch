@@ -65,7 +65,7 @@ export const I18N_SETTINGS_POSES_ROWS = Object.freeze([
   "set.diagCopySub|Версия, WebGL, камера и последние 5 ошибок|Version, WebGL, camera, and last 5 errors",
   "set.diagCopySubNative|Модель телефона, Android, GPU, объективы и ошибки|Phone model, Android, GPU, lenses, and recent errors",
   "set.diagCopied|Отчёт скопирован|Report copied",
-  "set.diagShared|Отчёт отправлен|Report shared",
+  "set.diagShared|Отчёт передан в приложение|Report handed off to app",
   "set.diagCopyErr|Не удалось скопировать отчёт|Could not copy report",
   "set.diagReset|Сбросить кэш приложения|Reset app cache",
   "set.diagResetSub|Очистит кэш Service Worker и обновит экран|Clears Service Worker cache and reloads",

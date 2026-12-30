@@ -21,7 +21,9 @@ object CameraLensZoomHelper {
         val minZoomRatio: Float,
         val maxZoomRatio: Float,
         val facingMode: String,
-        val bindEpoch: Long
+        val bindEpoch: Long,
+        val zoomSeq: Long = 0L,
+        val zoomEpoch: Long = 0L
     )
 
     data class RearLensDiag(
@@ -31,9 +33,9 @@ object CameraLensZoomHelper {
         val frontCount: Int
     )
 
+    private const val EPS = 0.0001f
     private const val ULTRA_WIDE_MAX_MIN_ZOOM = 0.62f
-    private const val TELE_MIN_MAX_ZOOM = 1.995f
-    private const val EPS = 0.005f
+    private const val TELE_MIN_MAX_ZOOM = 2.0f - EPS
 
     internal fun computeAvailableLensLabels(minZoom: Float, maxZoom: Float, facingMode: String): List<String> {
         if (facingMode != "environment") return emptyList()
@@ -77,6 +79,8 @@ object CameraLensZoomHelper {
         .put("maxZoomRatio", snap.maxZoomRatio.toDouble())
         .put("facingMode", snap.facingMode)
         .put("bindEpoch", snap.bindEpoch)
+        .put("zoomSeq", snap.zoomSeq)
+        .put("zoomEpoch", snap.zoomEpoch)
 
     internal fun formatZoomRange(minZoom: Float, maxZoom: Float): String {
         if (!minZoom.isFinite() || !maxZoom.isFinite() || minZoom <= 0f || maxZoom < minZoom) return ""

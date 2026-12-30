@@ -37,16 +37,28 @@ export function createCameraCaptureCoordinator(deps) {
   const adapter = deps.cameraAdapter || null;
   /** @type {import("../core/types.js").FlashMode} */
   let flashMode = "off";
-  let singleShotInFlight = 0;
+  let activeShotCount = 0;
   let lastBusy = false;
 
-  const isCaptureOrBurstBusy = () => singleShotInFlight > 0 || burstRunner.isBursting();
+  const isCaptureOrBurstBusy = () => activeShotCount > 0 || burstRunner.isBursting();
   const syncCaptureBusy = () => {
     const next = isCaptureOrBurstBusy();
     if (next === lastBusy) return;
     lastBusy = next;
     deps.onCaptureBusyChange?.(next);
   };
+
+  /** @type {typeof deps.takeShot} */
+  async function trackedTakeShot(score, mirrorCamera, fromGesture, flashCtx, captureMeta) {
+    activeShotCount += 1;
+    syncCaptureBusy();
+    try {
+      return await deps.takeShot(score, mirrorCamera, fromGesture, flashCtx, captureMeta);
+    } finally {
+      activeShotCount = Math.max(0, activeShotCount - 1);
+      syncCaptureBusy();
+    }
+  }
 
   function resetFlashHardware() {
     cameraView.setScreenFlash?.(false);
@@ -85,7 +97,7 @@ export function createCameraCaptureCoordinator(deps) {
       cameraAdapter: adapter,
       getUserLandmarks: deps.getUserLandmarks,
       getLastFaceBlendshapes: deps.getLastFaceBlendshapes,
-      takeShot: deps.takeShot,
+      takeShot: trackedTakeShot,
       buildFlashContext
     }),
     isStreamReady: deps.isVideoStreamReady,
@@ -132,20 +144,12 @@ export function createCameraCaptureCoordinator(deps) {
     st.runtime.shutterCooldownMs = SHUTTER_COOLDOWN_MS;
 
     if (st.settings.captureMode !== "burst" || !st.activeReference) {
-      singleShotInFlight += 1;
-      syncCaptureBusy();
-      let saved = false;
-      try {
-        saved = await deps.takeShot(
-          score,
-          mirrorCamera,
-          fromGesture,
-          buildFlashContext(false, capturedToken)
-        );
-      } finally {
-        singleShotInFlight = Math.max(0, singleShotInFlight - 1);
-        syncCaptureBusy();
-      }
+      const saved = await trackedTakeShot(
+        score,
+        mirrorCamera,
+        fromGesture,
+        buildFlashContext(false, capturedToken)
+      );
       if (saved && (capturedToken === undefined || deps.getSessionToken?.() === capturedToken)) {
         if (st.activeReference)
           cameraView.updateHud(score, t("cam.shotSaved", st.settings.lang), 0);
