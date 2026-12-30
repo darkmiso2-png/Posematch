@@ -191,7 +191,7 @@
 
 .cam-pip-card {
   position: absolute;
-  top: calc(74px + var(--safe-top));
+  top: calc(92px + var(--safe-top));
   left: 14px;
   z-index: 24;
   width: 88px;

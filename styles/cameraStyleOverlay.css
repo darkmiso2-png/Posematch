@@ -81,16 +81,19 @@
   grid-template-columns: repeat(4, 1fr);
 }
 
-/* Ряд 2 («Стиль»): фиксированные 37px для 1:1 симметрии с рядом кнопок «Подгонка» */
+/* Ряд 2 («Стиль»): 44px в ритме с рядом кнопок «Подгонка», центрированные подписи */
 .ov-style-track {
   flex: none;
-  height: 37px;
+  height: 44px;
+  min-height: 44px;
   box-sizing: border-box;
   align-items: center;
 }
 
 .ov-style-track .seg-item {
-  height: 29px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0 3px;
   font-size: 12px;
 }
 
@@ -149,6 +152,10 @@
   flex: 1.24 1 0;
 }
 
+.adj-chip svg {
+  flex-shrink: 0;
+}
+
 .adj-chip[hidden] {
   display: none;
 }
@@ -193,14 +200,14 @@
   display: flex;
 }
 
-/* Ряд 3 («Стиль» и «Подгонка»): единый чистый слайдер 28px без −/+ */
+/* Ряд 3 («Стиль» и «Подгонка»): чистый слайдер 36px без −/+ с запасом под глазик 32px */
 .dock-slider-inline {
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 28px;
-  min-height: 28px;
-  padding: 0 4px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0 6px;
   width: 100%;
   box-sizing: border-box;
 }
@@ -266,6 +273,18 @@
 .ov-clear-pose-btn:active {
   transform: scale(0.96);
   background: rgba(255, 255, 255, 0.15);
+}
+
+@media (max-width: 380px) {
+  .ov-style-track .seg-item {
+    font-size: 11.5px;
+  }
+  .adj-chip {
+    flex: 1 1 auto;
+    padding: 0 5px;
+    font-size: 11px;
+    gap: 3px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
