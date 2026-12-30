@@ -24,6 +24,7 @@ html.is-native-camera-active .glass--strong,
 html.is-native-camera-active .morph-dock,
 html.is-native-camera-active .morph-dock.is-expanded,
 html.is-native-camera-active .cam-pitch-gauge,
+html.is-native-camera-active .cam-lens-rail,
 html.is-native-camera-active .cam-denied-overlay,
 html.is-native-camera-active .sheet-bg::before,
 html.is-native-camera-active .cache-reset-backdrop,
@@ -39,6 +40,7 @@ html.is-native-camera-active .app-toast {
 html.is-native-camera-active .clear-glass,
 html.is-native-camera-active .morph-dock,
 html.is-native-camera-active .cam-pitch-gauge,
+html.is-native-camera-active .cam-lens-rail,
 html.is-native-camera-active .app-toast {
   background: linear-gradient(180deg, rgba(36, 41, 53, 0.88) 0%, rgba(19, 23, 32, 0.9) 100%);
   box-shadow:
@@ -50,6 +52,7 @@ html.is-native-camera-active .app-toast {
 html.is-native-camera-active .clear-glass:not(.is-error):not(.is-warn):not(.cam-silhouette-pill),
 html.is-native-camera-active .morph-dock,
 html.is-native-camera-active .cam-pitch-gauge,
+html.is-native-camera-active .cam-lens-rail,
 html.is-native-camera-active .app-toast:not(.is-error):not(.is-warn) {
   border-color: rgba(255, 255, 255, 0.24);
 }

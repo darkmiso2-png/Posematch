@@ -29,6 +29,20 @@
  * @property {number} srcWidth
  * @property {number} srcHeight
  *
+ * @typedef {Object} CameraLensStep
+ * @property {string} id
+ * @property {string} label
+ * @property {number} ratio
+ *
+ * @typedef {Object} CameraZoomStateSnapshot
+ * @property {number} zoomRatio
+ * @property {number} minZoomRatio
+ * @property {number} maxZoomRatio
+ * @property {CameraFacingMode} facingMode
+ * @property {number} [bindEpoch]
+ * @property {number} [zoomSeq]
+ * @property {number} [zoomEpoch]
+ *
  * @typedef {Object} NativeCameraEngineDiagnostics
  * @property {string} [cameraStack]
  * @property {"gpu" | "cpu" | "error" | "unknown"} [mlDelegate]
@@ -36,6 +50,14 @@
  * @property {boolean} [heavyModelReady]
  * @property {number} [heavyModelBytes]
  * @property {boolean} [heavyDownloading]
+ * @property {string | null} [deviceModel]
+ * @property {string | null} [androidVersion]
+ * @property {string | null} [appVersionName]
+ * @property {number | null} [appVersionCode]
+ * @property {string | null} [glRenderer]
+ * @property {readonly string[] | null} [availableLenses]
+ * @property {string | null} [zoomRange]
+ * @property {{ rear?: number, front?: number } | null} [cameraCount]
  *
  * @typedef {Object} CameraAdapterStartOptions
  * @property {number} [connectGen]
@@ -144,6 +166,9 @@
  * @property {(bounds: NativeViewportBounds | null) => void} [setViewportBounds]
  * @property {(index: number) => void} [setSelectedCandidateIndex]
  * @property {() => boolean} [isAwaitingPermission]
+ * @property {() => CameraZoomStateSnapshot | null} [getZoomState]
+ * @property {(zoomRatio: number) => Promise<{ ok: boolean, zoomRatio?: number, aborted?: boolean, error?: string }>} [setZoomRatio]
+ * @property {(cb: (state: CameraZoomStateSnapshot | null) => void) => () => void} [subscribeZoomState]
  *
  * @typedef {Object} CreateCameraAdapterOptions
  * @property {HTMLVideoElement | null} [video]

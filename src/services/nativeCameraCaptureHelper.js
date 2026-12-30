@@ -3,7 +3,10 @@
  * аппаратная vs экранная вспышка (вкл. `auto` в профиле `basic`), защита `connectGen`
  * и гарантированная очистка `nativeFilePath` при срыве сессии или пустом `convertFileSrc`.
  */
+import { toSafeNativeErrorCode } from "../core/diagnosticsLogic.js";
 import { convertNativeFileSrc } from "./capacitorRuntime.js";
+import { recordDiagnosticError } from "./diagnosticsService.js";
+import { extractNativeDeviceMeta } from "./nativeDiagnosticsBridge.js";
 import { cleanupNativeShotFile } from "./nativeMediaBridge.js";
 
 const [FLASH_MS, DARK_LUMA] = [180, 46];
@@ -90,7 +93,8 @@ export function buildNativeDiagnosticsStatus({ raw, ml, fbReason, flashState }) 
   const nativeEngine = {
     cameraStack: raw?.cameraStack || "camerax",
     mlDelegate: /** @type {"gpu" | "cpu" | "error" | "unknown"} */ (mlDelegate),
-    gpuFallbackReason: raw?.gpuFallbackReason ?? fbReason
+    gpuFallbackReason: raw?.gpuFallbackReason ?? fbReason,
+    ...extractNativeDeviceMeta(raw)
   };
   const camera = raw?.permission ? `camerax (permission: ${raw.permission})` : "camerax";
   return { camera, flash: { ...flashState }, backend: "native", nativeEngine };
@@ -144,7 +148,10 @@ export async function captureNativeShot(ctx) {
       facingMode,
       skipFlash
     });
-    if (!res?.ok) return null;
+    if (!res?.ok) {
+      recordDiagnosticError("camera_capture", toSafeNativeErrorCode(res?.error, "capture_failed"));
+      return null;
+    }
     const bad = isCaptureBad(connectGen, opts.isStreamReady);
     const imageUrl = !bad && res.fileUri ? convertNativeFileSrc(res.fileUri) : "";
     if (bad || !imageUrl) {
@@ -158,7 +165,8 @@ export async function captureNativeShot(ctx) {
       nativeFilePath: res.nativeFilePath || "",
       frameCropRect: res.frameCropRect ?? null
     };
-  } catch {
+  } catch (err) {
+    recordDiagnosticError("camera_capture", toSafeNativeErrorCode(err, "capture_exception"));
     return null;
   } finally {
     if (useScr) safe(() => opts.setScreenFlash?.(false));

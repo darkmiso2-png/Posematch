@@ -41,6 +41,7 @@ export function createCameraController(cameraView, deps = {}) {
   cameraView.setCameraAdapter?.(adapter);
 
   let [lastFrameTime, isActive, rafId, sessionToken] = [performance.now(), false, 0, 0];
+  let [inTick, zoomBusy, zoomTransitionToken] = [false, false, 0];
   let lastEngineProfile = getState().settings.engineProfile;
   let lastDefaultCamera = getState().settings.defaultCamera;
   let lastShootingRole = getState().settings.shootingRole;
@@ -50,6 +51,8 @@ export function createCameraController(cameraView, deps = {}) {
   let poseEngineStatusCb = null;
   /** @type {(() => void) | null} */
   let cleanupPanelWatch = null;
+  /** @type {(() => void) | null} */
+  let unsubZoomState = null;
   const viewportBox =
     cameraView.viewportBox ||
     cameraView.video?.closest?.(".viewport-box") ||
@@ -90,14 +93,18 @@ export function createCameraController(cameraView, deps = {}) {
     onStreamReady: (info) => {
       viewportSync?.setCameraActive(true);
       capture.syncFlashForFacing(info.facingMode);
+      cameraView.setLensState?.(adapter.getZoomState?.() ?? null);
     },
-    onStreamInactive: () => viewportSync?.setCameraActive(false),
+    onStreamInactive: () => {
+      viewportSync?.setCameraActive(false);
+      cameraView.setLensState?.(null);
+    },
     getInitialViewportBounds: () => viewportSync?.readBounds?.() ?? null,
     onToast: deps.onToast,
     mistLoader: deps.mistLoader
   });
 
-  function isVideoStreamReady() {
+  function isCameraStreamLive() {
     const st = getState();
     return Boolean(
       isActive &&
@@ -107,6 +114,10 @@ export function createCameraController(cameraView, deps = {}) {
       !st.runtime.cameraError &&
       adapter.isStreamReady()
     );
+  }
+
+  function isVideoStreamReady() {
+    return isCameraStreamLive() && !zoomBusy;
   }
 
   const capture = createCameraCaptureCoordinator({
@@ -123,24 +134,51 @@ export function createCameraController(cameraView, deps = {}) {
     takeShot: frameProcessor.takeShot,
     onSeriesPoseStep,
     onShotSaved: deps.onShotSaved,
-    onCancelToasts: deps.onCancelToasts
+    onCancelToasts: deps.onCancelToasts,
+    onCaptureBusyChange: (busy) => cameraView.setLensBusy?.(busy)
   });
+
+  /** @param {number} ratio */
+  async function handleSelectLens(ratio) {
+    if (!isCameraStreamLive() || capture.isCaptureOrBurstBusy() || !adapter.setZoomRatio) return;
+    capture.cancelTimer();
+    getState().runtime.holdMs = 0;
+    const myToken = sessionToken;
+    const myZoomTok = ++zoomTransitionToken;
+    zoomBusy = true;
+    try {
+      const res = await adapter.setZoomRatio(ratio);
+      if (!isActive || myToken !== sessionToken || myZoomTok !== zoomTransitionToken || !res?.ok)
+        return;
+      getState().runtime.holdMs = 0;
+      frameProcessor.resetSmoothing();
+      frameProcessor.clearDetectionState(false);
+      cameraView.setLensState?.(adapter.getZoomState?.() ?? null);
+    } finally {
+      if (myZoomTok === zoomTransitionToken) zoomBusy = false;
+    }
+  }
 
   /** @param {number} now */
   function tick(now) {
-    if (!isActive) return;
-    const dt = Math.min(100, Math.max(0, now - lastFrameTime));
-    lastFrameTime = now;
-    syncSpeechPanelState();
-    if (getState().currentScreen === "camera" && !streamActions.isSwitching()) {
-      frameProcessor.processFrame(
-        dt,
-        now,
-        isVideoStreamReady(),
-        streamActions.getEffectiveMirrorCamera()
-      );
+    if (!isActive || inTick) return;
+    inTick = true;
+    try {
+      const dt = Math.min(100, Math.max(0, now - lastFrameTime));
+      lastFrameTime = now;
+      syncSpeechPanelState();
+      if (getState().currentScreen === "camera" && !streamActions.isSwitching()) {
+        frameProcessor.processFrame(
+          dt,
+          now,
+          isVideoStreamReady(),
+          streamActions.getEffectiveMirrorCamera()
+        );
+      }
+      if (isActive) rafId = requestAnimationFrame(tick);
+    } finally {
+      inTick = false;
     }
-    if (isActive) rafId = requestAnimationFrame(tick);
   }
 
   /** @param {import("../core/cameraAdapterTypes.js").CameraPoseEngineStatusCallback} onStatus */
@@ -177,8 +215,15 @@ export function createCameraController(cameraView, deps = {}) {
     }
     isActive = true;
     sessionToken += 1;
+    zoomBusy = false;
+    zoomTransitionToken += 1;
     setActiveCameraAdapter(adapter);
     cameraView.setCameraAdapter?.(adapter);
+    unsubZoomState?.();
+    unsubZoomState =
+      adapter.subscribeZoomState?.((snap) => cameraView.setLensState?.(snap)) ?? null;
+    cameraView.setLensSelectHandler?.((ratio) => void handleSelectLens(ratio));
+    cameraView.setLensBusy?.(false);
     capture.cancelBurst();
     streamActions.resetSession();
     frameProcessor.resetForSession();
@@ -202,13 +247,20 @@ export function createCameraController(cameraView, deps = {}) {
     if (!isActive) return;
     isActive = false;
     sessionToken += 1;
+    zoomBusy = false;
+    zoomTransitionToken += 1;
     cleanupPanelWatch?.();
     cleanupPanelWatch = null;
+    unsubZoomState?.();
+    unsubZoomState = null;
+    cameraView.setLensSelectHandler?.(null);
+    cameraView.setLensBusy?.(false);
+    cameraView.setLensState?.(null);
     viewportSync?.setCameraActive(false);
     viewportSync?.detach();
     capture.deactivate();
     streamActions.resetSession();
-    if (rafId) cancelAnimationFrame(rafId);
+    if (rafId && typeof cancelAnimationFrame === "function") cancelAnimationFrame(rafId);
     rafId = 0;
     setSpeechPaused(true);
     cameraView.setCameraAdapter?.(null);

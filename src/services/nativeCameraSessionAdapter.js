@@ -1,15 +1,16 @@
-/** Нативный `CameraSessionAdapter` поверх `PozyNativeCamera` (CameraX + MediaPipe, Шаг 4 v1.5). */
-import {
-  createBlinkBlurGate,
-  IDLE_BLINK_BLUR_RESULT,
-  INVALID_SHARPNESS_RESULT
-} from "../core/blinkBlurGateLogic.js";
-import { createFrameLightAnalyzer, INVALID_LIGHT_RESULT } from "../core/frameLightAnalyzer.js";
+/** Нативный `CameraSessionAdapter` поверх `PozyNativeCamera` (CameraX + MediaPipe, Шаги 4–5 v1.5). */
+import { toSafeNativeErrorCode } from "../core/diagnosticsLogic.js";
 import * as ncl from "../core/nativeCameraLogic.js";
 import { getState } from "../state/store.js";
 import { getCapacitorPlugin } from "./capacitorRuntime.js";
+import { recordDiagnosticError } from "./diagnosticsService.js";
 import { getMediaPipeStatusText as mpText } from "./mediapipeService.js";
 import * as nch from "./nativeCameraCaptureHelper.js";
+import {
+  createNativeCameraListenerHub,
+  createNativeCameraZoomBridge,
+  createNativeMetricsTracker
+} from "./nativeCameraLensBridge.js";
 
 const [NOOP, NO_W] = [() => {}, () => null];
 const nowMs = () => (typeof performance?.now === "function" ? performance.now() : Date.now());
@@ -32,31 +33,21 @@ const str = (v) => String(v || "");
  */
 export function createNativeCameraSessionAdapter(options = {}) {
   const plug = () => options.cameraPlugin ?? getCapacitorPlugin("PozyNativeCamera") ?? null;
-  /** @type {import("./capacitorRuntime.js").CapacitorListenerHandle[]} */
-  const handles = [];
   /** @type {Set<() => void>} */
   const dimCbs = new Set();
-  const [lightAnalyzer, blinkBlur] = [createFrameLightAnalyzer(), createBlinkBlurGate()];
+  const metrics = createNativeMetricsTracker();
 
   let [disposed, stopped, ready, stale] = [false, true, false, false];
-  let [pendingStarts, localGen, activeGen, sessionId, candIdx, minRev, faceRev] = [
-    0, 0, 0, 0, 0, 0, 0
-  ];
-  let [lastRxMs, lastFrameId, lastTs, lightAt, gateBsAt] = [0, -1, 0, -Infinity, -Infinity];
-  let [modelKey, reqModel, lightKey, dims] = ["", "", "", { width: 0, height: 0, aspect: 1 }];
+  let [pendingStarts, localGen, activeGen, sessionId, minRev, faceRev] = [0, 0, 0, 0, 0, 0];
+  let [lastRxMs, lastFrameId, lastTs, minZoomEpoch] = [0, -1, 0, 0];
+  let lastMlErrCode = "";
+  let [modelKey, reqModel, dims] = ["", "", { width: 0, height: 0, aspect: 1 }];
   /** @type {any} */
   const fl = nch.createInitialFlashState();
   /** @type {any} */
-  let [ml, profile, boundPlug, onMlStatus, fbReason] = ["gpu", "basic", null, null, null];
+  let [ml, profile, onMlStatus, fbReason] = ["gpu", "basic", null, null];
   /** @type {any} */
-  let [lastBounds, onTrackEnded, pkt, faceSnap, lastLight, gateBs] = [
-    null,
-    null,
-    null,
-    null,
-    null,
-    null
-  ];
+  let [lastBounds, onTrackEnded, pkt, faceSnap] = [null, null, null, null];
   const isCaptureBad = (/** @type {number} */ g, /** @type {(() => boolean) | undefined} */ fn) =>
     Boolean(disposed || stopped || (g > 0 && g !== activeGen) || (fn && !fn()));
 
@@ -71,16 +62,36 @@ export function createNativeCameraSessionAdapter(options = {}) {
     dims = { width: nw, height: nh, aspect: nw / nh };
     dimCbs.forEach(safe);
   };
-  const unbind = () => ((boundPlug = null), handles.splice(0).forEach((h) => fire(h.remove())));
-  function bind(p) {
-    if (disposed || !p?.addListener || boundPlug === p) return;
-    unbind();
-    boundPlug = p;
-    const k = (h) =>
-      h?.remove && (disposed || boundPlug !== p ? fire(h.remove()) : handles.push(h));
-    const on = (ev, fn) => fire(call(p.addListener?.(ev, fn)).then(k));
-    on("telemetryFrame", (raw) => {
-      if (!live()) return;
+
+  const noteMlError = (/** @type {string} */ code) => {
+    if (!code || code === lastMlErrCode) return;
+    lastMlErrCode = code;
+    recordDiagnosticError("native_ml", code);
+  };
+  const invalidateForZoom = (/** @type {number | undefined} */ nextEpoch) => {
+    [pkt, faceSnap, lastFrameId, faceRev] = [null, null, -1, 0];
+    metrics.resetAll(false);
+    if (typeof nextEpoch === "number" && Number.isFinite(nextEpoch) && nextEpoch > minZoomEpoch) {
+      minZoomEpoch = Math.trunc(nextEpoch);
+    }
+  };
+
+  const zoomBridge = createNativeCameraZoomBridge({
+    getPlugin: plug,
+    isLive: live,
+    sameSession: sameSes,
+    getActiveGen: () => activeGen,
+    getFacingMode: () => fl.facingMode,
+    onZoomInvalidate: invalidateForZoom
+  });
+
+  const listeners = createNativeCameraListenerHub({
+    isDisposed: () => disposed,
+    onZoomStateChanged: (ev) => zoomBridge.handleZoomStateChanged(ev),
+    onTelemetryFrame(raw) {
+      if (!live() || zoomBridge.isZooming()) return;
+      const rawZoomEpoch = Number(raw?.zoomEpoch || 0);
+      if (minZoomEpoch > 0 && rawZoomEpoch > 0 && rawZoomEpoch < minZoomEpoch) return;
       const rx = nowMs();
       const next = ncl.normalizeNativeTelemetryPacket(raw, rx);
       if (!sameSes(next.sessionId, next.connectGen)) return;
@@ -98,22 +109,31 @@ export function createNativeCameraSessionAdapter(options = {}) {
           (faceRev = next.configRevision));
       [pkt, lastRxMs, stale] = [next, rx, false];
       if (next.frameDims.width > 0) setDims(next.frameDims.width, next.frameDims.height);
-    });
-    on("cameraTrackEnded", (ev) => {
+    },
+    onCameraTrackEnded(ev) {
       if (!live() || !sameSes(Number(ev?.sessionId || 0), Number(ev?.connectGen || 0))) return;
       ready = false;
+      recordDiagnosticError("camera", toSafeNativeErrorCode(ev?.reason, "camera_track_ended"));
       onTrackEnded?.();
-    });
-    on("mlStatusChanged", (ev) => {
+    },
+    onMlStatusChanged(ev) {
       if (disposed) return;
       const st = ev?.status;
       if (st === "gpu" || st === "cpu" || st === "error") ml = st;
       if (ev?.fallbackReason !== undefined) fbReason = ev.fallbackReason ?? null;
+      if (st === "error") {
+        noteMlError(toSafeNativeErrorCode(ev?.fallbackReason || ev?.message, "ml_error"));
+      } else if (st === "cpu" && ev?.fallbackReason) {
+        noteMlError(`cpu_fallback:${toSafeNativeErrorCode(ev.fallbackReason, "fallback")}`);
+      } else if (st === "gpu") {
+        lastMlErrCode = "";
+      }
       if (st === "loading" || st === "gpu" || st === "cpu" || st === "error") {
         onMlStatus?.(st, ev?.message || mpText(st, getState().settings.lang));
       }
-    });
-  }
+    }
+  });
+
   const mkF = (activeModel, p, st = false) => {
     const b = {
       activeModel,
@@ -126,32 +146,19 @@ export function createNativeCameraSessionAdapter(options = {}) {
     return { ...b, fresh: true, candidates, resolveWorldLandmarks, faceDetection, timestampMs };
   };
   const resetTel = () => {
-    [pkt, faceSnap, lastLight, gateBs, stale] = [null, null, null, null, false];
-    [modelKey, reqModel, lightKey] = ["", "", ""];
-    [lastRxMs, lastFrameId, candIdx, minRev, faceRev, lightAt, gateBsAt] = [
-      0,
-      -1,
-      0,
-      0,
-      0,
-      -Infinity,
-      -Infinity
-    ];
-    lightAnalyzer.reset();
-    blinkBlur.reset();
+    [pkt, faceSnap, stale, modelKey, reqModel] = [null, null, false, "", ""];
+    [lastRxMs, lastFrameId, minRev, faceRev, minZoomEpoch] = [0, -1, 0, 0, 0];
+    metrics.resetAll(true);
   };
   const noteRev = (r) => {
     if (typeof r?.configRevision !== "number" || r.configRevision <= minRev) return;
     minRev = r.configRevision;
     if (pkt && pkt.configRevision > 0 && pkt.configRevision < minRev) pkt = null;
     if (faceSnap && faceRev > 0 && faceRev < minRev) [faceSnap, faceRev] = [null, 0];
-    blinkBlur.reset();
-    [gateBs, gateBsAt] = [null, -Infinity];
+    metrics.resetGateOnly();
   };
-  const sharpOf = () =>
-    pkt && !stale ? (pkt.sharpnessByCandidate[candIdx] ?? pkt.frameSharpnessFallback) : null;
 
-  bind(plug());
+  listeners.bind(plug());
 
   return {
     kind: "native",
@@ -160,12 +167,17 @@ export function createNativeCameraSessionAdapter(options = {}) {
       const lang = getState().settings.lang;
       onStatus?.("loading", mpText("loading", lang));
       const p = plug();
-      bind(p);
+      listeners.bind(p);
       const res = p?.initPoseEngine ? await call(p.initPoseEngine()) : null;
       if (disposed) return null;
       const raw = res?.delegate || res?.status || "error";
       ml = raw === "gpu" || raw === "cpu" ? raw : "error";
       fbReason = p?.initPoseEngine ? (res?.fallbackReason ?? null) : "unavailable";
+      if (ml === "error") {
+        noteMlError(toSafeNativeErrorCode(fbReason || res?.message, "init_pose_failed"));
+      } else if (ml === "gpu") {
+        lastMlErrCode = "";
+      }
       onStatus?.(ml, res?.message || mpText(ml, lang));
       return res;
     },
@@ -176,7 +188,7 @@ export function createNativeCameraSessionAdapter(options = {}) {
     async start(opts = {}) {
       const p = plug();
       if (!p?.start) return failStart("unsupported", "PozyNativeCamera unavailable");
-      bind(p);
+      listeners.bind(p);
       const gen = opts.connectGen && opts.connectGen > 0 ? opts.connectGen : ++localGen;
       if (gen > localGen) localGen = gen;
       [activeGen, stopped, ready, onTrackEnded] = [gen, false, false, opts.onTrackEnded || null];
@@ -210,6 +222,7 @@ export function createNativeCameraSessionAdapter(options = {}) {
       fl.facingMode = nch.asNativeFacing(res.facingMode) || target;
       fl.torchSupported = Boolean(res.torchSupported);
       [sessionId, ready] = [Number(res.sessionId || 0), true];
+      zoomBridge.applyStartResult(res, fl.facingMode);
       if (res.frameDims) setDims(res.frameDims.width, res.frameDims.height);
       const { deviceId = "", deviceLabel = "" } = res;
       return sRes(true, { deviceId, facingMode: fl.facingMode, deviceLabel });
@@ -217,6 +230,7 @@ export function createNativeCameraSessionAdapter(options = {}) {
     stop() {
       const stopGen = activeGen;
       [activeGen, sessionId, stopped, ready, onTrackEnded] = [++localGen, 0, true, false, null];
+      zoomBridge.reset();
       resetTel();
       fire(plug()?.stop?.(stopGen > 0 ? { connectGen: stopGen } : {}));
     },
@@ -246,11 +260,17 @@ export function createNativeCameraSessionAdapter(options = {}) {
       const n = normB(b);
       if (n) fire(plug()?.setViewportBounds?.((lastBounds = n)));
     },
-    setSelectedCandidateIndex: (i) => void (candIdx = Number.isInteger(i) && i >= 0 ? i : 0),
+    getZoomState: zoomBridge.getZoomState,
+    setZoomRatio: zoomBridge.setZoomRatio,
+    subscribeZoomState: zoomBridge.subscribe,
+    setSelectedCandidateIndex: (i) => metrics.setSelectedCandidateIndex(i),
     readTelemetryFrame(req) {
       const m = req.activeModel;
       const [wantAuxFace, wantSharpness] = [Boolean(req.wantAuxFace), Boolean(req.wantSharpness)];
-      if (reqModel && m !== reqModel) [pkt, faceSnap, gateBs, lastFrameId] = [null, null, null, -1];
+      if (reqModel && m !== reqModel) {
+        [pkt, faceSnap, lastFrameId] = [null, null, -1];
+        metrics.clearGateBlendshapes();
+      }
       reqModel = m;
       const key = `${m}:${+wantAuxFace}:${+wantSharpness}`;
       if (key !== modelKey) {
@@ -264,7 +284,9 @@ export function createNativeCameraSessionAdapter(options = {}) {
       if (m === "none" || !ready) return mkF(m, null);
       const now = Number.isFinite(req.now) ? req.now : nowMs();
       if (lastRxMs > 0 && now - lastRxMs > staleMs()) {
-        return (([stale, faceSnap, gateBs] = [true, null, null]), mkF(m, null, true));
+        [stale, faceSnap] = [true, null];
+        metrics.clearGateBlendshapes();
+        return mkF(m, null, true);
       }
       if (
         !pkt ||
@@ -286,47 +308,18 @@ export function createNativeCameraSessionAdapter(options = {}) {
         ? { ...nch.NATIVE_EMPTY_FACE, status: ml }
         : { ...faceSnap.result, timestampMs: faceSnap.timestampMs };
     },
-    sampleLight(_lms, now) {
-      const ret = (a, s) => ({ analysis: a, sampled: s, sampledAt: lightAt });
-      if (!pkt || stale) return ret(lastLight || INVALID_LIGHT_RESULT, false);
-      const k = `${pkt.frameId}:${candIdx}`;
-      if (k === lightKey && lastLight) return ret(lastLight, false);
-      lightKey = k;
-      const a = lightAnalyzer.analyzeMetrics(
-        pkt.lightByCandidate[candIdx] ?? pkt.frameLightFallback,
-        now
-      );
-      lastLight = a.valid ? a : null;
-      if (a.valid) lightAt = now;
-      return ret(a, a.valid);
-    },
-    getLastLightAnalysis: () => lastLight,
-    evaluateQualityGate(g) {
-      if (!blinkBlur.isEligible(g)) {
-        blinkBlur.reset();
-        [gateBs, gateBsAt] = [null, -Infinity];
-        return IDLE_BLINK_BLUR_RESULT;
-      }
-      const now = g.now;
-      if (g.blendshapes !== undefined)
-        [gateBs, gateBsAt] = [g.blendshapes, Number.isFinite(now) ? now : gateBsAt];
-      else if (
-        stale ||
-        (gateBs !== null && Number.isFinite(now) && (now < gateBsAt || now - gateBsAt > 600))
-      )
-        gateBs = null;
-      return blinkBlur.evaluate({ ...g, blendshapes: gateBs, sharpness: sharpOf() });
-    },
-    sampleBurstSharpness: () => sharpOf() ?? INVALID_SHARPNESS_RESULT,
+    sampleLight: (_lms, now) => metrics.sampleLight(pkt, stale, now),
+    getLastLightAnalysis: () => metrics.getLastLightAnalysis(),
+    evaluateQualityGate: (g) => metrics.evaluateQualityGate(pkt, stale, g),
+    sampleBurstSharpness: () => metrics.sampleBurstSharpness(pkt, stale),
     captureShot: (opts) =>
       nch.captureNativeShot({
         plugin: plug(),
         opts,
         activeGen,
         flashState: fl,
-        lastLight,
-        rawLightMetrics:
-          pkt && !stale ? (pkt.lightByCandidate[candIdx] ?? pkt.frameLightFallback) : null,
+        lastLight: metrics.getLastLightAnalysis(),
+        rawLightMetrics: metrics.getRawLightMetrics(pkt, stale),
         isCaptureBad
       }),
     async getDiagnosticsStatus() {
@@ -334,14 +327,14 @@ export function createNativeCameraSessionAdapter(options = {}) {
       return nch.buildNativeDiagnosticsStatus({ raw, ml, fbReason, flashState: fl });
     },
     resetDetection(resetLock = true) {
-      blinkBlur.reset();
-      [faceSnap, faceRev, gateBs, gateBsAt] = [null, 0, null, -Infinity];
-      if (resetLock) (lightAnalyzer.reset(), ([lastLight, lightKey, candIdx] = [null, "", 0]));
+      [pkt, lastFrameId, faceSnap, faceRev] = [null, -1, null, 0];
+      metrics.resetAll(resetLock);
     },
     dispose() {
       disposed = true;
       this.stop();
-      unbind();
+      zoomBridge.dispose();
+      listeners.unbind();
       dimCbs.clear();
     }
   };

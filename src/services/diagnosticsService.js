@@ -9,6 +9,10 @@ import {
   isNativeCapacitorRuntime
 } from "./capacitorRuntime.js";
 import { clearAllCutouts } from "./cutoutCacheService.js";
+import {
+  collectNativePluginDiagnostics,
+  readNativeVisionStatus
+} from "./nativeDiagnosticsBridge.js";
 import { purgeNativeShotCache } from "./nativeMediaBridge.js";
 
 /** @type {import("../core/diagnosticsLogic.js").DiagnosticErrorEntry[]} */
@@ -108,78 +112,6 @@ function detectServiceWorkerStatus() {
   if (isNativeCapacitorRuntime()) return "disabled (native)";
   if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return "unsupported";
   return navigator.serviceWorker?.controller ? "active" : "inactive";
-}
-
-/** @param {unknown} raw @returns {{ heavyModelReady: boolean, heavyModelBytes: number, heavyDownloading: boolean } | null} */
-function normalizeVisionStatus(raw) {
-  if (!raw || typeof raw !== "object") return null;
-  const r = /** @type {Record<string, unknown>} */ (raw);
-  const bytes = Number(r.heavyModelBytes);
-  return {
-    heavyModelReady: Boolean(r.heavyModelReady),
-    heavyModelBytes: Number.isFinite(bytes) && bytes > 0 ? Math.trunc(bytes) : 0,
-    heavyDownloading: Boolean(r.heavyDownloading)
-  };
-}
-
-/** @param {unknown} v @param {string} fallback @returns {string} */
-const nonEmptyStr = (v, fallback) => (typeof v === "string" && v.trim() ? v.trim() : fallback);
-
-/** @returns {Promise<{ heavyModelReady: boolean, heavyModelBytes: number, heavyDownloading: boolean } | null>} */
-async function readNativeVisionStatus() {
-  const vision = getCapacitorPlugin("PozyNativeVision");
-  if (!vision || typeof vision.getVisionStatus !== "function") return null;
-  try {
-    return normalizeVisionStatus(await vision.getVisionStatus());
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Собирает диагностику напрямую от `PozyNativeCamera` и `PozyNativeVision` при неактивной камере.
- * @returns {Promise<{ camera: string, flash: import("../core/diagnosticsLogic.js").FlashDiagnosticsInfo, backend: import("../core/cameraAdapterTypes.js").CameraAdapterKind, nativeEngine: import("../core/cameraAdapterTypes.js").NativeCameraEngineDiagnostics }>}
- */
-async function collectNativePluginDiagnostics() {
-  const cam = getCapacitorPlugin("PozyNativeCamera");
-  const vision = getCapacitorPlugin("PozyNativeVision");
-  const [camRes, visionRes] = await Promise.allSettled([
-    cam?.getDiagnostics ? Promise.resolve(cam.getDiagnostics()) : Promise.resolve(null),
-    vision?.getVisionStatus ? Promise.resolve(vision.getVisionStatus()) : Promise.resolve(null)
-  ]);
-  const camDiag =
-    camRes.status === "fulfilled" && camRes.value && typeof camRes.value === "object"
-      ? camRes.value
-      : null;
-  const visionDiag =
-    visionRes.status === "fulfilled" ? normalizeVisionStatus(visionRes.value) : null;
-  const cameraStack = nonEmptyStr(camDiag?.cameraStack, "camerax");
-  const permission = nonEmptyStr(camDiag?.permission, camDiag ? "unknown" : "unavailable");
-  const mlDelegate =
-    camDiag?.mlDelegate === "gpu" ||
-    camDiag?.mlDelegate === "cpu" ||
-    camDiag?.mlDelegate === "error"
-      ? camDiag.mlDelegate
-      : "unknown";
-  const gpuFallbackReason = nonEmptyStr(camDiag?.gpuFallbackReason, "") || null;
-  return {
-    backend: "native",
-    camera: `${cameraStack} (permission: ${permission})`,
-    flash: {
-      torchSupported: Boolean(camDiag?.torchSupported),
-      facingMode: "",
-      lastFlashMode: "off",
-      lastFlashMethod: "none"
-    },
-    nativeEngine: {
-      cameraStack,
-      mlDelegate,
-      gpuFallbackReason,
-      heavyModelReady: Boolean(visionDiag?.heavyModelReady),
-      heavyModelBytes: visionDiag?.heavyModelBytes ?? 0,
-      heavyDownloading: Boolean(visionDiag?.heavyDownloading)
-    }
-  };
 }
 
 /**

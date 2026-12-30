@@ -25,6 +25,7 @@ export function flattenLandmarks(lms) {
  *   mlDelegate?: "gpu" | "cpu" | "error",
  *   gpuFallbackReason?: string | null,
  *   torchSupported?: boolean,
+ *   zoomState?: { zoomRatio?: number, minZoomRatio?: number, maxZoomRatio?: number } | null,
  *   heavyModelReady?: boolean,
  *   heavyModelBytes?: number,
  *   heavyDownloading?: boolean,
@@ -43,8 +44,12 @@ export function installNativeCameraBridgeMock(opts = {}) {
   let wifiUnmetered = opts.wifiUnmetered ?? true;
   let activeSessionId = 0;
   let activeConnectGen = 0;
+  let activeBindEpoch = 0;
   let activeFacingMode = /** @type {"user" | "environment"} */ ("environment");
   let configRevision = 0;
+  let zoomRatio = opts.zoomState?.zoomRatio ?? 1;
+  const minZoomRatio = opts.zoomState?.minZoomRatio ?? 0.5;
+  const maxZoomRatio = opts.zoomState?.maxZoomRatio ?? 10;
 
   /** @type {Record<string, Set<(ev: any) => void>>} */
   const cameraListeners = {};
@@ -79,22 +84,52 @@ export function installNativeCameraBridgeMock(opts = {}) {
       /** @returns {Promise<any>} */ async (req) => {
         activeSessionId += 1;
         activeConnectGen = Number(req?.connectGen || activeSessionId);
+        activeBindEpoch += 1;
         activeFacingMode = req?.facingMode === "user" ? "user" : "environment";
+        zoomRatio = 1;
+        const zMin = activeFacingMode === "environment" ? minZoomRatio : 1;
+        const zMax = activeFacingMode === "environment" ? maxZoomRatio : 1;
         return {
           ok: true,
           sessionId: activeSessionId,
           connectGen: activeConnectGen,
+          bindEpoch: activeBindEpoch,
           deviceId: activeFacingMode === "user" ? "cam-front" : "cam-rear",
           facingMode: activeFacingMode,
           deviceLabel: activeFacingMode === "user" ? "Передняя камера" : "Задняя камера",
           frameDims: { width: 720, height: 1280 },
-          torchSupported: activeFacingMode === "environment" ? torchSupported : false
+          torchSupported: activeFacingMode === "environment" ? torchSupported : false,
+          ...(opts.zoomState !== null
+            ? {
+                zoomState: {
+                  zoomRatio,
+                  minZoomRatio: zMin,
+                  maxZoomRatio: zMax,
+                  bindEpoch: activeBindEpoch
+                }
+              }
+            : {})
         };
       }
     ),
     stop: vi.fn(async () => ({ ok: true })),
     setPreviewMirror: vi.fn(async () => ({ ok: true })),
     setViewportBounds: vi.fn(async () => ({ ok: true })),
+    setZoomRatio: vi.fn(
+      /** @returns {Promise<any>} */ async (req) => {
+        const zMin = activeFacingMode === "environment" ? minZoomRatio : 1;
+        const zMax = activeFacingMode === "environment" ? maxZoomRatio : 1;
+        const target = Number(req?.zoomRatio);
+        zoomRatio = Number.isFinite(target) ? Math.min(zMax, Math.max(zMin, target)) : 1;
+        return {
+          ok: true,
+          zoomRatio,
+          minZoomRatio: zMin,
+          maxZoomRatio: zMax,
+          bindEpoch: activeBindEpoch
+        };
+      }
+    ),
     listDevices: vi.fn(async () => ({
       devices: [
         {
@@ -281,6 +316,17 @@ export function installNativeCameraBridgeMock(opts = {}) {
     },
     emitMlStatus: (/** @type {Record<string, any>} */ payload) => {
       cameraListeners.mlStatusChanged?.forEach((cb) => cb(payload));
+    },
+    emitZoomState: (/** @type {Record<string, any>} */ payload) => {
+      cameraListeners.zoomStateChanged?.forEach((cb) =>
+        cb({
+          sessionId: activeSessionId,
+          connectGen: activeConnectGen,
+          bindEpoch: activeBindEpoch,
+          facingMode: activeFacingMode,
+          ...payload
+        })
+      );
     },
     emitAppState: (/** @type {boolean} */ isActive) => {
       appListeners.appStateChange?.forEach((cb) => cb({ isActive }));

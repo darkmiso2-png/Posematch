@@ -9,14 +9,32 @@ def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 def cameraXVersion = '1.7.0'
 def mediaPipeTasksVisionVersion = '0.10.35'
 
+def keystoreProps = new Properties()
+def keystorePropsFile = rootProject.file('keystore.properties')
+if (keystorePropsFile.isFile()) {
+    keystorePropsFile.withInputStream { keystoreProps.load(it) }
+}
+def releaseStorePath = System.getenv('POZY_KEYSTORE_PATH') ?: keystoreProps.getProperty('storeFile')
+def releaseStorePassword = System.getenv('POZY_KEYSTORE_PASSWORD') ?: keystoreProps.getProperty('storePassword')
+def releaseKeyAlias = System.getenv('POZY_KEY_ALIAS') ?: keystoreProps.getProperty('keyAlias')
+def releaseKeyPassword = System.getenv('POZY_KEY_PASSWORD') ?: keystoreProps.getProperty('keyPassword')
+def releaseKeystoreFile = releaseStorePath ? file(releaseStorePath) : null
+def hasReleaseSigning = Boolean.valueOf(
+    releaseKeystoreFile != null &&
+    releaseKeystoreFile.isFile() &&
+    releaseStorePassword &&
+    releaseKeyAlias &&
+    releaseKeyPassword
+)
+
 android {
     namespace = "app.pozy.posematch"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "app.pozy.posematch"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 2
-        versionName "1.0"
+        versionCode 3
+        versionName "1.5.0-beta.1"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -35,12 +53,40 @@ android {
             universalApk false
         }
     }
+    signingConfigs {
+        release {
+            if (hasReleaseSigning) {
+                storeFile releaseKeystoreFile
+                storePassword releaseStorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+            }
+        }
+    }
     buildTypes {
         release {
             minifyEnabled true
+            shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (hasReleaseSigning) {
+                signingConfig signingConfigs.release
+            }
         }
     }
+}
+
+tasks.register('verifyReleaseSigningConfig') {
+    doLast {
+        if (!hasReleaseSigning) {
+            throw new GradleException(
+                "Missing release signing config. Provide android/keystore.properties (outside Git) or POZY_KEYSTORE_PATH/POZY_KEYSTORE_PASSWORD/POZY_KEY_ALIAS/POZY_KEY_PASSWORD."
+            )
+        }
+    }
+}
+
+tasks.matching { it.name == 'packageRelease' || it.name == 'assembleRelease' }.configureEach {
+    dependsOn 'verifyReleaseSigningConfig'
 }
 
 tasks.register('verifyAndroidBundledModels') {

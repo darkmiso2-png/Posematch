@@ -28,7 +28,8 @@ import { createCameraTimerRunner } from "./cameraTimerRunner.js";
  *   takeShot: ReturnType<import("./cameraFrameProcessor.js").createCameraFrameProcessor>["takeShot"],
  *   onSeriesPoseStep: () => void,
  *   onShotSaved?: (info: { mode: import("../core/types.js").CaptureMode, score: number, burstCount?: number }) => void,
- *   onCancelToasts?: () => void
+ *   onCancelToasts?: () => void,
+ *   onCaptureBusyChange?: (busy: boolean) => void
  * }} deps
  */
 export function createCameraCaptureCoordinator(deps) {
@@ -36,6 +37,28 @@ export function createCameraCaptureCoordinator(deps) {
   const adapter = deps.cameraAdapter || null;
   /** @type {import("../core/types.js").FlashMode} */
   let flashMode = "off";
+  let activeShotCount = 0;
+  let lastBusy = false;
+
+  const isCaptureOrBurstBusy = () => activeShotCount > 0 || burstRunner.isBursting();
+  const syncCaptureBusy = () => {
+    const next = isCaptureOrBurstBusy();
+    if (next === lastBusy) return;
+    lastBusy = next;
+    deps.onCaptureBusyChange?.(next);
+  };
+
+  /** @type {typeof deps.takeShot} */
+  async function trackedTakeShot(score, mirrorCamera, fromGesture, flashCtx, captureMeta) {
+    activeShotCount += 1;
+    syncCaptureBusy();
+    try {
+      return await deps.takeShot(score, mirrorCamera, fromGesture, flashCtx, captureMeta);
+    } finally {
+      activeShotCount = Math.max(0, activeShotCount - 1);
+      syncCaptureBusy();
+    }
+  }
 
   function resetFlashHardware() {
     cameraView.setScreenFlash?.(false);
@@ -74,7 +97,7 @@ export function createCameraCaptureCoordinator(deps) {
       cameraAdapter: adapter,
       getUserLandmarks: deps.getUserLandmarks,
       getLastFaceBlendshapes: deps.getLastFaceBlendshapes,
-      takeShot: deps.takeShot,
+      takeShot: trackedTakeShot,
       buildFlashContext
     }),
     isStreamReady: deps.isVideoStreamReady,
@@ -83,8 +106,12 @@ export function createCameraCaptureCoordinator(deps) {
     getMirror: deps.getEffectiveMirrorCamera,
     onProgress: (completed, total) => burstPlaylistFlow.onBurstProgress(completed, total),
     onScoringStart: (savedCount) => burstPlaylistFlow.onBurstScoringStart(savedCount),
-    onCancel: () => burstPlaylistFlow.clearBurstStatus(true),
+    onCancel: () => {
+      burstPlaylistFlow.clearBurstStatus(true);
+      syncCaptureBusy();
+    },
     onFinish: (savedCount, lastBurstScore, frames, cancelled = false) => {
+      syncCaptureBusy();
       if (!cancelled) {
         const cur = getState();
         cur.runtime.holdMs = 0;
@@ -104,19 +131,20 @@ export function createCameraCaptureCoordinator(deps) {
     const hadBurst = Boolean(burstRunner.cancel());
     burstPlaylistFlow.clearBurstStatus(true);
     resetFlashHardware();
+    syncCaptureBusy();
     if (hadBurst) deps.onCancelToasts?.();
   }
 
   /** @param {number} score @param {boolean} mirrorCamera @param {boolean} fromGesture @returns {Promise<boolean>} */
   async function triggerCapture(score, mirrorCamera, fromGesture) {
-    if (!deps.isVideoStreamReady() || burstRunner.isBursting()) return false;
+    if (!deps.isVideoStreamReady() || isCaptureOrBurstBusy()) return false;
     const capturedToken = deps.getSessionToken?.();
     const st = getState();
     st.runtime.holdMs = 0;
     st.runtime.shutterCooldownMs = SHUTTER_COOLDOWN_MS;
 
     if (st.settings.captureMode !== "burst" || !st.activeReference) {
-      const saved = await deps.takeShot(
+      const saved = await trackedTakeShot(
         score,
         mirrorCamera,
         fromGesture,
@@ -134,7 +162,13 @@ export function createCameraCaptureCoordinator(deps) {
       return saved;
     }
 
-    return Boolean(await burstRunner.start(score, mirrorCamera, fromGesture));
+    const burstPromise = burstRunner.start(score, mirrorCamera, fromGesture);
+    syncCaptureBusy();
+    try {
+      return Boolean(await burstPromise);
+    } finally {
+      syncCaptureBusy();
+    }
   }
 
   const timerRunner = createCameraTimerRunner({
@@ -200,6 +234,7 @@ export function createCameraCaptureCoordinator(deps) {
     syncFlashForFacing,
     /** @param {import("../core/types.js").TimerSeconds} timerSec */
     syncTimerSetting: (timerSec) => timerRunner.syncTimerSetting(timerSec),
-    isTimerRunning: () => timerRunner.isRunning()
+    isTimerRunning: () => timerRunner.isRunning(),
+    isCaptureOrBurstBusy
   };
 }

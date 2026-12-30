@@ -2,7 +2,7 @@ import { SUPPORT_ISSUE_URL, formatDiagnosticsReport } from "../../core/diagnosti
 import { t } from "../../core/i18n.js";
 import { AudioFX } from "../../services/audioFx.js";
 import { playErrorThud } from "../../services/audioFxV13.js";
-import { isNativeCapacitorRuntime } from "../../services/capacitorRuntime.js";
+import { getCapacitorPlugin, isNativeCapacitorRuntime } from "../../services/capacitorRuntime.js";
 import { copyTextSafe } from "../../services/clipboardService.js";
 import {
   collectDiagnosticsSnapshot,
@@ -17,6 +17,13 @@ import { createSettingsCacheResetDialog } from "./settingsCacheResetDialog.js";
 import { createSettingsCard } from "./settingsViewHelpers.js";
 
 const CACHE_RESET_RELOAD_DELAY_MS = 400;
+
+/** @param {unknown} err @returns {boolean} */
+function isShareCanceledError(err) {
+  if (!err || typeof err !== "object") return false;
+  const e = /** @type {{ name?: unknown, message?: unknown }} */ (err);
+  return /abort|cancel/i.test(`${String(e.name || "")} ${String(e.message || "")}`);
+}
 
 /**
  * @param {string} titleKey
@@ -52,10 +59,15 @@ function createRowContent(titleKey, subKey, iconName) {
 export function createDiagnosticsSection(actions = {}) {
   const isNative = isNativeCapacitorRuntime();
   const card = createSettingsCard();
-  let isBusy = false;
+  let isCopyBusy = false;
+  let isResetBusy = false;
   let destroyed = false;
+  let copyOpGen = 0;
   /** @type {ReturnType<typeof setTimeout> | null} */
   let reloadTimerId = null;
+
+  const isBusy = () => isCopyBusy || isResetBusy;
+  const isCopyStale = (/** @type {number} */ gen) => destroyed || gen !== copyOpGen;
 
   const clearReloadTimer = () => {
     if (reloadTimerId === null) return;
@@ -72,45 +84,70 @@ export function createDiagnosticsSection(actions = {}) {
   copyBtn.className = "set-row";
   copyBtn.dataset.action = "copy-diagnostics";
   copyBtn.setAttribute("data-action", "copy-diagnostics");
-  const copyContent = createRowContent("set.diagCopy", "set.diagCopySub", "download");
+  const copyContent = createRowContent(
+    "set.diagCopy",
+    isNative ? "set.diagCopySubNative" : "set.diagCopySub",
+    "download"
+  );
   copyBtn.append(copyContent.copy, copyContent.val);
   copyBtn.addEventListener("click", () => {
-    if (isBusy) return;
-    isBusy = true;
+    if (isBusy()) return;
+    isCopyBusy = true;
+    const myGen = ++copyOpGen;
     const lang = getState().settings.lang;
-    void collectDiagnosticsSnapshot()
-      .then((snapshot) => copyTextSafe(formatDiagnosticsReport(snapshot, lang)))
-      .then((copied) => {
-        if (destroyed) return;
+    void (async () => {
+      try {
+        const snapshot = await collectDiagnosticsSnapshot();
+        if (isCopyStale(myGen)) return;
+        const report = formatDiagnosticsReport(snapshot, lang);
+        const copied = await copyTextSafe(report);
+        if (isCopyStale(myGen)) return;
         const curLang = getState().settings.lang;
         if (copied) {
           AudioFX.opticalDroplet(true);
           Haptics.tick();
           actions.onToast?.(t("set.diagCopied", curLang), { star: true });
-        } else {
-          playErrorThud(false);
-          Haptics.tick();
-          actions.onToast?.(t("set.diagCopyErr", curLang), { tone: "error" });
+          return;
         }
-      })
-      .catch(() => {
-        if (destroyed) return;
+        const sharePlugin = isNativeCapacitorRuntime() ? getCapacitorPlugin("Share") : null;
+        if (sharePlugin && typeof sharePlugin.share === "function") {
+          try {
+            const shareRes = await sharePlugin.share({ title: "Pozy Diagnostics", text: report });
+            if (isCopyStale(myGen)) return;
+            const picked =
+              typeof shareRes?.activityType === "string" && shareRes.activityType.trim().length > 0;
+            if (picked) {
+              AudioFX.opticalDroplet(true);
+              Haptics.tick();
+              actions.onToast?.(t("set.diagShared", getState().settings.lang), { star: true });
+            }
+            return;
+          } catch (shareErr) {
+            if (isCopyStale(myGen) || isShareCanceledError(shareErr)) return;
+          }
+        }
+        if (isCopyStale(myGen)) return;
         playErrorThud(false);
         Haptics.tick();
         actions.onToast?.(t("set.diagCopyErr", getState().settings.lang), { tone: "error" });
-      })
-      .finally(() => {
-        isBusy = false;
-      });
+      } catch {
+        if (isCopyStale(myGen)) return;
+        playErrorThud(false);
+        Haptics.tick();
+        actions.onToast?.(t("set.diagCopyErr", getState().settings.lang), { tone: "error" });
+      } finally {
+        if (myGen === copyOpGen) isCopyBusy = false;
+      }
+    })();
   });
 
   const runCacheReset = () => {
-    if (isBusy) return;
-    isBusy = true;
+    if (isBusy()) return;
+    isResetBusy = true;
     if (isNativeCapacitorRuntime()) {
       void resetNativeAppCache({ onClearShots: actions.onClearShots })
         .then((res) => {
-          isBusy = false;
+          isResetBusy = false;
           if (destroyed) return;
           const curLang = getState().settings.lang;
           if (res.ok) {
@@ -124,7 +161,7 @@ export function createDiagnosticsSection(actions = {}) {
           }
         })
         .catch(() => {
-          isBusy = false;
+          isResetBusy = false;
           if (destroyed) return;
           playErrorThud(false);
           Haptics.tick();
@@ -135,7 +172,7 @@ export function createDiagnosticsSection(actions = {}) {
     void resetServiceWorkerCache()
       .then((res) => {
         if (destroyed) {
-          isBusy = false;
+          isResetBusy = false;
           return;
         }
         const curLang = getState().settings.lang;
@@ -153,7 +190,7 @@ export function createDiagnosticsSection(actions = {}) {
             : setTimeout;
         reloadTimerId = schedule(() => {
           reloadTimerId = null;
-          isBusy = false;
+          isResetBusy = false;
           if (destroyed) return;
           if (typeof actions.onReload === "function") {
             actions.onReload();
@@ -163,7 +200,7 @@ export function createDiagnosticsSection(actions = {}) {
         }, CACHE_RESET_RELOAD_DELAY_MS);
       })
       .catch(() => {
-        isBusy = false;
+        isResetBusy = false;
         if (destroyed) return;
         playErrorThud(false);
         Haptics.tick();
@@ -189,7 +226,7 @@ export function createDiagnosticsSection(actions = {}) {
   );
   resetBtn.append(resetContent.copy, resetContent.val);
   resetBtn.addEventListener("click", () => {
-    if (isBusy) return;
+    if (isBusy()) return;
     AudioFX.playTick();
     Haptics.tick();
     resetDialog.open(resetBtn);
@@ -214,11 +251,17 @@ export function createDiagnosticsSection(actions = {}) {
     closeDialog() {
       resetDialog.close(false);
     },
+    cancelPending() {
+      copyOpGen += 1;
+      isCopyBusy = false;
+    },
     destroy() {
       destroyed = true;
+      copyOpGen += 1;
       resetDialog.destroy();
       clearReloadTimer();
-      isBusy = false;
+      isCopyBusy = false;
+      isResetBusy = false;
     }
   };
 }

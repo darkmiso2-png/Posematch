@@ -320,7 +320,9 @@ nativeWiring.bootAppWithNativeEntry(({ skipWelcome }) => {
     /** @type {"loading" | "gpu" | "cpu" | "error"} */ mpStatus,
     /** @type {string} */ mpMessage
   ) => {
-    if (mpStatus === "error") recordDiagnosticError("mediapipe", mpMessage);
+    if (mpStatus === "error" && !isNativeCapacitorRuntime()) {
+      recordDiagnosticError("mediapipe", mpMessage);
+    }
     updateRuntime({ mpStatus, mpMessage });
   };
   if (isNativeCapacitorRuntime() && welcomeWiring?.isOpen()) {

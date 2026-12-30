@@ -111,6 +111,7 @@ export const PRECACHE_UI_URLS = [
   "./src/ui/screens/cameraHeaderRoleAndPip.js",
   "./src/ui/screens/cameraHorizonOverlay.js",
   "./src/ui/screens/cameraHudMentor.js",
+  "./src/ui/screens/cameraLensRail.js",
   "./src/ui/screens/cameraModeDockPane.js",
   "./src/ui/screens/cameraPitchGauge.js",
   "./src/ui/screens/cameraPlaylistDom.js",

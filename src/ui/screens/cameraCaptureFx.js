@@ -17,7 +17,8 @@ const TAP_MAX_DIST = 8;
  *   btnShutter: HTMLButtonElement,
  *   ringProgress: SVGCircleElement,
  *   btnGallery: HTMLButtonElement,
- *   isDockOpen?: () => boolean
+ *   isDockOpen?: () => boolean,
+ *   onFocusModeChange?: (active: boolean) => void
  * }} options
  */
 export function createCameraCaptureFx(options) {
@@ -67,6 +68,7 @@ export function createCameraCaptureFx(options) {
     if (focusMode === resolved) return;
     focusMode = resolved;
     screenRoot.classList.toggle("cam-focus-mode", focusMode);
+    options.onFocusModeChange?.(focusMode);
   }
 
   /** @param {PointerEvent} e */
