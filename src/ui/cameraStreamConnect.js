@@ -119,7 +119,22 @@ export function createCameraStreamConnector(deps) {
         if (rbOpenSeq !== openSeq || !deps.isSessionValid(mySession)) {
           return void (rb?.ok && rbOpenSeq === openSeq && deps.stopActiveStream());
         }
+        if (rb?.aborted) {
+          clearInFlight(myOpenSeq);
+          deps.onConnectInactive?.();
+          if (retryAbortedOnce) {
+            retryAbortedOnce = false;
+            queueMicrotask(() => {
+              if (deps.isSessionValid(mySession) && !connectPromise) {
+                void runConnect(prevCam.deviceId, prevCam.facingMode, false, prevCam.facingMode);
+              }
+            });
+          }
+          return;
+        }
         if (rb?.ok) {
+          retryAbortedOnce = false;
+          clearInFlight(myOpenSeq);
           await deps.applyConnected(rb, prevCam.facingMode, mySession, undefined, false);
           if (rbOpenSeq !== openSeq || !deps.isSessionValid(mySession)) return;
           return void deps.emitErr(
@@ -127,6 +142,7 @@ export function createCameraStreamConnector(deps) {
           );
         }
       }
+      retryAbortedOnce = false;
       const lang = uiLang();
       const code = res.errorInfo?.code;
       const locInfo =

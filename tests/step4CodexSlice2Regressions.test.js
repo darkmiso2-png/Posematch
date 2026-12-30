@@ -330,4 +330,129 @@ describe("Step 4 Codex Slice 2 Regressions (P1 races, blink gate, model rev, aut
     const enErr = mapNativeCameraError("hardware_error", "Ошибка камеры", "EN");
     expect(enErr.error).not.toMatch(CYRILLIC_RE);
   });
+
+  it("delta regressions: rollback aborted retries on resume, 600ms blink parity & auto-off reset, stale rev1 eviction", async () => {
+    navigateTo("camera");
+    // 1. Switch failure -> rollback -> background/foreground -> rollback aborted -> retries prev camera
+    let curCall = 0;
+    /** @type {Array<(v: any) => void>} */
+    const resolvers = [];
+    const applyConnected = vi.fn(async () => {});
+    const onConnectInactive = vi.fn();
+    updateRuntime({ cameraReady: true });
+    const conn = createCameraStreamConnector({
+      cameraView: /** @type {any} */ ({ setCameraErrorInfo: vi.fn(), updateHud: vi.fn() }),
+      mistLoader: /** @type {any} */ ({ start: () => ({}), hideImmediate: vi.fn() }),
+      openStream: vi.fn(() => {
+        curCall += 1;
+        if (curCall === 1) {
+          return Promise.resolve(
+            /** @type {any} */ ({
+              ok: false,
+              error: "switch_fail",
+              errorInfo: { code: "hardware" }
+            })
+          );
+        }
+        return new Promise((r) => resolvers.push(r));
+      }),
+      applyConnected,
+      stopActiveStream: vi.fn(),
+      isActive: () => true,
+      getSessionToken: () => 1,
+      isSessionValid: () => true,
+      getCurDeviceId: () => "rear-0",
+      getActiveFacingMode: () => "environment",
+      getDefaultFacing: () => "environment",
+      cancelPending: vi.fn(),
+      clearDetectionState: vi.fn(),
+      emitErr: vi.fn(),
+      onConnectInactive
+    });
+    const swTask = conn.runConnect("front-1", "user", true, "user");
+    await flushMicro();
+    conn.noteResumeWhilePending();
+    resolvers.shift()?.({ ok: false, aborted: true });
+    await swTask;
+    await flushMicro();
+    expect(resolvers.length).toBe(1);
+    resolvers.shift()?.({ ok: true, deviceId: "rear-0", facingMode: "environment" });
+    await flushMicro();
+    expect(applyConnected).toHaveBeenCalledTimes(1);
+
+    // 2. GPU blink parity up to 600ms (500ms still blocked), autoEnabled=false clears blink, stale rev1 evicted
+    let now = 2000;
+    vi.spyOn(performance, "now").mockImplementation(() => now);
+    const mock = installNativeCameraBridgeMock();
+    let rev = 1;
+    const revReply = async () => ({ ok: true, configRevision: rev });
+    mock.cameraPlugin.setActiveVideoModel.mockImplementation(revReply);
+    mock.cameraPlugin.setEngineProfile.mockImplementation(revReply);
+    const adapter = createNativeCameraSessionAdapter({
+      cameraPlugin: /** @type {any} */ (mock.cameraPlugin)
+    });
+    await adapter.initPoseEngine(vi.fn());
+    await adapter.start({ preferredFacingMode: "environment" });
+    const flatPose = Array.from({ length: 33 * 4 }, (_, i) => (i % 4 === 3 ? 0.95 : 0.5));
+    const q = (
+      /** @type {any} */ bs,
+      /** @type {boolean} */ autoEnabled,
+      /** @type {number} */ ts
+    ) =>
+      adapter.evaluateQualityGate({
+        userLandmarks: null,
+        blendshapes: bs,
+        score: 94,
+        threshold: 85,
+        autoEnabled,
+        isBlockedByState: false,
+        dtMs: 16,
+        now: ts
+      });
+    const emitR = (
+      /** @type {number} */ frameId,
+      /** @type {number} */ configRevision,
+      /** @type {any} */ face
+    ) => {
+      mock.emitTelemetry({
+        frameId,
+        configRevision,
+        activeModel: "pose",
+        candidatesFlat: [flatPose],
+        face
+      });
+    };
+    const readR = (/** @type {number} */ ts) =>
+      adapter.readTelemetryFrame({
+        activeModel: "pose",
+        ref: null,
+        engineProfile: "advanced",
+        facingMode: "environment",
+        videoAspect: 9 / 16,
+        wantAuxFace: true,
+        wantSharpness: true,
+        now: ts
+      });
+    emitR(10, 1, { mode: "aux", blendshapes: [{ categoryName: "eyeBlinkLeft", score: 0.95 }] });
+    readR(now);
+    const b0 = q([{ categoryName: "eyeBlinkLeft", score: 0.95 }], true, now);
+    now += 250;
+    emitR(11, 1, null);
+    readR(now);
+    now += 250;
+    emitR(12, 1, null);
+    readR(now);
+    expect([b0.blocked, q(undefined, true, now).blocked]).toEqual([true, true]);
+    expect([q(undefined, false, now + 16).blocked, q(undefined, true, now + 32).blocked]).toEqual([
+      false,
+      false
+    ]);
+
+    emitR(13, 1, { mode: "aux", blendshapes: [{ categoryName: "mouthSmileLeft", score: 0.9 }] });
+    rev = 2;
+    await adapter.setEngineProfile("advanced");
+    expect(readR(now + 48).fresh).toBe(false);
+    expect(adapter.detectFaceForVideo(now + 48).blendshapes).toBeNull();
+    adapter.dispose();
+  });
 });

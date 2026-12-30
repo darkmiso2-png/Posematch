@@ -419,13 +419,17 @@ class PozyNativeMediaPlugin : Plugin() {
     fun purgeShotCache(call: PluginCall) {
         val includeCurrentSession = call.getBoolean("includeCurrentSession") ?: false
         runIo(onRejected = {
-            call.resolve(JSObject().put("deletedCount", 0))
+            call.reject("purge_executor_rejected")
         }) {
-            var deletedCount = 0
-            deletedCount += purgeStaleFilesIn(SHOTS_DIR, includeCurrentSession)
-            deletedCount += purgeStaleFilesIn(SHARE_OUT_DIR, false)
-            deletedCount += purgeOrphanInboxDirs()
-            call.resolve(JSObject().put("deletedCount", deletedCount))
+            try {
+                var deletedCount = 0
+                deletedCount += purgeStaleFilesIn(SHOTS_DIR, includeCurrentSession)
+                deletedCount += purgeStaleFilesIn(SHARE_OUT_DIR, false)
+                deletedCount += purgeOrphanInboxDirs()
+                call.resolve(JSObject().put("deletedCount", deletedCount))
+            } catch (e: Exception) {
+                call.reject(e.message ?: "purge_failed")
+            }
         }
     }
 

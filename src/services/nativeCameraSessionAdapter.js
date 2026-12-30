@@ -1,20 +1,18 @@
 /** Нативный `CameraSessionAdapter` поверх `PozyNativeCamera` (CameraX + MediaPipe, Шаг 4 v1.5). */
-import { createBlinkBlurGate, INVALID_SHARPNESS_RESULT } from "../core/blinkBlurGateLogic.js";
+import {
+  createBlinkBlurGate,
+  IDLE_BLINK_BLUR_RESULT,
+  INVALID_SHARPNESS_RESULT
+} from "../core/blinkBlurGateLogic.js";
 import { createFrameLightAnalyzer, INVALID_LIGHT_RESULT } from "../core/frameLightAnalyzer.js";
 import * as ncl from "../core/nativeCameraLogic.js";
 import { getState } from "../state/store.js";
 import { getCapacitorPlugin } from "./capacitorRuntime.js";
 import { getMediaPipeStatusText as mpText } from "./mediapipeService.js";
-import { captureNativeShot } from "./nativeCameraCaptureHelper.js";
+import * as nch from "./nativeCameraCaptureHelper.js";
 
 const [NOOP, NO_W] = [() => {}, () => null];
-const S0 = { deviceId: "", facingMode: "", deviceLabel: "", error: null, errorInfo: null };
-const E0 = { blendshapes: null, faceLandmarks: null, transformationMatrix: null, attempted: false };
-const F0 = { fresh: false, stale: false, preparedSource: null, faceDetection: null };
-const P0 = { candidates: [], userLandmarks: null, userWorldLandmarks: null };
-const FL = { torchSupported: false, facingMode: "", lastFlashMode: "off", lastFlashMethod: "none" };
 const nowMs = () => (typeof performance?.now === "function" ? performance.now() : Date.now());
-const asFace = (v) => (v === "user" || v === "environment" ? v : "");
 const fire = (p) => void Promise.resolve(p).catch(NOOP);
 const call = (p) => Promise.resolve(p ?? null).catch(() => null);
 const safe = (fn) => {
@@ -22,15 +20,10 @@ const safe = (fn) => {
     fn?.();
   } catch {}
 };
-const sRes = (ok, ex) => ({ ok, ...S0, ...ex });
+const sRes = (ok, ex) => ({ ok, ...nch.NATIVE_START_BASE, ...ex });
 const failStart = (c, m) => sRes(false, ncl.mapNativeCameraError(c, m, getState().settings.lang));
 const normB = (b) => ncl.normalizeNativeViewportBounds(b, b?.dpr);
 const str = (v) => String(v || "");
-const toDev = (d) => {
-  const [deviceId, label, groupId] = [str(d.deviceId), str(d.label), str(d.groupId)];
-  const it = { deviceId, label, kind: "videoinput", groupId };
-  return /** @type {MediaDeviceInfo} */ ({ ...it, toJSON: () => it });
-};
 
 /**
  * Создаёт нативный адаптер камеры поверх `PozyNativeCamera`.
@@ -46,11 +39,13 @@ export function createNativeCameraSessionAdapter(options = {}) {
   const [lightAnalyzer, blinkBlur] = [createFrameLightAnalyzer(), createBlinkBlurGate()];
 
   let [disposed, stopped, ready, stale] = [false, true, false, false];
-  let [pendingStarts, localGen, activeGen, sessionId, candIdx, minRev] = [0, 0, 0, 0, 0, 0];
+  let [pendingStarts, localGen, activeGen, sessionId, candIdx, minRev, faceRev] = [
+    0, 0, 0, 0, 0, 0, 0
+  ];
   let [lastRxMs, lastFrameId, lastTs, lightAt, gateBsAt] = [0, -1, 0, -Infinity, -Infinity];
   let [modelKey, reqModel, lightKey, dims] = ["", "", "", { width: 0, height: 0, aspect: 1 }];
   /** @type {any} */
-  const fl = { ...FL };
+  const fl = nch.createInitialFlashState();
   /** @type {any} */
   let [ml, profile, boundPlug, onMlStatus, fbReason] = ["gpu", "basic", null, null, null];
   /** @type {any} */
@@ -98,7 +93,9 @@ export function createNativeCameraSessionAdapter(options = {}) {
       )
         return;
       if (next.faceDetection)
-        ((next.faceDetection.result.status = ml), (faceSnap = next.faceDetection));
+        ((next.faceDetection.result.status = ml),
+          (faceSnap = next.faceDetection),
+          (faceRev = next.configRevision));
       [pkt, lastRxMs, stale] = [next, rx, false];
       if (next.frameDims.width > 0) setDims(next.frameDims.width, next.frameDims.height);
     });
@@ -118,7 +115,12 @@ export function createNativeCameraSessionAdapter(options = {}) {
     });
   }
   const mkF = (activeModel, p, st = false) => {
-    const b = { activeModel, ...F0, ...P0, resolveWorldLandmarks: NO_W, timestampMs: lastTs };
+    const b = {
+      activeModel,
+      ...nch.NATIVE_FRAME_BASE,
+      resolveWorldLandmarks: NO_W,
+      timestampMs: lastTs
+    };
     if (!p) return st ? { ...b, stale: true } : b;
     const { candidates, resolveWorldLandmarks, faceDetection, receivedAtMs: timestampMs } = p;
     return { ...b, fresh: true, candidates, resolveWorldLandmarks, faceDetection, timestampMs };
@@ -126,9 +128,10 @@ export function createNativeCameraSessionAdapter(options = {}) {
   const resetTel = () => {
     [pkt, faceSnap, lastLight, gateBs, stale] = [null, null, null, null, false];
     [modelKey, reqModel, lightKey] = ["", "", ""];
-    [lastRxMs, lastFrameId, candIdx, minRev, lightAt, gateBsAt] = [
+    [lastRxMs, lastFrameId, candIdx, minRev, faceRev, lightAt, gateBsAt] = [
       0,
       -1,
+      0,
       0,
       0,
       -Infinity,
@@ -138,8 +141,11 @@ export function createNativeCameraSessionAdapter(options = {}) {
     blinkBlur.reset();
   };
   const noteRev = (r) => {
-    if (typeof r?.configRevision === "number" && r.configRevision > minRev)
-      minRev = r.configRevision;
+    if (typeof r?.configRevision !== "number" || r.configRevision <= minRev) return;
+    minRev = r.configRevision;
+    if (pkt && pkt.configRevision > 0 && pkt.configRevision < minRev) pkt = null;
+    if (faceSnap && faceRev > 0 && faceRev < minRev)
+      [faceSnap, faceRev, gateBs, gateBsAt] = [null, 0, null, -Infinity];
   };
   const sharpOf = () =>
     pkt && !stale ? (pkt.sharpnessByCandidate[candIdx] ?? pkt.frameSharpnessFallback) : null;
@@ -179,14 +185,13 @@ export function createNativeCameraSessionAdapter(options = {}) {
       if (b) lastBounds = b;
       const ep = opts.engineProfile;
       if (ep === "advanced" || ep === "basic") profile = ep;
-      const { deviceId: id, mirrorFrontCamera: mfc, activeModel: am } = opts;
-      /** @type {any} */
-      const req = { connectGen: gen, facingMode: target, engineProfile: profile };
-      req.hdQuality = Boolean(opts.hdQuality);
-      if (id) req.deviceId = id;
-      if (typeof mfc === "boolean") req.mirrorFrontCamera = mfc;
-      if (b) req.viewportBounds = b;
-      if (am) req.activeModel = am;
+      const req = nch.buildNativeStartRequest({
+        connectGen: gen,
+        facingMode: target,
+        engineProfile: profile,
+        opts,
+        bounds: b
+      });
       pendingStarts += 1;
       let res = null;
       try {
@@ -201,7 +206,7 @@ export function createNativeCameraSessionAdapter(options = {}) {
         return sRes(false, { aborted: true });
       }
       if (!res?.ok) return failStart(res?.errorCode, res?.errorMessage);
-      fl.facingMode = asFace(res.facingMode) || target;
+      fl.facingMode = nch.asNativeFacing(res.facingMode) || target;
       fl.torchSupported = Boolean(res.torchSupported);
       [sessionId, ready] = [Number(res.sessionId || 0), true];
       if (res.frameDims) setDims(res.frameDims.width, res.frameDims.height);
@@ -218,12 +223,13 @@ export function createNativeCameraSessionAdapter(options = {}) {
     isStreamReady: live,
     getFrameDims: () => ({ ...dims }),
     getFacingMode: () => fl.facingMode,
-    listDevices: async () => (await call(plug()?.listDevices?.()))?.devices?.map?.(toDev) || [],
+    listDevices: async () =>
+      (await call(plug()?.listDevices?.()))?.devices?.map?.(nch.toNativeDeviceInfo) || [],
     subscribeDeviceChange: () => NOOP,
     subscribeFrameDimsChange: (cb) =>
       typeof cb === "function" ? (dimCbs.add(cb), () => void dimCbs.delete(cb)) : NOOP,
     syncFlashDiagnostics(nf, nm) {
-      fl.facingMode = asFace(nf);
+      fl.facingMode = nch.asNativeFacing(nf);
       if (nm) fl.lastFlashMode = nm;
       const req = { flashMode: fl.lastFlashMode, facingMode: fl.facingMode };
       const done = (r) => {
@@ -262,6 +268,7 @@ export function createNativeCameraSessionAdapter(options = {}) {
       if (
         !pkt ||
         pkt.frameId === lastFrameId ||
+        (pkt.configRevision > 0 && minRev > 0 && pkt.configRevision < minRev) ||
         (pkt.activeModel !== "none" && pkt.activeModel !== m)
       ) {
         return mkF(m, null);
@@ -275,7 +282,7 @@ export function createNativeCameraSessionAdapter(options = {}) {
       const exp =
         (lastRxMs > 0 && t - lastRxMs > thr) || (faceSnap && t - faceSnap.timestampMs > thr);
       return stale || !faceSnap || exp
-        ? { ...E0, status: ml }
+        ? { ...nch.NATIVE_EMPTY_FACE, status: ml }
         : { ...faceSnap.result, timestampMs: faceSnap.timestampMs };
     },
     sampleLight(_lms, now) {
@@ -294,19 +301,24 @@ export function createNativeCameraSessionAdapter(options = {}) {
     },
     getLastLightAnalysis: () => lastLight,
     evaluateQualityGate(g) {
+      if (!blinkBlur.isEligible(g)) {
+        blinkBlur.reset();
+        [gateBs, gateBsAt] = [null, -Infinity];
+        return IDLE_BLINK_BLUR_RESULT;
+      }
       const now = g.now;
       if (g.blendshapes !== undefined)
         [gateBs, gateBsAt] = [g.blendshapes, Number.isFinite(now) ? now : gateBsAt];
       else if (
         stale ||
-        (gateBs !== null && Number.isFinite(now) && (now < gateBsAt || now - gateBsAt > staleMs()))
+        (gateBs !== null && Number.isFinite(now) && (now < gateBsAt || now - gateBsAt > 600))
       )
         gateBs = null;
       return blinkBlur.evaluate({ ...g, blendshapes: gateBs, sharpness: sharpOf() });
     },
     sampleBurstSharpness: () => sharpOf() ?? INVALID_SHARPNESS_RESULT,
     captureShot: (opts) =>
-      captureNativeShot({
+      nch.captureNativeShot({
         plugin: plug(),
         opts,
         activeGen,
@@ -317,17 +329,12 @@ export function createNativeCameraSessionAdapter(options = {}) {
         isCaptureBad
       }),
     async getDiagnosticsStatus() {
-      const d = await call(plug()?.getDiagnostics?.());
-      const r = d?.mlDelegate || ml;
-      const mlDelegate = r === "gpu" || r === "cpu" || r === "error" ? r : "unknown";
-      const [cs, gr] = [d?.cameraStack || "camerax", d?.gpuFallbackReason ?? fbReason];
-      const nativeEngine = { cameraStack: cs, mlDelegate, gpuFallbackReason: gr };
-      const camera = d?.permission ? `camerax (permission: ${d.permission})` : "camerax";
-      return { camera, flash: { ...fl }, backend: "native", nativeEngine };
+      const raw = await call(plug()?.getDiagnostics?.());
+      return nch.buildNativeDiagnosticsStatus({ raw, ml, fbReason, flashState: fl });
     },
     resetDetection(resetLock = true) {
       blinkBlur.reset();
-      [faceSnap, gateBs, gateBsAt] = [null, null, -Infinity];
+      [faceSnap, faceRev, gateBs, gateBsAt] = [null, 0, null, -Infinity];
       if (resetLock) (lightAnalyzer.reset(), ([lastLight, lightKey, candIdx] = [null, "", 0]));
     },
     dispose() {

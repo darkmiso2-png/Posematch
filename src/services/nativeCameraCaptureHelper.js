@@ -8,6 +8,37 @@ import { cleanupNativeShotFile } from "./nativeMediaBridge.js";
 
 const [FLASH_MS, DARK_LUMA] = [180, 46];
 
+export const NATIVE_START_BASE = Object.freeze({
+  deviceId: "",
+  facingMode: "",
+  deviceLabel: "",
+  error: null,
+  errorInfo: null
+});
+export const NATIVE_EMPTY_FACE = Object.freeze({
+  blendshapes: null,
+  faceLandmarks: null,
+  transformationMatrix: null,
+  attempted: false
+});
+export const NATIVE_FRAME_BASE = Object.freeze({
+  fresh: false,
+  stale: false,
+  preparedSource: null,
+  faceDetection: null,
+  candidates: [],
+  userLandmarks: null,
+  userWorldLandmarks: null
+});
+export const createInitialFlashState = () => ({
+  torchSupported: false,
+  facingMode: "",
+  lastFlashMode: "off",
+  lastFlashMethod: "none"
+});
+export const asNativeFacing = (/** @type {unknown} */ v) =>
+  v === "user" || v === "environment" ? v : "";
+
 const asFlash = (/** @type {unknown} */ v) =>
   v === "hardware" || v === "torch" || v === "screen" ? v : "none";
 
@@ -23,6 +54,47 @@ const isDark = (l) =>
     l?.valid &&
     (l.status === "too_dark" || l.rawStatus === "too_dark" || l.metrics.globalLuma < DARK_LUMA)
   );
+
+export const toNativeDeviceInfo = (/** @type {any} */ d) => {
+  const [deviceId, label, groupId] = [
+    String(d.deviceId || ""),
+    String(d.label || ""),
+    String(d.groupId || "")
+  ];
+  const it = { deviceId, label, kind: "videoinput", groupId };
+  return /** @type {MediaDeviceInfo} */ ({ ...it, toJSON: () => it });
+};
+
+/**
+ * Формирует payload запуска `PozyNativeCamera.start`.
+ * @param {{ connectGen: number, facingMode: "user" | "environment", engineProfile: "basic" | "advanced", opts: import("../core/cameraAdapterTypes.js").CameraAdapterStartOptions, bounds: any }} ctx
+ */
+export function buildNativeStartRequest({ connectGen, facingMode, engineProfile, opts, bounds }) {
+  /** @type {any} */
+  const req = { connectGen, facingMode, engineProfile, hdQuality: Boolean(opts.hdQuality) };
+  if (opts.deviceId) req.deviceId = opts.deviceId;
+  if (typeof opts.mirrorFrontCamera === "boolean") req.mirrorFrontCamera = opts.mirrorFrontCamera;
+  if (bounds) req.viewportBounds = bounds;
+  if (opts.activeModel) req.activeModel = opts.activeModel;
+  return req;
+}
+
+/**
+ * Собирает снимок нативной диагностики для `CameraSessionAdapter.getDiagnosticsStatus`.
+ * @param {{ raw: any, ml: string, fbReason: string | null, flashState: import("../core/diagnosticsLogic.js").FlashDiagnosticsInfo }} ctx
+ * @returns {import("../core/cameraAdapterTypes.js").CameraAdapterDiagnosticsStatus}
+ */
+export function buildNativeDiagnosticsStatus({ raw, ml, fbReason, flashState }) {
+  const r = raw?.mlDelegate || ml;
+  const mlDelegate = r === "gpu" || r === "cpu" || r === "error" ? r : "unknown";
+  const nativeEngine = {
+    cameraStack: raw?.cameraStack || "camerax",
+    mlDelegate: /** @type {"gpu" | "cpu" | "error" | "unknown"} */ (mlDelegate),
+    gpuFallbackReason: raw?.gpuFallbackReason ?? fbReason
+  };
+  const camera = raw?.permission ? `camerax (permission: ${raw.permission})` : "camerax";
+  return { camera, flash: { ...flashState }, backend: "native", nativeEngine };
+}
 
 /**
  * Выполняет нативный захват кадра через `PozyNativeCamera.captureShot`.
