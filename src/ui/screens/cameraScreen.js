@@ -53,6 +53,8 @@ export function createCameraScreen(root, actions) {
   let freePoseViewRef = null;
   /** @type {ReturnType<typeof import("./cameraHeaderRoleAndPip.js").createCameraRefPipCard> | null} */
   let refPipRef = null;
+  /** @type {ReturnType<typeof import("./cameraLensRail.js").createCameraLensRail> | null} */
+  let lensRailRef = null;
   let isActiveView = false;
 
   /** @type {import("../../core/cameraHudLogic.js").CameraErrorInfo | null} */
@@ -91,6 +93,7 @@ export function createCameraScreen(root, actions) {
       waveB?.syncFromState(st);
       waveB?.syncGuidesPitch(st);
       waveB?.seriesBar.syncSwipeable(st);
+      lensRailRef?.setVisibilityContext({ isDockOpen: open, lang: st.settings.lang });
       syncSoloTips(st);
       actions.onDockOpenChange?.(open);
     },
@@ -146,8 +149,9 @@ export function createCameraScreen(root, actions) {
     },
     onSpotAnchorActiveChange: (active) => dock.syncSpotAnchor?.(active)
   });
-  const { denied, topControls, moreMenu, refPip, soloTipsHint } = sub;
+  const { denied, topControls, moreMenu, refPip, lensRail, soloTipsHint } = sub;
   refPipRef = refPip;
+  lensRailRef = lensRail;
   freePoseViewRef = sub.freePoseView;
   waveB = sub.waveB;
   hudMentor = sub.hudMentor;
@@ -226,6 +230,12 @@ export function createCameraScreen(root, actions) {
     isActiveView = state.currentScreen === "camera";
     applyI18nTree(root, state.settings.lang);
     renderCameraScreenState(renderDeps, state);
+    lensRail.setVisibilityContext({
+      hasCameraError: Boolean(state.runtime.cameraError),
+      isDockOpen: dock.isOpen(),
+      isFocusMode: captureFx.isFocusMode(),
+      lang: state.settings.lang
+    });
     syncSoloTips(state);
   }
 
@@ -238,6 +248,7 @@ export function createCameraScreen(root, actions) {
     topControls,
     moreMenu,
     refPip,
+    lensRail,
     soloTipsHint,
     photoOverlay,
     waveB,

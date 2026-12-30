@@ -12,6 +12,7 @@ import { getState } from "../../state/store.js";
  *   topControls: ReturnType<typeof import("./cameraTopControls.js").createCameraTopControls>,
  *   moreMenu: ReturnType<typeof import("./cameraHeaderRoleAndPip.js").createCameraMoreMenuController>,
  *   refPip: ReturnType<typeof import("./cameraHeaderRoleAndPip.js").createCameraRefPipCard>,
+ *   lensRail?: ReturnType<typeof import("./cameraLensRail.js").createCameraLensRail>,
  *   soloTipsHint: ReturnType<typeof import("../welcomeCoachHints.js").createCameraSoloTipsCoachHint>,
  *   photoOverlay: ReturnType<typeof import("../cameraPhotoOverlay.js").createCameraPhotoOverlay>,
  *   waveB: ReturnType<typeof import("./cameraWaveBSlot.js").createCameraWaveBSlot>,
@@ -83,6 +84,12 @@ export function buildCameraScreenApi(d) {
     setCameraList: d.topControls.setCameraList,
     setCameraSwitchState: d.topControls.setCameraSwitchState,
     setCameraMirrored: d.topControls.setCameraMirrored,
+    /** @param {import("../../core/cameraAdapterTypes.js").CameraZoomStateSnapshot | null} snap */
+    setLensState: (snap) => d.lensRail?.setState(snap),
+    /** @param {boolean} busy */
+    setLensBusy: (busy) => d.lensRail?.setBusy(busy),
+    /** @param {((ratio: number) => void) | null} fn */
+    setLensSelectHandler: (fn) => d.lensRail?.setSelectHandler(fn),
     setCameraErrorInfo: d.setCameraErrorInfo,
     showNotice: d.showNotice,
     clearNotice: d.clearNotice,
@@ -131,6 +138,7 @@ export function buildCameraScreenApi(d) {
     /** @param {boolean} next */
     setFocusMode(next) {
       captureFx.setFocusMode(next);
+      d.lensRail?.setVisibilityContext({ isFocusMode: captureFx.isFocusMode() });
       d.syncSoloTips();
     },
     cleanup() {
@@ -140,6 +148,7 @@ export function buildCameraScreenApi(d) {
       d.dock.cleanup();
       d.moreMenu.destroy();
       d.refPip.cleanup();
+      d.lensRail?.cleanup();
       d.soloTipsHint.destroy();
       d.root.classList.remove("has-morph-open");
       d.photoOverlay.hide();

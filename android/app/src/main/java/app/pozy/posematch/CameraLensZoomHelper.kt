@@ -54,11 +54,29 @@ object CameraLensZoomHelper {
     }
 
     internal fun clampZoomRatio(target: Float, minZoom: Float, maxZoom: Float): Float {
-        val safeMin = if (minZoom.isFinite() && minZoom > 0f) minZoom else 1f
-        val safeMax = if (maxZoom.isFinite() && maxZoom >= safeMin) maxZoom else safeMin
+        if (!minZoom.isFinite() || !maxZoom.isFinite() || minZoom <= 0f || maxZoom < minZoom) {
+            return 1f
+        }
         val safeTarget = if (target.isFinite() && target > 0f) target else 1f
-        return safeTarget.coerceIn(safeMin, safeMax)
+        return safeTarget.coerceIn(minZoom, maxZoom)
     }
+
+    internal fun isZoomResponseValid(
+        requestEpoch: Long,
+        activeEpoch: Long,
+        requestSeq: Long,
+        latestSeq: Long
+    ): Boolean = requestEpoch > 0L && requestEpoch == activeEpoch && requestSeq == latestSeq
+
+    internal fun shouldAcceptZoomEvent(eventEpoch: Long, activeEpoch: Long): Boolean =
+        eventEpoch > 0L && eventEpoch == activeEpoch
+
+    fun toZoomJsObject(snap: ZoomSnapshot): JSObject = JSObject()
+        .put("zoomRatio", snap.zoomRatio.toDouble())
+        .put("minZoomRatio", snap.minZoomRatio.toDouble())
+        .put("maxZoomRatio", snap.maxZoomRatio.toDouble())
+        .put("facingMode", snap.facingMode)
+        .put("bindEpoch", snap.bindEpoch)
 
     internal fun formatZoomRange(minZoom: Float, maxZoom: Float): String {
         if (!minZoom.isFinite() || !maxZoom.isFinite() || minZoom <= 0f || maxZoom < minZoom) return ""

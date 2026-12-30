@@ -7,6 +7,7 @@ import {
   createCameraRefPipCard
 } from "./cameraHeaderRoleAndPip.js";
 import { createCameraHudMentor } from "./cameraHudMentor.js";
+import { createCameraLensRail } from "./cameraLensRail.js";
 import { createCameraTopControls } from "./cameraTopControls.js";
 import { createCameraWaveBSlot } from "./cameraWaveBSlot.js";
 
@@ -99,6 +100,7 @@ export function mountCameraScreenSubcomponents(deps) {
   });
 
   const refPip = createCameraRefPipCard(deps.viewport.viewportBox);
+  const lensRail = createCameraLensRail(deps.viewport.viewportBox);
 
   const topControls = createCameraTopControls({
     header: deps.header,
@@ -120,6 +122,7 @@ export function mountCameraScreenSubcomponents(deps) {
     gestures,
     topControls,
     moreMenu,
-    refPip
+    refPip,
+    lensRail
   };
 }

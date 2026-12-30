@@ -80,6 +80,9 @@ export const I18N_CAMERA_CALIB_ROWS = Object.freeze([
   "cam.switch.unavailAria|Переключение передней и задней камеры недоступно|Switching front and rear camera is unavailable",
   "cam.switch.unavailTitle|Доступна только одна камера|Only one camera is available",
   "cam.switch.aria|Переключить камеру ({target}, сейчас: {current})|Switch camera ({target}, now: {current})",
+  "cam.lensGroupAria|Масштаб камеры|Camera zoom",
+  "cam.lensStepAria|Объектив {label}|Lens {label}",
+  "cam.lensErr|Не удалось переключить объектив|Could not switch lens",
 
   // Camera dock (View / Mode / Adjust / Style)
   "cam.dock.manual|Ручной|Manual",

@@ -19,6 +19,7 @@ export const PRECACHE_CORE_SERVICE_URLS = [
   "./src/core/cameraFramePipeline.js",
   "./src/core/cameraFreeShotLogic.js",
   "./src/core/cameraHudLogic.js",
+  "./src/core/cameraLensLogic.js",
   "./src/core/cameraMirrorLogic.js",
   "./src/core/cameraRoleLogic.js",
   "./src/core/cameraSwitchLogic.js",

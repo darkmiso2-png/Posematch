@@ -7,6 +7,7 @@ import { getMediaPipeStatusText as mpText } from "./mediapipeService.js";
 import * as nch from "./nativeCameraCaptureHelper.js";
 import {
   createNativeCameraListenerHub,
+  createNativeCameraZoomBridge,
   createNativeMetricsTracker
 } from "./nativeCameraLensBridge.js";
 
@@ -60,8 +61,17 @@ export function createNativeCameraSessionAdapter(options = {}) {
     dimCbs.forEach(safe);
   };
 
+  const zoomBridge = createNativeCameraZoomBridge({
+    getPlugin: plug,
+    isLive: live,
+    sameSession: sameSes,
+    getActiveGen: () => activeGen,
+    getFacingMode: () => fl.facingMode
+  });
+
   const listeners = createNativeCameraListenerHub({
     isDisposed: () => disposed,
+    onZoomStateChanged: (ev) => zoomBridge.handleZoomStateChanged(ev),
     onTelemetryFrame(raw) {
       if (!live()) return;
       const rx = nowMs();
@@ -190,6 +200,7 @@ export function createNativeCameraSessionAdapter(options = {}) {
       fl.facingMode = nch.asNativeFacing(res.facingMode) || target;
       fl.torchSupported = Boolean(res.torchSupported);
       [sessionId, ready] = [Number(res.sessionId || 0), true];
+      zoomBridge.applyStartResult(res, fl.facingMode);
       if (res.frameDims) setDims(res.frameDims.width, res.frameDims.height);
       const { deviceId = "", deviceLabel = "" } = res;
       return sRes(true, { deviceId, facingMode: fl.facingMode, deviceLabel });
@@ -197,6 +208,7 @@ export function createNativeCameraSessionAdapter(options = {}) {
     stop() {
       const stopGen = activeGen;
       [activeGen, sessionId, stopped, ready, onTrackEnded] = [++localGen, 0, true, false, null];
+      zoomBridge.reset();
       resetTel();
       fire(plug()?.stop?.(stopGen > 0 ? { connectGen: stopGen } : {}));
     },
@@ -226,6 +238,9 @@ export function createNativeCameraSessionAdapter(options = {}) {
       const n = normB(b);
       if (n) fire(plug()?.setViewportBounds?.((lastBounds = n)));
     },
+    getZoomState: zoomBridge.getZoomState,
+    setZoomRatio: zoomBridge.setZoomRatio,
+    subscribeZoomState: zoomBridge.subscribe,
     setSelectedCandidateIndex: (i) => metrics.setSelectedCandidateIndex(i),
     readTelemetryFrame(req) {
       const m = req.activeModel;
@@ -297,6 +312,7 @@ export function createNativeCameraSessionAdapter(options = {}) {
     dispose() {
       disposed = true;
       this.stop();
+      zoomBridge.dispose();
       listeners.unbind();
       dimCbs.clear();
     }

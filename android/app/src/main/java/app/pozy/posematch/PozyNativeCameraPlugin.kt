@@ -61,7 +61,7 @@ class PozyNativeCameraPlugin : Plugin() {
         synchronized(stateLock) {
             if (delegateGuard == null) delegateGuard = MlDelegateGuard(appCtx)
             if (processor == null) processor = NativeMlFrameProcessor(appCtx, delegateGuard!!, ::emitMlStatus)
-            if (controller == null && bridge != null) controller = CameraXController(bridge, mlExecutor, ::handleAnalyzeFrame, ::handleCameraTrackError)
+            if (controller == null && bridge != null) controller = CameraXController(bridge, mlExecutor, ::handleAnalyzeFrame, ::handleCameraTrackError, ::emitZoomStateChanged)
         }
     }
 
@@ -197,12 +197,13 @@ class PozyNativeCameraPlugin : Plugin() {
             }
             if (!stillCurrent) return@start
             if (res.ok) {
-                pending.call.resolve(
-                    JSObject().put("ok", true).put("sessionId", res.sessionId).put("connectGen", res.connectGen)
-                        .put("deviceId", res.deviceId).put("facingMode", res.facingMode).put("deviceLabel", res.deviceLabel)
-                        .put("frameDims", JSObject().put("width", res.frameWidth).put("height", res.frameHeight))
-                        .put("torchSupported", res.torchSupported)
-                )
+                val payload = JSObject().put("ok", true).put("sessionId", res.sessionId).put("connectGen", res.connectGen)
+                    .put("bindEpoch", res.bindEpoch)
+                    .put("deviceId", res.deviceId).put("facingMode", res.facingMode).put("deviceLabel", res.deviceLabel)
+                    .put("frameDims", JSObject().put("width", res.frameWidth).put("height", res.frameHeight))
+                    .put("torchSupported", res.torchSupported)
+                res.zoomState?.let { payload.put("zoomState", CameraLensZoomHelper.toZoomJsObject(it)) }
+                pending.call.resolve(payload)
             } else {
                 pending.call.resolve(if (res.errorCode == "aborted") abortedResult() else startError(res.errorCode ?: "hardware_error", res.errorMessage ?: "Camera start failed"))
             }
@@ -222,6 +223,42 @@ class PozyNativeCameraPlugin : Plugin() {
     fun setViewportBounds(call: PluginCall) {
         val bounds = parseViewportBounds(call.data) ?: run { call.resolve(JSObject().put("ok", false)); return }
         desiredBounds = bounds; controller?.setViewportBounds(bounds); call.resolve(JSObject().put("ok", true))
+    }
+
+    @PluginMethod
+    fun setZoomRatio(call: PluginCall) {
+        val reqGen = call.data.optLong("connectGen", -1L)
+        val ctrl = controller
+        if (destroyed.get() || !cameraActive.get() || activeSessionId.get() <= 0L || ctrl == null) {
+            call.resolve(JSObject().put("ok", false).put("error", "camera_not_active"))
+            return
+        }
+        if (reqGen > 0L && reqGen != activeConnectGen.get()) {
+            call.resolve(JSObject().put("ok", false).put("aborted", true))
+            return
+        }
+        val rawZoom = call.getDouble("zoomRatio")?.toFloat()
+        if (rawZoom == null || !rawZoom.isFinite() || rawZoom <= 0f) {
+            call.resolve(JSObject().put("ok", false).put("error", "invalid_zoom_ratio"))
+            return
+        }
+        val expectedEpoch = if (hasNonNull(call.data, "bindEpoch")) {
+            call.data.optLong("bindEpoch", -1L).takeIf { it > 0L }
+        } else {
+            null
+        }
+        ctrl.setZoomRatio(rawZoom, expectedEpoch) { ok, snap, aborted, err ->
+            val out = JSObject().put("ok", ok)
+            if (aborted) out.put("aborted", true)
+            if (!err.isNullOrBlank()) out.put("error", err)
+            if (snap != null) {
+                out.put("zoomRatio", snap.zoomRatio.toDouble())
+                    .put("minZoomRatio", snap.minZoomRatio.toDouble())
+                    .put("maxZoomRatio", snap.maxZoomRatio.toDouble())
+                    .put("bindEpoch", snap.bindEpoch)
+            }
+            call.resolve(out)
+        }
     }
 
     @PluginMethod
@@ -282,7 +319,7 @@ class PozyNativeCameraPlugin : Plugin() {
             .put("mlDelegate", delegate)
             .put("gpuFallbackReason", fallbackReason ?: JSONObject.NULL)
             .put("torchSupported", controller?.isTorchSupported() ?: lastTorchSupported)
-        CameraLensZoomHelper.appendDeviceDiagnostics(out, context, null, delegateGuard)
+        CameraLensZoomHelper.appendDeviceDiagnostics(out, context, controller?.getLastRearZoomSnapshot(), delegateGuard)
         call.resolve(out)
     }
 
@@ -325,6 +362,14 @@ class PozyNativeCameraPlugin : Plugin() {
 
     private fun emitMlStatus(status: String, fallbackReason: String?, message: String) {
         if (!destroyed.get()) notifyListeners("mlStatusChanged", JSObject().put("status", status).put("fallbackReason", fallbackReason ?: JSONObject.NULL).put("message", message))
+    }
+
+    private fun emitZoomStateChanged(snap: CameraLensZoomHelper.ZoomSnapshot) {
+        if (destroyed.get() || !cameraActive.get()) return
+        val payload = CameraLensZoomHelper.toZoomJsObject(snap)
+            .put("sessionId", activeSessionId.get())
+            .put("connectGen", activeConnectGen.get())
+        notifyListeners("zoomStateChanged", payload)
     }
 
     private fun enqueueTelemetry(payload: JSObject) {

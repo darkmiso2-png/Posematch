@@ -30,7 +30,8 @@ class CameraXController(
     private val bridge: Bridge,
     private val mlExecutor: ExecutorService,
     private val onAnalyzeFrame: (ImageProxy) -> Unit,
-    private val onCameraError: (sessionId: Long, connectGen: Long, reason: String) -> Unit
+    private val onCameraError: (sessionId: Long, connectGen: Long, reason: String) -> Unit,
+    private val onZoomStateChanged: ((CameraLensZoomHelper.ZoomSnapshot) -> Unit)? = null
 ) {
     companion object {
         private const val OPAQUE_WEBVIEW_BG = 0xFF0E1014.toInt()
@@ -113,9 +114,10 @@ class CameraXController(
         val hdQuality: Boolean, val mirrorFrontCamera: Boolean, val bounds: ViewportBounds?
     )
     data class StartResult(
-        val ok: Boolean, val sessionId: Long = 0L, val connectGen: Long = 0L, val deviceId: String = "",
-        val facingMode: String = "environment", val deviceLabel: String = LABEL_REAR,
+        val ok: Boolean, val sessionId: Long = 0L, val connectGen: Long = 0L, val bindEpoch: Long = 0L,
+        val deviceId: String = "", val facingMode: String = "environment", val deviceLabel: String = LABEL_REAR,
         val frameWidth: Int = 0, val frameHeight: Int = 0, val torchSupported: Boolean = false,
+        val zoomState: CameraLensZoomHelper.ZoomSnapshot? = null,
         val errorCode: String? = null, val errorMessage: String? = null
     )
 
@@ -125,10 +127,13 @@ class CameraXController(
     private var boundCamera: Camera? = null
     private var stateObserver: Observer<CameraState>? = null
     private var observedCameraInfo: CameraInfo? = null
+    private var zoomObserver: Observer<ZoomState>? = null
+    private var observedZoomCameraInfo: CameraInfo? = null
     private var activeConfig: StartConfig? = null
     private var currentBounds: ViewportBounds? = null
     private var boundVpW = 0; private var boundVpH = 0
     private var boundDisplayRotation = Surface.ROTATION_0; private var bindSeq = 0L
+    private var bindEpoch = 0L; private var zoomReqSeq = 0L
     private var isBound = false; private var hasSeenCameraOpen = false
     private var boundPreview: Preview? = null; private var boundAnalysis: ImageAnalysis? = null
     private var displayManager: DisplayManager? = null
@@ -137,6 +142,7 @@ class CameraXController(
     @Volatile private var activeFacingMode = "environment"
     @Volatile private var mirrorFrontCamera = true
     @Volatile private var torchSupported = false
+    @Volatile private var lastRearZoomSnapshot: CameraLensZoomHelper.ZoomSnapshot? = null
 
     fun start(config: StartConfig, shouldContinue: () -> Boolean = { true }, onComplete: (StartResult) -> Unit) = runOnUi {
         if (!shouldContinue()) { restoreOpaqueWebView(); onComplete(StartResult(ok = false, errorCode = "aborted")); return@runOnUi }
@@ -221,8 +227,74 @@ class CameraXController(
 
     fun getImageCapture(): ImageCapture? = boundImageCapture
     fun getActiveFacingMode(): String = activeFacingMode
+    fun getLastRearZoomSnapshot(): CameraLensZoomHelper.ZoomSnapshot? = lastRearZoomSnapshot
     fun isTorchSupported(): Boolean = if (isBound) torchSupported else hasAnyRearFlashUnit()
     fun turnOffTorch(): Boolean = boundCamera?.let { runCatching { it.cameraControl.enableTorch(false); true }.getOrDefault(false) } ?: true
+
+    fun setZoomRatio(
+        targetRatio: Float,
+        expectedEpoch: Long?,
+        onComplete: (ok: Boolean, snap: CameraLensZoomHelper.ZoomSnapshot?, aborted: Boolean, error: String?) -> Unit
+    ) = runOnUi {
+        val cam = boundCamera
+        val act = bridge.activity
+        if (!isBound || cam == null || act == null || act.isFinishing || act.isDestroyed) {
+            onComplete(false, null, false, "camera_not_active")
+            return@runOnUi
+        }
+        val myEpoch = bindEpoch
+        if (expectedEpoch != null && expectedEpoch > 0L && expectedEpoch != myEpoch) {
+            onComplete(false, null, true, null)
+            return@runOnUi
+        }
+        val mySeq = ++zoomReqSeq
+        val cur = cam.cameraInfo.zoomState.value
+        val minZ = cur?.minZoomRatio ?: 1f
+        val maxZ = cur?.maxZoomRatio ?: 1f
+        val clamped = CameraLensZoomHelper.clampZoomRatio(targetRatio, minZ, maxZ)
+        val future = try {
+            cam.cameraControl.setZoomRatio(clamped)
+        } catch (t: Throwable) {
+            onComplete(false, null, false, t.javaClass.simpleName)
+            return@runOnUi
+        }
+        future.addListener({
+            val err = try {
+                future.get()
+                null
+            } catch (e: ExecutionException) {
+                val c = e.cause
+                if (c is CameraControl.OperationCanceledException || c is CancellationException) {
+                    onComplete(false, null, true, null)
+                    return@addListener
+                }
+                c?.javaClass?.simpleName ?: "zoom_failed"
+            } catch (_: CancellationException) {
+                onComplete(false, null, true, null)
+                return@addListener
+            } catch (t: Throwable) {
+                t.javaClass.simpleName
+            }
+            if (err != null) {
+                onComplete(false, null, false, err)
+                return@addListener
+            }
+            if (!isBound || !CameraLensZoomHelper.isZoomResponseValid(myEpoch, bindEpoch, mySeq, zoomReqSeq)) {
+                onComplete(false, null, true, null)
+                return@addListener
+            }
+            val actual = cam.cameraInfo.zoomState.value
+            val snap = CameraLensZoomHelper.ZoomSnapshot(
+                zoomRatio = actual?.zoomRatio ?: clamped,
+                minZoomRatio = actual?.minZoomRatio ?: minZ,
+                maxZoomRatio = actual?.maxZoomRatio ?: maxZ,
+                facingMode = activeFacingMode,
+                bindEpoch = myEpoch
+            )
+            if (activeFacingMode == "environment") lastRearZoomSnapshot = snap
+            onComplete(true, snap, false, null)
+        }, ContextCompat.getMainExecutor(act))
+    }
 
     fun syncFlashMode(flashMode: String, facingMode: String) {
         val capture = boundImageCapture ?: return
@@ -261,18 +333,20 @@ class CameraXController(
             val camera = provider.bindToLifecycle(act, selector, group)
             boundCamera = camera; boundPreview = preview; boundAnalysis = analysis; boundImageCapture = capture
             boundVpW = vpW; boundVpH = vpH; boundDisplayRotation = rot
+            val myEpoch = ++bindEpoch
             isBound = true; hasSeenCameraOpen = false
             registerDisplayListener()
             val actualFacing = if (camera.cameraInfo.lensFacing == CameraSelector.LENS_FACING_FRONT) "user" else "environment"
             activeFacingMode = actualFacing
             torchSupported = actualFacing == "environment" && camera.cameraInfo.hasFlashUnit()
             applyPreviewMirror(pv); attachCameraStateObserver(camera.cameraInfo, config.sessionId, config.connectGen)
+            val initialZoom = attachZoomStateObserver(camera, actualFacing, myEpoch)
             val (fw, fh) = computeUprightFrameDims(analysis, vpW, vpH)
             val camId = extractCameraId(camera.cameraInfo) ?: if (actualFacing == "user") "cam-front" else "cam-rear"
             StartResult(
-                ok = true, sessionId = config.sessionId, connectGen = config.connectGen, deviceId = camId,
-                facingMode = actualFacing, deviceLabel = if (actualFacing == "user") LABEL_FRONT else LABEL_REAR,
-                frameWidth = fw, frameHeight = fh, torchSupported = torchSupported
+                ok = true, sessionId = config.sessionId, connectGen = config.connectGen, bindEpoch = myEpoch,
+                deviceId = camId, facingMode = actualFacing, deviceLabel = if (actualFacing == "user") LABEL_FRONT else LABEL_REAR,
+                frameWidth = fw, frameHeight = fh, torchSupported = torchSupported, zoomState = initialZoom
             )
         } catch (t: Throwable) {
             unbindCameraInternal()
@@ -299,11 +373,58 @@ class CameraXController(
         observedCameraInfo = info; stateObserver = observer; info.cameraState.observe(act, observer)
     }
 
+    private fun attachZoomStateObserver(
+        camera: Camera,
+        facingMode: String,
+        myEpoch: Long
+    ): CameraLensZoomHelper.ZoomSnapshot {
+        val act = bridge.activity
+        val info = camera.cameraInfo
+        val cur = info.zoomState.value
+        val minZ = cur?.minZoomRatio ?: 1f
+        val maxZ = cur?.maxZoomRatio ?: 1f
+        val resetRatio = CameraLensZoomHelper.clampZoomRatio(1.0f, minZ, maxZ)
+        if (cur != null && abs(cur.zoomRatio - resetRatio) > 0.01f) {
+            runCatching { camera.cameraControl.setZoomRatio(resetRatio) }
+        }
+        val initial = CameraLensZoomHelper.ZoomSnapshot(
+            zoomRatio = resetRatio,
+            minZoomRatio = minZ,
+            maxZoomRatio = maxZ,
+            facingMode = facingMode,
+            bindEpoch = myEpoch
+        )
+        if (facingMode == "environment") lastRearZoomSnapshot = initial
+        if (act != null) {
+            val observer = Observer<ZoomState> { zs ->
+                if (!isBound || !CameraLensZoomHelper.shouldAcceptZoomEvent(myEpoch, bindEpoch)) {
+                    return@Observer
+                }
+                val snap = CameraLensZoomHelper.ZoomSnapshot(
+                    zoomRatio = zs.zoomRatio,
+                    minZoomRatio = zs.minZoomRatio,
+                    maxZoomRatio = zs.maxZoomRatio,
+                    facingMode = facingMode,
+                    bindEpoch = myEpoch
+                )
+                if (facingMode == "environment") lastRearZoomSnapshot = snap
+                onZoomStateChanged?.invoke(snap)
+            }
+            observedZoomCameraInfo = info
+            zoomObserver = observer
+            info.zoomState.observe(act, observer)
+        }
+        return initial
+    }
+
     private fun unbindCameraInternal() {
         isBound = false; hasSeenCameraOpen = false
+        bindEpoch++; zoomReqSeq++
         unregisterDisplayListener()
         val obs = stateObserver; val info = observedCameraInfo; stateObserver = null; observedCameraInfo = null
         if (obs != null && info != null) runCatching { info.cameraState.removeObserver(obs) }
+        val zObs = zoomObserver; val zInfo = observedZoomCameraInfo; zoomObserver = null; observedZoomCameraInfo = null
+        if (zObs != null && zInfo != null) runCatching { zInfo.zoomState.removeObserver(zObs) }
         boundCamera = null; boundPreview = null; boundAnalysis = null; boundImageCapture = null
         boundVpW = 0; boundVpH = 0
         runCatching { cameraProvider?.unbindAll() }
