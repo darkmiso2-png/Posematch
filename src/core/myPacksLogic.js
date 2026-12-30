@@ -106,7 +106,7 @@ export function createCustomUserPack(title, poses, now = Date.now(), lang = "RU"
     id: `custom-pack-${safeNow}`,
     source: "custom",
     title: safeTitle,
-    framingSummary: summarizePackFraming(poses, lang),
+    framingSummary: summarizePackFraming(poses, "RU"),
     accentBg: CUSTOM_PACK_ACCENT_BG,
     ...(coverUrl ? { coverPhotoUrl: coverUrl } : {}),
     ...(photoPosition ? { photoPosition } : {}),

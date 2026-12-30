@@ -237,9 +237,10 @@ export async function runScreenScenario(ctx) {
     await markDynamicsStep(page);
     await page.locator('#screen-settings button[role="switch"]').first().click();
     await sleep(160);
+    await page.locator('#screen-settings .set-voice-head[data-setting-key="voiceHints"]').click();
+    await sleep(160);
     await page
-      .locator('#screen-settings .seg-track button[role="radio"]:not([disabled])')
-      .nth(1)
+      .locator('#screen-settings .seg-track--hint button[role="radio"]', { hasText: "RU" })
       .click();
     await sleep(240);
     await snap("03-toggles-and-segments", "03 Toggles + segments", { allowToast: false });

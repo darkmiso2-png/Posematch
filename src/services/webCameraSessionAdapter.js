@@ -62,6 +62,9 @@ export function createWebCameraSessionAdapter(options = {}) {
   let lastTimestamp = 0;
   let wasFaceMode = false;
   let startSeq = 0;
+  let stopped = false;
+  /** @type {MediaProvider | null} */
+  let activeVideoSrc = null;
 
   /** @param {import("../core/cameraAdapterTypes.js").CameraActiveVideoModel} activeModel @returns {import("../core/cameraAdapterTypes.js").CameraTelemetryFrame} */
   const createIdleFrame = (activeModel) => ({
@@ -92,26 +95,53 @@ export function createWebCameraSessionAdapter(options = {}) {
 
     async start(startOpts = {}) {
       const mySeq = ++startSeq;
+      stopped = false;
       const deviceId = startOpts.deviceId || "";
       const preferredFacing = startOpts.preferredFacingMode || "";
       const hdQuality = Boolean(startOpts.hdQuality);
       const vid = /** @type {HTMLVideoElement} */ (video);
+      const guardedTrackEnded = startOpts.onTrackEnded
+        ? () => {
+            if (mySeq === startSeq && !stopped) startOpts.onTrackEnded?.();
+          }
+        : undefined;
       const res = await (customStartStream
-        ? customStartStream(vid, deviceId, startOpts.onTrackEnded, preferredFacing, { hdQuality })
-        : cameraService.startCameraStream(vid, deviceId, startOpts.onTrackEnded, preferredFacing, {
+        ? customStartStream(vid, deviceId, guardedTrackEnded, preferredFacing, { hdQuality })
+        : cameraService.startCameraStream(vid, deviceId, guardedTrackEnded, preferredFacing, {
             hdQuality
           }));
       if (mySeq !== startSeq) {
+        if (stopped && res?.ok) {
+          if (customStopStream) customStopStream(video);
+          else cameraService.stopCameraStream(video);
+        } else if (
+          !stopped &&
+          res?.ok &&
+          video &&
+          video.srcObject &&
+          video.srcObject !== activeVideoSrc
+        ) {
+          if (typeof video.srcObject === "object" && "getTracks" in video.srcObject) {
+            cameraService.stopStreamTracks(/** @type {MediaStream} */ (video.srcObject));
+          }
+          video.srcObject = activeVideoSrc;
+        }
         return { ...res, ok: false, aborted: true };
       }
       if (res?.ok) {
+        activeVideoSrc = video?.srcObject ?? null;
         activeFacingMode =
           normalizeFacingMode(res.facingMode) || normalizeFacingMode(preferredFacing);
+      } else {
+        activeVideoSrc = video?.srcObject ?? null;
       }
       return res;
     },
 
     stop() {
+      startSeq += 1;
+      stopped = true;
+      activeVideoSrc = null;
       if (customStopStream) customStopStream(video);
       else cameraService.stopCameraStream(video);
       releaseOffscreenBuffers();

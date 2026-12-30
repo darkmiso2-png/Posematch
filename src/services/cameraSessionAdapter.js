@@ -9,6 +9,7 @@ import { createWebCameraSessionAdapter } from "./webCameraSessionAdapter.js";
 let nativeBackendFactory = null;
 /** @type {import("../core/cameraAdapterTypes.js").CameraSessionAdapter | null} */
 let activeCameraAdapter = null;
+let nativeFallbackToWeb = false;
 
 /**
  * Регистрирует (или снимает при `null`) фабрику нативного адаптера камеры.
@@ -17,6 +18,7 @@ let activeCameraAdapter = null;
  */
 export function registerNativeCameraBackend(factory) {
   nativeBackendFactory = typeof factory === "function" ? factory : null;
+  nativeFallbackToWeb = false;
 }
 
 /**
@@ -25,6 +27,15 @@ export function registerNativeCameraBackend(factory) {
  */
 export function getActiveCameraAdapter() {
   return activeCameraAdapter;
+}
+
+/**
+ * Возвращает текущий или зарегистрированный бэкенд камеры (учитывая откат на `web` при отказе фабрики).
+ * @returns {import("../core/cameraAdapterTypes.js").CameraAdapterKind}
+ */
+export function getConfiguredCameraBackend() {
+  if (activeCameraAdapter?.kind) return activeCameraAdapter.kind;
+  return nativeBackendFactory && !nativeFallbackToWeb ? "native" : "web";
 }
 
 /**
@@ -47,7 +58,11 @@ export function createCameraSessionAdapter(options = {}) {
   const hasLegacyWebDi = Boolean(options.listDevices || options.startStream || options.stopStream);
   if (!hasLegacyWebDi && nativeBackendFactory) {
     const nativeAdapter = nativeBackendFactory(options);
-    if (nativeAdapter) return nativeAdapter;
+    if (nativeAdapter) {
+      nativeFallbackToWeb = false;
+      return nativeAdapter;
+    }
+    nativeFallbackToWeb = true;
   }
   return createWebCameraSessionAdapter(options);
 }

@@ -2,7 +2,7 @@ import { APP_VERSION, appendDiagnosticError } from "../core/diagnosticsLogic.js"
 import { SHELL_CACHE_NAME } from "../core/pwaLogic.js";
 import { getFlashDiagnosticsSnapshot } from "./cameraFlashService.js";
 import { getActiveVideoTrack } from "./cameraService.js";
-import { getActiveCameraAdapter } from "./cameraSessionAdapter.js";
+import { getActiveCameraAdapter, getConfiguredCameraBackend } from "./cameraSessionAdapter.js";
 
 /** @type {import("../core/diagnosticsLogic.js").DiagnosticErrorEntry[]} */
 let errorBuffer = [];
@@ -114,7 +114,7 @@ export async function collectDiagnosticsSnapshot() {
   /** @type {import("../core/diagnosticsLogic.js").FlashDiagnosticsInfo | null} */
   let flash = null;
   /** @type {import("../core/cameraAdapterTypes.js").CameraAdapterKind} */
-  let backend = "web";
+  let backend = getConfiguredCameraBackend();
 
   if (activeAdapter && typeof activeAdapter.getDiagnosticsStatus === "function") {
     const status = await activeAdapter.getDiagnosticsStatus();
