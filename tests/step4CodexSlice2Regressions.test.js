@@ -453,6 +453,14 @@ describe("Step 4 Codex Slice 2 Regressions (P1 races, blink gate, model rev, aut
     await adapter.setEngineProfile("advanced");
     expect(readR(now + 48).fresh).toBe(false);
     expect(adapter.detectFaceForVideo(now + 48).blendshapes).toBeNull();
+
+    // Race: rev-2 blink cached in gateBs, then rev-3 face arrives BEFORE rev-3 ack -> ack must clear rev-2 gateBs
+    expect(q([{ categoryName: "eyeBlinkLeft", score: 0.95 }], true, now + 64).blocked).toBe(true);
+    emitR(14, 3, { mode: "aux", blendshapes: [{ categoryName: "mouthSmileLeft", score: 0.8 }] });
+    rev = 3;
+    await adapter.setEngineProfile("basic");
+    expect(adapter.detectFaceForVideo(now + 80).blendshapes).not.toBeNull();
+    expect(q(undefined, true, now + 80).blocked).toBe(false);
     adapter.dispose();
   });
 });

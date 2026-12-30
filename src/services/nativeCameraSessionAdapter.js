@@ -144,8 +144,9 @@ export function createNativeCameraSessionAdapter(options = {}) {
     if (typeof r?.configRevision !== "number" || r.configRevision <= minRev) return;
     minRev = r.configRevision;
     if (pkt && pkt.configRevision > 0 && pkt.configRevision < minRev) pkt = null;
-    if (faceSnap && faceRev > 0 && faceRev < minRev)
-      [faceSnap, faceRev, gateBs, gateBsAt] = [null, 0, null, -Infinity];
+    if (faceSnap && faceRev > 0 && faceRev < minRev) [faceSnap, faceRev] = [null, 0];
+    blinkBlur.reset();
+    [gateBs, gateBsAt] = [null, -Infinity];
   };
   const sharpOf = () =>
     pkt && !stale ? (pkt.sharpnessByCandidate[candIdx] ?? pkt.frameSharpnessFallback) : null;
