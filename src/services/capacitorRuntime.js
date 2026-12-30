@@ -25,7 +25,32 @@ import { detectNativeCapacitorRuntime } from "../core/nativePlatformLogic.js";
  * @property {(opts: { filePath?: string, base64Data?: string, filename: string, mimeType: string, title?: string, text?: string, url?: string }) => Promise<{ ok: boolean, aborted?: boolean, error?: string }>} [shareFile]
  * @property {(opts: { jsonText: string, filename: string, title?: string }) => Promise<{ ok: boolean, aborted?: boolean, error?: string }>} [exportJsonFile]
  * @property {(opts: { filePath: string }) => Promise<{ deleted?: boolean }>} [deleteCachedShot]
- * @property {() => Promise<{ deletedCount?: number }>} [purgeShotCache]
+ * @property {(opts?: { includeCurrentSession?: boolean }) => Promise<{ deletedCount?: number }>} [purgeShotCache]
+ *
+ * @typedef {Object} PozyNativeCameraPlugin
+ * @property {() => Promise<{ status: "gpu" | "cpu" | "error", delegate?: "gpu" | "cpu" | "error", fallbackReason?: string | null, message?: string }>} [initPoseEngine]
+ * @property {(opts: { engineProfile: "basic" | "advanced" }) => Promise<{ ok?: boolean, configRevision?: number }>} [setEngineProfile]
+ * @property {(opts: { activeModel: "pose" | "face" | "none", wantAuxFace?: boolean, wantSharpness?: boolean }) => Promise<{ ok?: boolean, configRevision?: number }>} [setActiveVideoModel]
+ * @property {(opts: { connectGen: number, facingMode: "user" | "environment", deviceId?: string, hdQuality?: boolean, mirrorFrontCamera?: boolean, viewportBounds?: import("../core/cameraAdapterTypes.js").NativeViewportBounds | null, engineProfile?: "basic" | "advanced", activeModel?: "pose" | "face" | "none" }) => Promise<{ ok: boolean, aborted?: boolean, sessionId?: number, connectGen?: number, deviceId?: string, facingMode?: "user" | "environment", deviceLabel?: string, frameDims?: { width: number, height: number }, torchSupported?: boolean, errorCode?: string, errorMessage?: string }>} [start]
+ * @property {(opts?: { connectGen?: number }) => Promise<{ ok?: boolean }>} [stop]
+ * @property {(opts: { mirrored: boolean }) => Promise<{ ok?: boolean }>} [setPreviewMirror]
+ * @property {(opts: import("../core/cameraAdapterTypes.js").NativeViewportBounds) => Promise<{ ok?: boolean }>} [setViewportBounds]
+ * @property {() => Promise<{ devices?: Array<{ deviceId: string, label: string, facingMode: "user" | "environment", kind?: string, groupId?: string }> }>} [listDevices]
+ * @property {(opts: { flashMode: string, facingMode: string }) => Promise<{ torchSupported?: boolean, facingMode?: string, lastFlashMode?: string, lastFlashMethod?: string }>} [syncFlash]
+ * @property {(opts?: { force?: boolean }) => Promise<{ ok?: boolean }>} [turnOffTorch]
+ * @property {(opts: { connectGen: number, mirrorCamera: boolean, aspectRatio: string, flashMode: string, facingMode: string, hdQuality?: boolean, skipFlash?: boolean }) => Promise<{ ok: boolean, nativeFilePath?: string, fileUri?: string, width?: number, height?: number, frameCropRect?: import("../core/cameraAdapterTypes.js").NativeFrameCropRect | null, flashMethod?: string, error?: string }>} [captureShot]
+ * @property {() => Promise<{ permission?: string, cameraStack?: string, mlDelegate?: "gpu" | "cpu" | "error", gpuFallbackReason?: string | null, torchSupported?: boolean }>} [getDiagnostics]
+ * @property {(eventName: string, cb: (data: any) => void) => Promise<CapacitorListenerHandle> | CapacitorListenerHandle} [addListener]
+ *
+ * @typedef {Object} PozyNativeVisionPlugin
+ * @property {(opts: { attemptId: string, sourceType: "asset" | "dataUrl", source: string, maxDim?: number }) => Promise<{ ok: boolean, sessionId?: string, width?: number, height?: number, error?: string }>} [openImageSession]
+ * @property {(opts: { sessionId: string, model: "lite" | "heavy", rotationDeg?: 0 | 90 | 180 | 270, flipHorizontal?: boolean, padRatio?: number, shadowBoost?: boolean, cropRect?: { sx: number, sy: number, sw: number, sh: number } | null, triggerBackgroundHeavyDownload?: boolean, timeoutMs?: number }) => Promise<{ ok: boolean, landmarksFlat?: number[], worldLandmarksFlat?: number[], usedModel?: "lite" | "heavy", heavyMissing?: boolean, downloadStarted?: boolean, timedOut?: boolean, offline?: boolean, error?: string }>} [detectPoseStep]
+ * @property {(opts: { sessionId: string, padRatio?: number, cropRect?: { sx: number, sy: number, sw: number, sh: number } | null }) => Promise<{ ok: boolean, found?: boolean, faceLandmarksFlat?: number[], blendshapes?: Array<{ categoryName: string, score: number }>, transformationMatrix?: number[], error?: string }>} [detectFaceStep]
+ * @property {(opts: { sessionId?: string, attemptId?: string }) => Promise<{ ok?: boolean }>} [closeImageSession]
+ * @property {(opts: { sourceType: "asset" | "dataUrl", source: string, maxDim?: number }) => Promise<{ ok: boolean, base64?: string, mime?: "image/webp" | "image/png", width?: number, height?: number, coverage?: number, error?: string }>} [segmentCutout]
+ * @property {() => Promise<{ ok?: boolean }>} [disposeImageModels]
+ * @property {() => Promise<{ started: boolean, alreadyReady?: boolean, skippedReason?: "metered_or_no_wifi" | "already_downloading" | "no_permission" }>} [maybePrefetchHeavyOnWifi]
+ * @property {() => Promise<{ heavyModelReady?: boolean, heavyModelBytes?: number, heavyDownloading?: boolean, mlDelegate?: string }>} [getVisionStatus]
  *
  * @typedef {Object} PozyShareIntentPlugin
  * @property {() => Promise<{ batchId?: string, items?: Array<{ path?: string, mime?: string, size?: number, name?: string }>, rejectedReason?: string | null }>} [consumePendingSharedPhotos]
@@ -39,6 +64,8 @@ import { detectNativeCapacitorRuntime } from "../core/nativePlatformLogic.js";
  * @property {CapacitorSharePlugin} [Share]
  * @property {PozyNativeMediaPlugin} [PozyNativeMedia]
  * @property {PozyShareIntentPlugin} [PozyShareIntent]
+ * @property {PozyNativeCameraPlugin} [PozyNativeCamera]
+ * @property {PozyNativeVisionPlugin} [PozyNativeVision]
  *
  * @typedef {Object} CapacitorGlobalLike
  * @property {() => boolean} [isNativePlatform]

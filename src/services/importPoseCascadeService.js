@@ -9,6 +9,7 @@ import {
 } from "../core/orientationSweepLogic.js";
 import { createDefaultSkeleton } from "../core/poseMath.js";
 import { resolveUploadedPoseName } from "../core/poseNamingLogic.js";
+import { isNativeCapacitorRuntime } from "./capacitorRuntime.js";
 import { detectFaceOnImage } from "./faceImageService.js";
 import { detectPoseOnImage, getWorldLandmarksForPose } from "./mediapipeService.js";
 
@@ -83,7 +84,7 @@ export async function runImportPoseCascade(img, options = {}) {
     return { kind: "no_human_detected", detected: false };
   }
 
-  if (options.isMpLoading?.()) {
+  if (!isNativeCapacitorRuntime() && options.isMpLoading?.()) {
     return { kind: "mp_loading" };
   }
 

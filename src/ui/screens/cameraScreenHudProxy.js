@@ -63,6 +63,7 @@ export function buildCameraScreenApi(d) {
 
   return {
     video: d.viewport.video,
+    viewportBox: d.viewport.viewportBox,
     overlayCanvas: d.viewport.overlayCanvas,
     render: d.render,
     /** @param {import("../../core/cameraAdapterTypes.js").CameraSessionAdapter | import("../../core/cameraAdapterTypes.js").CameraGuidesAdapterBinding | null} adapter */

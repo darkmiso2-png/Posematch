@@ -14,6 +14,17 @@ const IDB_MAX_ENTRIES = 24;
 const DEFAULT_IMAGE_LOAD_TIMEOUT_MS = 10_000;
 const UNSAFE_CUTOUT_SRC_RE = /^\s*(?:javascript:|vbscript:|data:(?:text\/html|image\/svg\+xml))/i;
 
+/** @type {((photoSrc: string) => Promise<Blob | null>) | null} */
+let nativeCutoutBuilder = null;
+
+/**
+ * Регистрирует (или снимает при `null`) нативный генератор `Blob` вырезки «Призрака».
+ * @param {((photoSrc: string) => Promise<Blob | null>) | null} builder
+ */
+export function setNativeCutoutBuilder(builder) {
+  nativeCutoutBuilder = typeof builder === "function" ? builder : null;
+}
+
 /**
  * @typedef {{ width: number, height: number, data: Float32Array, coverage: number }} SegmentedMask
  * @typedef {{ key: string, poseId: string, blob: Blob, updatedAt: number }} CutoutIdbRecord
@@ -108,6 +119,7 @@ async function defaultBuildCutoutBlob(
   segmentMask,
   imageLoadTimeoutMs = DEFAULT_IMAGE_LOAD_TIMEOUT_MS
 ) {
+  if (nativeCutoutBuilder) return nativeCutoutBuilder(photoSrc);
   if (typeof document === "undefined") return null;
   const img = await loadImageForCutout(photoSrc, imageLoadTimeoutMs);
   const srcW = img?.naturalWidth || img?.width || 0;
@@ -284,7 +296,13 @@ export function createCutoutCacheService(deps = {}) {
     memoryCache.clear();
   }
 
-  return { getOrCreateCutoutUrl, invalidateCutout, clearCutoutMemoryCache };
+  /** @param {{ throwOnError?: boolean }} [options] */
+  async function clearAllCutouts(options) {
+    clearCutoutMemoryCache();
+    await idb.clearAll(options);
+  }
+
+  return { getOrCreateCutoutUrl, invalidateCutout, clearCutoutMemoryCache, clearAllCutouts };
 }
 
 const defaultCutoutCache = createCutoutCacheService();
@@ -292,3 +310,4 @@ const defaultCutoutCache = createCutoutCacheService();
 export const getOrCreateCutoutUrl = defaultCutoutCache.getOrCreateCutoutUrl;
 export const invalidateCutout = defaultCutoutCache.invalidateCutout;
 export const clearCutoutMemoryCache = defaultCutoutCache.clearCutoutMemoryCache;
+export const clearAllCutouts = defaultCutoutCache.clearAllCutouts;

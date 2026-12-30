@@ -111,7 +111,7 @@ describe("[0.15] JSON limits (5MB UTF-8 / 200 poses), PWA Share Target logic & m
       stripShareTargetParamsFromUrl("https://pozy.app/app/?foo=1&share-target=1&share-error=mime#x")
     ).toBe("/app/?foo=1#x");
 
-    expect(SHELL_CACHE_NAME).toBe("posematch-shell-v5");
+    expect(SHELL_CACHE_NAME).toBe("posematch-shell-v6");
     expect(ACTIVE_CACHE_NAMES).toContain(SHARE_TARGET_CACHE_NAME);
     expect(
       isShareTargetPostRequest({

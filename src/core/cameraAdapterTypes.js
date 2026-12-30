@@ -1,5 +1,5 @@
 /**
- * DOM-free JSDoc-контракты единого адаптера камеры (`CameraSessionAdapter`, Шаг 2 v1.5).
+ * DOM-free JSDoc-контракты единого адаптера камеры (`CameraSessionAdapter`, Шаги 2–4 v1.5).
  * Укрывает привязки к `<video>`, `MediaStream`, `getActiveVideoTrack`, `devicechange` и `loadedmetadata`
  * так, чтобы Web (`WebCameraSessionAdapter`) и нативный `CameraX + MediaPipe GPU` разделяли один интерфейс.
  *
@@ -14,10 +14,38 @@
  * @property {number} height
  * @property {number} aspect
  *
+ * @typedef {Object} NativeViewportBounds
+ * @property {number} x
+ * @property {number} y
+ * @property {number} width
+ * @property {number} height
+ * @property {number} dpr
+ *
+ * @typedef {Object} NativeFrameCropRect
+ * @property {number} sx
+ * @property {number} sy
+ * @property {number} sw
+ * @property {number} sh
+ * @property {number} srcWidth
+ * @property {number} srcHeight
+ *
+ * @typedef {Object} NativeCameraEngineDiagnostics
+ * @property {string} [cameraStack]
+ * @property {"gpu" | "cpu" | "error" | "unknown"} [mlDelegate]
+ * @property {string | null} [gpuFallbackReason]
+ * @property {boolean} [heavyModelReady]
+ * @property {number} [heavyModelBytes]
+ * @property {boolean} [heavyDownloading]
+ *
  * @typedef {Object} CameraAdapterStartOptions
+ * @property {number} [connectGen]
  * @property {string} [deviceId]
  * @property {CameraFacingMode} [preferredFacingMode]
  * @property {boolean} [hdQuality]
+ * @property {boolean} [mirrorFrontCamera]
+ * @property {NativeViewportBounds | null} [viewportBounds]
+ * @property {import("./types.js").EngineProfile} [engineProfile]
+ * @property {CameraActiveVideoModel} [activeModel]
  * @property {() => void} [onTrackEnded]
  *
  * @typedef {(status: "loading" | "gpu" | "cpu" | "error", msg: string) => void} CameraPoseEngineStatusCallback
@@ -29,6 +57,8 @@
  * @property {import("./types.js").EngineProfile} engineProfile
  * @property {CameraFacingMode} facingMode
  * @property {number} videoAspect
+ * @property {boolean} [wantAuxFace]
+ * @property {boolean} [wantSharpness]
  *
  * @typedef {Object} CameraFaceDetectionSnapshot
  * @property {import("./faceTypes.js").FaceLandmarkerDetectResult} result
@@ -37,6 +67,7 @@
  * @typedef {Object} CameraTelemetryFrame
  * @property {CameraActiveVideoModel} activeModel
  * @property {boolean} fresh
+ * @property {boolean} [stale]
  * @property {HTMLVideoElement | HTMLCanvasElement | null} preparedSource
  * @property {import("./types.js").JointPoint[][]} candidates
  * @property {import("./types.js").JointPoint[] | null} userLandmarks
@@ -56,6 +87,7 @@
  * @property {number} now
  *
  * @typedef {Object} CameraCaptureShotOptions
+ * @property {number} [connectGen]
  * @property {boolean} mirrorCamera
  * @property {import("./types.js").CropAspectRatio | string} [aspectRatio]
  * @property {import("./types.js").FlashMode} [flashMode]
@@ -71,11 +103,13 @@
  * @property {string} imageUrl
  * @property {string} [imageDataUrl]
  * @property {string} [nativeFilePath]
+ * @property {NativeFrameCropRect | null} [frameCropRect]
  *
  * @typedef {Object} CameraAdapterDiagnosticsStatus
  * @property {string} camera
  * @property {import("./diagnosticsLogic.js").FlashDiagnosticsInfo | null} flash
  * @property {CameraAdapterKind} backend
+ * @property {NativeCameraEngineDiagnostics | null} [nativeEngine]
  *
  * @typedef {Object} CameraGuidesAdapterBinding
  * @property {() => CameraFrameDims} getFrameDims
@@ -106,6 +140,10 @@
  * @property {() => Promise<CameraAdapterDiagnosticsStatus>} getDiagnosticsStatus
  * @property {(resetLock?: boolean) => void} resetDetection
  * @property {() => void} dispose
+ * @property {(mirrored: boolean) => void} [setPreviewMirror]
+ * @property {(bounds: NativeViewportBounds | null) => void} [setViewportBounds]
+ * @property {(index: number) => void} [setSelectedCandidateIndex]
+ * @property {() => boolean} [isAwaitingPermission]
  *
  * @typedef {Object} CreateCameraAdapterOptions
  * @property {HTMLVideoElement | null} [video]

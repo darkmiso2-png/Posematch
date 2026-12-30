@@ -46,15 +46,88 @@ export function clearCameraOverlayCanvas(overlayCanvas) {
  * Синхронизирует физический размер overlay-canvas с текущим видеопотоком или адаптером.
  * @param {HTMLVideoElement | import("../core/cameraAdapterTypes.js").CameraFrameDims | null | undefined} source
  * @param {HTMLCanvasElement} overlayCanvas
- * @returns {void}
+ * @returns {boolean} `true`, если буфер холста был переразмерен (и очищен браузером).
  */
 export function syncOverlayCanvasSize(source, overlayCanvas) {
-  if (!source) return;
+  if (!source) return false;
   const width = "videoWidth" in source ? source.videoWidth : source.width;
   const height = "videoHeight" in source ? source.videoHeight : source.height;
   if (width && height && (overlayCanvas.width !== width || overlayCanvas.height !== height)) {
     [overlayCanvas.width, overlayCanvas.height] = [width, height];
+    return true;
   }
+  return false;
+}
+
+/**
+ * Кэш-страж перерисовки `#overlay-canvas` в нативной камере (пропускает 120 Гц дубликаты,
+ * когда нет новой телеметрии и ни один визуальный параметр оверлея не изменился).
+ */
+export function createOverlayRedrawGuard() {
+  let lastKey = "";
+  /** @type {unknown} */
+  let lastRefLandmarks = null;
+  /** @type {unknown} */
+  let lastRefFaceData = null;
+  /** @type {unknown} */
+  let lastUserLms = null;
+  return {
+    reset() {
+      lastKey = "";
+      lastRefLandmarks = null;
+      lastRefFaceData = null;
+      lastUserLms = null;
+    },
+    /** @param {Parameters<typeof renderCameraFrameOverlay>[0] & { fresh?: boolean }} p */
+    shouldSkip(p) {
+      const { canvas: c, cameraView, ref, settings, overlayTransform: t, evaluation: ev } = p;
+      const fe = p.faceEvaluation;
+      const hasPhoto = Boolean(cameraView.hasActivePhotoOverlay?.());
+      const hasGhost = Boolean(cameraView.hasGhostCutout?.());
+      const fgStyle =
+        p.cameraFaceGuideStyle || getState().cameraFaceGuideStyle || ref.faceGuideStyle || "oval";
+      const key = [
+        c.width,
+        c.height,
+        ref.id,
+        ref.aspect,
+        p.decisionMode,
+        p.isFaceFrame ? 1 : 0,
+        p.trackingMode,
+        ev ? (ev.totalScore >= settings.threshold ? 2 : ev.totalScore >= 50 ? 1 : 0) : -1,
+        ev?.amberZone || "",
+        fe
+          ? `${fe.detected ? 1 : 0}:${fe.score >= settings.threshold ? 1 : 0}:${fe.turnDirection || ""}`
+          : "",
+        fgStyle,
+        settings.overlayStyle,
+        settings.overlayOpacity,
+        settings.aspectRatio,
+        settings.coating,
+        settings.threshold,
+        hasPhoto ? 1 : 0,
+        hasGhost ? 1 : 0,
+        p.effectiveMirrorRef ? 1 : 0,
+        p.mirrorCamera ? 1 : 0,
+        t ? `${t.scale}:${t.offsetX}:${t.offsetY}:${t.flipX ? 1 : 0}` : ""
+      ].join("|");
+      const rawRefLms = ref.landmarks ?? null;
+      const rawFace = ref.faceData ?? null;
+      const same =
+        !p.fresh &&
+        key === lastKey &&
+        rawRefLms === lastRefLandmarks &&
+        rawFace === lastRefFaceData &&
+        p.userLandmarks === lastUserLms;
+      if (!same) {
+        lastKey = key;
+        lastRefLandmarks = rawRefLms;
+        lastRefFaceData = rawFace;
+        lastUserLms = p.userLandmarks;
+      }
+      return same;
+    }
+  };
 }
 
 /**

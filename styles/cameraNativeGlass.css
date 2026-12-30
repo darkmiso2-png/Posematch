@@ -1,0 +1,152 @@
+/* Прозрачный WebView и плотные обсидиановые стёкла под нативным слоем CameraX (Шаг 4 v1.5) */
+
+/* 1. Прозрачность 5 предков видоискателя при активной нативной камере */
+html.is-native-camera-active,
+html.is-native-camera-active body,
+html.is-native-camera-active .app-shell,
+html.is-native-camera-active #screen-camera,
+html.is-native-camera-active .viewport-box {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+}
+
+/* 2. Скрытие фоновых блобов и HTML <video> — видео рисует нативный PreviewView под WebView */
+html.is-native-camera-active .ambient-bg,
+html.is-native-camera-active #webcam {
+  display: none !important;
+}
+
+/* 3. Полное отключение backdrop-filter на всех контролах камеры и оверлеях (0 тормозов и артефактов) */
+html.is-native-camera-active .clear-glass,
+html.is-native-camera-active .glass,
+html.is-native-camera-active .glass--strong,
+html.is-native-camera-active .morph-dock,
+html.is-native-camera-active .morph-dock.is-expanded,
+html.is-native-camera-active .cam-pitch-gauge,
+html.is-native-camera-active .cam-denied-overlay,
+html.is-native-camera-active .sheet-bg::before,
+html.is-native-camera-active .cache-reset-backdrop,
+html.is-native-camera-active .deep-mist-overlay.is-active,
+html.is-native-camera-active .deep-mist-overlay[data-phase="dissolving"],
+html.is-native-camera-active #floating-tab-bar .tab-bar,
+html.is-native-camera-active .app-toast {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+/* 4. Плотные тёмные капсулы и кнопки камеры (по эталону v15-native-glass.png: читаемы даже на белом фоне) */
+html.is-native-camera-active .clear-glass,
+html.is-native-camera-active .morph-dock,
+html.is-native-camera-active .cam-pitch-gauge,
+html.is-native-camera-active .app-toast {
+  background: linear-gradient(180deg, rgba(36, 41, 53, 0.88) 0%, rgba(19, 23, 32, 0.9) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.08),
+    0 8px 24px rgba(0, 0, 0, 0.44);
+}
+
+html.is-native-camera-active .clear-glass:not(.is-error):not(.is-warn):not(.cam-silhouette-pill),
+html.is-native-camera-active .morph-dock,
+html.is-native-camera-active .cam-pitch-gauge,
+html.is-native-camera-active .app-toast:not(.is-error):not(.is-warn) {
+  border-color: rgba(255, 255, 255, 0.24);
+}
+
+html.is-native-camera-active .thumb-btn {
+  background: linear-gradient(180deg, rgba(34, 39, 51, 0.9) 0%, rgba(18, 22, 31, 0.92) 100%);
+  border-color: rgba(255, 255, 255, 0.3);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 8px 20px rgba(0, 0, 0, 0.44);
+}
+
+/* 5. Плотные панели Liquid Glass (раскрытый док, карточки, плавающий таб-бар) */
+html.is-native-camera-active .glass,
+html.is-native-camera-active .morph-dock.is-expanded,
+html.is-native-camera-active #floating-tab-bar .tab-bar {
+  background: linear-gradient(180deg, rgba(24, 29, 40, 0.93) 0%, rgba(14, 17, 25, 0.95) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -1px 0 var(--coat-glow-sec),
+    0 14px 32px rgba(0, 0, 0, 0.56);
+}
+
+html.is-native-camera-active .glass:not(.is-error):not(.is-warn):not(.cam-silhouette-pill),
+html.is-native-camera-active .morph-dock.is-expanded,
+html.is-native-camera-active #floating-tab-bar .tab-bar {
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+html.is-native-camera-active .glass--strong {
+  background: linear-gradient(180deg, rgba(20, 24, 34, 0.96) 0%, rgba(12, 15, 22, 0.97) 100%);
+}
+
+html.is-native-camera-active .glass--strong:not(.is-error):not(.is-warn) {
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+/* 6. Непрозрачные защитные оверлеи, подложки шторок и Mist Loader поверх камеры */
+html.is-native-camera-active .cam-denied-overlay {
+  background: rgba(11, 13, 18, 0.97);
+}
+
+html.is-native-camera-active .sheet-bg::before {
+  background: rgba(6, 7, 11, 0.82);
+}
+
+html.is-native-camera-active .cache-reset-backdrop {
+  background: rgba(6, 7, 11, 0.84);
+}
+
+html.is-native-camera-active .deep-mist-overlay.is-active,
+html.is-native-camera-active .deep-mist-overlay[data-phase="dissolving"] {
+  background: radial-gradient(
+    ellipse 94% 72% at 50% 48%,
+    rgba(9, 11, 17, 0.96) 0%,
+    rgba(7, 9, 14, 0.98) 64%,
+    rgba(5, 6, 10, 0.99) 100%
+  );
+}
+
+/* 7. Android WebView zero-visual-loss smoothness: сохраняет всё матовое стекло, убирая холостой 120 Гц GPU-шум */
+html.is-native-android,
+html.is-native-android .app-shell,
+html.is-native-android .ambient-bg span {
+  transition: none;
+}
+
+html.is-native-android .ambient-bg span {
+  filter: none;
+}
+
+html.is-native-android .ambient-bg .a1 {
+  background: radial-gradient(circle, var(--coat-ambient-1) 0%, transparent 70%);
+}
+
+html.is-native-android .ambient-bg .a2 {
+  background: radial-gradient(circle, var(--coat-ambient-2) 0%, transparent 70%);
+}
+
+html.is-native-android .ambient-bg .a3 {
+  background: radial-gradient(circle, var(--coat-ambient-3) 0%, transparent 70%);
+}
+
+html.is-native-android .wb-lens-halo {
+  animation: none;
+  opacity: 0.72;
+}
+
+html.is-native-android .pozy-sparkle-glyph,
+html.is-native-android .pozy-sparkle-glyph--mini {
+  filter: none;
+}
+
+html.is-native-android .ideas-surprise-btn {
+  animation: none;
+}
+
+html.is-native-android .deep-mist-overlay::before {
+  display: none;
+}

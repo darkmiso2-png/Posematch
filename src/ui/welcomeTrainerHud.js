@@ -53,6 +53,29 @@ export function applyTrainerSvgFrame(opts) {
 }
 
 /**
+ * Лёгкое покадровое обновление дуги 0.8с удержания (без пересборки SVG и layout-замеров).
+ * @param {{
+ *   centerHoldArcEl: SVGElement,
+ *   centerHoldLblEl: HTMLElement,
+ *   centerCirc: number,
+ *   holdProgress: number,
+ *   lang?: import("../core/types.js").UiLang
+ * }} p
+ */
+export function syncTrainerHoldProgress(p) {
+  const progress = clamp(p.holdProgress, 0, 1);
+  const offset = (p.centerCirc * (1 - progress)).toFixed(2);
+  if (p.centerHoldArcEl.getAttribute("stroke-dashoffset") !== offset) {
+    p.centerHoldArcEl.setAttribute("stroke-dashoffset", offset);
+  }
+  const holdSec = Math.max(0.1, ((1 - progress) * AUTO_SHUTTER_HOLD_MS) / 1000).toFixed(1);
+  const label = t("common.secShort", p.lang || "RU", { n: holdSec });
+  if (p.centerHoldLblEl.textContent !== label) {
+    p.centerHoldLblEl.textContent = label;
+  }
+}
+
+/**
  * Синхронизирует классы состояния, ползунок, HUD-пилюлю, кнопку CTA и ментор-полосу Шага 2.
  * @param {{
  *   active: boolean,
@@ -93,12 +116,13 @@ export function syncTrainerHudAndDock(o) {
   o.sl.sliderEl.disabled = false;
   o.sl.trainerValEl.textContent = o.hud.hudPctEl.textContent = `${o.matchScore}%`;
   o.vf.horizonBarEl.style.transform = `rotate(${o.tf.rollDeg}deg)`;
-  o.vf.centerHoldArcEl.setAttribute(
-    "stroke-dashoffset",
-    (o.centerCirc * (1 - clamp(o.holdProgress, 0, 1))).toFixed(2)
-  );
-  const holdSec = Math.max(0.1, ((1 - o.holdProgress) * AUTO_SHUTTER_HOLD_MS) / 1000).toFixed(1);
-  o.vf.centerHoldLblEl.textContent = t("common.secShort", lang, { n: holdSec });
+  syncTrainerHoldProgress({
+    centerHoldArcEl: o.vf.centerHoldArcEl,
+    centerHoldLblEl: o.vf.centerHoldLblEl,
+    centerCirc: o.centerCirc,
+    holdProgress: o.holdProgress,
+    lang
+  });
   o.hud.hudArcEl.setAttribute(
     "stroke-dashoffset",
     (o.hudCirc * (1 - o.matchScore / 100)).toFixed(2)

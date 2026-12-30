@@ -145,8 +145,12 @@ export function mountShutterRow(dockEl) {
   return { bottom, btnSwitchCam, btnShutter, ringProgress, btnGallery };
 }
 
+/** @type {WeakMap<HTMLElement, Record<string, string | number | boolean>>} */
+const hudRenderCache = new WeakMap();
+
 /**
  * Обновляет #hud-pill, парящую подсказку и кольцо автозатвора по 4 состояниям трекинга.
+ * Мемоизирует неизменившиеся поля (вкл. 8 атрибутов риски порога) для нулевого DOM-шума на 120 Гц.
  * @param {{
  *   hudPill: HTMLElement,
  *   fgCircle: SVGCircleElement,
@@ -169,10 +173,16 @@ export function mountShutterRow(dockEl) {
  *   shootingRole?: import("../../core/types.js").ShootingRole,
  *   hasCameraError: boolean,
  *   ringRadius: number,
- *   lang?: unknown
+ *   lang?: unknown,
+ *   skipShutterRing?: boolean
  * }} p
  */
 export function updateShutterAndHeaderHud(els, p) {
+  let cache = hudRenderCache.get(els.hudPill);
+  if (!cache) {
+    cache = {};
+    hudRenderCache.set(els.hudPill, cache);
+  }
   const visual = resolveHudMatchVisual({
     trackingState: p.trackingState,
     score: p.score,
@@ -183,45 +193,72 @@ export function updateShutterAndHeaderHud(els, p) {
   const isLocked = visual.tier === "lock";
   const isAmberHint = visual.tier === "hint";
   const safeScore = Math.max(0, Math.min(100, Math.round(Number(p.score) || 0)));
+  const pillHidden = p.trackingState === "free" || p.hasCameraError;
+  const pillVisible = visual.showPill && !pillHidden;
+  const tickHidden = p.captureMode === "manual" || p.shootingRole === "friend";
+  const statusText = visual.showPill ? resolveHudStatusLabel(visual.tier, p.lang) : "";
+  const hintText = visual.showHint ? visual.resolvedHint : "";
 
-  els.hudPill.hidden = p.trackingState === "free" || p.hasCameraError;
-  const pillVisible = visual.showPill && !els.hudPill.hidden;
-  els.hudPill.classList.toggle("is-hidden", !visual.showPill);
-  els.hudPill.tabIndex = pillVisible ? 0 : -1;
-  els.hudPill.setAttribute("aria-hidden", String(!pillVisible));
-  els.hudPill.classList.toggle("is-lock", visual.showPill && isLocked);
-  els.hudPill.classList.toggle("is-hint", visual.showPill && isAmberHint);
-
-  const ringColor = isLocked ? "#34D399" : isAmberHint ? "#F59E0B" : "#CBD5E1";
-  els.fgCircle.style.stroke = ringColor;
-  els.fgCircle.style.strokeDashoffset = computeHudRingOffset(safeScore).toFixed(2);
-  els.tickGroup.classList.toggle(
-    "is-hidden",
-    p.captureMode === "manual" || p.shootingRole === "friend"
-  );
-  const coords = computeThresholdTickCoords(p.threshold);
-  for (const line of [els.tickBg, els.tickFg]) {
-    line.setAttribute("x1", coords.x1);
-    line.setAttribute("y1", coords.y1);
-    line.setAttribute("x2", coords.x2);
-    line.setAttribute("y2", coords.y2);
+  const pillKey = `${+pillHidden}|${+visual.showPill}|${+isLocked}|${+isAmberHint}`;
+  if (cache.pillKey !== pillKey) {
+    cache.pillKey = pillKey;
+    els.hudPill.hidden = pillHidden;
+    els.hudPill.classList.toggle("is-hidden", !visual.showPill);
+    els.hudPill.tabIndex = pillVisible ? 0 : -1;
+    els.hudPill.setAttribute("aria-hidden", String(!pillVisible));
+    els.hudPill.classList.toggle("is-lock", visual.showPill && isLocked);
+    els.hudPill.classList.toggle("is-hint", visual.showPill && isAmberHint);
   }
 
-  els.hudScore.textContent = visual.showPill ? `${safeScore}%` : "";
-  els.hudScore.style.color = isLocked ? "#34D399" : isAmberHint ? "#FCD34D" : "#F8FAFC";
-  if (els.hudStatusLabel) {
-    els.hudStatusLabel.textContent = visual.showPill
-      ? resolveHudStatusLabel(visual.tier, p.lang)
-      : "";
+  const scoreKey = `${safeScore}|${visual.tier}|${+visual.showPill}`;
+  if (cache.scoreKey !== scoreKey) {
+    cache.scoreKey = scoreKey;
+    els.fgCircle.style.stroke = isLocked ? "#34D399" : isAmberHint ? "#F59E0B" : "#CBD5E1";
+    els.fgCircle.style.strokeDashoffset = computeHudRingOffset(safeScore).toFixed(2);
+    els.hudScore.textContent = visual.showPill ? `${safeScore}%` : "";
+    els.hudScore.style.color = isLocked ? "#34D399" : isAmberHint ? "#FCD34D" : "#F8FAFC";
   }
 
-  els.hudHint.textContent = visual.showHint ? visual.resolvedHint : "";
-  els.hudHint.classList.toggle("is-hidden", !visual.showHint);
-  els.hudHint.classList.toggle("is-lock", visual.showHint && isLocked);
-  els.hudHint.classList.toggle("is-hint", visual.showHint && isAmberHint);
+  if (cache.tickHidden !== tickHidden) {
+    cache.tickHidden = tickHidden;
+    els.tickGroup.classList.toggle("is-hidden", tickHidden);
+  }
+  if (cache.threshold !== p.threshold) {
+    cache.threshold = p.threshold;
+    const coords = computeThresholdTickCoords(p.threshold);
+    for (const line of [els.tickBg, els.tickFg]) {
+      line.setAttribute("x1", coords.x1);
+      line.setAttribute("y1", coords.y1);
+      line.setAttribute("x2", coords.x2);
+      line.setAttribute("y2", coords.y2);
+    }
+  }
 
-  const ring = computeShutterRingProgress(p.holdMs, AUTO_SHUTTER_HOLD_MS, p.ringRadius);
-  els.ringProgress.style.strokeDashoffset = `${ring.dashOffset.toFixed(2)}`;
-  els.btnShutter.classList.toggle("is-holding", ring.progress > 0.02);
-  els.btnShutter.classList.toggle("is-locking", isLocked && ring.progress > 0.02);
+  if (els.hudStatusLabel && cache.statusText !== statusText) {
+    cache.statusText = statusText;
+    els.hudStatusLabel.textContent = statusText;
+  }
+
+  const hintKey = `${+visual.showHint}|${+isLocked}|${+isAmberHint}|${hintText}`;
+  if (cache.hintKey !== hintKey) {
+    cache.hintKey = hintKey;
+    els.hudHint.textContent = hintText;
+    els.hudHint.classList.toggle("is-hidden", !visual.showHint);
+    els.hudHint.classList.toggle("is-lock", visual.showHint && isLocked);
+    els.hudHint.classList.toggle("is-hint", visual.showHint && isAmberHint);
+  }
+
+  if (!p.skipShutterRing) {
+    const ring = computeShutterRingProgress(p.holdMs, AUTO_SHUTTER_HOLD_MS, p.ringRadius);
+    const dashOffset = `${ring.dashOffset.toFixed(2)}`;
+    const holding = ring.progress > 0.02;
+    const locking = isLocked && holding;
+    const ringKey = `${dashOffset}|${+holding}|${+locking}`;
+    if (cache.ringKey !== ringKey) {
+      cache.ringKey = ringKey;
+      els.ringProgress.style.strokeDashoffset = dashOffset;
+      els.btnShutter.classList.toggle("is-holding", holding);
+      els.btnShutter.classList.toggle("is-locking", locking);
+    }
+  }
 }

@@ -13,6 +13,7 @@ import {
   watchCameraPanels
 } from "./cameraFrameProcessor.js";
 import { createCameraStreamActions } from "./cameraStreamActions.js";
+import { createNativeCameraViewportSync } from "./nativeCameraViewportSync.js";
 
 /**
  * Контроллер видеопотока, жизненного цикла камеры и серии burst (3 кадра).
@@ -43,8 +44,24 @@ export function createCameraController(cameraView, deps = {}) {
   let lastEngineProfile = getState().settings.engineProfile;
   let lastDefaultCamera = getState().settings.defaultCamera;
   let lastShootingRole = getState().settings.shootingRole;
+  let lastMirrorFrontCamera = getState().settings.mirrorFrontCamera;
+  let poseEngineInitStarted = false;
+  /** @type {import("../core/cameraAdapterTypes.js").CameraPoseEngineStatusCallback | null} */
+  let poseEngineStatusCb = null;
   /** @type {(() => void) | null} */
   let cleanupPanelWatch = null;
+  const viewportBox =
+    cameraView.viewportBox ||
+    cameraView.video?.closest?.(".viewport-box") ||
+    cameraView.video?.parentElement ||
+    null;
+  const viewportSync =
+    adapter.kind === "native"
+      ? createNativeCameraViewportSync({
+          viewportBox,
+          onBoundsChange: (bounds) => adapter.setViewportBounds?.(bounds)
+        })
+      : null;
 
   const isCameraViewActive = () => isActive && getState().currentScreen === "camera";
 
@@ -57,6 +74,7 @@ export function createCameraController(cameraView, deps = {}) {
       void capture.triggerCapture(score, mirrorCamera, false),
     isTimerRunning: () => capture.isTimerRunning(),
     getSessionToken: () => sessionToken,
+    getConnectGen: () => streamActions.getConnectGen(),
     getFacingMode: () => streamActions.getActiveFacingMode()
   });
 
@@ -69,7 +87,12 @@ export function createCameraController(cameraView, deps = {}) {
     clearDetectionState: frameProcessor.clearDetectionState,
     onCancelBurst: () => capture.cancelBurst(),
     onCancelTimer: () => capture.cancelTimer(),
-    onStreamReady: (info) => capture.syncFlashForFacing(info.facingMode),
+    onStreamReady: (info) => {
+      viewportSync?.setCameraActive(true);
+      capture.syncFlashForFacing(info.facingMode);
+    },
+    onStreamInactive: () => viewportSync?.setCameraActive(false),
+    getInitialViewportBounds: () => viewportSync?.readBounds?.() ?? null,
     onToast: deps.onToast,
     mistLoader: deps.mistLoader
   });
@@ -120,8 +143,38 @@ export function createCameraController(cameraView, deps = {}) {
     if (isActive) rafId = requestAnimationFrame(tick);
   }
 
+  /** @param {import("../core/cameraAdapterTypes.js").CameraPoseEngineStatusCallback} onStatus */
+  function initPoseEngine(onStatus) {
+    poseEngineStatusCb = onStatus;
+    poseEngineInitStarted = true;
+    return adapter.initPoseEngine(onStatus);
+  }
+
+  /** @param {import("../core/cameraAdapterTypes.js").CameraPoseEngineStatusCallback} onStatus */
+  function deferPoseEngineInit(onStatus) {
+    poseEngineStatusCb = onStatus;
+  }
+
+  function ensurePoseEngineInit() {
+    if (poseEngineInitStarted || !poseEngineStatusCb) return Promise.resolve(null);
+    poseEngineInitStarted = true;
+    return adapter.initPoseEngine(poseEngineStatusCb);
+  }
+
   function activate() {
-    if (isActive) return;
+    void ensurePoseEngineInit();
+    if (isActive) {
+      const st = getState();
+      if (
+        st.currentScreen === "camera" &&
+        !adapter.isStreamReady() &&
+        !streamActions.hasPendingConnect() &&
+        !st.runtime.cameraError
+      ) {
+        streamActions.connectCamera();
+      }
+      return;
+    }
     isActive = true;
     sessionToken += 1;
     setActiveCameraAdapter(adapter);
@@ -133,6 +186,8 @@ export function createCameraController(cameraView, deps = {}) {
     lastEngineProfile = st.settings.engineProfile;
     lastDefaultCamera = st.settings.defaultCamera;
     lastShootingRole = st.settings.shootingRole;
+    lastMirrorFrontCamera = st.settings.mirrorFrontCamera;
+    viewportSync?.attach();
     void adapter.setEngineProfile(lastEngineProfile);
     cleanupPanelWatch?.();
     cleanupPanelWatch = watchCameraPanels(cameraView, syncSpeechPanelState);
@@ -149,6 +204,8 @@ export function createCameraController(cameraView, deps = {}) {
     sessionToken += 1;
     cleanupPanelWatch?.();
     cleanupPanelWatch = null;
+    viewportSync?.setCameraActive(false);
+    viewportSync?.detach();
     capture.deactivate();
     streamActions.resetSession();
     if (rafId) cancelAnimationFrame(rafId);
@@ -200,6 +257,14 @@ export function createCameraController(cameraView, deps = {}) {
       lastDefaultCamera = settings.defaultCamera;
       void streamActions.syncDefaultCamera(settings.defaultCamera);
     }
+    if (settings.mirrorFrontCamera !== lastMirrorFrontCamera) {
+      lastMirrorFrontCamera = settings.mirrorFrontCamera;
+      if (isActive) {
+        const eff = streamActions.getEffectiveMirrorCamera();
+        cameraView.setCameraMirrored(eff);
+        adapter.setPreviewMirror?.(eff);
+      }
+    }
     syncSpeechPanelState();
   }
 
@@ -215,9 +280,10 @@ export function createCameraController(cameraView, deps = {}) {
     syncSettings,
     onSeriesPoseStep,
     resetSmoothing: frameProcessor.resetSmoothing,
-    initPoseEngine: (
-      /** @type {import("../core/cameraAdapterTypes.js").CameraPoseEngineStatusCallback} */ onStatus
-    ) => adapter.initPoseEngine(onStatus),
+    initPoseEngine,
+    deferPoseEngineInit,
+    ensurePoseEngineInit,
+    noteResumeWhilePending: () => streamActions.noteResumeWhilePending(),
     getCameraAdapter: () => adapter
   };
 }

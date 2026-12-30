@@ -149,39 +149,40 @@ export function createCutoutIdbStore(idbFactory, maxEntries, options = {}) {
     });
   }
 
-  /** @param {(store: IDBObjectStore) => void} mutate */
+  /** @param {(store: IDBObjectStore) => void} mutate @returns {Promise<boolean>} */
   async function writeTx(mutate) {
     const openPromise = openDb();
     const db = await openPromise;
-    if (!db) return;
-    await new Promise((resolve) => {
+    if (!db) return !idbFactory;
+    return new Promise((resolve) => {
       let settled = false;
       /** @type {ReturnType<typeof setTimeout> | null} */
       let timer = null;
 
-      const settle = () => {
+      /** @param {boolean} ok */
+      const settle = (ok) => {
         if (settled) return;
         settled = true;
         if (timer !== null) {
           clearTimeout(timer);
           timer = null;
         }
-        resolve(undefined);
+        resolve(ok);
       };
 
       if (opTimeoutMs > 0) {
-        timer = setTimeout(settle, opTimeoutMs);
+        timer = setTimeout(() => settle(false), opTimeoutMs);
       }
 
       try {
         const tx = db.transaction(IDB_STORE, "readwrite");
-        tx.oncomplete = settle;
-        tx.onerror = settle;
-        tx.onabort = settle;
+        tx.oncomplete = () => settle(true);
+        tx.onerror = () => settle(false);
+        tx.onabort = () => settle(false);
         mutate(tx.objectStore(IDB_STORE));
       } catch {
         if (dbPromise === openPromise) dbPromise = null;
-        settle();
+        settle(false);
       }
     });
   }
@@ -233,5 +234,15 @@ export function createCutoutIdbStore(idbFactory, maxEntries, options = {}) {
       };
     });
 
-  return { readBlob, writeRecord, deleteByPoseId };
+  /** @param {{ throwOnError?: boolean }} [options] */
+  const clearAll = async (options) => {
+    const ok = await writeTx((store) => {
+      store.clear();
+    });
+    if (options?.throwOnError && !ok) {
+      throw new Error("Cutout IndexedDB clear failed");
+    }
+  };
+
+  return { readBlob, writeRecord, deleteByPoseId, clearAll };
 }

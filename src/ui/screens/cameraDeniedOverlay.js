@@ -1,4 +1,5 @@
 import { t } from "../../core/i18n.js";
+import { isNativeCapacitorRuntime } from "../../services/capacitorRuntime.js";
 import { markI18n } from "../i18nDom.js";
 import { createSquircleMascot } from "../squircleMascot.js";
 
@@ -33,7 +34,10 @@ export function mountCameraDeniedOverlay() {
   steps.id = "camera-error-steps";
   steps.className = "cam-denied-steps";
   steps.hidden = true;
-  for (const stepKey of ["cam.deniedStep1", "cam.deniedStep2"]) {
+  const stepKeys = isNativeCapacitorRuntime()
+    ? ["cam.deniedStep1Native", "cam.deniedStep2Native"]
+    : ["cam.deniedStep1", "cam.deniedStep2"];
+  for (const stepKey of stepKeys) {
     const li = document.createElement("li");
     markI18n(li, stepKey);
     steps.appendChild(li);

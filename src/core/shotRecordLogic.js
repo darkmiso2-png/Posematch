@@ -1,5 +1,6 @@
 import { transformShotLandmarksForCapture } from "./cameraMirrorLogic.js";
 import { t } from "./i18n.js";
+import { remapLandmarksToAspectCrop } from "./nativeCameraLogic.js";
 import { resolveEffectiveMirrorRef, transformReferenceLandmarks } from "./overlayTransformLogic.js";
 import { cloneLandmarks } from "./poseMath.js";
 import { computeShotBreakdown } from "./shotBreakdownLogic.js";
@@ -13,7 +14,7 @@ import { resolvePoseTrackingMode } from "./trackingModeLogic.js";
  * @property {import("./types.js").JointPoint[] | null} userLandmarks - Сырые (pre-flip) точки скелета пользователя
  * @property {boolean} mirrorCamera
  * @property {number} score
- * @property {{ imageBlob: Blob | null, imageUrl: string, imageDataUrl?: string, nativeFilePath?: string }} frame
+ * @property {{ imageBlob: Blob | null, imageUrl: string, imageDataUrl?: string, nativeFilePath?: string, frameCropRect?: import("./cameraAdapterTypes.js").NativeFrameCropRect | null }} frame
  * @property {import("./runtimeTypes.js").BurstMetaInput | null} [burstMeta]
  * @property {import("./runtimeTypes.js").ShotBreakdownContext | null} [breakdownContext]
  * @property {number} [now]
@@ -53,8 +54,12 @@ export function buildCapturedShotRecord(input) {
     activeRef && !isFace
       ? cloneLandmarks(transformReferenceLandmarks(activeRef.landmarks, mirrorRef))
       : null;
+  const remappedUserLms =
+    !isSilhouette && !isFace && userLandmarks && frame.frameCropRect
+      ? remapLandmarksToAspectCrop(userLandmarks, frame.frameCropRect)
+      : userLandmarks;
   const capturedUserLms =
-    isSilhouette || isFace ? null : transformShotLandmarksForCapture(userLandmarks, mirrorCamera);
+    isSilhouette || isFace ? null : transformShotLandmarksForCapture(remappedUserLms, mirrorCamera);
   const finalScore = activeRef && !isSilhouette ? score : 0;
   const breakdown =
     activeRef && !isSilhouette

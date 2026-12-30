@@ -26,6 +26,16 @@ let landmarker = null;
 let visionFilesetPromise = null;
 /** @type {WeakMap<import("../core/types.js").JointPoint[], import("../core/types.js").JointPoint[]>} */
 const poseWorldMap = new WeakMap();
+/** @type {((img: HTMLImageElement, options?: import("./mediapipeImageService.js").DetectPoseOnImageOptions) => Promise<import("../core/types.js").JointPoint[] | null>) | null} */
+let nativePoseImageProvider = null;
+
+/**
+ * Регистрирует (или снимает при `null`) нативный провайдер статичной IMAGE-детекции поз.
+ * @param {((img: HTMLImageElement, options?: import("./mediapipeImageService.js").DetectPoseOnImageOptions) => Promise<import("../core/types.js").JointPoint[] | null>) | null} provider
+ */
+export function setNativePoseImageProvider(provider) {
+  nativePoseImageProvider = typeof provider === "function" ? provider : null;
+}
 
 /**
  * Привязывает 3D worldLandmarks к массиву 2D-точек через WeakMap без утечки памяти.
@@ -33,7 +43,7 @@ const poseWorldMap = new WeakMap();
  * @param {import("../core/types.js").JointPoint[] | null | undefined} rawWorld
  * @returns {import("../core/types.js").JointPoint[]}
  */
-function attachWorldLandmarks(pose, rawWorld) {
+export function attachWorldLandmarks(pose, rawWorld) {
   if (Array.isArray(rawWorld) && rawWorld.length > 0) {
     poseWorldMap.set(pose, cloneLandmarks(rawWorld));
   }
@@ -206,6 +216,7 @@ export function segmentPersonMaskOnImage(imageSource) {
  * @returns {Promise<import("../core/types.js").JointPoint[] | null>}
  */
 export function detectPoseOnImage(img, options) {
+  if (nativePoseImageProvider) return nativePoseImageProvider(img, options);
   return imageService.detectPoseOnImage(img, options);
 }
 

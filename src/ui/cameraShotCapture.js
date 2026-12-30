@@ -30,6 +30,7 @@ import { addCapturedShot, getState } from "../state/store.js";
  * @property {number} [delayMs]
  * @property {() => boolean} [isStreamReady]
  * @property {() => number} [getSessionToken]
+ * @property {() => number} [getConnectGen]
  */
 
 /**
@@ -85,9 +86,11 @@ export function createCameraShotCapture(cameraView, getUserLandmarks, options = 
     const delayMs = flashCtx?.delayMs ?? options.delayMs;
     const isStreamReady = flashCtx?.isStreamReady ?? options.isStreamReady;
     const startSessionToken = options.getSessionToken?.();
+    const startConnectGen = options.getConnectGen?.();
     const isCaptureStillValid = () =>
       (isStreamReady ? isStreamReady() : true) &&
-      (startSessionToken === undefined || options.getSessionToken?.() === startSessionToken);
+      (startSessionToken === undefined || options.getSessionToken?.() === startSessionToken) &&
+      (startConnectGen === undefined || options.getConnectGen?.() === startConnectGen);
 
     const adapter = options.cameraAdapter || null;
     isCapturing = true;
@@ -97,6 +100,7 @@ export function createCameraShotCapture(cameraView, getUserLandmarks, options = 
     try {
       frame = adapter
         ? await adapter.captureShot({
+            ...(startConnectGen !== undefined ? { connectGen: startConnectGen } : {}),
             mirrorCamera,
             aspectRatio: st.settings.aspectRatio,
             flashMode,

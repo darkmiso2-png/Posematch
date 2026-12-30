@@ -23,6 +23,7 @@ export const PRECACHE_ASSETS_URLS = [
   "./styles/cameraGuides.css",
   "./styles/cameraHeader.css",
   "./styles/cameraHeaderRail.css",
+  "./styles/cameraNativeGlass.css",
   "./styles/cameraOverlays.css",
   "./styles/cameraParity.css",
   "./styles/cameraPitchGauge.css",

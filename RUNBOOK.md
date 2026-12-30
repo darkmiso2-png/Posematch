@@ -99,23 +99,30 @@ npm run format; if ($LASTEXITCODE -eq 0) { npm run verify }
 
 ---
 
-## 5. Локальная сборка Android APK (Capacitor 9, `v1.4 Core`)
+## 5. Локальная сборка Android APK (Capacitor 9 + нативное ядро CameraX/MediaPipe, `v1.5`)
 
-Веб-приложение остаётся No-Bundler (без сборщика). Для Android Capacitor используется промежуточный whitelist-стейджинг `www/` (в `.gitignore`), который копируется в `android/app/src/main/assets/public/`.
+Веб-приложение остаётся No-Bundler (без сборщика). Для Android Capacitor используется промежуточный whitelist-стейджинг `www/` (в `.gitignore`, без `sw.js`, `.wasm` и `<script type="importmap">`), который копируется в `android/app/src/main/assets/public/`, а встроенные модели MediaPipe (`pose_landmarker_lite.task`, `face_landmarker.task`) синхронизируются с проверкой SHA-256 в `android/app/src/main/assets/models/` (в `.gitignore`; `pose_landmarker_heavy.task` `30.66 МБ` запрещена в APK и докачивается on-demand / по безлимитному Wi-Fi).
 
 ### Требуемое локальное окружение (Windows без Android Studio)
 - `JAVA_HOME`: `C:\Android\jdk-21` (Microsoft OpenJDK 21 LTS, портативный)
 - `ANDROID_HOME` / `ANDROID_SDK_ROOT`: `C:\Android\Sdk` (`platform-tools`, `platforms;android-37.0`, `build-tools;36.0.0` / `37.0.0-rc2`)
+- Опционально: `$env:POZY_MODEL_CACHE_DIR` — локальная папка с предзагруженными `.task` моделями для офлайн-синхронизации.
 
-### Сборка Debug APK (`arm64-v8a`)
+### Сборка Debug APK (`arm64-v8a`) и проверка 16 KB ELF
 ```powershell
-# 1. Стейджинг runtime-файлов в www/, проверка и синк в android/
+# 1. Синк и SHA-256 аудит встроенных .task моделей
+node scripts/sync-android-models.mjs; if ($LASTEXITCODE -eq 0) { node scripts/sync-android-models.mjs --check }
+
+# 2. Стейджинг runtime-файлов в www/ (без importmap/WASM), проверка и синк в android/
 npm run cap:stage; if ($LASTEXITCODE -eq 0) { node scripts/build-capacitor-www.mjs --check }; if ($LASTEXITCODE -eq 0) { npx cap sync android }
 
-# 2. Сборка Debug APK (PowerShell 5.1)
-Push-Location android; .\gradlew.bat assembleDebug --no-daemon; Pop-Location
+# 3. Kotlin JVM-тесты, сборка Debug APK и проверка 16 KB выравнивания (PowerShell 5.1)
+$env:JAVA_HOME="C:\Android\jdk-21"; $env:ANDROID_HOME="C:\Android\Sdk"
+Push-Location android; .\gradlew.bat testDebugUnitTest assembleDebug --no-daemon; Pop-Location
+if ($LASTEXITCODE -eq 0) { & "C:\Android\Sdk\build-tools\36.0.0\zipalign.exe" -c -P 16 4 "android\app\build\outputs\apk\debug\app-arm64-v8a-debug.apk" }
 ```
-- Выходной артефакт: `android\app\build\outputs\apk\debug\app-arm64-v8a-debug.apk` (`~11.4 МБ`, `minSdk 26`, `targetSdk 37`, `0` storage-разрешений).
+- Выходной артефакт: `android\app\build\outputs\apk\debug\app-arm64-v8a-debug.apk` (`~35.2 МБ`, `minSdk 26`, `targetSdk 37`, `CameraX 1.7.0`, `tasks-vision:0.10.35`, все `.so` с 16 KB ELF `0x4000`, `0` `.wasm`, `0` storage-разрешений, `ACCESS_NETWORK_STATE` для Wi-Fi prefetch, `usesCleartextTraffic="false"`, транзитивная телеметрия `datatransport` вырезана через `tools:node="remove"`).
 - Установка на подключённый смартфон по USB (Отладка по USB): `adb install -r android\app\build\outputs\apk\debug\app-arm64-v8a-debug.apk`.
 - **Отладка WebView:** в `capacitor.config.json` зафиксировано `webContentsDebuggingEnabled: false` (закрытый периметр). Включать `true` допускается только локально на время USB-отладки в `chrome://inspect`, не коммитя в репозиторий.
-- **Быстрый откат Android-оболочки:** `git revert -m 1 <merge-sha>` после `--no-ff` слияния ветки Шага 3 в `master` (или откат диапазона коммитов ветки) без затрагивания веб-PWA (веб работает напрямую из корня репозитория без `www/` и без `android/`).
+- **Важно в git worktree (Windows junction `node_modules`):** после `npx cap sync android` проверь `git diff android/capacitor.settings.gradle` и при необходимости верни относительные пути `../node_modules/...`, чтобы не коммитить абсолютный/глубокий путь worktree.
+- **Быстрый откат Android-ядра:** `git revert -m 1 <merge-sha>` после `--no-ff` слияния ветки Шага 4 в `master` без затрагивания веб-PWA (веб работает напрямую из корня репозитория с `index.html` и `<script type="importmap">`).

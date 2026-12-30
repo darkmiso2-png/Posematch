@@ -24,6 +24,7 @@ import { createSectionLabel } from "./settingsViewHelpers.js";
  * @property {(coating: import("../../core/types.js").CoatingTheme) => void} [onApplyCoating]
  * @property {(text: string, opts?: { star?: boolean, tone?: "default" | "error" }) => void} [onToast]
  * @property {() => void} [onReload]
+ * @property {() => void} [onClearShots]
  * @property {() => void} [onReplayWelcome]
  * @property {() => void} [onOpenTour]
  */
@@ -126,6 +127,7 @@ export function createSettingsScreen(root, actions) {
   const diag = createDiagnosticsSection({
     onToast: actions.onToast,
     onReload: actions.onReload,
+    onClearShots: actions.onClearShots,
     onDialogOpenChange: (open) => {
       root.classList.toggle("has-alert-dialog", open);
       scroll.inert = open;

@@ -417,14 +417,19 @@ class PozyNativeMediaPlugin : Plugin() {
 
     @PluginMethod
     fun purgeShotCache(call: PluginCall) {
+        val includeCurrentSession = call.getBoolean("includeCurrentSession") ?: false
         runIo(onRejected = {
-            call.resolve(JSObject().put("deletedCount", 0))
+            call.reject("purge_executor_rejected")
         }) {
-            var deletedCount = 0
-            deletedCount += purgeStaleFilesIn(SHOTS_DIR)
-            deletedCount += purgeStaleFilesIn(SHARE_OUT_DIR)
-            deletedCount += purgeOrphanInboxDirs()
-            call.resolve(JSObject().put("deletedCount", deletedCount))
+            try {
+                var deletedCount = 0
+                deletedCount += purgeStaleFilesIn(SHOTS_DIR, includeCurrentSession)
+                deletedCount += purgeStaleFilesIn(SHARE_OUT_DIR, false)
+                deletedCount += purgeOrphanInboxDirs()
+                call.resolve(JSObject().put("deletedCount", deletedCount))
+            } catch (e: Exception) {
+                call.reject(e.message ?: "purge_failed")
+            }
         }
     }
 
@@ -487,7 +492,7 @@ class PozyNativeMediaPlugin : Plugin() {
         }
     }
 
-    private fun purgeStaleFilesIn(subdir: String): Int {
+    private fun purgeStaleFilesIn(subdir: String, includeCurrentSession: Boolean = false): Int {
         val appCtx = context?.applicationContext ?: return 0
         val dir = try {
             File(appCtx.cacheDir, subdir).canonicalFile
@@ -501,7 +506,8 @@ class PozyNativeMediaPlugin : Plugin() {
             try {
                 val canonical = entry.canonicalFile
                 if (!canonical.canonicalPath.startsWith(prefix)) continue
-                if (canonical.isFile && canonical.lastModified() < sessionStartMs && canonical.delete()) {
+                val eligible = includeCurrentSession || canonical.lastModified() < sessionStartMs
+                if (canonical.isFile && eligible && canonical.delete()) {
                     count += 1
                 }
             } catch (_: Exception) {

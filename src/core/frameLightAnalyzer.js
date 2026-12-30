@@ -176,14 +176,12 @@ export function createFrameLightAnalyzer(options = {}) {
   /** @type {{ stable: import("./engineTypes.js").FrameLightStatus, pending: import("./engineTypes.js").FrameLightStatus | null, cnt: number, ts: number | null }} */
   const st = { stable: "ok", pending: null, cnt: 0, ts: null };
   const reset = () => Object.assign(st, { stable: "ok", pending: null, cnt: 0, ts: null });
-  /** @param {import("./engineTypes.js").FrameLightAnalyzeInput} input */
-  function analyze(input) {
-    const now = input?.now;
+  /** @param {import("./engineTypes.js").FrameLightAnalysisResult} res @param {number | undefined} now */
+  function stepHysteresis(res, now) {
     if (typeof now === "number" && Number.isFinite(now)) {
       if (st.ts !== null && (now < st.ts || now - st.ts > t.maxTemporalGapMs)) reset();
       st.ts = now;
     }
-    const res = analyzeFrameLight(input, t);
     if (!res.valid) return res;
     if (res.rawStatus === st.stable) Object.assign(st, { pending: null, cnt: 0 });
     else {
@@ -194,7 +192,20 @@ export function createFrameLightAnalyzer(options = {}) {
     }
     return { ...res, status: st.stable, hintId: toHint(st.stable) };
   }
-  return { analyze, reset, getStatus: () => st.stable };
+  /** @param {import("./engineTypes.js").FrameLightAnalyzeInput} input */
+  function analyze(input) {
+    return stepHysteresis(analyzeFrameLight(input, t), input?.now);
+  }
+  /** @param {import("./engineTypes.js").FrameLightMetrics | null | undefined} metrics @param {number} [now] */
+  function analyzeMetrics(metrics, now) {
+    if (!metrics || !Number.isFinite(metrics.globalLuma)) return INVALID_LIGHT_RESULT;
+    const rawStatus = classifyMetrics(metrics, t);
+    return stepHysteresis(
+      { status: rawStatus, rawStatus, hintId: toHint(rawStatus), valid: true, metrics },
+      now
+    );
+  }
+  return { analyze, analyzeMetrics, reset, getStatus: () => st.stable };
 }
 
 /** @param {import("./engineTypes.js").EffectiveFrameHintInput} p @param {import("./engineTypes.js").FrameLightAnalysisResult | null | undefined} l @returns {import("./engineTypes.js").EffectiveFrameHintResult} */
